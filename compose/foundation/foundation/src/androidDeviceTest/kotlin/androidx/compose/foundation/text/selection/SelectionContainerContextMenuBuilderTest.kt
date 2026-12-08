@@ -253,5 +253,12 @@ class SelectionContainerContextMenuBuilderTest {
 
         val actualData = reader.invokeTraversal()
         actualData.assertItems(expectedItems)
+        if (actions == null) {
+            assertThat(actualData.textSelectionData).isNull()
+        } else {
+            assertThat(actualData.textSelectionData).isNotNull()
+            assertThat(actualData.textSelectionData!!.text.toString()).isEqualTo(defaultText)
+            assertThat(actualData.textSelectionData!!.selection.collapsed).isFalse()
+        }
     }
 }

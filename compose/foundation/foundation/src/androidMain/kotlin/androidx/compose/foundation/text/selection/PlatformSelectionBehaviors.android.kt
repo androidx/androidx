@@ -27,10 +27,13 @@ import android.view.textclassifier.TextClassifier
 import android.view.textclassifier.TextSelection
 import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
+import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.text.contextmenu.addProcessedTextContextMenuItems
 import androidx.compose.foundation.text.contextmenu.builder.TextContextMenuBuilderScope
 import androidx.compose.foundation.text.contextmenu.builder.textClassificationItem
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuSelectionData
+import androidx.compose.foundation.text.contextmenu.internal.TextToolbarHelper
 import androidx.compose.foundation.text.selection.TextClassifierHelperMethods.createTextClassificationSession
 import androidx.compose.foundation.text.selection.TextClassifierHelperMethods.hasLegacyAssistItem
 import androidx.compose.foundation.text.selection.TextClassifierHelperMethods.toAndroidLocaleList
@@ -82,6 +85,22 @@ private const val TEXT_CLASSIFIER_INITIALIZATION_TIMEOUT_MILLIS = 300L
  */
 private const val TEXT_CLASSIFICATION_TIMEOUT_MILLIS = 200L
 
+/**
+ * Maximum number of surrounding context characters included before and after the selected text when
+ * forwarding text selection metadata to platform selection toolbars, matching Android's
+ * `SelectionActionModeHelper.TextClassificationHelper.TRIM_DELTA_UPPER_BOUND`.
+ */
+internal const val MAX_SELECTION_CONTEXT_CHARS = 240
+
+/**
+ * Upper bound on selected text length forwarded to `ActionMode.setTextSelection`.
+ *
+ * Kept conservatively small (~20 KB UTF-16 plus surrounding context) so `oneway` Binder IPC to the
+ * remote selection toolbar service stays well below Binder's shared async transaction buffer (~512
+ * KB) even across rapid selection updates.
+ */
+internal const val MAX_SELECTION_TEXT_CHARS = 10_000
+
 @RequiresApi(28)
 @VisibleForTesting
 internal var PlatformSelectionBehaviorsFactory:
@@ -112,7 +131,7 @@ internal class PlatformSelectionBehaviorsImpl(
     private val coroutineContext: CoroutineContext,
     private val context: Context,
     private val selectedTextType: SelectedTextType,
-    private val localeList: LocaleList,
+    internal val localeList: LocaleList,
 ) : PlatformSelectionBehaviors {
     private val mutex = Mutex()
     private var textClassificationSession: TextClassifier? = null
@@ -134,11 +153,12 @@ internal class PlatformSelectionBehaviorsImpl(
             return null
         }
         return requireTextClassificationSession {
+            val isTextSelectionSupported = TextToolbarHelper.isTextSelectionSupported()
             val builder =
                 TextSelection.Request.Builder(text, selection.min, selection.max)
                     .setDefaultLocales(androidLocalList)
             if (Build.VERSION.SDK_INT >= 31) {
-                builder.setIncludeTextClassification(true)
+                builder.setIncludeTextClassification(!isTextSelectionSupported)
             }
             val request = builder.build()
             val suggestedSelection = suggestSelection(request)
@@ -147,16 +167,18 @@ internal class PlatformSelectionBehaviorsImpl(
                     suggestedSelection.selectionStartIndex,
                     suggestedSelection.selectionEndIndex,
                 )
-            if (Build.VERSION.SDK_INT >= 31 && suggestedSelection.textClassification != null) {
-                val result =
-                    createTextClassificationResult(
-                        text,
-                        newSelection,
-                        suggestedSelection.textClassification!!,
-                    )
-                mutex.withLock { textClassificationResult = result }
-            } else {
-                classifyText(text, newSelection, this)
+            if (!isTextSelectionSupported) {
+                if (Build.VERSION.SDK_INT >= 31 && suggestedSelection.textClassification != null) {
+                    val result =
+                        createTextClassificationResult(
+                            text,
+                            newSelection,
+                            suggestedSelection.textClassification!!,
+                        )
+                    mutex.withLock { textClassificationResult = result }
+                } else {
+                    classifyText(text, newSelection, this)
+                }
             }
             newSelection
         }
@@ -181,6 +203,9 @@ internal class PlatformSelectionBehaviorsImpl(
     }
 
     override suspend fun onShowSelectionToolbar(text: CharSequence, selection: TextRange) {
+        if (TextToolbarHelper.isTextSelectionSupported()) {
+            return
+        }
         onShowContextMenuOrSelectionToolbar(text, selection)
     }
 
@@ -349,6 +374,7 @@ private fun TextClassificationResult.canReuse(text: CharSequence, selection: Tex
  * @param child the scope where standard context menu items will be added. This allows platform
  *   items to be positioned appropriately relative to the standard items
  */
+@OptIn(ExperimentalFoundationApi::class)
 internal fun TextContextMenuBuilderScope.addPlatformTextContextMenuItems(
     context: Context,
     editable: Boolean,
@@ -357,6 +383,28 @@ internal fun TextContextMenuBuilderScope.addPlatformTextContextMenuItems(
     platformSelectionBehaviors: PlatformSelectionBehaviors?,
     child: TextContextMenuBuilderScope.() -> Unit,
 ) {
+    if (
+        ComposeFoundationFlags.isSmartSelectionEnabled &&
+            text != null &&
+            selection != null &&
+            !selection.collapsed &&
+            text.isNotEmpty() &&
+            selection.min >= 0 &&
+            selection.max <= text.length &&
+            selection.length <= MAX_SELECTION_TEXT_CHARS
+    ) {
+        val localeList =
+            if (
+                Build.VERSION.SDK_INT >= 28 &&
+                    platformSelectionBehaviors is PlatformSelectionBehaviorsImpl
+            ) {
+                platformSelectionBehaviors.localeList
+            } else {
+                LocaleList.Empty
+            }
+        textSelectionData = createBoundedTextSelectionData(text, selection, localeList)
+    }
+
     if (
         Build.VERSION.SDK_INT < 28 ||
             text == null ||
@@ -375,6 +423,32 @@ internal fun TextContextMenuBuilderScope.addPlatformTextContextMenuItems(
         addSmartSelectionTextContextMenuItems(text, selection, child)
     }
     addProcessedTextContextMenuItems(context, editable, text, selection)
+}
+
+internal fun createBoundedTextSelectionData(
+    text: CharSequence,
+    selection: TextRange,
+    localeList: LocaleList,
+): TextContextMenuSelectionData {
+    val selectionStart = selection.min
+    val selectionEnd = selection.max
+    var windowStart = (selectionStart - MAX_SELECTION_CONTEXT_CHARS).coerceAtLeast(0)
+    if (windowStart > 0 && windowStart < selectionStart && text[windowStart].isLowSurrogate()) {
+        windowStart++
+    }
+    var windowEnd = (selectionEnd + MAX_SELECTION_CONTEXT_CHARS).coerceAtMost(text.length)
+    if (
+        windowEnd < text.length && windowEnd > selectionEnd && text[windowEnd - 1].isHighSurrogate()
+    ) {
+        windowEnd--
+    }
+    val slicedText = text.subSequence(windowStart, windowEnd).toString()
+    val rebasedSelection = TextRange(selectionStart - windowStart, selectionEnd - windowStart)
+    return TextContextMenuSelectionData(
+        text = slicedText,
+        selection = rebasedSelection,
+        localeList = localeList,
+    )
 }
 
 @RequiresApi(28)

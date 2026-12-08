@@ -69,16 +69,19 @@ abstract class PlatformSelectionBehaviorCommonTestCases : FocusedWindowTest {
     internal abstract val testLongPress: Boolean
 
     companion object {
+        private var previousIsSmartSelectionEnabled: Boolean = true
+
         @BeforeClass
         @JvmStatic
         fun setupClass() {
+            previousIsSmartSelectionEnabled = ComposeFoundationFlags.isSmartSelectionEnabled
             ComposeFoundationFlags.isSmartSelectionEnabled = true
         }
 
         @AfterClass
         @JvmStatic
         fun afterClass() {
-            ComposeFoundationFlags.isSmartSelectionEnabled = false
+            ComposeFoundationFlags.isSmartSelectionEnabled = previousIsSmartSelectionEnabled
         }
     }
 

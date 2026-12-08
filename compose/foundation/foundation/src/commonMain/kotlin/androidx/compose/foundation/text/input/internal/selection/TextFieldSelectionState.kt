@@ -137,7 +137,7 @@ internal class TextFieldSelectionState(
     private var density: Density,
     enabled: Boolean,
     readOnly: Boolean,
-    private var isPassword: Boolean,
+    isPassword: Boolean,
     private val toolbarRequester: ToolbarRequester,
     private val coroutineScope: CoroutineScope,
     internal val platformSelectionBehaviors: PlatformSelectionBehaviors?,
@@ -150,6 +150,9 @@ internal class TextFieldSelectionState(
         private set
 
     var readOnly: Boolean = readOnly
+        private set
+
+    var isPassword: Boolean = isPassword
         private set
 
     /** [HapticFeedback] handle to perform haptic feedback. */

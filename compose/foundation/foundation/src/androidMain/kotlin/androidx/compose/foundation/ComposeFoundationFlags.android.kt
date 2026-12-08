@@ -75,4 +75,21 @@ public object AndroidComposeFoundationFlags {
     @field:Suppress("MutableBareField")
     @JvmField
     public var isPrefetchSchedulerFutureDrawTimeClampingEnabled: Boolean = true
+
+    /**
+     * Controls whether [androidx.compose.foundation.text.selection.SelectionContainer] and
+     * [androidx.compose.foundation.text.BasicTextField] forward selected text and selection ranges
+     * to the platform floating toolbar via `ActionMode.setTextSelection` and
+     * `ActionMode.clearTextSelection` on Android 17 (API 37.2+), skipping client-side
+     * `TextClassifier` classification for the floating selection toolbar.
+     *
+     * When `false` or when platform text selection forwarding is unsupported, Compose falls back to
+     * client-side `TextClassifier` classification for the floating selection toolbar. This flag has
+     * no effect below Android 17 (API 37.2). Password fields (such as
+     * [androidx.compose.foundation.text.BasicSecureTextField]) never forward selected text.
+     */
+    // TODO: Remove this flag once it has soaked (b/594679673)
+    @field:Suppress("MutableBareField")
+    @JvmField
+    public var isActionModeTextSelectionForwardingEnabled: Boolean = true
 }

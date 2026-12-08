@@ -17,6 +17,8 @@
 package androidx.compose.foundation.text.contextmenu.data
 
 import androidx.compose.foundation.text.contextmenu.modifier.filterTextContextMenuComponents
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.util.fastJoinToString
 
 /**
@@ -25,6 +27,8 @@ import androidx.compose.ui.util.fastJoinToString
  * @param components the list of components to be rendered in the context menu.
  */
 public class TextContextMenuData(public val components: List<TextContextMenuComponent>) {
+    internal var textSelectionData: TextContextMenuSelectionData? = null
+
     public override fun toString(): String {
         val componentsStr =
             components.fastJoinToString(prefix = "[\n\t", separator = "\n\t", postfix = "\n]")
@@ -34,6 +38,35 @@ public class TextContextMenuData(public val components: List<TextContextMenuComp
     public companion object {
         public val Empty: TextContextMenuData = TextContextMenuData(emptyList())
     }
+}
+
+/**
+ * Metadata representing the currently selected text and its locales for forwarding to platform
+ * selection toolbars (such as Android's `ActionMode.setTextSelection`).
+ */
+internal class TextContextMenuSelectionData(
+    val text: CharSequence,
+    val selection: TextRange,
+    val localeList: LocaleList,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is TextContextMenuSelectionData) return false
+        if (selection != other.selection) return false
+        if (localeList != other.localeList) return false
+        if (text.toString() != other.text.toString()) return false
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = text.toString().hashCode()
+        result = 31 * result + selection.hashCode()
+        result = 31 * result + localeList.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "TextContextMenuSelectionData(text=$text, selection=$selection, localeList=$localeList)"
 }
 
 /**

@@ -16,7 +16,16 @@
 
 package androidx.compose.foundation.text.contextmenu.internal
 
+import android.app.PendingIntent
+import android.app.RemoteAction
+import android.content.Intent
+import android.graphics.drawable.Icon
+import android.os.LocaleList as AndroidLocaleList
+import android.view.ActionMode
 import android.view.Menu
+import android.view.textclassifier.TextClassification
+import androidx.compose.foundation.AndroidComposeFoundationFlags
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -25,6 +34,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuData
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuSelectionData
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuTextClassificationItem
 import androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider
 import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuDataProvider
 import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuProvider
@@ -43,6 +54,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush.Companion.verticalGradient
@@ -53,10 +65,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.CoroutineScope
@@ -363,6 +379,327 @@ class AndroidTextContextMenuToolbarProviderTest {
         }
     }
 
+    @Test
+    @SdkSuppress(minSdkVersion = 24)
+    fun whenTextSelectionSupported_setsAndClearsTextSelection() {
+        var selectionData by
+            mutableStateOf<TextContextMenuSelectionData?>(
+                TextContextMenuSelectionData(
+                    text = "Hello world",
+                    selection = TextRange(0, 5),
+                    localeList = LocaleList("en-US"),
+                )
+            )
+        val setCalls = mutableListOf<SetTextSelectionCall>()
+        val clearCalls = mutableListOf<ActionMode>()
+
+        withTextSelectionOverride(
+            isSupported = true,
+            onSetTextSelection = { mode, text, start, end, locales ->
+                setCalls += SetTextSelectionCall(mode, text.toString(), start, end, locales)
+            },
+            onClearTextSelection = { mode -> clearCalls += mode },
+        ) {
+            runTest {
+                val dataProvider =
+                    testDataProvider(
+                        data = { numbersToData(1).also { it.textSelectionData = selectionData } }
+                    )
+                val contextMenuCoroutine = showTextContextMenu(dataProvider)
+                assertContextMenuExistsWithNumbers(1)
+                assertThat(setCalls).hasSize(1)
+                assertThat(setCalls.last().text).isEqualTo("Hello world")
+                assertThat(setCalls.last().start).isEqualTo(0)
+                assertThat(setCalls.last().end).isEqualTo(5)
+                assertThat(setCalls.last().locales.toLanguageTags()).isEqualTo("en-US")
+                assertThat(clearCalls).isEmpty()
+
+                // Update selection range (including reversed TextRange to verify min/max ordering).
+                selectionData =
+                    TextContextMenuSelectionData(
+                        text = "Hello world",
+                        selection = TextRange(11, 6),
+                        localeList = LocaleList("en-US"),
+                    )
+                rule.waitForIdle()
+                assertThat(setCalls).hasSize(2)
+                assertThat(setCalls.last().start).isEqualTo(6)
+                assertThat(setCalls.last().end).isEqualTo(11)
+                assertThat(clearCalls).isEmpty()
+
+                // Collapse selection while toolbar is still open -> clearTextSelection is called.
+                selectionData =
+                    TextContextMenuSelectionData(
+                        text = "Hello world",
+                        selection = TextRange(6, 6),
+                        localeList = LocaleList("en-US"),
+                    )
+                rule.waitForIdle()
+                assertThat(setCalls).hasSize(2)
+                assertThat(clearCalls).hasSize(1)
+
+                // Re-select text while toolbar is open -> setTextSelection is called again.
+                selectionData =
+                    TextContextMenuSelectionData(
+                        text = "Hello world",
+                        selection = TextRange(0, 11),
+                        localeList = LocaleList("en-US"),
+                    )
+                rule.waitForIdle()
+                assertThat(setCalls).hasSize(3)
+                assertThat(setCalls.last().start).isEqualTo(0)
+                assertThat(setCalls.last().end).isEqualTo(11)
+                assertThat(clearCalls).hasSize(1)
+
+                // Destroy action mode -> clearTextSelection is called.
+                rule.runOnUiThread { contextMenuCoroutine.cancel() }
+                rule.waitForIdle()
+                assertThat(clearCalls).hasSize(2)
+            }
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 24)
+    fun whenTextSelectionSupported_andNoSelection_doesNotCallSetOrClearTextSelection() {
+        val setCalls = mutableListOf<SetTextSelectionCall>()
+        val clearCalls = mutableListOf<ActionMode>()
+
+        withTextSelectionOverride(
+            isSupported = true,
+            onSetTextSelection = { mode, text, start, end, locales ->
+                setCalls += SetTextSelectionCall(mode, text.toString(), start, end, locales)
+            },
+            onClearTextSelection = { mode -> clearCalls += mode },
+        ) {
+            runTest {
+                val contextMenuCoroutine = showTextContextMenu(testDataProvider(1))
+                assertContextMenuExistsWithNumbers(1)
+                assertThat(setCalls).isEmpty()
+                assertThat(clearCalls).isEmpty()
+
+                rule.runOnUiThread { contextMenuCoroutine.cancel() }
+                rule.waitForIdle()
+                assertThat(setCalls).isEmpty()
+                assertThat(clearCalls).isEmpty()
+            }
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 28)
+    fun whenTextSelectionSupported_skipsTextClassificationItems() {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val pendingIntent =
+            PendingIntent.getActivity(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        val icon = Icon.createWithResource(context, android.R.drawable.ic_delete)
+        val remoteAction = RemoteAction(icon, "Assist", "Assist Description", pendingIntent)
+        val classification =
+            TextClassification.Builder().setText("Hello").addAction(remoteAction).build()
+        val classificationComponent =
+            TextContextMenuTextClassificationItem(
+                key = Any(),
+                textClassification = classification,
+                index = 0,
+                icon = null,
+            )
+
+        withTextSelectionOverride(isSupported = true) {
+            runTest {
+                val dataProvider =
+                    testDataProvider(
+                        data = {
+                            TextContextMenuData(listOf(classificationComponent, testItem(1))).also {
+                                it.textSelectionData =
+                                    TextContextMenuSelectionData(
+                                        text = "Hello world",
+                                        selection = TextRange(0, 5),
+                                        localeList = LocaleList.Empty,
+                                    )
+                            }
+                        }
+                    )
+                showTextContextMenu(dataProvider)
+                assertContextMenuExistsWithNumbers(1)
+            }
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 28)
+    fun whenTextSelectionSupported_andSelectionDataInvalid_keepsTextClassificationItems() {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val pendingIntent =
+            PendingIntent.getActivity(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        val icon = Icon.createWithResource(context, android.R.drawable.ic_delete)
+        val remoteAction = RemoteAction(icon, "Assist", "Assist Description", pendingIntent)
+        val classification =
+            TextClassification.Builder().setText("Hello").addAction(remoteAction).build()
+        val classificationComponent =
+            TextContextMenuTextClassificationItem(
+                key = Any(),
+                textClassification = classification,
+                index = 0,
+                icon = null,
+            )
+        val setCalls = mutableListOf<SetTextSelectionCall>()
+
+        withTextSelectionOverride(
+            isSupported = true,
+            onSetTextSelection = { mode, text, start, end, locales ->
+                setCalls += SetTextSelectionCall(mode, text.toString(), start, end, locales)
+            },
+        ) {
+            runTest {
+                val dataProvider =
+                    testDataProvider(
+                        data = {
+                            TextContextMenuData(listOf(classificationComponent, testItem(1))).also {
+                                it.textSelectionData =
+                                    TextContextMenuSelectionData(
+                                        text = "Hello",
+                                        selection = TextRange(0, 99),
+                                        localeList = LocaleList.Empty,
+                                    )
+                            }
+                        }
+                    )
+                showTextContextMenu(dataProvider)
+                assertThat(setCalls).isEmpty()
+                assertContextMenuContainsTitles("Assist", "Item 1")
+            }
+        }
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    @SdkSuppress(minSdkVersion = 24)
+    fun whenActionModeTextSelectionForwardingFlagDisabled_doesNotCallSetTextSelection() {
+        val setCalls = mutableListOf<SetTextSelectionCall>()
+        val clearCalls = mutableListOf<ActionMode>()
+        val oldFlag = AndroidComposeFoundationFlags.isActionModeTextSelectionForwardingEnabled
+        AndroidComposeFoundationFlags.isActionModeTextSelectionForwardingEnabled = false
+        try {
+            withTextSelectionOverride(
+                isSupported = true,
+                onSetTextSelection = { mode, text, start, end, locales ->
+                    setCalls += SetTextSelectionCall(mode, text.toString(), start, end, locales)
+                },
+                onClearTextSelection = { mode -> clearCalls += mode },
+            ) {
+                runTest {
+                    val dataProvider =
+                        testDataProvider(
+                            data = {
+                                numbersToData(1).also {
+                                    it.textSelectionData =
+                                        TextContextMenuSelectionData(
+                                            text = "Hello world",
+                                            selection = TextRange(0, 5),
+                                            localeList = LocaleList("en-US"),
+                                        )
+                                }
+                            }
+                        )
+                    val contextMenuCoroutine = showTextContextMenu(dataProvider)
+                    assertContextMenuExistsWithNumbers(1)
+                    assertThat(setCalls).isEmpty()
+                    assertThat(clearCalls).isEmpty()
+
+                    rule.runOnUiThread { contextMenuCoroutine.cancel() }
+                    rule.waitForIdle()
+                    assertThat(setCalls).isEmpty()
+                    assertThat(clearCalls).isEmpty()
+                }
+            }
+        } finally {
+            AndroidComposeFoundationFlags.isActionModeTextSelectionForwardingEnabled = oldFlag
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 24)
+    fun whenCoroutineCancelledBeforeApplyNotifications_doesNotUpdateTextSelection() {
+        var selectionData by
+            mutableStateOf<TextContextMenuSelectionData?>(
+                TextContextMenuSelectionData(
+                    text = "Hello world",
+                    selection = TextRange(0, 5),
+                    localeList = LocaleList("en-US"),
+                )
+            )
+        val setCalls = mutableListOf<SetTextSelectionCall>()
+        val clearCalls = mutableListOf<ActionMode>()
+
+        withTextSelectionOverride(
+            isSupported = true,
+            onSetTextSelection = { mode, text, start, end, locales ->
+                setCalls += SetTextSelectionCall(mode, text.toString(), start, end, locales)
+            },
+            onClearTextSelection = { mode -> clearCalls += mode },
+        ) {
+            runTest {
+                val dataProvider =
+                    testDataProvider(
+                        data = { numbersToData(1).also { it.textSelectionData = selectionData } }
+                    )
+                val contextMenuCoroutine = showTextContextMenu(dataProvider)
+                assertContextMenuExistsWithNumbers(1)
+                assertThat(setCalls).hasSize(1)
+                assertThat(clearCalls).isEmpty()
+
+                // Simulate a new selection starting on the UI thread that mutates state and
+                // cancels the toolbar job before Snapshot.sendApplyNotifications() runs.
+                rule.runOnUiThread {
+                    selectionData =
+                        TextContextMenuSelectionData(
+                            text = "Goodbye world",
+                            selection = TextRange(0, 7),
+                            localeList = LocaleList("en-US"),
+                        )
+                    contextMenuCoroutine.cancel()
+                    Snapshot.sendApplyNotifications()
+                }
+                rule.waitForIdle()
+
+                assertContextMenuDoesNotExist()
+                assertThat(setCalls).hasSize(1)
+                assertThat(clearCalls).hasSize(1)
+            }
+        }
+    }
+
+    private data class SetTextSelectionCall(
+        val mode: ActionMode,
+        val text: String,
+        val start: Int,
+        val end: Int,
+        val locales: AndroidLocaleList,
+    )
+
+    private fun withTextSelectionOverride(
+        isSupported: Boolean,
+        onSetTextSelection: (ActionMode, CharSequence, Int, Int, AndroidLocaleList) -> Unit =
+            { _, _, _, _, _ ->
+            },
+        onClearTextSelection: (ActionMode) -> Unit = {},
+        block: () -> Unit,
+    ) {
+        val oldIsSupported = TextToolbarHelper.isPlatformTextSelectionSupported
+        val oldSet = TextToolbarHelper.setTextSelection
+        val oldClear = TextToolbarHelper.clearTextSelection
+        TextToolbarHelper.isPlatformTextSelectionSupported = { isSupported }
+        TextToolbarHelper.setTextSelection = onSetTextSelection
+        TextToolbarHelper.clearTextSelection = onClearTextSelection
+        try {
+            block()
+        } finally {
+            TextToolbarHelper.isPlatformTextSelectionSupported = oldIsSupported
+            TextToolbarHelper.setTextSelection = oldSet
+            TextToolbarHelper.clearTextSelection = oldClear
+        }
+    }
+
     private fun runTest(
         outerContent: @Composable (content: @Composable () -> Unit) -> Unit = { it() },
         innerContent: @Composable () -> Unit = { Box(Modifier.fillMaxSize()) },
@@ -420,6 +757,11 @@ class AndroidTextContextMenuToolbarProviderTest {
 
         fun assertContextMenuItemsWithNumbersDoNotExist(vararg expectedItemNumbers: Int) {
             assertThat(getActualItemNumbers()).containsNoneIn(expectedItemNumbers.toList())
+        }
+
+        fun assertContextMenuContainsTitles(vararg expectedTitles: String) {
+            val actualTitles = getExistingContextMenu().items().map { it.title?.toString() }
+            assertThat(actualTitles).containsAtLeastElementsIn(expectedTitles.toList())
         }
 
         fun getContentMenuContentBoundsOnScreen(): IntOffset =

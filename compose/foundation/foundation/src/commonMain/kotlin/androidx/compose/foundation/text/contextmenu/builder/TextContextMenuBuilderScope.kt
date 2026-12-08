@@ -19,6 +19,7 @@ package androidx.compose.foundation.text.contextmenu.builder
 import androidx.collection.mutableObjectListOf
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuComponent
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuData
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuSelectionData
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuSeparator
 import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
 
@@ -33,6 +34,7 @@ import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMe
 public class TextContextMenuBuilderScope internal constructor() {
     private val components = mutableObjectListOf<TextContextMenuComponent>()
     private val filters = mutableObjectListOf<(TextContextMenuComponent) -> Boolean>()
+    internal var textSelectionData: TextContextMenuSelectionData? = null
 
     /**
      * Build the current state of this into a [TextContextMenuData]. This applies a few filters to
@@ -68,7 +70,9 @@ public class TextContextMenuBuilderScope internal constructor() {
         }
 
         @Suppress("AsCollectionCall") // need to use asList as this enters a public api.
-        return TextContextMenuData(components = resultList.asList())
+        return TextContextMenuData(components = resultList.asList()).also {
+            it.textSelectionData = textSelectionData
+        }
     }
 
     /**
