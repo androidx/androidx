@@ -19,12 +19,18 @@ package androidx.compose.remote.core.focus;
 import androidx.compose.remote.core.operations.layout.Component;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 1D sequential focus search that traverses visible focusable components in document pre-order
- * forward ({@link FocusManager#FOCUS_NEXT}) or backward ({@link FocusManager#FOCUS_PREVIOUS}).
+ * 1D sequential focus search that traverses visible eligible focusable components ({@link
+ * FocusManager#canFocus(Component)}) in document pre-order forward ({@link
+ * FocusManager#FOCUS_NEXT}) or reverse pre-order backward ({@link FocusManager#FOCUS_PREVIOUS}).
+ *
+ * <p>Components with {@code PropertyKeys.CAN_FOCUS == 0} are skipped, while their visible
+ * descendants remain eligible in traversal order.
  */
 final class OneDimensionalFocusSearch {
 
@@ -35,42 +41,50 @@ final class OneDimensionalFocusSearch {
     }
 
     /**
-     * Finds the index of the next focusable component in {@code direction}.
+     * Finds the next eligible focusable component in {@code direction}.
      *
-     * @param components visible focusable components in document pre-order
-     * @param currentIndex index of the currently focused component, or {@code -1} if none
+     * @param focusTargets visible focus target components already collected in document pre-order
+     * @param currentComponent currently focused component, or {@code null} if none
      * @param direction {@link FocusManager#FOCUS_NEXT} or {@link FocusManager#FOCUS_PREVIOUS}
      * @param wrapAround whether traversal wraps around at the ends
-     * @return index of the next component in {@code components}, or {@code -1} if none found
+     * @return next eligible focusable component, or {@code null} if none found
      */
-    static int findNextIndex(
-            @NonNull List<Component> components,
-            int currentIndex,
+    static @Nullable Component findNextComponent(
+            @NonNull List<Component> focusTargets,
+            @Nullable Component currentComponent,
             int direction,
             boolean wrapAround) {
-        int count = components.size();
-        if (count == 0) {
-            return -1;
+        ArrayList<Component> eligible = new ArrayList<>(focusTargets.size());
+        for (int i = 0; i < focusTargets.size(); i++) {
+            Component component = focusTargets.get(i);
+            if (FocusManager.canFocus(component)) {
+                eligible.add(component);
+            }
         }
+        int count = eligible.size();
+        if (count == 0) {
+            return null;
+        }
+        int currentIndex = currentComponent != null ? eligible.indexOf(currentComponent) : -1;
         if (direction == FocusManager.FOCUS_NEXT) {
             if (currentIndex == -1) {
-                return 0;
+                return eligible.get(0);
             } else if (currentIndex + 1 < count) {
-                return currentIndex + 1;
+                return eligible.get(currentIndex + 1);
             } else if (wrapAround) {
-                return 0;
+                return eligible.get(0);
             }
-            return -1;
+            return null;
         } else if (direction == FocusManager.FOCUS_PREVIOUS) {
             if (currentIndex == -1) {
-                return count - 1;
+                return eligible.get(count - 1);
             } else if (currentIndex - 1 >= 0) {
-                return currentIndex - 1;
+                return eligible.get(currentIndex - 1);
             } else if (wrapAround) {
-                return count - 1;
+                return eligible.get(count - 1);
             }
-            return -1;
+            return null;
         }
-        return -1;
+        return null;
     }
 }

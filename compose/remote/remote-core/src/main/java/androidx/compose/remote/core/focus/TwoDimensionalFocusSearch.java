@@ -49,9 +49,9 @@ final class TwoDimensionalFocusSearch {
     }
 
     /**
-     * Finds the best spatial focus candidate in {@code direction}, searching siblings at the
-     * active focusable's level first and stepping up to focusable ancestors when no sibling exists
-     * in {@code direction}.
+     * Finds the best spatial focus candidate in {@code direction}, searching siblings at the active
+     * focusable's level first (including scoping within {@code CAN_FOCUS == 0} focus groups) and
+     * stepping up to focus-node ancestors when no sibling exists in {@code direction}.
      *
      * @param context evaluation context for visibility checks
      * @param root document root layout component
@@ -61,7 +61,7 @@ final class TwoDimensionalFocusSearch {
      * @param sourceBounds optional origin rect {@code [left, top, right, bottom]}; when {@code
      *     null}, uses {@code currentComponent}'s bounds or an entry corner of the top-level
      *     focusable bounding box
-     * @return the best focus candidate component, or {@code null} if none found
+     * @return the best eligible focus candidate component, or {@code null} if none found
      */
     static @Nullable Component findNextComponent(
             @NonNull RemoteContext context,
@@ -70,24 +70,25 @@ final class TwoDimensionalFocusSearch {
             int direction,
             float @Nullable [] sourceBounds) {
         if (currentComponent == null) {
-            ArrayList<Component> topLevel = new ArrayList<>();
-            FocusManager.collectDirectFocusableChildren(context, root, topLevel);
-            if (topLevel.isEmpty()) {
+            if (sourceBounds != null && sourceBounds.length >= 4) {
+                return searchChildren(
+                        context, root, sourceBounds, /* excluded= */ null, direction);
+            }
+            ArrayList<Component> topLevelFocusable = new ArrayList<>();
+            FocusManager.collectDirectFocusableChildren(context, root, topLevelFocusable);
+            if (topLevelFocusable.isEmpty()) {
                 return null;
             }
-            float[] originBounds;
-            if (sourceBounds != null && sourceBounds.length >= 4) {
-                originBounds = sourceBounds;
-            } else {
-                originBounds = computeEntryOriginBounds(topLevel, direction);
-                if (originBounds == null) {
-                    return (direction == FocusManager.FOCUS_LEFT
-                                    || direction == FocusManager.FOCUS_UP)
-                            ? topLevel.get(topLevel.size() - 1)
-                            : topLevel.get(0);
+            float[] originBounds = computeEntryOriginBounds(topLevelFocusable, direction);
+            if (originBounds != null) {
+                Component best = findBestCandidate(topLevelFocusable, originBounds, direction);
+                if (best != null) {
+                    return best;
                 }
             }
-            return findBestCandidate(topLevel, /* excluded= */ null, originBounds, direction);
+            return (direction == FocusManager.FOCUS_LEFT || direction == FocusManager.FOCUS_UP)
+                    ? topLevelFocusable.get(topLevelFocusable.size() - 1)
+                    : topLevelFocusable.get(0);
         }
 
         float[] originBounds;
@@ -101,78 +102,122 @@ final class TwoDimensionalFocusSearch {
         }
 
         Component excluded = currentComponent;
-        Component parent = FocusManager.findFocusableAncestor(context, currentComponent);
-        ArrayList<Component> siblings = new ArrayList<>();
+        Component parent = FocusManager.findFocusNodeAncestor(context, currentComponent);
         while (true) {
             Component container = parent != null ? parent : root;
-            siblings.clear();
-            FocusManager.collectDirectFocusableChildren(context, container, siblings);
-            Component best = findBestCandidate(siblings, excluded, originBounds, direction);
+            Component best = searchChildren(context, container, originBounds, excluded, direction);
             if (best != null) {
                 return best;
             }
-            if (parent == null) {
+            if (parent == null || parent == root) {
                 return null;
             }
             excluded = parent;
-            parent = FocusManager.findFocusableAncestor(context, parent);
+            parent = FocusManager.findFocusNodeAncestor(context, parent);
         }
     }
 
     /**
-     * Finds the best direct focusable child when entering {@code container} via {@link
-     * FocusManager#FOCUS_ENTER}.
+     * Finds the best eligible focusable descendant when entering {@code container} (either via
+     * {@link FocusManager#FOCUS_ENTER} or when a custom focus redirect targets a deactivated focus
+     * group with {@code CAN_FOCUS == 0}).
      *
      * @param context evaluation context for visibility checks
-     * @param container focused container component (or document root when nothing is focused)
-     * @return the best direct focusable child, or {@code null} if {@code container} has none
+     * @param container container component (or document root when nothing is focused)
+     * @param direction focus direction triggering entry
+     * @return the best eligible focusable descendant, or {@code null} if {@code container} has none
      */
     static @Nullable Component findChildForFocusEnter(
-            @NonNull RemoteContext context, @NonNull Component container) {
-        ArrayList<Component> children = new ArrayList<>();
-        FocusManager.collectDirectFocusableChildren(context, container, children);
-        if (children.isEmpty()) {
+            @NonNull RemoteContext context, @NonNull Component container, int direction) {
+        ArrayList<Component> directFocusable = new ArrayList<>();
+        FocusManager.collectDirectFocusableChildren(context, container, directFocusable);
+        if (directFocusable.isEmpty()) {
             return null;
         }
-        if (children.size() == 1) {
-            return children.get(0);
+        if (directFocusable.size() == 1) {
+            return directFocusable.get(0);
         }
+        int searchDirection = normalizeEnterDirection(direction);
+        boolean pickLastFallback =
+                searchDirection == FocusManager.FOCUS_LEFT
+                        || searchDirection == FocusManager.FOCUS_UP;
+        Component best = null;
         float[] containerBounds = new float[4];
-        float[] originBounds;
         if (FocusManager.getComponentBounds(container, containerBounds)) {
-            originBounds =
-                    new float[] {
-                        containerBounds[LEFT],
-                        containerBounds[TOP],
-                        containerBounds[LEFT],
-                        containerBounds[TOP],
-                    };
-        } else {
-            originBounds = computeEntryOriginBounds(children, FocusManager.FOCUS_RIGHT);
-            if (originBounds == null) {
-                return children.get(0);
-            }
+            float[] originBounds = entryRectForDirection(containerBounds, searchDirection);
+            best = findBestCandidate(directFocusable, originBounds, searchDirection);
         }
-        Component best =
-                findBestCandidate(
-                        children, /* excluded= */ null, originBounds, FocusManager.FOCUS_RIGHT);
         if (best == null) {
-            float[] fallbackOrigin = computeEntryOriginBounds(children, FocusManager.FOCUS_RIGHT);
+            float[] fallbackOrigin = computeEntryOriginBounds(directFocusable, searchDirection);
             if (fallbackOrigin != null) {
-                best =
-                        findBestCandidate(
-                                children,
-                                /* excluded= */ null,
-                                fallbackOrigin,
-                                FocusManager.FOCUS_RIGHT);
+                best = findBestCandidate(directFocusable, fallbackOrigin, searchDirection);
             }
         }
-        return best != null ? best : children.get(0);
+        if (best != null) {
+            return best;
+        }
+        return pickLastFallback
+                ? directFocusable.get(directFocusable.size() - 1)
+                : directFocusable.get(0);
+    }
+
+    private static @Nullable Component searchChildren(
+            @NonNull RemoteContext context,
+            @NonNull Component container,
+            float @NonNull [] originBounds,
+            @Nullable Component excluded,
+            int direction) {
+        ArrayList<Component> candidates = new ArrayList<>();
+        FocusManager.collectDirectFocusNodes(context, container, candidates);
+        if (excluded != null) {
+            candidates.remove(excluded);
+        }
+        while (!candidates.isEmpty()) {
+            Component best = findBestCandidate(candidates, originBounds, direction);
+            if (best == null) {
+                return null;
+            }
+            candidates.remove(best);
+            if (FocusManager.canFocus(best)) {
+                return best;
+            }
+            // Focus group (CAN_FOCUS == 0): recurse into its children using originBounds.
+            Component nested =
+                    searchChildren(context, best, originBounds, /* excluded= */ null, direction);
+            if (nested != null) {
+                return nested;
+            }
+        }
+        return null;
+    }
+
+    private static int normalizeEnterDirection(int direction) {
+        switch (direction) {
+            case FocusManager.FOCUS_LEFT:
+            case FocusManager.FOCUS_RIGHT:
+            case FocusManager.FOCUS_UP:
+            case FocusManager.FOCUS_DOWN:
+                return direction;
+            case FocusManager.FOCUS_PREVIOUS:
+            case FocusManager.FOCUS_EXIT:
+                return FocusManager.FOCUS_LEFT;
+            case FocusManager.FOCUS_NEXT:
+            case FocusManager.FOCUS_ENTER:
+            default:
+                return FocusManager.FOCUS_RIGHT;
+        }
+    }
+
+    private static float @NonNull [] entryRectForDirection(
+            float @NonNull [] bounds, int direction) {
+        if (direction == FocusManager.FOCUS_LEFT || direction == FocusManager.FOCUS_UP) {
+            return new float[] {bounds[RIGHT], bounds[BOTTOM], bounds[RIGHT], bounds[BOTTOM]};
+        }
+        return new float[] {bounds[LEFT], bounds[TOP], bounds[LEFT], bounds[TOP]};
     }
 
     private static @Nullable Component findBestCandidate(
             @NonNull List<Component> candidates,
-            @Nullable Component excluded,
             float @NonNull [] originBounds,
             int direction) {
         Component bestComponent = null;
@@ -180,9 +225,6 @@ final class TwoDimensionalFocusSearch {
         float[] candidateBounds = new float[4];
         for (int i = 0; i < candidates.size(); i++) {
             Component candidate = candidates.get(i);
-            if (candidate == excluded) {
-                continue;
-            }
             if (!FocusManager.getComponentBounds(candidate, candidateBounds)) {
                 continue;
             }
