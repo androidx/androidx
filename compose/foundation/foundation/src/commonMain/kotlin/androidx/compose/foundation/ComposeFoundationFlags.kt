@@ -477,7 +477,7 @@ public object ComposeFoundationFlags {
     // TODO: b/590395235
     @field:Suppress("MutableBareField")
     @JvmField
-    public var isLazyLayoutBringIntoViewContentPaddingEnabled: Boolean = false
+    public var isLazyLayoutBringIntoViewContentPaddingEnabled: Boolean = true
 
     /**
      * Controls whether the scroll direction of an indirect pointer swipe in
