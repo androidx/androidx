@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 The Android Open Source Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+  -->
+<!--
+  Information Matrix card variant hosting a scrollable ListView hero alongside a full-height
+  trailing vertical action rail (48dp wide, separated by a 6dp horizontal gap). Splitting
+  scrollable and static action-card layouts mirrors matrix_card.xml / matrix_card_list.xml so
+  static cards never inflate a GONE ListView and scrollable-to-static transitions cleanly tear down
+  the ListView adapter.
+
+  Reuses header, list hero, and supporting slot IDs from matrix_card_list.xml. Keep slot IDs in
+  sync with matrix_card.xml, matrix_card_list.xml, and matrix_card_with_actions.xml.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    style="@style/GlanceAdaptiveAppwidgetRemoteviews.Card"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:theme="@style/GlanceAdaptiveAppwidgetRemoteviews.Theme">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <FrameLayout
+            android:id="@+id/glance_adaptive_appwidget_remoteviews_slot_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <!-- clipToPadding defaults to true so scrolled rows stay clear of the header gap. -->
+        <ListView
+            android:id="@+id/glance_adaptive_appwidget_remoteviews_slot_hero_list"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:divider="@android:color/transparent"
+            android:dividerHeight="5dp"
+            android:scrollbars="none" />
+
+        <FrameLayout
+            android:id="@+id/glance_adaptive_appwidget_remoteviews_slot_supporting_spacer"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/glance_adaptive_appwidget_remoteviews_slot_supporting"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="24dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/glance_adaptive_appwidget_remoteviews_slot_action_rail"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:layout_marginStart="6dp"
+        android:visibility="gone" />
+</LinearLayout>
