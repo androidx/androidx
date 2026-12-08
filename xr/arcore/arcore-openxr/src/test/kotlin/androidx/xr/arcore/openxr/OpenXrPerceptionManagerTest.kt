@@ -25,6 +25,7 @@ import androidx.xr.arcore.runtime.SpatialAnnotationTrackingFailure
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingRuntimeFailure
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingSuccess
 import androidx.xr.arcore.runtime.TrackingState
+import androidx.xr.runtime.DepthEstimationMode
 import androidx.xr.runtime.ExperimentalSpatialAnnotationsApi
 import androidx.xr.runtime.math.IntSize2d
 import androidx.xr.runtime.math.Pose
@@ -35,7 +36,9 @@ import androidx.xr.runtime.math.Vector2
 import androidx.xr.runtime.math.Vector3
 import com.google.common.truth.Truth.assertThat
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -92,6 +95,8 @@ class OpenXrPerceptionManagerTest {
             var invokeCallbackOnCancel: Boolean = true
             val cancelledRequestIds = mutableListOf<Long>()
             internal var mockedHitData: Array<HitData> = emptyArray()
+            internal var mockedDepthBuffers: Array<ByteBuffer>? = null
+            internal var depthBufferFetchCount: Int = 0
             val stoppedHandleBatches = mutableListOf<LongArray>()
 
             @Implementation
@@ -175,6 +180,22 @@ class OpenXrPerceptionManagerTest {
             internal fun nativeStopSpatialAnnotationTracking(handles: LongArray) {
                 stoppedHandleBatches.add(handles)
             }
+
+            @Implementation
+            @JvmStatic
+            @JvmName("nativeGetViewCameras")
+            internal fun nativeGetViewCameras(
+                isHeadTrackingEnabled: Boolean,
+                timestampNs: Long,
+            ): Array<ViewCameraState>? = null
+
+            @Implementation
+            @JvmStatic
+            @JvmName("nativeGetDepthImagesDataBuffers")
+            internal fun nativeGetDepthImagesDataBuffers(timestampNs: Long): Array<ByteBuffer>? {
+                depthBufferFetchCount++
+                return mockedDepthBuffers
+            }
         }
     }
 
@@ -193,6 +214,8 @@ class OpenXrPerceptionManagerTest {
         ShadowOpenXrPerceptionManager.invokeCallbackOnCancel = true
         ShadowOpenXrPerceptionManager.cancelledRequestIds.clear()
         ShadowOpenXrPerceptionManager.mockedHitData = emptyArray()
+        ShadowOpenXrPerceptionManager.mockedDepthBuffers = null
+        ShadowOpenXrPerceptionManager.depthBufferFetchCount = 0
         ShadowOpenXrPerceptionManager.stoppedHandleBatches.clear()
         ShadowOpenXrSpatialAnnotation.mockedStates.clear()
         timeSource = OpenXrTimeSource()
@@ -1028,6 +1051,55 @@ class OpenXrPerceptionManagerTest {
                 .containsExactly(101L, 202L)
         }
 
+    @Test
+    fun update_whenNativeDepthBuffersNull_skipsUpdateAndPreservesPreviousDepth() {
+        underTest.depthEstimationMode = DepthEstimationMode.RAW_ONLY
+        underTest.xrResources.leftDepth.depthEstimationMode = DepthEstimationMode.RAW_ONLY
+        underTest.xrResources.rightDepth.depthEstimationMode = DepthEstimationMode.RAW_ONLY
+        ShadowOpenXrPerceptionManager.mockedDepthBuffers =
+            arrayOf(
+                directFloatBuffer(1.5f),
+                directFloatBuffer(2.5f),
+                directByteBuffer(10),
+                directByteBuffer(20),
+            )
+        underTest.update(1000L)
+        checkNotNull(underTest.xrResources.leftDepth.rawDepthMap)
+        checkNotNull(underTest.xrResources.rightDepth.rawDepthMap)
+        ShadowOpenXrPerceptionManager.mockedDepthBuffers = null
+
+        underTest.update(2000L)
+
+        val leftDepth = assertNotNull(underTest.xrResources.leftDepth.rawDepthMap)
+        val rightDepth = assertNotNull(underTest.xrResources.rightDepth.rawDepthMap)
+        val leftConfidence = assertNotNull(underTest.xrResources.leftDepth.rawConfidenceMap)
+        val rightConfidence = assertNotNull(underTest.xrResources.rightDepth.rawConfidenceMap)
+        assertThat(ShadowOpenXrPerceptionManager.depthBufferFetchCount).isEqualTo(2)
+        assertThat(leftDepth.get(0)).isEqualTo(1.5f)
+        assertThat(rightDepth.get(0)).isEqualTo(2.5f)
+        assertThat(leftConfidence.get(0)).isEqualTo(10.toByte())
+        assertThat(rightConfidence.get(0)).isEqualTo(20.toByte())
+    }
+
+    @Test
+    fun update_whenDepthDisabled_skipsDepthUpdate() {
+        underTest.xrResources.leftDepth.depthEstimationMode = DepthEstimationMode.RAW_ONLY
+        underTest.xrResources.rightDepth.depthEstimationMode = DepthEstimationMode.RAW_ONLY
+        ShadowOpenXrPerceptionManager.mockedDepthBuffers =
+            arrayOf(
+                directFloatBuffer(1.5f),
+                directFloatBuffer(2.5f),
+                directByteBuffer(10),
+                directByteBuffer(20),
+            )
+
+        underTest.update(1000L)
+
+        assertThat(ShadowOpenXrPerceptionManager.depthBufferFetchCount).isEqualTo(0)
+        assertThat(underTest.xrResources.leftDepth.rawDepthMap).isNull()
+        assertThat(underTest.xrResources.rightDepth.rawDepthMap).isNull()
+    }
+
     private suspend fun startTrackingWithResult(
         quads: Map<SpatialAnnotationId, Quad>,
         alignment: SpatialAnnotationQuadAlignment = SpatialAnnotationQuadAlignment.SCREEN,
@@ -1041,4 +1113,19 @@ class OpenXrPerceptionManagerTest {
             quads = quads,
             timestampNanos = 1000L,
         )
+
+    private fun directFloatBuffer(value: Float): ByteBuffer =
+        ByteBuffer.allocateDirect(Float.SIZE_BYTES)
+            .order(ByteOrder.nativeOrder())
+            .apply {
+                putFloat(value)
+                flip()
+            }
+            .order(ByteOrder.BIG_ENDIAN)
+
+    private fun directByteBuffer(value: Byte): ByteBuffer =
+        ByteBuffer.allocateDirect(1).apply {
+            put(value)
+            flip()
+        }
 }

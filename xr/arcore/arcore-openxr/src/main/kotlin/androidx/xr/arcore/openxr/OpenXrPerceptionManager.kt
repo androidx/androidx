@@ -194,8 +194,10 @@ internal class OpenXrPerceptionManager(private val timeSource: OpenXrTimeSource)
 
         if (depthEstimationMode != DepthEstimationMode.DISABLED) {
             val depthMapBuffers = nativeGetDepthImagesDataBuffers(xrTime)
-            xrResources.leftDepth.update(depthMapBuffers)
-            xrResources.rightDepth.update(depthMapBuffers)
+            if (depthMapBuffers != null) {
+                xrResources.leftDepth.update(depthMapBuffers)
+                xrResources.rightDepth.update(depthMapBuffers)
+            }
         }
 
         if (eyeTrackingMode != EyeTrackingMode.DISABLED) {
@@ -692,7 +694,7 @@ internal class OpenXrPerceptionManager(private val timeSource: OpenXrTimeSource)
         timestampNs: Long,
     ): Array<ViewCameraState>?
 
-    private external fun nativeGetDepthImagesDataBuffers(timestampNs: Long): Array<ByteBuffer>
+    private external fun nativeGetDepthImagesDataBuffers(timestampNs: Long): Array<ByteBuffer>?
 
     private external fun nativeGetAugmentedImages(): LongArray
 
