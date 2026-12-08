@@ -40,7 +40,7 @@ suspend fun SyncStateStoreDataStoreSample(dataStore: DataStore<StateStorePrefere
     val stateStore = StateStore()
 
     // Register the key by getting the state
-    val state = stateStore.getState(SampleKey)
+    val state = stateStore[SampleKey]
 
     stateStore.syncToDataStore(dataStore)
 }
@@ -50,7 +50,7 @@ suspend fun SyncStateStoreDataStorePathSample() {
     val stateStore = StateStore()
 
     // Register the key by getting the state
-    val state = stateStore.getState(SampleKey)
+    val state = stateStore[SampleKey]
 
     // The path must include the directory, for example, on Android:
     // val path = context.filesDir.resolve("datastore/state_store.json").absolutePath

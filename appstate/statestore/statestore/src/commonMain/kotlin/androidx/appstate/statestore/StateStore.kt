@@ -19,103 +19,165 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.snapshots.SnapshotStateMap
 import kotlinx.serialization.Serializable
 
 /**
- * Class that contains a store that maintains compose state beyond individual Android components.
+ * A key-value store of Compose [State] shared across application components.
  *
- * There is no limitation on where these instance should be instantiated as that is left up to the
- * developer.
+ * Values are identified by type-safe [StateStoreKey]s and exposed as Compose [State], so UI and
+ * non-UI layers (such as retained instances, services, and data sources) can read and react to
+ * changes directly through Compose snapshot observation or `androidx.appstate.transform`:
+ * ```
+ * ┌────────────┐    ┌──────────┐    ┌──────────────────────┐
+ * │  UI /      │    │ Retained │    │ Service / DataStore  │
+ * │ Composable │    │ Instance │    │ (listener/transform) │
+ * └─────┬──────┘    └────┬─────┘    └──────────┬───────────┘
+ *       │ read/write     │ read/write          │ observe/write
+ *       └────────────────┼─────────────────────┘
+ *                        ▼
+ *             ┌─────────────────────┐
+ *             │     StateStore      │
+ *             │  Key<T> -> State<T> │
+ *             └─────────────────────┘
+ * ```
+ *
+ * Scope an instance to match how widely the state is shared (for example, process-wide or via
+ * dependency injection). In tests, instantiate [StateStore] directly for isolated state.
+ *
+ * Unlike a standard [Map], [StateStore] always initializes an absent key on [get] with
+ * [StateStoreKey.defaultValue] so callers receive a live [State] that observes future updates.
+ * Entries cannot be removed or cleared because existing [State] observers would stop receiving
+ * updates if a key were re-added; reset a key to [StateStoreKey.defaultValue] instead. Read and
+ * write values only through typed [StateStoreKey] instances.
  */
 public class StateStore {
-    // The map of the compose state being stored inside the StateStore
-    private val stateStore: SnapshotStateMap<StateStoreKey<*>, MutableState<*>> =
-        mutableStateMapOf()
 
     /**
-     * The set of keys that are currently added to this StateStore.
+     * Snapshot-observable backing map from each [StateStoreKey] to its [MutableState].
      *
-     * This can be used in conjunction with the androidx.stateStore.transform APIs to provide a
-     * mechanism for reacting to state changes.
+     * Entries are never removed so existing [State] readers stay subscribed to future writes.
+     */
+    private val keyToState = mutableStateMapOf<StateStoreKey<*>, MutableState<*>>()
+
+    /**
+     * Keys currently stored in this [StateStore].
      *
-     * ```
+     * Compose snapshot readers, such as `listener` in `androidx.appstate.transform`, observe
+     * additions to this set:
+     * ```kotlin
      * val scope = CoroutineScope(context + SupervisorJob())
      * val job = scope.launch {
-     *     listen {
+     *     listener {
      *         val keys = stateStore.keys
-     *         // Do some processing of the keys
+     *         // Process active keys
      *     }
      * }
      * ```
      */
-    public val keys: Set<StateStoreKey<*>> = stateStore.keys
+    public val keys: Set<StateStoreKey<*>>
+        get() = keyToState.keys
 
     /**
-     * Returns the state associated with the given key.
+     * Returns `true` if [key] is present in this [StateStore].
      *
-     * @param stateKey the key of the state to retrieve
-     * @param defaultValue the value to put if there is no value for the key
+     * Unlike [get], this does not initialize an absent [key].
+     *
+     * @param key key to check for presence
+     * @return `true` if [key] is stored in this [StateStore], `false` otherwise
      */
-    public fun <T> getState(
-        stateKey: StateStoreKey<T>,
-        defaultValue: T = stateKey.defaultValue,
-    ): State<T> {
-        @Suppress("UNCHECKED_CAST")
-        return stateStore.getOrPut(stateKey) { mutableStateOf(defaultValue) } as MutableState<T>
+    public operator fun contains(key: StateStoreKey<*>): Boolean = key in keyToState
+
+    /**
+     * Returns the [State] for [key].
+     *
+     * If [key] is absent, this initializes it with [StateStoreKey.defaultValue], adds [key] to
+     * [keys], and returns the new [State]. Use [getOrPut] to supply a different initial value.
+     *
+     * @param key key of the state to retrieve
+     * @return [State] associated with [key]
+     */
+    public operator fun <T> get(key: StateStoreKey<T>): State<T> =
+        getOrPut(key) { key.defaultValue }
+
+    /**
+     * Returns the [State] for [key], initializing it with [defaultValue] if [key] is absent.
+     *
+     * If [key] is already present, this ignores [defaultValue] and returns the existing [State].
+     *
+     * @param key key of the state to retrieve
+     * @param defaultValue initial value to use if [key] is absent
+     * @return [State] associated with [key]
+     */
+    @Suppress("UNCHECKED_CAST")
+    public fun <T> getOrPut(key: StateStoreKey<T>, defaultValue: () -> T): State<T> =
+        keyToState.getOrPut(key) { mutableStateOf(defaultValue()) } as State<T>
+
+    /**
+     * Sets [value] for [key] and returns the previous value.
+     *
+     * Updates the [State] for [key] if present, or adds a new entry with [value] if absent.
+     *
+     * @param key key to set a value for
+     * @param value value to store in this [StateStore]
+     * @return previous value for [key], or `null` if [key] was absent
+     */
+    public fun <T> put(key: StateStoreKey<T>, value: T): T? {
+        @Suppress("UNCHECKED_CAST") val existing = keyToState[key] as MutableState<T>?
+        if (existing != null) {
+            val previous = existing.value
+            existing.value = value
+            return previous
+        }
+        keyToState[key] = mutableStateOf(value)
+        return null
     }
 
     /**
-     * Sets the state for the given key.
+     * Sets [value] for [key] in this [StateStore].
      *
-     * To automatically reset dependent state when another key changes (for example, clearing form
-     * state when a user logs out or completes a flow), observe the trigger key with `listener` and
-     * reset each dependent key back to its [StateStoreKey.defaultValue] inside a `LaunchedEffect`:
+     * To reset dependent state when another key changes (for example, clearing form state when a
+     * user logs out or completes a flow), observe the trigger key with `listener` and reset each
+     * dependent key back to its [StateStoreKey.defaultValue] inside a `LaunchedEffect`:
      * ```kotlin
      * scope.launch {
      *     listener {
-     *         val userId by stateStore.getState(UserIdKey)
+     *         val userId by stateStore[UserIdKey]
      *         LaunchedEffect(userId) {
      *             if (userId == null) {
-     *                 stateStore.setState(DraftMessageKey, DraftMessageKey.defaultValue)
+     *                 stateStore[DraftMessageKey] = DraftMessageKey.defaultValue
      *             }
      *         }
      *     }
      * }
      * ```
      *
-     * @param stateKey the key to set a value for
-     * @param value the value to set inside the StateStore
+     * @param key key to set a value for
+     * @param value value to store in this [StateStore]
      */
-    public fun <T> setState(stateKey: StateStoreKey<T>, value: T) {
-        (getState(stateKey, value) as MutableState<T>).value = value
+    public operator fun <T> set(key: StateStoreKey<T>, value: T) {
+        put(key, value)
     }
 
     /**
-     * Retrieves the current state and uses that with the update lambda to set a new state for the
-     * specified key.
+     * Updates the state for [key] using [update].
      *
-     * @param stateKey the key to update
-     * @param defaultValue the value to use if no state has been set for the key
-     * @param update lambda used to update the state using the current state
+     * Reads the current value for [key] (or [StateStoreKey.defaultValue] if absent) and stores the
+     * result of [update].
+     *
+     * @param key key to update
+     * @param update lambda that computes the new value from the current value
      */
-    public inline fun <T> updateState(
-        stateKey: StateStoreKey<T>,
-        defaultValue: T = stateKey.defaultValue,
-        update: (T) -> T,
-    ) {
-        val currentState = getState(stateKey, defaultValue)
-        setState(stateKey, update(currentState.value))
+    public fun <T> update(key: StateStoreKey<T>, update: (T) -> T) {
+        this[key] = update(this[key].value)
     }
 }
 
 /**
- * Open class that should be extended to define specific key-value types to be stored in the
- * StateStore to ensure it is type safe.
+ * Type-safe key for a value of type [T] stored in a [StateStore].
  *
- * The class T should be the value of the type that that should be retrieved and should also
- * be @Serializable along with the extending class.
+ * Extend this class to define state keys. Annotate both the subclass and [T] with [Serializable].
  *
- * @param defaultValue an instance of the type [T] that is associated with this key by default.
+ * @param T type of value associated with this key
+ * @param defaultValue default value used when initializing this key in a [StateStore]
  */
 @Serializable public open class StateStoreKey<T>(public val defaultValue: T)

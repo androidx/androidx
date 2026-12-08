@@ -27,43 +27,107 @@ class StateStoreTest {
     @Serializable object IntKey : StateStoreKey<Int>(0)
 
     @Test
-    fun testGetStateReturnsDefaultValue() {
+    fun testGetReturnsDefaultValue() {
         val stateStore = StateStore()
 
-        val state = stateStore.getState(StringKey)
+        val state = stateStore[StringKey]
         assertThat(state.value).isEqualTo("default")
     }
 
     @Test
-    fun testSetStateUpdatesValue() {
+    fun testGetOrPutUsesDefaultValueWhenAbsentAndKeepsExistingWhenPresent() {
+        val stateStore = StateStore()
+        var calls = 0
+
+        val state =
+            stateStore.getOrPut(StringKey) {
+                calls++
+                "custom"
+            }
+        assertThat(state.value).isEqualTo("custom")
+        assertThat(calls).isEqualTo(1)
+
+        val existing =
+            stateStore.getOrPut(StringKey) {
+                calls++
+                "other"
+            }
+        assertThat(existing.value).isEqualTo("custom")
+        assertThat(calls).isEqualTo(1)
+    }
+
+    @Test
+    fun testPutReturnsPreviousValueAndUpdatesExistingState() {
         val stateStore = StateStore()
 
-        stateStore.setState(StringKey, "new value")
+        assertThat(stateStore.put(StringKey, "first")).isNull()
 
-        val state = stateStore.getState(StringKey)
+        val state = stateStore[StringKey]
+        assertThat(state.value).isEqualTo("first")
+
+        assertThat(stateStore.put(StringKey, "second")).isEqualTo("first")
+        assertThat(state.value).isEqualTo("second")
+    }
+
+    @Test
+    fun testSetUpdatesValue() {
+        val stateStore = StateStore()
+
+        stateStore[StringKey] = "new value"
+
+        val state = stateStore[StringKey]
         assertThat(state.value).isEqualTo("new value")
     }
 
     @Test
-    fun testUpdateState() {
+    fun testUpdate() {
         val stateStore = StateStore()
 
-        stateStore.setState(IntKey, 5)
-        stateStore.updateState(IntKey) { it + 5 }
+        stateStore[IntKey] = 5
+        stateStore.update(IntKey) { it + 5 }
 
-        val state = stateStore.getState(IntKey)
+        val state = stateStore[IntKey]
         assertThat(state.value).isEqualTo(10)
+    }
+
+    @Test
+    fun testUpdateWhenAbsentUsesDefaultValue() {
+        val stateStore = StateStore()
+
+        stateStore.update(IntKey) { it + 5 }
+        assertThat(stateStore[IntKey].value).isEqualTo(5)
+    }
+
+    @Test
+    fun testKeysContainsAddedKeys() {
+        val stateStore = StateStore()
+        assertThat(stateStore.keys).isEmpty()
+
+        stateStore[StringKey]
+        stateStore[IntKey] = 1
+        assertThat(stateStore.keys).containsExactly(StringKey, IntKey)
+    }
+
+    @Test
+    fun testContainsChecksPresenceWithoutInitializing() {
+        val stateStore = StateStore()
+
+        assertThat(StringKey in stateStore).isFalse()
+        assertThat(stateStore.keys).isEmpty()
+
+        stateStore[StringKey]
+        assertThat(StringKey in stateStore).isTrue()
     }
 
     @Test
     fun testResetToDefaultValueUpdatesExistingState() {
         val stateStore = StateStore()
-        val state = stateStore.getState(StringKey)
+        val state = stateStore[StringKey]
 
-        stateStore.setState(StringKey, "updated")
+        stateStore[StringKey] = "updated"
         assertThat(state.value).isEqualTo("updated")
 
-        stateStore.setState(StringKey, StringKey.defaultValue)
+        stateStore[StringKey] = StringKey.defaultValue
         assertThat(state.value).isEqualTo("default")
     }
 }
