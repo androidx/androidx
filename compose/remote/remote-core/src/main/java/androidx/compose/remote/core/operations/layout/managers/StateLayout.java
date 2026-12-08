@@ -486,6 +486,12 @@ public class StateLayout extends LayoutManager {
             markStatePaneDirtyForSwitch(layout, measure);
         }
         layout.measure(context, minWidth, maxWidth, minHeight, maxHeight, measure);
+        // Active state panes always live at (0, 0) within StateLayout (matching layout()).
+        // Reset before shared-element recopy so partial relayout passes that retain MeasurePass
+        // do not propagate stale (x, y) written to this pane while it was inactive.
+        ComponentMeasure activeMeasure = measure.get(layout);
+        activeMeasure.setX(0f);
+        activeMeasure.setY(0f);
 
         // ok so *after* we do the layout, we should make sure to set the *new* widgets (that
         // share the same id) to be at the same bounds / position as the current displayed ones
@@ -616,7 +622,14 @@ public class StateLayout extends LayoutManager {
 
         ComponentMeasure m = measure.get(layout);
         ComponentMeasure own = measure.get(this);
-        own.copyFrom(m);
+        if (compositional) {
+            // Preserve parent-assigned (x, y) on own during partial relayout passes.
+            own.setW(m.getW());
+            own.setH(m.getH());
+            own.setVisibility(m.getVisibility());
+        } else {
+            own.copyFrom(m);
+        }
         int prevMeasuredLayoutIndex = measuredLayoutIndex;
         measuredLayoutIndex = currentLayoutIndex;
         if (prevMeasuredLayoutIndex != measuredLayoutIndex) {
