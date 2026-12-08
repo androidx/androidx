@@ -533,7 +533,7 @@ class ComponentsTest {
             ItemList(
                 items = listOf(ListItem.Compact(TemplateText("Event 1"))),
                 isScrollable = true,
-                layoutMode = ItemListLayoutMode.ExpandFeatured,
+                layoutMode = ItemListLayoutMode.ExpandSingle,
             )
         }
         val twoItems =
@@ -543,21 +543,6 @@ class ComponentsTest {
             )
         assertThrows(IllegalArgumentException::class.java) {
             ItemList(items = twoItems, layoutMode = ItemListLayoutMode.ExpandSingle)
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            ItemList(items = twoItems, layoutMode = ItemListLayoutMode.UncontainedSingle)
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            ItemList(
-                items = listOf(ListItem.Checkbox(TemplateText("Milk"))),
-                layoutMode = ItemListLayoutMode.UncontainedSingle,
-            )
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            ItemList(
-                items = listOf(ListItem.DetailCard(TemplateText("Bread"))),
-                layoutMode = ItemListLayoutMode.UncontainedSingle,
-            )
         }
 
         val source = mutableListOf<ListItem>(ListItem.Compact(TemplateText("Event 1")))
@@ -597,15 +582,9 @@ class ComponentsTest {
         assertThat(base).isNotEqualTo(ItemList(base.items, showTertiaryText = true))
         assertThat(base)
             .isNotEqualTo(ItemList(base.items, layoutMode = ItemListLayoutMode.ExpandSingle))
-        assertThat(base)
-            .isNotEqualTo(ItemList(base.items, layoutMode = ItemListLayoutMode.UncontainedSingle))
-        assertThat(base)
-            .isNotEqualTo(ItemList(base.items, layoutMode = ItemListLayoutMode.ExpandFeatured))
         assertThat(base.toString()).contains("isScrollable=false")
         assertThat(base.toString()).contains("layoutMode=Default")
         assertThat(ItemListLayoutMode.ExpandSingle.toString()).isEqualTo("ExpandSingle")
-        assertThat(ItemListLayoutMode.UncontainedSingle.toString()).isEqualTo("UncontainedSingle")
-        assertThat(ItemListLayoutMode.ExpandFeatured.toString()).isEqualTo("ExpandFeatured")
     }
 
     private fun tiles(count: Int): List<IconTile> = List(count) { IconTile(GLYPH, "Tile $it") }

@@ -34,7 +34,7 @@
         android:layout_marginTop="4dp"
         android:alpha="0.8"
         android:gravity="start"
-        android:maxLines="2"
+        android:maxLines="3"
         android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_secondary_container"
         android:visibility="gone" />
 
@@ -57,8 +57,8 @@
 
             <ImageView
                 android:id="@+id/glance_adaptive_appwidget_remoteviews_list_check_icon_0"
-                android:layout_width="13dp"
-                android:layout_height="13dp"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
                 android:layout_marginEnd="6dp"
                 android:adjustViewBounds="true"
                 android:importantForAccessibility="no"
@@ -89,8 +89,8 @@
 
             <ImageView
                 android:id="@+id/glance_adaptive_appwidget_remoteviews_list_check_icon_1"
-                android:layout_width="13dp"
-                android:layout_height="13dp"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
                 android:layout_marginEnd="6dp"
                 android:adjustViewBounds="true"
                 android:importantForAccessibility="no"
@@ -121,8 +121,8 @@
 
             <ImageView
                 android:id="@+id/glance_adaptive_appwidget_remoteviews_list_check_icon_2"
-                android:layout_width="13dp"
-                android:layout_height="13dp"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
                 android:layout_marginEnd="6dp"
                 android:adjustViewBounds="true"
                 android:importantForAccessibility="no"
@@ -153,8 +153,8 @@
 
             <ImageView
                 android:id="@+id/glance_adaptive_appwidget_remoteviews_list_check_icon_3"
-                android:layout_width="13dp"
-                android:layout_height="13dp"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
                 android:layout_marginEnd="6dp"
                 android:adjustViewBounds="true"
                 android:importantForAccessibility="no"

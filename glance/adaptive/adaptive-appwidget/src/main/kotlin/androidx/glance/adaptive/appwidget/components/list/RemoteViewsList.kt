@@ -21,6 +21,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
+import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.ColorRes
 import androidx.annotation.IdRes
@@ -44,7 +45,6 @@ import androidx.glance.adaptive.appwidget.components.tappableStableId
 import androidx.glance.adaptive.appwidget.components.toPx
 import androidx.glance.adaptive.appwidget.components.visibility
 import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
-import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.selection.WidthTier
 import androidx.glance.adaptive.core.slots.ItemList
@@ -114,7 +114,6 @@ internal fun RemoteViews.bindScrollableList(
                     isFirstContent = i == firstContentIdx,
                     showTertiaryText = itemList.showTertiaryText,
                     useFillInIntent = true,
-                    scrollable = true,
                 )
             }
         AdaptiveListRemoteViewsService.putItems(key, itemViews)
@@ -147,9 +146,6 @@ internal fun ItemList.buildRemoteViews(taps: RemoteViewsActions, tiers: SizeTier
     container.removeAllViews(listId)
     val firstContentIdx = firstContentIndex(items)
     val expandSingle = layoutMode == ItemListLayoutMode.ExpandSingle
-    val uncontainedSingle = layoutMode == ItemListLayoutMode.UncontainedSingle
-    val expandFeatured = layoutMode == ItemListLayoutMode.ExpandFeatured
-    val compactVertical = tiers.height == HeightTier.H1 && !expandSingle && !uncontainedSingle
 
     for (i in items.indices) {
         if (i > 0) {
@@ -171,9 +167,6 @@ internal fun ItemList.buildRemoteViews(taps: RemoteViewsActions, tiers: SizeTier
                 isFirstContent = isFirstContent,
                 showTertiaryText = showTertiaryText,
                 expand = expandSingle,
-                uncontained = uncontainedSingle,
-                compactVertical = compactVertical,
-                expandFeatured = expandFeatured && isFirstContent,
             )
         container.addChild(
             listId,
@@ -191,10 +184,6 @@ internal fun ListItem.toRemoteViews(
     showTertiaryText: Boolean,
     useFillInIntent: Boolean = false,
     expand: Boolean = false,
-    uncontained: Boolean = false,
-    compactVertical: Boolean = false,
-    expandFeatured: Boolean = false,
-    scrollable: Boolean = false,
 ): RemoteViews =
     when (this) {
         is ListItem.Divider -> buildDividerRemoteViews(taps)
@@ -206,20 +195,14 @@ internal fun ListItem.toRemoteViews(
                 showTertiaryText = showTertiaryText,
                 useFillInIntent = useFillInIntent,
                 expand = expand,
-                uncontained = uncontained,
-                compactVertical = compactVertical,
-                expandFeatured = expandFeatured,
-                scrollable = scrollable,
             )
         is ListItem.Checkbox ->
-            buildCheckboxRemoteViews(taps = taps, tiers = tiers, useFillInIntent = useFillInIntent)
+            buildCheckboxRemoteViews(taps = taps, useFillInIntent = useFillInIntent)
         is ListItem.DetailCard ->
             buildDetailCardRemoteViews(
                 taps = taps,
-                tiers = tiers,
                 useFillInIntent = useFillInIntent,
                 expand = expand,
-                expandFeatured = expandFeatured,
             )
         // ListItem is not sealed, so new item types can be added without breaking callers; this
         // is only reachable if one is added without being handled here.
@@ -247,18 +230,17 @@ private fun ListItem.Compact.buildCompactRemoteViews(
     showTertiaryText: Boolean,
     useFillInIntent: Boolean,
     expand: Boolean,
-    uncontained: Boolean,
-    compactVertical: Boolean,
-    expandFeatured: Boolean,
-    scrollable: Boolean,
 ): RemoteViews {
     val context = taps.context
     val density = context.density
     val pendingIntent = taps.pendingIntentFor(action)
     val tappableFillIn = useFillInIntent && pendingIntent != null
+    val narrow = tiers.width == WidthTier.W1
     val isFocused = style == ListItemStyle.Focused
-    val stackedText = isFocused || uncontained || trailingIcon?.contained == true
-    val stretchHeight = (expand || uncontained || expandFeatured) && !useFillInIntent
+    val isUncontained = style == ListItemStyle.Uncontained
+    val hasContainedTrailing = !narrow && trailingIcon?.contained == true
+    val stackedText = isFocused || isUncontained || hasContainedTrailing
+    val stretchHeight = expand && !useFillInIntent
     val layoutRes =
         when {
             stackedText && stretchHeight ->
@@ -279,7 +261,7 @@ private fun ListItem.Compact.buildCompactRemoteViews(
             else -> R.color.glance_adaptive_appwidget_remoteviews_on_secondary_container
         }
     val views = RemoteViews(context.packageName, layoutRes)
-    val (bgRes, textColorRes) = itemBackgroundAndTextColor(style, uncontained)
+    val (bgRes, textColorRes) = itemBackgroundAndTextColor(style)
     views.setInt(
         R.id.glance_adaptive_appwidget_remoteviews_list_item,
         "setBackgroundResource",
@@ -304,31 +286,60 @@ private fun ListItem.Compact.buildCompactRemoteViews(
         defaultTextColorRes,
     )
 
-    val narrow = tiers.width == WidthTier.W1
-    val horizPadPx =
-        when {
-            uncontained -> 0
-            narrow -> ListDefaults.NarrowHorizontalPadding.toPx(density)
-            else -> ListDefaults.ItemHorizontalPadding.toPx(density)
+    val startPadPx: Int
+    val endPadPx: Int
+    val vertPadPx: Int
+    when {
+        isUncontained -> {
+            val padPx = ListDefaults.UncontainedPadding.toPx(density)
+            startPadPx = padPx
+            endPadPx = padPx
+            vertPadPx = padPx
         }
-    val vertPadPx =
-        when {
-            uncontained -> 0
-            stackedText -> (if (compactVertical) 6.dp else 8.dp).toPx(density)
-            compactVertical -> 4.dp.toPx(density)
-            else -> 5.dp.toPx(density)
+        hasContainedTrailing -> {
+            startPadPx = ListDefaults.ItemHorizontalPadding.toPx(density)
+            endPadPx = 10.dp.toPx(density)
+            vertPadPx = 6.dp.toPx(density)
         }
+        narrow && stackedText -> {
+            val horizPx = ListDefaults.NarrowFeaturedHorizontalPadding.toPx(density)
+            startPadPx = horizPx
+            endPadPx = horizPx
+            vertPadPx = 6.dp.toPx(density)
+        }
+        narrow -> {
+            val horizPx = ListDefaults.NarrowCompactHorizontalPadding.toPx(density)
+            startPadPx = horizPx
+            endPadPx = horizPx
+            vertPadPx = 4.dp.toPx(density)
+        }
+        isFocused -> {
+            val horizPx = ListDefaults.FeaturedHorizontalPadding.toPx(density)
+            startPadPx = horizPx
+            endPadPx = horizPx
+            vertPadPx = 8.dp.toPx(density)
+        }
+        else -> {
+            val horizPx = ListDefaults.ItemHorizontalPadding.toPx(density)
+            startPadPx = horizPx
+            endPadPx = horizPx
+            vertPadPx = 5.dp.toPx(density)
+        }
+    }
+    val isRtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+    val leftPadPx = if (isRtl) endPadPx else startPadPx
+    val rightPadPx = if (isRtl) startPadPx else endPadPx
     views.setViewPadding(
         R.id.glance_adaptive_appwidget_remoteviews_list_item,
-        horizPadPx,
+        leftPadPx,
         vertPadPx,
-        horizPadPx,
+        rightPadPx,
         vertPadPx,
     )
-    // Always set minimumHeight so ListView recycling and API 31+ reapply reset 84dp back to 0.
+    // Always set minimumHeight so ListView recycling and API 31+ reapply reset 48dp back to 0.
     val minHeightPx =
-        if (scrollable && isFirstContent && isFocused && tiers.height >= HeightTier.H3) {
-            ListDefaults.ScrollableFeaturedMinHeight.toPx(density)
+        if (pendingIntent != null && !stretchHeight) {
+            ListDefaults.MinTappableRowHeight.toPx(density)
         } else {
             0
         }
@@ -338,9 +349,15 @@ private fun ListItem.Compact.buildCompactRemoteViews(
         minHeightPx,
     )
 
-    val titleSizeSp = ListDefaults.compactTitleTextSize(tiers.width, stackedText, uncontained).value
-    val subtitleSizeSp =
-        ListDefaults.compactSubtitleTextSize(tiers.width, stackedText, uncontained).value
+    val titleSizeSp =
+        ListDefaults.compactTitleTextSize(
+                widthTier = tiers.width,
+                stacked = stackedText,
+                hasContainedTrailing = hasContainedTrailing,
+                uncontained = isUncontained,
+            )
+            .value
+    val subtitleSizeSp = ListDefaults.compactSubtitleTextSize().value
     views.setText(
         R.id.glance_adaptive_appwidget_remoteviews_list_item_title,
         title.styledText(),
@@ -370,7 +387,7 @@ private fun ListItem.Compact.buildCompactRemoteViews(
             tertiary.styledText(),
             ListDefaults.TertiaryTextSize.value,
         )
-        val icon = tertiaryIcon
+        val icon = if (narrow) null else tertiaryIcon
         views.setViewVisibility(
             R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary_icon,
             visibility(icon != null),
@@ -392,7 +409,11 @@ private fun ListItem.Compact.buildCompactRemoteViews(
     views.setInt(
         R.id.glance_adaptive_appwidget_remoteviews_list_item_title,
         "setMaxLines",
-        if (expand || uncontained || expandFeatured) 2 else 1,
+        when {
+            isFocused && narrow -> 3
+            isUncontained || expand || (isFocused && tiers.width == WidthTier.W2) -> 2
+            else -> 1
+        },
     )
 
     val leadingView =
@@ -415,11 +436,12 @@ private fun ListItem.Compact.buildCompactRemoteViews(
                 ?: trailingIcon?.let { icon ->
                     icon.buildRemoteViews(
                         context,
-                        if (icon.contained) {
-                            ListDefaults.ContainedItemIconSize
-                        } else {
-                            ListDefaults.ItemIconSize
-                        },
+                        size =
+                            if (icon.contained) {
+                                ListDefaults.ContainedItemIconSize
+                            } else {
+                                ListDefaults.ItemIconSize
+                            },
                         uncontainedTintRes = textColorRes,
                         containerBackgroundRes =
                             if (icon.contained) {
@@ -428,6 +450,7 @@ private fun ListItem.Compact.buildCompactRemoteViews(
                             } else {
                                 0
                             },
+                        glyphSize = ListDefaults.ContainedItemGlyphSize,
                     )
                 }
         }
@@ -438,7 +461,6 @@ private fun ListItem.Compact.buildCompactRemoteViews(
 
 private fun ListItem.Checkbox.buildCheckboxRemoteViews(
     taps: RemoteViewsActions,
-    tiers: SizeTiers,
     useFillInIntent: Boolean,
 ): RemoteViews {
     val context = taps.context
@@ -450,13 +472,20 @@ private fun ListItem.Checkbox.buildCheckboxRemoteViews(
             R.layout.glance_adaptive_appwidget_remoteviews_list_checkbox
         }
     val views = RemoteViews(context.packageName, layoutRes)
+    val minHeightPx =
+        if (pendingIntent != null) ListDefaults.MinTappableRowHeight.toPx(context.density) else 0
+    views.setInt(
+        R.id.glance_adaptive_appwidget_remoteviews_list_item,
+        "setMinimumHeight",
+        minHeightPx,
+    )
     views.bindCheckboxRow(
         context = context,
         iconId = R.id.glance_adaptive_appwidget_remoteviews_list_checkbox_icon,
         titleId = R.id.glance_adaptive_appwidget_remoteviews_list_item_title,
         text = title,
         isChecked = isChecked,
-        textSizeSp = ListDefaults.checkboxTextSize(tiers.width).value,
+        textSizeSp = ListDefaults.CheckboxTextSize.value,
         uncheckedColorRes = R.color.glance_adaptive_appwidget_remoteviews_on_secondary_container,
         defaultColorRes =
             if (useFillInIntent) {
@@ -477,15 +506,13 @@ private fun ListItem.Checkbox.buildCheckboxRemoteViews(
 
 private fun ListItem.DetailCard.buildDetailCardRemoteViews(
     taps: RemoteViewsActions,
-    tiers: SizeTiers,
     useFillInIntent: Boolean,
     expand: Boolean,
-    expandFeatured: Boolean,
 ): RemoteViews {
     val context = taps.context
     val pendingIntent = taps.pendingIntentFor(action)
     val tappableFillIn = useFillInIntent && pendingIntent != null
-    val stretchHeight = (expand || expandFeatured) && !useFillInIntent
+    val stretchHeight = expand && !useFillInIntent
     val layoutRes =
         when {
             stretchHeight ->
@@ -495,7 +522,7 @@ private fun ListItem.DetailCard.buildDetailCardRemoteViews(
             else -> R.layout.glance_adaptive_appwidget_remoteviews_list_detail_card
         }
     val views = RemoteViews(context.packageName, layoutRes)
-    val (bgRes, textColorRes) = itemBackgroundAndTextColor(style, uncontained = false)
+    val (bgRes, textColorRes) = itemBackgroundAndTextColor(style)
     val defaultTextColorRes =
         if (useFillInIntent) {
             0
@@ -506,6 +533,37 @@ private fun ListItem.DetailCard.buildDetailCardRemoteViews(
         R.id.glance_adaptive_appwidget_remoteviews_list_item,
         "setBackgroundResource",
         bgRes,
+    )
+    val density = context.density
+    val horizPadPx =
+        if (style == ListItemStyle.Uncontained) {
+            ListDefaults.UncontainedPadding.toPx(density)
+        } else {
+            ListDefaults.ItemHorizontalPadding.toPx(density)
+        }
+    val vertPadPx =
+        if (style == ListItemStyle.Uncontained) {
+            ListDefaults.UncontainedPadding.toPx(density)
+        } else {
+            8.dp.toPx(density)
+        }
+    views.setViewPadding(
+        R.id.glance_adaptive_appwidget_remoteviews_list_item,
+        horizPadPx,
+        vertPadPx,
+        horizPadPx,
+        vertPadPx,
+    )
+    val minHeightPx =
+        if (pendingIntent != null && !stretchHeight) {
+            ListDefaults.MinTappableRowHeight.toPx(density)
+        } else {
+            0
+        }
+    views.setInt(
+        R.id.glance_adaptive_appwidget_remoteviews_list_item,
+        "setMinimumHeight",
+        minHeightPx,
     )
     views.setDynamicTextColor(
         context,
@@ -522,24 +580,24 @@ private fun ListItem.DetailCard.buildDetailCardRemoteViews(
     views.setText(
         R.id.glance_adaptive_appwidget_remoteviews_list_item_title,
         title.styledText(),
-        ListDefaults.detailCardTitleTextSize(tiers.width).value,
+        ListDefaults.DetailCardTitleTextSize.value,
     )
     views.setInt(
         R.id.glance_adaptive_appwidget_remoteviews_list_item_title,
         "setMaxLines",
-        if (expand || expandFeatured) 2 else 1,
+        if (expand) 2 else 1,
     )
 
     views.setOptionalText(
         R.id.glance_adaptive_appwidget_remoteviews_list_detail_card_body,
         body?.styledText(),
-        ListDefaults.detailCardBodyTextSize(tiers.width).value,
+        ListDefaults.DetailCardBodyTextSize.value,
     )
     if (body != null) {
         views.setInt(
             R.id.glance_adaptive_appwidget_remoteviews_list_detail_card_body,
             "setMaxLines",
-            if (expandFeatured || expand) 4 else 2,
+            if (expand) 4 else 3,
         )
     }
 
@@ -549,7 +607,7 @@ private fun ListItem.DetailCard.buildDetailCardRemoteViews(
         visibility(hasChecklist),
     )
     val count = checklistItems.size.coerceAtMost(ListDefaults.MAX_INLINE_CHECKLIST_ENTRIES)
-    val checkTextSizeSp = ListDefaults.inlineChecklistTextSize(tiers.width).value
+    val checkTextSizeSp = ListDefaults.DetailCardBodyTextSize.value
     for (i in INLINE_CHECK_ROW_IDS.indices) {
         val visible = i < count
         views.setViewVisibility(INLINE_CHECK_ROW_IDS[i], visibility(visible))
@@ -654,16 +712,17 @@ internal fun preApi32CacheKey(
         "${tiers.height}_${nightMask}_${config.densityDpi}_${config.fontScale}_${locales}"
 }
 
-private fun itemBackgroundAndTextColor(style: ListItemStyle, uncontained: Boolean): Pair<Int, Int> =
-    when {
-        uncontained -> 0 to R.color.glance_adaptive_appwidget_remoteviews_on_primary_container
-        style == ListItemStyle.Focused ->
+private fun itemBackgroundAndTextColor(style: ListItemStyle): Pair<Int, Int> =
+    when (style) {
+        ListItemStyle.Uncontained ->
+            0 to R.color.glance_adaptive_appwidget_remoteviews_on_primary_container
+        ListItemStyle.Focused ->
             R.drawable.glance_adaptive_appwidget_remoteviews_list_item_focused_background to
                 R.color.glance_adaptive_appwidget_remoteviews_on_primary_container
-        style == ListItemStyle.Neutral ->
+        ListItemStyle.Neutral ->
             R.drawable.glance_adaptive_appwidget_remoteviews_list_item_muted_background to
                 R.color.glance_adaptive_appwidget_remoteviews_on_surface_variant
-        style == ListItemStyle.Outlined ->
+        ListItemStyle.Outlined ->
             R.drawable.glance_adaptive_appwidget_remoteviews_list_item_outlined_background to
                 R.color.glance_adaptive_appwidget_remoteviews_on_secondary_container
         else ->
@@ -689,7 +748,6 @@ internal object RemoteViewsListApi32Impl {
                     isFirstContent = i == firstContentIdx,
                     showTertiaryText = itemList.showTertiaryText,
                     useFillInIntent = true,
-                    scrollable = true,
                 )
             builder.addItem(i.toLong(), itemViews)
         }

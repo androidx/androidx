@@ -105,3 +105,47 @@ internal fun IconButton.Content(
         )
     }
 }
+
+/**
+ * Draws the compact header trailing primary pill (`52 × 32 dp` filled primary pill with a `20 dp`
+ * `onPrimary` glyph centered inside a `52 × 48 dp` touch target) — the RemoteCompose counterpart of
+ * [IconButton.buildCompactHeaderPillRemoteViews].
+ */
+@RemoteComposable
+@Composable
+internal fun IconButton.CompactHeaderPillContent(
+    taps: RemoteComposeActions,
+    width: Dp,
+    visualHeight: Dp,
+    touchHeight: Dp,
+    glyphSize: Dp,
+) {
+    val tappable = taps.isTappable(action)
+    val description = contentDescription
+    RemoteBox(
+        modifier =
+            RemoteModifier.size(width = width.rdp, height = touchHeight.rdp)
+                .semantics {
+                    contentDescription = description.rs
+                    if (tappable) {
+                        role = RemoteRole.Button
+                    }
+                }
+                .run { with(taps) { widgetClickable(action) } },
+        contentAlignment = RemoteAlignment.Center,
+    ) {
+        RemoteBox(
+            modifier =
+                RemoteModifier.size(width = width.rdp, height = visualHeight.rdp)
+                    .clip(RemoteRoundedCornerShape((visualHeight.value / 2f).rdp))
+                    .background(RemoteComposePalette.primary),
+            contentAlignment = RemoteAlignment.Center,
+        ) {
+            RemoteVectorGlyph(
+                icon = icon,
+                size = glyphSize,
+                tint = RemoteComposePalette.onPrimary,
+            )
+        }
+    }
+}

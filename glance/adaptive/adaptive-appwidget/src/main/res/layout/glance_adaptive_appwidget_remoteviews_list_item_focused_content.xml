@@ -62,8 +62,8 @@
 
             <ImageView
                 android:id="@+id/glance_adaptive_appwidget_remoteviews_list_item_tertiary_icon"
-                android:layout_width="13dp"
-                android:layout_height="13dp"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
                 android:layout_marginEnd="4dp"
                 android:adjustViewBounds="true"
                 android:alpha="0.7"

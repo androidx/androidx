@@ -21,49 +21,33 @@ import androidx.compose.ui.unit.dp
 import androidx.glance.adaptive.core.selection.HeightTier
 
 /**
- * Design geometry and capacity tokens shared by the trailing vertical action rail and compact
- * bottom-end floating action button across backends.
+ * Design geometry and capacity tokens shared by the trailing vertical action rail across backends.
  */
 internal object ActionRailDefaults {
 
     /** Maximum number of actions shown in the trailing vertical rail at [HeightTier.H3]. */
-    const val MAX_ACTIONS_H3: Int = 4
+    const val MAX_ACTIONS_H3: Int = 3
 
     /** Maximum number of actions shown in the trailing vertical rail at [HeightTier.H4] and up. */
-    const val MAX_ACTIONS_H4: Int = 6
+    const val MAX_ACTIONS_H4: Int = 5
 
     /** Width of the trailing vertical action rail on expanded cards (`W3–W4 × H3+`). */
-    val Width: Dp = 32.dp
+    val Width: Dp = 48.dp
 
     /** Horizontal gap between the main card column and the trailing action rail. */
-    val Spacing: Dp = 8.dp
+    val Spacing: Dp = 6.dp
 
-    /** Width of the primary pill button at the top of the trailing action rail. */
-    val PrimaryWidth: Dp = 30.dp
+    /** Square touch-target size (`48 × 48 dp`) enforced for every action slot in the rail. */
+    val SlotSize: Dp = 48.dp
 
-    /** Height of the primary pill button at the top of the trailing action rail at `H4+`. */
-    val PrimaryHeight: Dp = 40.dp
+    /** Visual edge length of the primary rounded-square button centered inside [SlotSize]. */
+    val PrimaryVisualSize: Dp = 38.dp
 
-    /** Height of the primary pill button at the top of the trailing action rail at `H3`. */
-    val PrimaryCompactHeight: Dp = 34.dp
+    /** Corner radius of the primary rounded-square action button at the top of the rail. */
+    val PrimaryCornerRadius: Dp = 12.dp
 
-    /** Glyph size of the primary button in the action rail and floating FAB. */
-    val PrimaryGlyphSize: Dp = 16.dp
-
-    /** Touch-target height of secondary icon buttons in the trailing action rail. */
-    val SecondaryHeight: Dp = 24.dp
-
-    /** Glyph size of secondary icon buttons in the trailing action rail. */
-    val SecondaryGlyphSize: Dp = 15.dp
-
-    /** Vertical gap between buttons inside the trailing action rail. */
-    val ButtonSpacing: Dp = 8.dp
-
-    /** Diameter of the bottom-end floating action button overlaid on compact cards. */
-    val FloatingFabSize: Dp = 32.dp
-
-    /** Inset from the bottom and trailing card edges for the floating action button overlay. */
-    val FloatingFabInset: Dp = 8.dp
+    /** Glyph size of both primary and secondary action buttons in the trailing action rail. */
+    val GlyphSize: Dp = 20.dp
 
     /**
      * Maximum number of rail buttons that fit without clipping inside [availableHeightDp] at
@@ -72,12 +56,6 @@ internal object ActionRailDefaults {
     fun maxFittingActions(availableHeightDp: Float?, heightTier: HeightTier): Int {
         val tierCap = if (heightTier >= HeightTier.H4) MAX_ACTIONS_H4 else MAX_ACTIONS_H3
         if (availableHeightDp == null) return tierCap
-        val primaryHeight =
-            if (heightTier >= HeightTier.H4) PrimaryHeight.value else PrimaryCompactHeight.value
-        val remaining = availableHeightDp - primaryHeight
-        if (remaining < 0f) return 1
-        val secondaryStep = ButtonSpacing.value + SecondaryHeight.value
-        val secondaryCount = (remaining / secondaryStep).toInt().coerceAtLeast(0)
-        return (1 + secondaryCount).coerceAtMost(tierCap)
+        return (availableHeightDp / SlotSize.value).toInt().coerceAtLeast(1).coerceAtMost(tierCap)
     }
 }

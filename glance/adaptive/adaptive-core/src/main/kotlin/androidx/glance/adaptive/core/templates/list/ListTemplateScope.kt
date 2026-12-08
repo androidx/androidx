@@ -38,7 +38,7 @@ import androidx.glance.adaptive.core.templates.buildTemplateText
  * Populates [ListTemplateScope.items] (`item`, `checkboxItem`, `detailCard`, and `divider`), with
  * optional header slots [ListTemplateScope.leading], [ListTemplateScope.title], and either
  * [ListTemplateScope.trailing] (header utility action) or [ListTemplateScope.actions] (adaptive
- * quick-action FAB / rail):
+ * quick actions promoting from header action to trailing action rail):
  * ```kotlin
  * val template = listTemplate {
  *     leading { icon(TemplateIcon.fromResource(R.drawable.ic_calendar)) }
@@ -63,7 +63,7 @@ import androidx.glance.adaptive.core.templates.buildTemplateText
  * @return validated [ListTemplate] instance
  * @throws IllegalArgumentException if a component argument is invalid, [ListTemplateScope.items] is
  *   missing, empty, contains only dividers, or has more than 25 items, or
- *   [ListTemplateScope.actions] is empty or has more than 6 actions
+ *   [ListTemplateScope.actions] is empty or has more than 5 actions
  * @throws IllegalStateException if a header slot block is empty, any slot block is configured more
  *   than once, or both [ListTemplateScope.trailing] and [ListTemplateScope.actions] are configured
  */
@@ -82,7 +82,6 @@ public class ListTemplateScope internal constructor() {
     private var items: List<ListItem> = emptyList()
     private var actions: List<IconButton> = emptyList()
     private var scrollableOverride: Boolean? = null
-    private var showHeaderInCompactHeightOverride: Boolean? = null
 
     /**
      * Configures the header's optional leading icon slot.
@@ -148,16 +147,16 @@ public class ListTemplateScope internal constructor() {
     }
 
     /**
-     * Configures up to 6 optional adaptive quick actions, ordered by priority. Mutually exclusive
+     * Configures up to 5 optional adaptive quick actions, ordered by priority. Mutually exclusive
      * with [trailing].
      *
-     * Compact sizes display the first action as a bottom-right floating action button, while
-     * expanded sizes (`W3–W4 × H3+`) display a trailing vertical action rail led by the first
-     * action.
+     * Compact sizes (`W2 × H2+`, `W3–W4 × H2`) display the first action in the header's trailing
+     * slot, while expanded sizes (`W3–W4 × H3+`) promote all fitting actions to a full-height
+     * trailing vertical action rail led by the first action.
      *
-     * @param content block adding 1 to 6 actions in [ActionsScope]
+     * @param content block adding 1 to 5 actions in [ActionsScope]
      * @throws IllegalArgumentException if [content] adds no actions (and [listTemplate] throws if
-     *   more than 6 actions are added)
+     *   more than 5 actions are added)
      * @throws IllegalStateException if [actions] was already called or [trailing] was already
      *   configured
      */
@@ -177,19 +176,6 @@ public class ListTemplateScope internal constructor() {
     public fun scrollable(value: Boolean = true) {
         check(scrollableOverride == null) { "Scrollable was already configured." }
         scrollableOverride = value
-    }
-
-    /**
-     * Configures whether the header row remains visible at compact heights (defaults to `true`).
-     *
-     * @param value whether to keep the header visible at compact heights
-     * @throws IllegalStateException if [showHeaderInCompactHeight] was already called
-     */
-    public fun showHeaderInCompactHeight(value: Boolean = true) {
-        check(showHeaderInCompactHeightOverride == null) {
-            "showHeaderInCompactHeight was already configured."
-        }
-        showHeaderInCompactHeightOverride = value
     }
 
     /**
@@ -213,7 +199,6 @@ public class ListTemplateScope internal constructor() {
             title = title,
             trailing = trailing,
             isScrollable = scrollableOverride ?: true,
-            showHeaderInCompactHeight = showHeaderInCompactHeightOverride ?: true,
             compactTitle = compactTitle,
             actions = actions,
         )
@@ -306,9 +291,9 @@ public class ListTemplateScope internal constructor() {
 
         /**
          * Appends a quick action button. Index `0` is always styled as the primary button (the
-         * bottom-right floating action button on compact sizes and the top pill button of the
-         * trailing action rail on expanded sizes), while subsequent actions render as uncontained
-         * secondary rail icons.
+         * header action pill on compact sizes and the top rounded-square button of the trailing
+         * action rail on expanded sizes), while subsequent actions render as uncontained secondary
+         * rail icons.
          *
          * @param icon [TemplateIcon] of the action's glyph
          * @param label non-blank accessibility label describing the action

@@ -16,6 +16,6 @@
   -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <corners android:radius="14dp" />
+    <corners android:radius="12dp" />
     <solid android:color="@color/glance_adaptive_appwidget_remoteviews_surface_container_highest" />
 </shape>

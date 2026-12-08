@@ -40,7 +40,7 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:divider="@android:color/transparent"
-        android:dividerHeight="4dp"
+        android:dividerHeight="5dp"
         android:scrollbars="none" />
 
     <FrameLayout

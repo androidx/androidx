@@ -132,6 +132,18 @@ internal object MatrixDefaults {
      */
     val TrailingExtraWidth: Dp = 8.dp
 
+    /** Width of a compact header trailing pill button (`52 × 32 dp` visual in `52 × 48 dp`). */
+    val CompactTrailingPillWidth: Dp = 52.dp
+
+    /** Visual height of a compact header trailing pill button (`52 × 32 dp`). */
+    val CompactTrailingPillVisualHeight: Dp = 32.dp
+
+    /** Touch-target height of a compact header trailing pill button (`52 × 48 dp`). */
+    val CompactTrailingPillTouchHeight: Dp = 48.dp
+
+    /** Glyph size drawn inside a compact header trailing pill button (`20 dp`). */
+    val CompactTrailingPillGlyphSize: Dp = 20.dp
+
     /** Glyph size of an uncontained trailing icon button (e.g. a bare `refresh` icon) at `W2+`. */
     val UncontainedTrailingGlyphSize: Dp = 24.dp
 
@@ -198,26 +210,15 @@ public sealed interface MatrixContent : AppWidgetSelectionResult {
  * Mutually exclusive with [MatrixCardContent.actions] (the bottom supporting row).
  */
 internal sealed interface CardQuickActions {
-    /** Single floating action button overlaid at the card's bottom-end corner. */
-    class Floating(val action: IconButton) : CardQuickActions {
-        override fun equals(other: Any?): Boolean =
-            this === other || (other is Floating && action == other.action)
-
-        override fun hashCode(): Int = action.hashCode()
-
-        override fun toString(): String = "CardQuickActions.Floating(action=$action)"
-    }
-
     /**
      * Vertical action rail placed full-height at the card's trailing edge on expanded sizes (`W3–W4
-     * × H3+`), collapsing to a bottom-end floating action button (`actions[0]`) when shrunk on
-     * dynamic backends.
-     *
-     * Note: dynamic transitions smoothly collapse an expanded `AdaptiveRail` to a floating FAB on
-     * shrink; growing a compact `Floating` card back to `W3–W4 × H3+` renders the full rail on the
-     * next host size update.
+     * × H3+`). When [hideHeader] is `true`, static renderers omit the card header while the rail is
+     * active, and dynamic renderers (such as RemoteCompose) hide the header while the rail is
+     * visible and reveal the header (carrying the promoted primary [MatrixCardContent.trailing]
+     * button on `W2+` via [MatrixCardContent.compactTrailingPill]) when shrunk below `W3 × H3`.
      */
-    class AdaptiveRail(actions: List<IconButton>) : CardQuickActions {
+    class AdaptiveRail(actions: List<IconButton>, val hideHeader: Boolean = true) :
+        CardQuickActions {
         val actions: List<IconButton> = List(actions.size) { i -> actions[i] }
 
         init {
@@ -227,11 +228,15 @@ internal sealed interface CardQuickActions {
         }
 
         override fun equals(other: Any?): Boolean =
-            this === other || (other is AdaptiveRail && actions == other.actions)
+            this === other ||
+                (other is AdaptiveRail &&
+                    actions == other.actions &&
+                    hideHeader == other.hideHeader)
 
-        override fun hashCode(): Int = actions.hashCode()
+        override fun hashCode(): Int = 31 * actions.hashCode() + hideHeader.hashCode()
 
-        override fun toString(): String = "CardQuickActions.AdaptiveRail(actions=$actions)"
+        override fun toString(): String =
+            "CardQuickActions.AdaptiveRail(actions=$actions, hideHeader=$hideHeader)"
     }
 }
 
@@ -242,27 +247,13 @@ internal sealed interface CardQuickActions {
  * Populated by template selectors from their own geometry tokens so the matrix renderer remains
  * template-agnostic.
  *
- * @throws IllegalArgumentException if [compactHeightVerticalPadding] or [compactHeightSlotSpacing]
- *   is negative, or [collapseHeaderTrailingBelowWidthDp] is not positive.
+ * @throws IllegalArgumentException if [collapseHeaderTrailingBelowWidthDp] is not positive.
  */
 internal class LiveResizeSpec(
     val collapseHeaderInCompactHeight: Boolean = false,
-    val collapseLeadingInCompactHeight: Boolean = false,
-    val compactHeightVerticalPadding: Dp? = null,
-    val compactHeightSlotSpacing: Dp? = null,
-    val collapseHeaderHorizontalPaddingInNarrowWidth: Boolean = false,
     val collapseHeaderTrailingBelowWidthDp: Dp? = null,
-    val collapseHeaderTrailingInCompactHeight: Boolean = false,
-    val compactUncontainedTrailingInCompactHeight: Boolean = false,
 ) {
     init {
-        require(compactHeightVerticalPadding == null || compactHeightVerticalPadding.value >= 0f) {
-            "Compact height vertical padding must not be negative, was " +
-                "$compactHeightVerticalPadding."
-        }
-        require(compactHeightSlotSpacing == null || compactHeightSlotSpacing.value >= 0f) {
-            "Compact height slot spacing must not be negative, was $compactHeightSlotSpacing."
-        }
         require(
             collapseHeaderTrailingBelowWidthDp == null ||
                 collapseHeaderTrailingBelowWidthDp.value > 0f
@@ -276,40 +267,18 @@ internal class LiveResizeSpec(
         if (this === other) return true
         if (other !is LiveResizeSpec) return false
         return collapseHeaderInCompactHeight == other.collapseHeaderInCompactHeight &&
-            collapseLeadingInCompactHeight == other.collapseLeadingInCompactHeight &&
-            compactHeightVerticalPadding == other.compactHeightVerticalPadding &&
-            compactHeightSlotSpacing == other.compactHeightSlotSpacing &&
-            collapseHeaderHorizontalPaddingInNarrowWidth ==
-                other.collapseHeaderHorizontalPaddingInNarrowWidth &&
-            collapseHeaderTrailingBelowWidthDp == other.collapseHeaderTrailingBelowWidthDp &&
-            collapseHeaderTrailingInCompactHeight == other.collapseHeaderTrailingInCompactHeight &&
-            compactUncontainedTrailingInCompactHeight ==
-                other.compactUncontainedTrailingInCompactHeight
+            collapseHeaderTrailingBelowWidthDp == other.collapseHeaderTrailingBelowWidthDp
     }
 
     override fun hashCode(): Int {
         var result = collapseHeaderInCompactHeight.hashCode()
-        result = 31 * result + collapseLeadingInCompactHeight.hashCode()
-        result = 31 * result + (compactHeightVerticalPadding?.hashCode() ?: 0)
-        result = 31 * result + (compactHeightSlotSpacing?.hashCode() ?: 0)
-        result = 31 * result + collapseHeaderHorizontalPaddingInNarrowWidth.hashCode()
         result = 31 * result + (collapseHeaderTrailingBelowWidthDp?.hashCode() ?: 0)
-        result = 31 * result + collapseHeaderTrailingInCompactHeight.hashCode()
-        result = 31 * result + compactUncontainedTrailingInCompactHeight.hashCode()
         return result
     }
 
     override fun toString(): String =
         "LiveResizeSpec(collapseHeaderInCompactHeight=$collapseHeaderInCompactHeight, " +
-            "collapseLeadingInCompactHeight=$collapseLeadingInCompactHeight, " +
-            "compactHeightVerticalPadding=$compactHeightVerticalPadding, " +
-            "compactHeightSlotSpacing=$compactHeightSlotSpacing, " +
-            "collapseHeaderHorizontalPaddingInNarrowWidth=" +
-            "$collapseHeaderHorizontalPaddingInNarrowWidth, " +
-            "collapseHeaderTrailingBelowWidthDp=$collapseHeaderTrailingBelowWidthDp, " +
-            "collapseHeaderTrailingInCompactHeight=$collapseHeaderTrailingInCompactHeight, " +
-            "compactUncontainedTrailingInCompactHeight=" +
-            "$compactUncontainedTrailingInCompactHeight)"
+            "collapseHeaderTrailingBelowWidthDp=$collapseHeaderTrailingBelowWidthDp)"
 }
 
 /**
@@ -354,8 +323,10 @@ internal class LiveResizeSpec(
  *   align a text-only header with inset list items beneath it).
  * @property stackHeaderInNarrowWidth Whether a narrow [WidthTier.W1] card stacks its header slots
  *   vertically instead of keeping a compact horizontal header row (defaults to `true`).
- * @property quickActions Optional trailing action rail or bottom-end floating action button
- *   (mutually exclusive with bottom [actions]).
+ * @property compactTrailingPill Whether a contained trailing [IconButton] renders as a compact
+ *   primary pill (`52 × 32 dp` visual inside a `52 × 48 dp` touch target) instead of the classic
+ *   `64 × 56 dp` secondary-container pill.
+ * @property quickActions Optional trailing action rail (mutually exclusive with bottom [actions]).
  * @property liveResize Optional dynamic-renderer live-resize adjustments, or `null` when static.
  * @throws IllegalArgumentException if [leadingSize] or [headerHorizontalPadding] is negative,
  *   [primaryTextSize] is not positive, [compactHeader] is `false` while [leadingSize] is non-null,
@@ -376,6 +347,7 @@ internal class MatrixCardContent(
     val compactHeader: Boolean = leadingSize != null,
     val headerHorizontalPadding: Dp = 0.dp,
     val stackHeaderInNarrowWidth: Boolean = true,
+    val compactTrailingPill: Boolean = false,
     val quickActions: CardQuickActions? = null,
     val liveResize: LiveResizeSpec? = null,
     override val hasDroppedSlots: Boolean = false,
@@ -437,9 +409,10 @@ internal class MatrixBulbContent(
  * @property secondaryMaxWidth Widest [secondary] may be drawn before it is ellipsized, or `null`
  *   when it has the whole content width to itself.
  * @property trailing Component in the header's trailing slot, or `null` when hidden.
- * @property trailingSize Edge length [trailing] is drawn at: [MatrixDefaults.LeadingSize] (clamped
- *   to the content height) when contained, or [MatrixDefaults.uncontainedTrailingHeight] when
- *   uncontained.
+ * @property trailingSize Edge length [trailing] is drawn at:
+ *   [MatrixDefaults.CompactTrailingPillTouchHeight] (clamped to the content height) when
+ *   [compactTrailingPill] is `true`, [MatrixDefaults.LeadingSize] (clamped to the content height)
+ *   for standard contained buttons, or [MatrixDefaults.uncontainedTrailingHeight] when uncontained.
  * @property hero Component in the hero slot, or `null` when hidden.
  * @property heroHeight Height the hero is drawn in, estimated from the container and the slots
  *   around it, for a hero that lays itself out by it, such as an icon grid capping its rows; `null`
@@ -450,8 +423,10 @@ internal class MatrixBulbContent(
  *   content height so short containers do not overflow.
  * @property contentHeight Inner content height of the card (`containerHeight - 2 * padding`), or
  *   `null` when the container has no size, used by full-height side slots such as the action rail.
- * @property quickActions Trailing action rail or floating FAB overlay with sensitive descriptions
- *   already replaced on the lock screen, or `null` when hidden.
+ * @property compactTrailingPill Whether a contained trailing [IconButton] renders as the compact
+ *   primary pill (`52 × 32 dp` visual in `52 × 48 dp` target).
+ * @property quickActions Trailing action rail with sensitive descriptions already replaced on the
+ *   lock screen, or `null` when hidden.
  * @property liveResize Dynamic-renderer live-resize adjustments, or `null` when static.
  */
 internal class ResolvedMatrixCard(
@@ -475,6 +450,7 @@ internal class ResolvedMatrixCard(
     val headerHorizontalPadding: Dp = 0.dp,
     val headerRowMinHeight: Dp = MatrixDefaults.HeaderRowMinHeight,
     val contentHeight: Dp? = null,
+    val compactTrailingPill: Boolean = false,
     val quickActions: CardQuickActions? = null,
     val liveResize: LiveResizeSpec? = null,
 )
@@ -495,12 +471,14 @@ internal class ResolvedMatrixBulb(val component: BulbComponent, val containerSiz
  * leading component alone across the content width, and a row header spans the content height, so a
  * container tighter than its header target along its binding axis gives up padding first (down to 8
  * dp) and only then shrinks the leading, contained trailing, and row min-height slots. When a
- * full-height [CardQuickActions.AdaptiveRail] is present, its width and spacing are deducted from
- * the main column's horizontal budget. In a row, the primary text gets what the leading component,
- * the secondary text and the gaps leave, and is shortened to fit it; the secondary text takes at
- * most 40% of the row, and is ellipsized past it. A contained trailing component takes its resolved
- * size plus [MatrixDefaults.TrailingExtraWidth] from the row, while an uncontained trailing button
- * takes [MatrixDefaults.uncontainedTrailingWidth]; a stacked header drops it. On the lock screen,
+ * full-height [CardQuickActions.AdaptiveRail] is present with `hideHeader = false`, its width and
+ * spacing are deducted from the main column's horizontal budget. In a row, the primary text gets
+ * what the leading component, the secondary text and the gaps leave, and is shortened to fit it;
+ * the secondary text takes at most 40% of the row, and is ellipsized past it. A contained trailing
+ * component takes [MatrixDefaults.CompactTrailingPillWidth] when
+ * [MatrixCardContent.compactTrailingPill] is `true` or its resolved size plus
+ * [MatrixDefaults.TrailingExtraWidth] otherwise, while an uncontained trailing button takes
+ * [MatrixDefaults.uncontainedTrailingWidth]; a stacked header drops it. On the lock screen,
  * sensitive text and action descriptions are replaced first.
  *
  * @param content The components to lay out.
@@ -531,9 +509,13 @@ internal fun resolve(
     val compactHeader = content.compactHeader
     // A stacked header has no room beside its slots for a trailing component.
     val trailing = content.trailing?.takeUnless { stacked }?.shownOn(locked)
+    val compactTrailingPill =
+        content.compactTrailingPill && (trailing as? IconButton)?.contained == true
     val uncontainedTrailing = (trailing as? IconButton)?.contained == false
     val hasHeader =
         leading != null || content.primary != null || secondary != null || trailing != null
+    val railHidesHeader =
+        content.quickActions is CardQuickActions.AdaptiveRail && content.quickActions.hideHeader
 
     var paddingDp = (content.padding ?: MatrixDefaults.padding(tiers)).value
     if (content.padding == null) {
@@ -546,8 +528,12 @@ internal fun resolve(
         val headerTargetHeightDp =
             maxOf(
                 if (leading != null) leadingDefaultDp else 0f,
-                if (trailing != null && !uncontainedTrailing) MatrixDefaults.LeadingSize.value
-                else 0f,
+                when {
+                    trailing == null -> 0f
+                    compactTrailingPill -> MatrixDefaults.CompactTrailingPillTouchHeight.value
+                    !uncontainedTrailing -> MatrixDefaults.LeadingSize.value
+                    else -> 0f
+                },
                 if (!stacked && !compactHeader && hasHeader) MatrixDefaults.HeaderRowMinHeight.value
                 else 0f,
             )
@@ -559,7 +545,7 @@ internal fun resolve(
         }
     }
     val railWidthDeductionDp =
-        if (content.quickActions is CardQuickActions.AdaptiveRail) {
+        if (content.quickActions is CardQuickActions.AdaptiveRail && !railHidesHeader) {
             ActionRailDefaults.Width.value + ActionRailDefaults.Spacing.value
         } else {
             0f
@@ -597,6 +583,14 @@ internal fun resolve(
     val resolvedTrailingSizeDp =
         when {
             trailing == null -> 0f
+            compactTrailingPill ->
+                if (heightDp > 0f) {
+                    MatrixDefaults.CompactTrailingPillTouchHeight.value.coerceAtMost(
+                        contentHeightDp
+                    )
+                } else {
+                    MatrixDefaults.CompactTrailingPillTouchHeight.value
+                }
             uncontainedTrailing ->
                 MatrixDefaults.uncontainedTrailingHeight(tiers, compactHeader).value
             heightDp > 0f -> MatrixDefaults.LeadingSize.value.coerceAtMost(contentHeightDp)
@@ -607,13 +601,17 @@ internal fun resolve(
         if (leading != null) primaryMaxWidthDp -= leadingSizeDp + MatrixDefaults.HeaderSpacing.value
         if (trailing != null) {
             primaryMaxWidthDp -=
-                if (uncontainedTrailing) {
-                    MatrixDefaults.uncontainedTrailingWidth(tiers).value +
-                        MatrixDefaults.HeaderSpacing.value
-                } else {
-                    resolvedTrailingSizeDp +
-                        MatrixDefaults.TrailingExtraWidth.value +
-                        MatrixDefaults.HeaderSpacing.value
+                when {
+                    compactTrailingPill ->
+                        MatrixDefaults.CompactTrailingPillWidth.value +
+                            MatrixDefaults.HeaderSpacing.value
+                    uncontainedTrailing ->
+                        MatrixDefaults.uncontainedTrailingWidth(tiers).value +
+                            MatrixDefaults.HeaderSpacing.value
+                    else ->
+                        resolvedTrailingSizeDp +
+                            MatrixDefaults.TrailingExtraWidth.value +
+                            MatrixDefaults.HeaderSpacing.value
                 }
         }
         secondary
@@ -640,7 +638,7 @@ internal fun resolve(
     val heroHeightDp =
         if (content.hero != null && resolvedContentHeightDp != null) {
             var available = resolvedContentHeightDp
-            if (hasHeader) {
+            if (hasHeader && !railHidesHeader) {
                 available -=
                     spacingDp +
                         estimatedHeaderHeightDp(
@@ -684,6 +682,7 @@ internal fun resolve(
         headerHorizontalPadding = headerHorizontalPadding,
         headerRowMinHeight = headerRowMinHeightDp.dp,
         contentHeight = resolvedContentHeightDp?.dp,
+        compactTrailingPill = compactTrailingPill,
         quickActions = quickActions,
         liveResize = content.liveResize,
     )
@@ -757,10 +756,6 @@ private fun IconButton.redactedIf(locked: Boolean): IconButton {
 private fun CardQuickActions.redactedIf(locked: Boolean): CardQuickActions {
     if (!locked) return this
     return when (this) {
-        is CardQuickActions.Floating -> {
-            val shown = action.redactedIf(locked = true)
-            if (shown === action) this else CardQuickActions.Floating(shown)
-        }
         is CardQuickActions.AdaptiveRail -> {
             var redacted: MutableList<IconButton>? = null
             for (i in actions.indices) {
@@ -778,7 +773,11 @@ private fun CardQuickActions.redactedIf(locked: Boolean): CardQuickActions {
                     redacted?.add(button)
                 }
             }
-            if (redacted != null) CardQuickActions.AdaptiveRail(redacted) else this
+            if (redacted != null) {
+                CardQuickActions.AdaptiveRail(redacted, hideHeader = hideHeader)
+            } else {
+                this
+            }
         }
     }
 }

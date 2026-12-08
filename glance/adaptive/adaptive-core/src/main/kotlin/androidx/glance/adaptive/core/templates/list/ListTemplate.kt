@@ -38,6 +38,7 @@ public value class ListItemStyle private constructor(private val value: Int) {
             Focused -> "Focused"
             Neutral -> "Neutral"
             Outlined -> "Outlined"
+            Uncontained -> "Uncontained"
             else -> "Unknown($value)"
         }
 
@@ -54,6 +55,9 @@ public value class ListItemStyle private constructor(private val value: Int) {
 
         /** Transparent container with a hairline outline for tentative or declined rows. */
         public val Outlined: ListItemStyle = ListItemStyle(3)
+
+        /** Transparent container with no outline for prominent uncontained list headings. */
+        public val Uncontained: ListItemStyle = ListItemStyle(4)
     }
 }
 
@@ -70,9 +74,10 @@ public value class ListItemStyle private constructor(private val value: Int) {
  * - [title] (optional): the header's title.
  * - [trailing] (optional): a header utility button pinned at the header's end (mutually exclusive
  *   with [actions]).
- * - [actions] (optional): up to 6 adaptive quick actions rendered as a bottom-right floating action
- *   button on compact sizes or a trailing action rail on expanded sizes (`W3–W4 × H3+`), mutually
- *   exclusive with [trailing].
+ * - [actions] (optional): up to 5 adaptive quick actions whose primary action renders in the
+ *   header's trailing slot on compact tiers (`W2 × H2+`, `W3–W4 × H2`) and promotes to a
+ *   full-height trailing action rail on expanded tiers (`W3–W4 × H3+`), mutually exclusive with
+ *   [trailing].
  *
  * ```kotlin
  * val template = listTemplate {
@@ -89,10 +94,10 @@ public value class ListItemStyle private constructor(private val value: Int) {
  *
  * @param items The list items, in display order, copied so later changes to the caller's list are
  *   not seen.
- * @param actions Optional adaptive quick actions (up to 6, index `0` is the primary FAB action),
- *   copied so later changes to the caller's list are not seen. Mutually exclusive with [trailing].
+ * @param actions Optional adaptive quick actions (up to 5, index `0` is the primary action), copied
+ *   so later changes to the caller's list are not seen. Mutually exclusive with [trailing].
  * @throws IllegalArgumentException if [items] has fewer than 1 or more than 25 entries, contains
- *   only dividers, [actions] exceeds 6 entries, or both [trailing] and [actions] are populated.
+ *   only dividers, [actions] exceeds 5 entries, or both [trailing] and [actions] are populated.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class ListTemplate
@@ -112,10 +117,6 @@ public constructor(
      * Whether the list may scroll on scrollable surfaces (non-scrollable surfaces always slice).
      */
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public val isScrollable: Boolean = true,
-    /** Whether the header row remains visible at compact heights. */
-    @get:JvmName("shouldShowHeaderInCompactHeight")
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public val showHeaderInCompactHeight: Boolean = true,
     /**
      * Optional short title (e.g. `TemplateText("10/6")` or `TemplateText("Brief")`) used in narrow
      * `W1` headers or prefixed to the first [ListItem.Compact] row when the header is hidden at
@@ -130,9 +131,9 @@ public constructor(
     public val items: List<ListItem> = List(items.size) { i -> items[i] }
 
     /**
-     * Adaptive quick actions (0 to 6; index `0` is the primary FAB action and subsequent indices
-     * are secondary rail actions — visual container styling is determined by index rather than
-     * [IconButton.contained]).
+     * Adaptive quick actions (0 to 5; index `0` is the primary action promoted from the header to
+     * the top of the trailing action rail, and subsequent indices are secondary rail actions —
+     * visual container styling is determined by index rather than [IconButton.contained]).
      */
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val actions: List<IconButton> = List(actions.size) { i -> actions[i] }
@@ -155,7 +156,6 @@ public constructor(
             items == other.items &&
             actions == other.actions &&
             isScrollable == other.isScrollable &&
-            showHeaderInCompactHeight == other.showHeaderInCompactHeight &&
             compactTitle == other.compactTitle
     }
 
@@ -166,15 +166,13 @@ public constructor(
         result = 31 * result + items.hashCode()
         result = 31 * result + actions.hashCode()
         result = 31 * result + isScrollable.hashCode()
-        result = 31 * result + showHeaderInCompactHeight.hashCode()
         result = 31 * result + (compactTitle?.hashCode() ?: 0)
         return result
     }
 
     override fun toString(): String =
         "ListTemplate(leading=$leading, title=$title, trailing=$trailing, items=$items, " +
-            "actions=$actions, isScrollable=$isScrollable, " +
-            "showHeaderInCompactHeight=$showHeaderInCompactHeight, compactTitle=$compactTitle)"
+            "actions=$actions, isScrollable=$isScrollable, compactTitle=$compactTitle)"
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public companion object {
@@ -184,8 +182,8 @@ public constructor(
         /** Most items a [ListTemplate] holds to stay well within Binder IPC limits. */
         internal const val MAX_ITEMS: Int = 25
 
-        /** Most adaptive quick actions a [ListTemplate] holds (1 primary FAB + up to 5 rail). */
-        internal const val MAX_ACTIONS: Int = 6
+        /** Most adaptive quick actions a [ListTemplate] holds (1 primary + up to 4 rail). */
+        internal const val MAX_ACTIONS: Int = 5
 
         internal val Rule: TemplateRule<ListTemplate> =
             TemplateRule(

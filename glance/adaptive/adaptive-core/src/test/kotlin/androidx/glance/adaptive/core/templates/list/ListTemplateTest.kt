@@ -182,6 +182,7 @@ class ListTemplateTest {
         assertThat(ListItemStyle.Focused.toString()).isEqualTo("Focused")
         assertThat(ListItemStyle.Neutral.toString()).isEqualTo("Neutral")
         assertThat(ListItemStyle.Outlined.toString()).isEqualTo("Outlined")
+        assertThat(ListItemStyle.Uncontained.toString()).isEqualTo("Uncontained")
     }
 
     @Test
@@ -225,16 +226,6 @@ class ListTemplateTest {
                     title = base.title,
                     trailing = base.trailing,
                     isScrollable = false,
-                )
-            )
-        assertThat(base)
-            .isNotEqualTo(
-                ListTemplate(
-                    items = base.items,
-                    leading = base.leading,
-                    title = base.title,
-                    trailing = base.trailing,
-                    showHeaderInCompactHeight = false,
                 )
             )
         assertThat(base)

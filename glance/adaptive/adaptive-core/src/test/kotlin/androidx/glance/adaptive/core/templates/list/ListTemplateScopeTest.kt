@@ -66,7 +66,6 @@ class ListTemplateScopeTest {
         assertThat(template.title).isEqualTo(TemplateText("Oct 6, TUE", "Today"))
         assertThat(template.trailing)
             .isEqualTo(IconButton(ADD_ICON.resId, "Create event", CREATE_EVENT, "Add"))
-        assertThat(template.showHeaderInCompactHeight).isTrue()
         assertThat(template.compactTitle).isNull()
         assertThat(template.items)
             .containsExactly(
@@ -91,21 +90,21 @@ class ListTemplateScopeTest {
     @Test
     fun listTemplate_partialHeaderCompactOptionsAndUncontainedButton() {
         val template = listTemplate {
-            showHeaderInCompactHeight(false)
             compactTitle("10/6") { sensitive("Date") }
             leading { icon(CALENDAR_ICON, contentDescription = "Calendar") }
             trailing {
                 iconButton(ADD_ICON, "Refresh", contained = false) { onClick(CREATE_EVENT) }
             }
-            items { item("Standup") }
+            items { item("Standup") { style(ListItemStyle.Uncontained) } }
         }
 
         assertThat(template.leading).isEqualTo(Icon(CALENDAR_ICON.resId, "Calendar"))
         assertThat(template.title).isNull()
         assertThat(template.trailing)
             .isEqualTo(IconButton(ADD_ICON.resId, "Refresh", CREATE_EVENT, contained = false))
-        assertThat(template.showHeaderInCompactHeight).isFalse()
         assertThat(template.compactTitle).isEqualTo(TemplateText("10/6", "Date"))
+        assertThat((template.items.single() as ListItem.Compact).style)
+            .isEqualTo(ListItemStyle.Uncontained)
     }
 
     @Test
@@ -131,13 +130,6 @@ class ListTemplateScopeTest {
             listTemplate {
                 scrollable(false)
                 scrollable(true)
-                items { item("Event") }
-            }
-        }
-        assertThrows(IllegalStateException::class.java) {
-            listTemplate {
-                showHeaderInCompactHeight(false)
-                showHeaderInCompactHeight(true)
                 items { item("Event") }
             }
         }
@@ -592,14 +584,14 @@ class ListTemplateScopeTest {
             assertThrows(IllegalArgumentException::class.java) {
                 listTemplate {
                     actions {
-                        for (i in 1..7) {
+                        for (i in 1..6) {
                             action(ADD_ICON, "Action $i")
                         }
                     }
                     items { item("Event") }
                 }
             }
-        assertThat(overflowError).hasMessageThat().contains("at most 6 actions")
+        assertThat(overflowError).hasMessageThat().contains("at most 5 actions")
     }
 
     @Test

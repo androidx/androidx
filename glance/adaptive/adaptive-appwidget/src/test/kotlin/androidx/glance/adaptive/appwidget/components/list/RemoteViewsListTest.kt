@@ -281,7 +281,7 @@ class RemoteViewsListTest {
     }
 
     @Test
-    fun layoutModes_expandSingleAndExpandFeaturedApplyLayoutWeightAndTwoLineTitles() {
+    fun layoutModes_expandSingleAppliesLayoutWeightAndTwoLineTitles() {
         val expandSingleCompact =
             ItemList(
                 items =
@@ -347,39 +347,10 @@ class RemoteViewsListTest {
                     .maxLines
             )
             .isEqualTo(4)
-
-        val expandFeatured =
-            ItemList(
-                items =
-                    listOf(
-                        ListItem.Compact(
-                            title = TemplateText("Hero"),
-                            style = ListItemStyle.Focused,
-                        ),
-                        ListItem.Compact(title = TemplateText("Secondary")),
-                    ),
-                layoutMode = ItemListLayoutMode.ExpandFeatured,
-            )
-        val featuredRows =
-            collectListRows(
-                inflate(
-                    expandFeatured.buildRemoteViews(taps, SizeTiers(WidthTier.W2, HeightTier.H3))
-                )
-            )
-        assertThat((featuredRows[0].layoutParams as LinearLayout.LayoutParams).weight).isEqualTo(1f)
-        assertThat(
-                featuredRows[0]
-                    .findViewById<TextView>(
-                        R.id.glance_adaptive_appwidget_remoteviews_list_item_title
-                    )
-                    .maxLines
-            )
-            .isEqualTo(2)
-        assertThat((featuredRows[1].layoutParams as LinearLayout.LayoutParams).weight).isEqualTo(0f)
     }
 
     @Test
-    fun narrowW1CompactItem_hidesLeadingAndTrailingIcons() {
+    fun narrowW1CompactItem_hidesLeadingTrailingAndTertiaryIconsWhileKeepingTertiaryText() {
         val list =
             ItemList(
                 items =
@@ -387,16 +358,20 @@ class RemoteViewsListTest {
                         ListItem.Compact(
                             title = TemplateText("Out of Office"),
                             subtitle = TemplateText("16:00 - 18:00"),
+                            tertiaryText = TemplateText("204-Phone-Room"),
+                            tertiaryIcon =
+                                Icon(R.drawable.glance_adaptive_appwidget_ic_checkbox_checked),
                             leadingIcon =
                                 Icon(R.drawable.glance_adaptive_appwidget_ic_checkbox_checked),
                             trailingIcon =
                                 Icon(R.drawable.glance_adaptive_appwidget_ic_checkbox_unchecked),
                         )
-                    )
+                    ),
+                showTertiaryText = true,
             )
         val row =
             collectListRows(
-                    inflate(list.buildRemoteViews(taps, SizeTiers(WidthTier.W1, HeightTier.H2)))
+                    inflate(list.buildRemoteViews(taps, SizeTiers(WidthTier.W1, HeightTier.H3)))
                 )
                 .single()
         assertThat(
@@ -407,6 +382,20 @@ class RemoteViewsListTest {
         assertThat(
                 row.findViewById<View>(
                         R.id.glance_adaptive_appwidget_remoteviews_list_item_trailing
+                    )
+                    .visibility
+            )
+            .isEqualTo(View.GONE)
+        assertThat(
+                row.findViewById<View>(
+                        R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary_row
+                    )
+                    .visibility
+            )
+            .isEqualTo(View.VISIBLE)
+        assertThat(
+                row.findViewById<View>(
+                        R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary_icon
                     )
                     .visibility
             )
@@ -509,68 +498,75 @@ class RemoteViewsListTest {
     }
 
     @Test
-    fun scrollableFeaturedMinHeight_appliesAtH3PlusAndResetsOnListViewRecycle() {
-        val h3Tiers = SizeTiers(WidthTier.W3, HeightTier.H3)
-        val h2Tiers = SizeTiers(WidthTier.W3, HeightTier.H2)
-        val expectedMinHeightPx = ListDefaults.ScrollableFeaturedMinHeight.toPx(context.density)
+    fun tappableRows_enforce48dpMinHeightAndResetOnListViewRecycle() {
+        val tiers = SizeTiers(WidthTier.W3, HeightTier.H3)
+        val expectedMinHeightPx = ListDefaults.MinTappableRowHeight.toPx(context.density)
 
-        val heroFocused =
+        val tappableRow =
             ListItem.Compact(
                 title = TemplateText("Hero"),
                 subtitle = TemplateText("Sub"),
+                action = LAUNCH_ACTION,
                 style = ListItemStyle.Focused,
             )
-        val recycledRow =
+        val nonTappableRow =
             ListItem.Compact(
-                title = TemplateText("Later item"),
+                title = TemplateText("Read-only preview"),
                 subtitle = TemplateText("Sub"),
-                trailingIcon =
-                    Icon(
-                        R.drawable.glance_adaptive_appwidget_ic_checkbox_checked,
-                        contained = true,
-                    ),
-                style = ListItemStyle.Default,
+                style = ListItemStyle.Focused,
             )
 
-        // At H3+, first scrollable Focused item gets 84dp minimumHeight.
-        val heroRv =
-            heroFocused.toRemoteViews(
-                taps = taps,
-                tiers = h3Tiers,
-                isFirstContent = true,
-                showTertiaryText = false,
-                useFillInIntent = true,
-                scrollable = true,
-            )
-        val recycledView = inflate(heroRv)
-        assertThat(recycledView.minimumHeight).isEqualTo(expectedMinHeightPx)
-
-        // Reapplying a later row sharing the stacked layout resets minimumHeight back to 0.
-        recycledRow
-            .toRemoteViews(
-                taps = taps,
-                tiers = h3Tiers,
-                isFirstContent = false,
-                showTertiaryText = false,
-                useFillInIntent = true,
-                scrollable = true,
-            )
-            .reapply(context, recycledView)
-        assertThat(recycledView.minimumHeight).isEqualTo(0)
-
-        // At H2, first scrollable Focused item does not apply 84dp minimumHeight.
-        val h2Hero =
+        // Tappable Compact row enforces 48dp min height.
+        val tappableView =
             inflate(
-                heroFocused.toRemoteViews(
+                tappableRow.toRemoteViews(
                     taps = taps,
-                    tiers = h2Tiers,
+                    tiers = tiers,
                     isFirstContent = true,
                     showTertiaryText = false,
                     useFillInIntent = true,
-                    scrollable = true,
                 )
             )
-        assertThat(h2Hero.minimumHeight).isEqualTo(0)
+        assertThat(tappableView.minimumHeight).isEqualTo(expectedMinHeightPx)
+
+        // Reapplying a non-tappable row sharing the layout resets minimumHeight back to 0.
+        nonTappableRow
+            .toRemoteViews(
+                taps = taps,
+                tiers = tiers,
+                isFirstContent = false,
+                showTertiaryText = false,
+                useFillInIntent = true,
+            )
+            .reapply(context, tappableView)
+        assertThat(tappableView.minimumHeight).isEqualTo(0)
+
+        // Tappable Checkbox enforces 48dp min height; inert Checkbox stays at 0.
+        val tappableCheckbox =
+            inflate(
+                ListItem.Checkbox(TemplateText("Flour"), action = CALLBACK_ACTION)
+                    .toRemoteViews(
+                        taps = taps,
+                        tiers = tiers,
+                        isFirstContent = false,
+                        showTertiaryText = false,
+                        useFillInIntent = true,
+                    )
+            )
+        assertThat(tappableCheckbox.minimumHeight).isEqualTo(expectedMinHeightPx)
+
+        val inertCheckbox =
+            inflate(
+                ListItem.Checkbox(TemplateText("Flour"))
+                    .toRemoteViews(
+                        taps = taps,
+                        tiers = tiers,
+                        isFirstContent = false,
+                        showTertiaryText = false,
+                        useFillInIntent = true,
+                    )
+            )
+        assertThat(inertCheckbox.minimumHeight).isEqualTo(0)
     }
 
     @Test
@@ -593,7 +589,6 @@ class RemoteViewsListTest {
                         isFirstContent = true,
                         showTertiaryText = false,
                         useFillInIntent = true,
-                        scrollable = true,
                     )
             )
         ListItem.Checkbox(TemplateText("Flour"), isChecked = false, action = CALLBACK_ACTION)
@@ -603,7 +598,6 @@ class RemoteViewsListTest {
                 isFirstContent = false,
                 showTertiaryText = false,
                 useFillInIntent = true,
-                scrollable = true,
             )
             .reapply(context, checkboxView)
         assertThat(
@@ -639,7 +633,6 @@ class RemoteViewsListTest {
                         isFirstContent = true,
                         showTertiaryText = true,
                         useFillInIntent = true,
-                        scrollable = true,
                     )
             )
         ListItem.Compact(
@@ -654,7 +647,6 @@ class RemoteViewsListTest {
                 isFirstContent = true,
                 showTertiaryText = true,
                 useFillInIntent = true,
-                scrollable = true,
             )
             .reapply(context, compactView)
         assertThat(
@@ -694,7 +686,6 @@ class RemoteViewsListTest {
                         isFirstContent = true,
                         showTertiaryText = false,
                         useFillInIntent = true,
-                        scrollable = true,
                     )
             )
         val recycledInlineTitle =
@@ -716,7 +707,6 @@ class RemoteViewsListTest {
                 isFirstContent = false,
                 showTertiaryText = false,
                 useFillInIntent = true,
-                scrollable = true,
             )
             .reapply(context, detailView)
         assertThat(recycledInlineTitle.currentTextColor).isEqualTo(expectedDefaultColor)
@@ -733,32 +723,32 @@ class RemoteViewsListTest {
     }
 
     @Test
-    fun layoutModes_uncontainedSingleAndContainedTrailingIconAndIconReapply() {
+    fun uncontainedStyleAndContainedTrailingIconAndIconReapply() {
         val uncontainedList =
             ItemList(
                 items =
                     listOf(
                         ListItem.Compact(
-                            title = TemplateText("Only Event"),
-                            subtitle = TemplateText("10:00"),
-                            style = ListItemStyle.Focused,
+                            title = TemplateText("Low-Knead Bread Recipe"),
+                            style = ListItemStyle.Uncontained,
                         )
                     ),
-                layoutMode = ItemListLayoutMode.UncontainedSingle,
+                layoutMode = ItemListLayoutMode.ExpandSingle,
             )
         val uncontainedRow =
             collectListRows(
                     inflate(
                         uncontainedList.buildRemoteViews(
                             taps,
-                            SizeTiers(WidthTier.W1, HeightTier.H1),
+                            SizeTiers(WidthTier.W2, HeightTier.H1),
                         )
                     )
                 )
                 .single()
+        val expectedPadPx = ListDefaults.UncontainedPadding.toPx(context.density)
         assertThat(uncontainedRow.background).isNull()
-        assertThat(uncontainedRow.paddingLeft).isEqualTo(0)
-        assertThat(uncontainedRow.paddingTop).isEqualTo(0)
+        assertThat(uncontainedRow.paddingLeft).isEqualTo(expectedPadPx)
+        assertThat(uncontainedRow.paddingTop).isEqualTo(expectedPadPx)
         assertThat((uncontainedRow.layoutParams as LinearLayout.LayoutParams).weight).isEqualTo(1f)
         assertThat(
                 uncontainedRow
@@ -934,6 +924,185 @@ class RemoteViewsListTest {
         assertThat(inertTemplate.isBroadcast).isTrue()
         assertThat(shadowOf(inertTemplate).savedIntent.component?.className)
             .isEqualTo(AdaptiveListClickReceiver::class.java.name)
+    }
+
+    @Test
+    fun v4VisualTokens_maxLinesDetailMinHeightContainedGlyphRtlAndOutlinedRadius() {
+        val density = context.resources.displayMetrics.density
+        // Compact maxLines: 3 at W1 Focused, 2 at W2 Focused, 1 at W3 Focused, 2 for Uncontained.
+        val focusedItem =
+            ListItem.Compact(
+                title = TemplateText("Widget Weekly Sync"),
+                subtitle = TemplateText("10:30"),
+                style = ListItemStyle.Focused,
+            )
+        val w1Focused =
+            inflate(
+                ItemList(listOf(focusedItem))
+                    .buildRemoteViews(taps, SizeTiers(WidthTier.W1, HeightTier.H3))
+            )
+        assertThat(
+                w1Focused
+                    .findViewById<TextView>(
+                        R.id.glance_adaptive_appwidget_remoteviews_list_item_title
+                    )
+                    .maxLines
+            )
+            .isEqualTo(3)
+
+        val w2Focused =
+            inflate(
+                ItemList(listOf(focusedItem))
+                    .buildRemoteViews(taps, SizeTiers(WidthTier.W2, HeightTier.H3))
+            )
+        assertThat(
+                w2Focused
+                    .findViewById<TextView>(
+                        R.id.glance_adaptive_appwidget_remoteviews_list_item_title
+                    )
+                    .maxLines
+            )
+            .isEqualTo(2)
+
+        val w3Focused =
+            inflate(
+                ItemList(listOf(focusedItem))
+                    .buildRemoteViews(taps, SizeTiers(WidthTier.W3, HeightTier.H3))
+            )
+        assertThat(
+                w3Focused
+                    .findViewById<TextView>(
+                        R.id.glance_adaptive_appwidget_remoteviews_list_item_title
+                    )
+                    .maxLines
+            )
+            .isEqualTo(1)
+
+        val uncontainedHeading =
+            inflate(
+                ItemList(
+                        listOf(
+                            ListItem.Compact(
+                                title = TemplateText("Low-Knead Bread Recipe"),
+                                style = ListItemStyle.Uncontained,
+                            )
+                        )
+                    )
+                    .buildRemoteViews(taps, SizeTiers(WidthTier.W2, HeightTier.H3))
+            )
+        assertThat(
+                uncontainedHeading
+                    .findViewById<TextView>(
+                        R.id.glance_adaptive_appwidget_remoteviews_list_item_title
+                    )
+                    .maxLines
+            )
+            .isEqualTo(2)
+
+        // DetailCard: 48dp minHeight when tappable, 0 when inert or ExpandSingle, and 4dp padding
+        // when Uncontained.
+        val tappableDetail =
+            inflate(
+                ItemList(listOf(ListItem.DetailCard(TemplateText("Note"), action = LAUNCH_ACTION)))
+                    .buildRemoteViews(taps, SizeTiers(WidthTier.W3, HeightTier.H3))
+            )
+        assertThat(collectListRows(tappableDetail).single().minimumHeight)
+            .isEqualTo((48 * density).toInt())
+
+        val expandedDetail =
+            inflate(
+                ItemList(
+                        items =
+                            listOf(
+                                ListItem.DetailCard(TemplateText("Note"), action = LAUNCH_ACTION)
+                            ),
+                        layoutMode = ItemListLayoutMode.ExpandSingle,
+                    )
+                    .buildRemoteViews(taps, SizeTiers(WidthTier.W3, HeightTier.H1))
+            )
+        assertThat(collectListRows(expandedDetail).single().minimumHeight).isEqualTo(0)
+
+        val uncontainedDetail =
+            inflate(
+                ItemList(
+                        listOf(
+                            ListItem.DetailCard(
+                                title = TemplateText("Bare"),
+                                style = ListItemStyle.Uncontained,
+                            )
+                        )
+                    )
+                    .buildRemoteViews(taps, SizeTiers(WidthTier.W3, HeightTier.H3))
+            )
+        val uncontainedDetailRow = collectListRows(uncontainedDetail).single()
+        assertThat(uncontainedDetailRow.minimumHeight).isEqualTo(0)
+        assertThat(uncontainedDetailRow.paddingLeft).isEqualTo((4 * density).toInt())
+        assertThat(uncontainedDetailRow.paddingTop).isEqualTo((4 * density).toInt())
+
+        // Contained trailing icon uses 40dp circle with 20dp inner glyph, and swaps 12dp/10dp
+        // padding in RTL.
+        val containedItem =
+            ListItem.Compact(
+                title = TemplateText("12 days"),
+                subtitle = TemplateText("Yosemite"),
+                trailingIcon = Icon(android.R.drawable.ic_menu_compass, contained = true),
+            )
+        val ltrRoot =
+            inflate(
+                ItemList(listOf(containedItem))
+                    .buildRemoteViews(taps, SizeTiers(WidthTier.W3, HeightTier.H3))
+            )
+        val ltrRow = collectListRows(ltrRoot).single()
+        assertThat(ltrRow.paddingLeft).isEqualTo((12 * density).toInt())
+        assertThat(ltrRow.paddingRight).isEqualTo((10 * density).toInt())
+        val trailingContainer =
+            ltrRow.findViewById<ViewGroup>(
+                R.id.glance_adaptive_appwidget_remoteviews_list_item_trailing
+            )
+        val iconCircle =
+            trailingContainer.findViewById<View>(
+                R.id.glance_adaptive_appwidget_remoteviews_icon_container
+            )
+        val glyph =
+            trailingContainer.findViewById<ImageView>(
+                R.id.glance_adaptive_appwidget_remoteviews_icon
+            )
+        // 40dp circle around 20dp glyph -> 10dp inset padding on each side and 20dp glyph maxSize.
+        assertThat(iconCircle.paddingLeft).isEqualTo((10 * density).toInt())
+        assertThat(glyph.maxWidth).isEqualTo((20 * density).toInt())
+        assertThat(glyph.maxHeight).isEqualTo((20 * density).toInt())
+
+        val rtlConfig = android.content.res.Configuration(context.resources.configuration)
+        rtlConfig.setLayoutDirection(java.util.Locale.forLanguageTag("ar"))
+        val rtlContext = context.createConfigurationContext(rtlConfig)
+        val rtlTaps = RemoteViewsActions(rtlContext, widgetName = "test_list")
+        val rtlRoot =
+            ItemList(listOf(containedItem))
+                .buildRemoteViews(rtlTaps, SizeTiers(WidthTier.W3, HeightTier.H3))
+                .apply(rtlContext, FrameLayout(rtlContext))
+        val rtlRow = collectListRows(rtlRoot).single()
+        assertThat(rtlRow.paddingLeft).isEqualTo((10 * density).toInt())
+        assertThat(rtlRow.paddingRight).isEqualTo((12 * density).toInt())
+
+        // Outlined rows use 12dp corner radius drawable, distinct from Divider's 11dp drawable.
+        val outlinedAndDivider =
+            inflate(
+                ItemList(
+                        listOf(
+                            ListItem.Compact(
+                                title = TemplateText("Outlined"),
+                                style = ListItemStyle.Outlined,
+                            ),
+                            ListItem.Divider(TemplateText("TOMORROW")),
+                        )
+                    )
+                    .buildRemoteViews(taps, SizeTiers(WidthTier.W3, HeightTier.H3))
+            )
+        val rows = collectListRows(outlinedAndDivider)
+        val outlinedBg = rows[0].background as android.graphics.drawable.GradientDrawable
+        val dividerBg = rows[1].background as android.graphics.drawable.GradientDrawable
+        assertThat(outlinedBg.cornerRadius).isWithin(0.5f).of(12 * density)
+        assertThat(dividerBg.cornerRadius).isWithin(0.5f).of(11 * density)
     }
 
     private fun inflate(rv: android.widget.RemoteViews): View =

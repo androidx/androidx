@@ -30,6 +30,7 @@ import androidx.glance.adaptive.appwidget.components.graph.GraphDefaults
 import androidx.glance.adaptive.appwidget.components.graph.buildRemoteViews
 import androidx.glance.adaptive.appwidget.components.icon.buildRemoteViews
 import androidx.glance.adaptive.appwidget.components.iconbutton.IconButtonDefaults
+import androidx.glance.adaptive.appwidget.components.iconbutton.buildCompactHeaderPillRemoteViews
 import androidx.glance.adaptive.appwidget.components.iconbutton.buildRemoteViews
 import androidx.glance.adaptive.appwidget.components.icongrid.buildRemoteViews
 import androidx.glance.adaptive.appwidget.components.list.bindScrollableList
@@ -279,7 +280,12 @@ private fun header(taps: RemoteViewsActions, card: ResolvedMatrixCard): RemoteVi
         val trailing = card.trailing
         views.setSlot(
             R.id.glance_adaptive_appwidget_remoteviews_slot_trailing,
-            trailing?.toRemoteViews(taps, card.trailingSize, card.tiers),
+            trailing?.toRemoteViews(
+                taps,
+                card.trailingSize,
+                card.tiers,
+                card.compactTrailingPill,
+            ),
             tappable = trailing?.isTappable(taps) == true,
         )
     }
@@ -341,23 +347,26 @@ private fun TrailingComponent.toRemoteViews(
     taps: RemoteViewsActions,
     size: Dp,
     tiers: SizeTiers,
+    compactTrailingPill: Boolean,
 ): RemoteViews =
     when (this) {
         is IconButton ->
-            if (contained) {
-                buildRemoteViews(
-                    taps,
-                    diameter = size,
-                    glyphSize = size * IconButtonDefaults.TrailingGlyphRatio,
-                    width = size + MatrixDefaults.TrailingExtraWidth,
-                )
-            } else {
-                buildRemoteViews(
-                    taps,
-                    diameter = size,
-                    glyphSize = MatrixDefaults.uncontainedTrailingGlyphSize(tiers),
-                    width = MatrixDefaults.uncontainedTrailingWidth(tiers),
-                )
+            when {
+                compactTrailingPill && contained -> buildCompactHeaderPillRemoteViews(taps)
+                contained ->
+                    buildRemoteViews(
+                        taps,
+                        diameter = size,
+                        glyphSize = size * IconButtonDefaults.TrailingGlyphRatio,
+                        width = size + MatrixDefaults.TrailingExtraWidth,
+                    )
+                else ->
+                    buildRemoteViews(
+                        taps,
+                        diameter = size,
+                        glyphSize = MatrixDefaults.uncontainedTrailingGlyphSize(tiers),
+                        width = MatrixDefaults.uncontainedTrailingWidth(tiers),
+                    )
             }
     }
 

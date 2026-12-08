@@ -98,3 +98,21 @@ internal fun IconButton.buildRemoteViews(
     taps.pendingIntentFor(action)?.let { views.setOnClickPendingIntent(buttonId, it) }
     return views
 }
+
+/**
+ * Draws the compact header trailing primary pill (`52 × 32 dp` filled primary pill with a `20 dp`
+ * `on_primary` glyph centered inside a `52 × 48 dp` touch target).
+ */
+internal fun IconButton.buildCompactHeaderPillRemoteViews(taps: RemoteViewsActions): RemoteViews {
+    val views =
+        RemoteViews(
+            taps.context.packageName,
+            R.layout.glance_adaptive_appwidget_remoteviews_header_pill,
+        )
+    val buttonId = R.id.glance_adaptive_appwidget_remoteviews_icon_button
+    val glyphId = R.id.glance_adaptive_appwidget_remoteviews_icon_button_glyph
+    views.setImageViewResource(glyphId, icon)
+    views.setContentDescription(buttonId, contentDescription)
+    taps.pendingIntentFor(action)?.let { views.setOnClickPendingIntent(buttonId, it) }
+    return views
+}
