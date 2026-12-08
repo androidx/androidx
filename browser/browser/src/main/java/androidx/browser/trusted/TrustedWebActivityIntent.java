@@ -56,7 +56,7 @@ public final class TrustedWebActivityIntent {
      * sent to the browser. This extra will then store the original link in case the browser needs
      * different logic for Protocol Handlers and regular links.
      *
-     * {@see https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/protocol_handlers}
+     * @see <a href="https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/protocol_handlers">Protocol Handlers</a>
      *
      * @return The original URL before being processed by a Protocol Handler, or null if this was
      *         never a custom data scheme link.
@@ -74,7 +74,7 @@ public final class TrustedWebActivityIntent {
     /**
      * Used for Launch Handler API to provide client mode to a browser.
      *
-     * {@see https://developer.mozilla.org/en-US/docs/Web/API/Launch_Handler_API}
+     * @see <a href="https://developer.mozilla.org/en-US/docs/Web/API/Launch_Handler_API">Launch Handler API</a>
      *
      * @return An integer that represents Launch Handler API client mode.
      */

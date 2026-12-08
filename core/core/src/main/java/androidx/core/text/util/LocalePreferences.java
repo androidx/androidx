@@ -78,7 +78,7 @@ public final class LocalePreferences {
      * Return the user's preference of the hour cycle which is from
      * {@link Locale#getDefault(Locale.Category)}. The returned result is resolved and
      * bases on the {@code Locale#getDefault(Locale.Category)}. It is one of the strings defined in
-     * {@see HourCycle}, e.g. {@code HourCycle#H11}.
+     * {@link HourCycle}, e.g. {@code HourCycle#H11}.
      */
     @HourCycle.HourCycleTypes
     public static @NonNull String getHourCycle() {
@@ -88,7 +88,7 @@ public final class LocalePreferences {
     /**
      * Return the hour cycle setting of the inputted {@link Locale}. The returned result is resolved
      * and based on the input {@code Locale}. It is one of the strings defined in
-     * {@see HourCycle}, e.g. {@code HourCycle#H11}.
+     * {@link HourCycle}, e.g. {@code HourCycle#H11}.
      */
     @HourCycle.HourCycleTypes
     public static @NonNull String getHourCycle(@NonNull Locale locale) {
@@ -203,7 +203,7 @@ public final class LocalePreferences {
      * Return the user's preference of the calendar type which is from {@link
      * Locale#getDefault(Locale.Category)}. The returned result is resolved and bases on
      * the {@code Locale#getDefault(Locale.Category)} settings. It is one of the strings defined in
-     * {@see CalendarType}, e.g. {@code CalendarType#CHINESE}.
+     * {@link CalendarType}, e.g. {@code CalendarType#CHINESE}.
      */
     @CalendarType.CalendarTypes
     public static @NonNull String getCalendarType() {
@@ -213,7 +213,7 @@ public final class LocalePreferences {
     /**
      * Return the calendar type of the inputted {@link Locale}. The returned result is resolved and
      * based on the input {@link Locale} settings. It is one of the strings defined in
-     * {@see CalendarType}, e.g. {@code CalendarType#CHINESE}.
+     * {@link CalendarType}, e.g. {@code CalendarType#CHINESE}.
      */
     @CalendarType.CalendarTypes
     public static @NonNull String getCalendarType(@NonNull Locale locale) {
@@ -304,7 +304,7 @@ public final class LocalePreferences {
      * Return the user's preference of the temperature unit which is from {@link
      * Locale#getDefault(Locale.Category)}. The returned result is resolved and bases on the
      * {@code Locale#getDefault(Locale.Category)} settings. It is one of the strings defined in
-     * {@see TemperatureUnit}, e.g. {@code TemperatureUnit#FAHRENHEIT}.
+     * {@link TemperatureUnit}, e.g. {@code TemperatureUnit#FAHRENHEIT}.
      */
     @TemperatureUnit.TemperatureUnits
     public static @NonNull String getTemperatureUnit() {
@@ -313,7 +313,7 @@ public final class LocalePreferences {
 
     /**
      * Return the temperature unit of the inputted {@link Locale}. It is one of the strings
-     * defined in {@see TemperatureUnit}, e.g. {@code TemperatureUnit#FAHRENHEIT}.
+     * defined in {@link TemperatureUnit}, e.g. {@code TemperatureUnit#FAHRENHEIT}.
      */
     @TemperatureUnit.TemperatureUnits
     public static @NonNull String getTemperatureUnit(
@@ -418,7 +418,7 @@ public final class LocalePreferences {
      * Return the user's preference of the first day of week which is from
      * {@link Locale#getDefault(Locale.Category)}. The returned result is resolved and bases on the
      * {@code Locale#getDefault(Locale.Category)} settings. It is one of the strings defined in
-     * {@see FirstDayOfWeek}, e.g. {@code FirstDayOfWeek#SUNDAY}.
+     * {@link FirstDayOfWeek}, e.g. {@code FirstDayOfWeek#SUNDAY}.
      */
     @FirstDayOfWeek.Days
     public static @NonNull String getFirstDayOfWeek() {
@@ -428,7 +428,7 @@ public final class LocalePreferences {
     /**
      * Return the first day of week of the inputted {@link Locale}. The returned result is resolved
      * and based on the input {@code Locale} settings. It is one of the strings defined in
-     * {@see FirstDayOfWeek}, e.g. {@code FirstDayOfWeek#SUNDAY}.
+     * {@link FirstDayOfWeek}, e.g. {@code FirstDayOfWeek#SUNDAY}.
      */
     @FirstDayOfWeek.Days
     public static @NonNull String getFirstDayOfWeek(@NonNull Locale locale) {

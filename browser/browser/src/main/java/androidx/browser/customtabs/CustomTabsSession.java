@@ -62,7 +62,7 @@ public final class CustomTabsSession {
      * considers two {@link PendingIntent} objects equal if their action, data, type,
      * class and category are the same (even across a process being killed).
      *
-     * {@see Intent#filterEquals()}
+     * @see android.content.Intent#filterEquals(android.content.Intent)
      */
     private final @Nullable PendingIntent mId;
 

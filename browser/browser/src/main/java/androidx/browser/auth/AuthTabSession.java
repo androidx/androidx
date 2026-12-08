@@ -46,7 +46,7 @@ public final class AuthTabSession {
      * {@link PendingIntent} objects equal if their action, data, type, class and category are the
      * same (even across a process being killed).
      *
-     * {@see Intent#filterEquals()}
+     * @see android.content.Intent#filterEquals(android.content.Intent)
      */
     @Nullable
     private final PendingIntent mId;

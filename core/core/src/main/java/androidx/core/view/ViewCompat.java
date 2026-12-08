@@ -4569,7 +4569,7 @@ public class ViewCompat {
      *     <li>API &lt; 19: No-op
      * </ul>
      *
-     * {@see AccessibilityNodeInfo#setPaneTitle(CharSequence)}
+     * @see AccessibilityNodeInfo#setPaneTitle(CharSequence)
      */
     @UiThread
     public static void setAccessibilityPaneTitle(@NonNull View view,
@@ -4594,7 +4594,7 @@ public class ViewCompat {
      *
      * @return The current pane title.
      *
-     * {@see #setAccessibilityPaneTitle}.
+     * @see #setAccessibilityPaneTitle
      */
     @UiThread
     public static @Nullable CharSequence getAccessibilityPaneTitle(@NonNull View view) {

@@ -178,7 +178,7 @@ public class FontRequestEmojiCompatConfig extends EmojiCompat.Config {
     /**
      * Sets the retry policy.
      *
-     * {@see RetryPolicy}
+     * @see RetryPolicy
      * @param policy The policy to be used when the font provider is not ready to give the font
      *              file. Can be {@code null}. In case of {@code null}, the metadata loader never
      *              retries.

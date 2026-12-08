@@ -135,7 +135,7 @@ public interface TrustedWebActivityDisplayMode {
      * Browser Mode: Lets the browser determine the display mode - this may be a Trusted Web
      * Activity or a browser tab.
      *
-     * {@see https://www.w3.org/TR/appmanifest/#dfn-browser}
+     * @see <a href="https://www.w3.org/TR/appmanifest/#dfn-browser">Browser Display Mode</a>
      */
     class BrowserMode implements TrustedWebActivityDisplayMode {
 
@@ -153,7 +153,7 @@ public interface TrustedWebActivityDisplayMode {
      * Minimal UI Mode: Hides away most controls that aren't essential for navigation like Back
      * or Reload, and hides the toolbar if possible.
      *
-     * {@see https://www.w3.org/TR/appmanifest/#dfn-minimal-ui}
+     * @see <a href="https://www.w3.org/TR/appmanifest/#dfn-minimal-ui">Minimal UI Display Mode</a>
      */
     class MinimalUiMode implements TrustedWebActivityDisplayMode {
 
@@ -171,8 +171,8 @@ public interface TrustedWebActivityDisplayMode {
      * Tabbed mode: Experimental display mode where the application can contain multiple web
      * pages inside a single window, commonly used to create a tab bar UI.
      *
-     * {@see https://github.com/WICG/manifest-incubations/blob/gh-pages/tabbed-mode-explainer.md}
-     * {@see https://wicg.github.io/manifest-incubations/#tab_strip-member}
+     * @see <a href="https://github.com/WICG/manifest-incubations/blob/gh-pages/tabbed-mode-explainer.md">Tabbed Mode</a>
+     * @see <a href="https://wicg.github.io/manifest-incubations/#tab_strip-member">tab_strip member</a>
      */
     final class TabbedMode implements TrustedWebActivityDisplayMode {
 
@@ -195,8 +195,8 @@ public interface TrustedWebActivityDisplayMode {
      * window with window controls overlay enabled. In immersive mode, the web activity will
      * occupy the entire screen.
      *
-     * {@see https://github.com/WICG/window-controls-overlay/blob/main/explainer.md}
-     * {@see https://wicg.github.io/window-controls-overlay/}
+     * @see <a href="https://github.com/WICG/window-controls-overlay/blob/main/explainer.md">Window Controls Overlay for Installed Desktop Web Apps</a>
+     * @see <a href="https://wicg.github.io/window-controls-overlay/">Window Controls Overlay</a>
      */
     final class WindowControlsOverlayMode implements TrustedWebActivityDisplayMode {
 

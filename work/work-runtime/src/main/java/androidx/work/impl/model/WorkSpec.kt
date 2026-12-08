@@ -262,8 +262,8 @@ public data class WorkSpec(
      * If Backoff Policy is set to [BackoffPolicy.LINEAR], then delay increases at an linear rate
      * with respect to the run attempt count and is capped at [WorkRequest.MAX_BACKOFF_MILLIS].
      *
-     * Based on {@see
-     * https://android.googlesource.com/platform/frameworks/base/+/master/services/core/java/com/android/server/job/JobSchedulerService.java#1125}
+     * Based on
+     * [`JobSchedulerService`](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/apex/jobscheduler/service/java/com/android/server/job/JobSchedulerService.java)
      *
      * Note that this runtime is for WorkManager internal use and may not match what the OS
      * considers to be the next runtime.

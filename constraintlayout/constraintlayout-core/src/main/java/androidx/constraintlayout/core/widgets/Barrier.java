@@ -69,8 +69,8 @@ public class Barrier extends HelperWidget {
      * @return true if this barrier supports gone widgets, otherwise false
      * @deprecated This method should be called {@code getAllowsGoneWidget}
      * such that {@code allowsGoneWidget}
-     * can be accessed as a property from Kotlin; {@see https://android.github
-     * .io/kotlin-guides/interop.html#property-prefixes}.
+     * can be accessed as a property from Kotlin;
+     * see <a href="https://developer.android.com/kotlin/interop#property-prefixes">the Kotlin-Java interop guide</a>.
      * Use {@link #getAllowsGoneWidget()} instead.
      */
     @Deprecated

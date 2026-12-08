@@ -829,7 +829,7 @@ public class NotificationCompat {
     /**
      * Notification visibility: Show this notification in its entirety on all lockscreens.
      *
-     * {@see android.app.Notification#visibility}
+     * @see android.app.Notification#visibility
      */
     public static final int VISIBILITY_PUBLIC = Notification.VISIBILITY_PUBLIC;
 
@@ -837,14 +837,14 @@ public class NotificationCompat {
      * Notification visibility: Show this notification on all lockscreens, but conceal sensitive or
      * private information on secure lockscreens.
      *
-     * {@see android.app.Notification#visibility}
+     * @see android.app.Notification#visibility
      */
     public static final int VISIBILITY_PRIVATE = Notification.VISIBILITY_PRIVATE;
 
     /**
      * Notification visibility: Do not reveal any part of this notification on a secure lockscreen.
      *
-     * {@see android.app.Notification#visibility}
+     * @see android.app.Notification#visibility
      */
     public static final int VISIBILITY_SECRET = Notification.VISIBILITY_SECRET;
 
@@ -4368,7 +4368,7 @@ public class NotificationCompat {
 
             /**
              * Get the the Uri pointing to the content of the message. Can be null, in which case
-             * {@see #getText()} is used.
+             * {@link #getText()} is used.
              */
             public @Nullable Uri getDataUri() {
                 return mDataUri;
