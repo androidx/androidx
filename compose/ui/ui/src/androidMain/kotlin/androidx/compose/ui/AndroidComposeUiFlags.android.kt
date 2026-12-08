@@ -149,4 +149,14 @@ public object AndroidComposeUiFlags {
     @field:Suppress("MutableBareField")
     @JvmField
     public var isContentCaptureSemanticsBatchingEnabled: Boolean = true
+
+    /**
+     * Enables Content Capture API v2 reporting in Compose when the platform session reports version
+     * 2 (API 37.2+). This flag is off by default, so Compose keeps reporting through Content
+     * Capture v1 until it is turned on.
+     */
+    // TODO(b/587041558): Remove this flag once Content Capture v2 has soaked.
+    @field:Suppress("MutableBareField")
+    @JvmField
+    public var isContentCaptureV2Enabled: Boolean = false
 }
