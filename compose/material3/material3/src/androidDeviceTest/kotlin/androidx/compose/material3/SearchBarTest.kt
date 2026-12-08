@@ -122,6 +122,7 @@ import com.google.common.truth.Truth.assertThat
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeTrue
 import org.junit.Ignore
@@ -134,6 +135,14 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class SearchBarTest {
     @get:Rule val rule = createComposeRule()
+
+    private val originalFlagValue =
+        ComposeMaterial3Flags.isDockedSearchBarMatchCollapsedWidthEnabled
+
+    @After
+    fun resetFlag() {
+        ComposeMaterial3Flags.isDockedSearchBarMatchCollapsedWidthEnabled = originalFlagValue
+    }
 
     private val SearchBarTestTag = "SearchBar"
     private val ScrollableContentTestTag = "Scrollable"
@@ -2428,8 +2437,182 @@ class SearchBarTest {
     }
 
     @Test
-    fun searchBar_nonAdaptive_dockedExpanded_preservesLooseInputFieldConstraints() {
-        val expandedInputFieldTag = "ExpandedInputField"
+    fun searchBar_dockedExpanded_matchesCollapsedWidth() {
+        rule.setMaterialContent(lightColorScheme()) {
+            val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
+            SearchBar(
+                modifier = Modifier.width(320.dp),
+                state = searchBarState,
+                inputField = {
+                    Box(modifier = Modifier.testTag(CollapsedInputFieldTestTag).size(240.dp, 56.dp))
+                },
+            )
+            ExpandedDockedSearchBar(
+                state = searchBarState,
+                inputField = {
+                    Box(modifier = Modifier.testTag(ExpandedInputFieldTestTag).size(240.dp, 56.dp))
+                },
+            ) {
+                Text("Result")
+            }
+        }
+
+        rule.onNodeWithTag(ExpandedInputFieldTestTag).assertWidthIsEqualTo(320.dp)
+    }
+
+    @Test
+    fun searchBar_dockedExpanded_collapsedWidthChanges_updatesExpandedWidth() {
+        var collapsedWidth by mutableStateOf(240.dp)
+        rule.setMaterialContent(lightColorScheme()) {
+            val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
+            SearchBar(
+                modifier = Modifier.width(collapsedWidth),
+                state = searchBarState,
+                inputField = {
+                    Box(modifier = Modifier.testTag(CollapsedInputFieldTestTag).size(200.dp, 56.dp))
+                },
+            )
+            ExpandedDockedSearchBar(
+                state = searchBarState,
+                inputField = {
+                    Box(modifier = Modifier.testTag(ExpandedInputFieldTestTag).size(200.dp, 56.dp))
+                },
+            ) {
+                Text("Result")
+            }
+        }
+
+        rule.onNodeWithTag(ExpandedInputFieldTestTag).assertWidthIsEqualTo(240.dp)
+
+        rule.runOnIdle { collapsedWidth = 320.dp }
+
+        rule.onNodeWithTag(ExpandedInputFieldTestTag).assertWidthIsEqualTo(320.dp)
+    }
+
+    @Test
+    fun searchBar_dockedWithGapExpanded_matchesCollapsedWidth() {
+        rule.setMaterialContent(lightColorScheme()) {
+            val searchBarState =
+                rememberSearchBarWithGapState(initialValue = SearchBarValue.Expanded)
+            SearchBar(
+                modifier = Modifier.width(320.dp),
+                state = searchBarState,
+                inputField = {
+                    Box(modifier = Modifier.testTag(CollapsedInputFieldTestTag).size(240.dp, 56.dp))
+                },
+            )
+            ExpandedDockedSearchBarWithGap(
+                state = searchBarState,
+                inputField = {
+                    Box(modifier = Modifier.testTag(ExpandedInputFieldTestTag).size(240.dp, 56.dp))
+                },
+            ) {
+                Text("Result")
+            }
+        }
+
+        rule
+            .onNodeWithTag(ExpandedInputFieldTestTag, useUnmergedTree = true)
+            .assertWidthIsEqualTo(320.dp)
+    }
+
+    @Test
+    fun searchBar_dockedExpanded_explicitWidthModifierOverridesCollapsedWidth() {
+        rule.setMaterialContent(lightColorScheme()) {
+            val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
+            SearchBar(
+                modifier = Modifier.width(320.dp),
+                state = searchBarState,
+                inputField = {
+                    Box(modifier = Modifier.testTag(CollapsedInputFieldTestTag).size(240.dp, 56.dp))
+                },
+            )
+            ExpandedDockedSearchBar(
+                modifier = Modifier.width(260.dp),
+                state = searchBarState,
+                inputField = {
+                    Box(modifier = Modifier.testTag(ExpandedInputFieldTestTag).size(240.dp, 56.dp))
+                },
+            ) {
+                Text("Result")
+            }
+        }
+
+        rule.onNodeWithTag(ExpandedInputFieldTestTag).assertWidthIsEqualTo(260.dp)
+    }
+
+    @Test
+    fun searchBar_nonAdaptive_dockedWithGapExpanded_flagDisabled_preservesLooseInputFieldConstraints() {
+        ComposeMaterial3Flags.isDockedSearchBarMatchCollapsedWidthEnabled = false
+        rule.setMaterialContent(lightColorScheme()) {
+            val searchBarState =
+                rememberSearchBarWithGapState(initialValue = SearchBarValue.Expanded)
+            SearchBar(
+                modifier = Modifier.width(320.dp),
+                state = searchBarState,
+                inputField = {
+                    Box(modifier = Modifier.testTag(CollapsedInputFieldTestTag).size(240.dp, 56.dp))
+                },
+            )
+            ExpandedDockedSearchBarWithGap(
+                state = searchBarState,
+                inputField = {
+                    Box(modifier = Modifier.testTag(ExpandedInputFieldTestTag).size(240.dp, 56.dp))
+                },
+            ) {
+                Text("Result")
+            }
+        }
+
+        rule
+            .onNodeWithTag(ExpandedInputFieldTestTag, useUnmergedTree = true)
+            .assertWidthIsEqualTo(240.dp)
+    }
+
+    @Test
+    fun appBarWithSearch_adaptiveWidth_flagDisabled_dockedExpanded_matchesCollapsedWidth() {
+        ComposeMaterial3Flags.isDockedSearchBarMatchCollapsedWidthEnabled = false
+        val containerWidth = 800.dp
+        rule.setMaterialContent(lightColorScheme()) {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(containerWidth, 800.dp))
+            ) {
+                val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
+                AppBarWithSearch(
+                    state = searchBarState,
+                    searchBarHorizontalAlignment = Alignment.Start,
+                    searchBarWidth = SearchBarWidth.adaptive(),
+                    inputField = {
+                        Box(
+                            modifier =
+                                Modifier.testTag(CollapsedInputFieldTestTag).size(100.dp, 56.dp)
+                        )
+                    },
+                )
+                ExpandedDockedSearchBar(
+                    state = searchBarState,
+                    inputField = {
+                        Box(
+                            modifier =
+                                Modifier.testTag(ExpandedInputFieldTestTag).size(100.dp, 56.dp)
+                        )
+                    },
+                ) {
+                    Text("Result")
+                }
+            }
+        }
+
+        val collapsedWidthPx =
+            rule.onNodeWithTag(CollapsedInputFieldTestTag).fetchSemanticsNode().size.width
+        val expandedWidthPx =
+            rule.onNodeWithTag(ExpandedInputFieldTestTag).fetchSemanticsNode().size.width
+        assertThat(expandedWidthPx).isEqualTo(collapsedWidthPx)
+    }
+
+    @Test
+    fun searchBar_nonAdaptive_dockedExpanded_flagDisabled_preservesLooseInputFieldConstraints() {
+        ComposeMaterial3Flags.isDockedSearchBarMatchCollapsedWidthEnabled = false
         rule.setMaterialContent(lightColorScheme()) {
             val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
             SearchBar(
@@ -2442,19 +2625,19 @@ class SearchBarTest {
             ExpandedDockedSearchBar(
                 state = searchBarState,
                 inputField = {
-                    Box(modifier = Modifier.testTag(expandedInputFieldTag).size(240.dp, 56.dp))
+                    Box(modifier = Modifier.testTag(ExpandedInputFieldTestTag).size(240.dp, 56.dp))
                 },
             ) {
                 Text("Result")
             }
         }
 
-        rule.onNodeWithTag(expandedInputFieldTag).assertWidthIsEqualTo(240.dp)
+        rule.onNodeWithTag(ExpandedInputFieldTestTag).assertWidthIsEqualTo(240.dp)
     }
 
     @Test
-    fun searchBar_stateUsedByAdaptiveAppBarWithSearchBefore_dockedExpanded_isNotAdaptive() {
-        val expandedInputFieldTag = "ExpandedInputField"
+    fun searchBar_stateUsedByAdaptiveAppBarWithSearchBefore_dockedExpanded_flagDisabled_isNotAdaptive() {
+        ComposeMaterial3Flags.isDockedSearchBarMatchCollapsedWidthEnabled = false
         var useAppBarWithSearch by mutableStateOf(true)
         rule.setMaterialContent(lightColorScheme()) {
             val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
@@ -2474,7 +2657,7 @@ class SearchBarTest {
             ExpandedDockedSearchBar(
                 state = searchBarState,
                 inputField = {
-                    Box(modifier = Modifier.testTag(expandedInputFieldTag).size(240.dp, 56.dp))
+                    Box(modifier = Modifier.testTag(ExpandedInputFieldTestTag).size(240.dp, 56.dp))
                 },
             ) {
                 Text("Result")
@@ -2483,7 +2666,7 @@ class SearchBarTest {
 
         rule.runOnIdle { useAppBarWithSearch = false }
 
-        rule.onNodeWithTag(expandedInputFieldTag).assertWidthIsEqualTo(240.dp)
+        rule.onNodeWithTag(ExpandedInputFieldTestTag).assertWidthIsEqualTo(240.dp)
     }
 
     @Test

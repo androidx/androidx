@@ -306,7 +306,11 @@ private fun SearchBarImpl(
 ) {
     DisableSoftKeyboard {
         Surface(
-            modifier = modifier.onGloballyPositioned { state.collapsedCoords = it },
+            modifier =
+                modifier.onGloballyPositioned {
+                    state.collapsedCoords = it
+                    state.collapsedSize = it.size
+                },
             shape = shape,
             color = containerColor,
             contentColor = contentColorFor(containerColor),
@@ -548,7 +552,10 @@ private fun AppBarWithSearchImpl(
     searchBarHorizontalAlignment: Alignment.Horizontal,
     searchBarWidth: SearchBarWidth,
 ) {
-    if (searchBarWidth.isAdaptive) {
+    if (
+        !ComposeMaterial3Flags.isDockedSearchBarMatchCollapsedWidthEnabled &&
+            searchBarWidth.isAdaptive
+    ) {
         DisposableEffect(state) {
             state.isAdaptiveWidth = true
             onDispose { state.isAdaptiveWidth = false }
@@ -887,7 +894,9 @@ private fun ExpandedFullScreenSearchBarImpl(
  *   and the collapsed search bar.
  * @param inputField the input field of this search bar that allows entering a query, typically a
  *   [SearchBarDefaults.InputField].
- * @param modifier the [Modifier] to be applied to this expanded search bar.
+ * @param modifier the [Modifier] to be applied to this expanded search bar. By default, the
+ *   expanded search bar matches the width of the collapsed search bar. A width modifier overrides
+ *   this.
  * @param shape the shape of the container wrapping both the [inputField] and [content].
  * @param dropdownShape the shape of the drop-down containing search results.
  * @param dropdownGapSize the size of the gap between the drop-down containing search results and
@@ -961,7 +970,9 @@ public fun ExpandedDockedSearchBarWithGap(
  *   and the collapsed search bar.
  * @param inputField the input field of this search bar that allows entering a query, typically a
  *   [SearchBarDefaults.InputField].
- * @param modifier the [Modifier] to be applied to this expanded search bar.
+ * @param modifier the [Modifier] to be applied to this expanded search bar. By default, the
+ *   expanded search bar matches the width of the collapsed search bar. A width modifier overrides
+ *   this.
  * @param shape the shape of the container wrapping both the [inputField] and [content].
  * @param colors [SearchBarColors] that will be used to resolve the colors used for this search bar
  *   in different states. See [SearchBarDefaults.colors].
@@ -1356,7 +1367,8 @@ private constructor(
      * ([SearchBarWidth.adaptive]), used by docked expanded search bars to match the collapsed
      * width.
      */
-    // TODO(b/594408638): Remove once docked search bars always match the collapsed width.
+    // TODO(b/594474383): Remove along with
+    // ComposeMaterial3Flags.isDockedSearchBarMatchCollapsedWidthEnabled.
     internal var isAdaptiveWidth by mutableStateOf(false)
 
     /**
@@ -1364,6 +1376,13 @@ private constructor(
      * coordinate the expansion animation.
      */
     internal var collapsedCoords: LayoutCoordinates? by mutableStateOf(null)
+
+    /**
+     * The measured size of the collapsed search bar. Stored separately from [collapsedCoords] so
+     * size changes invalidate snapshot readers even when [onGloballyPositioned] reuses the same
+     * [LayoutCoordinates] instance.
+     */
+    internal var collapsedSize: IntSize by mutableStateOf(IntSize.Zero)
 
     /**
      * Collapsed bounds snapshotted when [animateToExpanded] begins, held while the expand animation
@@ -3804,9 +3823,12 @@ private fun DockedSearchBarLayoutImpl(
                     maxHeight.roundToPx(),
                     state.animatable.value.coerceAtLeast(0f),
                 )
-            val collapsedCoords = state.collapsedCoords
-            val collapsedWidth = if (collapsedCoords != null) collapsedCoords.size.width else -1
-            val isTightWidth = collapsedWidth >= 0 && state.isAdaptiveWidth
+            val collapsedCoords = state.collapsedCoords?.takeIf { it.isAttached }
+            val collapsedWidth = if (collapsedCoords != null) state.collapsedSize.width else -1
+            val isTightWidth =
+                collapsedWidth >= 0 &&
+                    (ComposeMaterial3Flags.isDockedSearchBarMatchCollapsedWidthEnabled ||
+                        state.isAdaptiveWidth)
             val constraints =
                 baseConstraints.constrain(
                     Constraints(
