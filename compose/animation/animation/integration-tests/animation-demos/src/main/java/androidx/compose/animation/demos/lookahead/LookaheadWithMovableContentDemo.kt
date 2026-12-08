@@ -16,7 +16,6 @@
 
 package androidx.compose.animation.demos.lookahead
 
-import androidx.compose.animation.ExperimentalLookaheadAnimationVisualDebugApi
 import androidx.compose.animation.animateBounds
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.demos.fancy.AnimatedDotsDemo
@@ -51,7 +50,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 
 @Suppress("DisallowLookaheadAnimationVisualDebug")
-@OptIn(ExperimentalLookaheadAnimationVisualDebugApi::class)
 @Preview
 @Composable
 fun LookaheadWithMovableContentDemo() {

@@ -17,8 +17,8 @@
 package androidx.compose.ui.tooling
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ExperimentalLookaheadAnimationVisualDebugApi
-import androidx.compose.animation.LookaheadAnimationVisualDebugging
+import androidx.compose.animation.LocalLookaheadAnimationVisualDebugConfig
+import androidx.compose.animation.LookaheadAnimationVisualDebugConfig
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,16 +39,17 @@ import androidx.compose.ui.unit.dp
 
 @Preview(widthDp = 300, heightDp = 300)
 @Composable
-@OptIn(ExperimentalLookaheadAnimationVisualDebugApi::class)
 fun PreviewWithDebuggingEnabled() {
-    LookaheadAnimationVisualDebugging(isEnabled = true, isShowKeyLabelEnabled = true) {
+    CompositionLocalProvider(
+        LocalLookaheadAnimationVisualDebugConfig provides
+            LookaheadAnimationVisualDebugConfig(showKeyLabels = true)
+    ) {
         PreviewWithSharedElement()
     }
 }
 
 @Preview(widthDp = 300, heightDp = 300)
 @Composable
-@OptIn(ExperimentalLookaheadAnimationVisualDebugApi::class)
 fun PreviewWithSharedElement() {
     var target by remember { mutableStateOf(false) }
     SharedTransitionLayout {

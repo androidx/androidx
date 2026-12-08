@@ -35,20 +35,38 @@ class LookaheadAnimationVisualDebuggingDetectorTest : LintDetectorTest() {
 
     private val RuntimeStubs =
         kotlin(
-            "src/androidx/compose/runtime/RuntimeStubs.kt",
+            "src/androidx/compose/runtime/CompositionLocal.kt",
             """
             package androidx.compose.runtime
 
-            annotation class Composable
+            class ProvidedValue<T>(val compositionLocal: CompositionLocal<T>, val value: T)
 
-            open class ProvidableCompositionLocal<T>
+            abstract class CompositionLocal<T> {
+                val current: T
+                    @Composable get() = error("stub")
+            }
+
+            abstract class ProvidableCompositionLocal<T> : CompositionLocal<T>() {
+                infix fun provides(value: T): ProvidedValue<T> = ProvidedValue(this, value)
+            }
+
+            private class DynamicProvidableCompositionLocal<T> : ProvidableCompositionLocal<T>()
+
             fun <T> compositionLocalOf(defaultFactory: () -> T): ProvidableCompositionLocal<T> =
-                ProvidableCompositionLocal()
+                DynamicProvidableCompositionLocal()
 
             @Composable
-            fun <T> CompositionLocalProvider(
-                provides: ProvidableCompositionLocal<T>,
-                content: @Composable () -> Unit
+            fun CompositionLocalProvider(
+                vararg values: ProvidedValue<*>,
+                content: @Composable () -> Unit,
+            ) {
+                content()
+            }
+
+            @Composable
+            fun CompositionLocalProvider(
+                value: ProvidedValue<*>,
+                content: @Composable () -> Unit,
             ) {
                 content()
             }
@@ -57,56 +75,33 @@ class LookaheadAnimationVisualDebuggingDetectorTest : LintDetectorTest() {
 
     private val AnimationStubs =
         kotlin(
-            "src/androidx/compose/animation/LookaheadAnimationVisualDebugHelper.kt",
+            "src/androidx/compose/animation/LookaheadAnimationVisualDebugConfig.kt",
             """
             package androidx.compose.animation
 
-            import androidx.compose.runtime.Composable
-            import androidx.compose.runtime.CompositionLocalProvider
+            import androidx.compose.runtime.ProvidableCompositionLocal
             import androidx.compose.runtime.compositionLocalOf
+            import androidx.compose.ui.graphics.Color
 
-            // Stub for the annotation
-            annotation class ExperimentalSharedTransitionApi
-
-            // Stub for the config class
-            class LookaheadAnimationVisualDebugConfig
-
-            // Stub for the CompositionLocal
-            val localLookaheadAnimationVisualDebugConfig = compositionLocalOf { LookaheadAnimationVisualDebugConfig() }
-
-            // Your exact function
-            @Composable
-            @ExperimentalLookaheadAnimationVisualDebugApi
-            public fun LookaheadAnimationVisualDebugging(
-                isEnabled: Boolean = true,
-                overlayColor: Color = Color(0x8034A853),
-                multipleMatchesColor: Color = Color(0xFFEA4335),
-                unmatchedElementColor: Color = Color(0xFF9AA0A6),
-                isShowKeyLabelEnabled: Boolean = false,
-                content: @Composable () -> Unit,
+            public class LookaheadAnimationVisualDebugConfig(
+                public val showKeyLabels: Boolean = false,
+                public val activeElementColor: Color = Color.Transparent,
             ) {
-                CompositionLocalProvider(
-                    LocalLookaheadAnimationVisualDebugConfig provides LookaheadAnimationVisualDebugConfig(isEnabled, overlayColor, multipleMatchesColor, unmatchedElementColor, isShowKeyLabelEnabled),
-                    content = content,
-                )
+                public fun copy(
+                    showKeyLabels: Boolean = this.showKeyLabels,
+                    activeElementColor: Color = this.activeElementColor,
+                ): LookaheadAnimationVisualDebugConfig =
+                    LookaheadAnimationVisualDebugConfig(showKeyLabels, activeElementColor)
             }
 
-            @Composable
-            @ExperimentalLookaheadAnimationVisualDebugApi
-            public fun CustomizedLookaheadAnimationVisualDebugging(
-                debugColor: Color,
-                content: @Composable () -> Unit,
-            ) {
-                CompositionLocalProvider(
-                    LocalLookaheadAnimationVisualDebugColor provides (debugColor),
-                    content = content,
-                )
-            }
+            public val LocalLookaheadAnimationVisualDebugConfig:
+                ProvidableCompositionLocal<LookaheadAnimationVisualDebugConfig?> =
+                compositionLocalOf { null }
             """,
         )
 
     @Test
-    fun scopeUsageIsFlagged_withQuickFix() {
+    fun providerUsageIsFlagged_withQuickFix() {
         lint()
             .files(
                 kotlin(
@@ -114,12 +109,17 @@ class LookaheadAnimationVisualDebuggingDetectorTest : LintDetectorTest() {
                     """
                     package foo
 
-                    import androidx.compose.animation.*
-                    import androidx.compose.runtime.*
+                    import androidx.compose.animation.LocalLookaheadAnimationVisualDebugConfig
+                    import androidx.compose.animation.LookaheadAnimationVisualDebugConfig
+                    import androidx.compose.runtime.Composable
+                    import androidx.compose.runtime.CompositionLocalProvider
 
                     @Composable
                     fun MyScreen() {
-                        LookaheadAnimationVisualDebugging {
+                        CompositionLocalProvider(
+                            LocalLookaheadAnimationVisualDebugConfig provides
+                                LookaheadAnimationVisualDebugConfig()
+                        ) {
                             MyComposableContent()
                         }
                     }
@@ -133,18 +133,25 @@ class LookaheadAnimationVisualDebuggingDetectorTest : LintDetectorTest() {
                 RuntimeStubs,
                 AnimationStubs,
                 Stubs.Composable,
+                Stubs.Color,
             )
             .run()
             .expect(
-                """src/foo/test.kt:9: Error: LookaheadAnimationVisualDebugging and CustomizedLookaheadAnimationVisualDebugging are disallowed in production code. [DisallowLookaheadAnimationVisualDebug]
-                        LookaheadAnimationVisualDebugging {
+                """
+src/foo/test.kt:11: Error: LocalLookaheadAnimationVisualDebugConfig is disallowed in production code. [DisallowLookaheadAnimationVisualDebug]
+                        CompositionLocalProvider(
                         ^
-1 errors, 0 warnings"""
+1 error
+"""
             )
             .expectFixDiffs(
-                """Fix for src/foo/test.kt line 9: Remove LookaheadAnimationVisualDebugging and CustomizedLookaheadAnimationVisualDebugging wrapper:
-@@ -9,3 +9 @@
--                        LookaheadAnimationVisualDebugging {
+                """
+Fix for src/foo/test.kt line 11: Remove LocalLookaheadAnimationVisualDebugConfig provider:
+@@ -11,6 +11 @@
+-                        CompositionLocalProvider(
+-                            LocalLookaheadAnimationVisualDebugConfig provides
+-                                LookaheadAnimationVisualDebugConfig()
+-                        ) {
 -                            MyComposableContent()
 -                        }
 +                        MyComposableContent()
@@ -153,7 +160,7 @@ class LookaheadAnimationVisualDebuggingDetectorTest : LintDetectorTest() {
     }
 
     @Test
-    fun customScopeUsageIsFlagged_withQuickFix() {
+    fun providerUsageWithOptions_isFlaggedWithQuickFix() {
         lint()
             .files(
                 kotlin(
@@ -161,12 +168,21 @@ class LookaheadAnimationVisualDebuggingDetectorTest : LintDetectorTest() {
                     """
                     package foo
 
-                    import androidx.compose.animation.*
-                    import androidx.compose.runtime.*
+                    import androidx.compose.animation.LocalLookaheadAnimationVisualDebugConfig
+                    import androidx.compose.animation.LookaheadAnimationVisualDebugConfig
+                    import androidx.compose.runtime.Composable
+                    import androidx.compose.runtime.CompositionLocalProvider
+                    import androidx.compose.ui.graphics.Color
 
                     @Composable
                     fun MyScreen() {
-                        CustomizedLookaheadAnimationVisualDebugging {
+                        CompositionLocalProvider(
+                            LocalLookaheadAnimationVisualDebugConfig provides
+                                LookaheadAnimationVisualDebugConfig(
+                                    showKeyLabels = true,
+                                    activeElementColor = Color.Blue,
+                                )
+                        ) {
                             MyComposableContent()
                         }
                     }
@@ -176,23 +192,465 @@ class LookaheadAnimationVisualDebuggingDetectorTest : LintDetectorTest() {
                     """,
                 ),
                 RuntimeStubs,
-                AnimationStubs, // This now contains the definition for CustomScope
+                AnimationStubs,
                 Stubs.Composable,
+                Stubs.Color,
             )
             .run()
             .expect(
-                """src/foo/test.kt:9: Error: LookaheadAnimationVisualDebugging and CustomizedLookaheadAnimationVisualDebugging are disallowed in production code. [DisallowLookaheadAnimationVisualDebug]
-                        CustomizedLookaheadAnimationVisualDebugging {
+                """
+src/foo/test.kt:12: Error: LocalLookaheadAnimationVisualDebugConfig is disallowed in production code. [DisallowLookaheadAnimationVisualDebug]
+                        CompositionLocalProvider(
                         ^
-1 errors, 0 warnings"""
+1 error
+"""
             )
             .expectFixDiffs(
-                """Fix for src/foo/test.kt line 9: Remove LookaheadAnimationVisualDebugging and CustomizedLookaheadAnimationVisualDebugging wrapper:
-@@ -9,3 +9 @@
--                        CustomizedLookaheadAnimationVisualDebugging {
+                """
+Fix for src/foo/test.kt line 12: Remove LocalLookaheadAnimationVisualDebugConfig provider:
+@@ -12,9 +12 @@
+-                        CompositionLocalProvider(
+-                            LocalLookaheadAnimationVisualDebugConfig provides
+-                                LookaheadAnimationVisualDebugConfig(
+-                                    showKeyLabels = true,
+-                                    activeElementColor = Color.Blue,
+-                                )
+-                        ) {
 -                            MyComposableContent()
 -                        }
 +                        MyComposableContent()
+"""
+            )
+    }
+
+    @Test
+    fun subtreeColorOverride_reportedOnceWithQuickFix() {
+        lint()
+            .files(
+                kotlin(
+                    "src/foo/test.kt",
+                    """
+                    package foo
+
+                    import androidx.compose.animation.LocalLookaheadAnimationVisualDebugConfig
+                    import androidx.compose.runtime.Composable
+                    import androidx.compose.runtime.CompositionLocalProvider
+                    import androidx.compose.ui.graphics.Color
+
+                    @Composable
+                    fun MyScreen() {
+                        CompositionLocalProvider(
+                            LocalLookaheadAnimationVisualDebugConfig provides
+                                LocalLookaheadAnimationVisualDebugConfig.current?.copy(
+                                    activeElementColor = Color.Blue
+                                )
+                        ) {
+                            MyComposableContent()
+                        }
+                    }
+
+                    @Composable
+                    fun MyComposableContent() {}
+                    """,
+                ),
+                RuntimeStubs,
+                AnimationStubs,
+                Stubs.Composable,
+                Stubs.Color,
+            )
+            .run()
+            .expect(
+                """
+src/foo/test.kt:11: Error: LocalLookaheadAnimationVisualDebugConfig is disallowed in production code. [DisallowLookaheadAnimationVisualDebug]
+                        CompositionLocalProvider(
+                        ^
+1 error
+"""
+            )
+            .expectFixDiffs(
+                """
+Fix for src/foo/test.kt line 11: Remove LocalLookaheadAnimationVisualDebugConfig provider:
+@@ -11,8 +11 @@
+-                        CompositionLocalProvider(
+-                            LocalLookaheadAnimationVisualDebugConfig provides
+-                                LocalLookaheadAnimationVisualDebugConfig.current?.copy(
+-                                    activeElementColor = Color.Blue
+-                                )
+-                        ) {
+-                            MyComposableContent()
+-                        }
++                        MyComposableContent()
+"""
+            )
+    }
+
+    @Test
+    fun namedArgumentsInReversedOrder_isFlaggedWithQuickFix() {
+        lint()
+            .files(
+                kotlin(
+                    "src/foo/test.kt",
+                    """
+                    package foo
+
+                    import androidx.compose.animation.LocalLookaheadAnimationVisualDebugConfig
+                    import androidx.compose.animation.LookaheadAnimationVisualDebugConfig
+                    import androidx.compose.runtime.Composable
+                    import androidx.compose.runtime.CompositionLocalProvider
+
+                    @Composable
+                    fun MyScreen() {
+                        CompositionLocalProvider(
+                            content = { MyComposableContent() },
+                            value = LocalLookaheadAnimationVisualDebugConfig provides
+                                LookaheadAnimationVisualDebugConfig(),
+                        )
+                    }
+
+                    @Composable
+                    fun MyComposableContent() {}
+                    """,
+                ),
+                RuntimeStubs,
+                AnimationStubs,
+                Stubs.Composable,
+                Stubs.Color,
+            )
+            .run()
+            .expect(
+                """
+src/foo/test.kt:11: Error: LocalLookaheadAnimationVisualDebugConfig is disallowed in production code. [DisallowLookaheadAnimationVisualDebug]
+                        CompositionLocalProvider(
+                        ^
+1 error
+"""
+            )
+            .expectFixDiffs(
+                """
+Fix for src/foo/test.kt line 11: Remove LocalLookaheadAnimationVisualDebugConfig provider:
+@@ -11,5 +11 @@
+-                        CompositionLocalProvider(
+-                            content = { MyComposableContent() },
+-                            value = LocalLookaheadAnimationVisualDebugConfig provides
+-                                LookaheadAnimationVisualDebugConfig(),
+-                        )
++                        MyComposableContent()
+"""
+            )
+    }
+
+    @Test
+    fun nonLambdaContent_isFlaggedWithoutQuickFix() {
+        lint()
+            .files(
+                kotlin(
+                    "src/foo/test.kt",
+                    """
+                    package foo
+
+                    import androidx.compose.animation.LocalLookaheadAnimationVisualDebugConfig
+                    import androidx.compose.animation.LookaheadAnimationVisualDebugConfig
+                    import androidx.compose.runtime.Composable
+                    import androidx.compose.runtime.CompositionLocalProvider
+
+                    @Composable
+                    fun MyScreen(myContent: @Composable () -> Unit) {
+                        CompositionLocalProvider(
+                            LocalLookaheadAnimationVisualDebugConfig provides
+                                LookaheadAnimationVisualDebugConfig(),
+                            content = myContent,
+                        )
+                    }
+                    """,
+                ),
+                RuntimeStubs,
+                AnimationStubs,
+                Stubs.Composable,
+                Stubs.Color,
+            )
+            .run()
+            .expect(
+                """
+src/foo/test.kt:11: Error: LocalLookaheadAnimationVisualDebugConfig is disallowed in production code. [DisallowLookaheadAnimationVisualDebug]
+                        CompositionLocalProvider(
+                        ^
+1 error
+"""
+            )
+            .expectFixDiffs("")
+    }
+
+    @Test
+    fun expressionBodyWithMultipleStatements_isFlaggedWithoutQuickFix() {
+        lint()
+            .files(
+                kotlin(
+                    "src/foo/test.kt",
+                    """
+                    package foo
+
+                    import androidx.compose.animation.LocalLookaheadAnimationVisualDebugConfig
+                    import androidx.compose.animation.LookaheadAnimationVisualDebugConfig
+                    import androidx.compose.runtime.Composable
+                    import androidx.compose.runtime.CompositionLocalProvider
+
+                    @Composable
+                    fun MyScreen() =
+                        CompositionLocalProvider(
+                            LocalLookaheadAnimationVisualDebugConfig provides
+                                LookaheadAnimationVisualDebugConfig()
+                        ) {
+                            MyComposableContent()
+                            MyComposableContent()
+                        }
+
+                    @Composable
+                    fun MyComposableContent() {}
+                    """,
+                ),
+                RuntimeStubs,
+                AnimationStubs,
+                Stubs.Composable,
+                Stubs.Color,
+            )
+            .run()
+            .expect(
+                """
+src/foo/test.kt:11: Error: LocalLookaheadAnimationVisualDebugConfig is disallowed in production code. [DisallowLookaheadAnimationVisualDebug]
+                        CompositionLocalProvider(
+                        ^
+1 error
+"""
+            )
+            .expectFixDiffs("")
+    }
+
+    @Test
+    fun expressionBodyWithSingleStatement_isFlaggedWithQuickFix() {
+        lint()
+            .files(
+                kotlin(
+                    "src/foo/test.kt",
+                    """
+                    package foo
+
+                    import androidx.compose.animation.LocalLookaheadAnimationVisualDebugConfig
+                    import androidx.compose.animation.LookaheadAnimationVisualDebugConfig
+                    import androidx.compose.runtime.Composable
+                    import androidx.compose.runtime.CompositionLocalProvider
+
+                    @Composable
+                    fun MyScreen() =
+                        CompositionLocalProvider(
+                            LocalLookaheadAnimationVisualDebugConfig provides
+                                LookaheadAnimationVisualDebugConfig()
+                        ) {
+                            MyComposableContent()
+                        }
+
+                    @Composable
+                    fun MyComposableContent() {}
+                    """,
+                ),
+                RuntimeStubs,
+                AnimationStubs,
+                Stubs.Composable,
+                Stubs.Color,
+            )
+            .run()
+            .expect(
+                """
+src/foo/test.kt:11: Error: LocalLookaheadAnimationVisualDebugConfig is disallowed in production code. [DisallowLookaheadAnimationVisualDebug]
+                        CompositionLocalProvider(
+                        ^
+1 error
+"""
+            )
+            .expectFixDiffs(
+                """
+Fix for src/foo/test.kt line 11: Remove LocalLookaheadAnimationVisualDebugConfig provider:
+@@ -11,6 +11 @@
+-                        CompositionLocalProvider(
+-                            LocalLookaheadAnimationVisualDebugConfig provides
+-                                LookaheadAnimationVisualDebugConfig()
+-                        ) {
+-                            MyComposableContent()
+-                        }
++                        MyComposableContent()
+"""
+            )
+    }
+
+    @Test
+    fun otherLocalProvidedFromDebugConfig_isFlaggedWithoutRemovingWrapper() {
+        lint()
+            .files(
+                kotlin(
+                    "src/foo/test.kt",
+                    """
+                    package foo
+
+                    import androidx.compose.animation.LocalLookaheadAnimationVisualDebugConfig
+                    import androidx.compose.runtime.Composable
+                    import androidx.compose.runtime.CompositionLocalProvider
+                    import androidx.compose.runtime.compositionLocalOf
+
+                    val LocalOther = compositionLocalOf { false }
+
+                    @Composable
+                    fun MyScreen() {
+                        CompositionLocalProvider(
+                            LocalOther provides (LocalLookaheadAnimationVisualDebugConfig.current != null)
+                        ) {
+                            MyComposableContent()
+                        }
+                    }
+
+                    @Composable
+                    fun MyComposableContent() {}
+                    """,
+                ),
+                RuntimeStubs,
+                AnimationStubs,
+                Stubs.Composable,
+                Stubs.Color,
+            )
+            .run()
+            .expect(
+                """
+src/foo/test.kt:14: Error: LocalLookaheadAnimationVisualDebugConfig is disallowed in production code. [DisallowLookaheadAnimationVisualDebug]
+                            LocalOther provides (LocalLookaheadAnimationVisualDebugConfig.current != null)
+                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+1 error
+"""
+            )
+            .expectFixDiffs("")
+    }
+
+    @Test
+    fun multiLocalProvider_isFlaggedWithoutRemovingWrapper() {
+        lint()
+            .files(
+                kotlin(
+                    "src/foo/test.kt",
+                    """
+                    package foo
+
+                    import androidx.compose.animation.LocalLookaheadAnimationVisualDebugConfig
+                    import androidx.compose.animation.LookaheadAnimationVisualDebugConfig
+                    import androidx.compose.runtime.Composable
+                    import androidx.compose.runtime.CompositionLocalProvider
+                    import androidx.compose.runtime.compositionLocalOf
+
+                    val LocalOther = compositionLocalOf { 0 }
+
+                    @Composable
+                    fun MyScreen() {
+                        CompositionLocalProvider(
+                            LocalOther provides 1,
+                            LocalLookaheadAnimationVisualDebugConfig provides
+                                LookaheadAnimationVisualDebugConfig(),
+                        ) {
+                            MyComposableContent()
+                        }
+                    }
+
+                    @Composable
+                    fun MyComposableContent() {}
+                    """,
+                ),
+                RuntimeStubs,
+                AnimationStubs,
+                Stubs.Composable,
+                Stubs.Color,
+            )
+            .run()
+            .expect(
+                """
+src/foo/test.kt:16: Error: LocalLookaheadAnimationVisualDebugConfig is disallowed in production code. [DisallowLookaheadAnimationVisualDebug]
+                            LocalLookaheadAnimationVisualDebugConfig provides
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+1 error
+"""
+            )
+            .expectFixDiffs("")
+    }
+
+    @Test
+    fun standaloneRead_isFlagged() {
+        lint()
+            .files(
+                kotlin(
+                    "src/foo/test.kt",
+                    """
+                    package foo
+
+                    import androidx.compose.animation.LocalLookaheadAnimationVisualDebugConfig
+                    import androidx.compose.runtime.Composable
+
+                    @Composable
+                    fun MyScreen() {
+                        val config = LocalLookaheadAnimationVisualDebugConfig.current
+                        println(config)
+                    }
+                    """,
+                ),
+                RuntimeStubs,
+                AnimationStubs,
+                Stubs.Composable,
+                Stubs.Color,
+            )
+            .run()
+            .expect(
+                """
+src/foo/test.kt:9: Error: LocalLookaheadAnimationVisualDebugConfig is disallowed in production code. [DisallowLookaheadAnimationVisualDebug]
+                        val config = LocalLookaheadAnimationVisualDebugConfig.current
+                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+1 error
+"""
+            )
+            .expectFixDiffs("")
+    }
+
+    @Test
+    fun importAlias_isFlagged() {
+        lint()
+            .files(
+                kotlin(
+                    "src/foo/test.kt",
+                    """
+                    package foo
+
+                    import androidx.compose.animation.LocalLookaheadAnimationVisualDebugConfig as DebugConfig
+                    import androidx.compose.animation.LookaheadAnimationVisualDebugConfig
+                    import androidx.compose.runtime.Composable
+                    import androidx.compose.runtime.CompositionLocalProvider
+
+                    @Composable
+                    fun MyScreen() {
+                        CompositionLocalProvider(
+                            DebugConfig provides LookaheadAnimationVisualDebugConfig()
+                        ) {
+                            MyComposableContent()
+                        }
+                    }
+
+                    @Composable
+                    fun MyComposableContent() {}
+                    """,
+                ),
+                RuntimeStubs,
+                AnimationStubs,
+                Stubs.Composable,
+                Stubs.Color,
+            )
+            .run()
+            .expect(
+                """
+src/foo/test.kt:11: Error: LocalLookaheadAnimationVisualDebugConfig is disallowed in production code. [DisallowLookaheadAnimationVisualDebug]
+                        CompositionLocalProvider(
+                        ^
+1 error
 """
             )
     }
@@ -206,11 +664,19 @@ class LookaheadAnimationVisualDebuggingDetectorTest : LintDetectorTest() {
                     """
                     package foo
 
-                    import androidx.compose.runtime.*
+                    import androidx.compose.runtime.Composable
+                    import androidx.compose.runtime.CompositionLocalProvider
+                    import androidx.compose.runtime.compositionLocalOf
+
+                    val LocalLookaheadAnimationVisualDebugConfig = compositionLocalOf<Any?> { null }
 
                     @Composable
                     fun MyScreen() {
-                        MyComposableContent()
+                        CompositionLocalProvider(
+                            LocalLookaheadAnimationVisualDebugConfig provides null
+                        ) {
+                            MyComposableContent()
+                        }
                     }
 
                     @Composable
@@ -222,6 +688,7 @@ class LookaheadAnimationVisualDebuggingDetectorTest : LintDetectorTest() {
                 RuntimeStubs,
                 AnimationStubs,
                 Stubs.Composable,
+                Stubs.Color,
             )
             .run()
             .expectClean()

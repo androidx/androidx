@@ -214,7 +214,6 @@ internal class BoundsAnimationElement(
  * @param animateMotionFrameOfReference Whether to include changes under
  *   [LayoutCoordinates.introducesMotionFrameOfReference] to trigger animations.
  */
-@OptIn(ExperimentalLookaheadAnimationVisualDebugApi::class)
 internal class BoundsAnimationModifierNode(
     var lookaheadScope: LookaheadScope,
     var boundsTransform: BoundsTransform,
@@ -329,13 +328,16 @@ internal class BoundsAnimationModifierNode(
             }
             val lookaheadAnimationVisualDebugConfig =
                 currentValueOf(LocalLookaheadAnimationVisualDebugConfig)
-            if (lookaheadAnimationVisualDebugConfig.isEnabled) {
+            if (lookaheadAnimationVisualDebugConfig != null) {
                 if (currentDensity == null) {
                     currentDensity = currentValueOf(LocalDensity)
                     currentLayoutDirection = currentValueOf(LocalLayoutDirection)
                 }
                 val lookaheadAnimationVisualDebugHelper =
-                    boundsAnimation.lookaheadAnimationVisualDebugHelper!!
+                    boundsAnimation.lookaheadAnimationVisualDebugHelper
+                        ?: LookaheadAnimationVisualDebugHelper().also {
+                            boundsAnimation.lookaheadAnimationVisualDebugHelper = it
+                        }
                 updateTextMeasurer(
                     currentValueOf(LocalFontFamilyResolver),
                     currentValueOf(LocalLocaleList),
@@ -344,21 +346,21 @@ internal class BoundsAnimationModifierNode(
                     with(lookaheadAnimationVisualDebugHelper) {
                         drawInactiveVisualizations(
                             lookaheadAnimationVisualDebugConfig.inactiveElementColor,
-                            lookaheadAnimationVisualDebugConfig.isShowKeyLabelEnabled,
+                            lookaheadAnimationVisualDebugConfig.showKeyLabels,
                             2.5.dp.toPx(),
                             boundsAnimation.toString().substring(60),
                             textMeasurer,
                         )
                     }
-                } else {
+                } else if (lookaheadAnimationVisualDebugConfig.showActiveElementVisualizations) {
                     with(lookaheadAnimationVisualDebugHelper) {
                         drawLocalVisualizations(
-                            currentValueOf(LocalLookaheadAnimationVisualDebugColor),
+                            lookaheadAnimationVisualDebugConfig.activeElementColor,
                             boundsAnimation.targetOffset,
                             boundsAnimation.targetSize,
                             boundsAnimation.value!!,
                             center,
-                            lookaheadAnimationVisualDebugConfig.isShowKeyLabelEnabled,
+                            lookaheadAnimationVisualDebugConfig.showKeyLabels,
                             2.5.dp.toPx(),
                             boundsAnimation.toString().substring(60),
                             textMeasurer,

@@ -16,13 +16,14 @@
 
 package androidx.compose.animation.demos.sharedelement
 
-import androidx.compose.animation.ExperimentalLookaheadAnimationVisualDebugApi
-import androidx.compose.animation.LookaheadAnimationVisualDebugging
+import androidx.compose.animation.LocalLookaheadAnimationVisualDebugConfig
+import androidx.compose.animation.LookaheadAnimationVisualDebugConfig
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 
 @Suppress("DisallowLookaheadAnimationVisualDebug")
-@OptIn(ExperimentalLookaheadAnimationVisualDebugApi::class)
 @Composable
 internal fun LookaheadAnimationVisualDebuggingToggle(content: @Composable () -> Unit) {
     var visualDebuggingEnabled by remember { mutableStateOf(true) }
@@ -46,10 +46,10 @@ internal fun LookaheadAnimationVisualDebuggingToggle(content: @Composable () -> 
             Text(if (visualDebuggingEnabled) "Disable Visual Debug" else "Enable Visual Debug")
         }
 
-        if (visualDebuggingEnabled) {
-            LookaheadAnimationVisualDebugging(content = content)
-        } else {
-            content()
-        }
+        CompositionLocalProvider(
+            LocalLookaheadAnimationVisualDebugConfig provides
+                if (visualDebuggingEnabled) LookaheadAnimationVisualDebugConfig() else null,
+            content = content,
+        )
     }
 }

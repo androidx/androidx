@@ -19,7 +19,6 @@ package androidx.compose.animation.demos.sharedelement
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.ExperimentalLookaheadAnimationVisualDebugApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.scaleToBounds
 import androidx.compose.animation.samples.R
@@ -54,7 +53,6 @@ import androidx.compose.ui.unit.sp
 
 @Preview
 @Composable
-@OptIn(ExperimentalLookaheadAnimationVisualDebugApi::class)
 @Suppress("DisallowLookaheadAnimationVisualDebug")
 fun SharedElementDemos() {
     var selectedTab by remember { mutableIntStateOf(0) }

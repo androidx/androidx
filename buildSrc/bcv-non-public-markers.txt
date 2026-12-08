@@ -16,7 +16,6 @@ androidx.benchmark.perfetto.ExperimentalPerfettoTraceProcessorApi
 androidx.camera.core.ExperimentalUseCaseApi
 androidx.car.app.annotations.ExperimentalCarApi
 androidx.compose.animation.ExperimentalAnimationApi
-androidx.compose.animation.ExperimentalLookaheadAnimationVisualDebugApi
 androidx.compose.animation.ExperimentalSharedTransitionApi
 androidx.compose.animation.core.ExperimentalAnimationSpecApi
 androidx.compose.animation.core.ExperimentalTransitionApi

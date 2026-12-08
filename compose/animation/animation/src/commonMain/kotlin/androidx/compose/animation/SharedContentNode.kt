@@ -89,7 +89,6 @@ internal data class SharedBoundsNodeElement(val sharedElementEntry: SharedElemen
  * visible. Once the target bounds are calculated, the bounds animation will happen during the
  * approach pass.
  */
-@OptIn(ExperimentalLookaheadAnimationVisualDebugApi::class)
 internal class SharedBoundsNode(entry: SharedElementEntry) :
     ApproachLayoutModifierNode,
     Modifier.Node(),
@@ -308,7 +307,7 @@ internal class SharedBoundsNode(entry: SharedElementEntry) :
         var actualIsLookaheadAnimationVisualDebuggingEnabled = false
         if (isLookaheadAnimationVisualDebuggingEnabled) {
             actualIsLookaheadAnimationVisualDebuggingEnabled =
-                currentValueOf(LocalLookaheadAnimationVisualDebugConfig).isEnabled
+                currentValueOf(LocalLookaheadAnimationVisualDebugConfig) != null
         }
         if (activeMatchRemoved) {
             if (actualIsLookaheadAnimationVisualDebuggingEnabled) {
@@ -645,7 +644,7 @@ internal class SharedBoundsNode(entry: SharedElementEntry) :
             } else {
                 null
             }
-        if (visualDebugConfig != null && visualDebugConfig.isEnabled) {
+        if (visualDebugConfig != null) {
             drawContentWithLookaheadAnimationDebug(layer, bounds, visualDebugConfig)
         } else if (layer != null) {
             layer.record {
@@ -684,7 +683,7 @@ internal class SharedBoundsNode(entry: SharedElementEntry) :
                         if (sharedElement.enabledEntries.size > 2) {
                             drawScope.drawMultipleMatchesElement(
                                 visualDebugConfig.multipleMatchesColor,
-                                visualDebugConfig.isShowKeyLabelEnabled,
+                                visualDebugConfig.showKeyLabels,
                                 sharedElement.key,
                                 sharedElement.enabledEntries.size - 1,
                                 textMeasurer!!,
@@ -692,21 +691,23 @@ internal class SharedBoundsNode(entry: SharedElementEntry) :
                             )
                         } else if (targetData != null && bounds != null) {
                             if (bounds != targetData.targetBounds) {
-                                drawScope.drawLocalVisualizations(
-                                    currentValueOf(LocalLookaheadAnimationVisualDebugColor),
-                                    targetData.targetBounds.topLeft,
-                                    targetData.size,
-                                    bounds,
-                                    drawScope.center,
-                                    visualDebugConfig.isShowKeyLabelEnabled,
-                                    strokeWeight,
-                                    sharedElement.key,
-                                    textMeasurer,
-                                )
+                                if (visualDebugConfig.showActiveElementVisualizations) {
+                                    drawScope.drawLocalVisualizations(
+                                        visualDebugConfig.activeElementColor,
+                                        targetData.targetBounds.topLeft,
+                                        targetData.size,
+                                        bounds,
+                                        drawScope.center,
+                                        visualDebugConfig.showKeyLabels,
+                                        strokeWeight,
+                                        sharedElement.key,
+                                        textMeasurer,
+                                    )
+                                }
                             } else {
                                 drawScope.drawInactiveVisualizations(
                                     visualDebugConfig.inactiveElementColor,
-                                    visualDebugConfig.isShowKeyLabelEnabled,
+                                    visualDebugConfig.showKeyLabels,
                                     strokeWeight,
                                     sharedElement.key,
                                     textMeasurer,
@@ -717,7 +718,7 @@ internal class SharedBoundsNode(entry: SharedElementEntry) :
                         if (!sharedElement.foundMatch) {
                             drawScope.drawUnmatchedElement(
                                 visualDebugConfig.unmatchedElementColor,
-                                visualDebugConfig.isShowKeyLabelEnabled,
+                                visualDebugConfig.showKeyLabels,
                                 sharedElement.key,
                                 textMeasurer!!,
                                 strokeWeight,
@@ -725,7 +726,7 @@ internal class SharedBoundsNode(entry: SharedElementEntry) :
                         } else {
                             drawScope.drawInactiveVisualizations(
                                 visualDebugConfig.inactiveElementColor,
-                                visualDebugConfig.isShowKeyLabelEnabled,
+                                visualDebugConfig.showKeyLabels,
                                 strokeWeight,
                                 sharedElement.key,
                                 textMeasurer,
@@ -735,7 +736,7 @@ internal class SharedBoundsNode(entry: SharedElementEntry) :
                 } else {
                     drawScope.drawInactiveVisualizations(
                         visualDebugConfig.inactiveElementColor,
-                        visualDebugConfig.isShowKeyLabelEnabled,
+                        visualDebugConfig.showKeyLabels,
                         strokeWeight,
                         sharedElement.key,
                         textMeasurer,

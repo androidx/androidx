@@ -33,8 +33,8 @@ import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.annotation.VisibleForTesting
-import androidx.compose.animation.ExperimentalLookaheadAnimationVisualDebugApi
-import androidx.compose.animation.LookaheadAnimationVisualDebugging
+import androidx.compose.animation.LocalLookaheadAnimationVisualDebugConfig
+import androidx.compose.animation.LookaheadAnimationVisualDebugConfig
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
 import androidx.compose.runtime.CompositionLocalProvider
@@ -629,10 +629,7 @@ internal class ComposeViewAdapter : FrameLayout {
 
     /** Wraps a given [Preview] method and does any necessary setup. */
     @SuppressLint("ConfigurationScreenWidthHeight")
-    @OptIn(
-        ExperimentalLookaheadAnimationVisualDebugApi::class,
-        ExperimentalMediaQueryApi::class,
-    )
+    @OptIn(ExperimentalMediaQueryApi::class)
     @Composable
     private fun WrapPreview(content: @Composable () -> Unit) {
         val windowInfo = LocalWindowInfo.current
@@ -682,7 +679,7 @@ internal class ComposeViewAdapter : FrameLayout {
         // We need to replace the FontResourceLoader to avoid using ResourcesCompat.
         // ResourcesCompat can not load fonts within Layoutlib and, since Layoutlib always runs
         // the latest version, we do not need it.
-        @Suppress("DEPRECATION")
+        @Suppress("DEPRECATION", "DisallowLookaheadAnimationVisualDebug")
         CompositionLocalProvider(
             LocalFontLoader provides LayoutlibFontResourceLoader(context),
             LocalFontFamilyResolver provides createFontFamilyResolver(context),
@@ -690,15 +687,16 @@ internal class ComposeViewAdapter : FrameLayout {
             LocalNavigationEventDispatcherOwner provides FakeOnBackPressedDispatcherOwner,
             LocalActivityResultRegistryOwner provides FakeActivityResultRegistryOwner,
             LocalUiMediaScope provides previewUiMediaScope,
+            LocalLookaheadAnimationVisualDebugConfig provides
+                if (lookaheadAnimationVisualDebuggingEnabled) {
+                    LookaheadAnimationVisualDebugConfig(
+                        showKeyLabels = lookaheadAnimationVisualDebuggingKeyLabelEnabled
+                    )
+                } else {
+                    LocalLookaheadAnimationVisualDebugConfig.current
+                },
         ) {
-            if (lookaheadAnimationVisualDebuggingEnabled) {
-                LookaheadAnimationVisualDebugging(
-                    isEnabled = true,
-                    isShowKeyLabelEnabled = lookaheadAnimationVisualDebuggingKeyLabelEnabled,
-                ) {
-                    Inspectable(slotTableRecord, previewContent)
-                }
-            } else Inspectable(slotTableRecord, previewContent)
+            Inspectable(slotTableRecord, previewContent)
         }
     }
 
