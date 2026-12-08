@@ -302,6 +302,17 @@ internal class FakePerceptionManager() : PerceptionManager, AnchorHolder {
         quads: Map<SpatialAnnotationId, Quad>,
         timestampNanos: Long,
     ): SpatialAnnotationTrackingResult {
+        if (maxSpatialAnnotationCount > 0) {
+            val activeCount =
+                trackables.filterIsInstance<FakeRuntimeSpatialAnnotation>().count {
+                    it.trackingState != TrackingState.STOPPED
+                }
+            require(activeCount + quads.size <= maxSpatialAnnotationCount) {
+                "Starting ${quads.size} spatial annotations with $activeCount active " +
+                    "would exceed the maximum annotation count ($maxSpatialAnnotationCount)."
+            }
+        }
+
         val result = startSpatialAnnotationTrackingResult
         val configuredFailedIds =
             when (result) {

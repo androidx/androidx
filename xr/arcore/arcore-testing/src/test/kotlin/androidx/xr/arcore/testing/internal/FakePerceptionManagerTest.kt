@@ -340,6 +340,64 @@ class FakePerceptionManagerTest {
             assertThat(annotations.map { it.id }).containsExactly(id1)
         }
 
+    @Test
+    fun startSpatialAnnotationTrackingWithResult_exceedsMaxCount_throwsIllegalArgumentException() =
+        runTest {
+            val id1 = SpatialAnnotationId.fromString("quad-1")
+            val id2 = SpatialAnnotationId.fromString("quad-2")
+            val id3 = SpatialAnnotationId.fromString("quad-3")
+            underTest.maxSpatialAnnotationCount = 2
+            check(
+                startTracking(quads = mapOf(id1 to testQuad(0f), id2 to testQuad(1f)))
+                    is SpatialAnnotationTrackingSuccess
+            )
+            val extraQuads = mapOf(id3 to testQuad(2f))
+
+            assertFailsWith<IllegalArgumentException> { startTracking(quads = extraQuads) }
+        }
+
+    @Test
+    fun startSpatialAnnotationTrackingWithResult_retrackingExistingIdAtCapacity_throwsIllegalArgumentException() =
+        runTest {
+            val id1 = SpatialAnnotationId.fromString("quad-1")
+            val id2 = SpatialAnnotationId.fromString("quad-2")
+            underTest.maxSpatialAnnotationCount = 2
+            check(
+                startTracking(quads = mapOf(id1 to testQuad(0f), id2 to testQuad(1f)))
+                    is SpatialAnnotationTrackingSuccess
+            )
+            val retrackQuads = mapOf(id1 to testQuad(2f))
+
+            assertFailsWith<IllegalArgumentException> { startTracking(quads = retrackQuads) }
+        }
+
+    @Test
+    fun startSpatialAnnotationTrackingWithResult_afterStopTracking_freesCapacity() = runTest {
+        val id1 = SpatialAnnotationId.fromString("quad-1")
+        val id2 = SpatialAnnotationId.fromString("quad-2")
+        val id3 = SpatialAnnotationId.fromString("quad-3")
+        underTest.maxSpatialAnnotationCount = 2
+        check(
+            startTracking(quads = mapOf(id1 to testQuad(0f), id2 to testQuad(1f)))
+                is SpatialAnnotationTrackingSuccess
+        )
+        underTest.stopSpatialAnnotationTracking(listOf(id1))
+
+        val result = startTracking(quads = mapOf(id3 to testQuad(2f)))
+
+        assertThat(result).isInstanceOf<SpatialAnnotationTrackingSuccess>()
+    }
+
+    @Test
+    fun startSpatialAnnotationTrackingWithResult_maxCountZero_skipsCapacityCheck() = runTest {
+        val id1 = SpatialAnnotationId.fromString("quad-1")
+        underTest.maxSpatialAnnotationCount = 0
+
+        val result = startTracking(quads = mapOf(id1 to testQuad(0f)))
+
+        assertThat(result).isInstanceOf<SpatialAnnotationTrackingSuccess>()
+    }
+
     private suspend fun startTracking(
         quads: Map<SpatialAnnotationId, Quad>,
         alignment: SpatialAnnotationQuadAlignment = SpatialAnnotationQuadAlignment.OBJECT,
