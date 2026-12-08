@@ -71,7 +71,10 @@ public class DrawTextAnchored extends PaintOperation implements VariableSupport,
         mOutX = Float.isNaN(mX) ? context.getFloat(Utils.idFromNan(mX)) : mX;
         mOutY = Float.isNaN(mY) ? context.getFloat(Utils.idFromNan(mY)) : mY;
         mOutPanX = Float.isNaN(mPanX) ? context.getFloat(Utils.idFromNan(mPanX)) : mPanX;
-        mOutPanY = Float.isNaN(mPanY) ? context.getFloat(Utils.idFromNan(mPanY)) : mPanY;
+        mOutPanY =
+                (Float.isNaN(mPanY) && Utils.idFromNan(mPanY) > 0)
+                        ? context.getFloat(Utils.idFromNan(mPanY))
+                        : mPanY;
     }
 
     @Override
