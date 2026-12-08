@@ -143,6 +143,7 @@ public abstract class CameraEffect {
             PREVIEW,
             VIDEO_CAPTURE,
             PREVIEW | VIDEO_CAPTURE,
+            PREVIEW | IMAGE_CAPTURE,
             PREVIEW | VIDEO_CAPTURE | IMAGE_CAPTURE);
 
     /**
@@ -266,9 +267,15 @@ public abstract class CameraEffect {
      *                         <ul>
      *                         <li>{@link #PREVIEW}
      *                         <li>{@link #PREVIEW} | {@link #VIDEO_CAPTURE}
+     *                         <li>{@link #PREVIEW} | {@link #IMAGE_CAPTURE}
      *                         <li>{@link #PREVIEW} | {@link #VIDEO_CAPTURE} |
      *                         {@link #IMAGE_CAPTURE}
      *                         </ul>
+     *                         When targeting {@link #IMAGE_CAPTURE}, captured images are
+     *                         processed by taking a snapshot of the shared stream when
+     *                         {@link ImageCapture} is bound with another targeted {@link UseCase}
+     *                         (such as {@link Preview}); binding {@link ImageCapture} alone does
+     *                         not apply a {@link SurfaceProcessor} effect.
      *                         Targeting other {@link UseCase} combinations will throw
      *                         {@link IllegalArgumentException}.
      * @param outputOption     the option to specify how many output Surface the effect will handle.
@@ -309,9 +316,15 @@ public abstract class CameraEffect {
      *                         <ul>
      *                         <li>{@link #PREVIEW}
      *                         <li>{@link #PREVIEW} | {@link #VIDEO_CAPTURE}
+     *                         <li>{@link #PREVIEW} | {@link #IMAGE_CAPTURE}
      *                         <li>{@link #PREVIEW} | {@link #VIDEO_CAPTURE} |
      *                         {@link #IMAGE_CAPTURE}
      *                         </ul>
+     *                         When targeting {@link #IMAGE_CAPTURE}, captured images are
+     *                         processed by taking a snapshot of the shared stream when
+     *                         {@link ImageCapture} is bound with another targeted {@link UseCase}
+     *                         (such as {@link Preview}); binding {@link ImageCapture} alone does
+     *                         not apply a {@link SurfaceProcessor} effect.
      *                         Targeting other {@link UseCase} combinations will throw
      *                         {@link IllegalArgumentException}.
      * @param executor         the {@link Executor} on which the {@param imageProcessor} and

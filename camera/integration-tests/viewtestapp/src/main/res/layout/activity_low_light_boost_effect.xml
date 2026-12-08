@@ -147,6 +147,15 @@
                             android:layout_marginEnd="4dp"/>
 
                         <RadioButton
+                            android:id="@+id/radio_target_preview_image"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="PREV|IMAGE"
+                            android:textColor="#FFFFFF"
+                            android:textSize="10sp"
+                            android:layout_marginEnd="4dp"/>
+
+                        <RadioButton
                             android:id="@+id/radio_target_all"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"

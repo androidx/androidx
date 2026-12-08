@@ -114,10 +114,12 @@ internal constructor(
      *   combinations are:
      *     - [CameraEffect.PREVIEW]
      *     - [CameraEffect.PREVIEW] | [CameraEffect.VIDEO_CAPTURE]
+     *     - [CameraEffect.PREVIEW] | [CameraEffect.IMAGE_CAPTURE]
      *     - [CameraEffect.PREVIEW] | [CameraEffect.VIDEO_CAPTURE] | [CameraEffect.IMAGE_CAPTURE]
      *
-     *   With [CameraEffect.IMAGE_CAPTURE], captured images are only enhanced when `ImageCapture` is
-     *   bound together with `Preview` or `VideoCapture`.
+     *   With [CameraEffect.IMAGE_CAPTURE], captured images are enhanced by taking a snapshot of the
+     *   shared stream when `ImageCapture` is bound with another targeted use case (such as
+     *   `Preview`); binding `ImageCapture` alone does not apply this effect.
      *
      * @throws IllegalArgumentException if the provided targets combination is not supported.
      */
@@ -414,17 +416,18 @@ internal constructor(
             setOf(
                 CameraEffect.PREVIEW,
                 CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE,
+                CameraEffect.PREVIEW or CameraEffect.IMAGE_CAPTURE,
                 CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE or CameraEffect.IMAGE_CAPTURE,
             )
 
         // When more than one bound use case matches the targets, CameraX applies the effect on
-        // StreamSharing, whose children are those use cases. With IMAGE_CAPTURE, ImageCapture then
-        // captures the boosted shared stream. PREVIEW | IMAGE_CAPTURE without VIDEO_CAPTURE isn't
-        // a supported combination.
+        // StreamSharing (top-level or sub-group), whose children include those use cases. With
+        // IMAGE_CAPTURE, ImageCapture captures the boosted shared stream via snapshots.
         private fun validateTargets(targets: Int): Int {
             require(targets in VALID_TARGET_COMBINATIONS) {
-                "Unsupported targets combination: $targets. Supported combinations are " +
-                    "PREVIEW, PREVIEW | VIDEO_CAPTURE, or PREVIEW | VIDEO_CAPTURE | IMAGE_CAPTURE."
+                "Unsupported targets combination: $targets. Supported combinations are PREVIEW, " +
+                    "PREVIEW | VIDEO_CAPTURE, PREVIEW | IMAGE_CAPTURE, or " +
+                    "PREVIEW | VIDEO_CAPTURE | IMAGE_CAPTURE."
             }
             return targets
         }

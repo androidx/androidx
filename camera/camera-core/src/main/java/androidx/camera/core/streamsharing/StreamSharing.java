@@ -97,6 +97,8 @@ import java.util.Set;
 public class StreamSharing extends UseCase {
     private static final String TAG = "StreamSharing";
     private final @NonNull StreamSharingConfig mDefaultConfig;
+    @CameraEffect.Targets
+    private final int mTargets;
     private final @NonNull Set<Integer> mSupportedEffectTargets;
 
     private final @NonNull VirtualCameraAdapter mVirtualCameraAdapter;
@@ -178,7 +180,8 @@ public class StreamSharing extends UseCase {
         mDefaultConfig = getDefaultConfig(children);
         // Must initialize before VirtualCameraAdapter, whose validator resolution queries
         // isEffectTargetsSupported() on this StreamSharing instance.
-        mSupportedEffectTargets = resolveSupportedEffectTargets(children);
+        mTargets = resolveTargets(children);
+        mSupportedEffectTargets = singleton(mTargets);
         mSubSharingEffect = resolveSubSharingEffect(children, effects);
         mCompositionSettings = compositionSettings;
         mSecondaryCompositionSettings = secondaryCompositionSettings;
@@ -470,8 +473,8 @@ public class StreamSharing extends UseCase {
         return mSupportedEffectTargets;
     }
 
-    private static @NonNull Set<Integer> resolveSupportedEffectTargets(
-            @NonNull Set<UseCase> children) {
+    @CameraEffect.Targets
+    private static int resolveTargets(@NonNull Set<UseCase> children) {
         // Require PREVIEW plus any non-preview child targets so a narrower effect does not leak
         // onto unrelated child streams (e.g., a PREVIEW-only effect reaching VideoCapture).
         int targets = PREVIEW;
@@ -483,7 +486,7 @@ public class StreamSharing extends UseCase {
                 targets |= IMAGE_CAPTURE;
             }
         }
-        return singleton(targets);
+        return targets;
     }
 
     @MainThread
@@ -611,7 +614,7 @@ public class StreamSharing extends UseCase {
         Size subGroupSize = resolveSubGroupResolution(
                 inputSurfaceEdge, subGroupChildren, subSharingEffect);
         return OutConfig.of(
-                subSharingEffect.getTargets(),
+                resolveTargets(subGroupChildren),
                 inputSurfaceEdge.getFormat(),
                 sizeToRect(inputSize),
                 subGroupSize,
@@ -697,7 +700,8 @@ public class StreamSharing extends UseCase {
                 mSubSharingEffectNode = new SurfaceProcessorNode(camera,
                         subSharingEffect.createSurfaceProcessorInternal(), TAG);
                 mSubSharingEffectEdge = transformWithEffectNode(subInputSurfaceEdge,
-                        mSubSharingEffectNode, subSharingEffect);
+                        mSubSharingEffectNode, subSharingEffect,
+                        resolveTargets(subGroupChildren));
                 subInputEdge = mSubSharingEffectEdge;
             }
             mSubSharingNode = new SurfaceProcessorNode(camera,
@@ -828,7 +832,7 @@ public class StreamSharing extends UseCase {
             @NonNull StreamSpec primaryStreamSpec,
             @Nullable StreamSpec secondaryStreamSpec) {
         mCameraEdge = new SurfaceEdge(
-                /*targets=*/PREVIEW | VIDEO_CAPTURE,
+                /*targets=*/mTargets,
                 INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE,
                 primaryStreamSpec,
                 getSensorToBufferTransformMatrix(),
@@ -856,7 +860,7 @@ public class StreamSharing extends UseCase {
             @NonNull StreamSpec primaryStreamSpec,
             @NonNull StreamSpec secondaryStreamSpec) {
         mSecondaryCameraEdge = new SurfaceEdge(
-                /*targets=*/PREVIEW | VIDEO_CAPTURE,
+                /*targets=*/mTargets,
                 INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE,
                 secondaryStreamSpec,
                 getSensorToBufferTransformMatrix(),
@@ -973,17 +977,18 @@ public class StreamSharing extends UseCase {
         CameraEffect effect = requireNonNull(getEffect());
         mEffectNode = new SurfaceProcessorNode(camera,
                 effect.createSurfaceProcessorInternal(), TAG);
-        return transformWithEffectNode(inputEdge, mEffectNode, effect);
+        return transformWithEffectNode(inputEdge, mEffectNode, effect, mTargets);
     }
 
     private @NonNull SurfaceEdge transformWithEffectNode(
             @NonNull SurfaceEdge inputEdge,
             @NonNull SurfaceProcessorNode effectNode,
-            @NonNull CameraEffect effect) {
+            @NonNull CameraEffect effect,
+            @CameraEffect.Targets int outputTargets) {
         int rotationAppliedByEffect = getRotationAppliedByEffect(effect);
         Rect cropRectAppliedByEffect = getCropRectAppliedByEffect(inputEdge, effect);
         OutConfig outConfig = OutConfig.of(
-                inputEdge.getTargets(),
+                outputTargets,
                 inputEdge.getFormat(),
                 cropRectAppliedByEffect,
                 getRotatedSize(cropRectAppliedByEffect, rotationAppliedByEffect),

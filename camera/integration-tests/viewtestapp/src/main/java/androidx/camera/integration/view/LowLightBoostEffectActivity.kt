@@ -96,6 +96,7 @@ class LowLightBoostEffectActivity : AppCompatActivity() {
     private lateinit var targetStrategyGroup: RadioGroup
     private lateinit var radioTargetPreview: RadioButton
     private lateinit var radioTargetPreviewVideo: RadioButton
+    private lateinit var radioTargetPreviewImage: RadioButton
     private lateinit var radioTargetAll: RadioButton
 
     private val surfaceRequestState = mutableStateOf<SurfaceRequest?>(null)
@@ -295,6 +296,7 @@ class LowLightBoostEffectActivity : AppCompatActivity() {
         targetStrategyGroup = findViewById(R.id.target_strategy_group)
         radioTargetPreview = findViewById(R.id.radio_target_preview)
         radioTargetPreviewVideo = findViewById(R.id.radio_target_preview_video)
+        radioTargetPreviewImage = findViewById(R.id.radio_target_preview_image)
         radioTargetAll = findViewById(R.id.radio_target_all)
         toggleLlbButton = findViewById(R.id.toggle_llb_button)
         flipCameraButton = findViewById(R.id.flip_camera_button)
@@ -322,6 +324,7 @@ class LowLightBoostEffectActivity : AppCompatActivity() {
             targetSetting,
             radioTargetPreview,
             radioTargetPreviewVideo,
+            radioTargetPreviewImage,
             radioTargetAll,
         )
 

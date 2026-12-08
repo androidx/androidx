@@ -61,6 +61,7 @@ internal object LowLightBoostAppHelper {
         return when (targetExtra.uppercase()) {
             "PREVIEW" -> CameraEffect.PREVIEW
             "PREV_VIDEO" -> CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE
+            "PREV_IMAGE" -> CameraEffect.PREVIEW or CameraEffect.IMAGE_CAPTURE
             "ALL" ->
                 CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE or CameraEffect.IMAGE_CAPTURE
             else -> {
@@ -73,21 +74,34 @@ internal object LowLightBoostAppHelper {
     internal fun targetIdToMask(checkedId: Int): Int {
         return when (checkedId) {
             R.id.radio_target_preview_video -> CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE
+            R.id.radio_target_preview_image -> CameraEffect.PREVIEW or CameraEffect.IMAGE_CAPTURE
             R.id.radio_target_all ->
                 CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE or CameraEffect.IMAGE_CAPTURE
             else -> CameraEffect.PREVIEW
         }
     }
 
+    internal fun maskToTargetExtra(targetSetting: Int): String =
+        when (targetSetting) {
+            CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE -> "PREV_VIDEO"
+            CameraEffect.PREVIEW or CameraEffect.IMAGE_CAPTURE -> "PREV_IMAGE"
+            CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE or CameraEffect.IMAGE_CAPTURE ->
+                "ALL"
+            else -> "PREVIEW"
+        }
+
     internal fun checkTargetRadioButton(
         targetSetting: Int,
         radioTargetPreview: RadioButton,
         radioTargetPreviewVideo: RadioButton,
+        radioTargetPreviewImage: RadioButton,
         radioTargetAll: RadioButton,
     ) {
         when (targetSetting) {
             CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE ->
                 radioTargetPreviewVideo.isChecked = true
+            CameraEffect.PREVIEW or CameraEffect.IMAGE_CAPTURE ->
+                radioTargetPreviewImage.isChecked = true
             CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE or CameraEffect.IMAGE_CAPTURE ->
                 radioTargetAll.isChecked = true
             else -> radioTargetPreview.isChecked = true
@@ -125,6 +139,7 @@ internal object LowLightBoostAppHelper {
         val targetText =
             when (targetSetting) {
                 CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE -> "PREV|VIDEO"
+                CameraEffect.PREVIEW or CameraEffect.IMAGE_CAPTURE -> "PREV|IMAGE"
                 CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE or CameraEffect.IMAGE_CAPTURE ->
                     "ALL"
                 else -> "PREVIEW"

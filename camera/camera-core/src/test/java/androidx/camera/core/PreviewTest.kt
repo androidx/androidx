@@ -218,6 +218,7 @@ class PreviewTest {
         val preview = Preview.Builder().build()
         assertThat(preview.isEffectTargetsSupported(PREVIEW)).isTrue()
         assertThat(preview.isEffectTargetsSupported(PREVIEW or VIDEO_CAPTURE)).isTrue()
+        assertThat(preview.isEffectTargetsSupported(PREVIEW or IMAGE_CAPTURE)).isTrue()
         assertThat(preview.isEffectTargetsSupported(PREVIEW or VIDEO_CAPTURE or IMAGE_CAPTURE))
             .isTrue()
         assertThat(preview.isEffectTargetsSupported(VIDEO_CAPTURE)).isFalse()

@@ -1182,12 +1182,13 @@ public abstract class UseCase {
      * example:
      * <ul>
      * <li>For {@link Preview}, the set only contains [PREVIEW]. {@link Preview} and its ancestors
-     * supports effects that are supersets of [PREVIEW]: PREVIEW, PREVIEW|VIDEO_CAPTURE, or
-     * PREVIEW|VIDEO_CAPTURE|IMAGE_CAPTURE. A {@link CameraEffect} that does not target PREVIEW
-     * cannot be applied to {@link Preview} or its ancestors.
-     * <li>For {@link StreamSharing}, the set contains [PREVIEW|VIDEO_CAPTURE].
-     * {@link StreamSharing} supports effects with targets PREVIEW|VIDEO_CAPTURE or
-     * PREVIEW|VIDEO_CAPTURE|IMAGE_CAPTURE.
+     * support effects that are supersets of [PREVIEW]: PREVIEW, PREVIEW|VIDEO_CAPTURE,
+     * PREVIEW|IMAGE_CAPTURE, or PREVIEW|VIDEO_CAPTURE|IMAGE_CAPTURE. A {@link CameraEffect} that
+     * does not target PREVIEW cannot be applied to {@link Preview} or its ancestors.
+     * <li>For {@link StreamSharing}, the set contains {@link CameraEffect#PREVIEW} combined with
+     * any non-preview targets among its children (for example, {@code [PREVIEW|IMAGE_CAPTURE]}
+     * when sharing {@link Preview} and {@link ImageCapture}, or {@code [PREVIEW|VIDEO_CAPTURE]}
+     * when sharing {@link Preview} and {@code VideoCapture}).
      * </ul>
      *
      * <p>The method returns an empty set if this {@link UseCase} does not support effects. By

@@ -760,6 +760,7 @@ class StreamSharingTest {
     @Test
     fun verifySupportedEffects() {
         assertThat(streamSharing.isEffectTargetsSupported(PREVIEW or VIDEO_CAPTURE)).isTrue()
+        assertThat(streamSharing.isEffectTargetsSupported(PREVIEW or IMAGE_CAPTURE)).isTrue()
         assertThat(
                 streamSharing.isEffectTargetsSupported(PREVIEW or VIDEO_CAPTURE or IMAGE_CAPTURE)
             )
@@ -828,6 +829,92 @@ class StreamSharingTest {
                 )
                 .isTrue()
         }
+    }
+
+    @Test
+    fun previewAndImageEffect_oneForEachTarget_setsPreviewAndImageEdges() {
+        // Arrange: create a PREVIEW | IMAGE_CAPTURE effect that outputs directly to each target.
+        val previewImageEffect =
+            object :
+                CameraEffect(
+                    PREVIEW or IMAGE_CAPTURE,
+                    OUTPUT_OPTION_ONE_FOR_EACH_TARGET,
+                    TRANSFORMATION_ARBITRARY,
+                    mainThreadExecutor(),
+                    effectProcessor,
+                    {},
+                ) {}
+        val preview = Preview.Builder().build()
+        preview.setSurfaceProvider(mainThreadExecutor(), ::provideTestSurface)
+        val imageCapture = ImageCapture.Builder().build()
+        streamSharing =
+            createSingleCameraStreamSharing(
+                frontCamera,
+                setOf(preview, imageCapture),
+                listOf(previewImageEffect),
+            )
+        streamSharing.setViewPortCropRect(cropRect)
+
+        // Act: create pipeline and start session so both Preview and ImageCapture outputs attach.
+        bindAndStartSession(frontCamera)
+
+        // Assert: effect handles sharing and receives both PREVIEW and JPEG IMAGE_CAPTURE outputs.
+        val sharingProcessor =
+            (streamSharing.sharingNode!!.surfaceProcessor as SurfaceProcessorWithExecutor).processor
+        assertThat(sharingProcessor).isEqualTo(effectProcessor)
+        assertThat(streamSharing.virtualCameraAdapter.mChildrenEdges[preview]!!.targets)
+            .isEqualTo(PREVIEW)
+        assertThat(streamSharing.virtualCameraAdapter.mChildrenEdges[imageCapture]!!.targets)
+            .isEqualTo(IMAGE_CAPTURE)
+        assertThat(streamSharing.virtualCameraAdapter.mChildrenEdges[imageCapture]!!.format)
+            .isEqualTo(ImageFormat.JPEG)
+        assertThat(effectProcessor.surfaceRequest).isNotNull()
+        assertThat(effectProcessor.surfaceOutputs.keys).containsExactly(PREVIEW, IMAGE_CAPTURE)
+        assertThat(effectProcessor.surfaceOutputs[IMAGE_CAPTURE]!!.format)
+            .isEqualTo(ImageFormat.JPEG)
+    }
+
+    @Test
+    fun previewAndImageEffect_oneForAllTargets_createsEffectAndCopyNodesAndSnapshots() {
+        // Arrange: create a public default ONE_FOR_ALL_TARGETS PREVIEW | IMAGE_CAPTURE effect.
+        val previewImageEffect = FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, effectProcessor)
+        val preview = Preview.Builder().build()
+        preview.setSurfaceProvider(mainThreadExecutor(), ::provideTestSurface)
+        val imageCapture =
+            ImageCapture.Builder().setCaptureMode(CAPTURE_MODE_MINIMIZE_LATENCY).build()
+        streamSharing =
+            createSingleCameraStreamSharing(
+                frontCamera,
+                setOf(preview, imageCapture),
+                listOf(previewImageEffect),
+            )
+        streamSharing.setViewPortCropRect(cropRect)
+
+        // Act: bind, start session, and take a picture.
+        bindAndStartSession(frontCamera)
+        imageCapture.targetRotation = Surface.ROTATION_90
+        imageCapture.takePicture(
+            directExecutor(),
+            object : ImageCapture.OnImageCapturedCallback() {
+                override fun onCaptureSuccess(image: ImageProxy) {
+                    image.close()
+                }
+            },
+        )
+        shadowOf(getMainLooper()).idle()
+
+        // Assert: effect node transforms input before DefaultSurfaceProcessor copies/snapshots.
+        assertThat(effectProcessor.surfaceRequest).isNotNull()
+        assertThat(effectProcessor.surfaceOutputs.keys).containsExactly(PREVIEW or IMAGE_CAPTURE)
+        assertThat(sharingProcessor.surfaceRequest).isNotNull()
+        assertThat(streamSharing.virtualCameraAdapter.mChildrenEdges[preview]!!.targets)
+            .isEqualTo(PREVIEW)
+        assertThat(streamSharing.virtualCameraAdapter.mChildrenEdges[imageCapture]!!.targets)
+            .isEqualTo(IMAGE_CAPTURE)
+        assertThat(streamSharing.virtualCameraAdapter.mChildrenEdges[imageCapture]!!.format)
+            .isEqualTo(ImageFormat.JPEG)
+        assertThat(sharingProcessor.jpegQuality).isEqualTo(95)
+        assertThat(sharingProcessor.rotationDegrees).isEqualTo(90)
     }
 
     @Test
@@ -2882,6 +2969,409 @@ class StreamSharingTest {
             listOf(previewEffect1, previewEffect2),
             useCaseConfigFactory,
         )
+    }
+
+    @Test
+    fun previewAndImageEffectWithVideo_oneForEachTarget_processesPreviewAndSnapshot() {
+        for (testCamera in listOf(camera, frontCamera)) {
+            val localSharingProcessor = FakeSurfaceProcessorInternal(mainThreadExecutor())
+            val localEffectProcessor = FakeSurfaceProcessorInternal(mainThreadExecutor())
+            DefaultSurfaceProcessor.Factory.setSupplier { localSharingProcessor }
+            try {
+                val previewImageEffect =
+                    object :
+                        CameraEffect(
+                            PREVIEW or IMAGE_CAPTURE,
+                            OUTPUT_OPTION_ONE_FOR_EACH_TARGET,
+                            TRANSFORMATION_ARBITRARY,
+                            mainThreadExecutor(),
+                            localEffectProcessor,
+                            {},
+                        ) {
+                        override fun createSurfaceProcessorInternal() = localEffectProcessor
+                    }
+                val preview =
+                    Preview.Builder().build().apply {
+                        setSurfaceProvider(mainThreadExecutor(), ::provideTestSurface)
+                    }
+                val imageCapture =
+                    ImageCapture.Builder().setCaptureMode(CAPTURE_MODE_MINIMIZE_LATENCY).build()
+                val videoCapture = createVideoCapture(::provideTestSurface)
+                streamSharing =
+                    StreamSharing(
+                        testCamera,
+                        null,
+                        CompositionSettings.DEFAULT,
+                        CompositionSettings.DEFAULT,
+                        setOf(preview, imageCapture, videoCapture),
+                        listOf(previewImageEffect),
+                        useCaseConfigFactory,
+                    )
+                streamSharing.setViewPortCropRect(cropRect)
+
+                bindAndStartSession(testCamera)
+                imageCapture.targetRotation = Surface.ROTATION_90
+                imageCapture.takePicture(
+                    directExecutor(),
+                    object : ImageCapture.OnImageCapturedCallback() {
+                        override fun onCaptureSuccess(image: ImageProxy) {
+                            image.close()
+                        }
+                    },
+                )
+                shadowOf(getMainLooper()).idle()
+
+                // Stage 1 outputs VIDEO_CAPTURE + PREVIEW|IMAGE_CAPTURE sub-input; Stage 2 outputs
+                // PREVIEW + JPEG IMAGE_CAPTURE and handles the snapshot (not Stage 1).
+                assertThat(streamSharing.effect).isNull()
+                assertThat(streamSharing.subSharingEffect).isEqualTo(previewImageEffect)
+                assertThat(localSharingProcessor.surfaceOutputs.keys)
+                    .containsExactly(VIDEO_CAPTURE, PREVIEW or IMAGE_CAPTURE)
+                assertThat(localEffectProcessor.surfaceOutputs.keys)
+                    .containsExactly(PREVIEW, IMAGE_CAPTURE)
+                assertThat(localEffectProcessor.surfaceOutputs[IMAGE_CAPTURE]!!.format)
+                    .isEqualTo(ImageFormat.JPEG)
+                assertThat(localEffectProcessor.jpegQuality).isEqualTo(95)
+                val expectedSnapshotRotation = if (testCamera == frontCamera) 90 else 270
+                assertThat(localEffectProcessor.rotationDegrees).isEqualTo(expectedSnapshotRotation)
+                assertThat(localSharingProcessor.jpegQuality).isEqualTo(0)
+
+                streamSharing.onSessionStop()
+                streamSharing.unbindFromCamera(testCamera)
+            } finally {
+                DefaultSurfaceProcessor.Factory.setSupplier { sharingProcessor }
+                localSharingProcessor.cleanUp()
+                localEffectProcessor.cleanUp()
+            }
+        }
+    }
+
+    @Test
+    fun previewAndImageEffectWithVideo_oneForAllTargets_processesPreviewAndSnapshot() {
+        val stage1Processor = FakeSurfaceProcessorInternal(mainThreadExecutor())
+        val stage2Processor = FakeSurfaceProcessorInternal(mainThreadExecutor())
+        val copyProcessors = ArrayDeque(listOf(stage1Processor, stage2Processor))
+        DefaultSurfaceProcessor.Factory.setSupplier { copyProcessors.removeFirst() }
+        try {
+            val previewImageEffect = FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, effectProcessor)
+            val preview =
+                Preview.Builder().build().apply {
+                    setSurfaceProvider(mainThreadExecutor(), ::provideTestSurface)
+                }
+            val imageCapture =
+                ImageCapture.Builder().setCaptureMode(CAPTURE_MODE_MINIMIZE_LATENCY).build()
+            val videoCapture = createVideoCapture(::provideTestSurface)
+            streamSharing =
+                StreamSharing(
+                    frontCamera,
+                    null,
+                    CompositionSettings.DEFAULT,
+                    CompositionSettings.DEFAULT,
+                    setOf(preview, imageCapture, videoCapture),
+                    listOf(previewImageEffect),
+                    useCaseConfigFactory,
+                )
+            streamSharing.setViewPortCropRect(cropRect)
+
+            bindAndStartSession(frontCamera)
+            imageCapture.targetRotation = Surface.ROTATION_90
+            imageCapture.takePicture(
+                directExecutor(),
+                object : ImageCapture.OnImageCapturedCallback() {
+                    override fun onCaptureSuccess(image: ImageProxy) {
+                        image.close()
+                    }
+                },
+            )
+            shadowOf(getMainLooper()).idle()
+
+            assertThat(copyProcessors).isEmpty()
+            assertThat(stage1Processor.surfaceOutputs.keys)
+                .containsExactly(VIDEO_CAPTURE, PREVIEW or IMAGE_CAPTURE)
+            assertThat(effectProcessor.surfaceRequest).isNotNull()
+            assertThat(effectProcessor.surfaceOutputs.keys)
+                .containsExactly(PREVIEW or IMAGE_CAPTURE)
+            assertThat(stage2Processor.surfaceOutputs.keys).containsExactly(PREVIEW, IMAGE_CAPTURE)
+            assertThat(stage2Processor.surfaceOutputs[IMAGE_CAPTURE]!!.format)
+                .isEqualTo(ImageFormat.JPEG)
+            assertThat(stage2Processor.jpegQuality).isEqualTo(95)
+            assertThat(stage2Processor.rotationDegrees).isEqualTo(90)
+            assertThat(stage1Processor.jpegQuality).isEqualTo(0)
+        } finally {
+            DefaultSurfaceProcessor.Factory.setSupplier { sharingProcessor }
+            stage1Processor.cleanUp()
+            stage2Processor.cleanUp()
+        }
+    }
+
+    @Test
+    fun previewAndImageEffectWithVideoChild_transformationCameraAndSurfaceRotation_frontCamera() {
+        val stage1Processor = FakeSurfaceProcessorInternal(mainThreadExecutor())
+        val stage2Processor = FakeSurfaceProcessorInternal(mainThreadExecutor())
+        val copyProcessors = ArrayDeque(listOf(stage1Processor, stage2Processor))
+        DefaultSurfaceProcessor.Factory.setSupplier { copyProcessors.removeFirst() }
+        try {
+            val previewImageEffect =
+                object :
+                    CameraEffect(
+                        PREVIEW or IMAGE_CAPTURE,
+                        TRANSFORMATION_CAMERA_AND_SURFACE_ROTATION,
+                        mainThreadExecutor(),
+                        effectProcessor,
+                        {},
+                    ) {}
+            val preview =
+                Preview.Builder().build().apply {
+                    setSurfaceProvider(mainThreadExecutor(), ::provideTestSurface)
+                }
+            val imageCapture =
+                ImageCapture.Builder().setCaptureMode(CAPTURE_MODE_MINIMIZE_LATENCY).build()
+            val videoCapture = createVideoCapture(::provideTestSurface)
+            streamSharing =
+                StreamSharing(
+                    frontCamera,
+                    null,
+                    CompositionSettings.DEFAULT,
+                    CompositionSettings.DEFAULT,
+                    setOf(preview, imageCapture, videoCapture),
+                    listOf(previewImageEffect),
+                    useCaseConfigFactory,
+                )
+            streamSharing.setViewPortCropRect(cropRect)
+
+            bindAndStartSession(frontCamera)
+            imageCapture.targetRotation = Surface.ROTATION_0
+            imageCapture.takePicture(
+                directExecutor(),
+                object : ImageCapture.OnImageCapturedCallback() {
+                    override fun onCaptureSuccess(image: ImageProxy) {
+                        image.close()
+                    }
+                },
+            )
+            shadowOf(getMainLooper()).idle()
+
+            assertThat(streamSharing.subSharingInputEdge!!.hasCameraTransform()).isFalse()
+            assertThat(streamSharing.subSharingEffectEdge!!.rotationDegrees).isEqualTo(0)
+            assertThat(streamSharing.subSharingEffectEdge!!.isMirroring)
+                .isEqualTo(streamSharing.subSharingInputEdge!!.isMirroring)
+            assertThat(stage2Processor.jpegQuality).isEqualTo(95)
+            assertThat(stage1Processor.jpegQuality).isEqualTo(0)
+        } finally {
+            DefaultSurfaceProcessor.Factory.setSupplier { sharingProcessor }
+            stage1Processor.cleanUp()
+            stage2Processor.cleanUp()
+        }
+    }
+
+    @Test
+    fun previewAndImageEffectWithVideoChild_resolutionValidatorDownscalesSubGroupInput() {
+        val uhdCameraInfo =
+            FakeCameraInfoInternal().apply {
+                setSupportedResolutions(
+                    INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE,
+                    listOf(Size(3840, 2160), Size(2560, 1440), Size(1920, 1080)),
+                )
+            }
+        val uhdCamera = FakeCamera(null, uhdCameraInfo)
+        val previewImageEffect =
+            object :
+                CameraEffect(
+                    PREVIEW or IMAGE_CAPTURE,
+                    OUTPUT_OPTION_ONE_FOR_EACH_TARGET,
+                    TRANSFORMATION_ARBITRARY,
+                    mainThreadExecutor(),
+                    effectProcessor,
+                    {},
+                ) {
+                override fun getResolutionValidator() =
+                    Predicate<Size> { s ->
+                        s.width <= 2560 &&
+                            s.height <= 1920 &&
+                            s.width.toLong() * s.height <= 4915200L
+                    }
+
+                override fun createSurfaceProcessorInternal() = effectProcessor
+            }
+        val preview =
+            Preview.Builder().build().apply {
+                setSurfaceProvider(mainThreadExecutor(), ::provideTestSurface)
+            }
+        val imageCapture =
+            ImageCapture.Builder().setCaptureMode(CAPTURE_MODE_MINIMIZE_LATENCY).build()
+        val videoCapture = createVideoCapture(::provideTestSurface)
+        streamSharing =
+            StreamSharing(
+                uhdCamera,
+                null,
+                CompositionSettings.DEFAULT,
+                CompositionSettings.DEFAULT,
+                setOf(preview, imageCapture, videoCapture),
+                listOf(previewImageEffect),
+                useCaseConfigFactory,
+            )
+        streamSharing.setViewPortCropRect(Rect(480, 0, 3360, 2160))
+
+        streamSharing.bindToCamera(uhdCamera, null, null, defaultConfig)
+        streamSharing.updateSuggestedStreamSpec(
+            StreamSpec.builder(Size(3840, 2160)).build(),
+            null,
+        )
+        streamSharing.onSessionStart()
+        imageCapture.targetRotation = Surface.ROTATION_0
+        imageCapture.takePicture(
+            directExecutor(),
+            object : ImageCapture.OnImageCapturedCallback() {
+                override fun onCaptureSuccess(image: ImageProxy) {
+                    image.close()
+                }
+            },
+        )
+        shadowOf(getMainLooper()).idle()
+
+        assertThat(sharingProcessor.surfaceRequest!!.resolution).isEqualTo(Size(3840, 2160))
+        assertThat(streamSharing.subSharingInputEdge!!.cropRect).isEqualTo(Rect(320, 0, 2240, 1440))
+        assertThat(effectProcessor.surfaceRequest!!.resolution).isEqualTo(Size(2560, 1440))
+        assertThat(effectProcessor.jpegQuality).isEqualTo(95)
+        assertThat(sharingProcessor.jpegQuality).isEqualTo(0)
+    }
+
+    @Test
+    fun previewAndImageEffectWithVideoChild_dualCamera_processesPreviewAndImageSnapshotOnly() {
+        val dualProcessor = FakeSurfaceProcessorInternal(mainThreadExecutor())
+        try {
+            withFakeDualProcessor(dualProcessor) {
+                val previewImageEffect =
+                    object :
+                        CameraEffect(
+                            PREVIEW or IMAGE_CAPTURE,
+                            OUTPUT_OPTION_ONE_FOR_EACH_TARGET,
+                            TRANSFORMATION_ARBITRARY,
+                            mainThreadExecutor(),
+                            effectProcessor,
+                            {},
+                        ) {
+                        override fun createSurfaceProcessorInternal() = effectProcessor
+                    }
+                val preview =
+                    Preview.Builder().build().apply {
+                        setSurfaceProvider(mainThreadExecutor(), ::provideTestSurface)
+                    }
+                val imageCapture =
+                    ImageCapture.Builder().setCaptureMode(CAPTURE_MODE_MINIMIZE_LATENCY).build()
+                val videoCapture = createVideoCapture(::provideTestSurface)
+                streamSharing =
+                    StreamSharing(
+                        camera,
+                        secondaryCamera,
+                        CompositionSettings.DEFAULT,
+                        CompositionSettings.DEFAULT,
+                        setOf(preview, imageCapture, videoCapture),
+                        listOf(previewImageEffect),
+                        useCaseConfigFactory,
+                    )
+
+                streamSharing.bindToCamera(camera, secondaryCamera, null, defaultConfig)
+                streamSharing.updateSuggestedStreamSpec(
+                    StreamSpec.builder(size).build(),
+                    StreamSpec.builder(size).build(),
+                )
+                streamSharing.onSessionStart()
+                imageCapture.targetRotation = Surface.ROTATION_0
+                imageCapture.takePicture(
+                    directExecutor(),
+                    object : ImageCapture.OnImageCapturedCallback() {
+                        override fun onCaptureSuccess(image: ImageProxy) {
+                            image.close()
+                        }
+                    },
+                )
+                shadowOf(getMainLooper()).idle()
+
+                assertThat(dualProcessor.surfaceOutputs.keys)
+                    .containsExactly(VIDEO_CAPTURE, PREVIEW)
+                assertThat(effectProcessor.surfaceOutputs.keys)
+                    .containsExactly(PREVIEW, IMAGE_CAPTURE)
+                assertThat(effectProcessor.surfaceOutputs[IMAGE_CAPTURE]!!.format)
+                    .isEqualTo(ImageFormat.JPEG)
+                assertThat(effectProcessor.jpegQuality).isEqualTo(95)
+                assertThat(dualProcessor.jpegQuality).isEqualTo(0)
+            }
+        } finally {
+            if (streamSharing.isInSession) {
+                streamSharing.onSessionStop()
+            }
+            if (streamSharing.camera != null) {
+                streamSharing.unbindFromCamera(camera)
+            }
+            if (streamSharing.secondaryCamera != null) {
+                streamSharing.unbindFromCamera(secondaryCamera)
+            }
+            dualProcessor.cleanUp()
+        }
+    }
+
+    @Test
+    fun previewAndImageEffect_dualCamera_oneForAllTargets_reportsPreviewAndImageTargets() {
+        val dualProcessor = FakeSurfaceProcessorInternal(mainThreadExecutor())
+        try {
+            withFakeDualProcessor(dualProcessor) {
+                val previewImageEffect =
+                    FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, effectProcessor)
+                val preview =
+                    Preview.Builder().build().apply {
+                        setSurfaceProvider(mainThreadExecutor(), ::provideTestSurface)
+                    }
+                val imageCapture =
+                    ImageCapture.Builder().setCaptureMode(CAPTURE_MODE_MINIMIZE_LATENCY).build()
+                streamSharing =
+                    StreamSharing(
+                            camera,
+                            secondaryCamera,
+                            CompositionSettings.DEFAULT,
+                            CompositionSettings.DEFAULT,
+                            setOf(preview, imageCapture),
+                            listOf(previewImageEffect),
+                            useCaseConfigFactory,
+                        )
+                        .apply { this.effect = previewImageEffect }
+
+                streamSharing.bindToCamera(camera, secondaryCamera, null, defaultConfig)
+                streamSharing.updateSuggestedStreamSpec(
+                    StreamSpec.builder(size).build(),
+                    StreamSpec.builder(size).build(),
+                )
+                streamSharing.onSessionStart()
+                imageCapture.targetRotation = Surface.ROTATION_0
+                imageCapture.takePicture(
+                    directExecutor(),
+                    object : ImageCapture.OnImageCapturedCallback() {
+                        override fun onCaptureSuccess(image: ImageProxy) {
+                            image.close()
+                        }
+                    },
+                )
+                shadowOf(getMainLooper()).idle()
+
+                assertThat(dualProcessor.surfaceOutputs.keys).containsExactly(PREVIEW)
+                assertThat(effectProcessor.surfaceOutputs.keys)
+                    .containsExactly(PREVIEW or IMAGE_CAPTURE)
+                assertThat(sharingProcessor.surfaceOutputs.keys)
+                    .containsExactly(PREVIEW, IMAGE_CAPTURE)
+                assertThat(sharingProcessor.jpegQuality).isEqualTo(95)
+            }
+        } finally {
+            if (streamSharing.isInSession) {
+                streamSharing.onSessionStop()
+            }
+            if (streamSharing.camera != null) {
+                streamSharing.unbindFromCamera(camera)
+            }
+            if (streamSharing.secondaryCamera != null) {
+                streamSharing.unbindFromCamera(secondaryCamera)
+            }
+            dualProcessor.cleanUp()
+        }
     }
 
     private fun createSingleCameraStreamSharing(

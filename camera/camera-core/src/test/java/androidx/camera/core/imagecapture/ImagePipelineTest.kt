@@ -182,21 +182,36 @@ class ImagePipelineTest {
     @Test
     fun createPipelineWithSurfaceProcessorEffect_processingNodeHasNoEffect() {
         // Arrange: a SurfaceProcessor-based effect targeting IMAGE_CAPTURE has no ImageProcessor.
-        val surfaceEffect =
-            FakeSurfaceEffect(
-                PREVIEW or VIDEO_CAPTURE or IMAGE_CAPTURE,
-                FakeSurfaceProcessorInternal(mainThreadExecutor()),
-            )
-
-        // Act.
-        val pipeline =
-            ImagePipeline(imageCaptureConfig, SIZE, cameraCharacteristics, surfaceEffect, false)
-
-        // Assert: no InternalImageProcessor is created for the still capture pipeline.
+        val processor = FakeSurfaceProcessorInternal(mainThreadExecutor())
         try {
-            assertThat(pipeline.processingNode.mImageProcessor).isNull()
+            val effects =
+                listOf(
+                    FakeSurfaceEffect(PREVIEW or VIDEO_CAPTURE or IMAGE_CAPTURE, processor),
+                    FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, processor),
+                )
+
+            for (surfaceEffect in effects) {
+                for (isVirtualCamera in listOf(false, true)) {
+                    // Act.
+                    val pipeline =
+                        ImagePipeline(
+                            imageCaptureConfig,
+                            SIZE,
+                            cameraCharacteristics,
+                            surfaceEffect,
+                            isVirtualCamera,
+                        )
+
+                    // Assert: no InternalImageProcessor is created for the still capture pipeline.
+                    try {
+                        assertThat(pipeline.processingNode.mImageProcessor).isNull()
+                    } finally {
+                        pipeline.close()
+                    }
+                }
+            }
         } finally {
-            pipeline.close()
+            processor.cleanUp()
         }
     }
 

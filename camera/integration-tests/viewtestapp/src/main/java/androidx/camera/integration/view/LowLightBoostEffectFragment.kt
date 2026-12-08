@@ -101,6 +101,7 @@ class LowLightBoostEffectFragment : Fragment() {
     private lateinit var targetStrategyGroup: RadioGroup
     private lateinit var radioTargetPreview: RadioButton
     private lateinit var radioTargetPreviewVideo: RadioButton
+    private lateinit var radioTargetPreviewImage: RadioButton
     private lateinit var radioTargetAll: RadioButton
 
     private var targetSetting: Int = CameraEffect.PREVIEW
@@ -224,6 +225,7 @@ class LowLightBoostEffectFragment : Fragment() {
         targetStrategyGroup = view.findViewById(R.id.target_strategy_group)
         radioTargetPreview = view.findViewById(R.id.radio_target_preview)
         radioTargetPreviewVideo = view.findViewById(R.id.radio_target_preview_video)
+        radioTargetPreviewImage = view.findViewById(R.id.radio_target_preview_image)
         radioTargetAll = view.findViewById(R.id.radio_target_all)
         toggleLlbButton = view.findViewById(R.id.toggle_llb_button)
         flipCameraButton = view.findViewById(R.id.flip_camera_button)
@@ -303,6 +305,7 @@ class LowLightBoostEffectFragment : Fragment() {
             targetSetting,
             radioTargetPreview,
             radioTargetPreviewVideo,
+            radioTargetPreviewImage,
             radioTargetAll,
         )
 
@@ -358,13 +361,7 @@ class LowLightBoostEffectFragment : Fragment() {
                     )
                     putExtra(
                         LowLightBoostEffectActivity.EXTRA_TARGET,
-                        when (targetSetting) {
-                            CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE -> "PREV_VIDEO"
-                            CameraEffect.PREVIEW or
-                                CameraEffect.VIDEO_CAPTURE or
-                                CameraEffect.IMAGE_CAPTURE -> "ALL"
-                            else -> "PREVIEW"
-                        },
+                        LowLightBoostAppHelper.maskToTargetExtra(targetSetting),
                     )
                     putExtra(
                         LowLightBoostEffectActivity.EXTRA_LENS,

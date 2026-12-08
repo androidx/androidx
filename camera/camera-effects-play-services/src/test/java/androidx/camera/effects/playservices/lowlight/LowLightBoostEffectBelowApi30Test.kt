@@ -36,6 +36,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -87,15 +88,29 @@ class LowLightBoostEffectBelowApi30Test {
 
     @Test
     fun construct_succeedsWithOffStateAndEnabledDefault() {
-        val effect =
-            LowLightBoostEffect(
-                context,
-                CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE or CameraEffect.IMAGE_CAPTURE,
+        val effects =
+            listOf(
+                LowLightBoostEffect(
+                    context,
+                    CameraEffect.PREVIEW or CameraEffect.IMAGE_CAPTURE,
+                ),
+                LowLightBoostEffect(
+                    context,
+                    CameraEffect.PREVIEW or
+                        CameraEffect.VIDEO_CAPTURE or
+                        CameraEffect.IMAGE_CAPTURE,
+                ),
             )
 
-        assertThat(effect.isLowLightBoostEnabled).isTrue()
-        assertThat(effect.status).isEqualTo(LowLightBoostEffect.STATUS_OFF)
-        assertThat(effect.error).isNull()
+        for (effect in effects) {
+            assertThat(effect.isLowLightBoostEnabled).isTrue()
+            assertThat(effect.status).isEqualTo(LowLightBoostEffect.STATUS_OFF)
+            assertThat(effect.error).isNull()
+        }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            LowLightBoostEffect(context, CameraEffect.VIDEO_CAPTURE or CameraEffect.IMAGE_CAPTURE)
+        }
     }
 
     @Test

@@ -45,6 +45,8 @@ class TargetUtilsTest {
         assertThat(getHumanReadableName(PREVIEW)).isEqualTo("PREVIEW")
         assertThat(getHumanReadableName(PREVIEW or VIDEO_CAPTURE))
             .isEqualTo("PREVIEW|VIDEO_CAPTURE")
+        assertThat(getHumanReadableName(PREVIEW or IMAGE_CAPTURE))
+            .isEqualTo("IMAGE_CAPTURE|PREVIEW")
         assertThat(getHumanReadableName(PREVIEW or VIDEO_CAPTURE or IMAGE_CAPTURE))
             .isEqualTo("IMAGE_CAPTURE|PREVIEW|VIDEO_CAPTURE")
     }
