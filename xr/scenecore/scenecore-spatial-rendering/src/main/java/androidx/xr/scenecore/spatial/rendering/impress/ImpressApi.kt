@@ -222,7 +222,8 @@ public interface ImpressApi {
 
     /**
      * This method loads an image based lighting asset from a byte array and returns a token that
-     * can be used to reference the asset in other JNI calls.
+     * can be used to reference the asset in other JNI calls. Native Impress copies [data]
+     * synchronously before the JNI entry point returns.
      */
     public suspend fun loadImageBasedLightingAsset(data: ByteArray, key: String): ExrImage
 
@@ -234,7 +235,8 @@ public interface ImpressApi {
 
     /**
      * This method loads a glTF model from a byte array and returns the model token that can be used
-     * to reference the model in other JNI calls.
+     * to reference the model in other JNI calls. Native Impress copies [data] synchronously before
+     * the JNI entry point returns.
      */
     public suspend fun loadGltfAsset(data: ByteArray, key: String): GltfModel
 
@@ -722,6 +724,17 @@ public interface ImpressApi {
      * @return The loaded texture.
      */
     public suspend fun loadTexture(path: String): Texture
+
+    /**
+     * Loads a texture from encoded image data in a byte array. Native Impress copies [data]
+     * synchronously before the JNI entry point returns.
+     *
+     * @param data The encoded image data, such as the contents of a PNG file.
+     * @param key The cache key of the decoded image. While an image with the same key is cached,
+     *   Impress reuses it and ignores [data], so pass a new key to get an independent texture.
+     * @return The loaded texture.
+     */
+    public suspend fun loadTexture(data: ByteArray, key: String): Texture
 
     /**
      * This method borrows the reflection texture from the currently set environment IBL.

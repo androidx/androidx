@@ -16,6 +16,7 @@
 
 package androidx.xr.scenecore.testing.internal
 
+import android.net.Uri
 import androidx.xr.runtime.Config
 import androidx.xr.runtime.math.BoundingBox
 import androidx.xr.runtime.math.Matrix3
@@ -84,6 +85,12 @@ internal class FakeRenderingRuntime(
         return gltfModelResource
     }
 
+    @Deprecated(
+        message =
+            "Use loadGltfByByteArray(assetData) instead, which always loads a new resource " +
+                "without caching by assetKey.",
+        replaceWith = ReplaceWith("loadGltfByByteArray(assetData)"),
+    )
     override suspend fun loadGltfByByteArray(
         assetData: ByteArray,
         assetKey: String,
@@ -94,12 +101,24 @@ internal class FakeRenderingRuntime(
         return gltfModelResource
     }
 
+    override suspend fun loadGltfByByteArray(assetData: ByteArray): FakeGltfModelResource {
+        val gltfModelResource = FakeGltfModelResource(0)
+        gltfModelResource.assetData = assetData.copyOf()
+        return gltfModelResource
+    }
+
     override fun destroyGltfModel(gltfModel: GltfModelResource) {}
 
     override suspend fun loadExrImageByAssetName(assetName: String): ExrImageResource {
         return FakeExrImageResource().apply { this.assetName = assetName }
     }
 
+    @Deprecated(
+        message =
+            "Use loadExrImageByByteArray(assetData) instead, which always loads a new resource " +
+                "without caching by assetKey.",
+        replaceWith = ReplaceWith("loadExrImageByByteArray(assetData)"),
+    )
     override suspend fun loadExrImageByByteArray(
         assetData: ByteArray,
         assetKey: String,
@@ -110,10 +129,20 @@ internal class FakeRenderingRuntime(
         }
     }
 
+    override suspend fun loadExrImageByByteArray(assetData: ByteArray): ExrImageResource {
+        return FakeExrImageResource().apply { this.assetData = assetData.copyOf() }
+    }
+
     override fun destroyExrImage(exrImage: ExrImageResource) {}
 
     override suspend fun loadTexture(assetName: String): TextureResource =
         FakeTexture().apply { this.assetName = assetName }
+
+    override suspend fun loadTextureByUri(uri: Uri): TextureResource =
+        FakeTexture().apply { this.uri = uri }
+
+    override suspend fun loadTextureByByteArray(assetData: ByteArray): TextureResource =
+        FakeTexture().apply { this.assetData = assetData.copyOf() }
 
     /**
      * For test purposes only.

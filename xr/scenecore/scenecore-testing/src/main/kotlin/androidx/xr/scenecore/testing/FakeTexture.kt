@@ -18,6 +18,7 @@
 
 package androidx.xr.scenecore.testing
 
+import android.net.Uri
 import androidx.annotation.RestrictTo
 import androidx.xr.scenecore.runtime.TextureResource
 import androidx.xr.scenecore.testing.internal.FakeTexture as InternalFakeTexture
@@ -36,11 +37,28 @@ public class FakeTexture internal constructor(internal var fakeInternal: Interna
 
     public constructor() : this(InternalFakeTexture())
 
-    /** The name of the texture file to load or the URL of the remote texture. */
+    /** The path of the texture file in `assets/`, or `""` if it wasn't loaded from a path. */
     public var assetName: String
         get() = fakeInternal.assetName
         set(value) {
             fakeInternal.assetName = value
+        }
+
+    /** The [Uri] the texture was loaded from, or `null` if it wasn't loaded from a [Uri]. */
+    public var uri: Uri?
+        get() = fakeInternal.uri
+        set(value) {
+            fakeInternal.uri = value
+        }
+
+    /**
+     * The encoded image data the texture was loaded from, or an empty array if it wasn't loaded
+     * from a byte array.
+     */
+    public var assetData: ByteArray
+        get() = fakeInternal.assetData
+        set(value) {
+            fakeInternal.assetData = value
         }
 
     /** Whether this texture has been destroyed. */

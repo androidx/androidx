@@ -726,6 +726,15 @@ public class FakeImpressApiImpl : ImpressApi {
         return texture
     }
 
+    @Suppress("RestrictTo")
+    override suspend fun loadTexture(data: ByteArray, key: String): Texture {
+        val textureImageToken = nextTextureId++
+        val texture =
+            Texture.Builder().setImpressApi(this).setNativeTexture(textureImageToken).build()
+        textureImages[textureImageToken] = texture
+        return texture
+    }
+
     override fun borrowReflectionTexture(): Texture {
         val textureImageToken = nextTextureId++
         return Texture.Builder().setImpressApi(this).setNativeTexture(textureImageToken).build()

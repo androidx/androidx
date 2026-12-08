@@ -16,6 +16,7 @@
 
 package androidx.xr.scenecore.testRule
 
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.LifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -84,6 +85,34 @@ class TestRuleImageBasedLightingAssetTest {
 
             assertIs<ImageBasedLightingAsset>(iblAsset)
             assertThat(imageBasedLightingAssetTester.assetPath).isEqualTo("test.zip")
+        }
+    }
+
+    @Test
+    fun imageBasedLightingAsset_createFromZip_withUriQueryParams_passes() {
+        runBlocking {
+            val uri = Uri.parse("https://example.com/skybox.zip?token=abc")
+            val iblAsset = ImageBasedLightingAsset.createFromZip(session, uri)
+            val imageBasedLightingAssetTester = sceneCoreTestRule.createTester(iblAsset)
+
+            assertIs<ImageBasedLightingAsset>(iblAsset)
+            assertThat(imageBasedLightingAssetTester.assetPath)
+                .isEqualTo("https://example.com/skybox.zip?token=abc")
+        }
+    }
+
+    @Test
+    fun imageBasedLightingAsset_createFromZip_withNonZipUriPathAndZipQuery_fails() {
+        runBlocking {
+            val uri = Uri.parse("https://example.com/skybox.exr?file=skybox.zip")
+            val exception =
+                assertFailsWith<IllegalArgumentException> {
+                    ImageBasedLightingAsset.createFromZip(session, uri)
+                }
+
+            assertThat(exception)
+                .hasMessageThat()
+                .contains("Only preprocessed skybox files with the .zip extension are supported.")
         }
     }
 }

@@ -72,6 +72,11 @@ public class BindingsResourceManager {
         mThread.interrupt();
     }
 
+    /** Returns whether {@link #disable()} has been called. */
+    boolean isDisabled() {
+        return mIsDisabled.get();
+    }
+
     private void processQueue() {
         while (!mIsDisabled.get()) {
             try {

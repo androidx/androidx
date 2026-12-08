@@ -84,9 +84,7 @@ internal constructor(
             renderingRuntime: RenderingRuntime,
             name: String,
         ): ImageBasedLightingAsset {
-            require(name.endsWith(".zip", ignoreCase = true)) {
-                "Only preprocessed skybox files with the .zip extension are supported."
-            }
+            requireZipPath(name)
 
             return createImageBasedLightingAsset(
                 session,
@@ -94,6 +92,7 @@ internal constructor(
             )
         }
 
+        @Suppress("DEPRECATION")
         @SuppressWarnings("RestrictTo")
         internal suspend fun createFromZip(
             session: Session,
@@ -147,8 +146,13 @@ internal constructor(
          */
         @MainThread
         @JvmStatic
-        public suspend fun createFromZip(session: Session, uri: Uri): ImageBasedLightingAsset =
-            createFromZip(session, session.renderingRuntime, uri.toString())
+        public suspend fun createFromZip(session: Session, uri: Uri): ImageBasedLightingAsset {
+            requireZipPath(uri.path)
+            return createImageBasedLightingAsset(
+                session,
+                session.renderingRuntime.loadExrImageByAssetName(uri.toString()),
+            )
+        }
 
         /**
          * Public factory function for a preprocessed [ImageBasedLightingAsset], where the
@@ -179,6 +183,12 @@ internal constructor(
             session: Session,
             imageBasedLightingResource: RtImageBasedLightingAsset,
         ): ImageBasedLightingAsset = ImageBasedLightingAsset(session, imageBasedLightingResource)
+
+        private fun requireZipPath(path: String?) {
+            require(path?.endsWith(".zip", ignoreCase = true) == true) {
+                "Only preprocessed skybox files with the .zip extension are supported."
+            }
+        }
     }
 
     override fun equals(other: Any?): Boolean {

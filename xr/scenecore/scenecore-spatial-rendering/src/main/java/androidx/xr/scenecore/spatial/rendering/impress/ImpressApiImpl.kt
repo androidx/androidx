@@ -42,6 +42,7 @@ import java.nio.FloatBuffer
 import java.nio.IntBuffer
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 
@@ -51,7 +52,8 @@ public class ImpressApiImpl : ImpressApi {
     private var view: View? = null
     private var testViewHandle: Long = 0
 
-    private lateinit var resourceManager: BindingsResourceManager
+    @Volatile private lateinit var resourceManager: BindingsResourceManager
+    private val mainHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
 
     /*
      * This is mostly here to throw on unsupported values. The int cast works as long as
@@ -157,6 +159,9 @@ public class ImpressApiImpl : ImpressApi {
     }
 
     override fun setup(view: View?) {
+        if (::resourceManager.isInitialized) {
+            resourceManager.disable()
+        }
         this.view = view
         if (this.view != null) {
             nSetup(getViewNativeHandle(view))
@@ -166,6 +171,9 @@ public class ImpressApiImpl : ImpressApi {
 
     @VisibleForTesting
     override fun setup(nativeTestViewHandle: Long) {
+        if (::resourceManager.isInitialized) {
+            resourceManager.disable()
+        }
         testViewHandle = nativeTestViewHandle
         nSetup(getViewNativeHandle(view))
         resourceManager = BindingsResourceManager(Handler(Looper.getMainLooper()))
@@ -906,47 +914,102 @@ public class ImpressApiImpl : ImpressApi {
             alphaMask,
         )
 
-    override suspend fun loadTexture(path: String): Texture =
-        suspendCancellableCoroutine { continuation ->
-            // TODO: b/374216912 - Add a cancellationListener to the completer here when the
-            // loading APIs support cancellation.
-            nLoadTexture(
-                getViewNativeHandle(view),
-                // The underlying C++ code will hold a reference to this (anoynomous)
-                // AssetLoader until the load is complete.
-                // TODO(b/394349866): Revisit the way C++ --> Java code is called back
-                // for the AssetLoader (proguard)
-                object : AssetLoader {
-                    override fun onSuccess(value: Long) {
-                        val texture =
-                            Texture.Builder()
-                                .setImpressApi(this@ImpressApiImpl)
-                                .setNativeTexture(value)
-                                .build()
-                        continuation.resume(texture)
-                    }
+    override suspend fun loadTexture(path: String): Texture = loadTexture { loader ->
+        nLoadTexture(getViewNativeHandle(view), loader, path)
+    }
 
-                    override fun onFailure(message: String) {
-                        // We can safely check for the CANCELLED string here since we
-                        // know that the underlying absl Status code is being
-                        // translated to a java Exception and the message is being
-                        // propagated. Ideally the native code would generate a separate
-                        // signal call for this.
-                        // TODO: b/374217508 - Publish a more precisely typed Exception
-                        // interface for this.
-                        if (message.contains("CANCELLED")) {
-                            onCancelled(message)
+    override suspend fun loadTexture(data: ByteArray, key: String): Texture =
+        loadTexture { loader ->
+            nLoadTextureFromByteArray(getViewNativeHandle(view), loader, data, key)
+        }
+
+    private suspend fun loadTexture(invokeNative: (AssetLoader) -> Unit): Texture {
+        val activeResourceManager = resourceManager
+        check(!activeResourceManager.isDisabled) {
+            "Attempted to call ImpressApi after disposal."
+        }
+        // TODO: b/374216912 - Add a cancellationListener to the completer here when the
+        // loading APIs support cancellation.
+        return suspendCancellableCoroutine { continuation ->
+            // The underlying C++ code holds a reference to this AssetLoader until the load
+            // completes.
+            // TODO(b/394349866): Revisit the way C++ --> Java code is called back for the
+            // AssetLoader (proguard).
+            invokeNative(createTextureAssetLoader(continuation, activeResourceManager))
+        }
+    }
+
+    // TODO: b/594790365 - Share this loader with the glTF, IBL, and material loaders, which still
+    // complete on the callback thread, skip the post-disposal check, don't destroy a resource
+    // whose continuation was cancelled, and treat any message containing "CANCELLED" as a
+    // cancellation.
+    @VisibleForTesting
+    internal fun createTextureAssetLoader(
+        continuation: CancellableContinuation<Texture>,
+        activeResourceManager: BindingsResourceManager,
+        impressApi: ImpressApi = this,
+    ): AssetLoader =
+        object : AssetLoader {
+            override fun onSuccess(value: Long) {
+                // Serialize the staleness check, Texture registration, and continuation resumption
+                // on the main thread so they cannot race with main-thread setup() or
+                // disposeAllResources().
+                val completeOnMainThread = Runnable {
+                    if (
+                        activeResourceManager.isDisabled ||
+                            activeResourceManager !== impressApi.getBindingsResourceManager()
+                    ) {
+                        continuation.cancel(
+                            CancellationException(
+                                "ImpressApi was disposed before the texture loaded."
+                            )
+                        )
+                        return@Runnable
+                    }
+                    val texture =
+                        Texture.Builder().setImpressApi(impressApi).setNativeTexture(value).build()
+                    continuation.resume(texture) { _, resumedTexture, _ ->
+                        // Check the captured activeResourceManager rather than resourceManager so a
+                        // stale handle is never destroyed against a disposed or re-initialized
+                        // view.
+                        val destroyIfActive = Runnable {
+                            if (
+                                !activeResourceManager.isDisabled &&
+                                    activeResourceManager ===
+                                        impressApi.getBindingsResourceManager()
+                            ) {
+                                resumedTexture.destroy()
+                            }
+                        }
+                        if (Looper.getMainLooper().isCurrentThread) {
+                            destroyIfActive.run()
                         } else {
-                            continuation.resumeWithException(IOException(message))
+                            mainHandler.post(destroyIfActive)
                         }
                     }
+                }
+                if (Looper.getMainLooper().isCurrentThread) {
+                    completeOnMainThread.run()
+                } else {
+                    mainHandler.post(completeOnMainThread)
+                }
+            }
 
-                    override fun onCancelled(message: String) {
-                        continuation.cancel(CancellationException(message))
-                    }
-                },
-                path,
-            )
+            override fun onFailure(message: String) {
+                // Native failures format the absl::Status via ToString(), which includes the
+                // "CANCELLED:" status token on cancellation. Ideally native code would invoke
+                // onCancelled directly instead.
+                // TODO: b/374217508 - Publish a more precisely typed Exception interface for this.
+                if (message.contains("CANCELLED:")) {
+                    onCancelled(message)
+                } else {
+                    continuation.resumeWithException(IOException(message))
+                }
+            }
+
+            override fun onCancelled(message: String) {
+                continuation.cancel(CancellationException(message))
+            }
         }
 
     override fun borrowReflectionTexture(): Texture {
@@ -2189,6 +2252,14 @@ public class ImpressApiImpl : ImpressApi {
     )
 
     private external fun nLoadTexture(view: Long, assetLoader: AssetLoader, path: String)
+
+    // Native code copies `data` synchronously via imp::FromByteArray before returning.
+    private external fun nLoadTextureFromByteArray(
+        view: Long,
+        assetLoader: AssetLoader,
+        data: ByteArray,
+        key: String,
+    )
 
     private external fun nBorrowReflectionTexture(view: Long): Long
 

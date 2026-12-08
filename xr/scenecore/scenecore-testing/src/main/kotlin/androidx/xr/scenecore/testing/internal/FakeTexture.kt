@@ -16,12 +16,22 @@
 
 package androidx.xr.scenecore.testing.internal
 
+import android.net.Uri
 import androidx.xr.scenecore.runtime.TextureResource
 
 /** Test-only implementation of [androidx.xr.scenecore.runtime.TextureResource] */
 internal class FakeTexture : TextureResource {
-    /** The name of the texture file to load or the URL of the remote texture. */
+    /** The path of the texture file in `assets/`, or `""` if it wasn't loaded from a path. */
     var assetName: String = ""
+
+    /** The [Uri] the texture was loaded from, or `null` if it wasn't loaded from a [Uri]. */
+    var uri: Uri? = null
+
+    /**
+     * The encoded image data the texture was loaded from, or an empty array if it wasn't loaded
+     * from a byte array.
+     */
+    var assetData: ByteArray = ByteArray(0)
 
     /** Whether this texture has been destroyed. */
     var isDestroyed: Boolean = false
