@@ -22,6 +22,7 @@ import android.content.res.Resources
 import android.graphics.Rect as AndroidRect
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.LocaleList as AndroidLocaleList
 import android.os.Looper
 import android.view.ActionMode
 import android.view.Menu
@@ -30,12 +31,15 @@ import android.view.View
 import android.view.textclassifier.TextClassification
 import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
+import androidx.compose.foundation.AndroidComposeFoundationFlags
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.MutatorMutex
 import androidx.compose.foundation.internal.checkPreconditionNotNull
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuData
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuItem
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuSelectionData
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuSeparator
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuSession
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuTextClassificationItem
@@ -58,9 +62,13 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastRoundToInt
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 
 // TODO(grantapher) Consider making public.
 @Composable
@@ -146,41 +154,49 @@ internal class AndroidTextContextMenuToolbarProvider(
             }
         )
 
-    private val onDataChange: (Any) -> Unit = { actionMode?.invalidate() }
+    private val onDataChange: (Any) -> Unit = {
+        if (session?.isOpen == true) {
+            actionMode?.invalidate()
+        }
+    }
     private val onPositionChange: (Any) -> Unit = {
-        actionMode?.let(TextToolbarHelper::invalidateContentRect)
+        if (session?.isOpen == true) {
+            actionMode?.let(TextToolbarHelper::invalidateContentRect)
+        }
     }
 
     private var actionMode: ActionMode? = null
+    private var session: TextContextMenuSessionImpl? = null
 
     private var startActionModeRunnable: Runnable? = null
     private var finishActionModeRunnable: Runnable? = null
 
     override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) {
         mutatorMutex.mutate {
-            val session = TextContextMenuSessionImpl()
+            val session = TextContextMenuSessionImpl(currentCoroutineContext().job)
+            this.session = session
             val callback = createActionModeCallback(session, dataProvider)
 
-            if (Looper.myLooper() !== view.handler?.looper) {
-                val startActionModeRunnable =
-                    this.startActionModeRunnable
-                        ?: Runnable {
-                            val actionMode =
-                                TextToolbarHelper.startActionMode(view, callback).also {
-                                    this.actionMode = it
-                                }
-                            // Failed to start action mode, close session by us.
-                            if (actionMode == null) {
-                                session.close()
-                            }
-                        }
-                            .also { this.startActionModeRunnable = it }
-                view.post(startActionModeRunnable)
-            } else {
-                actionMode = TextToolbarHelper.startActionMode(view, callback) ?: return@mutate
-            }
-
             try {
+                if (Looper.myLooper() !== view.handler?.looper) {
+                    val startActionModeRunnable =
+                        this.startActionModeRunnable
+                            ?: Runnable {
+                                val actionMode =
+                                    TextToolbarHelper.startActionMode(view, callback).also {
+                                        this.actionMode = it
+                                    }
+                                // Failed to start action mode, close session by us.
+                                if (actionMode == null) {
+                                    session.close()
+                                }
+                            }
+                                .also { this.startActionModeRunnable = it }
+                    view.post(startActionModeRunnable)
+                } else {
+                    actionMode = TextToolbarHelper.startActionMode(view, callback) ?: return@mutate
+                }
+
                 session.awaitClose()
             } finally {
                 snapshotStateObserver.clear()
@@ -195,6 +211,7 @@ internal class AndroidTextContextMenuToolbarProvider(
                 }
                 startActionModeRunnable?.let { view.removeCallbacks(it) }
                 actionMode = null
+                this.session = null
             }
         }
     }
@@ -208,6 +225,7 @@ internal class AndroidTextContextMenuToolbarProvider(
         snapshotStateObserver.clear()
         actionMode?.finish()
         actionMode = null
+        session = null
     }
 
     private fun createActionModeCallback(
@@ -251,35 +269,71 @@ internal class AndroidTextContextMenuToolbarProvider(
     }
 
     private class TextActionModeCallbackImpl(
-        private val session: TextContextMenuSession,
+        private val session: TextContextMenuSessionImpl,
         private val dataBuilder: () -> TextContextMenuData,
         private var positioner: () -> Rect,
         private val view: View,
     ) : TextActionModeCallback {
         private var previousData: TextContextMenuData? = null
+        private var previousTextSelectionData: TextContextMenuSelectionData? = null
 
         override fun onGetContentRect(mode: ActionMode, view: View?): Rect = positioner()
 
         override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
-            updateMenuItems(menu)
+            updateMenuItems(mode, menu)
             return menu.size() > 0
         }
 
         override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean =
-            updateMenuItems(menu)
+            updateMenuItems(mode, menu)
 
         override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean = false
 
         override fun onDestroyActionMode(mode: ActionMode) {
+            if (previousTextSelectionData != null) {
+                TextToolbarHelper.clearTextSelection(mode)
+                previousTextSelectionData = null
+            }
             session.close()
         }
 
         /** @return whether the menu has changed */
-        private fun updateMenuItems(menu: Menu): Boolean {
+        private fun updateMenuItems(mode: ActionMode, menu: Menu): Boolean {
+            if (!session.isOpen) return false
             val data = dataBuilder()
             if (data == previousData) return false
 
             menu.clear()
+
+            val isTextSelectionSupported = TextToolbarHelper.isTextSelectionSupported()
+            val validSelectionData =
+                if (isTextSelectionSupported) {
+                    data.textSelectionData?.takeIf {
+                        it.text.isNotEmpty() &&
+                            !it.selection.collapsed &&
+                            it.selection.min >= 0 &&
+                            it.selection.max <= it.text.length
+                    }
+                } else {
+                    null
+                }
+            if (isTextSelectionSupported) {
+                if (validSelectionData != null) {
+                    if (validSelectionData != previousTextSelectionData) {
+                        TextToolbarHelper.setTextSelection(
+                            mode,
+                            validSelectionData.text,
+                            validSelectionData.selection.min,
+                            validSelectionData.selection.max,
+                            validSelectionData.localeList.toAndroidLocaleList(),
+                        )
+                        previousTextSelectionData = validSelectionData
+                    }
+                } else if (previousTextSelectionData != null) {
+                    TextToolbarHelper.clearTextSelection(mode)
+                    previousTextSelectionData = null
+                }
+            }
 
             var currentGroupId = 1
             var currentOrderId = 1
@@ -320,7 +374,7 @@ internal class AndroidTextContextMenuToolbarProvider(
                         }
                     }
                     is TextContextMenuTextClassificationItem -> {
-                        if (Build.VERSION.SDK_INT >= 28) {
+                        if (Build.VERSION.SDK_INT >= 28 && validSelectionData == null) {
                             val orderId = currentOrderId++
                             addMenuItem(
                                 menu,
@@ -340,10 +394,15 @@ internal class AndroidTextContextMenuToolbarProvider(
         }
     }
 
-    private class TextContextMenuSessionImpl : TextContextMenuSession {
+    private class TextContextMenuSessionImpl(private val job: Job) : TextContextMenuSession {
         private val channel = Channel<Unit>()
+        private var isClosed = false
+
+        val isOpen: Boolean
+            get() = !isClosed && job.isActive
 
         override fun close() {
+            isClosed = true
             channel.trySend(Unit)
         }
 
@@ -353,7 +412,49 @@ internal class AndroidTextContextMenuToolbarProvider(
     }
 }
 
-private object TextToolbarHelper {
+private fun LocaleList.toAndroidLocaleList(): AndroidLocaleList =
+    AndroidLocaleList(*map { it.platformLocale }.toTypedArray())
+
+internal object TextToolbarHelper {
+    @VisibleForTesting
+    var isPlatformTextSelectionSupported: () -> Boolean = {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
+            Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_2
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    fun isTextSelectionSupported(): Boolean =
+        AndroidComposeFoundationFlags.isActionModeTextSelectionForwardingEnabled &&
+            isPlatformTextSelectionSupported()
+
+    @VisibleForTesting
+    var setTextSelection:
+        (
+            actionMode: ActionMode,
+            text: CharSequence,
+            start: Int,
+            end: Int,
+            locales: AndroidLocaleList,
+        ) -> Unit =
+        { actionMode, text, start, end, locales ->
+            if (
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
+                    Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_2
+            ) {
+                TextToolbarHelperApi37_2.setTextSelection(actionMode, text, start, end, locales)
+            }
+        }
+
+    @VisibleForTesting
+    var clearTextSelection: (actionMode: ActionMode) -> Unit = { actionMode ->
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
+                Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_2
+        ) {
+            TextToolbarHelperApi37_2.clearTextSelection(actionMode)
+        }
+    }
+
     fun startActionMode(view: View, textActionModeCallback: TextActionModeCallback): ActionMode? =
         if (Build.VERSION.SDK_INT >= 23) {
             TextToolbarHelperApi23.startActionMode(
@@ -367,6 +468,23 @@ private object TextToolbarHelper {
 
     fun invalidateContentRect(actionMode: ActionMode) {
         if (Build.VERSION.SDK_INT >= 23) TextToolbarHelperApi23.invalidateContentRect(actionMode)
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES_FULL.CINNAMON_BUN_2)
+private object TextToolbarHelperApi37_2 {
+    fun setTextSelection(
+        actionMode: ActionMode,
+        text: CharSequence,
+        start: Int,
+        end: Int,
+        locales: AndroidLocaleList,
+    ) {
+        actionMode.setTextSelection(text, start, end, locales)
+    }
+
+    fun clearTextSelection(actionMode: ActionMode) {
+        actionMode.clearTextSelection()
     }
 }
 

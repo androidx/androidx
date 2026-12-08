@@ -129,15 +129,17 @@ internal actual fun Modifier.addBasicTextFieldTextContextMenuComponents(
     addPlatformTextContextMenuItems(
         context = context,
         editable = manager.editable,
-        text = manager.transformedText?.text,
+        text = manager.transformedText?.text?.takeIf { !manager.isPassword },
         selection =
-            manager.latestSelection?.let {
-                val offsetMapping = manager.offsetMapping
-                TextRange(
-                    offsetMapping.originalToTransformed(it.start),
-                    offsetMapping.originalToTransformed(it.end),
-                )
-            },
+            manager.latestSelection
+                ?.takeIf { !manager.isPassword }
+                ?.let {
+                    val offsetMapping = manager.offsetMapping
+                    TextRange(
+                        offsetMapping.originalToTransformed(it.start),
+                        offsetMapping.originalToTransformed(it.end),
+                    )
+                },
         platformSelectionBehaviors = manager.platformSelectionBehaviors,
     ) {
         with(manager) {

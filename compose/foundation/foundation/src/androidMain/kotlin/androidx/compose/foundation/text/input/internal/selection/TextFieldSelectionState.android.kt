@@ -72,11 +72,12 @@ internal actual fun Modifier.addBasicTextFieldTextContextMenuComponents(
         }
     }
 
+    val visualText = state.textFieldState.visualText.takeIf { !state.isPassword }
     addPlatformTextContextMenuItems(
         context = context,
         editable = state.editable,
-        text = state.textFieldState.visualText.text,
-        selection = state.textFieldState.visualText.selection,
+        text = visualText?.text,
+        selection = visualText?.selection,
         platformSelectionBehaviors = state.platformSelectionBehaviors,
     ) {
         with(state) {
