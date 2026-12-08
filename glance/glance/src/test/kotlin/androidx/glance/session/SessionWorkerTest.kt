@@ -17,6 +17,8 @@
 package androidx.glance.session
 
 import android.content.Context
+import android.os.Looper
+import android.os.PowerManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -37,20 +39,27 @@ import androidx.work.workDataOf
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertIs
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -341,6 +350,113 @@ class SessionWorkerTest {
             assertThat(session.isOpen).isFalse()
         }
     }
+
+    @Test
+    fun sessionWorkerTimesOutWithInitialTimeoutWhenScreenOn() = runTest {
+        val pm = Shadows.shadowOf(context.getSystemService(PowerManager::class.java))
+        pm.turnScreenOn(true)
+        val timedWorker = createTimedWorker()
+
+        val resultDeferred = async { timedWorker.doWork() }
+        sessionManager.scope.startSession(context) { Text("Hello") }.first().getOrThrow()
+
+        advanceTimeBy(44.seconds)
+        runCurrent()
+        assertThat(resultDeferred.isCompleted).isFalse()
+
+        advanceTimeBy(1.seconds)
+        runCurrent()
+        assertThat(resultDeferred.isCompleted).isTrue()
+        assertThat(resultDeferred.await())
+            .isEqualTo(Result.success(workDataOf(SessionWorker.TimeoutExitReason to true)))
+        assertThat(currentTime).isEqualTo(45.seconds.inWholeMilliseconds)
+    }
+
+    @Test
+    fun sessionWorkerTimesOutWithIdleTimeoutWhenScreenAlreadyOff() = runTest {
+        val pm = Shadows.shadowOf(context.getSystemService(PowerManager::class.java))
+        pm.turnScreenOn(false)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        val timedWorker = createTimedWorker()
+
+        val resultDeferred = async { timedWorker.doWork() }
+        // Wait for initial composition (which calls startTimer(initialTimeout = 45s)) to confirm
+        // that the 5s idleTimeout set on initial_idle_check is not overwritten back to 45s.
+        sessionManager.scope.startSession(context) { Text("Hello") }.first().getOrThrow()
+
+        advanceTimeBy(5.seconds)
+        runCurrent()
+        assertThat(resultDeferred.isCompleted).isTrue()
+        assertThat(resultDeferred.await())
+            .isEqualTo(Result.success(workDataOf(SessionWorker.TimeoutExitReason to true)))
+        assertThat(currentTime).isEqualTo(5.seconds.inWholeMilliseconds)
+    }
+
+    @Test
+    fun sessionWorkerShortensTimeoutToIdleTimeoutOnScreenOffBroadcast() = runTest {
+        val pm = Shadows.shadowOf(context.getSystemService(PowerManager::class.java))
+        pm.turnScreenOn(true)
+        val timedWorker = createTimedWorker()
+
+        val resultDeferred = async { timedWorker.doWork() }
+        sessionManager.scope.startSession(context) { Text("Hello") }.first().getOrThrow()
+
+        advanceTimeBy(10.seconds)
+        runCurrent()
+        assertThat(resultDeferred.isCompleted).isFalse()
+
+        pm.turnScreenOn(false)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        runCurrent()
+
+        advanceTimeBy(5.seconds)
+        runCurrent()
+        assertThat(resultDeferred.isCompleted).isTrue()
+        assertThat(resultDeferred.await())
+            .isEqualTo(Result.success(workDataOf(SessionWorker.TimeoutExitReason to true)))
+        assertThat(currentTime).isEqualTo(15.seconds.inWholeMilliseconds)
+    }
+
+    @Test
+    fun sessionWorkerDoesNotExtendTimerOnScreenOffWhenLessThanIdleTimeoutRemaining() = runTest {
+        val pm = Shadows.shadowOf(context.getSystemService(PowerManager::class.java))
+        pm.turnScreenOn(true)
+        val timedWorker = createTimedWorker()
+
+        val resultDeferred = async { timedWorker.doWork() }
+        sessionManager.scope.startSession(context) { Text("Hello") }.first().getOrThrow()
+
+        advanceTimeBy(43.seconds)
+        runCurrent()
+        assertThat(resultDeferred.isCompleted).isFalse()
+
+        pm.turnScreenOn(false)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        runCurrent()
+
+        advanceTimeBy(2.seconds)
+        runCurrent()
+        assertThat(resultDeferred.isCompleted).isTrue()
+        assertThat(resultDeferred.await())
+            .isEqualTo(Result.success(workDataOf(SessionWorker.TimeoutExitReason to true)))
+        assertThat(currentTime).isEqualTo(45.seconds.inWholeMilliseconds)
+    }
+
+    private fun TestScope.createTimedWorker(
+        timeouts: TimeoutOptions = TimeoutOptions(timeSource = { currentTime })
+    ): SessionWorker =
+        TestListenableWorkerBuilder<SessionWorker>(context)
+            .setInputData(workDataOf(sessionManager.keyParam to SESSION_KEY))
+            .setWorkerFactory(
+                object : WorkerFactory() {
+                    override fun createWorker(
+                        appContext: Context,
+                        workerClassName: String,
+                        workerParameters: WorkerParameters,
+                    ) = SessionWorker(appContext, workerParameters, sessionManager, timeouts)
+                }
+            )
+            .build()
 }
 
 private const val SESSION_KEY = "123"

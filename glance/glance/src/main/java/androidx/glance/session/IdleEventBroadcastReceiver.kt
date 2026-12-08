@@ -33,6 +33,7 @@ internal class IdleEventBroadcastReceiver(val onIdle: (String) -> Unit) : Broadc
                 PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED,
                 PowerManager.ACTION_DEVICE_LIGHT_IDLE_MODE_CHANGED,
                 PowerManager.ACTION_LOW_POWER_STANDBY_ENABLED_CHANGED,
+                Intent.ACTION_SCREEN_OFF,
             )
         val filter = IntentFilter().apply { events.forEach { addAction(it) } }
     }
@@ -43,7 +44,7 @@ internal class IdleEventBroadcastReceiver(val onIdle: (String) -> Unit) : Broadc
 
     internal fun checkIdleStatus(context: Context, action: String) {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-        var isIdle = pm.isDeviceIdleMode
+        var isIdle = pm.isDeviceIdleMode || !pm.isInteractive
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             isIdle = isIdle || Api33Impl.isLightIdleOrLowPowerStandby(pm)
         }

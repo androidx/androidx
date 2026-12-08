@@ -50,8 +50,8 @@ import kotlinx.coroutines.withContext
  *   out.
  * @property additionalTime If an external event is received and there is less than [additionalTime]
  *   remaining, add [additionalTime] so that there is enough time to respond to the event.
- * @property idleTimeout Timeout within [idleTimeout] if the system is in idle/light idle/low power
- *   standby mode.
+ * @property idleTimeout Timeout within [idleTimeout] if the system is non-interactive (screen off)
+ *   or in idle/light idle/low power standby mode.
  * @property timeSource The time source for measuring progress towards timeouts.
  */
 @RestrictTo(LIBRARY_GROUP)
