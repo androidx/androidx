@@ -2094,6 +2094,104 @@ package androidx.compose.foundation.pager {
 
 }
 
+package androidx.compose.foundation.particles {
+
+  public final class Particle {
+    method @InaccessibleFromKotlin @FloatRange(from=0.0, to=1.0) public float getAlpha();
+    method @InaccessibleFromKotlin public float getCenterX();
+    method @InaccessibleFromKotlin public float getCenterY();
+    method @BytecodeOnly public long getColor-0d7_KjU();
+    method @InaccessibleFromKotlin public float getHeight();
+    method @InaccessibleFromKotlin public float getRotationDegrees();
+    method @InaccessibleFromKotlin public int getSpriteIndex();
+    method @InaccessibleFromKotlin public float getWidth();
+    method @InaccessibleFromKotlin public void setAlpha(@FloatRange(from=0.0, to=1.0) float);
+    method @InaccessibleFromKotlin public void setCenterX(float);
+    method @InaccessibleFromKotlin public void setCenterY(float);
+    method @BytecodeOnly public void setColor-8_81llA(long);
+    method @InaccessibleFromKotlin public void setHeight(float);
+    method @InaccessibleFromKotlin public void setRotationDegrees(float);
+    method @InaccessibleFromKotlin public void setSpriteIndex(int);
+    method @InaccessibleFromKotlin public void setWidth(float);
+    property @FloatRange(from=0.0, to=1.0) public float alpha;
+    property public float centerX;
+    property public float centerY;
+    property public androidx.compose.ui.graphics.Color color;
+    property public float height;
+    property public float rotationDegrees;
+    property public int spriteIndex;
+    property public float width;
+  }
+
+  @androidx.compose.runtime.Immutable public final class ParticleEmitter<T> {
+    ctor public ParticleEmitter(@FloatRange(from=0.0) float particlesPerSecond, kotlin.jvm.functions.Function3<? super androidx.compose.foundation.particles.ParticleSpawnScope,? super androidx.compose.foundation.particles.Particle,? super T,kotlin.Unit> onSpawn);
+    method @InaccessibleFromKotlin public kotlin.jvm.functions.Function3<androidx.compose.foundation.particles.ParticleSpawnScope,androidx.compose.foundation.particles.Particle,T,kotlin.Unit> getOnSpawn();
+    method @InaccessibleFromKotlin public float getParticlesPerSecond();
+    property public kotlin.jvm.functions.Function3<androidx.compose.foundation.particles.ParticleSpawnScope,androidx.compose.foundation.particles.Particle,T,kotlin.Unit> onSpawn;
+    property public float particlesPerSecond;
+  }
+
+  @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME) @kotlin.DslMarker public @interface ParticleScopeMarker {
+  }
+
+  @androidx.compose.foundation.particles.ParticleScopeMarker public final class ParticleSpawnScope implements androidx.compose.ui.unit.Density {
+    method @BytecodeOnly public long getContainerSize-NH-jbRc();
+    method @InaccessibleFromKotlin public float getDensity();
+    method @InaccessibleFromKotlin public float getFontScale();
+    method @InaccessibleFromKotlin public int getSpawnCount();
+    method @InaccessibleFromKotlin public int getSpawnIndex();
+    property public androidx.compose.ui.geometry.Size containerSize;
+    property public float density;
+    property public float fontScale;
+    property public int spawnCount;
+    property public int spawnIndex;
+  }
+
+  @androidx.compose.foundation.particles.ParticleScopeMarker public final class ParticleUpdateScope implements androidx.compose.ui.unit.Density {
+    method public void deactivate();
+    method @BytecodeOnly public long getContainerSize-NH-jbRc();
+    method @InaccessibleFromKotlin @IntRange(from=0L) public long getDeltaTimeNanos();
+    method @InaccessibleFromKotlin public float getDensity();
+    method @InaccessibleFromKotlin public float getFontScale();
+    property public androidx.compose.ui.geometry.Size containerSize;
+    property @IntRange(from=0L) public long deltaTimeNanos;
+    property public float density;
+    property public float fontScale;
+  }
+
+  public final class ParticlesKt {
+    method @KotlinOnly public static <T> androidx.compose.ui.Modifier particles(androidx.compose.ui.Modifier, androidx.compose.foundation.particles.ParticlesState<T> state, androidx.compose.ui.graphics.TextureAtlas textureAtlas, optional androidx.compose.ui.graphics.BlendMode blendMode, optional androidx.compose.foundation.particles.ParticleEmitter<T>? emitter, kotlin.jvm.functions.Function3<androidx.compose.foundation.particles.ParticleUpdateScope,androidx.compose.foundation.particles.Particle,T,kotlin.Unit> onUpdate);
+    method @BytecodeOnly public static <T> androidx.compose.ui.Modifier particles-F0LTf3o(androidx.compose.ui.Modifier, androidx.compose.foundation.particles.ParticlesState<T>, androidx.compose.ui.graphics.TextureAtlas, int, androidx.compose.foundation.particles.ParticleEmitter<T>?, kotlin.jvm.functions.Function3<? super androidx.compose.foundation.particles.ParticleUpdateScope!,? super androidx.compose.foundation.particles.Particle!,? super T,kotlin.Unit!>);
+    method @BytecodeOnly public static androidx.compose.ui.Modifier! particles-F0LTf3o$default(androidx.compose.ui.Modifier!, androidx.compose.foundation.particles.ParticlesState!, androidx.compose.ui.graphics.TextureAtlas!, int, androidx.compose.foundation.particles.ParticleEmitter!, kotlin.jvm.functions.Function3!, int, Object!);
+    method public static <T> androidx.compose.ui.Modifier simulateParticles(androidx.compose.ui.Modifier, androidx.compose.foundation.particles.ParticlesState<T> state, optional androidx.compose.foundation.particles.ParticleEmitter<T>? emitter, kotlin.jvm.functions.Function3<? super androidx.compose.foundation.particles.ParticleUpdateScope,? super androidx.compose.foundation.particles.Particle,? super T,kotlin.Unit> onUpdate);
+    method @BytecodeOnly public static androidx.compose.ui.Modifier! simulateParticles$default(androidx.compose.ui.Modifier!, androidx.compose.foundation.particles.ParticlesState!, androidx.compose.foundation.particles.ParticleEmitter!, kotlin.jvm.functions.Function3!, int, Object!);
+  }
+
+  public final class ParticlesRendererKt {
+    method @KotlinOnly public static void drawParticles(androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.foundation.particles.ParticlesState<? extends java.lang.Object?> state, androidx.compose.ui.graphics.TextureAtlas textureAtlas, optional androidx.compose.ui.graphics.BlendMode blendMode);
+    method @BytecodeOnly public static void drawParticles-5GE6KzY(androidx.compose.ui.graphics.drawscope.DrawScope, androidx.compose.foundation.particles.ParticlesState<? extends java.lang.Object!>, androidx.compose.ui.graphics.TextureAtlas, int);
+    method @BytecodeOnly public static void drawParticles-5GE6KzY$default(androidx.compose.ui.graphics.drawscope.DrawScope!, androidx.compose.foundation.particles.ParticlesState!, androidx.compose.ui.graphics.TextureAtlas!, int, int, Object!);
+  }
+
+  @androidx.compose.runtime.Stable public final class ParticlesState<T> {
+    ctor @androidx.compose.runtime.annotation.RememberInComposition public ParticlesState(@IntRange(from=1L) int maxParticles, kotlin.jvm.functions.Function0<? extends T> customDataFactory);
+    method public void clear();
+    method @InaccessibleFromKotlin @androidx.compose.runtime.annotation.FrequentlyChangingValue public int getActiveCount();
+    method @BytecodeOnly public long getContainerSize-NH-jbRc();
+    method @InaccessibleFromKotlin public int getMaxParticles();
+    method public int spawn(@IntRange(from=0L) int particleCount, kotlin.jvm.functions.Function3<? super androidx.compose.foundation.particles.ParticleSpawnScope,? super androidx.compose.foundation.particles.Particle,? super T,kotlin.Unit> block);
+    method public void update(@IntRange(from=0L) long deltaTimeNanos, kotlin.jvm.functions.Function3<? super androidx.compose.foundation.particles.ParticleUpdateScope,? super androidx.compose.foundation.particles.Particle,? super T,kotlin.Unit> block);
+    property @androidx.compose.runtime.annotation.FrequentlyChangingValue public int activeCount;
+    property public androidx.compose.ui.geometry.Size containerSize;
+    property public int maxParticles;
+  }
+
+  public final class ParticlesStateKt {
+    method @androidx.compose.runtime.annotation.RememberInComposition public static androidx.compose.foundation.particles.ParticlesState<kotlin.Unit> ParticlesState(@IntRange(from=1L) int maxParticles);
+  }
+
+}
+
 package androidx.compose.foundation.relocation {
 
   public sealed nonexhaustive interface BringIntoViewRequester {

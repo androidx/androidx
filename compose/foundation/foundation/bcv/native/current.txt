@@ -14,6 +14,10 @@ open annotation class androidx.compose.foundation.lazy/LazyScopeMarker : kotlin/
     constructor <init>() // androidx.compose.foundation.lazy/LazyScopeMarker.<init>|<init>(){}[0]
 }
 
+open annotation class androidx.compose.foundation.particles/ParticleScopeMarker : kotlin/Annotation { // androidx.compose.foundation.particles/ParticleScopeMarker|null[0]
+    constructor <init>() // androidx.compose.foundation.particles/ParticleScopeMarker.<init>|<init>(){}[0]
+}
+
 open annotation class androidx.compose.foundation.style/ExperimentalFoundationStyleApi : kotlin/Annotation { // androidx.compose.foundation.style/ExperimentalFoundationStyleApi|null[0]
     constructor <init>() // androidx.compose.foundation.style/ExperimentalFoundationStyleApi.<init>|<init>(){}[0]
 }
@@ -935,6 +939,36 @@ final class <#A: kotlin/Any?> androidx.compose.foundation.lazy.layout/MutableInt
     final fun get(kotlin/Int): androidx.compose.foundation.lazy.layout/IntervalList.Interval<#A> // androidx.compose.foundation.lazy.layout/MutableIntervalList.get|get(kotlin.Int){}[0]
 }
 
+final class <#A: kotlin/Any?> androidx.compose.foundation.particles/ParticleEmitter { // androidx.compose.foundation.particles/ParticleEmitter|null[0]
+    constructor <init>(kotlin/Float, kotlin/Function3<androidx.compose.foundation.particles/ParticleSpawnScope, androidx.compose.foundation.particles/Particle, #A, kotlin/Unit>) // androidx.compose.foundation.particles/ParticleEmitter.<init>|<init>(kotlin.Float;kotlin.Function3<androidx.compose.foundation.particles.ParticleSpawnScope,androidx.compose.foundation.particles.Particle,1:0,kotlin.Unit>){}[0]
+
+    final val onSpawn // androidx.compose.foundation.particles/ParticleEmitter.onSpawn|{}onSpawn[0]
+        final fun <get-onSpawn>(): kotlin/Function3<androidx.compose.foundation.particles/ParticleSpawnScope, androidx.compose.foundation.particles/Particle, #A, kotlin/Unit> // androidx.compose.foundation.particles/ParticleEmitter.onSpawn.<get-onSpawn>|<get-onSpawn>(){}[0]
+    final val particlesPerSecond // androidx.compose.foundation.particles/ParticleEmitter.particlesPerSecond|{}particlesPerSecond[0]
+        final fun <get-particlesPerSecond>(): kotlin/Float // androidx.compose.foundation.particles/ParticleEmitter.particlesPerSecond.<get-particlesPerSecond>|<get-particlesPerSecond>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // androidx.compose.foundation.particles/ParticleEmitter.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // androidx.compose.foundation.particles/ParticleEmitter.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // androidx.compose.foundation.particles/ParticleEmitter.toString|toString(){}[0]
+}
+
+final class <#A: kotlin/Any?> androidx.compose.foundation.particles/ParticlesState { // androidx.compose.foundation.particles/ParticlesState|null[0]
+    constructor <init>(kotlin/Int, kotlin/Function0<#A>) // androidx.compose.foundation.particles/ParticlesState.<init>|<init>(kotlin.Int;kotlin.Function0<1:0>){}[0]
+
+    final val maxParticles // androidx.compose.foundation.particles/ParticlesState.maxParticles|{}maxParticles[0]
+        final fun <get-maxParticles>(): kotlin/Int // androidx.compose.foundation.particles/ParticlesState.maxParticles.<get-maxParticles>|<get-maxParticles>(){}[0]
+
+    final var activeCount // androidx.compose.foundation.particles/ParticlesState.activeCount|{}activeCount[0]
+        final fun <get-activeCount>(): kotlin/Int // androidx.compose.foundation.particles/ParticlesState.activeCount.<get-activeCount>|<get-activeCount>(){}[0]
+    final var containerSize // androidx.compose.foundation.particles/ParticlesState.containerSize|{}containerSize[0]
+        final fun <get-containerSize>(): androidx.compose.ui.geometry/Size // androidx.compose.foundation.particles/ParticlesState.containerSize.<get-containerSize>|<get-containerSize>(){}[0]
+
+    final fun clear() // androidx.compose.foundation.particles/ParticlesState.clear|clear(){}[0]
+    final fun spawn(kotlin/Int, kotlin/Function3<androidx.compose.foundation.particles/ParticleSpawnScope, androidx.compose.foundation.particles/Particle, #A, kotlin/Unit>): kotlin/Int // androidx.compose.foundation.particles/ParticlesState.spawn|spawn(kotlin.Int;kotlin.Function3<androidx.compose.foundation.particles.ParticleSpawnScope,androidx.compose.foundation.particles.Particle,1:0,kotlin.Unit>){}[0]
+    final fun toString(): kotlin/String // androidx.compose.foundation.particles/ParticlesState.toString|toString(){}[0]
+    final fun update(kotlin/Long, kotlin/Function3<androidx.compose.foundation.particles/ParticleUpdateScope, androidx.compose.foundation.particles/Particle, #A, kotlin/Unit>) // androidx.compose.foundation.particles/ParticlesState.update|update(kotlin.Long;kotlin.Function3<androidx.compose.foundation.particles.ParticleUpdateScope,androidx.compose.foundation.particles.Particle,1:0,kotlin.Unit>){}[0]
+}
+
 final class <#A: kotlin/Any?> androidx.compose.foundation.text.input/TrackedRange // androidx.compose.foundation.text.input/TrackedRange|null[0]
 
 final class androidx.compose.foundation.content/MediaType { // androidx.compose.foundation.content/MediaType|null[0]
@@ -1125,6 +1159,59 @@ final class androidx.compose.foundation.lazy/LazyListState : androidx.compose.fo
         final val Saver // androidx.compose.foundation.lazy/LazyListState.Companion.Saver|{}Saver[0]
             final fun <get-Saver>(): androidx.compose.runtime.saveable/Saver<androidx.compose.foundation.lazy/LazyListState, *> // androidx.compose.foundation.lazy/LazyListState.Companion.Saver.<get-Saver>|<get-Saver>(){}[0]
     }
+}
+
+final class androidx.compose.foundation.particles/Particle { // androidx.compose.foundation.particles/Particle|null[0]
+    final var alpha // androidx.compose.foundation.particles/Particle.alpha|{}alpha[0]
+        final fun <get-alpha>(): kotlin/Float // androidx.compose.foundation.particles/Particle.alpha.<get-alpha>|<get-alpha>(){}[0]
+        final fun <set-alpha>(kotlin/Float) // androidx.compose.foundation.particles/Particle.alpha.<set-alpha>|<set-alpha>(kotlin.Float){}[0]
+    final var centerX // androidx.compose.foundation.particles/Particle.centerX|{}centerX[0]
+        final fun <get-centerX>(): kotlin/Float // androidx.compose.foundation.particles/Particle.centerX.<get-centerX>|<get-centerX>(){}[0]
+        final fun <set-centerX>(kotlin/Float) // androidx.compose.foundation.particles/Particle.centerX.<set-centerX>|<set-centerX>(kotlin.Float){}[0]
+    final var centerY // androidx.compose.foundation.particles/Particle.centerY|{}centerY[0]
+        final fun <get-centerY>(): kotlin/Float // androidx.compose.foundation.particles/Particle.centerY.<get-centerY>|<get-centerY>(){}[0]
+        final fun <set-centerY>(kotlin/Float) // androidx.compose.foundation.particles/Particle.centerY.<set-centerY>|<set-centerY>(kotlin.Float){}[0]
+    final var color // androidx.compose.foundation.particles/Particle.color|{}color[0]
+        final fun <get-color>(): androidx.compose.ui.graphics/Color // androidx.compose.foundation.particles/Particle.color.<get-color>|<get-color>(){}[0]
+        final fun <set-color>(androidx.compose.ui.graphics/Color) // androidx.compose.foundation.particles/Particle.color.<set-color>|<set-color>(androidx.compose.ui.graphics.Color){}[0]
+    final var height // androidx.compose.foundation.particles/Particle.height|{}height[0]
+        final fun <get-height>(): kotlin/Float // androidx.compose.foundation.particles/Particle.height.<get-height>|<get-height>(){}[0]
+        final fun <set-height>(kotlin/Float) // androidx.compose.foundation.particles/Particle.height.<set-height>|<set-height>(kotlin.Float){}[0]
+    final var rotationDegrees // androidx.compose.foundation.particles/Particle.rotationDegrees|{}rotationDegrees[0]
+        final fun <get-rotationDegrees>(): kotlin/Float // androidx.compose.foundation.particles/Particle.rotationDegrees.<get-rotationDegrees>|<get-rotationDegrees>(){}[0]
+        final fun <set-rotationDegrees>(kotlin/Float) // androidx.compose.foundation.particles/Particle.rotationDegrees.<set-rotationDegrees>|<set-rotationDegrees>(kotlin.Float){}[0]
+    final var spriteIndex // androidx.compose.foundation.particles/Particle.spriteIndex|{}spriteIndex[0]
+        final fun <get-spriteIndex>(): kotlin/Int // androidx.compose.foundation.particles/Particle.spriteIndex.<get-spriteIndex>|<get-spriteIndex>(){}[0]
+        final fun <set-spriteIndex>(kotlin/Int) // androidx.compose.foundation.particles/Particle.spriteIndex.<set-spriteIndex>|<set-spriteIndex>(kotlin.Int){}[0]
+    final var width // androidx.compose.foundation.particles/Particle.width|{}width[0]
+        final fun <get-width>(): kotlin/Float // androidx.compose.foundation.particles/Particle.width.<get-width>|<get-width>(){}[0]
+        final fun <set-width>(kotlin/Float) // androidx.compose.foundation.particles/Particle.width.<set-width>|<set-width>(kotlin.Float){}[0]
+}
+
+final class androidx.compose.foundation.particles/ParticleSpawnScope : androidx.compose.ui.unit/Density { // androidx.compose.foundation.particles/ParticleSpawnScope|null[0]
+    final var containerSize // androidx.compose.foundation.particles/ParticleSpawnScope.containerSize|{}containerSize[0]
+        final fun <get-containerSize>(): androidx.compose.ui.geometry/Size // androidx.compose.foundation.particles/ParticleSpawnScope.containerSize.<get-containerSize>|<get-containerSize>(){}[0]
+    final var density // androidx.compose.foundation.particles/ParticleSpawnScope.density|{}density[0]
+        final fun <get-density>(): kotlin/Float // androidx.compose.foundation.particles/ParticleSpawnScope.density.<get-density>|<get-density>(){}[0]
+    final var fontScale // androidx.compose.foundation.particles/ParticleSpawnScope.fontScale|{}fontScale[0]
+        final fun <get-fontScale>(): kotlin/Float // androidx.compose.foundation.particles/ParticleSpawnScope.fontScale.<get-fontScale>|<get-fontScale>(){}[0]
+    final var spawnCount // androidx.compose.foundation.particles/ParticleSpawnScope.spawnCount|{}spawnCount[0]
+        final fun <get-spawnCount>(): kotlin/Int // androidx.compose.foundation.particles/ParticleSpawnScope.spawnCount.<get-spawnCount>|<get-spawnCount>(){}[0]
+    final var spawnIndex // androidx.compose.foundation.particles/ParticleSpawnScope.spawnIndex|{}spawnIndex[0]
+        final fun <get-spawnIndex>(): kotlin/Int // androidx.compose.foundation.particles/ParticleSpawnScope.spawnIndex.<get-spawnIndex>|<get-spawnIndex>(){}[0]
+}
+
+final class androidx.compose.foundation.particles/ParticleUpdateScope : androidx.compose.ui.unit/Density { // androidx.compose.foundation.particles/ParticleUpdateScope|null[0]
+    final var containerSize // androidx.compose.foundation.particles/ParticleUpdateScope.containerSize|{}containerSize[0]
+        final fun <get-containerSize>(): androidx.compose.ui.geometry/Size // androidx.compose.foundation.particles/ParticleUpdateScope.containerSize.<get-containerSize>|<get-containerSize>(){}[0]
+    final var deltaTimeNanos // androidx.compose.foundation.particles/ParticleUpdateScope.deltaTimeNanos|{}deltaTimeNanos[0]
+        final fun <get-deltaTimeNanos>(): kotlin/Long // androidx.compose.foundation.particles/ParticleUpdateScope.deltaTimeNanos.<get-deltaTimeNanos>|<get-deltaTimeNanos>(){}[0]
+    final var density // androidx.compose.foundation.particles/ParticleUpdateScope.density|{}density[0]
+        final fun <get-density>(): kotlin/Float // androidx.compose.foundation.particles/ParticleUpdateScope.density.<get-density>|<get-density>(){}[0]
+    final var fontScale // androidx.compose.foundation.particles/ParticleUpdateScope.fontScale|{}fontScale[0]
+        final fun <get-fontScale>(): kotlin/Float // androidx.compose.foundation.particles/ParticleUpdateScope.fontScale.<get-fontScale>|<get-fontScale>(){}[0]
+
+    final fun deactivate() // androidx.compose.foundation.particles/ParticleUpdateScope.deactivate|deactivate(){}[0]
 }
 
 final class androidx.compose.foundation.shape/AbsoluteCutCornerShape : androidx.compose.foundation.shape/CornerBasedShape { // androidx.compose.foundation.shape/AbsoluteCutCornerShape|null[0]
@@ -1716,6 +1803,11 @@ final val androidx.compose.foundation.pager/androidx_compose_foundation_pager_Pa
 final val androidx.compose.foundation.pager/androidx_compose_foundation_pager_PageSize_Fixed$stableprop // androidx.compose.foundation.pager/androidx_compose_foundation_pager_PageSize_Fixed$stableprop|#static{}androidx_compose_foundation_pager_PageSize_Fixed$stableprop[0]
 final val androidx.compose.foundation.pager/androidx_compose_foundation_pager_PagerDefaults$stableprop // androidx.compose.foundation.pager/androidx_compose_foundation_pager_PagerDefaults$stableprop|#static{}androidx_compose_foundation_pager_PagerDefaults$stableprop[0]
 final val androidx.compose.foundation.pager/androidx_compose_foundation_pager_PagerState$stableprop // androidx.compose.foundation.pager/androidx_compose_foundation_pager_PagerState$stableprop|#static{}androidx_compose_foundation_pager_PagerState$stableprop[0]
+final val androidx.compose.foundation.particles/androidx_compose_foundation_particles_Particle$stableprop // androidx.compose.foundation.particles/androidx_compose_foundation_particles_Particle$stableprop|#static{}androidx_compose_foundation_particles_Particle$stableprop[0]
+final val androidx.compose.foundation.particles/androidx_compose_foundation_particles_ParticleEmitter$stableprop // androidx.compose.foundation.particles/androidx_compose_foundation_particles_ParticleEmitter$stableprop|#static{}androidx_compose_foundation_particles_ParticleEmitter$stableprop[0]
+final val androidx.compose.foundation.particles/androidx_compose_foundation_particles_ParticleSpawnScope$stableprop // androidx.compose.foundation.particles/androidx_compose_foundation_particles_ParticleSpawnScope$stableprop|#static{}androidx_compose_foundation_particles_ParticleSpawnScope$stableprop[0]
+final val androidx.compose.foundation.particles/androidx_compose_foundation_particles_ParticleUpdateScope$stableprop // androidx.compose.foundation.particles/androidx_compose_foundation_particles_ParticleUpdateScope$stableprop|#static{}androidx_compose_foundation_particles_ParticleUpdateScope$stableprop[0]
+final val androidx.compose.foundation.particles/androidx_compose_foundation_particles_ParticlesState$stableprop // androidx.compose.foundation.particles/androidx_compose_foundation_particles_ParticlesState$stableprop|#static{}androidx_compose_foundation_particles_ParticlesState$stableprop[0]
 final val androidx.compose.foundation.shape/CircleShape // androidx.compose.foundation.shape/CircleShape|{}CircleShape[0]
     final fun <get-CircleShape>(): androidx.compose.foundation.shape/RoundedCornerShape // androidx.compose.foundation.shape/CircleShape.<get-CircleShape>|<get-CircleShape>(){}[0]
 final val androidx.compose.foundation.shape/ZeroCornerSize // androidx.compose.foundation.shape/ZeroCornerSize|{}ZeroCornerSize[0]
@@ -1821,6 +1913,7 @@ final fun (androidx.compose.foundation.text.input/TextFieldState).androidx.compo
 final fun (androidx.compose.foundation.text.input/TextFieldState).androidx.compose.foundation.text.input/toTextFieldBuffer(): androidx.compose.foundation.text.input/TextFieldBuffer // androidx.compose.foundation.text.input/toTextFieldBuffer|toTextFieldBuffer@androidx.compose.foundation.text.input.TextFieldState(){}[0]
 final fun (androidx.compose.foundation/OverscrollEffect).androidx.compose.foundation/withoutEventHandling(): androidx.compose.foundation/OverscrollEffect // androidx.compose.foundation/withoutEventHandling|withoutEventHandling@androidx.compose.foundation.OverscrollEffect(){}[0]
 final fun (androidx.compose.foundation/OverscrollEffect).androidx.compose.foundation/withoutVisualEffect(): androidx.compose.foundation/OverscrollEffect // androidx.compose.foundation/withoutVisualEffect|withoutVisualEffect@androidx.compose.foundation.OverscrollEffect(){}[0]
+final fun (androidx.compose.ui.graphics.drawscope/DrawScope).androidx.compose.foundation.particles/drawParticles(androidx.compose.foundation.particles/ParticlesState<*>, androidx.compose.ui.graphics/TextureAtlas, androidx.compose.ui.graphics/BlendMode = ...) // androidx.compose.foundation.particles/drawParticles|drawParticles@androidx.compose.ui.graphics.drawscope.DrawScope(androidx.compose.foundation.particles.ParticlesState<*>;androidx.compose.ui.graphics.TextureAtlas;androidx.compose.ui.graphics.BlendMode){}[0]
 final fun (androidx.compose.ui.input.pointer/PointerEvent).androidx.compose.foundation.gestures/calculateCentroid(kotlin/Boolean = ...): androidx.compose.ui.geometry/Offset // androidx.compose.foundation.gestures/calculateCentroid|calculateCentroid@androidx.compose.ui.input.pointer.PointerEvent(kotlin.Boolean){}[0]
 final fun (androidx.compose.ui.input.pointer/PointerEvent).androidx.compose.foundation.gestures/calculateCentroidSize(kotlin/Boolean = ...): kotlin/Float // androidx.compose.foundation.gestures/calculateCentroidSize|calculateCentroidSize@androidx.compose.ui.input.pointer.PointerEvent(kotlin.Boolean){}[0]
 final fun (androidx.compose.ui.input.pointer/PointerEvent).androidx.compose.foundation.gestures/calculatePan(): androidx.compose.ui.geometry/Offset // androidx.compose.foundation.gestures/calculatePan|calculatePan@androidx.compose.ui.input.pointer.PointerEvent(){}[0]
@@ -1886,6 +1979,8 @@ final fun <#A: kotlin/Any?> (androidx.compose.ui/Modifier).androidx.compose.foun
 final fun <#A: kotlin/Any?> (androidx.compose.ui/Modifier).androidx.compose.foundation.gestures/anchoredDraggable(androidx.compose.foundation.gestures/AnchoredDraggableState<#A>, androidx.compose.foundation.gestures/Orientation, kotlin/Boolean = ..., androidx.compose.foundation.interaction/MutableInteractionSource? = ..., androidx.compose.foundation/OverscrollEffect? = ..., kotlin/Boolean = ..., androidx.compose.foundation.gestures/FlingBehavior? = ...): androidx.compose.ui/Modifier // androidx.compose.foundation.gestures/anchoredDraggable|anchoredDraggable@androidx.compose.ui.Modifier(androidx.compose.foundation.gestures.AnchoredDraggableState<0:0>;androidx.compose.foundation.gestures.Orientation;kotlin.Boolean;androidx.compose.foundation.interaction.MutableInteractionSource?;androidx.compose.foundation.OverscrollEffect?;kotlin.Boolean;androidx.compose.foundation.gestures.FlingBehavior?){0§<kotlin.Any?>}[0]
 final fun <#A: kotlin/Any?> (androidx.compose.ui/Modifier).androidx.compose.foundation.gestures/anchoredDraggable(androidx.compose.foundation.gestures/AnchoredDraggableState<#A>, kotlin/Boolean, androidx.compose.foundation.gestures/Orientation, kotlin/Boolean = ..., androidx.compose.foundation.interaction/MutableInteractionSource? = ..., androidx.compose.foundation/OverscrollEffect? = ..., androidx.compose.foundation.gestures/FlingBehavior? = ...): androidx.compose.ui/Modifier // androidx.compose.foundation.gestures/anchoredDraggable|anchoredDraggable@androidx.compose.ui.Modifier(androidx.compose.foundation.gestures.AnchoredDraggableState<0:0>;kotlin.Boolean;androidx.compose.foundation.gestures.Orientation;kotlin.Boolean;androidx.compose.foundation.interaction.MutableInteractionSource?;androidx.compose.foundation.OverscrollEffect?;androidx.compose.foundation.gestures.FlingBehavior?){0§<kotlin.Any?>}[0]
 final fun <#A: kotlin/Any?> (androidx.compose.ui/Modifier).androidx.compose.foundation.gestures/anchoredDraggable(androidx.compose.foundation.gestures/AnchoredDraggableState<#A>, kotlin/Boolean, androidx.compose.foundation.gestures/Orientation, kotlin/Boolean = ..., androidx.compose.foundation.interaction/MutableInteractionSource? = ..., androidx.compose.foundation/OverscrollEffect? = ..., kotlin/Boolean = ..., androidx.compose.foundation.gestures/FlingBehavior? = ...): androidx.compose.ui/Modifier // androidx.compose.foundation.gestures/anchoredDraggable|anchoredDraggable@androidx.compose.ui.Modifier(androidx.compose.foundation.gestures.AnchoredDraggableState<0:0>;kotlin.Boolean;androidx.compose.foundation.gestures.Orientation;kotlin.Boolean;androidx.compose.foundation.interaction.MutableInteractionSource?;androidx.compose.foundation.OverscrollEffect?;kotlin.Boolean;androidx.compose.foundation.gestures.FlingBehavior?){0§<kotlin.Any?>}[0]
+final fun <#A: kotlin/Any?> (androidx.compose.ui/Modifier).androidx.compose.foundation.particles/particles(androidx.compose.foundation.particles/ParticlesState<#A>, androidx.compose.ui.graphics/TextureAtlas, androidx.compose.ui.graphics/BlendMode = ..., androidx.compose.foundation.particles/ParticleEmitter<#A>? = ..., kotlin/Function3<androidx.compose.foundation.particles/ParticleUpdateScope, androidx.compose.foundation.particles/Particle, #A, kotlin/Unit>): androidx.compose.ui/Modifier // androidx.compose.foundation.particles/particles|particles@androidx.compose.ui.Modifier(androidx.compose.foundation.particles.ParticlesState<0:0>;androidx.compose.ui.graphics.TextureAtlas;androidx.compose.ui.graphics.BlendMode;androidx.compose.foundation.particles.ParticleEmitter<0:0>?;kotlin.Function3<androidx.compose.foundation.particles.ParticleUpdateScope,androidx.compose.foundation.particles.Particle,0:0,kotlin.Unit>){0§<kotlin.Any?>}[0]
+final fun <#A: kotlin/Any?> (androidx.compose.ui/Modifier).androidx.compose.foundation.particles/simulateParticles(androidx.compose.foundation.particles/ParticlesState<#A>, androidx.compose.foundation.particles/ParticleEmitter<#A>? = ..., kotlin/Function3<androidx.compose.foundation.particles/ParticleUpdateScope, androidx.compose.foundation.particles/Particle, #A, kotlin/Unit>): androidx.compose.ui/Modifier // androidx.compose.foundation.particles/simulateParticles|simulateParticles@androidx.compose.ui.Modifier(androidx.compose.foundation.particles.ParticlesState<0:0>;androidx.compose.foundation.particles.ParticleEmitter<0:0>?;kotlin.Function3<androidx.compose.foundation.particles.ParticleUpdateScope,androidx.compose.foundation.particles.Particle,0:0,kotlin.Unit>){0§<kotlin.Any?>}[0]
 final fun <#A: kotlin/Any?> androidx.compose.foundation.gestures/AnchoredDraggableState(#A, androidx.compose.foundation.gestures/DraggableAnchors<#A>, kotlin/Function1<kotlin/Float, kotlin/Float>, kotlin/Function0<kotlin/Float>, androidx.compose.animation.core/AnimationSpec<kotlin/Float>, androidx.compose.animation.core/DecayAnimationSpec<kotlin/Float>, kotlin/Function1<#A, kotlin/Boolean> = ...): androidx.compose.foundation.gestures/AnchoredDraggableState<#A> // androidx.compose.foundation.gestures/AnchoredDraggableState|AnchoredDraggableState(0:0;androidx.compose.foundation.gestures.DraggableAnchors<0:0>;kotlin.Function1<kotlin.Float,kotlin.Float>;kotlin.Function0<kotlin.Float>;androidx.compose.animation.core.AnimationSpec<kotlin.Float>;androidx.compose.animation.core.DecayAnimationSpec<kotlin.Float>;kotlin.Function1<0:0,kotlin.Boolean>){0§<kotlin.Any?>}[0]
 final fun <#A: kotlin/Any?> androidx.compose.foundation.gestures/AnchoredDraggableState(#A, kotlin/Function1<kotlin/Float, kotlin/Float>, kotlin/Function0<kotlin/Float>, androidx.compose.animation.core/AnimationSpec<kotlin/Float>, androidx.compose.animation.core/DecayAnimationSpec<kotlin/Float>, kotlin/Function1<#A, kotlin/Boolean> = ...): androidx.compose.foundation.gestures/AnchoredDraggableState<#A> // androidx.compose.foundation.gestures/AnchoredDraggableState|AnchoredDraggableState(0:0;kotlin.Function1<kotlin.Float,kotlin.Float>;kotlin.Function0<kotlin.Float>;androidx.compose.animation.core.AnimationSpec<kotlin.Float>;androidx.compose.animation.core.DecayAnimationSpec<kotlin.Float>;kotlin.Function1<0:0,kotlin.Boolean>){0§<kotlin.Any?>}[0]
 final fun androidx.compose.foundation.content/androidx_compose_foundation_content_MediaType$stableprop_getter(): kotlin/Int // androidx.compose.foundation.content/androidx_compose_foundation_content_MediaType$stableprop_getter|androidx_compose_foundation_content_MediaType$stableprop_getter(){}[0]
@@ -2015,6 +2110,12 @@ final fun androidx.compose.foundation.pager/androidx_compose_foundation_pager_Pa
 final fun androidx.compose.foundation.pager/androidx_compose_foundation_pager_PagerDefaults$stableprop_getter(): kotlin/Int // androidx.compose.foundation.pager/androidx_compose_foundation_pager_PagerDefaults$stableprop_getter|androidx_compose_foundation_pager_PagerDefaults$stableprop_getter(){}[0]
 final fun androidx.compose.foundation.pager/androidx_compose_foundation_pager_PagerState$stableprop_getter(): kotlin/Int // androidx.compose.foundation.pager/androidx_compose_foundation_pager_PagerState$stableprop_getter|androidx_compose_foundation_pager_PagerState$stableprop_getter(){}[0]
 final fun androidx.compose.foundation.pager/rememberPagerState(kotlin/Int, kotlin/Float, kotlin/Function0<kotlin/Int>, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int): androidx.compose.foundation.pager/PagerState // androidx.compose.foundation.pager/rememberPagerState|rememberPagerState(kotlin.Int;kotlin.Float;kotlin.Function0<kotlin.Int>;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun androidx.compose.foundation.particles/ParticlesState(kotlin/Int): androidx.compose.foundation.particles/ParticlesState<kotlin/Unit> // androidx.compose.foundation.particles/ParticlesState|ParticlesState(kotlin.Int){}[0]
+final fun androidx.compose.foundation.particles/androidx_compose_foundation_particles_Particle$stableprop_getter(): kotlin/Int // androidx.compose.foundation.particles/androidx_compose_foundation_particles_Particle$stableprop_getter|androidx_compose_foundation_particles_Particle$stableprop_getter(){}[0]
+final fun androidx.compose.foundation.particles/androidx_compose_foundation_particles_ParticleEmitter$stableprop_getter(): kotlin/Int // androidx.compose.foundation.particles/androidx_compose_foundation_particles_ParticleEmitter$stableprop_getter|androidx_compose_foundation_particles_ParticleEmitter$stableprop_getter(){}[0]
+final fun androidx.compose.foundation.particles/androidx_compose_foundation_particles_ParticleSpawnScope$stableprop_getter(): kotlin/Int // androidx.compose.foundation.particles/androidx_compose_foundation_particles_ParticleSpawnScope$stableprop_getter|androidx_compose_foundation_particles_ParticleSpawnScope$stableprop_getter(){}[0]
+final fun androidx.compose.foundation.particles/androidx_compose_foundation_particles_ParticleUpdateScope$stableprop_getter(): kotlin/Int // androidx.compose.foundation.particles/androidx_compose_foundation_particles_ParticleUpdateScope$stableprop_getter|androidx_compose_foundation_particles_ParticleUpdateScope$stableprop_getter(){}[0]
+final fun androidx.compose.foundation.particles/androidx_compose_foundation_particles_ParticlesState$stableprop_getter(): kotlin/Int // androidx.compose.foundation.particles/androidx_compose_foundation_particles_ParticlesState$stableprop_getter|androidx_compose_foundation_particles_ParticlesState$stableprop_getter(){}[0]
 final fun androidx.compose.foundation.relocation/BringIntoViewRequester(): androidx.compose.foundation.relocation/BringIntoViewRequester // androidx.compose.foundation.relocation/BringIntoViewRequester|BringIntoViewRequester(){}[0]
 final fun androidx.compose.foundation.shape/AbsoluteCutCornerShape(androidx.compose.foundation.shape/CornerSize): androidx.compose.foundation.shape/AbsoluteCutCornerShape // androidx.compose.foundation.shape/AbsoluteCutCornerShape|AbsoluteCutCornerShape(androidx.compose.foundation.shape.CornerSize){}[0]
 final fun androidx.compose.foundation.shape/AbsoluteCutCornerShape(androidx.compose.ui.unit/Dp = ..., androidx.compose.ui.unit/Dp = ..., androidx.compose.ui.unit/Dp = ..., androidx.compose.ui.unit/Dp = ...): androidx.compose.foundation.shape/AbsoluteCutCornerShape // androidx.compose.foundation.shape/AbsoluteCutCornerShape|AbsoluteCutCornerShape(androidx.compose.ui.unit.Dp;androidx.compose.ui.unit.Dp;androidx.compose.ui.unit.Dp;androidx.compose.ui.unit.Dp){}[0]

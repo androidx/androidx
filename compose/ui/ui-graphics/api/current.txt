@@ -1332,6 +1332,39 @@ package androidx.compose.ui.graphics {
     method public Object? lerp(Object? other, float t);
   }
 
+  @androidx.compose.runtime.Immutable public final class TextureAtlas {
+    ctor @androidx.compose.runtime.annotation.RememberInComposition public TextureAtlas(androidx.compose.ui.graphics.ImageBitmap image, java.util.List<androidx.compose.ui.unit.IntRect> spriteBounds);
+    method @InaccessibleFromKotlin public androidx.compose.ui.graphics.ImageBitmap getImage();
+    method public int getSpriteBottom(@IntRange(from=0L) int spriteIndex);
+    method @InaccessibleFromKotlin public int getSpriteCount();
+    method public int getSpriteLeft(@IntRange(from=0L) int spriteIndex);
+    method @KotlinOnly public androidx.compose.ui.unit.IntOffset getSpriteOffset(@IntRange(from=0L) int spriteIndex);
+    method @BytecodeOnly public long getSpriteOffset-Bjo55l4(@IntRange(from=0L) int);
+    method public int getSpriteRight(@IntRange(from=0L) int spriteIndex);
+    method @KotlinOnly public androidx.compose.ui.unit.IntSize getSpriteSize(@IntRange(from=0L) int spriteIndex);
+    method @BytecodeOnly public long getSpriteSize-YEO4UFw(@IntRange(from=0L) int);
+    method public int getSpriteTop(@IntRange(from=0L) int spriteIndex);
+    property public androidx.compose.ui.graphics.ImageBitmap image;
+    property public int spriteCount;
+  }
+
+  public final class TextureAtlasKt {
+    method @androidx.compose.runtime.annotation.RememberInComposition public static androidx.compose.ui.graphics.TextureAtlas buildTextureAtlas(androidx.compose.ui.unit.Density density, androidx.compose.ui.unit.LayoutDirection layoutDirection, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.TextureAtlasScope,kotlin.Unit> block);
+  }
+
+  @androidx.compose.ui.graphics.drawscope.DrawScopeMarker public final class TextureAtlasScope {
+    method @KotlinOnly public void addImage(androidx.compose.ui.graphics.ImageBitmap image, optional androidx.compose.ui.unit.DpSize size);
+    method @BytecodeOnly public void addImage-6HolHcs(androidx.compose.ui.graphics.ImageBitmap, long);
+    method @BytecodeOnly public static void addImage-6HolHcs$default(androidx.compose.ui.graphics.TextureAtlasScope!, androidx.compose.ui.graphics.ImageBitmap!, long, int, Object!);
+    method @KotlinOnly public void addSprite(optional androidx.compose.ui.unit.DpSize size, kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit> onDraw);
+    method @BytecodeOnly public void addSprite-itqla9I(long, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope!,kotlin.Unit!>);
+    method @BytecodeOnly public static void addSprite-itqla9I$default(androidx.compose.ui.graphics.TextureAtlasScope!, long, kotlin.jvm.functions.Function1!, int, Object!);
+    method @InaccessibleFromKotlin public androidx.compose.ui.unit.Density getDensity();
+    method @InaccessibleFromKotlin public androidx.compose.ui.unit.LayoutDirection getLayoutDirection();
+    property public androidx.compose.ui.unit.Density density;
+    property public androidx.compose.ui.unit.LayoutDirection layoutDirection;
+  }
+
   @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public final value class TileMode {
     method @BytecodeOnly public static androidx.compose.ui.graphics.TileMode! box-impl(int);
     method @BytecodeOnly public int unbox-impl();

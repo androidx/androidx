@@ -1270,6 +1270,15 @@ package androidx.compose.ui.graphics {
     field public static final float DefaultCameraDistance = 8.0f;
   }
 
+  public final class TextureAtlasHelperKt {
+    method @BytecodeOnly @androidx.compose.runtime.Composable public static androidx.compose.ui.graphics.TextureAtlas rememberTextureAtlas(Object?, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.TextureAtlasScope!,kotlin.Unit!>, androidx.compose.runtime.Composer?, int);
+    method @KotlinOnly @androidx.compose.runtime.Composable public static androidx.compose.ui.graphics.TextureAtlas rememberTextureAtlas(Object? key1, kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.TextureAtlasScope,kotlin.Unit> block);
+    method @KotlinOnly @androidx.compose.runtime.Composable public static androidx.compose.ui.graphics.TextureAtlas rememberTextureAtlas(java.lang.Object?... keys, kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.TextureAtlasScope,kotlin.Unit> block);
+    method @BytecodeOnly @androidx.compose.runtime.Composable public static androidx.compose.ui.graphics.TextureAtlas rememberTextureAtlas(Object![], kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.TextureAtlasScope!,kotlin.Unit!>, androidx.compose.runtime.Composer?, int);
+    method @BytecodeOnly @androidx.compose.runtime.Composable public static androidx.compose.ui.graphics.TextureAtlas rememberTextureAtlas(kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.TextureAtlasScope!,kotlin.Unit!>, androidx.compose.runtime.Composer?, int);
+    method @KotlinOnly @androidx.compose.runtime.Composable public static androidx.compose.ui.graphics.TextureAtlas rememberTextureAtlas(kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.TextureAtlasScope,kotlin.Unit> block);
+  }
+
   @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public final value class TransformOrigin {
     method @BytecodeOnly public static androidx.compose.ui.graphics.TransformOrigin! box-impl(long);
     method @KotlinOnly @androidx.compose.runtime.Stable public inline operator float component1();
