@@ -41,10 +41,10 @@ import androidx.compose.ui.graphics.Color
  */
 @Immutable
 public class RemoteColors internal constructor() {
-    public val primary: RemoteColor = Color(0xFF9BBFFF).rc
+    public val primary: RemoteColor = Color(0xFF79ACFE).rc
     public val secondary: RemoteColor = Color(0xFF4C88E9).rc
-    public val positive: RemoteColor = Color(0xFF63FEA8).rc
-    public val negative: RemoteColor = Color(0xFFFFA7A0).rc
+    public val positive: RemoteColor = Color(0xFF58FFA5).rc
+    public val negative: RemoteColor = Color(0xFFFF8981).rc
     public val background: RemoteColor = Color.Black.rc
     public val surface: RemoteColor = Color(0xFF303030).rc
     // TODO: b/568385462 - Remove hardcoded content color, once customization is available.
