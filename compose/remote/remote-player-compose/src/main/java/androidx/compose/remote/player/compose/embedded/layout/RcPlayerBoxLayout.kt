@@ -18,16 +18,12 @@ package androidx.compose.remote.player.compose.embedded.layout
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
-import androidx.compose.remote.player.compose.embedded.LocalGraphContext
-import androidx.compose.remote.player.compose.embedded.LocalRemoteContext
 import androidx.compose.remote.player.compose.embedded.components.RcPlayerChildren
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
 @Composable
 internal fun RcPlayerBox(layout: BoxLayout, modifier: Modifier) {
-    val remoteContext = LocalRemoteContext.current
-    val graph = LocalGraphContext.current
     Box(
         modifier = modifier,
         contentAlignment =

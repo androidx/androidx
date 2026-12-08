@@ -179,9 +179,8 @@ class RcPlayerFontCacheTest {
 
     @Test
     fun animatedUppercaseAxisKeepsFeatureSettings() {
-        var gradeVar = 0f
         val document = buildDocument {
-            gradeVar = addNamedFloat(GRADE, 10.2f)
+            val gradeVar = addNamedFloat(GRADE, 10.2f)
             textComponent(this, arrayOf("GRAD", "tnum"), floatArrayOf(gradeVar, 1f))
         }
         val state = RcPlayerState(document)
