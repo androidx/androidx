@@ -31,11 +31,15 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
+import java.lang.ref.ReferenceQueue
+import java.lang.ref.WeakReference
 import leakcanary.DetectLeaksAfterTestSuccess
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -232,8 +236,56 @@ class CrossfadeTest {
         }
     }
 
+    // Regression test for b/573722095: once transitions have finished, Crossfade should not keep
+    // previous target states, including the initial one, reachable (e.g. a state holding a large
+    // payload).
+    @Test
+    fun crossfadeTest_doesNotRetainPreviousStates() {
+        val stateCount = 5
+        val weakStates = mutableListOf<WeakReference<LeakTestState>>()
+        val referenceQueue = ReferenceQueue<LeakTestState>()
+        fun newState() =
+            LeakTestState(weakStates.size).also { weakStates += WeakReference(it, referenceQueue) }
+        var state by mutableStateOf(newState())
+        rule.setContent {
+            Crossfade(targetState = state) {
+                Box(Modifier.requiredSize(100.dp).testTag("state_${it.index}"))
+            }
+        }
+        rule.waitForIdle()
+        repeat(stateCount) {
+            rule.runOnIdle { state = newState() }
+            // Let the transition finish.
+            rule.waitForIdle()
+        }
+        rule.onNodeWithTag("state_$stateCount").assertExists()
+
+        val previous = (0 until stateCount).associateWith { weakStates[it] }
+        repeat(100) {
+            Runtime.getRuntime().gc()
+            System.runFinalization()
+            if (previous.values.all { it.isCleared() }) return
+            // Wait briefly for reference processing to enqueue cleared references before retrying.
+            referenceQueue.remove(10)
+        }
+        val retained = previous.filterValues { !it.isCleared() }.keys.toList()
+        assertTrue(
+            "Crossfade retained previous target states after the transitions finished. " +
+                "Retained states: $retained",
+            retained.isEmpty(),
+        )
+    }
+
+    private class LeakTestState(val index: Int) {
+        @Suppress("unused") val payload = ByteArray(1024)
+    }
+
     companion object {
         private const val First = "first"
         private const val Second = "second"
     }
 }
+
+// Not inlined on purpose: dereferencing the WeakReference in the caller's frame could leave the
+// referent in a stale stack slot that keeps it reachable across subsequent GCs.
+private fun WeakReference<*>.isCleared(): Boolean = get() == null

@@ -2263,14 +2263,14 @@ public inline fun <S, T, V : AnimationVector> Transition<S>.animateValue(
     targetValueByState: @Composable (state: S) -> T,
 ): State<T> {
 
+    // The initial state is only used to initialize the animation (and while seeking), so read the
+    // current state directly instead of remembering it. Remembering it would keep the state from
+    // the time the animation was created reachable for as long as the animation is in the
+    // composition, e.g. Crossfade retaining its previous target state (b/573722095). Outside of
+    // seeking, the read is not observed, so that currentState changing doesn't recompose the
+    // caller.
     val initialState =
-        if (!isSeeking) {
-            // For non-seeking use cases, we can avoid reading currentState frequently by querying
-            // it only once when initializing TransitionAnimation.
-            remember(this) { Snapshot.withoutReadObservation { currentState } }
-        } else {
-            currentState
-        }
+        if (isSeeking) currentState else Snapshot.withoutReadObservation { currentState }
     val initialValue = targetValueByState(initialState)
 
     // `targetState` is changed in composition in rememberTransition before consumed here. Due to
