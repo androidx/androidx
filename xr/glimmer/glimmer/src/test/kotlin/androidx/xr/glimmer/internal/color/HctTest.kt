@@ -66,7 +66,7 @@ class HctTest {
 
     @Test
     fun withTone_preservesHueAndChroma() {
-        val originalColor = Color(0xFF9BBFFF) // Primary color default
+        val originalColor = Color(0xFF79ACFE) // Primary color default
         val resolved = originalColor.withTone(newTone = 33.0f)
         val argb = resolved.toArgb()
         val originalHueAndChroma = HctUtils.argbToHueAndChroma(originalColor.toArgb())
@@ -90,7 +90,7 @@ class HctTest {
 
     @Test
     fun withTone_preservesAlpha() {
-        val originalColor = Color(0xFF9BBFFF).copy(alpha = 0.6f)
+        val originalColor = Color(0xFF79ACFE).copy(alpha = 0.6f)
         val resolved = originalColor.withTone(newTone = 33.0f)
         assertEquals(originalColor.alpha, resolved.alpha, 0.001f)
     }
