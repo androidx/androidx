@@ -13,12 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-@file:OptIn(ExperimentalAppFunctionsApi::class)
-
 package androidx.appfunctions.metadata
 
 import androidx.appfunctions.AppFunctionName
-import androidx.appfunctions.ExperimentalAppFunctionsApi
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 

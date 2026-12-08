@@ -13,8 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-@file:OptIn(ExperimentalAppFunctionsApi::class)
-
 package androidx.appfunctions.metadata
 
 import android.app.appfunctions.AppFunctionMetadata.PROPERTY_VALUE_SCOPE_ACTIVITY
@@ -24,7 +22,6 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.annotation.RestrictTo
 import androidx.appfunctions.AppFunctionName
-import androidx.appfunctions.ExperimentalAppFunctionsApi
 import androidx.appfunctions.internal.AppFunctionLibraryConfiguration.isLoggingEnabled
 import androidx.appfunctions.internal.Constants.APP_FUNCTIONS_TAG
 import androidx.appfunctions.internal.GenericDocumentUtils
@@ -99,13 +96,8 @@ internal constructor(
      *
      * Platform enforcement of access levels is available starting in Android 17.2 (CINNAMON_BUN_2).
      */
-    @property:ExperimentalAppFunctionsApi
-    @Suppress("ExperimentalPropertyAnnotation")
-    @get:AccessLevel
-    public val accessLevel: Int = ACCESS_LEVEL_ANDROID_TRUSTED,
+    @get:AccessLevel public val accessLevel: Int = ACCESS_LEVEL_ANDROID_TRUSTED,
     /** Whether access level enforcement is enabled on older platform versions (pre-17.2). */
-    @property:ExperimentalAppFunctionsApi
-    @Suppress("ExperimentalPropertyAnnotation")
     public val isCompatEnforcementEnabled: Boolean = false,
     /**
      * Advisory hints about the runtime behavior of this app function, or `null` if no behavior
@@ -153,56 +145,9 @@ internal constructor(
         scope = scope,
         accessLevel = ACCESS_LEVEL_ANDROID_TRUSTED,
         isCompatEnforcementEnabled = false,
-    )
-
-    @ExperimentalAppFunctionsApi
-    public constructor(
-        /** The qualified name of the app function. */
-        name: AppFunctionName,
-        /** The identifying metadata for a pre-defined schema which this app function implements. */
-        schema: AppFunctionSchemaMetadata?,
-        /** The parameters of the app function. */
-        parameters: List<AppFunctionParameterMetadata>,
-        /** The response of the app function. */
-        response: AppFunctionResponseMetadata,
-        /** The [AppFunctionPackageMetadata] of the enclosing package. */
-        packageMetadata: AppFunctionPackageMetadata,
-        /** A description of the app function and its intended use. */
-        description: String = "",
-        /**
-         * Deprecation details about the function, if the app function is deprecated. This will be
-         * `null` if the function is not deprecated.
-         */
-        deprecation: AppFunctionDeprecationMetadata? = null,
-        /**
-         * The scope of the app function.
-         *
-         * The scope determines the function's lifecycle and uniqueness rules. Depending on the
-         * scope, there could be at most one or multiple functions registered in the system with the
-         * same [AppFunctionName].
-         *
-         * See [SCOPE_GLOBAL] and [SCOPE_ACTIVITY] for more details on each scope.
-         */
-        @AppFunctionScope scope: Int = SCOPE_GLOBAL,
-        /** The minimum access level required to invoke the app function. */
-        @AccessLevel accessLevel: Int = ACCESS_LEVEL_ANDROID_TRUSTED,
-        /** Whether access level enforcement is enabled on older platform versions. */
-        isCompatEnforcementEnabled: Boolean = false,
-    ) : this(
-        name = name,
-        schema = schema,
-        parameters = parameters,
-        response = response,
-        packageMetadata = packageMetadata,
-        description = description,
-        deprecation = deprecation,
-        scope = scope,
-        accessLevel = accessLevel,
-        isCompatEnforcementEnabled = isCompatEnforcementEnabled,
         behaviorHints = null,
     )
 
-    @ExperimentalAppFunctionsApi
     public constructor(
         /** The qualified name of the app function. */
         name: AppFunctionName,
@@ -429,7 +374,7 @@ internal constructor(
             android.app.appfunctions.AppFunctionMetadata.SCOPE_ACTIVITY
 
         /** Strictly restricted to callers with the same UID as the hosting application. */
-        @ExperimentalAppFunctionsApi public const val ACCESS_LEVEL_SELF: Int = 100
+        public const val ACCESS_LEVEL_SELF: Int = 100
 
         /**
          * Accessible by holders of the `android.permission.EXECUTE_APP_FUNCTIONS_SYSTEM`
@@ -437,7 +382,7 @@ internal constructor(
          *
          * Includes access for: [ACCESS_LEVEL_SELF].
          */
-        @ExperimentalAppFunctionsApi public const val ACCESS_LEVEL_SYSTEM: Int = 200
+        public const val ACCESS_LEVEL_SYSTEM: Int = 200
 
         /**
          * Accessible by any caller certified by Android that holds the
@@ -446,7 +391,7 @@ internal constructor(
          * This is the broadest access level. It includes access for all narrower levels:
          * [ACCESS_LEVEL_SYSTEM] and [ACCESS_LEVEL_SELF].
          */
-        @ExperimentalAppFunctionsApi public const val ACCESS_LEVEL_ANDROID_TRUSTED: Int = 300
+        public const val ACCESS_LEVEL_ANDROID_TRUSTED: Int = 300
 
         /**
          * Converts [android.app.appfunctions.AppFunctionMetadata] to

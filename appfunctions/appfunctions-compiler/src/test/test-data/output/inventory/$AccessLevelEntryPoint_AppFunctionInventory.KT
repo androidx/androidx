@@ -1,6 +1,5 @@
 package com.testdata
 
-import androidx.appfunctions.ExperimentalAppFunctionsApi
 import androidx.appfunctions.`internal`.AppFunctionInventory
 import androidx.appfunctions.metadata.AppFunctionComponentsMetadata
 import androidx.appfunctions.metadata.AppFunctionDataTypeMetadata
@@ -10,7 +9,6 @@ import androidx.appfunctions.metadata.AppFunctionSchemaMetadata
 import androidx.appfunctions.metadata.AppFunctionUnitTypeMetadata
 import androidx.appfunctions.metadata.CompileTimeAppFunctionMetadata
 import javax.`annotation`.processing.Generated
-import kotlin.OptIn
 import kotlin.String
 import kotlin.collections.List
 import kotlin.collections.Map
@@ -20,7 +18,6 @@ import kotlin.collections.Map
  * AccessLevelEntryPoint.kt
  */
 @Generated("androidx.appfunctions.compiler.AppFunctionCompiler")
-@OptIn(ExperimentalAppFunctionsApi::class)
 public class `$AccessLevelEntryPoint_AppFunctionInventory` : AppFunctionInventory {
   override val functionIdToMetadataMap: Map<String, CompileTimeAppFunctionMetadata> = mapOf(
     "com.testdata.AccessLevelEntryPoint#selfFunction" to ComTestdataAccessLevelEntryPointSelfFunctionMetadataObject.APP_FUNCTION_METADATA,

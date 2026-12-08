@@ -44,7 +44,6 @@ import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** Provides the AppFunctionManager backend through the sidecar extension. */
-@OptIn(ExperimentalAppFunctionsApi::class)
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal class ExtensionAppFunctionManagerApi(private val context: Context) :
     AppFunctionManagerApi {
