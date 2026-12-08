@@ -535,6 +535,31 @@ class TransformingLazyColumnLayoutInfoTest {
         }
     }
 
+    @Test
+    fun transformingLazyColumn_renderedInViewport_passesLayoutCorrectnessCheck() {
+        lateinit var state: TransformingLazyColumnState
+        val containerSizeDp = 200.dp
+        val expectedSizePx = with(rule.density) { containerSizeDp.roundToPx() }
+
+        rule.setContent {
+            TransformingLazyColumn(
+                state = rememberTransformingLazyColumnState().also { state = it },
+                modifier = Modifier.requiredSize(containerSizeDp),
+            ) {
+                items(count = 4) { Box(modifier = Modifier.requiredSize(50.dp)) }
+            }
+        }
+
+        rule.runOnIdle {
+            val measureResult = state.layoutInfo as TransformingLazyColumnMeasureResult
+            measureResult.checkLayoutIsCorrect()
+
+            assertThat(measureResult.viewportSize)
+                .isEqualTo(IntSize(expectedSizePx, expectedSizePx))
+            assertThat(measureResult.visibleItems).hasSize(4)
+        }
+    }
+
     private fun TransformingLazyColumnLayoutInfo.assertVisibleItems(
         count: Int,
         startIndex: Int = 0,

@@ -16,36 +16,27 @@
 
 package androidx.wear.compose.foundation.lazy
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.HorizontalAlignmentLine
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.Placeable
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.filters.MediumTest
 import com.google.common.truth.Truth.assertThat
 import kotlin.coroutines.EmptyCoroutineContext
-import kotlin.test.assertFailsWith
 import kotlinx.coroutines.CoroutineScope
-import org.junit.Rule
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
-@MediumTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(JUnit4::class)
 class TransformingLazyColumnMeasureResultTest {
-    @get:Rule val rule = createComposeRule()
 
     @Test
     fun measureResult_viewportSize_delegatesToMeasureResultDimensions() {
@@ -267,7 +258,7 @@ class TransformingLazyColumnMeasureResultTest {
         val measureResult = createMeasureResult(visibleItems = listOf(item0, item1, item2))
 
         val exception =
-            assertFailsWith<IllegalStateException> { measureResult.checkLayoutIsCorrect() }
+            assertThrows(IllegalStateException::class.java) { measureResult.checkLayoutIsCorrect() }
 
         assertThat(exception.message)
             .contains("Incorrect layout: Measured items height rates are not correct")
@@ -343,7 +334,7 @@ class TransformingLazyColumnMeasureResultTest {
         val measureResult = createMeasureResult(visibleItems = listOf(item0, item1, item2, item3))
 
         val exception =
-            assertFailsWith<IllegalStateException> { measureResult.checkLayoutIsCorrect() }
+            assertThrows(IllegalStateException::class.java) { measureResult.checkLayoutIsCorrect() }
 
         assertThat(exception.message)
             .contains("Incorrect layout: Measured items height rates are not correct")
@@ -362,7 +353,7 @@ class TransformingLazyColumnMeasureResultTest {
         val measureResult = createMeasureResult(visibleItems = listOf(item))
 
         val exception =
-            assertFailsWith<IllegalStateException> { measureResult.checkLayoutIsCorrect() }
+            assertThrows(IllegalStateException::class.java) { measureResult.checkLayoutIsCorrect() }
 
         assertThat(exception.message)
             .contains("Incorrect layout: Items could not have zero height or negative height")
@@ -381,7 +372,7 @@ class TransformingLazyColumnMeasureResultTest {
         val measureResult = createMeasureResult(visibleItems = listOf(item))
 
         val exception =
-            assertFailsWith<IllegalStateException> { measureResult.checkLayoutIsCorrect() }
+            assertThrows(IllegalStateException::class.java) { measureResult.checkLayoutIsCorrect() }
 
         assertThat(exception.message)
             .contains("Incorrect layout: Items could not have zero height or negative height")
@@ -408,7 +399,7 @@ class TransformingLazyColumnMeasureResultTest {
         val measureResult = createMeasureResult(visibleItems = listOf(item0, item1))
 
         val exception =
-            assertFailsWith<IllegalStateException> { measureResult.checkLayoutIsCorrect() }
+            assertThrows(IllegalStateException::class.java) { measureResult.checkLayoutIsCorrect() }
 
         assertThat(exception.message)
             .contains("Incorrect layout: scrollProgress top offset fraction")
@@ -435,7 +426,7 @@ class TransformingLazyColumnMeasureResultTest {
         val measureResult = createMeasureResult(visibleItems = listOf(item0, item1))
 
         val exception =
-            assertFailsWith<IllegalStateException> { measureResult.checkLayoutIsCorrect() }
+            assertThrows(IllegalStateException::class.java) { measureResult.checkLayoutIsCorrect() }
 
         assertThat(exception.message)
             .contains("Incorrect layout: scrollProgress top offset fraction")
@@ -462,7 +453,7 @@ class TransformingLazyColumnMeasureResultTest {
         val measureResult = createMeasureResult(visibleItems = listOf(item0, item1))
 
         val exception =
-            assertFailsWith<IllegalStateException> { measureResult.checkLayoutIsCorrect() }
+            assertThrows(IllegalStateException::class.java) { measureResult.checkLayoutIsCorrect() }
 
         assertThat(exception.message)
             .contains("Incorrect layout: scrollProgress bottom offset fraction")
@@ -489,7 +480,7 @@ class TransformingLazyColumnMeasureResultTest {
         val measureResult = createMeasureResult(visibleItems = listOf(item0, item1))
 
         val exception =
-            assertFailsWith<IllegalStateException> { measureResult.checkLayoutIsCorrect() }
+            assertThrows(IllegalStateException::class.java) { measureResult.checkLayoutIsCorrect() }
 
         assertThat(exception.message)
             .contains("Incorrect layout: scrollProgress bottom offset fraction")
@@ -521,31 +512,6 @@ class TransformingLazyColumnMeasureResultTest {
         val measureResult = createMeasureResult(visibleItems = listOf(item0, item1))
 
         measureResult.checkLayoutIsCorrect()
-    }
-
-    @Test
-    fun transformingLazyColumn_renderedInViewport_passesLayoutCorrectnessCheck() {
-        lateinit var state: TransformingLazyColumnState
-        val containerSizeDp = 200.dp
-        val expectedSizePx = with(rule.density) { containerSizeDp.roundToPx() }
-
-        rule.setContent {
-            TransformingLazyColumn(
-                state = rememberTransformingLazyColumnState().also { state = it },
-                modifier = Modifier.requiredSize(containerSizeDp),
-            ) {
-                items(count = 4) { Box(modifier = Modifier.requiredSize(50.dp)) }
-            }
-        }
-
-        rule.runOnIdle {
-            val measureResult = state.layoutInfo as TransformingLazyColumnMeasureResult
-            measureResult.checkLayoutIsCorrect()
-
-            assertThat(measureResult.viewportSize)
-                .isEqualTo(IntSize(expectedSizePx, expectedSizePx))
-            assertThat(measureResult.visibleItems).hasSize(4)
-        }
     }
 
     private fun createTestItem(

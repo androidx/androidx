@@ -17,15 +17,13 @@
 package androidx.wear.compose.foundation.lazy
 
 import androidx.compose.runtime.saveable.SaverScope
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.filters.MediumTest
 import com.google.common.truth.Truth.assertThat
-import kotlin.test.Test
-import kotlin.test.fail
+import org.junit.Assert.fail
+import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
-@MediumTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(JUnit4::class)
 class TransformingLazyColumnStateSaverTest {
     private val allowingScope = SaverScope { true }
 
@@ -35,10 +33,14 @@ class TransformingLazyColumnStateSaverTest {
         val saved = with(TransformingLazyColumnState.Saver) { allowingScope.save(original) }
         if (saved == null) {
             fail("Saved state should not be null")
+            return
         }
         val restored =
             TransformingLazyColumnState.Saver.restore(saved)
-                ?: fail("Restored state should not be null")
+                ?: run {
+                    fail("Restored state should not be null")
+                    return
+                }
 
         assertThat(restored.anchorItemIndex).isEqualTo(original.anchorItemIndex)
         assertThat(restored.anchorItemScrollOffset).isEqualTo(original.anchorItemScrollOffset)
@@ -50,10 +52,14 @@ class TransformingLazyColumnStateSaverTest {
         val saved = with(TransformingLazyColumnState.Saver) { allowingScope.save(original) }
         if (saved == null) {
             fail("Saved state should not be null")
+            return
         }
         val restored =
             TransformingLazyColumnState.Saver.restore(saved)
-                ?: fail("Restored state should not be null")
+                ?: run {
+                    fail("Restored state should not be null")
+                    return
+                }
 
         assertThat(restored.anchorItemIndex).isEqualTo(original.anchorItemIndex)
         assertThat(restored.anchorItemScrollOffset).isEqualTo(original.anchorItemScrollOffset)
