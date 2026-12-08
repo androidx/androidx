@@ -45,6 +45,7 @@ import androidx.camera.extensions.util.ExtensionsTestUtil
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.testing.impl.CameraUtil
 import androidx.camera.testing.impl.CameraUtil.PreTestCameraIdList
+import androidx.camera.testing.impl.ExtensionsUtil.assumePcsSupportedForImageCapture
 import androidx.camera.testing.impl.LabTestRule
 import androidx.camera.testing.impl.RequireForegroundRule
 import androidx.camera.testing.impl.activity.RequestResultTestActivity
@@ -72,7 +73,10 @@ class ReleaseApkTest(private val config: CameraXExtensionTestParams) {
     @get:Rule(order = 0) val labTestRule = LabTestRule()
 
     @get:Rule(order = 1)
-    val requireForegroundRule = RequireForegroundRule { assumeTrue(CameraUtil.deviceHasCamera()) }
+    val requireForegroundRule = RequireForegroundRule {
+        assumeTrue(CameraUtil.deviceHasCamera())
+        assumePcsSupportedForImageCapture(context)
+    }
 
     @get:Rule(order = 2)
     val cameraRule =
