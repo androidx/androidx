@@ -165,7 +165,6 @@ class RemoteCanvasTest {
                     }
                 }
         ) {
-            val w = width
             drawAnchoredText(
                 text = "Rotated by Canvas 45°".rs,
                 anchorX = 150f.rf,

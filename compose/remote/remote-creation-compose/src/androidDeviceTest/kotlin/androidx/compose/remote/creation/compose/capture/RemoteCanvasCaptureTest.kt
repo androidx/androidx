@@ -98,7 +98,7 @@ class RemoteCanvasCaptureTest {
         Profile(CoreDocument.DOCUMENT_API_LEVEL, profileMask, AndroidxRcPlatformServices()) {
             creationDisplayInfo,
             profile,
-            callback ->
+            _ ->
             RemoteComposeWriter(
                 profile,
                 recordingBuffer,

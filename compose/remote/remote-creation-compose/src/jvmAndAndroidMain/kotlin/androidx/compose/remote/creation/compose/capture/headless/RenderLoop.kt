@@ -217,7 +217,7 @@ private suspend fun RenderScopeImpl.runCancellable(
     body: suspend RenderScope.() -> Boolean,
 ): Boolean? = coroutineScope {
     val render = async { body() }
-    var result: Boolean? = null
+    var result: Boolean?
     while (true) {
         val outcome =
             select<Any?> {

@@ -103,11 +103,10 @@ class RemoteStateCreationTest {
 
     @Test
     fun rememberNamedRemoteLong_isTracked() = runTest {
-        val coreDoc =
-            remoteCaptureRule.captureDocument(context) {
-                val namedLong = remember { createNamedRemoteLong("testLong", 42L) }
-                LocalRemoteComposeCreationState.current.getId(namedLong)
-            }
+        remoteCaptureRule.captureDocument(context) {
+            val namedLong = remember { createNamedRemoteLong("testLong", 42L) }
+            LocalRemoteComposeCreationState.current.getId(namedLong)
+        }
 
         // No way to test this currently
     }
@@ -245,22 +244,20 @@ class RemoteStateCreationTest {
     fun rememberNamedRemoteBitmap_FromImageBitmap_isRendered() = runTest {
         limitsRule.setEnableImageUrls(true)
         limitsRule.setEnableImageFiles(true)
-        val coreDoc =
-            remoteCaptureRule.captureDocument(context) {
-                val namedBitmap = remember {
-                    RemoteImageBitmap.createNamedRemoteImageBitmap(
-                        "testBitmapImage",
-                        Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
-                            .apply { eraseColor(android.graphics.Color.GREEN) }
-                            .asImageBitmap(),
-                    )
-                }
-                RemoteBox(
-                    modifier =
-                        RemoteModifier.size(100.rdp)
-                            .background(RemoteImageBitmapPainter(namedBitmap))
+        remoteCaptureRule.captureDocument(context) {
+            val namedBitmap = remember {
+                RemoteImageBitmap.createNamedRemoteImageBitmap(
+                    "testBitmapImage",
+                    Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+                        .apply { eraseColor(android.graphics.Color.GREEN) }
+                        .asImageBitmap(),
                 )
             }
+            RemoteBox(
+                modifier =
+                    RemoteModifier.size(100.rdp).background(RemoteImageBitmapPainter(namedBitmap))
+            )
+        }
     }
 
     @Test
@@ -390,18 +387,16 @@ class RemoteStateCreationTest {
     fun rememberRemoteBitmap_FromUrl_isRendered() = runTest {
         limitsRule.setEnableImageUrls(true)
         limitsRule.setEnableImageFiles(true)
-        val coreDoc =
-            remoteCaptureRule.captureDocument(context) {
-                val bitmap = remember {
-                    RemoteImageBitmap(
-                        url = "android.resource://androidx.compose.remote.foundation/drawable/dummy"
-                    )
-                }
-                RemoteBox(
-                    modifier =
-                        RemoteModifier.size(100.rdp).background(RemoteImageBitmapPainter(bitmap))
+        remoteCaptureRule.captureDocument(context) {
+            val bitmap = remember {
+                RemoteImageBitmap(
+                    url = "android.resource://androidx.compose.remote.foundation/drawable/dummy"
                 )
             }
+            RemoteBox(
+                modifier = RemoteModifier.size(100.rdp).background(RemoteImageBitmapPainter(bitmap))
+            )
+        }
     }
 
     @Test
@@ -411,17 +406,16 @@ class RemoteStateCreationTest {
         var id1 = -1
         var id2 = -1
         var id3 = -1
-        val coreDoc =
-            remoteCaptureRule.captureDocument(context) {
-                val creationState = LocalRemoteComposeCreationState.current
-                val bitmap1 = remember { RemoteImageBitmap(url = "url1") }
-                val bitmap2 = remember { RemoteImageBitmap(url = "url1") }
-                val bitmap3 = remember { RemoteImageBitmap(url = "url2") }
+        remoteCaptureRule.captureDocument(context) {
+            val creationState = LocalRemoteComposeCreationState.current
+            val bitmap1 = remember { RemoteImageBitmap(url = "url1") }
+            val bitmap2 = remember { RemoteImageBitmap(url = "url1") }
+            val bitmap3 = remember { RemoteImageBitmap(url = "url2") }
 
-                id1 = creationState.getId(bitmap1)
-                id2 = creationState.getId(bitmap2)
-                id3 = creationState.getId(bitmap3)
-            }
+            id1 = creationState.getId(bitmap1)
+            id2 = creationState.getId(bitmap2)
+            id3 = creationState.getId(bitmap3)
+        }
 
         assertThat(id1).isNotEqualTo(-1)
         assertThat(id1).isEqualTo(id2) // Same URL should have same ID
@@ -434,14 +428,12 @@ class RemoteStateCreationTest {
             Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
                 .apply { eraseColor(android.graphics.Color.GREEN) }
                 .asImageBitmap()
-        val coreDoc =
-            remoteCaptureRule.captureDocument(context) {
-                val bitmap = remember { MutableRemoteImageBitmap(imageBitmap) }
-                RemoteBox(
-                    modifier =
-                        RemoteModifier.size(100.rdp).background(RemoteImageBitmapPainter(bitmap))
-                )
-            }
+        remoteCaptureRule.captureDocument(context) {
+            val bitmap = remember { MutableRemoteImageBitmap(imageBitmap) }
+            RemoteBox(
+                modifier = RemoteModifier.size(100.rdp).background(RemoteImageBitmapPainter(bitmap))
+            )
+        }
     }
 
     @Test

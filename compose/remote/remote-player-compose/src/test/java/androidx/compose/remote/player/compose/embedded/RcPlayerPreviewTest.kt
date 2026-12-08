@@ -30,6 +30,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -102,7 +103,7 @@ class RcPlayerPreviewTest {
 
             rule.mainClock.advanceTimeBy(100)
 
-            val composeBounds = rule.onNodeWithTag("composePlayer").getUnclippedBoundsInRoot()
+            rule.onNodeWithTag("composePlayer").assertIsDisplayed()
 
             val textNodes = rule.onAllNodesWithText("Card Title", useUnmergedTree = true)
             val titleBounds = textNodes[0].getUnclippedBoundsInRoot()
@@ -157,8 +158,8 @@ class RcPlayerPreviewTest {
 
             rule.mainClock.advanceTimeBy(100)
 
-            val composeBounds = rule.onNodeWithTag("composePlayer").getUnclippedBoundsInRoot()
-            val javaBounds = rule.onNodeWithTag("javaPlayer").getUnclippedBoundsInRoot()
+            rule.onNodeWithTag("composePlayer").assertIsDisplayed()
+            rule.onNodeWithTag("javaPlayer").assertIsDisplayed()
         }
     }
 
@@ -200,7 +201,7 @@ class RcPlayerPreviewTest {
 
             rule.mainClock.advanceTimeBy(100)
 
-            val composeBounds = rule.onNodeWithTag("composePlayer").getUnclippedBoundsInRoot()
+            rule.onNodeWithTag("composePlayer").assertIsDisplayed()
         }
     }
 
@@ -245,7 +246,7 @@ class RcPlayerPreviewTest {
 
             rule.mainClock.advanceTimeBy(100)
 
-            val composeBounds = rule.onNodeWithTag("composePlayer").getUnclippedBoundsInRoot()
+            rule.onNodeWithTag("composePlayer").assertIsDisplayed()
         }
     }
 
@@ -290,7 +291,7 @@ class RcPlayerPreviewTest {
 
             rule.mainClock.advanceTimeBy(100)
 
-            val composeBounds = rule.onNodeWithTag("composePlayer").getUnclippedBoundsInRoot()
+            rule.onNodeWithTag("composePlayer").assertIsDisplayed()
         }
     }
 
@@ -335,7 +336,7 @@ class RcPlayerPreviewTest {
 
             rule.mainClock.advanceTimeBy(100)
 
-            val composeBounds = rule.onNodeWithTag("composePlayer").getUnclippedBoundsInRoot()
+            rule.onNodeWithTag("composePlayer").assertIsDisplayed()
         }
     }
 
@@ -380,7 +381,7 @@ class RcPlayerPreviewTest {
 
             rule.mainClock.advanceTimeBy(100)
 
-            val composeBounds = rule.onNodeWithTag("composePlayer").getUnclippedBoundsInRoot()
+            rule.onNodeWithTag("composePlayer").assertIsDisplayed()
         }
     }
 
@@ -425,7 +426,7 @@ class RcPlayerPreviewTest {
 
             rule.mainClock.advanceTimeBy(100)
 
-            val composeBounds = rule.onNodeWithTag("composePlayer").getUnclippedBoundsInRoot()
+            rule.onNodeWithTag("composePlayer").assertIsDisplayed()
         }
     }
 
@@ -467,7 +468,7 @@ class RcPlayerPreviewTest {
 
             rule.mainClock.advanceTimeBy(100)
 
-            val composeBounds = rule.onNodeWithTag("composePlayer").getUnclippedBoundsInRoot()
+            rule.onNodeWithTag("composePlayer").assertIsDisplayed()
         }
     }
 
@@ -512,7 +513,7 @@ class RcPlayerPreviewTest {
 
             rule.mainClock.advanceTimeBy(100)
 
-            val composeBounds = rule.onNodeWithTag("composePlayer").getUnclippedBoundsInRoot()
+            rule.onNodeWithTag("composePlayer").assertIsDisplayed()
         }
     }
 }

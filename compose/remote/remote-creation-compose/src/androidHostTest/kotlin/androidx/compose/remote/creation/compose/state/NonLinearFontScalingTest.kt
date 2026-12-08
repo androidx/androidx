@@ -73,9 +73,7 @@ class NonLinearFontScalingTest {
             val remoteDensity = RemoteDensity(density, scale.rf)
 
             for (sp in fontSizes) {
-                val expectedDp = converter.convertSpToDp(sp)
-                val expectedPx = expectedDp * 2.0f
-                val actualPx = sp.toInt().rsp.toPxValue(remoteDensity)
+                sp.toInt().rsp.toPxValue(remoteDensity)
             }
         }
     }

@@ -60,7 +60,7 @@ class HostActionTest {
         val value = 1.ri
         val name = "a".rs + createNamedRemoteFloat("abc", 3f).toRemoteString()
 
-        runActionTest(value = value, expected = 1)
+        runActionTest(name = name, value = value, expectedName = "a3.0", expected = 1)
     }
 
     @Test
@@ -89,7 +89,12 @@ class HostActionTest {
         runActionTest(value = null, expected = null)
     }
 
-    private fun runActionTest(value: RemoteValue<*>?, expected: Any?) {
+    private fun runActionTest(
+        name: RemoteString = "a".rs,
+        value: RemoteValue<*>?,
+        expectedName: String = "a",
+        expected: Any?,
+    ) {
 
         remoteComposeTestRule.setContent {
             val valueString =
@@ -110,11 +115,11 @@ class HostActionTest {
 
             val action =
                 when (mutableValue) {
-                    is RemoteInt -> HostAction("a".rs, mutableValue)
-                    is RemoteFloat -> HostAction("a".rs, mutableValue)
+                    is RemoteInt -> HostAction(name, mutableValue)
+                    is RemoteFloat -> HostAction(name, mutableValue)
                     is RemoteString ->
-                        if (value == null) HostAction("a".rs) else HostAction("a".rs, mutableValue)
-                    else -> HostAction("a".rs)
+                        if (value == null) HostAction(name) else HostAction(name, mutableValue)
+                    else -> HostAction(name)
                 }
 
             RemoteColumn(
@@ -132,6 +137,6 @@ class HostActionTest {
 
         uiAutomator { onElement { isClickable }.click() }
 
-        assertThat(remoteComposeTestRule.clickEvents).contains(Pair("a", expected))
+        assertThat(remoteComposeTestRule.clickEvents).contains(Pair(expectedName, expected))
     }
 }

@@ -194,7 +194,7 @@ internal fun ComposeContentTestRule.framesWithStateChanges(
     frame: () -> Unit = { mainClock.advanceTimeByFrame() },
 ): Int {
     var changedFrames = 0
-    var changed = false
+    var changed: Boolean
     val handle = Snapshot.registerApplyObserver { set, _ -> if (set.isNotEmpty()) changed = true }
     try {
         repeat(frames) {

@@ -223,26 +223,25 @@ class RcPlayerImpulseAndBitmapFontTest {
         rule.features = { doc ->
             RcPlayerFeatures.forProfiles(doc.profileMask) + RcPlayerFeatureSet(soundFeature)
         }
-        val document =
-            rule.setRemoteContent(profile = experimentalProfile) {
-                RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) {
-                    val writer = document.legacyWriter
-                    val id =
-                        writer.addSoundExpression(
-                            SoundExpression.TYPE_TONE,
-                            440f,
-                            0.1f,
-                            0f,
-                            1f,
-                            1f,
-                            1f,
-                        )
-                    soundId = id
-                    writer.impulse(0.5f, 1f) { writer.playSound(id) }
-                    writer.impulse(0.5f, 1000f) { writer.playSound(id) }
-                    writer.drawRect(0f, 0f, 1f, 1f)
-                }
+        rule.setRemoteContent(profile = experimentalProfile) {
+            RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) {
+                val writer = document.legacyWriter
+                val id =
+                    writer.addSoundExpression(
+                        SoundExpression.TYPE_TONE,
+                        440f,
+                        0.1f,
+                        0f,
+                        1f,
+                        1f,
+                        1f,
+                    )
+                soundId = id
+                writer.impulse(0.5f, 1f) { writer.playSound(id) }
+                writer.impulse(0.5f, 1000f) { writer.playSound(id) }
+                writer.drawRect(0f, 0f, 1f, 1f)
             }
+        }
         // The tone was synthesized once at load and handed over when the feature installed the
         // engine.
         assertThat(loaded).containsExactly(soundId)

@@ -17,7 +17,6 @@
 package androidx.compose.remote.player.compose.creation.compose.capture
 
 import android.content.Context
-import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
@@ -72,11 +71,10 @@ class BlendModeTest {
 
     @Test
     fun all_blend_modes() {
-        var document: CoreDocument? = null
         remoteComposeTestRule.setContent(
             remoteCreationDisplayInfo =
                 createRemoteCreationDisplayInfo(context, Size(2000f, 2500f)),
-            onCoreDocumentCreated = { document = it },
+            onCoreDocumentCreated = {},
         ) {
             AllBlendModes()
         }

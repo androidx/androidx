@@ -179,7 +179,7 @@ internal class ComposePaintChanges(
     }
 
     private fun setAxis(axis: Array<FontVariationAxis?>?) {
-        var font: Font?
+        val font: Font?
         if (fontBuilder == null) {
             return
         }

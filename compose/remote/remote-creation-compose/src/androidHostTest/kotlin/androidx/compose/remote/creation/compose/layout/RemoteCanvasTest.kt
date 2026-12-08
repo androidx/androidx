@@ -126,7 +126,7 @@ class RemoteCanvasTest {
             Profile(CoreDocument.DOCUMENT_API_LEVEL, testProfileMask, platform) {
                 creationDisplayInfo,
                 profile,
-                callbacks ->
+                _ ->
                 MyRemoteComposeWriterAndroid(
                     profile,
                     fakeBuffer,
@@ -3611,7 +3611,7 @@ class RemoteCanvasTest {
 
     @Test
     fun testTransformPoppingAndReinstatementAroundConditionalDraw_optimized() {
-        runWithOptimizingCanvas { canvas, buffer ->
+        runWithOptimizingCanvas { canvas, _ ->
             // 1. Push an initial transform on RecordingCanvas: call save() and translate(-87f,
             // -87f).
             canvas.save()
@@ -3645,7 +3645,7 @@ class RemoteCanvasTest {
 
     @Test
     fun testDrawConditionally_doesNotLeakLastRenderingOp() {
-        runWithOptimizingCanvas { canvas, buffer ->
+        runWithOptimizingCanvas { canvas, _ ->
             canvas.save()
             val prevLastOp = canvas.buffer.lastRenderingOp
             assertThat(prevLastOp).isNotNull()
@@ -3660,7 +3660,7 @@ class RemoteCanvasTest {
 
     @Test
     fun testDrawToOffscreenBitmap_doesNotLeakLastRenderingOp() {
-        runWithOptimizingCanvas { canvas, buffer ->
+        runWithOptimizingCanvas { canvas, _ ->
             canvas.save()
             val prevLastOp = canvas.buffer.lastRenderingOp
             assertThat(prevLastOp).isNotNull()
@@ -3675,7 +3675,7 @@ class RemoteCanvasTest {
 
     @Test
     fun testLoop_doesNotLeakLastRenderingOp() {
-        runWithOptimizingCanvas { canvas, buffer ->
+        runWithOptimizingCanvas { canvas, _ ->
             canvas.save()
             val prevLastOp = canvas.buffer.lastRenderingOp
             assertThat(prevLastOp).isNotNull()
@@ -3748,7 +3748,6 @@ class RemoteCanvasTest {
 
     @Test
     fun testUnbalancedSaveInChildSpanThrowsIllegalStateException() {
-        val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
         val canvas = RemoteCanvas(creationState, enableOptimizations = false)
 
         canvas.save()
@@ -3774,7 +3773,6 @@ class RemoteCanvasTest {
 
     @Test
     fun testChildSpanUnbalancedSaveRestoresCanvasState() {
-        val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
         val canvas = RemoteCanvas(creationState, enableOptimizations = false)
 
         val outerInsertPoint = canvas.buffer.insertPoint
@@ -3805,7 +3803,6 @@ class RemoteCanvasTest {
 
     @Test
     fun testChildSpanExceptionNotMaskedByUnbalancedSave() {
-        val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
         val canvas = RemoteCanvas(creationState, enableOptimizations = false)
 
         class CustomUserException(msg: String) : RuntimeException(msg)
@@ -3823,7 +3820,6 @@ class RemoteCanvasTest {
 
     @Test
     fun testChildSpanCanPopAndReinstateOuterSaveFrames() {
-        val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
         val canvas = RemoteCanvas(creationState, enableOptimizations = false)
 
         // 1. Push 2 saves on outer span
@@ -3874,7 +3870,7 @@ class RemoteCanvasTest {
             Profile(CoreDocument.DOCUMENT_API_LEVEL, RcProfiles.PROFILE_ANDROIDX, platform) {
                 creationDisplayInfo,
                 profile,
-                callbacks ->
+                _ ->
                 MyRemoteComposeWriterAndroid(
                     profile,
                     buffer,
@@ -3886,7 +3882,6 @@ class RemoteCanvasTest {
 
         val creationState =
             RemoteComposeCreationState(RemoteCreationDisplayInfo(500, 500, 160, 1f), null, profile)
-        val bitmap = Bitmap.createBitmap(500, 500, Bitmap.Config.ARGB_8888)
         val canvas = RemoteCanvas(creationState)
 
         canvas.save()
