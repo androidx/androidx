@@ -376,6 +376,8 @@ class RemoteComposeGeneratorTest {
                 "BoxLayout" to Operations.LAYOUT_BOX,
                 "RowLayout" to Operations.LAYOUT_ROW,
                 "ColumnLayout" to Operations.LAYOUT_COLUMN,
+                "PropertyBundleModifierOperation" to Operations.MODIFIER_PROPERTY_BUNDLE,
+                "PropertyBundleLookupOperation" to Operations.PROPERTY_BUNDLE_LOOKUP,
                 "EventHandlerModifierOperation" to Operations.MODIFIER_EVENT_HANDLER,
                 "BinaryData" to Operations.BINARY_DATA,
                 "RcDocLayout" to Operations.LAYOUT_RC_DOC,
@@ -5751,12 +5753,15 @@ class RemoteComposeGeneratorTest {
             schema.operationsByName.getValue("DrawRect").resolvedJavaClassName,
         )
 
-        // 8. reservedOpcodes cover experimental PropertyBundle (95, 96), 3D (110..118, 120),
-        // compressed stream marker (119), and extension range (251..255)
+        // 8. PropertyBundle opcodes (95, 96) are defined in operations (not reservedOpcodes);
+        // reservedOpcodes cover 3D (110..118, 120), compressed stream marker (119), and extension
+        // range (251..255)
+        val operationsById = schema.operations.associateBy { it.id }
         val reservedById = schema.reservedOpcodes.associateBy { it.id }
         for (id in listOf(95, 96)) {
-            assertTrue("Missing experimental PropertyBundle opcode $id", id in reservedById)
-            assertEquals(listOf("androidx", "experimental"), reservedById.getValue(id).profiles)
+            assertTrue("Missing experimental PropertyBundle opcode $id", id in operationsById)
+            assertTrue("PropertyBundle opcode $id should not be reserved", id !in reservedById)
+            assertEquals(listOf("androidx", "experimental"), operationsById.getValue(id).profiles)
         }
         for (id in listOf(110, 111, 112, 113, 114, 115, 116, 117, 118, 120)) {
             assertTrue("Missing 3D opcode $id", id in reservedById)

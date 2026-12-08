@@ -1896,6 +1896,86 @@
       "closedBy": "ContainerEnd"
     },
     {
+      "id": 95,
+      "name": "PropertyBundleModifierOperation",
+      "opCodeName": "MODIFIER_PROPERTY_BUNDLE",
+      "category": "Modifier Operations",
+      "description": "Modifier operation carrying a bundle of property identifier and integer value pairs for a component.",
+      "addedVersion": 7,
+      "profiles": [
+        "androidx",
+        "experimental"
+      ],
+      "fields": [
+        {
+          "name": "version",
+          "type": "int",
+          "description": "Wire format version (currently 0)"
+        },
+        {
+          "name": "bundleId",
+          "type": "int",
+          "description": "Bundle identifier"
+        },
+        {
+          "name": "parentBundleId",
+          "type": "int",
+          "description": "Parent bundle identifier"
+        },
+        {
+          "name": "properties",
+          "type": "PropertyBundleEntry[]",
+          "lengthType": "int",
+          "maxLength": 256,
+          "javaLimit": "Limits.MAX_PROPERTY_BUNDLE_ENTRIES",
+          "description": "Property identifier and integer value pairs"
+        }
+      ],
+      "restrictToLibraryGroup": true
+    },
+    {
+      "id": 96,
+      "name": "PropertyBundleLookupOperation",
+      "opCodeName": "PROPERTY_BUNDLE_LOOKUP",
+      "category": "Logic & Expressions Operations",
+      "description": "Look up an integer property from a component's PropertyBundleModifierOperation and store the resolved value (or defaultValue if absent) into an integer variable.",
+      "addedVersion": 7,
+      "profiles": [
+        "androidx",
+        "experimental"
+      ],
+      "fields": [
+        {
+          "name": "version",
+          "type": "int",
+          "description": "Wire format version (currently 0)"
+        },
+        {
+          "name": "valueId",
+          "type": "int",
+          "role": "idDef",
+          "idKind": "int",
+          "description": "The ID of the integer variable to store the result in"
+        },
+        {
+          "name": "componentId",
+          "type": "int",
+          "description": "The ID of the component to reference (-1 for the enclosing component)"
+        },
+        {
+          "name": "propertyId",
+          "type": "int",
+          "description": "The property identifier to look up"
+        },
+        {
+          "name": "defaultValue",
+          "type": "int",
+          "description": "Fallback value stored when the component, bundle, or property is missing"
+        }
+      ],
+      "restrictToLibraryGroup": true
+    },
+    {
       "id": 100,
       "name": "EventHandlerModifierOperation",
       "opCodeName": "MODIFIER_EVENT_HANDLER",
@@ -7869,6 +7949,21 @@
           "description": "UTF-8 string property value when dataType == 3"
         }
       ]
+    },
+    "PropertyBundleEntry": {
+      "description": "Property identifier and integer value pair in a property bundle modifier",
+      "fields": [
+        {
+          "name": "propertyId",
+          "type": "int",
+          "description": "Property identifier"
+        },
+        {
+          "name": "value",
+          "type": "int",
+          "description": "Integer property value"
+        }
+      ]
     }
   },
   "paintCommands": {
@@ -9685,26 +9780,6 @@
     "CLEAR_OVERRIDE": 128
   },
   "reservedOpcodes": [
-    {
-      "id": 95,
-      "name": "PropertyBundleModifierOperation",
-      "opCodeName": "MODIFIER_PROPERTY_BUNDLE",
-      "profiles": [
-        "androidx",
-        "experimental"
-      ],
-      "description": "Property bundle modifier (experimental AndroidX profile)"
-    },
-    {
-      "id": 96,
-      "name": "PropertyBundleLookupOperation",
-      "opCodeName": "PROPERTY_BUNDLE_LOOKUP",
-      "profiles": [
-        "androidx",
-        "experimental"
-      ],
-      "description": "Property bundle lookup operation (experimental AndroidX profile)"
-    },
     {
       "id": 110,
       "name": "DefineMesh3D",
