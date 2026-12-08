@@ -99,7 +99,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <meta-data android:name="com.google.android.ar.API_KEY" android:value="AIzaSyAMIem9luEMnV2-bkzZuL0n9pZf1E7FuP8"/>
     </application>
 </manifest>
 
