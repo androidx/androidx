@@ -82,7 +82,7 @@ class RemoteRoundedCornerShapeTest {
             Profile(CoreDocument.DOCUMENT_API_LEVEL, RcProfiles.PROFILE_ANDROIDX, platform) {
                 creationDisplayInfo,
                 profile,
-                callbacks ->
+                _ ->
                 MyRemoteComposeWriterAndroid(
                     profile,
                     fakeBuffer,

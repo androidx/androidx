@@ -76,7 +76,7 @@ class RemoteBitmapFontTest {
             CoreDocument.DOCUMENT_API_LEVEL,
             RcProfiles.PROFILE_ANDROIDX,
             AndroidxRcPlatformServices(),
-        ) { creationDisplayInfo, profile, callback ->
+        ) { creationDisplayInfo, profile, _ ->
             RemoteComposeWriter(
                 profile,
                 recordingBuffer,
