@@ -16,6 +16,7 @@
 
 package androidx.wear.compose.material3
 
+import androidx.annotation.MainThread
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -32,9 +34,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
@@ -78,13 +80,31 @@ internal fun AnimatedIndicator(
     }
 }
 
-internal object AnimationCoordinator {
+/**
+ * Coordinates frame timestamps for infinite and transition animations within an [AppScaffold].
+ *
+ * Registration and unregistration are confined to the main thread, matching Compose's modifier and
+ * effect lifecycles.
+ */
+@Stable
+internal class AnimationCoordinator {
+    @MainThread
     fun register() {
-        if (registeredCount.incrementAndGet() > 0) running = true
+        if (registeredCount++ == 0) {
+            running = true
+        }
     }
 
+    @MainThread
     fun unregister() {
-        if (registeredCount.decrementAndGet() <= 0) running = false
+        check(registeredCount >= 1) {
+            "Calls to unregister() can't be more than calls to register()"
+        }
+        registeredCount--
+        if (registeredCount == 0) {
+            running = false
+            frameMillis.longValue = Long.MAX_VALUE
+        }
     }
 
     /**
@@ -96,28 +116,36 @@ internal object AnimationCoordinator {
 
     @Composable
     fun Looper() {
-        // Snapshot running into a local val so the effect body always acts on the keyed
-        // composition-time value rather than racing with live mutations before recomposition
-        // (which could otherwise wedge the looper running or stall it permanently).
-        val isRunning = running
-        LaunchedEffect(isRunning) {
-            if (isRunning) {
-                // DO NOT check running in the while, since this may see changes that the
-                // LaunchedEffect misses. When running becomes false, this function will recompose
-                // and the LaunchedEffect will cancel the running coroutine anyway.
-                while (isActive) {
-                    withInfiniteAnimationFrameMillis { frameMillis.longValue = it }
+        // Gate LaunchedEffect on composition-time running rather than re-reading live running
+        // inside the effect body, avoiding both idle coroutine allocation and the
+        // pre-recomposition pulse race (which could otherwise wedge the looper running or stall it
+        // permanently). Safe because each AppScaffold owns its own AnimationCoordinator.
+        if (running) {
+            LaunchedEffect(this) {
+                try {
+                    // DO NOT check running in the while, since this may see changes that the
+                    // LaunchedEffect misses. When running becomes false, this function will
+                    // recompose and the LaunchedEffect will cancel the running coroutine anyway.
+                    while (isActive) {
+                        withInfiniteAnimationFrameMillis {
+                            if (registeredCount > 0) frameMillis.longValue = it
+                        }
+                    }
+                } finally {
+                    // Reset when cancelled (e.g. Looper leaves composition, running becomes false,
+                    // or a test InfiniteAnimationPolicy cancels infinite animations) so stale
+                    // frameMillis never lingers.
+                    frameMillis.longValue = Long.MAX_VALUE
                 }
-            } else {
-                // This should make all animations finish :)
-                frameMillis.longValue = Long.MAX_VALUE
             }
         }
     }
 
-    private val registeredCount = AtomicInteger(0)
+    private var registeredCount = 0
     private var running by mutableStateOf(false)
 }
+
+internal val LocalAnimationCoordinator = staticCompositionLocalOf<AnimationCoordinator?> { null }
 
 internal val INDICATOR_FADE_OUT_ANIMATION: AnimationSpec<Float> =
     spring(stiffness = Spring.StiffnessMediumLow)

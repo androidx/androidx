@@ -16,21 +16,21 @@
 
 package androidx.wear.compose.material3
 
+import androidx.annotation.MainThread
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.annotation.RememberInComposition
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -55,7 +55,6 @@ import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.debugInspectorInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -102,34 +101,16 @@ public fun Modifier.placeholder(
     shape: Shape = PlaceholderDefaults.shape,
     color: Color = PlaceholderDefaults.color,
 ): Modifier {
-    DisposableEffect(Unit) {
-        placeholderState.register()
-        onDispose { placeholderState.unregister() }
-    }
-
     val reduceMotion = LocalReduceMotion.current
+    val animationCoordinator = if (reduceMotion) null else LocalAnimationCoordinator.current
     return this.then(
-            Modifier.drawWithContent {
-                val outlineAlpha =
-                    if (reduceMotion) 1f
-                    else if (placeholderState.isVisible)
-                        placeholderState.resetPlaceholderFadeInAlpha
-                    else 1f - placeholderState.placeholderWipeOffAlpha
-
-                if (
-                    placeholderState.isVisible ||
-                        !reduceMotion && placeholderState.isAnimationRunning
-                ) {
-                    if (shape === RectangleShape) {
-                        // shortcut to avoid Outline calculation and allocation
-                        drawRect(color, alpha = outlineAlpha)
-                    } else {
-                        val outline = shape.createOutline(size, layoutDirection, this)
-                        drawOutline(outline, color, alpha = outlineAlpha)
-                    }
-                }
-                drawContent()
-            }
+            PlaceholderElement(
+                placeholderState = placeholderState,
+                animationCoordinator = animationCoordinator,
+                shape = shape,
+                color = color,
+                reduceMotion = reduceMotion,
+            )
         )
         .then(
             if (reduceMotion) {
@@ -179,25 +160,22 @@ public fun Modifier.placeholderShimmer(
     placeholderState: PlaceholderState,
     shape: Shape = PlaceholderDefaults.shape,
     color: Color = PlaceholderDefaults.shimmerColor,
-): Modifier =
-    this.then(
-        if (LocalReduceMotion.current) {
+): Modifier {
+    val animationCoordinator =
+        if (LocalReduceMotion.current) null else LocalAnimationCoordinator.current
+    return this.then(
+        if (animationCoordinator == null) {
             Modifier
         } else {
             PlaceholderShimmerElement(
                 placeholderState = placeholderState,
+                animationCoordinator = animationCoordinator,
                 color = color,
                 shape = shape,
-                inspectorInfo =
-                    debugInspectorInfo {
-                        name = "placeholderShimmer"
-                        properties["placeholderState"] = placeholderState
-                        properties["shape"] = shape
-                        properties["color"] = color
-                    },
             )
         }
     )
+}
 
 /**
  * Creates a [PlaceholderState] that is remembered across compositions.
@@ -324,9 +302,13 @@ public class PlaceholderState @RememberInComposition constructor(isVisible: Bool
         get() = animationHelper.frameTimeMillis()
 
     // Called by Modifiers using this state to coordinate animations
-    internal fun register() = animationHelper.register()
+    @MainThread
+    internal fun register(animationCoordinator: AnimationCoordinator) =
+        animationHelper.register(animationCoordinator)
 
-    internal fun unregister() = animationHelper.unregister()
+    @MainThread
+    internal fun unregister(animationCoordinator: AnimationCoordinator) =
+        animationHelper.unregister(animationCoordinator)
 
     private var _isVisible = mutableStateOf(isVisible)
 
@@ -386,25 +368,164 @@ public class PlaceholderState @RememberInComposition constructor(isVisible: Bool
     private val resetFadeOutInterpolator: Easing = MotionTokens.EasingStandardAccelerate
 }
 
+private abstract class PlaceholderCoordinatorModifierNode(
+    placeholderState: PlaceholderState,
+    private var animationCoordinator: AnimationCoordinator?,
+) : Modifier.Node() {
+    protected var placeholderState: PlaceholderState = placeholderState
+        private set
+
+    fun update(
+        placeholderState: PlaceholderState,
+        animationCoordinator: AnimationCoordinator?,
+    ) {
+        if (
+            this.placeholderState === placeholderState &&
+                this.animationCoordinator === animationCoordinator
+        ) {
+            return
+        }
+        val previousState = this.placeholderState
+        val previousCoordinator = this.animationCoordinator
+        this.placeholderState = placeholderState
+        this.animationCoordinator = animationCoordinator
+        if (isAttached) {
+            // Register before unregistering so swapping placeholderState within the same
+            // coordinator doesn't transiently drop registeredCount to 0 and reset frameMillis.
+            if (animationCoordinator != null) {
+                animationCoordinator.register()
+                placeholderState.register(animationCoordinator)
+            }
+            if (previousCoordinator != null) {
+                previousCoordinator.unregister()
+                previousState.unregister(previousCoordinator)
+            }
+        }
+    }
+
+    final override fun onAttach() {
+        animationCoordinator?.let { coordinator ->
+            coordinator.register()
+            placeholderState.register(coordinator)
+        }
+    }
+
+    final override fun onDetach() {
+        animationCoordinator?.let { coordinator ->
+            coordinator.unregister()
+            placeholderState.unregister(coordinator)
+        }
+    }
+}
+
+private class PlaceholderElement(
+    private val placeholderState: PlaceholderState,
+    private val animationCoordinator: AnimationCoordinator?,
+    private val shape: Shape,
+    private val color: Color,
+    private val reduceMotion: Boolean,
+) : ModifierNodeElement<PlaceholderModifierNode>() {
+
+    override fun create(): PlaceholderModifierNode {
+        return PlaceholderModifierNode(
+            placeholderState = placeholderState,
+            animationCoordinator = animationCoordinator,
+            shape = shape,
+            color = color,
+            reduceMotion = reduceMotion,
+        )
+    }
+
+    override fun update(node: PlaceholderModifierNode) {
+        node.update(placeholderState, animationCoordinator)
+        node.shape = shape
+        node.color = color
+        node.reduceMotion = reduceMotion
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "placeholder"
+        properties["placeholderState"] = placeholderState
+        properties["shape"] = shape
+        properties["color"] = color
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null) return false
+        if (this::class != other::class) return false
+
+        other as PlaceholderElement
+
+        if (placeholderState != other.placeholderState) return false
+        if (animationCoordinator != other.animationCoordinator) return false
+        if (shape != other.shape) return false
+        if (color != other.color) return false
+        if (reduceMotion != other.reduceMotion) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = placeholderState.hashCode()
+        result = 31 * result + (animationCoordinator?.hashCode() ?: 0)
+        result = 31 * result + shape.hashCode()
+        result = 31 * result + color.hashCode()
+        result = 31 * result + reduceMotion.hashCode()
+        return result
+    }
+}
+
+private class PlaceholderModifierNode(
+    placeholderState: PlaceholderState,
+    animationCoordinator: AnimationCoordinator?,
+    var shape: Shape,
+    var color: Color,
+    var reduceMotion: Boolean,
+) : PlaceholderCoordinatorModifierNode(placeholderState, animationCoordinator), DrawModifierNode {
+
+    override fun ContentDrawScope.draw() {
+        val isVisible = placeholderState.isVisible
+        if (isVisible || (!reduceMotion && placeholderState.isAnimationRunning)) {
+            val outlineAlpha =
+                if (reduceMotion) 1f
+                else if (isVisible) placeholderState.resetPlaceholderFadeInAlpha
+                else 1f - placeholderState.placeholderWipeOffAlpha
+
+            if (shape === RectangleShape) {
+                // shortcut to avoid Outline calculation and allocation
+                drawRect(color, alpha = outlineAlpha)
+            } else {
+                val outline = shape.createOutline(size, layoutDirection, this)
+                drawOutline(outline, color, alpha = outlineAlpha)
+            }
+        }
+        drawContent()
+    }
+}
+
 private class PlaceholderShimmerElement(
     private val placeholderState: PlaceholderState,
+    private val animationCoordinator: AnimationCoordinator,
     private val color: Color,
     private val shape: Shape,
-    private val inspectorInfo: InspectorInfo.() -> Unit,
 ) : ModifierNodeElement<PlaceholderShimmerModifierNode>() {
 
     override fun create(): PlaceholderShimmerModifierNode {
-        return PlaceholderShimmerModifierNode(placeholderState, color, shape)
+        return PlaceholderShimmerModifierNode(placeholderState, animationCoordinator, color, shape)
     }
 
     override fun update(node: PlaceholderShimmerModifierNode) {
-        node.updatePlaceholderState(placeholderState)
+        node.update(placeholderState, animationCoordinator)
         node.color = color
         node.shape = shape
     }
 
     override fun InspectorInfo.inspectableProperties() {
-        inspectorInfo()
+        name = "placeholderShimmer"
+        properties["placeholderState"] = placeholderState
+        properties["shape"] = shape
+        properties["color"] = color
     }
 
     override fun equals(other: Any?): Boolean {
@@ -415,6 +536,7 @@ private class PlaceholderShimmerElement(
         other as PlaceholderShimmerElement
 
         if (placeholderState != other.placeholderState) return false
+        if (animationCoordinator != other.animationCoordinator) return false
         if (color != other.color) return false
         if (shape != other.shape) return false
 
@@ -423,6 +545,7 @@ private class PlaceholderShimmerElement(
 
     override fun hashCode(): Int {
         var result = placeholderState.hashCode()
+        result = 31 * result + animationCoordinator.hashCode()
         result = 31 * result + color.hashCode()
         result = 31 * result + shape.hashCode()
         return result
@@ -430,12 +553,13 @@ private class PlaceholderShimmerElement(
 }
 
 private class PlaceholderShimmerModifierNode(
-    var placeholderState: PlaceholderState,
+    placeholderState: PlaceholderState,
+    animationCoordinator: AnimationCoordinator,
     var color: Color,
     var shape: Shape,
 ) :
+    PlaceholderCoordinatorModifierNode(placeholderState, animationCoordinator),
     DrawModifierNode,
-    Modifier.Node(),
     GlobalPositionAwareModifierNode,
     ObserverModifierNode,
     CompositionLocalConsumerModifierNode {
@@ -447,20 +571,6 @@ private class PlaceholderShimmerModifierNode(
     private var lastLayoutDirection: LayoutDirection? = null
     private var lastOutline: Outline? = null
     private var lastShape: Shape? = null
-
-    fun updatePlaceholderState(placeholderState: PlaceholderState) {
-        onDetach()
-        this.placeholderState = placeholderState
-        onAttach()
-    }
-
-    override fun onAttach() {
-        placeholderState.register()
-    }
-
-    override fun onDetach() {
-        placeholderState.unregister()
-    }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
         offset = coordinates.positionInRoot()
@@ -564,10 +674,22 @@ private class PlaceholderShimmerModifierNode(
 }
 
 /**
- * Helper class to run animations using the [AnimationCoordinator], keeping track of the start and
- * end times for the current animation if there is one running.
+ * Helper class to run animations using the active [AnimationCoordinator], keeping track of the
+ * start and end times for the current animation if there is one running.
+ *
+ * Callers own [AnimationCoordinator.register] and [AnimationCoordinator.unregister] directly so
+ * coordinator refcounts stay balanced even if multiple [AppScaffold]s temporarily share one
+ * [PlaceholderState]. This helper tracks only the most recently registered coordinator
+ * (last-writer-wins) rather than maintaining a fallback map across simultaneous coordinators: if a
+ * second coordinator attaches and detaches while the first remains attached (or registrations
+ * interleave across coordinators), [animationCoordinator] clears to `null` (stopping animations on
+ * the first coordinator until its modifiers re-register) while the first coordinator's
+ * [AnimationCoordinator.Looper] continues until those modifiers detach.
  */
-internal class PlaceholderAnimationHelper() {
+internal class PlaceholderAnimationHelper {
+    private var animationCoordinator by
+        mutableStateOf<AnimationCoordinator?>(null, referentialEqualityPolicy())
+
     /**
      * Returns true if there is an animation in progress. It is a 'state' read, so clients will be
      * notified when this changes.
@@ -576,10 +698,14 @@ internal class PlaceholderAnimationHelper() {
 
     /** Starts an animation for the given duration. */
     fun startAnimation(duration: Long) {
-        AnimationCoordinator.frameMillis.longValue.let { frameMillis ->
-            startOfTransitionAnimation = frameMillis
-            endOfTransitionAnimation = frameMillis + duration
+        require(duration > 0L) { "Animation duration must be positive" }
+        val frameMillis = frameTimeMillis()
+        if (frameMillis == Long.MAX_VALUE) {
+            resetTransitionAnimation()
+            return
         }
+        startOfTransitionAnimation = frameMillis
+        endOfTransitionAnimation = frameMillis + duration
     }
 
     /**
@@ -598,24 +724,40 @@ internal class PlaceholderAnimationHelper() {
      * Returns the current frame time in milliseconds. This should be used with care, as clients
      * will be notified on each frame, mostly useful for infinite animations.
      */
-    fun frameTimeMillis(): Long = AnimationCoordinator.frameMillis.longValue
+    fun frameTimeMillis(): Long = animationCoordinator?.frameMillis?.longValue ?: Long.MAX_VALUE
 
-    /** Register as a user. Animations will not run if there are no users. */
-    fun register() {
-        AnimationCoordinator.register()
-        registeredUsers++
-    }
-
-    /** Unregister as a user. Animations will not run if there are no users. */
-    fun unregister() {
-        require(registeredUsers >= 1) {
-            "Calls to unregister() can't be more than calls to register()"
+    /**
+     * Register as a user backed by [coordinator]. Animations will not run if there are no users.
+     */
+    @MainThread
+    fun register(coordinator: AnimationCoordinator) {
+        if (animationCoordinator === coordinator) {
+            registeredUsers++
+        } else {
+            animationCoordinator = coordinator
+            registeredUsers = 1
+            resetTransitionAnimation()
         }
-        AnimationCoordinator.unregister()
-        registeredUsers--
     }
 
-    /** How many Modifiers are using this, if this is 0, no animations will run. */
+    /**
+     * Unregister as a user backed by [coordinator]. No-op if [coordinator] is no longer the active
+     * coordinator for this helper.
+     */
+    @MainThread
+    fun unregister(coordinator: AnimationCoordinator) {
+        if (animationCoordinator !== coordinator) return
+        registeredUsers--
+        if (registeredUsers == 0) {
+            animationCoordinator = null
+            resetTransitionAnimation()
+        }
+    }
+
+    /**
+     * How many Modifiers are currently registered on the active [animationCoordinator]; if this is
+     * 0, no animations will run.
+     */
     private var registeredUsers = 0
 
     /**
@@ -630,16 +772,19 @@ internal class PlaceholderAnimationHelper() {
      */
     private var endOfTransitionAnimation = Long.MAX_VALUE
 
+    private fun resetTransitionAnimation() {
+        startOfTransitionAnimation = Long.MIN_VALUE
+        endOfTransitionAnimation = Long.MAX_VALUE
+    }
+
     // Returns the frame time if we are inside an animation, Long.MAX_VALUE otherwise.
     // If an animation just finished, update start/end times.
     private fun maybeGetFrameMillis(): Long {
-        if (startOfTransitionAnimation == Long.MIN_VALUE || registeredUsers == 0)
-            return Long.MAX_VALUE
+        if (startOfTransitionAnimation == Long.MIN_VALUE) return Long.MAX_VALUE
         val frameMillis = frameTimeMillis()
         return if (frameMillis >= endOfTransitionAnimation) {
             // Stop listening to changes in the clock
-            startOfTransitionAnimation = Long.MIN_VALUE
-            endOfTransitionAnimation = Long.MAX_VALUE
+            resetTransitionAnimation()
             Long.MAX_VALUE
         } else {
             frameMillis
