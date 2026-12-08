@@ -153,6 +153,17 @@ public interface FrameGraph : CameraGraphBase<FrameGraph.Session>, CameraControl
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public interface Session : CameraGraph.Session {
         /**
+         * Whether 3A state changes made during this session are reverted to the pre-session
+         * snapshot when [close] is called.
+         *
+         * Defaults to `true`. Set to `false` to preserve 3A modes, metering regions, and locks
+         * acquired during this session after the session closes.
+         *
+         * Modifying this property after the session has been closed throws [IllegalStateException].
+         */
+        public var reset3AOnClose: Boolean
+
+        /**
          * Submit the [Request] to the camera, and aggregate the results into a [FrameCapture],
          * which can be used to wait for the [Frame] to start using [FrameCapture.awaitFrame].
          *
