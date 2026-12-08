@@ -62,6 +62,8 @@ import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
 import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -309,7 +311,19 @@ class ComposeUiTestTest {
             Unit
         }
 
+    @Test
+    fun awaitIdle_withoutComposeRoot_returnsAfterTimeout() =
+        runAndroidComposeUiTest<ComponentActivity>(
+            ComposeUiTestConfig(testTimeout = ComposeTestTimeout)
+        ) {
+            val duration = measureTime { awaitIdle() }
+
+            assertThat(duration).isLessThan(ComposeTestTimeout)
+        }
+
     class MyCustomElement(val value: String) : AbstractCoroutineContextElement(MyCustomElement) {
         companion object Key : CoroutineContext.Key<MyCustomElement>
     }
 }
+
+private val ComposeTestTimeout = 5.seconds
