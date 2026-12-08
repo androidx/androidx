@@ -126,6 +126,7 @@ HSPLandroidx/compose/runtime/snapshots/ListUtilsKt;->fastToSet(Ljava/util/List;)
 HSPLandroidx/compose/runtime/snapshots/SnapshotApplyResult**->**(**)**
 HSPLandroidx/compose/runtime/snapshots/SnapshotIdSet**->**(**)**
 HSPLandroidx/compose/runtime/snapshots/SnapshotStateList**->**(**)**
+HSPLandroidx/compose/runtime/snapshots/ObservedScopeMap**->**(**)**
 HSPLandroidx/compose/runtime/snapshots/SnapshotStateObserver**->**(**)**
 HSPLandroidx/compose/runtime/snapshots/StateRecord;->**(**)**
 HSPLandroidx/compose/runtime/snapshots/TransparentObserverMutableSnapshot;->**(**)**
