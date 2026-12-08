@@ -17,13 +17,17 @@ package androidx.xr.scenecore.spatial.core
 
 import android.app.Activity
 import androidx.xr.runtime.math.Pose
+import androidx.xr.scenecore.runtime.Dimensions
 import androidx.xr.scenecore.runtime.Entity
 import androidx.xr.scenecore.runtime.GltfEntity
+import androidx.xr.scenecore.runtime.GltfFeature
 import androidx.xr.scenecore.runtime.InputEventListener
 import androidx.xr.scenecore.runtime.InteractableComponent
 import androidx.xr.scenecore.runtime.MeshEntity
+import androidx.xr.scenecore.runtime.NodeHolder
 import androidx.xr.scenecore.testing.FakeScheduledExecutorService
 import com.android.extensions.xr.node.InputEvent
+import com.android.extensions.xr.node.Node
 import com.android.extensions.xr.node.ShadowInputEvent
 import com.android.extensions.xr.node.ShadowNode
 import com.android.extensions.xr.node.Vec3
@@ -35,7 +39,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.android.controller.ActivityController
@@ -180,5 +187,30 @@ class InteractableComponentImplTest {
 
         assertThat(interactableComponent.onAttach(meshEntity)).isTrue()
         verify(meshEntity).setColliderEnabled(true)
+    }
+
+    @Test
+    fun removeInteractableComponent_whileResizableAttached_keepsGltfColliderEnabledUntilResizableDetaches() {
+        val mockGltfFeature = mock<GltfFeature>()
+        whenever(mockGltfFeature.getNodeHolder())
+            .thenReturn(NodeHolder<Node>(xrExtensions!!.createNode(), Node::class.java))
+        val gltfEntity =
+            fakeRuntime.createGltfEntity(mockGltfFeature, Pose.Identity, fakeRuntime.activitySpace)
+        val interactable = InteractableComponentImpl(MoreExecutors.directExecutor(), mock())
+        val resizable =
+            fakeRuntime.createResizableComponent(
+                Dimensions(0f, 0f, 0f),
+                Dimensions(10f, 10f, 10f),
+            )
+
+        assertThat(gltfEntity.addComponent(interactable)).isTrue()
+        assertThat(gltfEntity.addComponent(resizable)).isTrue()
+        verify(mockGltfFeature, times(2)).setColliderEnabled(true)
+
+        gltfEntity.removeComponent(interactable)
+        verify(mockGltfFeature, never()).setColliderEnabled(false)
+
+        gltfEntity.removeComponent(resizable)
+        verify(mockGltfFeature, times(1)).setColliderEnabled(false)
     }
 }
