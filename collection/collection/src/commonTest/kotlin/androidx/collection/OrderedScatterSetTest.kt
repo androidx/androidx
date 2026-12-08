@@ -160,6 +160,56 @@ class OrderedScatterSetTest {
     }
 
     @Test
+    fun addExistingElementKeepsOrder() {
+        val set = mutableOrderedScatterSetOf("Hello", "Bonjour", "Ciao", "Konnichiwa")
+        assertFalse(set.add("Bonjour"))
+
+        assertEquals(listOf("Hello", "Bonjour", "Ciao", "Konnichiwa"), set.toList())
+        assertEquals("Hello", set.first())
+        assertEquals("Konnichiwa", set.last())
+
+        set.add("Hola")
+        assertEquals(listOf("Hello", "Bonjour", "Ciao", "Konnichiwa", "Hola"), set.toList())
+    }
+
+    @Test
+    fun addOnlyElementAgainDoesNotCreateCycle() {
+        val set = MutableOrderedScatterSet<String>()
+        set.add("1")
+        assertFalse(set.add("1"))
+
+        assertEquals(listOf("1"), set.toList())
+        assertEquals("1", set.first())
+        assertEquals("1", set.last())
+    }
+
+    @Test
+    fun addLastElementAgainDoesNotCreateCycle() {
+        val set = mutableOrderedScatterSetOf("Hello", "Bonjour")
+        assertFalse(set.add("Bonjour"))
+
+        assertEquals(listOf("Hello", "Bonjour"), set.toList())
+        assertEquals("Bonjour", set.last())
+
+        set.remove("Hello")
+        assertEquals(listOf("Bonjour"), set.toList())
+    }
+
+    @Test
+    fun plusAssignExistingElementKeepsOrder() {
+        val set = mutableOrderedScatterSetOf("Hello", "Bonjour", "Ciao", "Konnichiwa")
+        set += "Ciao"
+        set += "Hello"
+
+        assertEquals(listOf("Hello", "Bonjour", "Ciao", "Konnichiwa"), set.toList())
+        assertEquals("Hello", set.first())
+        assertEquals("Konnichiwa", set.last())
+
+        set.remove("Konnichiwa")
+        assertEquals("Ciao", set.last())
+    }
+
+    @Test
     fun addAllArray() {
         val set = mutableOrderedScatterSetOf("Hello")
         assertFalse(set.addAll(arrayOf("Hello")))
