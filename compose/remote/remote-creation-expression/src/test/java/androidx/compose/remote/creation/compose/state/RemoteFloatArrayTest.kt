@@ -16,6 +16,8 @@
 
 package androidx.compose.remote.creation.compose.state
 
+import androidx.compose.remote.core.RcProfiles
+import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.state.RemoteFloat.Companion.createNamedRemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteInt.Companion.createNamedRemoteInt
 import com.google.common.truth.Truth.assertThat
@@ -66,6 +68,49 @@ class RemoteFloatArrayTest {
     }
 
     @Test
+    fun arrayDeref_dynamicElementsAndDynamicIntIndex() {
+        val v7State = testCreationState(profiles = RcProfiles.PROFILE_ANDROIDX)
+        val base = createNamedRemoteFloat("base", 1f)
+        val index = createNamedRemoteInt("idx", 1)
+        val remoteFloatArray = RemoteFloatArray(base + 0.5f, base + 1.5f, base + 2.5f)
+
+        val result = remoteFloatArray[index]
+        val resultId = v7State.getId(result)
+
+        makeAndPaintCoreDocument(v7State)
+
+        assertThat(context.getFloat(resultId)).isEqualTo(2.5f)
+    }
+
+    @Test
+    fun arrayDeref_dynamicElementsAndDynamicFloatIndex() {
+        val v7State = testCreationState(profiles = RcProfiles.PROFILE_ANDROIDX)
+        val dynamic = createNamedRemoteFloat("v", 20f)
+        val index = createNamedRemoteFloat("idx", 2f)
+        val remoteFloatArray = RemoteFloatArray(10.rf, dynamic, dynamic + 5f, 40.rf)
+
+        val result = remoteFloatArray[index]
+        val resultId = v7State.getId(result)
+
+        makeAndPaintCoreDocument(v7State)
+
+        assertThat(context.getFloat(resultId)).isEqualTo(25f)
+    }
+
+    @Test
+    fun arrayDeref_constantElementsAndDynamicIntIndex() {
+        val index = createNamedRemoteInt("idx", 2)
+        val remoteFloatArray = RemoteFloatArray(10f, 20f, 30f, 40f)
+
+        val result = remoteFloatArray[index]
+        val resultId = creationState.getId(result)
+
+        makeAndPaintCoreDocument()
+
+        assertThat(context.getFloat(resultId)).isEqualTo(30f)
+    }
+
+    @Test
     fun namedArrayDeref_fetchesValueFromArray() {
         val namedArray =
             RemoteFloatArray.createNamedRemoteFloatArray("data", floatArrayOf(10f, 20f, 30f))
@@ -104,5 +149,6 @@ class RemoteFloatArrayTest {
         assertThat(remoteFloatArray[intIdx].toString()).isEqualTo("arrayOf(1.0, 2.0, 3.0)[user:i]")
     }
 
-    private fun makeAndPaintCoreDocument() = context.loadDocument(creationState)
+    private fun makeAndPaintCoreDocument(state: RemoteComposeCreationState = creationState) =
+        context.loadDocument(state)
 }
