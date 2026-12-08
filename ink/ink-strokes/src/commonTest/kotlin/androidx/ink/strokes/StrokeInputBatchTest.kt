@@ -484,6 +484,35 @@ class StrokeInputBatchTest {
     }
 
     @Test
+    fun setBasePaintAnimationPhase_nonFinite_throwsIllegalArgumentException() {
+        builder.setBasePaintAnimationPhase(0.75f)
+
+        val nanError =
+            assertFailsWith<IllegalArgumentException> {
+                builder.setBasePaintAnimationPhase(Float.NaN)
+            }
+        assertThat(nanError.message).contains("finite")
+        assertThat(builder.getBasePaintAnimationPhase()).isEqualTo(0.75f)
+        assertThat(builder.toImmutable().getBasePaintAnimationPhase()).isEqualTo(0.75f)
+
+        val posInfError =
+            assertFailsWith<IllegalArgumentException> {
+                builder.setBasePaintAnimationPhase(Float.POSITIVE_INFINITY)
+            }
+        assertThat(posInfError.message).contains("finite")
+        assertThat(builder.getBasePaintAnimationPhase()).isEqualTo(0.75f)
+        assertThat(builder.toImmutable().getBasePaintAnimationPhase()).isEqualTo(0.75f)
+
+        val negInfError =
+            assertFailsWith<IllegalArgumentException> {
+                builder.setBasePaintAnimationPhase(Float.NEGATIVE_INFINITY)
+            }
+        assertThat(negInfError.message).contains("finite")
+        assertThat(builder.getBasePaintAnimationPhase()).isEqualTo(0.75f)
+        assertThat(builder.toImmutable().getBasePaintAnimationPhase()).isEqualTo(0.75f)
+    }
+
+    @Test
     fun clear_removesAllInput() {
         assertThat(
                 builder

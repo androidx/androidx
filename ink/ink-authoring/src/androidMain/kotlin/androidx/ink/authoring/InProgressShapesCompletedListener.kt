@@ -35,25 +35,17 @@ public interface InProgressShapesCompletedListener<CompletedShapeT : Any> {
      * [CompletedShapeT] data in the next call to [android.view.View.onDraw].
      *
      * In the same UI thread run loop as calling [android.view.View.invalidate], call
-     * [InProgressShapesView.removeCompletedShapes] with the IDs of the strokes that are now being
+     * [InProgressShapesView.removeCompletedShapes] with the IDs of the shapes that are now being
      * rendered in the other [android.view.View]. If that happens in a different run loop of the UI
      * thread, there may be brief rendering errors (appearing as flickers) between
      * [InProgressShapesView] and the other [android.view.View] - either a gap where the shape is
      * not drawn during a frame, or a double draw where the shape is drawn twice and translucent
-     * strokes appear more opaque than they should.
-     *
-     * Example:
-     * ```
-     * public fun onShapesCompleted(shapes: Map<InProgressStrokeId, MyCompletedShape>) {
-     *   view.addShapes(shapes.values)
-     *   view.invalidate()
-     *   inProgressShapesView.removeCompletedShapes(shapes.keys)
-     * }
-     * ```
+     * shapes appear more opaque than they should.
      *
      * @param shapes The finished shapes, with map iteration order in the z-order that shapes were
      *   rendered in the [InProgressShapesView], from back to front. This is the same order that
      *   shapes were started with [InProgressShapesView.startShape].
+     * @sample androidx.ink.authoring.samples.onShapesCompletedHandoffSample
      */
     public fun onShapesCompleted(shapes: Map<InProgressStrokeId, CompletedShapeT>) {}
 }

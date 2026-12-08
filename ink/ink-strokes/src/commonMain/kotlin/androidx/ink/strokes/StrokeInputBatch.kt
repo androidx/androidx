@@ -426,21 +426,29 @@ public class MutableStrokeInputBatch : StrokeInputBatch(StrokeInputBatchNative::
     }
 
     /**
-     * Sets the [0, 1) paint animation progress value that the stroke should have at clock state
-     * zero. For newly-drawn strokes, this value should generally be chosen such that the stroke
-     * will be at paint animation progress 0 at the current clock state for the first input of the
-     * stroke.
+     * Sets the stroke's base paint animation phase at clock state zero.
+     *
+     * This value determines the `[0, 1)` paint animation progress returned by
+     * [getBasePaintAnimationPhase]; finite values outside that range are wrapped modulo 1. For
+     * newly-drawn strokes, this value should generally be computed with
+     * [StrokePaintAnimationClock.calculateBasePaintAnimationPhaseForNewStroke] so that the stroke
+     * starts at paint animation progress 0 at the current clock state for its first input.
      *
      * Note that it doesn't especially matter what clock is being used by the environment creating
      * the stroke, since this value only matters for capturing the relative paint animation phases
      * between multiple strokes created in the same environment: if such strokes are serialized and
      * later loaded in a different environment with a different clock that uses a different zero
      * point, they will still maintain the same relative phases.
+     *
+     * @param phase The finite paint animation progress at clock state zero, in `[0, 1)` (wrapped
+     *   modulo 1 if outside that range).
+     * @throws IllegalArgumentException If [phase] is not finite.
      */
     @ExperimentalInkAnimationApi
     public fun setBasePaintAnimationPhase(
         @FloatRange(from = 0.0, to = 1.0, toInclusive = false) phase: Float
     ) {
+        require(phase.isFinite()) { "Base paint animation phase must be finite, got $phase." }
         MutableStrokeInputBatchNative.setBasePaintAnimationPhase(nativePointer, phase)
     }
 

@@ -24,12 +24,16 @@ import androidx.ink.strokes.StrokeInputBatch
  * rendering frames with incremental freehand inputs.
  *
  * Resembles the interface of [androidx.ink.strokes.InProgressStroke], but can be implemented with
- * custom functionality to achieve low latency authoring with custom geometry and rendering.
+ * custom functionality to achieve low latency authoring with custom geometry and rendering. For
+ * standard Jetpack Ink strokes, see [InkInProgressShape], which can also be composed inside a
+ * custom [InProgressShape] to conditionally delegate standard Ink behavior.
  *
  * The internal state of this object should only be modified by the functions of this interface so
  * that its rendered state stays in sync properly with its logical state. Low latency rendering
  * avoids re-rendering the object each time, so managing this improperly could result in graphics
- * artifacts or poor performance.
+ * artifacts or poor performance. All functions on a given instance are invoked on the same thread
+ * (typically a separate render thread, or the UI thread prior to
+ * [android.os.Build.VERSION_CODES.Q]).
  *
  * This instance will be reused for performance purposes according to the following lifecycle:
  * 1. [start] is called to set the [ShapeSpecT] on this object, reset any previous state, and do any
@@ -126,7 +130,7 @@ public interface InProgressShape<in ShapeSpecT : Any, out CompletedShapeT : Any>
     public fun update(shapeDurationMillis: Long)
 
     /**
-     * Indicates that this shape will longer be drawn. It will not receive any further calls to
+     * Indicates that this shape will no longer be drawn. It will not receive any further calls to
      * [enqueueInputs] or [update], and it will never receive a call to [finishInput].
      *
      * After [cancel], the region returned by [getUpdatedRegion] must include the entire shape's

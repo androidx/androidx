@@ -21,6 +21,7 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import androidx.activity.compose.setContent
 import androidx.annotation.ColorInt
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Matrix
@@ -28,10 +29,17 @@ import androidx.compose.ui.graphics.Path
 import androidx.ink.authoring.testing.InputStreamCreator
 import androidx.ink.authoring.testing.MultiTouchInputCreator
 import androidx.ink.brush.Brush
+import androidx.ink.brush.BrushFamily
+import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushTip
+import androidx.ink.brush.ExperimentalInkAnimationApi
 import androidx.ink.brush.StockBrushes
 import androidx.ink.brush.StockBrushes.MarkerVersion
+import androidx.ink.brush.TextureBitmapStore
 import androidx.ink.nativeloader.InkInternalOnlyApi
+import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
+import androidx.ink.strokes.StrokePaintAnimationClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onIdle
 import androidx.test.ext.junit.rules.ActivityScenarioRule
@@ -42,7 +50,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.screenshot.AndroidXScreenshotTestRule
 import androidx.test.screenshot.assertAgainstGolden
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -899,6 +910,420 @@ class InProgressStrokesTest {
         }
     }
 
+    /**
+     * Verifies that the non-experimental public [InProgressStrokes] overload can be called with
+     * default arguments without opting in to [ExperimentalInkAnimationApi] and delivers finished
+     * strokes.
+     */
+    @Test
+    fun publicInProgressStrokes_withDefaultArguments_finishesStroke() {
+        val brush =
+            Brush.createWithColorIntArgb(
+                StockBrushes.marker(MarkerVersion.V1),
+                AVOCADO_GREEN,
+                25F,
+                0.1F,
+            )
+        val finishedStrokeCohorts = mutableListOf<List<Stroke>>()
+        val finishedLatch = CountDownLatch(1)
+        activityScenarioRule.scenario.onActivity { activity ->
+            activity.setContent {
+                InProgressStrokes(
+                    defaultBrush = brush,
+                    onStrokesFinished = { strokes ->
+                        finishedStrokeCohorts.add(strokes)
+                        finishedLatch.countDown()
+                    },
+                )
+            }
+        }
+        waitForUi()
+
+        val stylusInputStream =
+            InputStreamCreator.stylusLine(startX = 25F, startY = 25F, endX = 105F, endY = 205F)
+        activityScenarioRule.scenario.onActivity { activity ->
+            stylusInputStream.runInputStreamWith { event ->
+                activity.rootView.dispatchTouchEvent(event)
+            }
+        }
+
+        assertThat(finishedLatch.await(5, TimeUnit.SECONDS)).isTrue()
+        activityScenarioRule.scenario.onActivity {
+            assertThat(finishedStrokeCohorts).hasSize(1)
+            assertThat(finishedStrokeCohorts[0]).hasSize(1)
+            assertThat(finishedStrokeCohorts[0][0].brush).isEqualTo(brush)
+        }
+    }
+
+    /**
+     * Verifies that a caller opted in to [ExperimentalInkAnimationApi] can call [InProgressStrokes]
+     * without specifying a [StrokePaintAnimationClock] (using default arguments and trailing-lambda
+     * syntax) without overload resolution ambiguity and receives finished strokes.
+     */
+    @Test
+    @OptIn(ExperimentalInkAnimationApi::class)
+    fun publicInProgressStrokes_optedInWithoutAnimationClock_finishesStroke() {
+        val brush =
+            Brush.createWithColorIntArgb(
+                StockBrushes.marker(MarkerVersion.V1),
+                AVOCADO_GREEN,
+                25F,
+                0.1F,
+            )
+        val finishedStrokeCohorts = mutableListOf<List<Stroke>>()
+        val finishedLatch = CountDownLatch(1)
+        activityScenarioRule.scenario.onActivity { activity ->
+            activity.setContent {
+                InProgressStrokes(defaultBrush = brush) { strokes ->
+                    finishedStrokeCohorts.add(strokes)
+                    finishedLatch.countDown()
+                }
+            }
+        }
+        waitForUi()
+
+        val stylusInputStream =
+            InputStreamCreator.stylusLine(startX = 25F, startY = 25F, endX = 105F, endY = 205F)
+        activityScenarioRule.scenario.onActivity { activity ->
+            stylusInputStream.runInputStreamWith { event ->
+                activity.rootView.dispatchTouchEvent(event)
+            }
+        }
+
+        assertThat(finishedLatch.await(5, TimeUnit.SECONDS)).isTrue()
+        activityScenarioRule.scenario.onActivity {
+            assertThat(finishedStrokeCohorts).hasSize(1)
+            assertThat(finishedStrokeCohorts[0]).hasSize(1)
+            assertThat(finishedStrokeCohorts[0][0].brush).isEqualTo(brush)
+        }
+    }
+
+    /**
+     * Verifies that the experimental [InProgressStrokes] overload with an explicit
+     * [StrokePaintAnimationClock] uses the provided clock to set the finished stroke's base paint
+     * animation phase.
+     */
+    @Test
+    @OptIn(ExperimentalInkAnimationApi::class)
+    fun publicInProgressStrokes_withStrokePaintAnimationClock_setsBasePaintAnimationPhase() {
+        val brush =
+            Brush.createWithColorIntArgb(
+                family =
+                    BrushFamily(
+                        paint =
+                            BrushPaint(
+                                listOf(
+                                    BrushPaint.StampingTexture(
+                                        clientTextureId = "test",
+                                        animationFrames = 4,
+                                        animationRows = 2,
+                                        animationColumns = 2,
+                                        animationDurationMillis = 1000L,
+                                    )
+                                )
+                            )
+                    ),
+                colorIntArgb = AVOCADO_GREEN,
+                size = 25F,
+                epsilon = 0.1F,
+            )
+        val clock = StrokePaintAnimationClock { 250L }
+        val finishedStrokeCohorts = mutableListOf<List<Stroke>>()
+        val finishedLatch = CountDownLatch(1)
+        activityScenarioRule.scenario.onActivity { activity ->
+            activity.setContent {
+                InProgressStrokes(
+                    defaultBrush = brush,
+                    strokePaintAnimationClock = clock,
+                    onStrokesFinished = { strokes ->
+                        finishedStrokeCohorts.add(strokes)
+                        finishedLatch.countDown()
+                    },
+                )
+            }
+        }
+        waitForUi()
+
+        val stylusInputStream =
+            InputStreamCreator.stylusLine(startX = 25F, startY = 25F, endX = 105F, endY = 205F)
+        activityScenarioRule.scenario.onActivity { activity ->
+            stylusInputStream.runInputStreamWith { event ->
+                activity.rootView.dispatchTouchEvent(event)
+            }
+        }
+
+        assertThat(finishedLatch.await(5, TimeUnit.SECONDS)).isTrue()
+        activityScenarioRule.scenario.onActivity {
+            assertThat(finishedStrokeCohorts).hasSize(1)
+            assertThat(finishedStrokeCohorts[0]).hasSize(1)
+            val finishedStroke = finishedStrokeCohorts[0][0]
+            assertThat(finishedStroke.brush).isEqualTo(brush)
+            // For a 1000ms animation loop started at clock state 250ms, the base phase is
+            // (1000 - 250) / 1000 = 0.75f.
+            assertThat(finishedStroke.inputs.getBasePaintAnimationPhase()).isEqualTo(0.75F)
+        }
+    }
+
+    /**
+     * Verifies that recomposing [InProgressStrokesImpl] with a new [StrokePaintAnimationClock]
+     * instance updates the clock observed by both in-progress rendering and subsequent strokes
+     * without reallocating [CanvasStrokeRenderer] instances.
+     */
+    @Test
+    @OptIn(ExperimentalInkAnimationApi::class)
+    fun recompositionUpdatingStrokePaintAnimationClock_usesUpdatedClockWithoutReallocatingRenderers() {
+        val animatedBrush =
+            Brush.createWithColorIntArgb(
+                family =
+                    BrushFamily(
+                        tip = BrushTip(particleGapDistanceScale = 1.5F),
+                        paint =
+                            BrushPaint(
+                                listOf(
+                                    BrushPaint.StampingTexture(
+                                        clientTextureId = "animated_texture",
+                                        animationFrames = 4,
+                                        animationRows = 2,
+                                        animationColumns = 2,
+                                        animationDurationMillis = 1000L,
+                                    )
+                                )
+                            ),
+                    ),
+                colorIntArgb = AVOCADO_GREEN,
+                size = 25F,
+                epsilon = 0.1F,
+            )
+        val rendererCreateCount = AtomicInteger(0)
+        val firstClockCalls = AtomicInteger(0)
+        val secondClockCalls = AtomicInteger(0)
+        val firstClock = StrokePaintAnimationClock {
+            firstClockCalls.incrementAndGet()
+            250L
+        }
+        val secondClock = StrokePaintAnimationClock {
+            secondClockCalls.incrementAndGet()
+            500L
+        }
+        activityScenarioRule.scenario.onActivity { activity ->
+            activity.init(
+                nextBrush = { animatedBrush },
+                strokePaintAnimationClock = firstClock,
+                createCanvasStrokeRenderer = { store ->
+                    rendererCreateCount.incrementAndGet()
+                    CanvasStrokeRenderer.create(store)
+                },
+            )
+        }
+        yieldingSleep()
+        // InkShapeWorkflow creates one renderer for the render thread and one for the UI thread.
+        assertThat(rendererCreateCount.get()).isEqualTo(2)
+
+        val firstBaseTime = SystemClock.uptimeMillis()
+        activityScenarioRule.scenario.onActivity { activity ->
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = firstBaseTime,
+                eventTime = firstBaseTime,
+                action = MotionEvent.ACTION_DOWN,
+                x = 25F,
+                y = 25F,
+            )
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = firstBaseTime,
+                eventTime = firstBaseTime + 10,
+                action = MotionEvent.ACTION_MOVE,
+                x = 50F,
+                y = 50F,
+            )
+        }
+        yieldingSleep(200)
+        assertThat(firstClockCalls.get()).isGreaterThan(0)
+        assertThat(secondClockCalls.get()).isEqualTo(0)
+
+        // Recompose with a new clock instance while the first stroke is still in progress.
+        activityScenarioRule.scenario.onActivity { activity ->
+            activity.strokePaintAnimationClockState = secondClock
+        }
+        yieldingSleep(200)
+        activityScenarioRule.scenario.onActivity { activity ->
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = firstBaseTime,
+                eventTime = firstBaseTime + 20,
+                action = MotionEvent.ACTION_MOVE,
+                x = 75F,
+                y = 75F,
+            )
+        }
+        yieldingSleep(200)
+        assertThat(secondClockCalls.get()).isGreaterThan(0)
+        assertThat(rendererCreateCount.get()).isEqualTo(2)
+
+        activityScenarioRule.scenario.onActivity { activity ->
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = firstBaseTime,
+                eventTime = firstBaseTime + 30,
+                action = MotionEvent.ACTION_UP,
+                x = 90F,
+                y = 90F,
+            )
+        }
+        yieldingSleep()
+
+        val firstClockCallsAfterFirstStroke = firstClockCalls.get()
+        val secondBaseTime = SystemClock.uptimeMillis()
+        activityScenarioRule.scenario.onActivity { activity ->
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = secondBaseTime,
+                eventTime = secondBaseTime,
+                action = MotionEvent.ACTION_DOWN,
+                x = 25F,
+                y = 25F,
+            )
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = secondBaseTime,
+                eventTime = secondBaseTime + 10,
+                action = MotionEvent.ACTION_MOVE,
+                x = 50F,
+                y = 50F,
+            )
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = secondBaseTime,
+                eventTime = secondBaseTime + 20,
+                action = MotionEvent.ACTION_UP,
+                x = 75F,
+                y = 75F,
+            )
+        }
+        yieldingSleep()
+
+        activityScenarioRule.scenario.onActivity { activity ->
+            assertThat(activity.finishedStrokeCohorts).hasSize(2)
+            // First stroke started at 250ms of a 1000ms loop -> base phase = 0.75.
+            assertThat(
+                    activity.finishedStrokeCohorts[0].single().inputs.getBasePaintAnimationPhase()
+                )
+                .isWithin(1e-5F)
+                .of(0.75F)
+            // Second stroke started at 500ms of a 1000ms loop -> base phase = 0.5.
+            assertThat(
+                    activity.finishedStrokeCohorts[1].single().inputs.getBasePaintAnimationPhase()
+                )
+                .isWithin(1e-5F)
+                .of(0.5F)
+        }
+        assertThat(firstClockCalls.get()).isEqualTo(firstClockCallsAfterFirstStroke)
+        assertThat(rendererCreateCount.get()).isEqualTo(2)
+    }
+
+    /**
+     * Verifies that recomposing [InProgressStrokesImpl] with a new [TextureBitmapStore] instance
+     * delegates texture lookups to the updated store without reallocating [CanvasStrokeRenderer]
+     * instances.
+     */
+    @Test
+    fun recompositionUpdatingTextureBitmapStore_usesUpdatedStoreWithoutReallocatingRenderers() {
+        val solidBrush =
+            Brush.createWithColorIntArgb(
+                StockBrushes.marker(MarkerVersion.V1),
+                AVOCADO_GREEN,
+                25F,
+                0.1F,
+            )
+        val texturedBrush =
+            Brush.createWithColorIntArgb(
+                family =
+                    BrushFamily(
+                        paint =
+                            BrushPaint(
+                                listOf(
+                                    BrushPaint.TilingTexture(
+                                        clientTextureId = "test_texture",
+                                        sizeX = 10F,
+                                        sizeY = 10F,
+                                    )
+                                )
+                            )
+                    ),
+                colorIntArgb = AVOCADO_GREEN,
+                size = 25F,
+                epsilon = 0.1F,
+            )
+        val rendererCreateCount = AtomicInteger(0)
+        val firstStoreLookups = CopyOnWriteArrayList<String>()
+        val secondStoreLookups = CopyOnWriteArrayList<String>()
+        val textureBitmap = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
+        val firstStore = TextureBitmapStore { clientTextureId ->
+            firstStoreLookups.add(clientTextureId)
+            null
+        }
+        val secondStore = TextureBitmapStore { clientTextureId ->
+            secondStoreLookups.add(clientTextureId)
+            if (clientTextureId == "test_texture") textureBitmap else null
+        }
+        activityScenarioRule.scenario.onActivity { activity ->
+            activity.init(
+                nextBrush = { solidBrush },
+                textureBitmapStore = firstStore,
+                createCanvasStrokeRenderer = { store ->
+                    rendererCreateCount.incrementAndGet()
+                    CanvasStrokeRenderer.create(store)
+                },
+            )
+        }
+        yieldingSleep()
+        assertThat(rendererCreateCount.get()).isEqualTo(2)
+
+        activityScenarioRule.scenario.onActivity { activity ->
+            activity.textureBitmapStoreState = secondStore
+            activity.nextBrushState = { texturedBrush }
+        }
+        yieldingSleep(200)
+
+        val baseTime = SystemClock.uptimeMillis()
+        activityScenarioRule.scenario.onActivity { activity ->
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = baseTime,
+                eventTime = baseTime,
+                action = MotionEvent.ACTION_DOWN,
+                x = 25F,
+                y = 25F,
+            )
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = baseTime,
+                eventTime = baseTime + 10,
+                action = MotionEvent.ACTION_MOVE,
+                x = 50F,
+                y = 50F,
+            )
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = baseTime,
+                eventTime = baseTime + 20,
+                action = MotionEvent.ACTION_UP,
+                x = 75F,
+                y = 75F,
+            )
+        }
+        yieldingSleep()
+
+        activityScenarioRule.scenario.onActivity { activity ->
+            assertThat(activity.finishedStrokeCohorts).hasSize(1)
+            assertThat(activity.finishedStrokeCohorts[0]).hasSize(1)
+        }
+        assertThat(firstStoreLookups).isEmpty()
+        assertThat(secondStoreLookups).contains("test_texture")
+        assertThat(rendererCreateCount.get()).isEqualTo(2)
+    }
+
     private fun dispatchMotionEvent(
         activity: InProgressStrokesTestActivity,
         downTime: Long,
@@ -950,6 +1375,14 @@ class InProgressStrokesTest {
             // Ensures that everything in the action queue before this point has been processed.
             activity.sync(timeMs, TimeUnit.MILLISECONDS)
         }
+        waitForUi(timeMs)
+    }
+
+    /**
+     * Waits for UI thread work (such as initial Compose layout and view attachment) to settle when
+     * [InProgressStrokesTestActivity.sync] is not available.
+     */
+    private fun waitForUi(timeMs: Long = 1000) {
         repeat((timeMs / SLEEP_INTERVAL_MS).toInt()) {
             onIdle()
             SystemClock.sleep(SLEEP_INTERVAL_MS)

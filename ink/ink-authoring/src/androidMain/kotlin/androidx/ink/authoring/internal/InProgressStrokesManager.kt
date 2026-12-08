@@ -1129,8 +1129,14 @@ internal class InProgressStrokesManager<
         }
         strokeState.inProgressShape.enqueueInputs(action.realInputs, action.predictedInputs)
 
-        renderThreadState.latencyDatas.addAll(action.realInputLatencyDatas)
-        renderThreadState.latencyDatas.addAll(action.predictedInputLatencyDatas)
+        // Iterate by index instead of addAll (which calls elements.iterator()) to avoid allocating
+        // iterators per input.
+        for (i in action.realInputLatencyDatas.indices) {
+            renderThreadState.latencyDatas.add(action.realInputLatencyDatas[i])
+        }
+        for (i in action.predictedInputLatencyDatas.indices) {
+            renderThreadState.latencyDatas.add(action.predictedInputLatencyDatas[i])
+        }
         threadSharedState.addActionPool.recycle(action)
     }
 
@@ -1313,7 +1319,11 @@ internal class InProgressStrokesManager<
             }
         }
         if (hasFlushAction) {
-            for (action in renderThreadState.handledActions) {
+            // Iterate by index for consistency with onDrawComplete, which does that to avoid
+            // allocating
+            // an Iterator.
+            for (i in renderThreadState.handledActions.indices) {
+                val action = renderThreadState.handledActions[i]
                 if (action is FlushAction) {
                     handleFlush(action)
                 }
@@ -1380,8 +1390,9 @@ internal class InProgressStrokesManager<
 
     @WorkerThread
     override fun onDrawComplete() {
-        for (action in renderThreadState.handledActions) {
-            handleActionAfterDraw(action)
+        // Iterate by index to avoid allocating an Iterator on every render frame.
+        for (i in renderThreadState.handledActions.indices) {
+            handleActionAfterDraw(renderThreadState.handledActions[i])
         }
         renderThreadState.handledActions.clear()
         threadSharedState.currentlyHandlingActions.set(false)
@@ -1398,16 +1409,18 @@ internal class InProgressStrokesManager<
 
     @WorkerThread
     override fun reportEstimatedPixelPresentationTime(timeNanos: Long) {
-        for (latencyData in renderThreadState.latencyDatas) {
-            latencyData.estimatedPixelPresentationTime = timeNanos
+        // Iterate by index to avoid allocating an Iterator on every render frame.
+        for (i in renderThreadState.latencyDatas.indices) {
+            renderThreadState.latencyDatas[i].estimatedPixelPresentationTime = timeNanos
         }
     }
 
     @WorkerThread
     override fun setCustomLatencyDataField(setter: (LatencyData, Long) -> Unit) {
         val time = getSystemElapsedTimeNanos()
-        for (latencyData in renderThreadState.latencyDatas) {
-            setter(latencyData, time)
+        // Iterate by index to avoid allocating an Iterator on every render frame.
+        for (i in renderThreadState.latencyDatas.indices) {
+            setter(renderThreadState.latencyDatas[i], time)
         }
     }
 

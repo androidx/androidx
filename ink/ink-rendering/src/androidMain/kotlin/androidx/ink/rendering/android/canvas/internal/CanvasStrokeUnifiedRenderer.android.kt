@@ -94,7 +94,9 @@ internal class CanvasStrokeUnifiedRenderer(
         // Try to render each paint option on each renderer until there's a match.
         val coat = stroke.brush.family.coats[coatIndex]
         for (paintPreferenceIndex in 0 until coat.paintPreferences.size) {
-            for (lazyRenderer in rendererPreferences) {
+            // Iterate by index to avoid allocating an Iterator on every coat draw.
+            for (rendererIndex in rendererPreferences.indices) {
+                val lazyRenderer = rendererPreferences[rendererIndex]
                 if (
                     lazyRenderer.value.canDraw(
                         canvas = canvas,
@@ -177,7 +179,9 @@ internal class CanvasStrokeUnifiedRenderer(
         // Try to render each paint option on each renderer until it's successful.
         val coat = brush.family.coats[coatIndex]
         for (paintPreferenceIndex in 0 until coat.paintPreferences.size) {
-            for (lazyRenderer in rendererPreferences) {
+            // Iterate by index to avoid allocating an Iterator on every in-progress coat draw.
+            for (rendererIndex in rendererPreferences.indices) {
+                val lazyRenderer = rendererPreferences[rendererIndex]
                 if (
                     lazyRenderer.value.canDraw(
                         canvas = canvas,
