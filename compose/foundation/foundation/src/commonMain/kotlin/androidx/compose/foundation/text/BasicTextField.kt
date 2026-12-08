@@ -19,7 +19,6 @@
 package androidx.compose.foundation.text
 
 import androidx.compose.foundation.ComposeFoundationFlags
-import androidx.compose.foundation.ComposeFoundationFlags.isBasicTextFieldSizeOptimizationEnabled
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.Orientation
@@ -30,7 +29,6 @@ import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.overscroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.contextmenu.modifier.ToolbarRequesterImpl
@@ -80,7 +78,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -95,11 +92,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -485,27 +479,15 @@ internal fun BasicTextField(
                     maxLines = 1
                 }
 
-                @OptIn(ExperimentalFoundationApi::class)
                 val textFieldSize =
-                    if (isBasicTextFieldSizeOptimizationEnabled) {
-                        Modifier.textFieldSize(
-                            textStyle = textStyle,
-                            singleLineHeightProvider = textLayoutState,
-                            minLines = minLines,
-                            maxLines = maxLines,
-                            useSingleLineHeightProvider = singleLine,
-                            unboundedWidth = singleLine,
-                        )
-                    } else {
-                        Modifier.heightForSingleLineField(textLayoutState)
-                            .heightInLines(
-                                textStyle = textStyle,
-                                minLines = minLines,
-                                maxLines = maxLines,
-                                softWrap = !singleLine,
-                            )
-                            .textFieldMinSize(textStyle)
-                    }
+                    Modifier.textFieldSize(
+                        textStyle = textStyle,
+                        singleLineHeightProvider = textLayoutState,
+                        minLines = minLines,
+                        maxLines = maxLines,
+                        useSingleLineHeightProvider = singleLine,
+                        unboundedWidth = singleLine,
+                    )
                 Box(
                     propagateMinConstraints = true,
                     modifier =
@@ -568,30 +550,6 @@ internal expect fun Modifier.textFieldOverlay(
     keyboardOptions: KeyboardOptions,
     interactionSource: InteractionSource,
 ): Modifier
-
-@OptIn(ExperimentalFoundationApi::class)
-private fun Modifier.heightForSingleLineField(textLayoutState: TextLayoutState) =
-    if (ComposeFoundationFlags.isBasicTextFieldMinSizeOptimizationEnabled) {
-        layout { measurable, constraints ->
-            val height = textLayoutState.heightForSingleLineField
-            val heightPx = height.roundToPx()
-            val wrappedConstraints =
-                constraints.constrain(
-                    Constraints(
-                        minWidth = 0,
-                        maxWidth = Constraints.Infinity,
-                        minHeight = heightPx,
-                        maxHeight = if (height == 0.dp) Constraints.Infinity else heightPx,
-                    )
-                )
-
-            val placeable = measurable.measure(wrappedConstraints)
-            layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
-        }
-    } else {
-        val height = textLayoutState.heightForSingleLineField
-        heightIn(min = height, max = if (height == 0.dp) Dp.Unspecified else height)
-    }
 
 @OptIn(ExperimentalFoundationApi::class)
 private fun Modifier.addContextMenuComponents(

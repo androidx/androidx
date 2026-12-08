@@ -19,7 +19,6 @@
 package androidx.compose.foundation.text
 
 import androidx.compose.foundation.ComposeFoundationFlags
-import androidx.compose.foundation.ComposeFoundationFlags.isBasicTextFieldSizeOptimizationEnabled
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -27,7 +26,6 @@ import androidx.compose.foundation.interaction.Interaction
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.handwriting.stylusHandwriting
@@ -117,7 +115,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastRoundToInt
@@ -563,43 +560,21 @@ internal fun CoreTextField(
             Modifier
         }
 
-    @OptIn(ExperimentalFoundationApi::class)
     CoreTextFieldRootBox(decorationBoxModifier, manager) {
         decorationBox {
             // Modifiers applied directly to the internal input field implementation. In general,
             // these will most likely include draw, layout and IME related modifiers.
             val sizingModifier =
-                if (isBasicTextFieldSizeOptimizationEnabled) {
-                    Modifier.textFieldSize(
-                        textStyle = textStyle,
-                        singleLineHeightProvider = state,
-                        minLines = minLines,
-                        maxLines = maxLines,
-                        // in legacy code heightForSingleLineField was calculated for
-                        // `maxLines == 1` instead of a more narrow `isSingleLine` check.
-                        useSingleLineHeightProvider = maxLines == 1,
-                        unboundedWidth = singleLine,
-                    )
-                } else {
-                    Modifier
-                        // min height is set for maxLines == 1 in order to prevent text cuts for
-                        // single
-                        // line
-                        // TextFields
-                        .run {
-                            val height = state.heightForSingleLineField
-                            heightIn(
-                                min = height,
-                                max = if (height == 0.dp) Dp.Unspecified else height,
-                            )
-                        }
-                        .heightInLines(
-                            textStyle = textStyle,
-                            minLines = minLines,
-                            maxLines = maxLines,
-                            softWrap = softWrap,
-                        )
-                }
+                Modifier.textFieldSize(
+                    textStyle = textStyle,
+                    singleLineHeightProvider = state,
+                    minLines = minLines,
+                    maxLines = maxLines,
+                    // in legacy code heightForSingleLineField was calculated for
+                    // `maxLines == 1` instead of a more narrow `isSingleLine` check.
+                    useSingleLineHeightProvider = maxLines == 1,
+                    unboundedWidth = singleLine,
+                )
             val coreTextFieldModifier =
                 sizingModifier
                     .textFieldScroll(
@@ -611,11 +586,6 @@ internal fun CoreTextField(
                     )
                     .then(cursorModifier)
                     .then(drawModifier)
-                    .then(
-                        if (!isBasicTextFieldSizeOptimizationEnabled)
-                            Modifier.textFieldMinSize(textStyle)
-                        else Modifier
-                    )
                     .then(onPositionedModifier)
                     .then(magnifierModifier)
                     .bringIntoViewRequester(bringIntoViewRequester)

@@ -16,8 +16,6 @@
 
 package androidx.compose.foundation.text.input
 
-import androidx.compose.foundation.ComposeFoundationFlags
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.FocusedWindowTest
 import androidx.compose.foundation.text.Handle
@@ -35,8 +33,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import com.google.common.truth.Truth.assertThat
-import org.junit.After
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,21 +40,6 @@ import org.junit.runner.RunWith
 @MediumTest
 @RunWith(AndroidJUnit4::class)
 class TextFieldSingleLineHeightTest : FocusedWindowTest {
-
-    private var originalFlagValue: Boolean = false
-
-    @OptIn(ExperimentalFoundationApi::class)
-    @Before
-    fun setUp() {
-        originalFlagValue = ComposeFoundationFlags.isBasicTextFieldSizeOptimizationEnabled
-        ComposeFoundationFlags.isBasicTextFieldSizeOptimizationEnabled = true
-    }
-
-    @OptIn(ExperimentalFoundationApi::class)
-    @After
-    fun tearDown() {
-        ComposeFoundationFlags.isBasicTextFieldSizeOptimizationEnabled = originalFlagValue
-    }
 
     private val TextfieldTag = "textField"
 

@@ -128,35 +128,6 @@ public object ComposeFoundationFlags {
     public var isAnchoredDraggableTargetValueCalculationFixEnabled: Boolean = true
 
     /**
-     * This flag controls performance optimizations related to
-     * [androidx.compose.foundation.text.BasicTextField]'s internal min height calculations.
-     */
-    // TODO: Remove this flag once it has soaked (b/487251541)
-    @field:Suppress("MutableBareField")
-    @JvmField
-    public var isBasicTextFieldMinSizeOptimizationEnabled: Boolean = true
-
-    /**
-     * This flag controls performance optimizations related to
-     * [androidx.compose.foundation.text.BasicTextField]'s internal calculations of the minimum and
-     * maximum height.
-     */
-    // TODO: Remove this flag once it has soaked (b/501503945)
-    @field:Suppress("MutableBareField")
-    @JvmField
-    public var isBasicTextFieldHeightInLinesOptimizationEnabled: Boolean = true
-
-    /**
-     * This flag controls performance optimizations related to squashing multiple modifiers
-     * responsible for providing default measurement of the
-     * [androidx.compose.foundation.text.BasicTextField] into one.
-     */
-    // TODO: Remove this flag after 1.12 (b/507967106)
-    @field:Suppress("MutableBareField")
-    @JvmField
-    public var isBasicTextFieldSizeOptimizationEnabled: Boolean = true
-
-    /**
      * This flag controls the fix where we correctly dispatch deltas in pager's default
      * pageNestedScrollConnection by considering the role of reverse layout.
      */
