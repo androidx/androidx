@@ -49,6 +49,7 @@ public actual class GraphicsLayer {
     public actual var rotationZ: Float = implementedInJetBrainsFork()
     public actual var cameraDistance: Float = implementedInJetBrainsFork()
     public actual var renderEffect: RenderEffect? = implementedInJetBrainsFork()
+    public actual var backdropRenderEffect: RenderEffect? = implementedInJetBrainsFork()
 
     public actual fun record(
         density: Density,

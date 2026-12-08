@@ -74,6 +74,7 @@ package androidx.compose.ui.graphics {
 
   public final class AndroidGraphicsContext_androidKt {
     method public static androidx.compose.ui.graphics.GraphicsContext GraphicsContext(android.view.ViewGroup layerContainer);
+    method public static void withDrawPass(androidx.compose.ui.graphics.GraphicsContext, android.graphics.Canvas canvas, kotlin.jvm.functions.Function0<kotlin.Unit> block);
   }
 
   public final class AndroidImageBitmap_androidKt {
@@ -1469,9 +1470,11 @@ package androidx.compose.ui.graphics {
 package androidx.compose.ui.graphics.blur {
 
   @androidx.compose.runtime.Immutable public sealed nonexhaustive interface BlurRadiusSpec {
-    method @KotlinOnly public androidx.compose.ui.graphics.RenderEffect createRenderEffect(androidx.compose.ui.geometry.Size size, androidx.compose.ui.unit.Density density, optional androidx.compose.ui.graphics.TileMode edgeTreatment);
-    method @BytecodeOnly public androidx.compose.ui.graphics.RenderEffect createRenderEffect-aIZFzLM(long, androidx.compose.ui.unit.Density, int);
-    method @BytecodeOnly public static androidx.compose.ui.graphics.RenderEffect! createRenderEffect-aIZFzLM$default(androidx.compose.ui.graphics.blur.BlurRadiusSpec!, long, androidx.compose.ui.unit.Density!, int, int, Object!);
+    method @KotlinOnly public androidx.compose.ui.graphics.RenderEffect createRenderEffect(androidx.compose.ui.geometry.Size size, androidx.compose.ui.unit.Density density, optional androidx.compose.ui.graphics.TileMode edgeTreatment, optional @FloatRange(from=0.0, to=1.0) float grainIntensity);
+    method @BytecodeOnly public androidx.compose.ui.graphics.RenderEffect createRenderEffect-4f-R0lM(long, androidx.compose.ui.unit.Density, int, @FloatRange(from=0.0, to=1.0) float);
+    method @BytecodeOnly public static androidx.compose.ui.graphics.RenderEffect! createRenderEffect-4f-R0lM$default(androidx.compose.ui.graphics.blur.BlurRadiusSpec!, long, androidx.compose.ui.unit.Density!, int, float, int, Object!);
+    method @BytecodeOnly @Deprecated public default androidx.compose.ui.graphics.RenderEffect! createRenderEffect-aIZFzLM(long, androidx.compose.ui.unit.Density!, int);
+    method @BytecodeOnly @Deprecated public static androidx.compose.ui.graphics.RenderEffect! createRenderEffect-aIZFzLM$default(androidx.compose.ui.graphics.blur.BlurRadiusSpec!, long, androidx.compose.ui.unit.Density!, int, int, Object!);
     field public static final androidx.compose.ui.graphics.blur.BlurRadiusSpec.Companion Companion;
   }
 
@@ -2055,6 +2058,7 @@ package androidx.compose.ui.graphics.layer {
   public final class GraphicsLayer {
     method @InaccessibleFromKotlin public float getAlpha();
     method @BytecodeOnly public long getAmbientShadowColor-0d7_KjU();
+    method @InaccessibleFromKotlin public androidx.compose.ui.graphics.RenderEffect? getBackdropRenderEffect();
     method @BytecodeOnly public int getBlendMode-0nO6VwU();
     method @InaccessibleFromKotlin public float getCameraDistance();
     method @InaccessibleFromKotlin public boolean getClip();
@@ -2081,6 +2085,7 @@ package androidx.compose.ui.graphics.layer {
     method @BytecodeOnly public void record-mL-hObY(androidx.compose.ui.unit.Density, androidx.compose.ui.unit.LayoutDirection, long, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.drawscope.DrawScope!,kotlin.Unit!>);
     method @InaccessibleFromKotlin public void setAlpha(float);
     method @BytecodeOnly public void setAmbientShadowColor-8_81llA(long);
+    method @InaccessibleFromKotlin public void setBackdropRenderEffect(androidx.compose.ui.graphics.RenderEffect?);
     method @BytecodeOnly public void setBlendMode-s9anfk8(int);
     method @InaccessibleFromKotlin public void setCameraDistance(float);
     method @InaccessibleFromKotlin public void setClip(boolean);
@@ -2109,6 +2114,7 @@ package androidx.compose.ui.graphics.layer {
     method public suspend Object? toImageBitmap(kotlin.coroutines.Continuation<? super androidx.compose.ui.graphics.ImageBitmap>);
     property public float alpha;
     property public androidx.compose.ui.graphics.Color ambientShadowColor;
+    property public androidx.compose.ui.graphics.RenderEffect? backdropRenderEffect;
     property public androidx.compose.ui.graphics.BlendMode blendMode;
     property public float cameraDistance;
     property public boolean clip;

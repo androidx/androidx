@@ -723,8 +723,35 @@ package androidx.compose.ui.draw {
     method @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier alpha(androidx.compose.ui.Modifier, float alpha);
   }
 
+  public final class BackdropBlurKt {
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier backdropBlur(androidx.compose.ui.Modifier, androidx.compose.ui.graphics.blur.BlurRadiusSpec blurRadiusSpec, optional androidx.compose.ui.draw.BlurredEdgeTreatment edgeTreatment, optional @FloatRange(from=0.0, to=1.0) float grainIntensity);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier backdropBlur(androidx.compose.ui.Modifier, androidx.compose.ui.unit.Dp radius, optional androidx.compose.ui.draw.BlurredEdgeTreatment edgeTreatment);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier backdropBlur(androidx.compose.ui.Modifier, androidx.compose.ui.unit.Dp radiusX, androidx.compose.ui.unit.Dp radiusY, optional androidx.compose.ui.draw.BlurredEdgeTreatment edgeTreatment);
+    method @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier backdropBlur(androidx.compose.ui.Modifier, kotlin.jvm.functions.Function1<? super androidx.compose.ui.draw.BackdropBlurScope,kotlin.Unit> block);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier backdropBlur-1fqS-gw(androidx.compose.ui.Modifier, float, float, androidx.compose.ui.graphics.Shape);
+    method @BytecodeOnly public static androidx.compose.ui.Modifier! backdropBlur-1fqS-gw$default(androidx.compose.ui.Modifier!, float, float, androidx.compose.ui.draw.BlurredEdgeTreatment!, int, Object!);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier backdropBlur-F8QBwvs(androidx.compose.ui.Modifier, float, androidx.compose.ui.graphics.Shape);
+    method @BytecodeOnly public static androidx.compose.ui.Modifier! backdropBlur-F8QBwvs$default(androidx.compose.ui.Modifier!, float, androidx.compose.ui.draw.BlurredEdgeTreatment!, int, Object!);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier backdropBlur-d3-LrFo(androidx.compose.ui.Modifier, androidx.compose.ui.graphics.blur.BlurRadiusSpec, androidx.compose.ui.graphics.Shape, @FloatRange(from=0.0, to=1.0) float);
+    method @BytecodeOnly public static androidx.compose.ui.Modifier! backdropBlur-d3-LrFo$default(androidx.compose.ui.Modifier!, androidx.compose.ui.graphics.blur.BlurRadiusSpec!, androidx.compose.ui.draw.BlurredEdgeTreatment!, float, int, Object!);
+  }
+
+  public sealed nonexhaustive interface BackdropBlurScope extends androidx.compose.ui.unit.Density {
+    method @InaccessibleFromKotlin public androidx.compose.ui.graphics.blur.BlurRadiusSpec getBlurRadiusSpec();
+    method @BytecodeOnly public androidx.compose.ui.graphics.Shape getEdgeTreatment---Goahg();
+    method @InaccessibleFromKotlin @FloatRange(from=0.0, to=1.0) public float getGrainIntensity();
+    method @BytecodeOnly public long getSize-MYxV2XQ();
+    method @InaccessibleFromKotlin public void setBlurRadiusSpec(androidx.compose.ui.graphics.blur.BlurRadiusSpec);
+    method @BytecodeOnly public void setEdgeTreatment-JyGir4Q(androidx.compose.ui.graphics.Shape);
+    method @InaccessibleFromKotlin public void setGrainIntensity(@FloatRange(from=0.0, to=1.0) float);
+    property public abstract androidx.compose.ui.graphics.blur.BlurRadiusSpec blurRadiusSpec;
+    property public abstract androidx.compose.ui.draw.BlurredEdgeTreatment edgeTreatment;
+    property @FloatRange(from=0.0, to=1.0) public abstract float grainIntensity;
+    property public abstract androidx.compose.ui.unit.DpSize size;
+  }
+
   public final class BlurKt {
-    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier blur(androidx.compose.ui.Modifier, androidx.compose.ui.graphics.blur.BlurRadiusSpec blurRadiusSpec, optional androidx.compose.ui.draw.BlurredEdgeTreatment edgeTreatment, optional float alpha);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier blur(androidx.compose.ui.Modifier, androidx.compose.ui.graphics.blur.BlurRadiusSpec blurRadiusSpec, optional androidx.compose.ui.draw.BlurredEdgeTreatment edgeTreatment, optional @FloatRange(from=0.0, to=1.0) float alpha, optional @FloatRange(from=0.0, to=1.0) float grainIntensity);
     method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier blur(androidx.compose.ui.Modifier, androidx.compose.ui.unit.Dp radius, optional androidx.compose.ui.draw.BlurredEdgeTreatment edgeTreatment);
     method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier blur(androidx.compose.ui.Modifier, androidx.compose.ui.unit.Dp radiusX, androidx.compose.ui.unit.Dp radiusY, optional androidx.compose.ui.draw.BlurredEdgeTreatment edgeTreatment);
     method @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier blur(androidx.compose.ui.Modifier, kotlin.jvm.functions.Function1<? super androidx.compose.ui.draw.BlurScope,kotlin.Unit> block);
@@ -732,21 +759,26 @@ package androidx.compose.ui.draw {
     method @BytecodeOnly public static androidx.compose.ui.Modifier! blur-1fqS-gw$default(androidx.compose.ui.Modifier!, float, float, androidx.compose.ui.draw.BlurredEdgeTreatment!, int, Object!);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier blur-F8QBwvs(androidx.compose.ui.Modifier, float, androidx.compose.ui.graphics.Shape);
     method @BytecodeOnly public static androidx.compose.ui.Modifier! blur-F8QBwvs$default(androidx.compose.ui.Modifier!, float, androidx.compose.ui.draw.BlurredEdgeTreatment!, int, Object!);
-    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier blur-d3-LrFo(androidx.compose.ui.Modifier, androidx.compose.ui.graphics.blur.BlurRadiusSpec, androidx.compose.ui.graphics.Shape, float);
+    method @BytecodeOnly @Deprecated @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier! blur-d3-LrFo(androidx.compose.ui.Modifier!, androidx.compose.ui.graphics.blur.BlurRadiusSpec!, androidx.compose.ui.graphics.Shape!, float);
     method @BytecodeOnly public static androidx.compose.ui.Modifier! blur-d3-LrFo$default(androidx.compose.ui.Modifier!, androidx.compose.ui.graphics.blur.BlurRadiusSpec!, androidx.compose.ui.draw.BlurredEdgeTreatment!, float, int, Object!);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier blur-s8jK5nU(androidx.compose.ui.Modifier, androidx.compose.ui.graphics.blur.BlurRadiusSpec, androidx.compose.ui.graphics.Shape, @FloatRange(from=0.0, to=1.0) float, @FloatRange(from=0.0, to=1.0) float);
+    method @BytecodeOnly public static androidx.compose.ui.Modifier! blur-s8jK5nU$default(androidx.compose.ui.Modifier!, androidx.compose.ui.graphics.blur.BlurRadiusSpec!, androidx.compose.ui.draw.BlurredEdgeTreatment!, float, float, int, Object!);
   }
 
   public sealed nonexhaustive interface BlurScope extends androidx.compose.ui.unit.Density {
     method @InaccessibleFromKotlin public float getAlpha();
     method @InaccessibleFromKotlin public androidx.compose.ui.graphics.blur.BlurRadiusSpec getBlurRadiusSpec();
     method @BytecodeOnly public androidx.compose.ui.graphics.Shape getEdgeTreatment---Goahg();
+    method @InaccessibleFromKotlin @FloatRange(from=0.0, to=1.0) public float getGrainIntensity();
     method @BytecodeOnly public long getSize-MYxV2XQ();
     method @InaccessibleFromKotlin public void setAlpha(float);
     method @InaccessibleFromKotlin public void setBlurRadiusSpec(androidx.compose.ui.graphics.blur.BlurRadiusSpec);
     method @BytecodeOnly public void setEdgeTreatment-JyGir4Q(androidx.compose.ui.graphics.Shape);
+    method @InaccessibleFromKotlin public void setGrainIntensity(@FloatRange(from=0.0, to=1.0) float);
     property public abstract float alpha;
     property public abstract androidx.compose.ui.graphics.blur.BlurRadiusSpec blurRadiusSpec;
     property public abstract androidx.compose.ui.draw.BlurredEdgeTreatment edgeTreatment;
+    property @FloatRange(from=0.0, to=1.0) public abstract float grainIntensity;
     property public abstract androidx.compose.ui.unit.DpSize size;
   }
 
@@ -1178,16 +1210,18 @@ package androidx.compose.ui.graphics {
   }
 
   public final class GraphicsLayerModifierKt {
-    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier graphicsLayer(androidx.compose.ui.Modifier, optional float scaleX, optional float scaleY, optional float alpha, optional float translationX, optional float translationY, optional float shadowElevation, optional float rotationX, optional float rotationY, optional float rotationZ, optional float cameraDistance, optional androidx.compose.ui.graphics.TransformOrigin transformOrigin, optional androidx.compose.ui.graphics.Shape shape, optional boolean clip, optional androidx.compose.ui.graphics.RenderEffect? renderEffect, optional androidx.compose.ui.graphics.Color ambientShadowColor, optional androidx.compose.ui.graphics.Color spotShadowColor, optional androidx.compose.ui.graphics.CompositingStrategy compositingStrategy, optional androidx.compose.ui.graphics.BlendMode blendMode, optional androidx.compose.ui.graphics.ColorFilter? colorFilter, optional androidx.compose.ui.graphics.LayerOutsets outsets);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier graphicsLayer(androidx.compose.ui.Modifier, optional float scaleX, optional float scaleY, optional float alpha, optional float translationX, optional float translationY, optional float shadowElevation, optional float rotationX, optional float rotationY, optional float rotationZ, optional float cameraDistance, optional androidx.compose.ui.graphics.TransformOrigin transformOrigin, optional androidx.compose.ui.graphics.Shape shape, optional boolean clip, optional androidx.compose.ui.graphics.RenderEffect? renderEffect, optional androidx.compose.ui.graphics.Color ambientShadowColor, optional androidx.compose.ui.graphics.Color spotShadowColor, optional androidx.compose.ui.graphics.CompositingStrategy compositingStrategy, optional androidx.compose.ui.graphics.BlendMode blendMode, optional androidx.compose.ui.graphics.ColorFilter? colorFilter, optional androidx.compose.ui.graphics.LayerOutsets outsets, optional androidx.compose.ui.graphics.RenderEffect? backdropRenderEffect);
     method @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier graphicsLayer(androidx.compose.ui.Modifier, kotlin.jvm.functions.Function1<? super androidx.compose.ui.graphics.GraphicsLayerScope,kotlin.Unit> block);
     method @BytecodeOnly @Deprecated @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier! graphicsLayer-2Xn7asI(androidx.compose.ui.Modifier!, float, float, float, float, float, float, float, float, float, float, long, androidx.compose.ui.graphics.Shape!, boolean, androidx.compose.ui.graphics.RenderEffect!);
     method @BytecodeOnly @Deprecated @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier! graphicsLayer-2Xn7asI$default(androidx.compose.ui.Modifier!, float, float, float, float, float, float, float, float, float, float, long, androidx.compose.ui.graphics.Shape!, boolean, androidx.compose.ui.graphics.RenderEffect!, int, Object!);
-    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier graphicsLayer-56HxDYs(androidx.compose.ui.Modifier, float, float, float, float, float, float, float, float, float, float, long, androidx.compose.ui.graphics.Shape, boolean, androidx.compose.ui.graphics.RenderEffect?, long, long, int, int, androidx.compose.ui.graphics.ColorFilter?, androidx.compose.ui.graphics.LayerOutsets);
-    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier! graphicsLayer-56HxDYs$default(androidx.compose.ui.Modifier!, float, float, float, float, float, float, float, float, float, float, long, androidx.compose.ui.graphics.Shape!, boolean, androidx.compose.ui.graphics.RenderEffect!, long, long, int, int, androidx.compose.ui.graphics.ColorFilter!, androidx.compose.ui.graphics.LayerOutsets!, int, Object!);
+    method @BytecodeOnly @Deprecated @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier! graphicsLayer-56HxDYs(androidx.compose.ui.Modifier!, float, float, float, float, float, float, float, float, float, float, long, androidx.compose.ui.graphics.Shape!, boolean, androidx.compose.ui.graphics.RenderEffect!, long, long, int, int, androidx.compose.ui.graphics.ColorFilter!, androidx.compose.ui.graphics.LayerOutsets!);
+    method @BytecodeOnly @Deprecated @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier! graphicsLayer-56HxDYs$default(androidx.compose.ui.Modifier!, float, float, float, float, float, float, float, float, float, float, long, androidx.compose.ui.graphics.Shape!, boolean, androidx.compose.ui.graphics.RenderEffect!, long, long, int, int, androidx.compose.ui.graphics.ColorFilter!, androidx.compose.ui.graphics.LayerOutsets!, int, Object!);
     method @BytecodeOnly @Deprecated @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier! graphicsLayer-Ap8cVGQ(androidx.compose.ui.Modifier!, float, float, float, float, float, float, float, float, float, float, long, androidx.compose.ui.graphics.Shape!, boolean, androidx.compose.ui.graphics.RenderEffect!, long, long, int);
     method @BytecodeOnly @Deprecated @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier! graphicsLayer-Ap8cVGQ$default(androidx.compose.ui.Modifier!, float, float, float, float, float, float, float, float, float, float, long, androidx.compose.ui.graphics.Shape!, boolean, androidx.compose.ui.graphics.RenderEffect!, long, long, int, int, Object!);
     method @BytecodeOnly @Deprecated @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier! graphicsLayer-_6ThJ44(androidx.compose.ui.Modifier!, float, float, float, float, float, float, float, float, float, float, long, androidx.compose.ui.graphics.Shape!, boolean, androidx.compose.ui.graphics.RenderEffect!, long, long, int, int, androidx.compose.ui.graphics.ColorFilter!);
     method @BytecodeOnly @Deprecated @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier! graphicsLayer-_6ThJ44$default(androidx.compose.ui.Modifier!, float, float, float, float, float, float, float, float, float, float, long, androidx.compose.ui.graphics.Shape!, boolean, androidx.compose.ui.graphics.RenderEffect!, long, long, int, int, androidx.compose.ui.graphics.ColorFilter!, int, Object!);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier graphicsLayer-hJLepHo(androidx.compose.ui.Modifier, float, float, float, float, float, float, float, float, float, float, long, androidx.compose.ui.graphics.Shape, boolean, androidx.compose.ui.graphics.RenderEffect?, long, long, int, int, androidx.compose.ui.graphics.ColorFilter?, androidx.compose.ui.graphics.LayerOutsets, androidx.compose.ui.graphics.RenderEffect?);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier! graphicsLayer-hJLepHo$default(androidx.compose.ui.Modifier!, float, float, float, float, float, float, float, float, float, float, long, androidx.compose.ui.graphics.Shape!, boolean, androidx.compose.ui.graphics.RenderEffect!, long, long, int, int, androidx.compose.ui.graphics.ColorFilter!, androidx.compose.ui.graphics.LayerOutsets!, androidx.compose.ui.graphics.RenderEffect!, int, Object!);
     method @BytecodeOnly @Deprecated @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier! graphicsLayer-pANQ8Wg(androidx.compose.ui.Modifier!, float, float, float, float, float, float, float, float, float, float, long, androidx.compose.ui.graphics.Shape!, boolean, androidx.compose.ui.graphics.RenderEffect!, long, long);
     method @BytecodeOnly @Deprecated @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier! graphicsLayer-pANQ8Wg$default(androidx.compose.ui.Modifier!, float, float, float, float, float, float, float, float, float, float, long, androidx.compose.ui.graphics.Shape!, boolean, androidx.compose.ui.graphics.RenderEffect!, long, long, int, Object!);
     method @BytecodeOnly @Deprecated @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier! graphicsLayer-sKFY_QE(androidx.compose.ui.Modifier!, float, float, float, float, float, float, float, float, float, float, long, androidx.compose.ui.graphics.Shape!, boolean);
@@ -1198,6 +1232,7 @@ package androidx.compose.ui.graphics {
   @androidx.compose.ui.layout.PlacementScopeMarker @kotlin.jvm.JvmDefaultWithCompatibility public interface GraphicsLayerScope extends androidx.compose.ui.unit.Density {
     method @InaccessibleFromKotlin public float getAlpha();
     method @BytecodeOnly public default long getAmbientShadowColor-0d7_KjU();
+    method @InaccessibleFromKotlin public default androidx.compose.ui.graphics.RenderEffect? getBackdropRenderEffect();
     method @BytecodeOnly public default int getBlendMode-0nO6VwU();
     method @InaccessibleFromKotlin public float getCameraDistance();
     method @InaccessibleFromKotlin public boolean getClip();
@@ -1219,6 +1254,7 @@ package androidx.compose.ui.graphics {
     method @InaccessibleFromKotlin public float getTranslationY();
     method @InaccessibleFromKotlin public void setAlpha(float);
     method @BytecodeOnly public default void setAmbientShadowColor-8_81llA(long);
+    method @InaccessibleFromKotlin public default void setBackdropRenderEffect(androidx.compose.ui.graphics.RenderEffect?);
     method @BytecodeOnly public default void setBlendMode-s9anfk8(int);
     method @InaccessibleFromKotlin public void setCameraDistance(float);
     method @InaccessibleFromKotlin public void setClip(boolean);
@@ -1239,6 +1275,7 @@ package androidx.compose.ui.graphics {
     method @InaccessibleFromKotlin public void setTranslationY(float);
     property public abstract float alpha;
     property public default androidx.compose.ui.graphics.Color ambientShadowColor;
+    property public default androidx.compose.ui.graphics.RenderEffect? backdropRenderEffect;
     property public default androidx.compose.ui.graphics.BlendMode blendMode;
     property public abstract float cameraDistance;
     property public abstract boolean clip;

@@ -37,6 +37,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.filters.SmallTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -288,6 +289,138 @@ class ProgressiveBlurEffectTest {
             "clamp must renormalize and keep the bottom edge opaque, alpha was $clampEdgeAlpha",
             clampEdgeAlpha >= 254,
         )
+    }
+
+    @Test
+    fun radialGradientGrainAppliesInBlurredRegionAndNotAtZeroRadiusCenter() {
+        val radial = BlurRadiusSpec.radialGradient(startRadius = 0.dp, endRadius = 20.dp)
+        val noGrain = renderSolidGray(radial, grainIntensity = 0f)
+        val withGrain = renderSolidGray(radial, grainIntensity = 0.8f)
+
+        val noGrainOuterSpread = noGrain.lumaSpread(20, PIXEL_TEST_SIZE - 12, 80, PIXEL_TEST_SIZE)
+        val grainOuterSpread = withGrain.lumaSpread(20, PIXEL_TEST_SIZE - 12, 80, PIXEL_TEST_SIZE)
+        val grainCenterSpread =
+            withGrain.lumaSpread(
+                PIXEL_TEST_SIZE / 2 - 2,
+                PIXEL_TEST_SIZE / 2 - 2,
+                PIXEL_TEST_SIZE / 2 + 2,
+                PIXEL_TEST_SIZE / 2 + 2,
+            )
+
+        // 0.08f is a conservative floor vs ~0.28 peak-to-peak at grainIntensity=0.8f (mid-gray,
+        // weight 1.0, MaxGrainAmplitude ~0.177); 0.01f (~2.5/255) is 8-bit quantization tolerance.
+        assertTrue(
+            "expected no grain when grainIntensity=0f, spread was $noGrainOuterSpread",
+            noGrainOuterSpread < 0.01f,
+        )
+        assertTrue(
+            "expected measurable grain in blurred outer region, spread was $grainOuterSpread",
+            grainOuterSpread > 0.08f,
+        )
+        assertTrue(
+            "expected no grain at zero-radius center, spread was $grainCenterSpread",
+            grainCenterSpread < 0.01f,
+        )
+    }
+
+    @Test
+    fun grainEqualityHashCodeAndSanitization() {
+        val spec = BlurRadiusSpec.verticalGradient(startRadius = 0.dp, endRadius = 20.dp)
+        val zero = spec.createRenderEffect(size, density, grainIntensity = 0f)
+        val negZero = spec.createRenderEffect(size, density, grainIntensity = -0f)
+        val negative = spec.createRenderEffect(size, density, grainIntensity = -0.5f)
+        val nan = spec.createRenderEffect(size, density, grainIntensity = Float.NaN)
+        val one = spec.createRenderEffect(size, density, grainIntensity = 1f)
+        val aboveOne = spec.createRenderEffect(size, density, grainIntensity = 2f)
+        val half = spec.createRenderEffect(size, density, grainIntensity = 0.5f)
+
+        for (other in listOf(negZero, negative, nan)) {
+            assertEquals(zero, other)
+            assertEquals(zero.hashCode(), other.hashCode())
+        }
+        assertEquals(one, aboveOne)
+        assertEquals(one.hashCode(), aboveOne.hashCode())
+        assertNotEquals(zero, half)
+        assertNotEquals(half, one)
+    }
+
+    @Test
+    fun zeroRadiusWithPositiveGrainProducesNoGrain() {
+        val uniformZero = renderSolidGray(BlurRadiusSpec.uniform(0.dp), grainIntensity = 1f)
+        val gradientZero =
+            renderSolidGray(BlurRadiusSpec.verticalGradient(0.dp, 0.dp), grainIntensity = 1f)
+
+        assertTrue(
+            "uniform zero radius must suppress grain",
+            uniformZero.lumaSpread(10, 10, 90, 90) < 0.01f,
+        )
+        assertTrue(
+            "zero gradient radius must suppress grain",
+            gradientZero.lumaSpread(10, 10, 90, 90) < 0.01f,
+        )
+    }
+
+    @Test
+    fun subOnePxProgressiveBlurWithGrainProducesNoGrain() {
+        val linearSubPx =
+            renderSolidGray(BlurRadiusSpec.verticalGradient(0.5.dp, 0.5.dp), grainIntensity = 1f)
+        val radialSubPx =
+            renderSolidGray(BlurRadiusSpec.radialGradient(0.5.dp, 0.5.dp), grainIntensity = 1f)
+
+        assertTrue(
+            "linear sub-1px blur must suppress grain",
+            linearSubPx.lumaSpread(10, 10, 90, 90) < 0.01f,
+        )
+        assertTrue(
+            "radial sub-1px blur must suppress grain",
+            radialSubPx.lumaSpread(10, 10, 90, 90) < 0.01f,
+        )
+    }
+
+    @Test
+    fun forBackdropCapturePreservesGrain() {
+        val spec = BlurRadiusSpec.verticalGradient(startRadius = 0.dp, endRadius = 20.dp)
+        val decalWithGrain =
+            spec.createRenderEffect(size, density, TileMode.Decal, grainIntensity = 0.7f)
+        val captured = decalWithGrain.forBackdropCapture()
+        val expected = spec.createRenderEffect(size, density, TileMode.Clamp, grainIntensity = 0.7f)
+        val withoutGrain =
+            spec.createRenderEffect(size, density, TileMode.Clamp, grainIntensity = 0f)
+
+        assertEquals(expected, captured)
+        assertEquals(expected.hashCode(), captured.hashCode())
+        assertNotEquals(withoutGrain, captured)
+    }
+
+    private fun renderSolidGray(radius: BlurRadiusSpec, grainIntensity: Float): Bitmap {
+        val effect =
+            radius.createRenderEffect(pixelTestSize, Density(1f), grainIntensity = grainIntensity)
+        return renderWithEffect(effect) { canvas ->
+            canvas.drawRect(
+                0f,
+                0f,
+                PIXEL_TEST_SIZE.toFloat(),
+                PIXEL_TEST_SIZE.toFloat(),
+                Paint().apply { color = android.graphics.Color.rgb(128, 128, 128) },
+            )
+        }
+    }
+
+    private fun Bitmap.lumaSpread(left: Int, top: Int, right: Int, bottom: Int): Float {
+        var minLuma = 1f
+        var maxLuma = 0f
+        for (y in top until bottom) {
+            for (x in left until right) {
+                val pixel = getPixel(x, y)
+                val luma =
+                    (0.2126f * android.graphics.Color.red(pixel) +
+                        0.7152f * android.graphics.Color.green(pixel) +
+                        0.0722f * android.graphics.Color.blue(pixel)) / 255f
+                if (luma < minLuma) minLuma = luma
+                if (luma > maxLuma) maxLuma = luma
+            }
+        }
+        return maxLuma - minLuma
     }
 
     private val pixelTestSize = Size(PIXEL_TEST_SIZE.toFloat(), PIXEL_TEST_SIZE.toFloat())

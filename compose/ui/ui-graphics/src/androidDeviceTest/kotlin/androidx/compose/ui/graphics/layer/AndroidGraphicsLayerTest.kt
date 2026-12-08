@@ -2004,6 +2004,101 @@ class AndroidGraphicsLayerTest {
     }
 
     @Test
+    fun setOutsetsAfterSetRoundRectOutline_keepsClipOutlineAligned() {
+        val bgColor = Color.Black
+        val targetColor = Color.Red
+        val outsetLeft = 40
+        val outsetTop = 30
+        val outsetRight = 20
+        val outsetBottom = 10
+        val layerTopLeft = IntOffset(100, 80)
+        val layerSize = IntSize(200, 160)
+        val outlineTopLeft = Offset(20f, 16f)
+        val outlineSize = Size(120f, 100f)
+        val radius = 16f
+        graphicsLayerTest(
+            block = { graphicsContext ->
+                val layer =
+                    graphicsContext.createGraphicsLayer().apply {
+                        topLeft = layerTopLeft
+                        clip = true
+                        setRoundRectOutline(outlineTopLeft, outlineSize, radius)
+                        setOutsets(outsetLeft, outsetTop, outsetRight, outsetBottom)
+                        record(size = layerSize) { drawRect(targetColor) }
+                    }
+                drawRect(bgColor)
+                drawLayer(layer)
+            },
+            verify = { pixmap ->
+                val left = layerTopLeft.x + outlineTopLeft.x.toInt()
+                val top = layerTopLeft.y + outlineTopLeft.y.toInt()
+                val right = left + outlineSize.width.toInt()
+                val bottom = top + outlineSize.height.toInt()
+                val midX = (left + right) / 2
+                val midY = (top + bottom) / 2
+
+                pixmap.assertPixelColor(bgColor, left - 4, midY)
+                pixmap.assertPixelColor(targetColor, left + 4, midY)
+                pixmap.assertPixelColor(targetColor, right - 4, midY)
+                pixmap.assertPixelColor(bgColor, right + 4, midY)
+                pixmap.assertPixelColor(bgColor, midX, top - 4)
+                pixmap.assertPixelColor(targetColor, midX, top + 4)
+                pixmap.assertPixelColor(targetColor, midX, bottom - 4)
+                pixmap.assertPixelColor(bgColor, midX, bottom + 4)
+                pixmap.assertPixelColor(bgColor, left + 1, top + 1)
+                pixmap.assertPixelColor(bgColor, right - 2, bottom - 2)
+            },
+        )
+    }
+
+    @Test
+    fun setOutsetsAfterSetPathOutline_keepsClipOutlineAligned() {
+        val bgColor = Color.Black
+        val targetColor = Color.Red
+        val outsetLeft = 40
+        val outsetTop = 30
+        val outsetRight = 20
+        val outsetBottom = 10
+        val layerTopLeft = IntOffset(100, 80)
+        val layerSize = IntSize(200, 160)
+        val outlineTopLeft = Offset(20f, 16f)
+        val outlineSize = Size(120f, 100f)
+        graphicsLayerTest(
+            block = { graphicsContext ->
+                val layer =
+                    graphicsContext.createGraphicsLayer().apply {
+                        topLeft = layerTopLeft
+                        clip = true
+                        setPathOutline(Path().apply { addRect(Rect(outlineTopLeft, outlineSize)) })
+                        setOutsets(outsetLeft, outsetTop, outsetRight, outsetBottom)
+                        record(size = layerSize) { drawRect(targetColor) }
+                    }
+                drawRect(bgColor)
+                drawLayer(layer)
+            },
+            verify = { pixmap ->
+                val left = layerTopLeft.x + outlineTopLeft.x.toInt()
+                val top = layerTopLeft.y + outlineTopLeft.y.toInt()
+                val right = left + outlineSize.width.toInt()
+                val bottom = top + outlineSize.height.toInt()
+                val midX = (left + right) / 2
+                val midY = (top + bottom) / 2
+
+                pixmap.assertPixelColor(bgColor, left - 4, midY)
+                pixmap.assertPixelColor(targetColor, left + 4, midY)
+                pixmap.assertPixelColor(targetColor, right - 4, midY)
+                pixmap.assertPixelColor(bgColor, right + 4, midY)
+                pixmap.assertPixelColor(bgColor, midX, top - 4)
+                pixmap.assertPixelColor(targetColor, midX, top + 4)
+                pixmap.assertPixelColor(targetColor, midX, bottom - 4)
+                pixmap.assertPixelColor(bgColor, midX, bottom + 4)
+                pixmap.assertPixelColor(targetColor, left + 2, top + 2)
+                pixmap.assertPixelColor(targetColor, right - 2, bottom - 2)
+            },
+        )
+    }
+
+    @Test
     fun testSwitchingFromConvexPathToRect() {
         val bgColor = Color.Black
         val targetColor = Color.Red

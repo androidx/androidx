@@ -27,8 +27,10 @@ import androidx.compose.ui.graphics.requirePrecondition
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isFinite
 import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.util.fastAll
 
 /**
  * Gradient stop for progressive blur.
@@ -88,6 +90,16 @@ public class BlurStop(
  */
 @Immutable
 public sealed interface BlurRadiusSpec {
+    @Deprecated(
+        message = "Use the overload accepting grainIntensity",
+        level = DeprecationLevel.HIDDEN,
+    )
+    public fun createRenderEffect(
+        size: Size,
+        density: Density,
+        edgeTreatment: TileMode = TileMode.Clamp,
+    ): RenderEffect = createRenderEffect(size, density, edgeTreatment, 0f)
+
     /**
      * Creates a [RenderEffect] that applies this blur configuration.
      *
@@ -98,18 +110,28 @@ public sealed interface BlurRadiusSpec {
      * new effect whenever the configuration or the layer size changes — for example inside a
      * [androidx.compose.ui.graphics.graphicsLayer] block where the layer size is known.
      *
-     * Platform support varies with the configuration; query availability at runtime with
-     * [RenderEffect.isSupported]. Unsupported platforms and zero radii render content unblurred.
+     * Platform support varies with the configuration; query blur availability at runtime with
+     * [RenderEffect.isSupported]. Unsupported platforms and zero radii render content unblurred and
+     * suppress [grainIntensity]. On Android, API 33 (Android 13) and above support
+     * [grainIntensity]; older versions ignore it even when [RenderEffect.isSupported] returns
+     * `true` for a uniform blur on API 31 and 32. Spatially-varying blurs scale [grainIntensity]
+     * proportionally to the local blur radius relative to the configuration's maximum radius.
      *
      * @param size size of the layer being blurred, in pixels
-     * @param density density used to resolve [Dp] radii to pixels
+     * @param density density used to resolve [Dp] radii and grain cell size to pixels
      * @param edgeTreatment strategy used to sample pixels outside the content bounds
+     * @param grainIntensity intensity of monochrome procedural noise (like film grain or frosted
+     *   glass texture) overlaid on the blurred output, in the `0f..1f` range (`0f` applies none;
+     *   values outside `0f..1f` are clamped and [Float.NaN] is treated as `0f`). Grain cell size
+     *   scales with [density] for consistent visual size across screen densities. Applies evenly
+     *   across mid-tones and fades to zero near pure black and white.
      * @return [RenderEffect] applying the progressive blur
      */
     public fun createRenderEffect(
         size: Size,
         density: Density,
         edgeTreatment: TileMode = TileMode.Clamp,
+        @FloatRange(from = 0.0, to = 1.0) grainIntensity: Float = 0f,
     ): RenderEffect
 
     public companion object {
@@ -342,7 +364,9 @@ internal class BlurUniform(val radius: Dp) : BlurRadiusSpec {
         size: Size,
         density: Density,
         edgeTreatment: TileMode,
-    ): RenderEffect = ActualProgressiveBlurEffect(this, size, density, edgeTreatment)
+        grainIntensity: Float,
+    ): RenderEffect =
+        ActualProgressiveBlurEffect(this, size, density, edgeTreatment, grainIntensity)
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -361,7 +385,9 @@ internal class BlurVerticalGradient(val start: Dp, val end: Dp) : BlurRadiusSpec
         size: Size,
         density: Density,
         edgeTreatment: TileMode,
-    ): RenderEffect = ActualProgressiveBlurEffect(this, size, density, edgeTreatment)
+        grainIntensity: Float,
+    ): RenderEffect =
+        ActualProgressiveBlurEffect(this, size, density, edgeTreatment, grainIntensity)
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -388,7 +414,9 @@ internal class BlurVerticalStops(val stops: List<BlurStop>) : BlurRadiusSpec {
         size: Size,
         density: Density,
         edgeTreatment: TileMode,
-    ): RenderEffect = ActualProgressiveBlurEffect(this, size, density, edgeTreatment)
+        grainIntensity: Float,
+    ): RenderEffect =
+        ActualProgressiveBlurEffect(this, size, density, edgeTreatment, grainIntensity)
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -407,7 +435,9 @@ internal class BlurHorizontalGradient(val start: Dp, val end: Dp) : BlurRadiusSp
         size: Size,
         density: Density,
         edgeTreatment: TileMode,
-    ): RenderEffect = ActualProgressiveBlurEffect(this, size, density, edgeTreatment)
+        grainIntensity: Float,
+    ): RenderEffect =
+        ActualProgressiveBlurEffect(this, size, density, edgeTreatment, grainIntensity)
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -434,7 +464,9 @@ internal class BlurHorizontalStops(val stops: List<BlurStop>) : BlurRadiusSpec {
         size: Size,
         density: Density,
         edgeTreatment: TileMode,
-    ): RenderEffect = ActualProgressiveBlurEffect(this, size, density, edgeTreatment)
+        grainIntensity: Float,
+    ): RenderEffect =
+        ActualProgressiveBlurEffect(this, size, density, edgeTreatment, grainIntensity)
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -458,7 +490,9 @@ internal class BlurLinearGradient(
         size: Size,
         density: Density,
         edgeTreatment: TileMode,
-    ): RenderEffect = ActualProgressiveBlurEffect(this, size, density, edgeTreatment)
+        grainIntensity: Float,
+    ): RenderEffect =
+        ActualProgressiveBlurEffect(this, size, density, edgeTreatment, grainIntensity)
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -491,7 +525,9 @@ internal class BlurLinearStops(val start: DpOffset, val end: DpOffset, val stops
         size: Size,
         density: Density,
         edgeTreatment: TileMode,
-    ): RenderEffect = ActualProgressiveBlurEffect(this, size, density, edgeTreatment)
+        grainIntensity: Float,
+    ): RenderEffect =
+        ActualProgressiveBlurEffect(this, size, density, edgeTreatment, grainIntensity)
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -541,7 +577,9 @@ internal class BlurRadialGradient(
         size: Size,
         density: Density,
         edgeTreatment: TileMode,
-    ): RenderEffect = ActualProgressiveBlurEffect(this, size, density, edgeTreatment)
+        grainIntensity: Float,
+    ): RenderEffect =
+        ActualProgressiveBlurEffect(this, size, density, edgeTreatment, grainIntensity)
 
     fun resolveBlurCenter(size: Size, density: Density): Offset =
         resolveGradientCenter(center, size, density)
@@ -584,7 +622,9 @@ internal class BlurRadialStops(
         size: Size,
         density: Density,
         edgeTreatment: TileMode,
-    ): RenderEffect = ActualProgressiveBlurEffect(this, size, density, edgeTreatment)
+        grainIntensity: Float,
+    ): RenderEffect =
+        ActualProgressiveBlurEffect(this, size, density, edgeTreatment, grainIntensity)
 
     fun resolveBlurCenter(size: Size, density: Density): Offset =
         resolveGradientCenter(center, size, density)
@@ -621,7 +661,9 @@ internal class BlurRadiusShader(val maxRadius: Dp, val shaderBlock: Density.(Siz
         size: Size,
         density: Density,
         edgeTreatment: TileMode,
-    ): RenderEffect = ActualProgressiveBlurEffect(this, size, density, edgeTreatment)
+        grainIntensity: Float,
+    ): RenderEffect =
+        ActualProgressiveBlurEffect(this, size, density, edgeTreatment, grainIntensity)
 
     // Opaque shader-based mask without structural equality.
     // The framework cannot observe the wrapped shader's mutable uniform state. Therefore, no two
@@ -632,11 +674,31 @@ internal class BlurRadiusShader(val maxRadius: Dp, val shaderBlock: Density.(Siz
         "BlurRadiusShader(maxRadius=$maxRadius, shaderBlock=$shaderBlock)"
 }
 
+internal fun sanitizeGrain(grain: Float): Float = if (grain > 0f) grain.coerceAtMost(1f) else 0f
+
+internal val BlurRadiusSpec.isNoOpBlur: Boolean
+    get() =
+        when (this) {
+            is BlurUniform -> radius <= 0.dp
+            is BlurVerticalGradient -> start <= 0.dp && end <= 0.dp
+            is BlurHorizontalGradient -> start <= 0.dp && end <= 0.dp
+            is BlurLinearGradient -> startRadius <= 0.dp && endRadius <= 0.dp
+            is BlurRadialGradient -> startRadius <= 0.dp && endRadius <= 0.dp
+            is BlurVerticalStops -> stops.isNoOpBlur()
+            is BlurHorizontalStops -> stops.isNoOpBlur()
+            is BlurLinearStops -> stops.isNoOpBlur()
+            is BlurRadialStops -> stops.isNoOpBlur()
+            is BlurRadiusShader -> maxRadius <= 0.dp
+        }
+
+private fun List<BlurStop>.isNoOpBlur(): Boolean = fastAll { it.radius <= 0.dp }
+
 internal expect fun ActualProgressiveBlurEffect(
     spec: BlurUniform,
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
+    grainIntensity: Float,
 ): RenderEffect
 
 internal expect fun ActualProgressiveBlurEffect(
@@ -644,6 +706,7 @@ internal expect fun ActualProgressiveBlurEffect(
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
+    grainIntensity: Float,
 ): RenderEffect
 
 internal expect fun ActualProgressiveBlurEffect(
@@ -651,6 +714,7 @@ internal expect fun ActualProgressiveBlurEffect(
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
+    grainIntensity: Float,
 ): RenderEffect
 
 internal expect fun ActualProgressiveBlurEffect(
@@ -658,6 +722,7 @@ internal expect fun ActualProgressiveBlurEffect(
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
+    grainIntensity: Float,
 ): RenderEffect
 
 internal expect fun ActualProgressiveBlurEffect(
@@ -665,6 +730,7 @@ internal expect fun ActualProgressiveBlurEffect(
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
+    grainIntensity: Float,
 ): RenderEffect
 
 internal expect fun ActualProgressiveBlurEffect(
@@ -672,6 +738,7 @@ internal expect fun ActualProgressiveBlurEffect(
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
+    grainIntensity: Float,
 ): RenderEffect
 
 internal expect fun ActualProgressiveBlurEffect(
@@ -679,6 +746,7 @@ internal expect fun ActualProgressiveBlurEffect(
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
+    grainIntensity: Float,
 ): RenderEffect
 
 internal expect fun ActualProgressiveBlurEffect(
@@ -686,6 +754,7 @@ internal expect fun ActualProgressiveBlurEffect(
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
+    grainIntensity: Float,
 ): RenderEffect
 
 internal expect fun ActualProgressiveBlurEffect(
@@ -693,6 +762,7 @@ internal expect fun ActualProgressiveBlurEffect(
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
+    grainIntensity: Float,
 ): RenderEffect
 
 internal expect fun ActualProgressiveBlurEffect(
@@ -700,4 +770,5 @@ internal expect fun ActualProgressiveBlurEffect(
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
+    grainIntensity: Float,
 ): RenderEffect

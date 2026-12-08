@@ -34,6 +34,8 @@ import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.asAndroidColorFilter
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.layer.backdrop.BackdropHost
+import androidx.compose.ui.graphics.layer.backdrop.BackdropHostProvider
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.requirePrecondition
 import androidx.compose.ui.graphics.toAndroidBlendMode
@@ -49,7 +51,8 @@ internal class GraphicsLayerV29(
     override val ownerId: Long,
     private val canvasHolder: CanvasHolder = CanvasHolder(),
     private val canvasDrawScope: CanvasDrawScope = CanvasDrawScope(),
-) : GraphicsLayerImpl {
+    override val backdropHostProvider: BackdropHostProvider? = null,
+) : GraphicsLayerImpl, BackdropLayer {
     private val renderNode: RenderNode = RenderNode("graphicsLayer")
 
     private var size: Size = Size.Zero
@@ -332,6 +335,31 @@ internal class GraphicsLayerV29(
     override fun draw(canvas: Canvas) {
         canvas.nativeCanvas.drawRenderNode(renderNode)
     }
+
+    override fun drawForSnapshot(canvas: Canvas) {
+        draw(canvas)
+    }
+
+    override val backdropHost: BackdropHost?
+        get() = backdropHostProvider?.activeBackdropHost
+
+    override val backdropEffect: RenderEffect?
+        get() = null
+
+    override fun onReleased() {}
+
+    override val recordingCanvas: Canvas
+        get() = canvasHolder.androidCanvas
+
+    override fun isRecordingInto(canvas: android.graphics.Canvas): Boolean =
+        canvasHolder.androidCanvas.internalCanvas === canvas
+
+    override fun recreateImpl(): GraphicsLayerImpl =
+        GraphicsLayerV29(
+            ownerId,
+            canvasHolder = canvasHolder,
+            backdropHostProvider = backdropHostProvider,
+        )
 
     override fun calculateMatrix(): Matrix {
         val m = matrix ?: Matrix().also { matrix = it }

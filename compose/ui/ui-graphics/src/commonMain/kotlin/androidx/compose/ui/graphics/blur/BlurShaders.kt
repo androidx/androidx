@@ -30,6 +30,17 @@ internal object BlurShaders {
     const val UniformPositions = "positions"
     const val UniformCenter = "center"
     const val UniformRadius = "radius"
+    const val UniformGrainAmplitude = "grainAmplitude"
+    const val UniformGrainInvCell = "grainInvCell"
+
+    /** Target size of one procedural grain cell in dp before integer pixel quantization. */
+    const val GrainCellDp = 0.5f
+
+    /**
+     * Scales `0..1` grain for triangular luminance-weighted noise (`1 / (4 * sqrt(2))`). At
+     * mid-gray (`weight = 1.0`) and `grain = 1f`, peak delta is `±0.177` and RMS is `~0.072`.
+     */
+    const val MaxGrainAmplitude = 0.1767767f
 
     /**
      * Maximum blur radius in pixels.
@@ -152,6 +163,44 @@ internal object BlurShaders {
         """
             .trimIndent()
 
+    private val grainCoreSkSl: String =
+        """
+        half triNoise(float2 coord) {
+            float2 cell = floor(coord * $UniformGrainInvCell) + float2(13.37, 29.71);
+            float3 p3 = fract(float3(cell.xyx) * float3(0.1031, 0.1030, 0.0973));
+            p3 += dot(p3, p3.yzx + 33.33);
+            half2 h = half2(fract((p3.xx + p3.yz) * p3.zy));
+            return (h.x + h.y) - 1.0;
+        }
+
+        half4 applyGrain(half4 color, float2 coord, half localIntensity) {
+            if (localIntensity <= 0.0 || color.a <= 0.0) { return color; }
+            half4 straight = unpremul(color);
+            half luma = saturate(dot(straight.rgb, half3(0.2126, 0.7152, 0.0722)));
+            half weight = smoothstep(0.0, 0.12, luma) * (1.0 - smoothstep(0.88, 1.0, luma));
+            half delta = triNoise(coord) * (half($UniformGrainAmplitude) * localIntensity * weight);
+            half3 lo = min(straight.rgb, half3(0.0));
+            half3 hi = max(straight.rgb, half3(1.0));
+            half3 rgb = clamp(straight.rgb + delta, lo, hi);
+            return half4(rgb * straight.a, straight.a);
+        }
+        """
+            .trimIndent()
+
+    fun backdropGrainSkSl(): String =
+        """
+        uniform shader $UniformContent;
+        uniform float $UniformGrainAmplitude;
+        uniform float $UniformGrainInvCell;
+
+        $grainCoreSkSl
+
+        half4 main(float2 coord) {
+            return applyGrain($UniformContent.eval(coord), coord, 1.0);
+        }
+        """
+            .trimIndent()
+
     /**
      * The gradient line is data, not behavior: [UniformStartPoint]/[UniformEndPoint] carry it in
      * layer pixel coordinates, and each pixel projects onto that segment for its intensity
@@ -159,7 +208,7 @@ internal object BlurShaders {
      * variant, so this family is two programs instead of four. The projection form renders
      * pixel-identically to the previous baked-axis form (verified on host raster and device GPU).
      */
-    fun progressiveLinearBlurSkSl(isVerticalBlur: Boolean): String {
+    fun progressiveLinearBlurSkSl(isVerticalBlur: Boolean, withGrain: Boolean = false): String {
         val loopOffset =
             if (isVerticalBlur) "vec2(0.0, i + weightH / weight)"
             else "vec2(i + weightH / weight, 0.0)"
@@ -173,7 +222,7 @@ internal object BlurShaders {
                 "return step(bounds.x, sampleCoord.x) * (1.0 - step(bounds.z, sampleCoord.x));"
             }
 
-        val header =
+        val baseHeader =
             """
             uniform shader content;
             uniform float blurRadius;
@@ -187,6 +236,22 @@ internal object BlurShaders {
             """
                 .trimIndent()
 
+        val header =
+            if (withGrain) {
+                "$baseHeader\nuniform float $UniformGrainAmplitude;\n" +
+                    "uniform float $UniformGrainInvCell;"
+            } else {
+                baseHeader
+            }
+
+        val outputExpr =
+            if (withGrain) {
+                "applyGrain(half4(blur(coord, radius)), coord, " +
+                    "saturate(half(intensity)) * half(smoothstep(1.0, 2.0, radius)))"
+            } else {
+                "half4(blur(coord, radius))"
+            }
+
         val main =
             """
             half4 main(float2 coord) {
@@ -198,15 +263,20 @@ internal object BlurShaders {
                 float intensity = mix(startIntensity, endIntensity, fraction);
                 float radius = blurRadius * intensity;
 
-                return half4(blur(coord, radius));
+                return $outputExpr;
             }
             """
                 .trimIndent()
 
-        return header + "\n\n" + blurCoreSkSl(loopOffset, oddOffset, boundsBody) + "\n\n" + main
+        val core = blurCoreSkSl(loopOffset, oddOffset, boundsBody)
+        return if (withGrain) {
+            "$header\n\n$core\n\n$grainCoreSkSl\n\n$main"
+        } else {
+            "$header\n\n$core\n\n$main"
+        }
     }
 
-    fun maskedBlurSkSl(isVertical: Boolean): String {
+    fun maskedBlurSkSl(isVertical: Boolean, withGrain: Boolean = false): String {
         val loopOffset =
             if (isVertical) "vec2(0.0, i + weightH / weight)" else "vec2(i + weightH / weight, 0.0)"
 
@@ -219,7 +289,7 @@ internal object BlurShaders {
                 "return step(bounds.x, sampleCoord.x) * (1.0 - step(bounds.z, sampleCoord.x));"
             }
 
-        val header =
+        val baseHeader =
             """
             uniform shader content;
             uniform shader mask;
@@ -230,6 +300,22 @@ internal object BlurShaders {
             """
                 .trimIndent()
 
+        val header =
+            if (withGrain) {
+                "$baseHeader\nuniform float $UniformGrainAmplitude;\n" +
+                    "uniform float $UniformGrainInvCell;"
+            } else {
+                baseHeader
+            }
+
+        val outputExpr =
+            if (withGrain) {
+                "applyGrain(half4(blur(coord, finalRadius)), coord, " +
+                    "saturate(half(intensity)) * half(smoothstep(1.0, 2.0, finalRadius)))"
+            } else {
+                "half4(blur(coord, finalRadius))"
+            }
+
         val main =
             """
             half4 main(float2 coord) {
@@ -239,12 +325,17 @@ internal object BlurShaders {
                 float intensity = clamp(mask.eval(maskCoord).a, 0.0, 1.0);
                 float finalRadius = blurRadius * intensity;
 
-                return half4(blur(coord, finalRadius));
+                return $outputExpr;
             }
             """
                 .trimIndent()
 
-        return header + "\n\n" + blurCoreSkSl(loopOffset, oddOffset, boundsBody) + "\n\n" + main
+        val core = blurCoreSkSl(loopOffset, oddOffset, boundsBody)
+        return if (withGrain) {
+            "$header\n\n$core\n\n$grainCoreSkSl\n\n$main"
+        } else {
+            "$header\n\n$core\n\n$main"
+        }
     }
 
     fun multiLinearMaskSkSl(): String {

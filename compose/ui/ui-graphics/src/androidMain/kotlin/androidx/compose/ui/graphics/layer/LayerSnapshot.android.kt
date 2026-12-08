@@ -68,7 +68,7 @@ internal object LayerSnapshotV28 : LayerSnapshotImpl {
         override fun requiresHardwareAcceleration(): Boolean = true
 
         override fun draw(canvas: Canvas) {
-            graphicsLayer.draw(androidx.compose.ui.graphics.Canvas(canvas), null)
+            graphicsLayer.drawSnapshot(androidx.compose.ui.graphics.Canvas(canvas))
         }
     }
 }
@@ -96,7 +96,7 @@ internal object LayerSnapshotV22 : LayerSnapshotImpl {
                     try {
                         // Clear contents of the buffer before rendering
                         canvas.drawColor(Color.Black.toArgb(), PorterDuff.Mode.CLEAR)
-                        graphicsLayer.draw(ComposeCanvas(canvas), null)
+                        graphicsLayer.drawSnapshot(ComposeCanvas(canvas))
                     } finally {
                         surface.unlockCanvasAndPost(canvas)
                     }
@@ -112,7 +112,7 @@ internal object LayerSnapshotV21 : LayerSnapshotImpl {
         val size = graphicsLayer.size
         val bitmap = createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
         val canvas = ComposeCanvas(Canvas(bitmap))
-        graphicsLayer.draw(canvas, null)
+        graphicsLayer.drawSnapshot(canvas)
         return bitmap
     }
 }

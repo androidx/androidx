@@ -20,6 +20,7 @@ import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
+import androidx.annotation.DoNotInline
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpOffset
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 // Progressive-linear (axis-aligned fast path) passes. The gradient line is a start/end-point
 // uniform pair (data), so only the blur pass axis is a source-level variant: two programs.
@@ -38,12 +40,43 @@ private object LinearBlurPasses {
     val vertical = RuntimeShader(BlurShaders.progressiveLinearBlurSkSl(isVerticalBlur = true))
 }
 
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private object LinearGrainBlurPasses {
+    val vertical =
+        RuntimeShader(
+            BlurShaders.progressiveLinearBlurSkSl(isVerticalBlur = true, withGrain = true)
+        )
+}
+
 // Shape-independent masked-blur passes shared by all masked paths.
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private object MaskedBlurPasses {
     val horizontal = RuntimeShader(BlurShaders.maskedBlurSkSl(isVertical = false))
     val vertical = RuntimeShader(BlurShaders.maskedBlurSkSl(isVertical = true))
 }
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private object MaskedGrainBlurPasses {
+    val vertical = RuntimeShader(BlurShaders.maskedBlurSkSl(isVertical = true, withGrain = true))
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+internal object GrainHelperV33 {
+    private val shader = RuntimeShader(BlurShaders.backdropGrainSkSl())
+
+    @DoNotInline
+    fun chainGrain(blurEffect: RenderEffect, density: Density, grain: Float): RenderEffect =
+        synchronized(this) {
+            shader.setGrainUniforms(density, grain)
+            val grainEffect =
+                RenderEffect.createRuntimeShaderEffect(shader, BlurShaders.UniformContent)
+            RenderEffect.createChainEffect(grainEffect, blurEffect)
+        }
+}
+
+// Guards uniform updates + RenderEffect snapshotting on the shared process-wide RuntimeShaders.
+// A single lock keeps nested mask -> maskedEffect calls re-entrant without deadlock risk.
+private val ShaderLock = Any()
 
 // Stop-count-independent intensity mask programs using fixed-size uniform arrays.
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -61,19 +94,23 @@ internal class VerticalBlurRenderEffect(
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
-) : RuntimeShaderBlurRenderEffect(spec, size, density, edgeTreatment) {
+    grain: Float = 0f,
+) : RuntimeShaderBlurRenderEffect(spec, size, density, edgeTreatment, grain) {
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    override fun buildRuntimeShaderEffect(): RenderEffect? =
-        with(density) {
-            fastLinearEffect(
-                spec.start.toPx(),
-                spec.end.toPx(),
-                size,
-                verticalGradient = true,
-                isDecal,
-            )
-        }
+    override fun buildRuntimeShaderEffect(): RenderEffect? {
+        val startPx = with(density) { spec.start.toPx() }
+        val endPx = with(density) { spec.end.toPx() }
+        return fastLinearEffect(
+            startPx,
+            endPx,
+            size,
+            density,
+            verticalGradient = true,
+            isDecal,
+            grain,
+        )
+    }
 }
 
 internal class HorizontalBlurRenderEffect(
@@ -81,19 +118,23 @@ internal class HorizontalBlurRenderEffect(
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
-) : RuntimeShaderBlurRenderEffect(spec, size, density, edgeTreatment) {
+    grain: Float = 0f,
+) : RuntimeShaderBlurRenderEffect(spec, size, density, edgeTreatment, grain) {
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    override fun buildRuntimeShaderEffect(): RenderEffect? =
-        with(density) {
-            fastLinearEffect(
-                spec.start.toPx(),
-                spec.end.toPx(),
-                size,
-                verticalGradient = false,
-                isDecal,
-            )
-        }
+    override fun buildRuntimeShaderEffect(): RenderEffect? {
+        val startPx = with(density) { spec.start.toPx() }
+        val endPx = with(density) { spec.end.toPx() }
+        return fastLinearEffect(
+            startPx,
+            endPx,
+            size,
+            density,
+            verticalGradient = false,
+            isDecal,
+            grain,
+        )
+    }
 }
 
 // Arbitrary (possibly diagonal) lines always go through the mask path, which projects each
@@ -103,7 +144,8 @@ internal class LinearBlurRenderEffect(
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
-) : RuntimeShaderBlurRenderEffect(spec, size, density, edgeTreatment) {
+    grain: Float = 0f,
+) : RuntimeShaderBlurRenderEffect(spec, size, density, edgeTreatment, grain) {
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     override fun buildRuntimeShaderEffect(): RenderEffect? {
@@ -119,9 +161,11 @@ internal class LinearBlurRenderEffect(
             spec.end.toOffset(density),
             maxRadiusPx,
             size,
+            density,
             isDecal,
             intensities,
             positions,
+            grain,
         )
     }
 }
@@ -131,11 +175,20 @@ internal class VerticalStopsBlurRenderEffect(
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
-) : RuntimeShaderBlurRenderEffect(spec, size, density, edgeTreatment) {
+    grain: Float = 0f,
+) : RuntimeShaderBlurRenderEffect(spec, size, density, edgeTreatment, grain) {
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     override fun buildRuntimeShaderEffect(): RenderEffect? =
-        stopsMaskEffect(spec.stops, Offset(0f, 0f), Offset(0f, size.height), size, density, isDecal)
+        stopsMaskEffect(
+            spec.stops,
+            Offset(0f, 0f),
+            Offset(0f, size.height),
+            size,
+            density,
+            isDecal,
+            grain,
+        )
 }
 
 internal class HorizontalStopsBlurRenderEffect(
@@ -143,11 +196,20 @@ internal class HorizontalStopsBlurRenderEffect(
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
-) : RuntimeShaderBlurRenderEffect(spec, size, density, edgeTreatment) {
+    grain: Float = 0f,
+) : RuntimeShaderBlurRenderEffect(spec, size, density, edgeTreatment, grain) {
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     override fun buildRuntimeShaderEffect(): RenderEffect? =
-        stopsMaskEffect(spec.stops, Offset(0f, 0f), Offset(size.width, 0f), size, density, isDecal)
+        stopsMaskEffect(
+            spec.stops,
+            Offset(0f, 0f),
+            Offset(size.width, 0f),
+            size,
+            density,
+            isDecal,
+            grain,
+        )
 }
 
 internal class LinearStopsBlurRenderEffect(
@@ -155,7 +217,8 @@ internal class LinearStopsBlurRenderEffect(
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
-) : RuntimeShaderBlurRenderEffect(spec, size, density, edgeTreatment) {
+    grain: Float = 0f,
+) : RuntimeShaderBlurRenderEffect(spec, size, density, edgeTreatment, grain) {
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     override fun buildRuntimeShaderEffect(): RenderEffect? =
@@ -166,6 +229,7 @@ internal class LinearStopsBlurRenderEffect(
             size,
             density,
             isDecal,
+            grain,
         )
 }
 
@@ -174,7 +238,8 @@ internal class RadialBlurRenderEffect(
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
-) : RuntimeShaderBlurRenderEffect(spec, size, density, edgeTreatment) {
+    grain: Float = 0f,
+) : RuntimeShaderBlurRenderEffect(spec, size, density, edgeTreatment, grain) {
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     override fun buildRuntimeShaderEffect(): RenderEffect? {
@@ -190,9 +255,11 @@ internal class RadialBlurRenderEffect(
             spec.resolveFallOffRadius(size, density),
             maxRadiusPx,
             size,
+            density,
             isDecal,
             intensities,
             positions,
+            grain,
         )
     }
 }
@@ -202,7 +269,8 @@ internal class RadialStopsBlurRenderEffect(
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
-) : RuntimeShaderBlurRenderEffect(spec, size, density, edgeTreatment) {
+    grain: Float = 0f,
+) : RuntimeShaderBlurRenderEffect(spec, size, density, edgeTreatment, grain) {
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     override fun buildRuntimeShaderEffect(): RenderEffect? {
@@ -215,9 +283,11 @@ internal class RadialStopsBlurRenderEffect(
             spec.resolveFallOffRadius(size, density),
             maxRadiusPx,
             size,
+            density,
             isDecal,
             intensities,
             positions,
+            grain,
         )
     }
 }
@@ -227,7 +297,8 @@ internal class ShaderBlurRenderEffect(
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
-) : RuntimeShaderBlurRenderEffect(spec, size, density, edgeTreatment) {
+    grain: Float = 0f,
+) : RuntimeShaderBlurRenderEffect(spec, size, density, edgeTreatment, grain) {
 
     // The wrapped shader carries caller-mutable uniform state, so structural comparison is
     // meaningless; see the equality contract on ProgressiveBlurRenderEffect.
@@ -240,7 +311,14 @@ internal class ShaderBlurRenderEffect(
         if (maxRadiusPx <= 0f) return null
         // The mask's sampled alpha is a 0..1 intensity that the pass scales by maxRadius. Any
         // platform Shader works as the mask input, not just RuntimeShader.
-        return maskedEffect(maxRadiusPx, size, spec.shaderBlock(density, size), isDecal)
+        return maskedEffect(
+            maxRadiusPx,
+            size,
+            density,
+            spec.shaderBlock(density, size),
+            isDecal,
+            grain,
+        )
     }
 }
 
@@ -256,12 +334,23 @@ private fun stopsMaskEffect(
     size: Size,
     density: Density,
     isDecal: Boolean,
+    grain: Float,
 ): RenderEffect? {
     val intensities = FloatArray(BlurStop.MaxStops)
     val positions = FloatArray(BlurStop.MaxStops)
     val maxRadiusPx = fillStops(stops, density, intensities, positions)
     if (maxRadiusPx <= 0f) return null
-    return linearMaskEffect(start, end, maxRadiusPx, size, isDecal, intensities, positions)
+    return linearMaskEffect(
+        start,
+        end,
+        maxRadiusPx,
+        size,
+        density,
+        isDecal,
+        intensities,
+        positions,
+        grain,
+    )
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -269,8 +358,10 @@ private fun fastLinearEffect(
     startRadiusPx: Float,
     endRadiusPx: Float,
     size: Size,
+    density: Density,
     verticalGradient: Boolean,
     isDecal: Boolean,
+    grain: Float,
 ): RenderEffect? {
     val maxRadiusPx = max(startRadiusPx, endRadiusPx)
     if (maxRadiusPx <= 0f) return null
@@ -278,11 +369,16 @@ private fun fastLinearEffect(
     // into per-axis shader source is now just this data.
     val start = Offset(0f, 0f)
     val end = if (verticalGradient) Offset(0f, size.height) else Offset(size.width, 0f)
-    val hPass = LinearBlurPasses.horizontal
-    val vPass = LinearBlurPasses.vertical
-    setLinearPass(hPass, maxRadiusPx, startRadiusPx, endRadiusPx, size, isDecal, start, end)
-    setLinearPass(vPass, maxRadiusPx, startRadiusPx, endRadiusPx, size, isDecal, start, end)
-    return chain(hPass, vPass)
+    return synchronized(ShaderLock) {
+        val hPass = LinearBlurPasses.horizontal
+        val vPass = if (grain > 0f) LinearGrainBlurPasses.vertical else LinearBlurPasses.vertical
+        setLinearPass(hPass, maxRadiusPx, startRadiusPx, endRadiusPx, size, isDecal, start, end)
+        setLinearPass(vPass, maxRadiusPx, startRadiusPx, endRadiusPx, size, isDecal, start, end)
+        if (grain > 0f) {
+            vPass.setGrainUniforms(density, grain)
+        }
+        chain(hPass, vPass)
+    }
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -301,7 +397,6 @@ private fun setLinearPass(
     s.setFloatUniform(BlurShaders.UniformEndIntensity, endRadiusPx / maxRadiusPx)
     s.setFloatUniform(BlurShaders.UniformStartPoint, start.x, start.y)
     s.setFloatUniform(BlurShaders.UniformEndPoint, end.x, end.y)
-    s.setFloatUniform(BlurShaders.UniformUnbounded, if (isDecal) 1f else 0f)
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -310,17 +405,20 @@ private fun linearMaskEffect(
     end: Offset,
     maxRadiusPx: Float,
     size: Size,
+    density: Density,
     isDecal: Boolean,
     intensities: FloatArray,
     positions: FloatArray,
-): RenderEffect {
-    val m = LinearMaskProgram.shader
-    m.setFloatUniform(BlurShaders.UniformStartPoint, start.x, start.y)
-    m.setFloatUniform(BlurShaders.UniformEndPoint, end.x, end.y)
-    m.setFloatUniform(BlurShaders.UniformIntensities, intensities)
-    m.setFloatUniform(BlurShaders.UniformPositions, positions)
-    return maskedEffect(maxRadiusPx, size, m, isDecal)
-}
+    grain: Float,
+): RenderEffect =
+    synchronized(ShaderLock) {
+        val m = LinearMaskProgram.shader
+        m.setFloatUniform(BlurShaders.UniformStartPoint, start.x, start.y)
+        m.setFloatUniform(BlurShaders.UniformEndPoint, end.x, end.y)
+        m.setFloatUniform(BlurShaders.UniformIntensities, intensities)
+        m.setFloatUniform(BlurShaders.UniformPositions, positions)
+        maskedEffect(maxRadiusPx, size, density, m, isDecal, grain)
+    }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun radialMaskEffect(
@@ -328,31 +426,40 @@ private fun radialMaskEffect(
     gradientRadius: Float,
     maxRadiusPx: Float,
     size: Size,
+    density: Density,
     isDecal: Boolean,
     intensities: FloatArray,
     positions: FloatArray,
-): RenderEffect {
-    val m = RadialMaskProgram.shader
-    m.setFloatUniform(BlurShaders.UniformCenter, center.x, center.y)
-    m.setFloatUniform(BlurShaders.UniformRadius, gradientRadius)
-    m.setFloatUniform(BlurShaders.UniformIntensities, intensities)
-    m.setFloatUniform(BlurShaders.UniformPositions, positions)
-    return maskedEffect(maxRadiusPx, size, m, isDecal)
-}
+    grain: Float,
+): RenderEffect =
+    synchronized(ShaderLock) {
+        val m = RadialMaskProgram.shader
+        m.setFloatUniform(BlurShaders.UniformCenter, center.x, center.y)
+        m.setFloatUniform(BlurShaders.UniformRadius, gradientRadius)
+        m.setFloatUniform(BlurShaders.UniformIntensities, intensities)
+        m.setFloatUniform(BlurShaders.UniformPositions, positions)
+        maskedEffect(maxRadiusPx, size, density, m, isDecal, grain)
+    }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun maskedEffect(
     blurRadius: Float,
     size: Size,
+    density: Density,
     maskShader: Shader,
     isDecal: Boolean,
-): RenderEffect {
-    val hPass = MaskedBlurPasses.horizontal
-    val vPass = MaskedBlurPasses.vertical
-    setMaskedPass(hPass, blurRadius, size, maskShader, isDecal)
-    setMaskedPass(vPass, blurRadius, size, maskShader, isDecal)
-    return chain(hPass, vPass)
-}
+    grain: Float,
+): RenderEffect =
+    synchronized(ShaderLock) {
+        val hPass = MaskedBlurPasses.horizontal
+        val vPass = if (grain > 0f) MaskedGrainBlurPasses.vertical else MaskedBlurPasses.vertical
+        setMaskedPass(hPass, blurRadius, size, maskShader, isDecal)
+        setMaskedPass(vPass, blurRadius, size, maskShader, isDecal)
+        if (grain > 0f) {
+            vPass.setGrainUniforms(density, grain)
+        }
+        chain(hPass, vPass)
+    }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun setMaskedPass(
@@ -364,6 +471,13 @@ private fun setMaskedPass(
 ) {
     s.setBaseBlurUniforms(blurRadius, size, isDecal)
     s.setInputShader(BlurShaders.UniformMask, maskShader)
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun RuntimeShader.setGrainUniforms(density: Density, grain: Float) {
+    val cellPx = (BlurShaders.GrainCellDp * density.density).roundToInt().coerceAtLeast(1)
+    setFloatUniform(BlurShaders.UniformGrainAmplitude, grain * BlurShaders.MaxGrainAmplitude)
+    setFloatUniform(BlurShaders.UniformGrainInvCell, 1f / cellPx.toFloat())
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)

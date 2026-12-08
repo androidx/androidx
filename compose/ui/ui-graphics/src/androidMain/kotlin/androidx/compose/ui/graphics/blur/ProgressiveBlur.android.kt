@@ -27,67 +27,78 @@ internal actual fun ActualProgressiveBlurEffect(
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
-): RenderEffect = UniformBlurRenderEffect(spec, size, density, edgeTreatment)
+    grainIntensity: Float,
+): RenderEffect = UniformBlurRenderEffect(spec, size, density, edgeTreatment, grainIntensity)
 
 internal actual fun ActualProgressiveBlurEffect(
     spec: BlurVerticalGradient,
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
-): RenderEffect = VerticalBlurRenderEffect(spec, size, density, edgeTreatment)
+    grainIntensity: Float,
+): RenderEffect = VerticalBlurRenderEffect(spec, size, density, edgeTreatment, grainIntensity)
 
 internal actual fun ActualProgressiveBlurEffect(
     spec: BlurVerticalStops,
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
-): RenderEffect = VerticalStopsBlurRenderEffect(spec, size, density, edgeTreatment)
+    grainIntensity: Float,
+): RenderEffect = VerticalStopsBlurRenderEffect(spec, size, density, edgeTreatment, grainIntensity)
 
 internal actual fun ActualProgressiveBlurEffect(
     spec: BlurHorizontalGradient,
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
-): RenderEffect = HorizontalBlurRenderEffect(spec, size, density, edgeTreatment)
+    grainIntensity: Float,
+): RenderEffect = HorizontalBlurRenderEffect(spec, size, density, edgeTreatment, grainIntensity)
 
 internal actual fun ActualProgressiveBlurEffect(
     spec: BlurHorizontalStops,
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
-): RenderEffect = HorizontalStopsBlurRenderEffect(spec, size, density, edgeTreatment)
+    grainIntensity: Float,
+): RenderEffect =
+    HorizontalStopsBlurRenderEffect(spec, size, density, edgeTreatment, grainIntensity)
 
 internal actual fun ActualProgressiveBlurEffect(
     spec: BlurLinearGradient,
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
-): RenderEffect = LinearBlurRenderEffect(spec, size, density, edgeTreatment)
+    grainIntensity: Float,
+): RenderEffect = LinearBlurRenderEffect(spec, size, density, edgeTreatment, grainIntensity)
 
 internal actual fun ActualProgressiveBlurEffect(
     spec: BlurLinearStops,
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
-): RenderEffect = LinearStopsBlurRenderEffect(spec, size, density, edgeTreatment)
+    grainIntensity: Float,
+): RenderEffect = LinearStopsBlurRenderEffect(spec, size, density, edgeTreatment, grainIntensity)
 
 internal actual fun ActualProgressiveBlurEffect(
     spec: BlurRadialGradient,
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
-): RenderEffect = RadialBlurRenderEffect(spec, size, density, edgeTreatment)
+    grainIntensity: Float,
+): RenderEffect = RadialBlurRenderEffect(spec, size, density, edgeTreatment, grainIntensity)
 
 internal actual fun ActualProgressiveBlurEffect(
     spec: BlurRadialStops,
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
-): RenderEffect = RadialStopsBlurRenderEffect(spec, size, density, edgeTreatment)
+    grainIntensity: Float,
+): RenderEffect = RadialStopsBlurRenderEffect(spec, size, density, edgeTreatment, grainIntensity)
 
 internal actual fun ActualProgressiveBlurEffect(
     spec: BlurRadiusShader,
     size: Size,
     density: Density,
     edgeTreatment: TileMode,
-): RenderEffect = ShaderBlurRenderEffect(spec, size, density, edgeTreatment)
+    grainIntensity: Float,
+): RenderEffect = ShaderBlurRenderEffect(spec, size, density, edgeTreatment, grainIntensity)

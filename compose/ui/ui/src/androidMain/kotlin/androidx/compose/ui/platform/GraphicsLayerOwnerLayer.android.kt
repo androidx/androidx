@@ -77,6 +77,10 @@ internal class GraphicsLayerOwnerLayer(
     private var layoutDirection = LayoutDirection.Ltr
     private val scope = CanvasDrawScope()
     private var mutatedFields: Int = 0
+    private var outsetLeft: Int = 0
+    private var outsetTop: Int = 0
+    private var outsetRight: Int = 0
+    private var outsetBottom: Int = 0
     private var transformOrigin: TransformOrigin = TransformOrigin.Center
     private var outline: Outline? = null
     private var isMatrixDirty = false
@@ -92,13 +96,28 @@ internal class GraphicsLayerOwnerLayer(
 
         if (maybeChangedFields and Fields.Outsets != 0) {
             with(density) {
-                graphicsLayer.setOutsets(
-                    left = scope.outsets.left.roundToPx(),
-                    top = scope.outsets.top.roundToPx(),
-                    right = scope.outsets.right.roundToPx(),
-                    bottom = scope.outsets.bottom.roundToPx(),
-                )
-                invalidate()
+                val left = scope.outsets.left.roundToPx()
+                val top = scope.outsets.top.roundToPx()
+                val right = scope.outsets.right.roundToPx()
+                val bottom = scope.outsets.bottom.roundToPx()
+                if (
+                    left != outsetLeft ||
+                        top != outsetTop ||
+                        right != outsetRight ||
+                        bottom != outsetBottom
+                ) {
+                    graphicsLayer.setOutsets(
+                        left = left,
+                        top = top,
+                        right = right,
+                        bottom = bottom,
+                    )
+                    outsetLeft = left
+                    outsetTop = top
+                    outsetRight = right
+                    outsetBottom = bottom
+                    invalidate()
+                }
             }
         }
         if (maybeChangedFields and Fields.TransformOrigin != 0) {
@@ -164,6 +183,9 @@ internal class GraphicsLayerOwnerLayer(
         }
         if (maybeChangedFields and Fields.RenderEffect != 0) {
             graphicsLayer.renderEffect = scope.renderEffect
+        }
+        if (maybeChangedFields and Fields.BackdropRenderEffect != 0) {
+            graphicsLayer.backdropRenderEffect = scope.backdropRenderEffect
         }
         if (maybeChangedFields and Fields.ColorFilter != 0) {
             graphicsLayer.colorFilter = scope.colorFilter
@@ -370,6 +392,10 @@ internal class GraphicsLayerOwnerLayer(
         size = IntSize(Int.MAX_VALUE, Int.MAX_VALUE)
         outline = null
         mutatedFields = 0
+        outsetLeft = 0
+        outsetTop = 0
+        outsetRight = 0
+        outsetBottom = 0
     }
 
     override fun transform(matrix: Matrix) {

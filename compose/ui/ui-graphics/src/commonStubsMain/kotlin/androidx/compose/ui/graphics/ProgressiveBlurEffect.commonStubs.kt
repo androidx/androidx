@@ -19,6 +19,7 @@ package androidx.compose.ui.graphics
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.blur.BlurRadiusSpec
+import androidx.compose.ui.graphics.blur.sanitizeGrain
 import androidx.compose.ui.unit.Density
 
 @Immutable
@@ -27,8 +28,11 @@ internal class StubProgressiveBlurEffect(
     private val size: Size,
     private val density: Density,
     private val edgeTreatment: TileMode,
+    grain: Float = 0f,
     private val hasStructuralEquality: Boolean = true,
 ) : RenderEffect() {
+
+    private val grain: Float = sanitizeGrain(grain)
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -41,6 +45,7 @@ internal class StubProgressiveBlurEffect(
         if (size != other.size) return false
         if (density != other.density) return false
         if (edgeTreatment != other.edgeTreatment) return false
+        if (grain != other.grain) return false
 
         return true
     }
@@ -50,11 +55,12 @@ internal class StubProgressiveBlurEffect(
         result = 31 * result + size.hashCode()
         result = 31 * result + density.hashCode()
         result = 31 * result + edgeTreatment.hashCode()
+        result = 31 * result + grain.hashCode()
         return result
     }
 
     override fun toString(): String {
         return "ProgressiveBlurEffect(radius=$radius, size=$size, density=$density, " +
-            "edgeTreatment=$edgeTreatment)"
+            "edgeTreatment=$edgeTreatment, grain=$grain)"
     }
 }

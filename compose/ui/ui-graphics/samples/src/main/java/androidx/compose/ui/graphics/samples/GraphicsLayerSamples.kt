@@ -289,3 +289,27 @@ fun GraphicsLayerToImageBitmap(context: Context, layer: GraphicsLayer) {
         imageBitmap.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, outputStream)
     }
 }
+
+@Sampled
+fun DrawScope.GraphicsLayerBackdropRenderEffectSample(layer: GraphicsLayer) {
+    // Content drawn before the layer is its backdrop: a red half and a blue half
+    val halfSize = Size(size.width / 2f, size.height)
+    drawRect(Color.Red, size = halfSize)
+    drawRect(Color.Blue, topLeft = Offset(halfSize.width, 0f), size = halfSize)
+
+    // A layer inset by 20 pixels from the bounds of the destination DrawScope
+    val layerSize =
+        IntSize(
+            (size.width.toInt() - 40).coerceAtLeast(1),
+            (size.height.toInt() - 40).coerceAtLeast(1),
+        )
+    if (layer.size != layerSize) {
+        // The content of the layer itself is a translucent white tint that stays sharp
+        layer.record(size = layerSize) { drawRect(Color.White, alpha = 0.2f) }
+        // Blur the content drawn behind the layer within the layer's bounds
+        layer.backdropRenderEffect = BlurEffect(20f, 20f, TileMode.Clamp)
+    }
+    layer.topLeft = IntOffset(20, 20)
+
+    drawLayer(layer)
+}
