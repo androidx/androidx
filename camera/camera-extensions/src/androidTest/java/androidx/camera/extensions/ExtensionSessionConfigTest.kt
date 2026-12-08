@@ -31,6 +31,7 @@ import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.extensions.util.ExtensionsTestUtil
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.testing.impl.CameraUtil
+import androidx.camera.testing.impl.ExtensionsUtil.assumePcsSupportedForImageCapture
 import androidx.camera.testing.impl.SurfaceTextureProvider
 import androidx.camera.testing.impl.WakelockEmptyActivityRule
 import androidx.camera.testing.impl.fakes.FakeLifecycleOwner
@@ -155,6 +156,7 @@ class ExtensionSessionConfigTest(
 
     @Test
     fun canBindToLifeCycleAndTakeJpegPicture(): Unit = runBlocking {
+        assumePcsSupportedForImageCapture(context)
         val cameraInfo =
             cameraProvider.getCameraInfo(
                 baseCameraSelector,

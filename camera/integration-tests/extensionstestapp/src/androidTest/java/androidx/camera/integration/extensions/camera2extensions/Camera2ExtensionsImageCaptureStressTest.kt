@@ -35,6 +35,7 @@ import androidx.camera.integration.extensions.util.assertImageIsValid
 import androidx.camera.integration.extensions.utils.Camera2ExtensionsUtil.isSamsungGalaxyS24
 import androidx.camera.integration.extensions.utils.CameraIdExtensionModePair
 import androidx.camera.testing.impl.CameraUtil
+import androidx.camera.testing.impl.ExtensionsUtil.assumePcsSupportedForImageCapture
 import androidx.camera.testing.impl.StressTestRule
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.LargeTest
@@ -85,6 +86,7 @@ class Camera2ExtensionsImageCaptureStressTest(private val config: CameraIdExtens
     @Before
     fun setUp(): Unit = runBlocking {
         assumeTrue(Camera2ExtensionsTestUtil.isTargetDeviceExcludedForExtensionsTest())
+        assumePcsSupportedForImageCapture(context)
 
         val (cameraId, extensionMode) = config
 
