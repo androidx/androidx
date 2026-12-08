@@ -308,12 +308,15 @@ class ModeChangeTest {
         // CUJ: Click the "Portrait" radio button.
         SpatialWindow.setPreferredAspectRatio(session, activity, HSM_PORTRAIT_ASPECT_RATIO)
         val portraitSize = awaitMainPanelAspectRatio(HSM_PORTRAIT_ASPECT_RATIO)
-        assertThat(portraitSize.height).isEqualTo(initialHeight)
+        // The main panel keeps its height unless the narrower width would fall below the minimum
+        // window width, as it does at density 240. Then it grows to keep the aspect ratio.
+        assertThat(portraitSize.height).isAtLeast(initialHeight)
 
         // CUJ: Click the "Landscape" radio button.
         SpatialWindow.setPreferredAspectRatio(session, activity, HSM_LANDSCAPE_ASPECT_RATIO)
         val landscapeSize = awaitMainPanelAspectRatio(HSM_LANDSCAPE_ASPECT_RATIO)
-        assertThat(landscapeSize.height).isEqualTo(initialHeight)
+        // Landscape widens the panel, so no minimum applies and the height must not change.
+        assertThat(landscapeSize.height).isEqualTo(portraitSize.height)
     }
 
     /** Blocks until this activity reaches the lifecycle [state]. */
