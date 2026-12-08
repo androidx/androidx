@@ -342,6 +342,30 @@ internal class BaseWidgetDelegate(
         }
 
     /**
+     * Returns the widget instance String identifier stored on the widget identified by
+     * [AppWidgetManager.EXTRA_APPWIDGET_ID] in [activity]'s intent, or `null` if none is stored
+     * yet.
+     *
+     * Returns `null` only during initial mandatory placement (before [setConfigurationResult]
+     * runs), or in the rare case where a prior [GlanceAdaptiveWidgetReceiver.onUpdate] failed to
+     * persist an auto-generated identifier after `configuration_optional` or [requestPin]
+     * placement.
+     *
+     * @param activity Configuration [Activity] started with
+     *   [AppWidgetManager.ACTION_APPWIDGET_CONFIGURE].
+     * @return The stored widget instance String identifier, or `null` if none is stored yet (see
+     *   above).
+     * @throws IllegalArgumentException if [activity]'s intent does not carry a valid
+     *   [AppWidgetManager.EXTRA_APPWIDGET_ID], or if that widget is not a widget of one of this
+     *   app's [GlanceAdaptiveWidgetReceiver]s.
+     */
+    override fun getWidgetId(activity: Activity): String? {
+        val appWidgetId = requireConfiguredAppWidgetId(activity, caller = "getWidgetId")
+        requireGlanceAdaptiveProvider(appWidgetId, caller = "getWidgetId")
+        return readStoredWidgetId(appWidgetId)
+    }
+
+    /**
      * Completes the configuration of the widget identified by [AppWidgetManager.EXTRA_APPWIDGET_ID]
      * in [activity]'s intent, storing [widgetId] in its options, then setting [Activity.RESULT_OK]
      * with the widget's `appWidgetId`.
@@ -370,33 +394,13 @@ internal class BaseWidgetDelegate(
      *   [GlanceAdaptiveWidgetReceiver]s, or if [widgetId] is blank.
      */
     override fun setConfigurationResult(activity: Activity, widgetId: String?) {
-        val appWidgetId =
-            activity.intent?.getIntExtra(
-                AppWidgetManager.EXTRA_APPWIDGET_ID,
-                AppWidgetManager.INVALID_APPWIDGET_ID,
-            ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
-        require(appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-            "setConfigurationResult must be called from a configuration activity started with a " +
-                "valid EXTRA_APPWIDGET_ID"
-        }
-
+        val appWidgetId = requireConfiguredAppWidgetId(activity, caller = "setConfigurationResult")
         val validRequestedWidgetId = requireValidRequestedWidgetId(widgetId)
-        // Checked so that Glance identifiers are never written into another widget's options: a
-        // widget of this app whose receiver is not a GlanceAdaptiveWidgetReceiver, or a widget of
-        // another app, which getAppWidgetInfo only returns if this app also hosts it (for example,
-        // a launcher) or holds BIND_APPWIDGET.
-        val provider = appWidgetManager.getAppWidgetInfo(appWidgetId)?.provider
-        require(provider != null && provider.isGlanceAdaptiveWidgetReceiverOf(context)) {
-            "appWidgetId $appWidgetId is not a widget of a GlanceAdaptiveWidgetReceiver of " +
-                "${context.packageName}, so it cannot be configured through setConfigurationResult"
-        }
+        val provider = requireGlanceAdaptiveProvider(appWidgetId, caller = "setConfigurationResult")
 
         val resolvedWidgetId =
             validRequestedWidgetId
-                ?: appWidgetManager
-                    .getAppWidgetOptions(appWidgetId)
-                    ?.getString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID)
-                    ?.takeIf { it.isNotBlank() }
+                ?: readStoredWidgetId(appWidgetId)
                 ?: WidgetOptionsCache.generateWidgetId()
         // Merged into the options the host placed the widget with. Stored before the result is
         // set, so that the result is not set if storing fails.
@@ -405,6 +409,38 @@ internal class BaseWidgetDelegate(
         val resultValue = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
         activity.setResult(Activity.RESULT_OK, resultValue)
     }
+
+    private fun requireConfiguredAppWidgetId(activity: Activity, caller: String): Int {
+        val appWidgetId =
+            activity.intent?.getIntExtra(
+                AppWidgetManager.EXTRA_APPWIDGET_ID,
+                AppWidgetManager.INVALID_APPWIDGET_ID,
+            ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
+        require(appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            "$caller must be called from a configuration activity started with a valid " +
+                "EXTRA_APPWIDGET_ID"
+        }
+        return appWidgetId
+    }
+
+    private fun requireGlanceAdaptiveProvider(appWidgetId: Int, caller: String): ComponentName {
+        // Checked so that Glance identifiers are never read from or written into another widget's
+        // options: a widget of this app whose receiver is not a GlanceAdaptiveWidgetReceiver, or a
+        // widget of another app, which getAppWidgetInfo only returns if this app also hosts it
+        // (for example, a launcher) or holds BIND_APPWIDGET.
+        val provider = appWidgetManager.getAppWidgetInfo(appWidgetId)?.provider
+        require(provider != null && provider.isGlanceAdaptiveWidgetReceiverOf(context)) {
+            "appWidgetId $appWidgetId is not a widget of a GlanceAdaptiveWidgetReceiver of " +
+                "${context.packageName}, so it cannot be used with $caller"
+        }
+        return provider
+    }
+
+    private fun readStoredWidgetId(appWidgetId: Int): String? =
+        appWidgetManager
+            .getAppWidgetOptions(appWidgetId)
+            ?.getString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID)
+            ?.takeIf { it.isNotBlank() }
 
     /**
      * Returns the callback of a pin request, which stores [requestedWidgetId] in the options of the

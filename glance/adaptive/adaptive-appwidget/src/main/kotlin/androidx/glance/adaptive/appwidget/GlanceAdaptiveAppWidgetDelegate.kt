@@ -65,6 +65,22 @@ internal interface GlanceAdaptiveAppWidgetDelegate : GlanceAdaptiveWidgetDelegat
     ): Boolean
 
     /**
+     * Returns the widget instance String identifier currently stored on the widget being configured
+     * by [activity], or `null` if none has been assigned yet.
+     *
+     * This is a blocking call that reads the widget's options through synchronous
+     * [android.appwidget.AppWidgetManager] Binder calls.
+     *
+     * @param activity The configuration [Activity] started with
+     *   [android.appwidget.AppWidgetManager.ACTION_APPWIDGET_CONFIGURE].
+     * @return The widget's stored String identifier, or `null` if none is assigned yet.
+     * @throws IllegalArgumentException if [activity]'s intent does not carry a valid
+     *   [android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID] or if that widget is not a widget
+     *   of one of this app's [GlanceAdaptiveWidgetReceiver]s.
+     */
+    fun getWidgetId(activity: Activity): String?
+
+    /**
      * Completes the configuration of the widget being configured by [activity], storing [widgetId]
      * on it, then setting the [Activity.RESULT_OK] result expected by the host. The result is not
      * set if this throws. This is a blocking call that returns only once the identifier is stored

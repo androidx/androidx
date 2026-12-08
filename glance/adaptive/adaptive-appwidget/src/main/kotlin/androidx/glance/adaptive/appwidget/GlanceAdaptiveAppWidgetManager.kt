@@ -133,6 +133,53 @@ public suspend fun GlanceAdaptiveWidgetManager.requestPin(
 }
 
 /**
+ * Returns the widget instance identifier for the widget being configured by [activity].
+ *
+ * Call this from a configuration [Activity] started with
+ * [android.appwidget.AppWidgetManager.ACTION_APPWIDGET_CONFIGURE] to identify which widget instance
+ * is being reconfigured and pre-select its current state:
+ * ```kotlin
+ * val manager = GlanceAdaptiveWidgetManager(this)
+ * val currentWidgetId = manager.getWidgetId(this) // null on initial placement
+ * ```
+ *
+ * Behavior:
+ * - Returns `null` only when no identifier is stored yet: during initial mandatory placement
+ *   (before [setConfigurationResult] runs), or in the rare case where a prior
+ *   [GlanceAdaptiveWidgetReceiver.onUpdate] failed to persist an auto-generated identifier after
+ *   `configuration_optional` or [requestPin] placement.
+ * - Returns the stored `widgetId` during reconfiguration (`widgetFeatures="reconfigurable"`),
+ *   including any auto-generated identifier assigned by [GlanceAdaptiveWidgetReceiver] if the
+ *   widget was placed with `configuration_optional`.
+ * - For multi-field configuration stored in app-owned storage (such as Room or DataStore), key
+ *   records by `widgetId`, load existing state from the returned identifier, and save updates
+ *   before calling [setConfigurationResult]. When this returns `null` (initial placement), choose
+ *   or generate your own `widgetId` and pass it to [setConfigurationResult] so you know the key you
+ *   saved under.
+ * - Runs synchronous [android.appwidget.AppWidgetManager] Binder calls (not suspending) so it can
+ *   be called directly during [Activity.onCreate] alongside [setConfigurationResult].
+ *
+ * @param activity configuration [Activity] started with
+ *   [android.appwidget.AppWidgetManager.ACTION_APPWIDGET_CONFIGURE]
+ * @return stored widget instance String identifier, or `null` if none is stored yet (initial
+ *   mandatory placement, or a placement whose auto-generated identifier was not yet persisted)
+ * @throws IllegalArgumentException if [activity]'s intent does not carry a valid
+ *   [android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID], or if that widget is not a widget of
+ *   one of this app's [GlanceAdaptiveWidgetReceiver]s
+ * @throws IllegalStateException if this manager was not created for AppWidget hosts
+ * @see setConfigurationResult
+ * @see GlanceAdaptiveWidgetManager.getActiveInstances
+ */
+public fun GlanceAdaptiveWidgetManager.getWidgetId(activity: Activity): String? {
+    // A local copy, as Kotlin can't smart cast a property declared in another module.
+    val delegate = delegate
+    check(delegate is GlanceAdaptiveAppWidgetDelegate) {
+        "getWidgetId requires a GlanceAdaptiveWidgetManager created for AppWidget hosts"
+    }
+    return delegate.getWidgetId(activity = activity)
+}
+
+/**
  * Completes the configuration of a widget instance from within its configuration [Activity].
  *
  * Stores [widgetId] on the widget being configured, then sets the [Activity.RESULT_OK] result
@@ -149,7 +196,10 @@ public suspend fun GlanceAdaptiveWidgetManager.requestPin(
  *
  * Example usage in a configuration [Activity]:
  * ```kotlin
- * GlanceAdaptiveWidgetManager(this).setConfigurationResult(
+ * val manager = GlanceAdaptiveWidgetManager(this)
+ * val currentWidgetId = manager.getWidgetId(this) // non-null when reconfiguring
+ * // Pre-select UI from currentWidgetId; when the user confirms:
+ * manager.setConfigurationResult(
  *     activity = this,
  *     widgetId = "bucharest_weather",
  * )
@@ -164,6 +214,7 @@ public suspend fun GlanceAdaptiveWidgetManager.requestPin(
  * @throws IllegalArgumentException if [activity]'s intent does not carry a valid
  *   [android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID], or if [widgetId] is blank.
  * @throws IllegalStateException if this manager was not created for AppWidget hosts.
+ * @see getWidgetId
  * @see GlanceAdaptiveWidgetReceiver.onUpdate
  * @see GlanceAdaptiveWidgetManager.getActiveInstances
  * @see GlanceAdaptiveWidgetManager.pushUpdate

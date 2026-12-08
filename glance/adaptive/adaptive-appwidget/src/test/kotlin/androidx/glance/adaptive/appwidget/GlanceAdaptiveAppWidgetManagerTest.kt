@@ -82,10 +82,12 @@ class GlanceAdaptiveAppWidgetManagerTest {
         val widgetId: String?,
     )
 
-    /** AppWidget delegate that records the previews, pin requests, and configuration results. */
+    /** AppWidget delegate that records the previews, pin requests, and configuration calls. */
     private class FakeAppWidgetDelegate : GlanceAdaptiveAppWidgetDelegate {
         val setPreviewCalls = mutableListOf<Pair<String, GlanceAdaptiveTemplate>>()
         val requestPinCalls = mutableListOf<RequestPinCall>()
+        val getWidgetIdCalls = mutableListOf<Activity>()
+        var widgetIdToReturn: String? = null
         val setConfigurationResultCalls = mutableListOf<SetConfigurationResultCall>()
 
         override suspend fun pushUpdate(
@@ -108,6 +110,11 @@ class GlanceAdaptiveAppWidgetManagerTest {
         ): Boolean {
             requestPinCalls += RequestPinCall(widgetName, widgetId, initialData)
             return true
+        }
+
+        override fun getWidgetId(activity: Activity): String? {
+            getWidgetIdCalls += activity
+            return widgetIdToReturn
         }
 
         override fun setConfigurationResult(activity: Activity, widgetId: String?) {
@@ -198,6 +205,40 @@ class GlanceAdaptiveAppWidgetManagerTest {
         assertThrows(IllegalStateException::class.java) {
             runBlocking { manager.requestPin(widgetName = "test_widget") }
         }
+        assertThat(delegate.callCount).isEqualTo(0)
+    }
+
+    @Test
+    fun getWidgetId_withAppWidgetDelegate_forwardsToDelegate() {
+        val delegate = FakeAppWidgetDelegate().apply { widgetIdToReturn = "window_lunch" }
+        val manager = GlanceAdaptiveWidgetManager(delegate)
+        val activity = Robolectric.buildActivity(Activity::class.java).get()
+
+        val result = manager.getWidgetId(activity = activity)
+
+        assertThat(result).isEqualTo("window_lunch")
+        assertThat(delegate.getWidgetIdCalls).containsExactly(activity)
+    }
+
+    @Test
+    fun getWidgetId_withAppWidgetDelegateReturningNull_returnsNull() {
+        val delegate = FakeAppWidgetDelegate().apply { widgetIdToReturn = null }
+        val manager = GlanceAdaptiveWidgetManager(delegate)
+        val activity = Robolectric.buildActivity(Activity::class.java).get()
+
+        val result = manager.getWidgetId(activity = activity)
+
+        assertThat(result).isNull()
+        assertThat(delegate.getWidgetIdCalls).containsExactly(activity)
+    }
+
+    @Test
+    fun getWidgetId_withNonAppWidgetDelegate_throwsIllegalStateException() {
+        val delegate = OtherSurfaceDelegate()
+        val manager = GlanceAdaptiveWidgetManager(delegate)
+        val activity = Robolectric.buildActivity(Activity::class.java).get()
+
+        assertThrows(IllegalStateException::class.java) { manager.getWidgetId(activity = activity) }
         assertThat(delegate.callCount).isEqualTo(0)
     }
 
@@ -491,6 +532,7 @@ class GlanceAdaptiveAppWidgetManagerTest {
             .containsNoneOf(
                 "setPreview",
                 "requestPin",
+                "getWidgetId",
                 "setConfigurationResult",
                 "registerRenderer",
                 "unregisterRenderer",
