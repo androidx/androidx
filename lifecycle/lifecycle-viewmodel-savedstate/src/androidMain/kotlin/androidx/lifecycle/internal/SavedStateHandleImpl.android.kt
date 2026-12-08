@@ -35,7 +35,7 @@ internal actual fun <T> unwrapSavedStateValue(value: T): T {
         val classLoader = SavedStateHandle::class.java.classLoader
         value.classLoader = classLoader
         if (value.read { contains(SAVED_STATE_VALUE_KEY) }) {
-            val innerValue = value.read { toMap()[SAVED_STATE_VALUE_KEY] }
+            val innerValue = (value.read { toMap()[SAVED_STATE_VALUE_KEY] } as List<*>)[0]
             if (innerValue is SavedState) {
                 innerValue.classLoader = classLoader
             }

@@ -32,8 +32,12 @@ internal class LiveDataSavedStateValue<T>(val liveData: MutableLiveData<T>) : Sa
         }
 
     override fun saveState(): SavedState {
-        return if (liveData.isInitialized) savedState(mapOf(SAVED_STATE_VALUE_KEY to value))
-        else savedState()
+        return if (liveData.isInitialized) {
+            // Wrap in ArrayList so bundleOf accepts SparseArray via Serializable (b/592378586).
+            savedState(mapOf(SAVED_STATE_VALUE_KEY to arrayListOf(value)))
+        } else {
+            savedState()
+        }
     }
 
     override fun restoreState(savedState: SavedState?) {
