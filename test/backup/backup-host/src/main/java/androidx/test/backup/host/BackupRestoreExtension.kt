@@ -43,6 +43,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.ReentrantLock
 import java.util.logging.Logger
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
@@ -185,6 +187,10 @@ internal constructor(
     private val suitePropertiesPathProvider: () -> String? = {
         System.getenv(BackupReportKeys.SUITE_PROPERTIES_ENV)
     },
+    private val userUnlockTimeoutMs: Long =
+        BackupDeviceShell.USER_UNLOCK_TIMEOUT.inWholeMilliseconds,
+    private val userUnlockPollIntervalMs: Long =
+        BackupDeviceShell.BOOT_POLL_INTERVAL.inWholeMilliseconds,
 ) : BeforeAllCallback, AfterAllCallback, BeforeEachCallback, AfterEachCallback, ParameterResolver {
 
     internal constructor(
@@ -493,7 +499,62 @@ internal constructor(
 
             runBlocking { deviceImpl.deviceShell.waitForBootCompleted() }
 
-            deviceImpl.cachedDeviceFacts = cachedDeviceFactsFor(extensionContext, deviceImpl)
+            val (currentUser, userState) =
+                runBlocking {
+                    val user = deviceImpl.deviceShell.currentUser()
+                    val state =
+                        if (user == null || user == 0) {
+                            deviceImpl.deviceShell.waitForUserUnlocked(
+                                userId = 0,
+                                timeout = userUnlockTimeoutMs.milliseconds,
+                                pollInterval = userUnlockPollIntervalMs.milliseconds,
+                            )
+                        } else {
+                            null
+                        }
+                    user to state
+                }
+
+            if (currentUser != null && currentUser != 0) {
+                val errorMsg =
+                    "Backup tests run as user $currentUser; only the system user (0) is " +
+                        "supported. Switch to user 0 (adb shell am switch-user 0)."
+                capture.preconditionFailed = true
+                extensionContext.reportPreconditionFailure(
+                    BackupErrorCode.UNKNOWN_ERROR,
+                    errorMsg,
+                )
+                throw IllegalStateException(errorMsg)
+            }
+
+            if (userState != null && userState in BackupDeviceShell.LOCKED_USER_STATES) {
+                val hasScreenLock = runBlocking {
+                    try {
+                        deviceImpl.deviceShell.hasSecureScreenLock()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                val errorMsg =
+                    if (hasScreenLock == true) {
+                        "Device $serial: user 0 is still locked ($userState) because a screen " +
+                            "lock is set. Unlock the device once after boot."
+                    } else {
+                        "Device $serial: user 0 is still locked ($userState). Unlock the device " +
+                            "or wait for boot unlock to finish."
+                    }
+                capture.preconditionFailed = true
+                extensionContext.reportPreconditionFailure(
+                    BackupErrorCode.UNKNOWN_ERROR,
+                    errorMsg,
+                )
+                throw IllegalStateException(errorMsg)
+            }
+
+            deviceImpl.cachedDeviceFacts =
+                cachedDeviceFactsFor(extensionContext, deviceImpl, currentUser, userState)
             capture.addParticipant(deviceImpl)
             participantRegistered = true
             prepareResolvedController(
@@ -646,14 +707,48 @@ internal constructor(
         context: ExtensionContext,
         controller: BackupRestoreControllerImpl,
     ): DeviceFacts =
+        cachedDeviceFactsFor(context, controller) {
+            DeviceFactsReader.read(controller.deviceShell, controller.apiLevel)
+        }
+
+    /**
+     * Returns cached [DeviceFacts] for [controller], reusing [currentUser] and [userState] when
+     * reading from the device for the first time.
+     */
+    internal fun cachedDeviceFactsFor(
+        context: ExtensionContext,
+        controller: BackupRestoreControllerImpl,
+        currentUser: Int?,
+        userState: String?,
+    ): DeviceFacts =
+        cachedDeviceFactsFor(context, controller) {
+            DeviceFactsReader.read(
+                controller.deviceShell,
+                controller.apiLevel,
+                currentUser,
+                userState,
+            )
+        }
+
+    private fun cachedDeviceFactsFor(
+        context: ExtensionContext,
+        controller: BackupRestoreControllerImpl,
+        reader: suspend () -> DeviceFacts,
+    ): DeviceFacts =
         context.root
             .getStore(NAMESPACE)
             .getOrComputeIfAbsent(
                 DeviceFactsKey(controller.serialNumber),
                 {
-                    runBlocking {
-                        DeviceFactsReader.read(controller.deviceShell, controller.apiLevel)
+                    val facts = runBlocking { reader() }
+                    logger.info(
+                        DeviceFactsReader.formatPreflightSummary(controller.serialNumber, facts)
+                    )
+                    for (warning in
+                        DeviceFactsReader.preflightWarnings(controller.serialNumber, facts)) {
+                        logger.warning(warning)
                     }
+                    facts
                 },
                 DeviceFacts::class.java,
             )

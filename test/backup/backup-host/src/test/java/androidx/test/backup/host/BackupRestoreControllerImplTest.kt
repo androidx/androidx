@@ -794,12 +794,87 @@ class BackupRestoreControllerImplTest {
             listOf(
                 "input keyevent KEYCODE_WAKEUP",
                 "wm dismiss-keyguard",
+                "dumpsys window",
                 "cmd package resolve-activity --brief -c android.intent.category.LAUNCHER $PACKAGE",
                 "am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER " +
                     "-n '$PACKAGE/$PACKAGE.MainActivity'",
             ),
             device.commands,
         )
+    }
+
+    @Test
+    fun launchAppWarnsWhenKeyguardRemainsShowingWithoutFailing() = runBlocking {
+        device.onShell { command ->
+            when {
+                command == "dumpsys window" -> shellOutput("    isKeyguardShowing=true\n")
+                command.contains("resolve-activity") ->
+                    shellOutput("priority=0 isDefault=true\n$PACKAGE/$PACKAGE.MainActivity\n")
+                else -> shellOutput()
+            }
+        }
+        val warnings = mutableListOf<String>()
+        val logger =
+            java.util.logging.Logger.getLogger(BackupRestoreControllerImpl::class.java.name)
+        val handler =
+            object : java.util.logging.Handler() {
+                override fun publish(record: java.util.logging.LogRecord) {
+                    if (record.level == java.util.logging.Level.WARNING) {
+                        warnings += record.message.orEmpty()
+                    }
+                }
+
+                override fun flush() {}
+
+                override fun close() {}
+            }
+        logger.addHandler(handler)
+        try {
+            controller.launchApp()
+        } finally {
+            logger.removeHandler(handler)
+        }
+
+        assertTrue(device.commands.any { it.startsWith("am start -W ") })
+        assertTrue(
+            warnings.any { "Keyguard is still showing" in it && FAKE_SERIAL in it },
+            "Expected keyguard warning, got: $warnings",
+        )
+    }
+
+    @Test
+    fun launchAppDoesNotWarnWhenKeyguardIsDismissed() = runBlocking {
+        device.onShell { command ->
+            when {
+                command == "dumpsys window" -> shellOutput("    isKeyguardShowing=false\n")
+                command.contains("resolve-activity") ->
+                    shellOutput("priority=0 isDefault=true\n$PACKAGE/$PACKAGE.MainActivity\n")
+                else -> shellOutput()
+            }
+        }
+        val warnings = mutableListOf<String>()
+        val logger =
+            java.util.logging.Logger.getLogger(BackupRestoreControllerImpl::class.java.name)
+        val handler =
+            object : java.util.logging.Handler() {
+                override fun publish(record: java.util.logging.LogRecord) {
+                    if (record.level == java.util.logging.Level.WARNING) {
+                        warnings += record.message.orEmpty()
+                    }
+                }
+
+                override fun flush() {}
+
+                override fun close() {}
+            }
+        logger.addHandler(handler)
+        try {
+            controller.launchApp()
+        } finally {
+            logger.removeHandler(handler)
+        }
+
+        assertTrue(warnings.none { "Keyguard" in it }, "Unexpected keyguard warning: $warnings")
     }
 
     @Test
