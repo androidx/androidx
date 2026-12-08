@@ -19,6 +19,7 @@ package androidx.webkit;
 import static androidx.webkit.test.common.WebkitUtils.waitForNextQueueElement;
 
 import android.os.Bundle;
+import android.os.Looper;
 import android.util.Pair;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -38,11 +39,15 @@ import org.junit.runner.RunWith;
 
 import java.io.IOException;
 import java.net.ServerSocket;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import okhttp3.HttpUrl;
 import okhttp3.mockwebserver.Dispatcher;
@@ -727,6 +732,90 @@ public class NavigationListenerTest {
         Assert.assertEquals(startNavigation, visibleNavigation);
     }
 
+    private String getCanonicalUrlSync(@NonNull Page page, @NonNull Executor executor) {
+        Future<String> urlFuture = WebkitUtils.callbackToFuture(receiver ->
+                WebkitUtils.onMainThreadSync(
+                        () -> page.getCanonicalUrl(executor, receiver::onResult)));
+        return WebkitUtils.waitForFuture(urlFuture);
+    }
+
+    @Test
+    public void testPageGetCanonicalUrl_withCustomExecutor() {
+        WebkitUtils.checkFeature(WebViewFeature.PAGE_GET_CANONICAL_URL);
+        final String expectedCanonicalUrl = "https://example.com/canonical";
+        mWebViewOnUiThread.loadUrl(getCanonicalPageUrl(expectedCanonicalUrl));
+
+        Page loadedPage = waitForNextQueueElement(mListener.mOnPageLoadEventFiredQueue);
+        AtomicBoolean ranOnExecutor = new AtomicBoolean(false);
+        Executor customExecutor = command -> {
+            ranOnExecutor.set(true);
+            command.run();
+        };
+
+        String canonicalUrl = getCanonicalUrlSync(loadedPage, customExecutor);
+        Assert.assertTrue(ranOnExecutor.get());
+        Assert.assertEquals(expectedCanonicalUrl, canonicalUrl);
+    }
+
+    @Test
+    public void testPageGetCanonicalUrl_defaultMainThreadExecutor() {
+        WebkitUtils.checkFeature(WebViewFeature.PAGE_GET_CANONICAL_URL);
+        final String expectedCanonicalUrl = "https://example.com/canonical";
+        mWebViewOnUiThread.loadUrl(getCanonicalPageUrl(expectedCanonicalUrl));
+
+        Page loadedPage = waitForNextQueueElement(mListener.mOnPageLoadEventFiredQueue);
+        AtomicBoolean ranOnMainThread = new AtomicBoolean(false);
+        Future<String> urlFuture = WebkitUtils.callbackToFuture(receiver ->
+                WebkitUtils.onMainThreadSync(() -> loadedPage.getCanonicalUrl(canonicalUrl -> {
+                    ranOnMainThread.set(Looper.myLooper() == Looper.getMainLooper());
+                    receiver.onResult(canonicalUrl);
+                })));
+
+        String canonicalUrl = WebkitUtils.waitForFuture(urlFuture);
+        Assert.assertTrue(ranOnMainThread.get());
+        Assert.assertEquals(expectedCanonicalUrl, canonicalUrl);
+    }
+
+    @Test
+    public void testPageGetCanonicalUrl_noneDeclared() {
+        WebkitUtils.checkFeature(WebViewFeature.PAGE_GET_CANONICAL_URL);
+        mWebViewOnUiThread.loadUrl(getSuccessUrl());
+
+        Page loadedPage = waitForNextQueueElement(mListener.mOnPageLoadEventFiredQueue);
+        Assert.assertNull(getCanonicalUrlSync(loadedPage, Runnable::run));
+    }
+
+    @Test
+    public void testPageGetCanonicalUrl_rejectsNonHttpSchemesAndInvalidUrls() {
+        WebkitUtils.checkFeature(WebViewFeature.PAGE_GET_CANONICAL_URL);
+        List<String> rejectedHrefs = Arrays.asList(
+                "javascript:alert(1)",
+                "ftp://example.com/file",
+                "about:blank",
+                "http://:invalid");
+
+        for (String href : rejectedHrefs) {
+            mListener.clearRecordedEvents();
+            mWebViewOnUiThread.loadUrl(getCanonicalPageUrl(href));
+            Page loadedPage = waitForNextQueueElement(mListener.mOnPageLoadEventFiredQueue);
+            Assert.assertNull(
+                    "Expected null canonical URL for href: " + href,
+                    getCanonicalUrlSync(loadedPage, Runnable::run));
+        }
+    }
+
+    @Test
+    public void testPageGetCanonicalUrl_afterPageDeleted() {
+        WebkitUtils.checkFeature(WebViewFeature.PAGE_GET_CANONICAL_URL);
+        mWebViewOnUiThread.loadUrl(getCanonicalPageUrl("https://example.com/page1"));
+        Page page1 = waitForNextQueueElement(mListener.mOnPageLoadEventFiredQueue);
+
+        mWebViewOnUiThread.loadUrl(getSuccessUrl());
+        Page deletedPage = waitForNextQueueElement(mListener.mOnPageDeletedQueue);
+        Assert.assertEquals(page1, deletedPage);
+        Assert.assertNull(getCanonicalUrlSync(page1, Runnable::run));
+    }
+
     @NonNull
     private String getSuccessUrl() {
         return mWebServer.url("/").toString();
@@ -741,6 +830,12 @@ public class NavigationListenerTest {
     private String getRedirectUrl(String destination) {
         return mWebServer.url("/redirect").newBuilder().addQueryParameter("destination",
                 destination).build().toString();
+    }
+
+    @NonNull
+    private String getCanonicalPageUrl(@NonNull String canonicalHref) {
+        return mWebServer.url("/canonical").newBuilder().addQueryParameter("href",
+                canonicalHref).build().toString();
     }
 
     /**
@@ -763,6 +858,13 @@ public class NavigationListenerTest {
                 Assert.assertNotNull(destination);
                 response.setResponseCode(301);
                 response.setHeader("Location", destination);
+            } else if (!segments.isEmpty() && "canonical".equals(segments.get(0))) {
+                String href = url.queryParameter("href");
+                Assert.assertNotNull(href);
+                response.setHeader("Content-Type", "text/html");
+                response.setBody("<!DOCTYPE html>\n"
+                        + "<head><link rel=\"canonical\" href=\"" + href + "\"></head>\n"
+                        + "<body><h1>Canonical</h1></body>");
             } else {
                 response.setHeader("Content-Type", "text/html");
                 response.setBody("<!DOCTYPE html>\n"
