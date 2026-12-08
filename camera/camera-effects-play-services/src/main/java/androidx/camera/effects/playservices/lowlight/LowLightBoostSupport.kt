@@ -35,15 +35,15 @@ internal object LowLightBoostSupport {
     private const val MAX_SUPPORTED_DIMENSION = 2560
 
     /**
-     * Maximum pixel area (2048 * 2048 = 4 * 1024 * 1024 = 4,194,304 pixels, covering standard
-     * camera resolutions up to 2560x1440 16:9 and 2048x2048 1:1) supported by the Low Light Boost
+     * Maximum pixel area (2560 * 1920 = 4,915,200 pixels, covering standard camera resolutions up
+     * to 2560x1920 4:3, 2560x1440 16:9, and 2048x2048 1:1) supported by the Low Light Boost
      * pipeline.
      */
-    private const val MAX_SUPPORTED_AREA_PIXELS = 4L * 1024 * 1024
+    private const val MAX_SUPPORTED_AREA_PIXELS = 2560L * 1920L
 
     /**
-     * Returns true if [resolution] satisfies Google Play Services Low Light Boost hardware and
-     * model constraints (`width <= 2560`, `height <= 2560`, and `width * height <= 4,194,304`).
+     * Returns true if [resolution] satisfies Low Light Boost resolution bounds (`width <= 2560`,
+     * `height <= 2560`, and `width * height <= 4,915,200`).
      */
     internal fun isResolutionSupported(resolution: Size): Boolean {
         return resolution.width <= MAX_SUPPORTED_DIMENSION &&
@@ -65,7 +65,7 @@ internal object LowLightBoostSupport {
                         "Unsupported resolution for Low Light Boost: $resolution. " +
                             "Low Light Boost requires width <= $MAX_SUPPORTED_DIMENSION, " +
                             "height <= $MAX_SUPPORTED_DIMENSION, and area <= " +
-                            "$MAX_SUPPORTED_AREA_PIXELS pixels (4MP).",
+                            "$MAX_SUPPORTED_AREA_PIXELS pixels (2560x1920).",
                     ),
                 logMessage =
                     "Resolution $resolution exceeds maximum supported resolution for Low Light " +

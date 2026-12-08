@@ -21,6 +21,7 @@ import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Status
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import java.util.concurrent.CancellationException
 import org.junit.After
 import org.junit.Before
@@ -44,18 +45,40 @@ class LowLightBoostSupportTest {
     }
 
     @Test
-    fun supportedResolutionAndUnknownSupport_haveNoReason() {
-        assertThat(LowLightBoostSupport.unsupportedReasonOrNull(Size(1920, 1080), "0")).isNull()
+    fun supportedResolutionsAndUnknownSupport_haveNoReason() {
+        listOf(
+                Size(1920, 1080),
+                Size(2560, 1440),
+                Size(2048, 2048),
+                Size(2560, 1920),
+                Size(1920, 2560),
+            )
+            .forEach { size ->
+                assertWithMessage("size=$size")
+                    .that(LowLightBoostSupport.unsupportedReasonOrNull(size, "0"))
+                    .isNull()
+            }
     }
 
     @Test
-    fun unsupportedResolution_hasUnsupportedStreamReason() {
-        // Act.
-        val reason = LowLightBoostSupport.unsupportedReasonOrNull(Size(3840, 2160), "0")
-
-        // Assert.
-        val error = requireNotNull(reason).error
-        assertThat(error.errorCode).isEqualTo(LowLightBoostException.ERROR_UNSUPPORTED_STREAM)
+    fun unsupportedResolutions_haveUnsupportedStreamReason() {
+        listOf(
+                Size(2560, 1921),
+                Size(1921, 2560),
+                Size(2560, 2560),
+                Size(2561, 1440),
+                Size(1440, 2561),
+                Size(3840, 2160),
+            )
+            .forEach { size ->
+                val reason = LowLightBoostSupport.unsupportedReasonOrNull(size, "0")
+                assertWithMessage("size=$size").that(reason).isNotNull()
+                val error = requireNotNull(reason).error
+                assertWithMessage("size=$size")
+                    .that(error.errorCode)
+                    .isEqualTo(LowLightBoostException.ERROR_UNSUPPORTED_STREAM)
+                assertWithMessage("size=$size").that(error).hasMessageThat().contains("4915200")
+            }
     }
 
     @Test

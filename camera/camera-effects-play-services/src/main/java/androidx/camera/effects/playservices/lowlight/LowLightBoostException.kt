@@ -99,8 +99,8 @@ public constructor(
         public const val ERROR_NOT_SUPPORTED: Int = 1
 
         /**
-         * **Permanent for the current stream configuration:** The bound stream resolution (`> 2560`
-         * pixels on a side or `> 4,194,304` total pixels) or dataspace is unsupported.
+         * **Permanent for the current stream configuration:** The bound stream's resolution exceeds
+         * the supported limits, or its dataspace is unsupported.
          */
         public const val ERROR_UNSUPPORTED_STREAM: Int = 2
 
@@ -114,10 +114,10 @@ public constructor(
         public const val ERROR_MODULE_INSTALL_FAILED: Int = 3
 
         /**
-         * Creating or maintaining the Google Play Services Low Light Boost session failed (for
-         * example, transient service failures or session-limit conflicts exhausted retries, the
-         * active session disconnected or stopped producing frames, or Play Services rejected the
-         * session).
+         * Creating or maintaining the Google Play Services Low Light Boost session failed. This can
+         * occur if transient service failures or session-limit conflicts exhausted retries, Play
+         * Services rejected the session, or the active session disconnected or stopped producing
+         * boosted frames (for example, due to device memory or GPU limits).
          *
          * The effect retries transient failures automatically, starts a fresh attempt when a paused
          * stream resumes or rebinds, and retries if [LowLightBoostEffect.isLowLightBoostEnabled] is
