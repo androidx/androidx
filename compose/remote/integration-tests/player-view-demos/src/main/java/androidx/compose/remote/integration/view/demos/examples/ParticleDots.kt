@@ -187,10 +187,10 @@ fun ants(
                     save()
                     val y = cos(lat) * rad
                     val scaleX = sqrt(rad * rad - y * y)
-                    scaleX.toFloat()
+                    val _ = scaleX.toFloat()
                     val x = cos(lon + angle) * scaleX
-                    x.toFloat()
-                    y.toFloat()
+                    val _ = x.toFloat()
+                    val _ = y.toFloat()
                     // painter.setAlpha(1f).commit()
                     // rotate((atan2(sin(dLon)*scaleX - dScaleX*cos(dLon),
                     // sin(dLat)*rad)).toFloat(),0f,0f)
@@ -270,12 +270,12 @@ fun droppingEngine3(
                     save()
                     val y = cos(lat) * rad
                     val scaleX = sqrt(rad * rad - y * y)
-                    scaleX.toFloat()
+                    val _ = scaleX.toFloat()
                     val x = cos(lon) * scaleX
-                    x.toFloat()
-                    y.toFloat()
+                    val _ = x.toFloat()
+                    val _ = y.toFloat()
                     val scaleEdge = (invert(abs(hypot(x - rx, y - ry) - ring) / 100f + 1f) + 1f)
-                    scaleEdge.toFloat()
+                    val _ = scaleEdge.toFloat()
                     painter.setAlpha((scaleEdge - 1f).toFloat()).commit()
                     // rotate((atan2(sin(dLon)*scaleX - dScaleX*cos(dLon),
                     // sin(dLat)*rad)).toFloat(),0f,0f)

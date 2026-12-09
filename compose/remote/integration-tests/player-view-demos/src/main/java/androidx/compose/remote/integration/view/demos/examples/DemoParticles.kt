@@ -175,7 +175,7 @@ fun maze(): RemoteComposeWriter {
         val walls = floatArrayOf(left, right, top, bottom)
         rc.painter.setColor(Color(0xFF09A804).toArgb()).commit()
         drawRelatedWalls(rc, walls, x1, y1, gap, mDim, w, h)
-        gap.toFloat()
+        val _ = gap.toFloat()
 
         rc.painter
             .setColor(Color(0xFF866767).toArgb())
@@ -461,7 +461,7 @@ fun psMaze2(
         val bottom = rc.addFloatArray(mazeWalls[3])
         val walls = floatArrayOf(left, right, top, bottom)
 
-        gap.toFloat()
+        val _ = gap.toFloat()
 
         rc.painter
             .setColor(Color(0x8B1A50B0).toArgb())

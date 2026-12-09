@@ -154,10 +154,10 @@ public fun createSquirclePath(
     val right = cx + halfWidth
     val bottom = cy + halfHeight
     // flush the calculations
-    left.toFloat()
-    top.toFloat()
-    right.toFloat()
-    bottom.toFloat()
+    val _ = left.toFloat()
+    val _ = top.toFloat()
+    val _ = right.toFloat()
+    val _ = bottom.toFloat()
 
     squariclePath.cubicTo(
         right - cornerRadius + controlOffset,

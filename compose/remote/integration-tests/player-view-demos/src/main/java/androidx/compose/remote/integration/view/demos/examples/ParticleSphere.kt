@@ -132,8 +132,8 @@ fun droppingEngine2(
                     val y = cos(lat) * rad
                     val x = cos(lon + angle) * sqrt(rad * rad - y * y)
 
-                    x.toFloat()
-                    y.toFloat()
+                    val _ = x.toFloat()
+                    val _ = y.toFloat()
                     // painter.setAlpha(1f).commit()
                     translate(
                         (x * (pos + 1f) + centerX - (size / 2f)).toFloat(),
