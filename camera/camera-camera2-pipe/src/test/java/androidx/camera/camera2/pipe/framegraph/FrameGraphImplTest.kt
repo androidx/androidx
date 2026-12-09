@@ -20,11 +20,14 @@ import android.content.Context
 import android.graphics.Rect
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.params.MeteringRectangle
 import android.util.Size
+import androidx.camera.camera2.pipe.AeMode
 import androidx.camera.camera2.pipe.AfMode
 import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.CameraStream
 import androidx.camera.camera2.pipe.CameraTimestamp
+import androidx.camera.camera2.pipe.FlashMode
 import androidx.camera.camera2.pipe.Frame
 import androidx.camera.camera2.pipe.FrameBuffer
 import androidx.camera.camera2.pipe.FrameBuffers.tryPeekFirst
@@ -1781,6 +1784,245 @@ class FrameGraphImplTest {
                 reprocessingFrameGraph.close()
                 localCameraPipeSimulator.close()
             }
+        }
+
+    @Test
+    fun sessionClose_defaultReset3AOnClose_revertsSessionLocksAndUpdates() = testScope.runTest {
+        initialize(this)
+        val stream = frameGraph.streams[streamConfig1]!!.id
+        val buffer = frameGraph.captureWith(setOf(stream), capacity = 2)
+        frameGraph.simulateNextFrame()
+
+        frameGraph.update3A(aeMode = AeMode.ON_AUTO_FLASH, afMode = AfMode.CONTINUOUS_PICTURE)
+        frameGraph.simulateNextFrame()
+
+        val session = frameGraph.acquireSession()
+        assertThat(session.reset3AOnClose).isTrue()
+        session.update3A(aeMode = AeMode.ON, flashMode = FlashMode.TORCH)
+        session.lock3A(
+            aeLockBehavior = Lock3ABehavior.IMMEDIATE,
+            afLockBehavior = Lock3ABehavior.IMMEDIATE,
+            awbLockBehavior = Lock3ABehavior.IMMEDIATE,
+        )
+        // Drain the repeating + one-shot AF trigger frames submitted during the session.
+        frameGraph.simulateNextFrame()
+        frameGraph.simulateNextFrame()
+
+        val processor =
+            checkNotNull(
+                cameraPipeSimulator.fakeCameraBackend.cameraControllers
+                    .single()
+                    .currentCaptureSequenceProcessor
+            )
+        processor.clearEvents()
+
+        session.close()
+        advanceUntilIdle()
+
+        val afCancelSubmits =
+            processor.events.filterIsInstance<FakeCaptureSequenceProcessor.Submit>().filter {
+                it.captureSequence.requiredParameters[CaptureRequest.CONTROL_AF_TRIGGER] ==
+                    CaptureRequest.CONTROL_AF_TRIGGER_CANCEL
+            }
+        assertThat(afCancelSubmits).isNotEmpty()
+        // Advance past the queued one-shot AF cancel trigger to inspect the active repeating frame.
+        val repeatingParams = generateSequence {
+            frameGraph.simulateNextFrame()
+        }
+            .first { it.requestSequence.repeating }
+            .requestSequence
+            .requiredParameters
+        assertThat(repeatingParams[CaptureRequest.CONTROL_AE_MODE])
+            .isEqualTo(AeMode.ON_AUTO_FLASH.value)
+        assertThat(repeatingParams[CaptureRequest.CONTROL_AF_MODE])
+            .isEqualTo(AfMode.CONTINUOUS_PICTURE.value)
+        assertThat(repeatingParams[CaptureRequest.FLASH_MODE]).isNull()
+        assertThat(repeatingParams[CaptureRequest.CONTROL_AE_LOCK]).isNull()
+        assertThat(repeatingParams[CaptureRequest.CONTROL_AWB_LOCK]).isNull()
+
+        buffer.close()
+    }
+
+    @Test
+    fun sessionClose_reset3AOnCloseFalse_preserves3ALocksAndState() = testScope.runTest {
+        initialize(this)
+        val stream = frameGraph.streams[streamConfig1]!!.id
+        val buffer = frameGraph.captureWith(setOf(stream), capacity = 2)
+        frameGraph.simulateNextFrame()
+
+        frameGraph.update3A(aeMode = AeMode.ON_AUTO_FLASH, afMode = AfMode.CONTINUOUS_PICTURE)
+        frameGraph.simulateNextFrame()
+
+        val meteringRegion = MeteringRectangle(10, 10, 100, 100, 1)
+        val session = frameGraph.acquireSession()
+        session.update3A(
+            aeMode = AeMode.ON,
+            flashMode = FlashMode.TORCH,
+            aeRegions = listOf(meteringRegion),
+        )
+        session.lock3A(
+            aeLockBehavior = Lock3ABehavior.IMMEDIATE,
+            afLockBehavior = Lock3ABehavior.IMMEDIATE,
+            awbLockBehavior = Lock3ABehavior.IMMEDIATE,
+        )
+        session.reset3AOnClose = false
+        assertThat(session.reset3AOnClose).isFalse()
+
+        // Drain the repeating + one-shot AF trigger frames submitted during the session.
+        frameGraph.simulateNextFrame()
+        frameGraph.simulateNextFrame()
+
+        val processor =
+            checkNotNull(
+                cameraPipeSimulator.fakeCameraBackend.cameraControllers
+                    .single()
+                    .currentCaptureSequenceProcessor
+            )
+        processor.clearEvents()
+
+        session.close()
+        advanceUntilIdle()
+
+        // Closing with reset3AOnClose = false must not revert 3A state or submit AF cancel.
+        assertThat(processor.events).isEmpty()
+
+        val repeatingFrame = frameGraph.simulateNextFrame()
+        assertThat(repeatingFrame.requestSequence.repeating).isTrue()
+        val repeatingParams = repeatingFrame.requestSequence.requiredParameters
+        assertThat(repeatingParams[CaptureRequest.CONTROL_AE_MODE]).isEqualTo(AeMode.ON.value)
+        assertThat(repeatingParams[CaptureRequest.CONTROL_AF_MODE])
+            .isEqualTo(AfMode.CONTINUOUS_PICTURE.value)
+        assertThat(repeatingParams[CaptureRequest.FLASH_MODE]).isEqualTo(FlashMode.TORCH.value)
+        assertThat(repeatingParams[CaptureRequest.CONTROL_AE_REGIONS])
+            .isEqualTo(arrayOf(meteringRegion))
+        assertThat(repeatingParams[CaptureRequest.CONTROL_AE_LOCK]).isEqualTo(true)
+        assertThat(repeatingParams[CaptureRequest.CONTROL_AWB_LOCK]).isEqualTo(true)
+
+        buffer.close()
+    }
+
+    @Test
+    fun useSession_reset3AOnCloseFalse_preserves3AAndSubsequentSessionKeepsBaseline() =
+        testScope.runTest {
+            initialize(this)
+            val stream = frameGraph.streams[streamConfig1]!!.id
+            val buffer = frameGraph.captureWith(setOf(stream), capacity = 2)
+            frameGraph.simulateNextFrame()
+
+            frameGraph.useSession { session ->
+                session.update3A(aeMode = AeMode.ON, flashMode = FlashMode.TORCH)
+                session.lock3A(
+                    aeLockBehavior = Lock3ABehavior.IMMEDIATE,
+                    afLockBehavior = Lock3ABehavior.IMMEDIATE,
+                )
+                session.reset3AOnClose = false
+            }
+            // Drain the repeating + one-shot AF trigger frames submitted during the session.
+            frameGraph.simulateNextFrame()
+            frameGraph.simulateNextFrame()
+
+            val processor =
+                checkNotNull(
+                    cameraPipeSimulator.fakeCameraBackend.cameraControllers
+                        .single()
+                        .currentCaptureSequenceProcessor
+                )
+            processor.clearEvents()
+
+            // A subsequent default session snapshots the preserved state as its baseline and does
+            // not revert it when closing.
+            frameGraph.useSession { session -> assertThat(session.reset3AOnClose).isTrue() }
+            advanceUntilIdle()
+
+            val repeatingFrame = generateSequence {
+                frameGraph.simulateNextFrame()
+            }
+                .first { it.requestSequence.repeating }
+            val repeatingParams = repeatingFrame.requestSequence.requiredParameters
+            assertThat(repeatingParams[CaptureRequest.CONTROL_AE_MODE]).isEqualTo(AeMode.ON.value)
+            assertThat(repeatingParams[CaptureRequest.FLASH_MODE]).isEqualTo(FlashMode.TORCH.value)
+            assertThat(repeatingParams[CaptureRequest.CONTROL_AE_LOCK]).isEqualTo(true)
+            val afCancelSubmits =
+                processor.events.filterIsInstance<FakeCaptureSequenceProcessor.Submit>().filter {
+                    it.captureSequence.requiredParameters[CaptureRequest.CONTROL_AF_TRIGGER] ==
+                        CaptureRequest.CONTROL_AF_TRIGGER_CANCEL
+                }
+            assertThat(afCancelSubmits).isEmpty()
+
+            buffer.close()
+        }
+
+    @Test
+    fun useSession_exceptionBeforeDisablingReset3AOnClose_reverts3A() = testScope.runTest {
+        initialize(this)
+        val stream = frameGraph.streams[streamConfig1]!!.id
+        val buffer = frameGraph.captureWith(setOf(stream), capacity = 2)
+        frameGraph.simulateNextFrame()
+
+        frameGraph.update3A(aeMode = AeMode.ON_AUTO_FLASH)
+        frameGraph.simulateNextFrame()
+
+        assertThrows<RuntimeException> {
+            frameGraph.useSession { session ->
+                session.update3A(aeMode = AeMode.ON, flashMode = FlashMode.TORCH)
+                session.lock3A(aeLockBehavior = Lock3ABehavior.IMMEDIATE)
+                throw RuntimeException()
+            }
+        }
+        advanceUntilIdle()
+
+        val repeatingParams = generateSequence {
+            frameGraph.simulateNextFrame()
+        }
+            .first { it.requestSequence.repeating }
+            .requestSequence
+            .requiredParameters
+        assertThat(repeatingParams[CaptureRequest.CONTROL_AE_MODE])
+            .isEqualTo(AeMode.ON_AUTO_FLASH.value)
+        assertThat(repeatingParams[CaptureRequest.FLASH_MODE]).isNull()
+        assertThat(repeatingParams[CaptureRequest.CONTROL_AE_LOCK]).isNull()
+
+        buffer.close()
+    }
+
+    @Test
+    fun session_setReset3AOnCloseAfterClose_throwsIllegalStateException() = testScope.runTest {
+        val session = frameGraph.acquireSession()
+        session.close()
+
+        assertThrows<IllegalStateException> { session.reset3AOnClose = false }
+    }
+
+    @Test
+    fun sessionClose_reset3AOnCloseFalse_stillFlushesBufferChangesWithPreserved3A() =
+        testScope.runTest {
+            initialize(this)
+            val stream1 = frameGraph.streams[streamConfig1]!!.id
+            val stream2 = frameGraph.streams[streamConfig2]!!.id
+            val buffer1 = frameGraph.captureWith(setOf(stream1), capacity = 2)
+            frameGraph.simulateNextFrame()
+
+            val session = frameGraph.acquireSession()
+            session.update3A(aeMode = AeMode.ON, flashMode = FlashMode.TORCH)
+            session.lock3A(aeLockBehavior = Lock3ABehavior.IMMEDIATE)
+            frameGraph.simulateNextFrame()
+
+            val buffer2 = frameGraph.captureWith(setOf(stream2), capacity = 2)
+            session.reset3AOnClose = false
+            session.close()
+            advanceUntilIdle()
+
+            val frame = frameGraph.simulateNextFrame()
+            assertThat(frame.request.streams).containsExactly(stream1, stream2)
+            assertThat(frame.requestSequence.requiredParameters[CaptureRequest.CONTROL_AE_MODE])
+                .isEqualTo(AeMode.ON.value)
+            assertThat(frame.requestSequence.requiredParameters[CaptureRequest.FLASH_MODE])
+                .isEqualTo(FlashMode.TORCH.value)
+            assertThat(frame.requestSequence.requiredParameters[CaptureRequest.CONTROL_AE_LOCK])
+                .isEqualTo(true)
+
+            buffer1.close()
+            buffer2.close()
         }
 
     /** Simulates frames until a frame of [request] is produced, and returns all of them. */

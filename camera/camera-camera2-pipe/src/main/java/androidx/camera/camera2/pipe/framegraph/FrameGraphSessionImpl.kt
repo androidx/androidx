@@ -86,10 +86,18 @@ internal class FrameGraphSessionImpl(
     private val debugId = frameGraphSessionIds.incrementAndGet()
     private val state3ASnapshot = controller3A.state3ASnapshot()
     private val closed = atomic(false)
+    private val _reset3AOnClose = atomic(true)
+
+    override var reset3AOnClose: Boolean
+        get() = _reset3AOnClose.value
+        set(value) {
+            check(!closed.value) { "Cannot set reset3AOnClose on $this after close." }
+            _reset3AOnClose.value = value
+        }
 
     /**
-     * Closes and invalidates the session, reverting it to the state it was before the session was
-     * acquired.
+     * Closes and invalidates the session, reverting 3A state to the pre-session snapshot when
+     * [reset3AOnClose] is `true` and restoring the [FrameGraph] repeating request.
      */
     override fun close() {
         if (closed.compareAndSet(expect = false, update = true)) {
@@ -98,7 +106,9 @@ internal class FrameGraphSessionImpl(
             } else {
                 frameGraphBuffers.flushIfDirty(cameraGraphSession)
             }
-            controller3A.reset3A(state3ASnapshot)
+            if (_reset3AOnClose.value) {
+                controller3A.reset3A(state3ASnapshot)
+            }
             cameraGraphSession.close()
         }
     }
