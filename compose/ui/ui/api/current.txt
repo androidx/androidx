@@ -72,7 +72,6 @@ package androidx.compose.ui {
   }
 
   @SuppressCompatibility @androidx.compose.ui.ExperimentalComposeUiApi public final class AndroidComposeUiFlags {
-    property public boolean isAlwaysScrollDuringScrollCaptureEnabled;
     property public boolean isContentCaptureSemanticsBatchingEnabled;
     property public boolean isContentCaptureV2Enabled;
     property public boolean isDelayAndroidViewsHandlerCreationEnabled;
@@ -85,7 +84,6 @@ package androidx.compose.ui {
     property public boolean isScrollAccessibilityFocusEventEnabled;
     property public boolean isSkipRedundantRestartInputOnInitialFocusEnabled;
     field public static final androidx.compose.ui.AndroidComposeUiFlags INSTANCE;
-    field public static boolean isAlwaysScrollDuringScrollCaptureEnabled;
     field public static boolean isContentCaptureSemanticsBatchingEnabled;
     field public static boolean isContentCaptureV2Enabled;
     field public static boolean isDelayAndroidViewsHandlerCreationEnabled;

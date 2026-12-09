@@ -29,8 +29,6 @@ import android.view.ScrollCaptureSession
 import android.view.View
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.AndroidComposeUiFlags.isAlwaysScrollDuringScrollCaptureEnabled
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toAndroidRect
@@ -277,20 +275,11 @@ private class RelativeScroller(
     }
 
     /** Scroll the specified range into the center. */
-    @OptIn(ExperimentalComposeUiApi::class)
     suspend fun scrollRangeToCenter(min: Int, max: Int) {
         if (DEBUG) Log.d(TAG, "scrollRangeToCenter(min=$min, max=$max)")
         require(min <= max) { "Expected min=$min ≤ max=$max" }
         require(max - min <= viewportSize) {
             "Expected range (${max - min}) to be ≤ viewportSize=$viewportSize"
-        }
-
-        if (!isAlwaysScrollDuringScrollCaptureEnabled) {
-            if (min >= scrollAmount && max <= scrollAmount + viewportSize) {
-                // Already visible, no need to scroll.
-                if (DEBUG) Log.d(TAG, "requested range already in view, not scrolling")
-                return
-            }
         }
 
         // Target is requested center minus half the viewport size
