@@ -74,7 +74,7 @@ class TrackedOutputImageTest {
         imageSource: ImageReaderImageSource,
         fakeImage: FakeImage,
         memoryEstimator: MemoryEstimator,
-        skipMemoryTracking: Boolean = false,
+        enforceMemoryLimits: Boolean = true,
     ): TrackedOutputImage {
         return TrackedOutputImage(
             imageReaderImageSource = imageSource,
@@ -82,6 +82,7 @@ class TrackedOutputImageTest {
             streamId = expectedStreamId,
             outputId = expectedOutputId,
             memoryEstimator = memoryEstimator,
+            enforceMemoryLimits = enforceMemoryLimits,
         )
     }
 
@@ -471,5 +472,89 @@ class TrackedOutputImageTest {
         assertThat(state.externalUseCount).isEqualTo(4)
         assertThat(state.isNonEvictable).isFalse()
         assertThat(state.isClosed).isTrue() // Must still be true!
+    }
+
+    @Test
+    fun enforceMemoryLimitsFalseTracksUsageAndImageSourceNonEvictableImagesWithoutEvictableMemory() {
+        val memoryEstimator = MemoryEstimator.create(initialCapacity)
+        val fakeImage =
+            FakeImage(fakeImageSize.width, fakeImageSize.height, fakeImageFormat.value, 1234L)
+        val (fakeImageReader, imageSource) = createTestImageSource(memoryEstimator)
+
+        val trackedImage =
+            createTrackedImage(
+                imageSource,
+                fakeImage,
+                memoryEstimator,
+                enforceMemoryLimits = false,
+            )
+
+        // Usage is charged as non-evictable in MemoryEstimator, while ImageSource treats the
+        // physical slot as evictable (nonEvictableImages stays 0).
+        assertThat(memoryEstimator.memoryUsage.value).isEqualTo(expectedBytes)
+        assertThat(memoryEstimator.evictableMemory.value).isEqualTo(0L)
+        assertThat(memoryEstimator.availableMemory).isEqualTo(initialCapacity - expectedBytes)
+        assertThat(imageSource.nonEvictableImages.value).isEqualTo(0)
+
+        // External use marks the physical slot non-evictable in ImageSource, leaves
+        // evictableMemory 0.
+        trackedImage.incrementExternalUse()
+        assertThat(memoryEstimator.memoryUsage.value).isEqualTo(expectedBytes)
+        assertThat(memoryEstimator.evictableMemory.value).isEqualTo(0L)
+        assertThat(memoryEstimator.availableMemory).isEqualTo(initialCapacity - expectedBytes)
+        assertThat(imageSource.nonEvictableImages.value).isEqualTo(1)
+
+        // Dropping external use releases physical non-evictable count, leaves evictableMemory 0.
+        trackedImage.decrementExternalUse()
+        assertThat(memoryEstimator.memoryUsage.value).isEqualTo(expectedBytes)
+        assertThat(memoryEstimator.evictableMemory.value).isEqualTo(0L)
+        assertThat(memoryEstimator.availableMemory).isEqualTo(initialCapacity - expectedBytes)
+        assertThat(imageSource.nonEvictableImages.value).isEqualTo(0)
+
+        // Closing releases memoryUsage and restores availableMemory; idempotent on repeated close.
+        trackedImage.close()
+        trackedImage.close()
+        assertThat(memoryEstimator.memoryUsage.value).isEqualTo(0L)
+        assertThat(memoryEstimator.evictableMemory.value).isEqualTo(0L)
+        assertThat(memoryEstimator.availableMemory).isEqualTo(initialCapacity)
+        assertThat(imageSource.nonEvictableImages.value).isEqualTo(0)
+
+        fakeImageReader.close()
+    }
+
+    @Test
+    fun enforceMemoryLimitsFalseClosingWhileExternallyHeldDoesNotDriftCounters() {
+        val memoryEstimator = MemoryEstimator.create(initialCapacity)
+        val fakeImage =
+            FakeImage(fakeImageSize.width, fakeImageSize.height, fakeImageFormat.value, 1234L)
+        val (fakeImageReader, imageSource) = createTestImageSource(memoryEstimator)
+
+        val trackedImage =
+            createTrackedImage(
+                imageSource,
+                fakeImage,
+                memoryEstimator,
+                enforceMemoryLimits = false,
+            )
+
+        trackedImage.incrementExternalUse()
+        assertThat(memoryEstimator.memoryUsage.value).isEqualTo(expectedBytes)
+        assertThat(memoryEstimator.evictableMemory.value).isEqualTo(0L)
+        assertThat(memoryEstimator.availableMemory).isEqualTo(initialCapacity - expectedBytes)
+        assertThat(imageSource.nonEvictableImages.value).isEqualTo(1)
+
+        trackedImage.close()
+        assertThat(memoryEstimator.memoryUsage.value).isEqualTo(0L)
+        assertThat(memoryEstimator.evictableMemory.value).isEqualTo(0L)
+        assertThat(memoryEstimator.availableMemory).isEqualTo(initialCapacity)
+        assertThat(imageSource.nonEvictableImages.value).isEqualTo(0)
+
+        trackedImage.decrementExternalUse()
+        assertThat(memoryEstimator.memoryUsage.value).isEqualTo(0L)
+        assertThat(memoryEstimator.evictableMemory.value).isEqualTo(0L)
+        assertThat(memoryEstimator.availableMemory).isEqualTo(initialCapacity)
+        assertThat(imageSource.nonEvictableImages.value).isEqualTo(0)
+
+        fakeImageReader.close()
     }
 }

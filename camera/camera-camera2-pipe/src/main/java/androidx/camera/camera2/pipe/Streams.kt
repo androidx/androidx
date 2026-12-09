@@ -545,6 +545,17 @@ public class ImageSourceConfig(
      */
     public var enablePipelineMemoryReservation: Boolean = true
 
+    /**
+     * Whether this stream enforces global [MemoryEstimator] limits.
+     *
+     * When `false`, incoming images are not dropped due to low global memory budget (they remain
+     * subject to this stream's [capacity] limit), images are not counted as evictable in
+     * [MemoryEstimator] (while still contributing to [MemoryEstimator.memoryUsage]), and buffers
+     * whose managed streams all disable memory limits are not evicted during global memory
+     * trimming.
+     */
+    public var enforceMemoryLimits: Boolean = true
+
     @Deprecated("Prefer CameraPipe's default ImageReader threading.")
     public var handler: Handler? = null
 

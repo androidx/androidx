@@ -1283,6 +1283,256 @@ class ResourceTrimmerTest {
         frameBuffer.close()
     }
 
+    @Test
+    fun trimmingSkipsBufferWithoutMemoryLimitedStreamsUnderMemoryPressure() = testScope.runTest {
+        val unlimitedStreamConfig =
+            CameraStream.Config.create(
+                Size(640, 480),
+                StreamFormat.YUV_420_888,
+                imageSourceConfig =
+                    ImageSourceConfig(capacity = 5).apply { enforceMemoryLimits = false },
+            )
+        val externalStreamConfig = CameraStream.Config.create(Size(640, 480), StreamFormat.PRIVATE)
+        val smallImageSize = StreamFormat.bytesPerImage(StreamFormat.YUV_420_888, 640, 480)
+        val margin = CameraPipeResourceTrimmer.REPEATING_FRAME_MARGIN_COUNT + 2
+
+        estimator = MemoryEstimator.create((largeImageSize + smallImageSize) * (margin + 2))
+        val mixedGraphConfig =
+            CameraGraph.Config(
+                camera = metadata.camera,
+                streams = listOf(streamConfigLarge, unlimitedStreamConfig, externalStreamConfig),
+            )
+        simulator = CameraPipeSimulator.create(testScope, context, listOf(metadata), estimator)
+        frameGraph = simulator.createFrameGraph(FrameGraph.Config(mixedGraphConfig))
+        frameGraph.start()
+        frameGraph.initializeSurfaces()
+        frameGraph.simulateCameraStarted()
+        advanceUntilIdle()
+
+        val largeStreamId = frameGraph.streams[streamConfigLarge]!!.id
+        val unlimitedStreamId = frameGraph.streams[unlimitedStreamConfig]!!.id
+        val externalStreamId = frameGraph.streams[externalStreamConfig]!!.id
+
+        val unlimitedBuffer = frameGraph.captureWith(setOf(unlimitedStreamId), capacity = 5)
+        val unlimitedWithExternalBuffer =
+            frameGraph.captureWith(setOf(unlimitedStreamId, externalStreamId), capacity = 5)
+        val normalBuffer = frameGraph.captureWith(setOf(largeStreamId), capacity = 5)
+
+        // Fill with 2 frames; remaining capacity equals the repeating margin.
+        repeat(2) {
+            val frame = frameGraph.simulateNextFrame()
+            frame.simulateImages()
+        }
+        advanceUntilIdle()
+        assertThat(unlimitedBuffer.size.value).isEqualTo(2)
+        assertThat(unlimitedWithExternalBuffer.size.value).isEqualTo(2)
+        assertThat(normalBuffer.size.value).isEqualTo(2)
+
+        // 3rd frame breaches the margin; 4th frame triggers the trimmer.
+        val f3 = frameGraph.simulateNextFrame()
+        f3.simulateImages()
+        val f4 = frameGraph.simulateNextFrame()
+        advanceUntilIdle()
+        f4.simulateImages()
+        advanceUntilIdle()
+
+        // Memory pressure evicts older frames only from normalBuffer, never from buffers whose
+        // managed streams all disable memory limits (including those paired with an external
+        // non-ImageSource stream).
+        assertThat(unlimitedBuffer.size.value).isEqualTo(4)
+        assertThat(unlimitedWithExternalBuffer.size.value).isEqualTo(4)
+        assertThat(normalBuffer.size.value).isEqualTo(2)
+        assertThat(estimator.memoryUsage.value).isEqualTo(largeImageSize * 2 + smallImageSize * 4)
+        assertThat(estimator.evictableMemory.value).isEqualTo(largeImageSize * 2)
+
+        unlimitedBuffer.close()
+        unlimitedWithExternalBuffer.close()
+        normalBuffer.close()
+    }
+
+    @Test
+    fun trimmingEvictsMixedBufferWhileSkippingBufferWithoutMemoryLimitedStreams() =
+        testScope.runTest {
+            val unlimitedStreamConfig =
+                CameraStream.Config.create(
+                    Size(640, 480),
+                    StreamFormat.YUV_420_888,
+                    imageSourceConfig =
+                        ImageSourceConfig(capacity = 5).apply { enforceMemoryLimits = false },
+                )
+            val smallImageSize = StreamFormat.bytesPerImage(StreamFormat.YUV_420_888, 640, 480)
+            val margin = CameraPipeResourceTrimmer.REPEATING_FRAME_MARGIN_COUNT + 2
+
+            estimator = MemoryEstimator.create((largeImageSize + smallImageSize) * (margin + 2))
+            val mixedGraphConfig =
+                CameraGraph.Config(
+                    camera = metadata.camera,
+                    streams = listOf(streamConfigLarge, unlimitedStreamConfig),
+                )
+            simulator = CameraPipeSimulator.create(testScope, context, listOf(metadata), estimator)
+            frameGraph = simulator.createFrameGraph(FrameGraph.Config(mixedGraphConfig))
+            frameGraph.start()
+            frameGraph.initializeSurfaces()
+            frameGraph.simulateCameraStarted()
+            advanceUntilIdle()
+
+            val largeStreamId = frameGraph.streams[streamConfigLarge]!!.id
+            val unlimitedStreamId = frameGraph.streams[unlimitedStreamConfig]!!.id
+
+            val unlimitedOnlyBuffer = frameGraph.captureWith(setOf(unlimitedStreamId), capacity = 5)
+            val mixedBuffer =
+                frameGraph.captureWith(setOf(largeStreamId, unlimitedStreamId), capacity = 5)
+
+            repeat(2) {
+                val frame = frameGraph.simulateNextFrame()
+                frame.simulateImages()
+            }
+            advanceUntilIdle()
+
+            val f3 = frameGraph.simulateNextFrame()
+            f3.simulateImages()
+            val f4 = frameGraph.simulateNextFrame()
+            advanceUntilIdle()
+            f4.simulateImages()
+            advanceUntilIdle()
+
+            // mixedBuffer contains a normal managed stream so it is evicted to free normal-stream
+            // bytes, while unlimitedOnlyBuffer retains all 4 frames and keeps their images alive.
+            assertThat(unlimitedOnlyBuffer.size.value).isEqualTo(4)
+            assertThat(mixedBuffer.size.value).isEqualTo(2)
+            assertThat(estimator.memoryUsage.value)
+                .isEqualTo(largeImageSize * 2 + smallImageSize * 4)
+            assertThat(estimator.evictableMemory.value).isEqualTo(largeImageSize * 2)
+
+            val retainedFrames = unlimitedOnlyBuffer.removeAll()
+            assertThat(retainedFrames).hasSize(4)
+            for (retainedFrame in retainedFrames) {
+                val image = retainedFrame.getImage(unlimitedStreamId)
+                assertThat(image).isNotNull()
+                image!!.close()
+                retainedFrame.close()
+            }
+
+            unlimitedOnlyBuffer.close()
+            mixedBuffer.close()
+        }
+
+    @Test
+    fun bufferWithoutMemoryLimitedStreamsRespectsCapacityAndStreamSlotLimitsUnderZeroMemory() =
+        testScope.runTest {
+            val unlimitedStreamConfig =
+                CameraStream.Config.create(
+                    Size(640, 480),
+                    StreamFormat.YUV_420_888,
+                    imageSourceConfig =
+                        ImageSourceConfig(capacity = 2).apply { enforceMemoryLimits = false },
+                )
+            val smallImageSize = StreamFormat.bytesPerImage(StreamFormat.YUV_420_888, 640, 480)
+            val customGraphConfig =
+                CameraGraph.Config(
+                    camera = metadata.camera,
+                    streams = listOf(unlimitedStreamConfig),
+                )
+
+            estimator = MemoryEstimator.create(0L)
+            simulator = CameraPipeSimulator.create(testScope, context, listOf(metadata), estimator)
+            frameGraph = simulator.createFrameGraph(FrameGraph.Config(customGraphConfig))
+            frameGraph.start()
+            frameGraph.initializeSurfaces()
+            frameGraph.simulateCameraStarted()
+            advanceUntilIdle()
+
+            val unlimitedStreamId = frameGraph.streams[unlimitedStreamConfig]!!.id
+            val frameBuffer = frameGraph.captureWith(setOf(unlimitedStreamId), capacity = 5)
+
+            // Under 0 memory budget, frames are delivered and never evicted by memory trimming.
+            repeat(2) {
+                val frame = frameGraph.simulateNextFrame()
+                frame.simulateImage(unlimitedStreamId)
+                advanceUntilIdle()
+            }
+            assertThat(frameBuffer.size.value).isEqualTo(2)
+            assertThat(estimator.memoryUsage.value).isEqualTo(smallImageSize * 2)
+            assertThat(estimator.evictableMemory.value).isEqualTo(0L)
+
+            // Queueing an explicit capture still triggers trimForStreams() for physical
+            // ImageReader slot capacity (maxImages = 2), even though frameBuffer capacity is 5.
+            val capture = frameGraph.capture(Request(streams = listOf(unlimitedStreamId)))
+            val f3 = frameGraph.simulateNextFrame()
+            f3.simulateImage(unlimitedStreamId)
+            advanceUntilIdle()
+
+            assertThat(frameBuffer.size.value).isEqualTo(2)
+            val capturedFrame = capture.awaitFrame()
+            assertThat(capturedFrame).isNotNull()
+            val capturedImage = capturedFrame!!.getImage(unlimitedStreamId)
+            assertThat(capturedImage).isNotNull()
+            capturedImage!!.close()
+            capturedFrame.close()
+            capture.close()
+
+            // FrameBuffer's own ring-buffer capacity limit is still enforced.
+            frameBuffer.capacity = 1
+            assertThat(frameBuffer.size.value).isEqualTo(1)
+            val f4 = frameGraph.simulateNextFrame()
+            f4.simulateImage(unlimitedStreamId)
+            advanceUntilIdle()
+            assertThat(frameBuffer.size.value).isEqualTo(1)
+            assertThat(frameBuffer.peekFirstReference()?.frameNumber).isEqualTo(f4.frameNumber)
+
+            frameBuffer.close()
+            advanceUntilIdle()
+            assertThat(estimator.memoryUsage.value).isEqualTo(0L)
+        }
+
+    @Test
+    fun streamWithEnforceMemoryLimitsFalseStillContributesToRepeatingMemoryMargin() =
+        testScope.runTest {
+            val unlimitedStreamConfig =
+                CameraStream.Config.create(
+                    Size(640, 480),
+                    StreamFormat.YUV_420_888,
+                    imageSourceConfig =
+                        ImageSourceConfig(capacity = 5).apply { enforceMemoryLimits = false },
+                )
+            val smallImageSize = StreamFormat.bytesPerImage(StreamFormat.YUV_420_888, 640, 480)
+            val margin = CameraPipeResourceTrimmer.REPEATING_FRAME_MARGIN_COUNT + 2
+            val mixedMarginBytes = (largeImageSize + smallImageSize) * margin
+
+            estimator = MemoryEstimator.create(mixedMarginBytes + largeImageSize)
+            val mixedGraphConfig =
+                CameraGraph.Config(
+                    camera = metadata.camera,
+                    streams = listOf(streamConfigLarge, unlimitedStreamConfig),
+                )
+            simulator = CameraPipeSimulator.create(testScope, context, listOf(metadata), estimator)
+            frameGraph = simulator.createFrameGraph(FrameGraph.Config(mixedGraphConfig))
+            frameGraph.start()
+            frameGraph.initializeSurfaces()
+            frameGraph.simulateCameraStarted()
+            advanceUntilIdle()
+
+            val largeStreamId = frameGraph.streams[streamConfigLarge]!!.id
+            val unlimitedStreamId = frameGraph.streams[unlimitedStreamConfig]!!.id
+
+            val largeBuffer = frameGraph.captureWith(setOf(largeStreamId), capacity = 5)
+            repeat(2) {
+                val frame = frameGraph.simulateNextFrame()
+                frame.simulateImage(largeStreamId)
+            }
+            advanceUntilIdle()
+            assertThat(largeBuffer.size.value).isEqualTo(2)
+
+            // Adding a stream with enforceMemoryLimits = false to the repeating request still
+            // increases the repeating memory margin, trimming 1 frame from largeBuffer.
+            val unlimitedBuffer = frameGraph.captureWith(setOf(unlimitedStreamId), capacity = 5)
+            advanceUntilIdle()
+            assertThat(largeBuffer.size.value).isEqualTo(1)
+
+            largeBuffer.close()
+            unlimitedBuffer.close()
+        }
+
     private fun setupSimulators(capacity: Long) {
         estimator = MemoryEstimator.create(capacity)
         simulator = CameraPipeSimulator.create(testScope, context, listOf(metadata), estimator)

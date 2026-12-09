@@ -156,4 +156,14 @@ internal class StreamTest {
         assertThat(OutputStream.OutputType.MEDIA_CODEC.isLazilyConfigurable()).isTrue()
         assertThat(OutputStream.OutputType.MEDIA_RECORDER.isLazilyConfigurable()).isTrue()
     }
+
+    @Test
+    fun imageSourceConfig_enforceMemoryLimitsDefaultsToTrue() {
+        val defaultConfig = ImageSourceConfig(capacity = 5)
+        assertThat(defaultConfig.enforceMemoryLimits).isTrue()
+
+        val disabledMemoryLimitsConfig =
+            ImageSourceConfig(capacity = 5).apply { enforceMemoryLimits = false }
+        assertThat(disabledMemoryLimitsConfig.enforceMemoryLimits).isFalse()
+    }
 }
