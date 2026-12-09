@@ -17,6 +17,7 @@
 package androidx.credentials.registry.provider.playservices
 
 import android.content.Context
+import android.os.Binder
 import android.os.Bundle
 import androidx.core.os.OutcomeReceiverCompat
 import androidx.credentials.ExperimentalDigitalCredentialApi
@@ -30,6 +31,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.google.android.gms.identitycredentials.CallingAppInfoParcelable as GmsCallingAppInfoParcelable
+import com.google.android.gms.identitycredentials.Credential as GmsCredential
 import com.google.android.gms.identitycredentials.CredentialOption as GmsCredentialOption
 import com.google.android.gms.identitycredentials.GetCredentialRequest as GmsGetCredentialRequest
 import com.google.android.gms.identitycredentials.GetCredentialResponse as GmsGetCredentialResponse
@@ -38,6 +40,9 @@ import com.google.android.gms.identitycredentials.provider.IGetCredentialCallbac
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -187,5 +192,45 @@ class UiDelegationFulfillmentProviderPlayServicesTest {
                 GetCredentialUnknownException("Service instance is no longer available").type
             )
         assertThat(receivedErrorMessage).isEqualTo("Service instance is no longer available")
+    }
+
+    private val directDispatcher =
+        object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                block.run()
+            }
+        }
+
+    @Test
+    fun largeResponseSupport_bundleWithIBinder_fallsBackToInline() {
+        val support = LargeResponseSupport(deliveryDispatcher = directDispatcher)
+        val capability =
+            LargeResponseCapability(sliceSupported = true, maxResponseBytes = 4 * 1024 * 1024)
+        val embeddedBinder = Binder()
+        val credential =
+            GmsCredential(
+                "type.androidtest.binder",
+                Bundle().apply {
+                    putByteArray("padding", ByteArray(100 * 1024) { 1 })
+                    putBinder("token", embeddedBinder)
+                },
+            )
+        var receivedResponse: GmsGetCredentialResponse? = null
+        val callback =
+            object : IGetCredentialCallbacks.Stub() {
+                override fun onSuccess(response: GmsGetCredentialResponse) {
+                    receivedResponse = response
+                }
+
+                override fun onFailure(errorType: String, message: String) {
+                    throw AssertionError("Unexpected onFailure: $errorType - $message")
+                }
+            }
+
+        support.deliverResponse(listOf(credential), capability, callback)
+
+        assertThat(receivedResponse!!.credential.type).isEqualTo("type.androidtest.binder")
+        assertThat(receivedResponse!!.credential.data.getBinder("token"))
+            .isSameInstanceAs(embeddedBinder)
     }
 }
