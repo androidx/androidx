@@ -21,6 +21,8 @@ import androidx.navigation.NavType
 import kotlin.reflect.typeOf
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -724,6 +726,28 @@ class NavTypeConverterTest {
 
         val stringType = serializer<Array<String>>().descriptor.getNavType()
         assertThat(stringType).isEqualTo(NavType.StringArrayType)
+    }
+
+    @OptIn(ExperimentalUuidApi::class)
+    @Test
+    fun matchAndGetNavTypeUuid() {
+        assertThat(serializer<Uuid>().descriptor.matchKType(typeOf<Uuid>())).isTrue()
+        assertThat(serializer<Uuid?>().descriptor.matchKType(typeOf<Uuid?>())).isTrue()
+        assertThat(serializer<Uuid>().descriptor.matchKType(typeOf<Uuid?>())).isFalse()
+        assertThat(serializer<List<Uuid>>().descriptor.matchKType(typeOf<List<Uuid>>())).isTrue()
+        assertThat(serializer<Array<Uuid>>().descriptor.matchKType(typeOf<Array<Uuid>>())).isTrue()
+
+        assertThat(serializer<Uuid>().descriptor.getNavType()).isEqualTo(InternalNavType.UuidType)
+        assertThat(serializer<Uuid?>().descriptor.getNavType())
+            .isEqualTo(InternalNavType.UuidNullableType)
+        assertThat(serializer<Array<Uuid>>().descriptor.getNavType())
+            .isEqualTo(InternalNavType.UuidArrayType)
+        assertThat(serializer<Array<Uuid?>>().descriptor.getNavType())
+            .isEqualTo(InternalNavType.UuidNullableArrayType)
+        assertThat(serializer<List<Uuid>>().descriptor.getNavType())
+            .isEqualTo(InternalNavType.UuidListType)
+        assertThat(serializer<List<Uuid?>>().descriptor.getNavType())
+            .isEqualTo(InternalNavType.UuidNullableListType)
     }
 
     @Test

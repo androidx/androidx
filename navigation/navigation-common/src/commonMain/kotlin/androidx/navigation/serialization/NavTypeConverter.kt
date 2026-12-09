@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-@file:OptIn(ExperimentalSerializationApi::class)
+@file:OptIn(ExperimentalSerializationApi::class, ExperimentalUuidApi::class)
 
 package androidx.navigation.serialization
 
@@ -25,6 +25,8 @@ import androidx.savedstate.SavedState
 import androidx.savedstate.read
 import androidx.savedstate.write
 import kotlin.reflect.KType
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.SerialDescriptor
@@ -45,6 +47,8 @@ private enum class InternalType {
     LONG_NULLABLE,
     STRING,
     STRING_NULLABLE,
+    UUID,
+    UUID_NULLABLE,
     INT_ARRAY,
     BOOL_ARRAY,
     DOUBLE_ARRAY,
@@ -80,6 +84,8 @@ internal fun SerialDescriptor.getNavType(serializer: KSerializer<*>? = null): Na
             InternalType.LONG_NULLABLE -> InternalNavType.LongNullableType
             InternalType.STRING -> InternalNavType.StringNonNullableType
             InternalType.STRING_NULLABLE -> NavType.StringType
+            InternalType.UUID -> InternalNavType.UuidType
+            InternalType.UUID_NULLABLE -> InternalNavType.UuidNullableType
             InternalType.INT_ARRAY -> NavType.IntArrayType
             InternalType.BOOL_ARRAY -> NavType.BoolArrayType
             InternalType.DOUBLE_ARRAY -> InternalNavType.DoubleArrayType
@@ -90,6 +96,8 @@ internal fun SerialDescriptor.getNavType(serializer: KSerializer<*>? = null): Na
                 when (typeParameter) {
                     InternalType.STRING -> NavType.StringArrayType
                     InternalType.STRING_NULLABLE -> InternalNavType.StringNullableArrayType
+                    InternalType.UUID -> InternalNavType.UuidArrayType
+                    InternalType.UUID_NULLABLE -> InternalNavType.UuidNullableArrayType
                     else -> UNKNOWN
                 }
             }
@@ -103,6 +111,8 @@ internal fun SerialDescriptor.getNavType(serializer: KSerializer<*>? = null): Na
                     InternalType.LONG -> NavType.LongListType
                     InternalType.STRING -> NavType.StringListType
                     InternalType.STRING_NULLABLE -> InternalNavType.StringNullableListType
+                    InternalType.UUID -> InternalNavType.UuidListType
+                    InternalType.UUID_NULLABLE -> InternalNavType.UuidNullableListType
                     InternalType.ENUM -> parseEnumList(serializer)
                     else -> UNKNOWN
                 }
@@ -142,6 +152,8 @@ private fun SerialDescriptor.toInternalType(): InternalType {
             if (isNullable) InternalType.LONG_NULLABLE else InternalType.LONG
         serialName == "kotlin.String" ->
             if (isNullable) InternalType.STRING_NULLABLE else InternalType.STRING
+        serialName == "kotlin.uuid.Uuid" ->
+            if (isNullable) InternalType.UUID_NULLABLE else InternalType.UUID
         serialName == "kotlin.IntArray" -> InternalType.INT_ARRAY
         serialName == "kotlin.DoubleArray" -> InternalType.DOUBLE_ARRAY
         serialName == "kotlin.BooleanArray" -> InternalType.BOOL_ARRAY
@@ -455,5 +467,174 @@ internal object InternalNavType {
                 value?.map { it.toString() } ?: emptyList()
 
             override fun emptyCollection(): List<Double> = emptyList()
+        }
+
+    val UuidType: NavType<Uuid> =
+        object : NavType<Uuid>(false) {
+            override val name: String
+                get() = "uuid"
+
+            override fun put(bundle: SavedState, key: String, value: Uuid) {
+                bundle.write { putString(key, value.toString()) }
+            }
+
+            override fun get(bundle: SavedState, key: String): Uuid? = bundle.read {
+                if (contains(key) && !isNull(key)) parseValue(getString(key)) else null
+            }
+
+            override fun parseValue(value: String): Uuid = Uuid.parse(value)
+
+            override fun serializeAsValue(value: Uuid): String = value.toString()
+        }
+
+    val UuidNullableType: NavType<Uuid?> =
+        object : NavType<Uuid?>(true) {
+            override val name: String
+                get() = "uuid_nullable"
+
+            override fun put(bundle: SavedState, key: String, value: Uuid?) {
+                if (value == null) bundle.write { putNull(key) }
+                else UuidType.put(bundle, key, value)
+            }
+
+            override fun get(bundle: SavedState, key: String): Uuid? = bundle.read {
+                if (contains(key) && !isNull(key)) UuidType.parseValue(getString(key)) else null
+            }
+
+            override fun parseValue(value: String): Uuid? =
+                if (value == "null") null else UuidType.parseValue(value)
+
+            override fun serializeAsValue(value: Uuid?): String = value?.toString() ?: "null"
+        }
+
+    val UuidArrayType: NavType<Array<Uuid>?> =
+        object : CollectionNavType<Array<Uuid>?>(true) {
+            override val name: String
+                get() = "uuid[]"
+
+            override fun put(bundle: SavedState, key: String, value: Array<Uuid>?) {
+                bundle.write {
+                    if (value == null) putNull(key)
+                    else putStringArray(key, value.map { it.toString() }.toTypedArray())
+                }
+            }
+
+            override fun get(bundle: SavedState, key: String): Array<Uuid>? = bundle.read {
+                if (contains(key) && !isNull(key)) {
+                    getStringArray(key).map { UuidType.parseValue(it) }.toTypedArray()
+                } else null
+            }
+
+            override fun parseValue(value: String): Array<Uuid> =
+                arrayOf(UuidType.parseValue(value))
+
+            override fun parseValue(value: String, previousValue: Array<Uuid>?): Array<Uuid> =
+                previousValue?.plus(parseValue(value)) ?: parseValue(value)
+
+            override fun valueEquals(value: Array<Uuid>?, other: Array<Uuid>?): Boolean =
+                value.contentDeepEquals(other)
+
+            override fun serializeAsValues(value: Array<Uuid>?): List<String> =
+                value?.map { it.toString() } ?: emptyList()
+
+            override fun emptyCollection(): Array<Uuid> = arrayOf()
+        }
+
+    val UuidNullableArrayType: NavType<Array<Uuid?>?> =
+        object : CollectionNavType<Array<Uuid?>?>(true) {
+            override val name: String
+                get() = "uuid_nullable[]"
+
+            override fun put(bundle: SavedState, key: String, value: Array<Uuid?>?) {
+                bundle.write {
+                    if (value == null) putNull(key)
+                    else putStringArray(key, value.map { it?.toString() ?: "null" }.toTypedArray())
+                }
+            }
+
+            override fun get(bundle: SavedState, key: String): Array<Uuid?>? = bundle.read {
+                if (contains(key) && !isNull(key)) {
+                    getStringArray(key).map { UuidNullableType.parseValue(it) }.toTypedArray()
+                } else null
+            }
+
+            override fun parseValue(value: String): Array<Uuid?> =
+                arrayOf(UuidNullableType.parseValue(value))
+
+            override fun parseValue(value: String, previousValue: Array<Uuid?>?): Array<Uuid?> =
+                previousValue?.plus(parseValue(value)) ?: parseValue(value)
+
+            override fun valueEquals(value: Array<Uuid?>?, other: Array<Uuid?>?): Boolean =
+                value.contentDeepEquals(other)
+
+            override fun serializeAsValues(value: Array<Uuid?>?): List<String> =
+                value?.map { it?.toString() ?: "null" } ?: emptyList()
+
+            override fun emptyCollection(): Array<Uuid?> = arrayOf()
+        }
+
+    val UuidListType: NavType<List<Uuid>?> =
+        object : CollectionNavType<List<Uuid>?>(true) {
+            override val name: String
+                get() = "List<Uuid>"
+
+            override fun put(bundle: SavedState, key: String, value: List<Uuid>?) {
+                bundle.write {
+                    if (value == null) putNull(key)
+                    else putStringArray(key, value.map { it.toString() }.toTypedArray())
+                }
+            }
+
+            override fun get(bundle: SavedState, key: String): List<Uuid>? = bundle.read {
+                if (contains(key) && !isNull(key)) {
+                    getStringArray(key).map { UuidType.parseValue(it) }
+                } else null
+            }
+
+            override fun parseValue(value: String): List<Uuid> = listOf(UuidType.parseValue(value))
+
+            override fun parseValue(value: String, previousValue: List<Uuid>?): List<Uuid> =
+                previousValue?.plus(parseValue(value)) ?: parseValue(value)
+
+            override fun valueEquals(value: List<Uuid>?, other: List<Uuid>?): Boolean =
+                value == other
+
+            override fun serializeAsValues(value: List<Uuid>?): List<String> =
+                value?.map { it.toString() } ?: emptyList()
+
+            override fun emptyCollection(): List<Uuid> = emptyList()
+        }
+
+    val UuidNullableListType: NavType<List<Uuid?>?> =
+        object : CollectionNavType<List<Uuid?>?>(true) {
+            override val name: String
+                get() = "List<Uuid?>"
+
+            override fun put(bundle: SavedState, key: String, value: List<Uuid?>?) {
+                bundle.write {
+                    if (value == null) putNull(key)
+                    else putStringArray(key, value.map { it?.toString() ?: "null" }.toTypedArray())
+                }
+            }
+
+            override fun get(bundle: SavedState, key: String): List<Uuid?>? = bundle.read {
+                if (contains(key) && !isNull(key)) {
+                    getStringArray(key).map { UuidNullableType.parseValue(it) }
+                } else null
+            }
+
+            override fun parseValue(value: String): List<Uuid?> =
+                listOf(UuidNullableType.parseValue(value))
+
+            override fun parseValue(value: String, previousValue: List<Uuid?>?): List<Uuid?> =
+                previousValue?.plus(parseValue(value)) ?: parseValue(value)
+
+            override fun valueEquals(value: List<Uuid?>?, other: List<Uuid?>?): Boolean =
+                value == other
+
+            override fun serializeAsValues(value: List<Uuid?>?): List<String> =
+                value?.map { it?.toString() ?: "null" } ?: emptyList()
+
+            override fun emptyCollection(): List<Uuid?> = emptyList()
         }
 }
