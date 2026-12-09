@@ -23,6 +23,7 @@ import java.io.File
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 
@@ -328,6 +329,271 @@ class AppFunctionsIncrementalAnnotationProcessingTest {
             .contains("extraParam")
     }
 
+    @Ignore(
+        "b/575390454: Generated '\$' factory names (\$MyInputFactory, \$Outer\$NestedInputFactory) " +
+            "break Kotlin IC (KT-80412). Fix by removing '\$' from generated top-level class names."
+    )
+    @Test
+    fun deleteSerializableAndNestedSerializable_removesGeneratedOutputs() {
+        setupProject()
+        val myInputFile =
+            writeKotlinFile(
+                module = "app",
+                relativePath = "src/main/kotlin/appfunctions/testapp/MyInput.kt",
+                content =
+                    """
+                    package appfunctions.testapp
+
+                    import androidx.appfunctions.AppFunctionSerializable
+
+                    @AppFunctionSerializable(isDescribedByKDoc = false)
+                    data class MyInput(val text: String)
+                    """
+                        .trimIndent(),
+            )
+        val outerFile =
+            writeKotlinFile(
+                module = "app",
+                relativePath = "src/main/kotlin/appfunctions/testapp/Outer.kt",
+                content =
+                    """
+                    package appfunctions.testapp
+
+                    import androidx.appfunctions.AppFunctionSerializable
+
+                    @AppFunctionSerializable(isDescribedByKDoc = false)
+                    data class Outer(val label: String) {
+                        @AppFunctionSerializable(isDescribedByKDoc = false)
+                        data class NestedInput(val tag: String)
+                    }
+                    """
+                        .trimIndent(),
+            )
+        val entryPointFile =
+            writeKotlinFile(
+                module = "app",
+                relativePath = "src/main/kotlin/appfunctions/testapp/SimpleEntryPoint.kt",
+                content =
+                    """
+                    package appfunctions.testapp
+
+                    import androidx.appfunctions.AppFunctionDeclaration
+                    import androidx.appfunctions.AppFunctionService
+                    import androidx.appfunctions.AppFunctionServiceEntryPoint
+
+                    @AppFunctionServiceEntryPoint("MySimpleService", "my_simple_service")
+                    abstract class SimpleEntryPoint : AppFunctionService() {
+                        @AppFunctionDeclaration(isDescribedByKDoc = false)
+                        internal fun simpleFunction(
+                            input: MyInput,
+                            outer: Outer,
+                            nested: Outer.NestedInput,
+                        ): String = input.text + outer.label + nested.tag
+                    }
+                    """
+                        .trimIndent(),
+            )
+        val testWrapperFile =
+            writeKotlinFile(
+                module = "app",
+                relativePath = "src/test/kotlin/appfunctions/testapp/TestWrapper.kt",
+                content =
+                    """
+                    package appfunctions.testapp
+
+                    import androidx.appfunctions.AppFunctionSerializable
+
+                    @AppFunctionSerializable(isDescribedByKDoc = false)
+                    data class TestWrapper(val input: MyInput, val nested: Outer.NestedInput)
+                    """
+                        .trimIndent(),
+            )
+        val initialBuild = runGradle(APP_COMPILE_UNIT_TEST_TASK)
+        assertThat(initialBuild.task(APP_COMPILE_UNIT_TEST_TASK)?.outcome)
+            .isEqualTo(TaskOutcome.SUCCESS)
+        assertThat(findGeneratedKotlinFiles("app") { it.name.endsWith("MyInputFactory.kt") })
+            .hasSize(1)
+        assertThat(findGeneratedKotlinFiles("app") { it.name.endsWith("NestedInputFactory.kt") })
+            .hasSize(1)
+
+        // Delete MyInput and nested Outer.NestedInput, and update references.
+        assertThat(myInputFile.delete()).isTrue()
+        outerFile.writeText(
+            """
+            package appfunctions.testapp
+
+            import androidx.appfunctions.AppFunctionSerializable
+
+            @AppFunctionSerializable(isDescribedByKDoc = false)
+            data class Outer(val label: String)
+            """
+                .trimIndent()
+        )
+        entryPointFile.writeText(
+            """
+            package appfunctions.testapp
+
+            import androidx.appfunctions.AppFunctionDeclaration
+            import androidx.appfunctions.AppFunctionService
+            import androidx.appfunctions.AppFunctionServiceEntryPoint
+
+            @AppFunctionServiceEntryPoint("MySimpleService", "my_simple_service")
+            abstract class SimpleEntryPoint : AppFunctionService() {
+                @AppFunctionDeclaration(isDescribedByKDoc = false)
+                internal fun simpleFunction(outer: Outer): String = outer.label
+            }
+            """
+                .trimIndent()
+        )
+        testWrapperFile.writeText(
+            """
+            package appfunctions.testapp
+
+            import androidx.appfunctions.AppFunctionSerializable
+
+            @AppFunctionSerializable(isDescribedByKDoc = false)
+            data class TestWrapper(val text: String)
+            """
+                .trimIndent()
+        )
+        // Compile unit tests instead of main alone so Kotlin IC diffs :app's main classes on a
+        // downstream classpath, which is what triggers KT-80412 on deleted '$' classes.
+        val incrementalBuild = runGradle(APP_COMPILE_UNIT_TEST_TASK)
+
+        expect.that(incrementalBuild.task(APP_KSP_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        expect.that(incrementalBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        expect
+            .that(incrementalBuild.task(APP_KSP_UNIT_TEST_TASK)?.outcome)
+            .isEqualTo(TaskOutcome.SUCCESS)
+        expect
+            .that(incrementalBuild.task(APP_COMPILE_UNIT_TEST_TASK)?.outcome)
+            .isEqualTo(TaskOutcome.SUCCESS)
+
+        expect
+            .that(findGeneratedKotlinFiles("app") { it.name.endsWith("MyInputFactory.kt") })
+            .isEmpty()
+        expect
+            .that(findGeneratedKotlinFiles("app") { it.name.endsWith("NestedInputFactory.kt") })
+            .isEmpty()
+
+        val content =
+            findGeneratedKotlinFiles(module = "app", sourceSet = "debugUnitTest") {
+                    it.name.endsWith("TestWrapperFactory.kt")
+                }
+                .single()
+                .readText()
+        expect.that(content).doesNotContain("MyInput")
+        expect.that(content).doesNotContain("NestedInput")
+
+        val registries =
+            findGeneratedKotlinFiles("app") { it.name.contains("SerializableComponentRegistry") }
+        expect.that(registries.single().readText()).doesNotContain("MyInput")
+        expect.that(registries.single().readText()).doesNotContain("NestedInput")
+    }
+
+    @Ignore(
+        "b/575390454: Generated '\$SchemaAppFunctionInventory_Impl' breaks Kotlin IC (KT-80412) " +
+            "when a schema is deleted. Fix by removing '\$' from generated top-level class names."
+    )
+    @Test
+    fun deleteUpstreamSchema_removesDeletedSchemaAndPreservesRemainingSchema() {
+        // :schema defines two schemas; :app aggregates schema metadata and includes a
+        // unit-test source so :app:compileDebugUnitTestKotlin runs incrementally with :app's main
+        // classes (including SchemaAppFunctionInventory_Impl) on its classpath.
+        setupProject(includeSchemaModule = true, generateMetadataFromSchema = true)
+        val sampleSchemaFile =
+            writeKotlinFile(
+                module = "schema",
+                relativePath = "src/main/kotlin/appfunctions/schema/SampleSchema.kt",
+                content =
+                    """
+                    package appfunctions.schema
+
+                    import androidx.appfunctions.AppFunctionSchemaDefinition
+
+                    @AppFunctionSchemaDefinition(name = "sampleAction", version = 1, category = "sample")
+                    interface SampleSchema {
+                        suspend fun sampleAction(input: String): String
+                    }
+                    """
+                        .trimIndent(),
+            )
+        writeKotlinFile(
+            module = "schema",
+            relativePath = "src/main/kotlin/appfunctions/schema/SecondSchema.kt",
+            content =
+                """
+                package appfunctions.schema
+
+                import androidx.appfunctions.AppFunctionSchemaDefinition
+
+                @AppFunctionSchemaDefinition(name = "secondAction", version = 1, category = "sample")
+                interface SecondSchema {
+                    suspend fun secondAction(input: String): String
+                }
+                """
+                    .trimIndent(),
+        )
+        writeKotlinFile(
+            module = "app",
+            relativePath = "src/main/kotlin/appfunctions/testapp/AppPlaceholder.kt",
+            content =
+                """
+                package appfunctions.testapp
+
+                class AppPlaceholder
+                """
+                    .trimIndent(),
+        )
+        writeKotlinFile(
+            module = "app",
+            relativePath = "src/test/kotlin/appfunctions/testapp/UnitTestSourceConsumer.kt",
+            content =
+                """
+                package appfunctions.testapp
+
+                class UnitTestSourceConsumer {
+                    fun referenceAppClass() {
+                        println(AppPlaceholder::class.simpleName)
+                    }
+                }
+                """
+                    .trimIndent(),
+        )
+        val initialBuild = runGradle(APP_COMPILE_UNIT_TEST_TASK)
+        assertThat(initialBuild.task(APP_COMPILE_UNIT_TEST_TASK)?.outcome)
+            .isEqualTo(TaskOutcome.SUCCESS)
+        val initialInventoryContent =
+            findGeneratedKotlinFiles("app") {
+                    it.name.endsWith("SchemaAppFunctionInventory_Impl.kt")
+                }
+                .single()
+                .readText()
+        assertThat(initialInventoryContent).contains("sampleAction")
+        assertThat(initialInventoryContent).contains("secondAction")
+
+        assertThat(sampleSchemaFile.delete()).isTrue()
+        // Compile unit tests instead of main alone so Kotlin IC diffs :app's main classes on a
+        // downstream classpath, which is what triggers KT-80412 on deleted '$' classes.
+        val incrementalBuild = runGradle(APP_COMPILE_UNIT_TEST_TASK)
+
+        expect.that(incrementalBuild.task(SCHEMA_KSP_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        expect.that(incrementalBuild.task(APP_KSP_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        expect.that(incrementalBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        expect
+            .that(incrementalBuild.task(APP_COMPILE_UNIT_TEST_TASK)?.outcome)
+            .isEqualTo(TaskOutcome.SUCCESS)
+
+        val content =
+            findGeneratedKotlinFiles("app") {
+                    it.name.endsWith("SchemaAppFunctionInventory_Impl.kt")
+                }
+                .single()
+                .readText()
+        expect.that(content).doesNotContain("sampleAction")
+        expect.that(content).contains("secondAction")
+    }
+
     private fun setupProject(
         includeSchemaModule: Boolean = false,
         generateMetadataFromSchema: Boolean = false,
@@ -482,18 +748,20 @@ class AppFunctionsIncrementalAnnotationProcessingTest {
 
     private fun findGeneratedKotlinFiles(
         module: String,
+        sourceSet: String = "debug",
         predicate: (File) -> Boolean,
     ): List<File> {
-        val dir = File(projectSetup.rootDir, "$module/build/generated/ksp/debug/kotlin")
+        val dir = File(projectSetup.rootDir, "$module/build/generated/ksp/$sourceSet/kotlin")
         if (!dir.exists()) return emptyList()
         return dir.walkTopDown().filter { it.isFile && predicate(it) }.toList()
     }
 
     private fun findGeneratedResourceFiles(
         module: String,
+        sourceSet: String = "debug",
         predicate: (File) -> Boolean,
     ): List<File> {
-        val dir = File(projectSetup.rootDir, "$module/build/generated/ksp/debug/resources")
+        val dir = File(projectSetup.rootDir, "$module/build/generated/ksp/$sourceSet/resources")
         if (!dir.exists()) return emptyList()
         return dir.walkTopDown().filter { it.isFile && predicate(it) }.toList()
     }
@@ -502,5 +770,7 @@ class AppFunctionsIncrementalAnnotationProcessingTest {
         private const val SCHEMA_KSP_TASK = ":schema:kspDebugKotlin"
         private const val APP_KSP_TASK = ":app:kspDebugKotlin"
         private const val APP_COMPILE_TASK = ":app:compileDebugKotlin"
+        private const val APP_KSP_UNIT_TEST_TASK = ":app:kspDebugUnitTestKotlin"
+        private const val APP_COMPILE_UNIT_TEST_TASK = ":app:compileDebugUnitTestKotlin"
     }
 }
