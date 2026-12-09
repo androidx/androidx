@@ -17,13 +17,19 @@
 package androidx.fragment.compose
 
 import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.FrameLayout
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.testutils.expectError
 import androidx.compose.ui.Modifier
@@ -32,7 +38,9 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
+import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.FragmentManager
+import androidx.fragment.app.commitNow
 import androidx.fragment.compose.test.EmptyTestActivity
 import androidx.fragment.compose.test.R
 import androidx.lifecycle.Lifecycle
@@ -184,6 +192,83 @@ class FragmentRemoveTest {
                     fragment.requireView().findViewById(R.id.edit_text)
                 assertThat(recreatedEditText.text.toString()).isEqualTo("Default")
             }
+        }
+    }
+
+    @Test
+    fun testParentFragmentRemovedBeforeMovableContentDisposedDoesNotCrash() {
+        val parentFragment = MovableContentParentFragment()
+        var removeParent by mutableStateOf(false)
+
+        // Recreate the real-world scenario (e.g., an Activity hosting a Compose bottom bar
+        // alongside a tab Fragment whose ComposeView uses movableContentOf + AndroidFragment):
+        // when the movableContentOf entry leaves composition in the same frame that
+        // supportFragmentManager removes the parent Fragment, parentFragment.childFragmentManager
+        // is destroyed before Recomposer.discardUnusedMovableContentState() invokes
+        // AndroidFragment's onDispose.
+        //
+        // Both ComposeViews must live under a single root view so they share the same window
+        // Recomposer, and parentFragment must be added before the sibling ComposeView so its
+        // composition runs first in the frame and releases the movableContentOf before the sibling
+        // removes parentFragment via supportFragmentManager (an external commitNow/commit outside
+        // the frame would run either before recomposition or after
+        // discardUnusedMovableContentState).
+        rule.runOnUiThread {
+            val activity = rule.activity
+            val containerId = View.generateViewId()
+            val root = FrameLayout(activity)
+            root.addView(FragmentContainerView(activity).apply { id = containerId })
+            activity.setContentView(root)
+            activity.supportFragmentManager.commitNow { add(containerId, parentFragment) }
+            root.addView(
+                ComposeView(activity).apply {
+                    setContent {
+                        if (removeParent) {
+                            DisposableEffect(Unit) {
+                                activity.supportFragmentManager.commitNow { remove(parentFragment) }
+                                onDispose {}
+                            }
+                        }
+                    }
+                }
+            )
+        }
+        rule.waitForIdle()
+
+        val childFragmentManager = parentFragment.childFragmentManager
+        val childFragment = parentFragment.childFragment
+        assertThat(childFragment.isAdded).isTrue()
+        assertThat(childFragmentManager.isDestroyed).isFalse()
+
+        rule.runOnUiThread {
+            // Triggers parentFragment's composition first to release its movableContentOf into
+            // Recomposer (deferring AndroidFragment's onDispose to end of frame).
+            parentFragment.showMovable = false
+            // Triggers the sibling composition next in the same frame to remove parentFragment
+            // from supportFragmentManager, destroying childFragmentManager before onDispose runs.
+            removeParent = true
+        }
+        rule.waitForIdle()
+
+        assertThat(childFragmentManager.isDestroyed).isTrue()
+        assertThat(childFragment.isAdded).isFalse()
+    }
+}
+
+class MovableContentParentFragment : Fragment() {
+    var showMovable by mutableStateOf(true)
+    lateinit var childFragment: Fragment
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ) = content {
+        val movable = remember {
+            movableContentOf { AndroidFragment<SimpleEditTextFragment> { childFragment = it } }
+        }
+        if (showMovable) {
+            movable()
         }
     }
 }
