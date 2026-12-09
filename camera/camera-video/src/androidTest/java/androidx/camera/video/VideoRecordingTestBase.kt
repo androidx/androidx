@@ -26,6 +26,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.graphics.Rect
 import android.location.Location
+import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaFormat.MIMETYPE_VIDEO_AVC
 import android.media.MediaMetadataRetriever
@@ -650,6 +651,44 @@ abstract class VideoRecordingTestBase(
             assertThat(it.extractMetadata(MediaMetadataRetriever.METADATA_KEY_COLOR_RANGE)?.toInt())
                 .isEqualTo(MediaFormat.COLOR_RANGE_LIMITED)
         }
+    }
+
+    @FirstAvailableCameraOnly
+    @Test
+    fun recordSdrWithSurfaceProcessing_isLimitedRange() {
+        val recorder = Recorder.Builder().build()
+        val videoCapture = VideoCapture.Builder(recorder).setSurfaceProcessingForceEnabled().build()
+
+        checkAndBindUseCases(preview, videoCapture)
+        val result = recordingSession.createRecording(recorder = recorder).recordAndVerify()
+
+        val format = readVideoTrackFormat(result.uri)
+        val hasColorKeys =
+            format.containsKey(MediaFormat.KEY_COLOR_STANDARD) &&
+                format.containsKey(MediaFormat.KEY_COLOR_RANGE)
+        if (Build.VERSION.SDK_INT < 30) {
+            // Older extractors may not report color metadata.
+            assumeTrue("Color metadata is not reported by the extractor.", hasColorKeys)
+        }
+        assertThat(hasColorKeys).isTrue()
+        // Some encoders ignore the configured color standard and use their default (e.g.
+        // BT.601), so only check that the standard isn't guessed as BT.2020 (b/382198988).
+        assertThat(format.getInteger(MediaFormat.KEY_COLOR_STANDARD))
+            .isNotEqualTo(MediaFormat.COLOR_STANDARD_BT2020)
+        assertThat(format.getInteger(MediaFormat.KEY_COLOR_RANGE))
+            .isEqualTo(MediaFormat.COLOR_RANGE_LIMITED)
+    }
+
+    private fun readVideoTrackFormat(uri: Uri): MediaFormat {
+        lateinit var videoFormat: MediaFormat
+        MediaExtractor().useAndRelease { extractor ->
+            extractor.setDataSource(context, uri, null)
+            videoFormat =
+                (0 until extractor.trackCount)
+                    .map { extractor.getTrackFormat(it) }
+                    .first { it.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }
+        }
+        return videoFormat
     }
 
     @FirstAvailableCameraOnly

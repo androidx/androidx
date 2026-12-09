@@ -16,7 +16,7 @@
 
 package androidx.camera.video.internal.compat.quirk;
 
-import static androidx.camera.video.internal.encoder.VideoEncoderDataSpace.ENCODER_DATA_SPACE_SRGB;
+import static androidx.camera.video.internal.encoder.VideoEncoderDataSpace.ENCODER_DATA_SPACE_BT709;
 
 import androidx.camera.core.impl.Quirk;
 import androidx.camera.video.internal.encoder.VideoEncoderDataSpace;
@@ -50,12 +50,15 @@ public class MediaCodecDefaultDataSpaceQuirk implements Quirk {
      */
     @NonNull
     public VideoEncoderDataSpace getSuggestedDataSpace() {
-        // Uses sRGB as suggested default dataspace for recording to MediaCodec involving OpenGL.
-        // According to Camera2 doc, "Image processing code can safely treat the output RGB as being
-        // in the sRGB colorspace", assumes sRGB to be the default color space when none is set with
-        // SessionConfiguration#setColorSpace or an explicit data space isn't set with an
-        // ImageReader constructor.
+        // OpenGL renders RGB in the sRGB colorspace. According to Camera2 doc, "Image processing
+        // code can safely treat the output RGB as being in the sRGB colorspace", which uses the
+        // BT.709 primaries, and the sRGB and BT.709 transfer functions both approximate gamma 2.2.
         // (https://developer.android.com/reference/android/hardware/camera2/package-summary)
-        return ENCODER_DATA_SPACE_SRGB;
+        // So the BT.709 standard and SDR video transfer describe the rendered content, and setting
+        // them keeps the encoder from guessing the standard from the resolution.
+        // The range of the encoded YUV is a separate choice from the RGB input. Use limited range,
+        // which is the only range defined by BT.709 and the default when a video doesn't signal
+        // its range. androidx.media3 Transformer also encodes sRGB input as BT.709 limited range.
+        return ENCODER_DATA_SPACE_BT709;
     }
 }
