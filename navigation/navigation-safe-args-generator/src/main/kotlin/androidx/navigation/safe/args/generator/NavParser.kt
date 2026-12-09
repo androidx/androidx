@@ -346,9 +346,9 @@ internal fun parseLongValue(value: String): LongValue? {
     try {
         val normalizedValue = value.substringBeforeLast('L')
         if (normalizedValue.startsWith("0x")) {
-            normalizedValue.substring(2).toLong(16)
+            val _ = normalizedValue.substring(2).toLong(16)
         } else {
-            normalizedValue.toLong()
+            val _ = normalizedValue.toLong()
         }
     } catch (ex: NumberFormatException) {
         return null

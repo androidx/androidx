@@ -137,7 +137,7 @@ abstract class BaseTypeSafeDestinationMissingAnnotationDetector(
     }
 
     private fun checkMissingKeepAnnotation(fields: List<PsiClass>, context: JavaContext) {
-        fields.onEach {
+        fields.forEach {
             if (!it.hasAnnotation("androidx.annotation.Keep")) {
                 val uElement = it.toUElement() ?: return
                 context.report(
