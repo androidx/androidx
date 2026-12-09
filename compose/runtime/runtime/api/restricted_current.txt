@@ -194,7 +194,7 @@ package androidx.compose.runtime {
     method @androidx.compose.runtime.ComposeCompilerApi public void endReusableGroup();
     method @androidx.compose.runtime.ComposeCompilerApi public void endToMarker(int marker);
     method @InaccessibleFromKotlin public androidx.compose.runtime.Applier<? extends java.lang.Object?> getApplier();
-    method @InaccessibleFromKotlin @SuppressCompatibility @androidx.compose.runtime.InternalComposeApi @org.jetbrains.annotations.TestOnly public kotlin.coroutines.CoroutineContext getApplyCoroutineContext();
+    method @InaccessibleFromKotlin @SuppressCompatibility @androidx.compose.runtime.InternalComposeApi public kotlin.coroutines.CoroutineContext getApplyCoroutineContext();
     method @InaccessibleFromKotlin @SuppressCompatibility @androidx.compose.runtime.InternalComposeApi public long getCompositeKeyHashCode();
     method @InaccessibleFromKotlin @org.jetbrains.annotations.TestOnly public androidx.compose.runtime.ControlledComposition getComposition();
     method @InaccessibleFromKotlin public androidx.compose.runtime.tooling.CompositionData getCompositionData();
@@ -232,7 +232,7 @@ package androidx.compose.runtime {
     method @androidx.compose.runtime.ComposeCompilerApi public void updateRememberedValue(Object? value);
     method @androidx.compose.runtime.ComposeCompilerApi public void useNode();
     property @androidx.compose.runtime.ComposeCompilerApi public abstract androidx.compose.runtime.Applier<? extends java.lang.Object?> applier;
-    property @SuppressCompatibility @androidx.compose.runtime.InternalComposeApi @org.jetbrains.annotations.TestOnly public abstract kotlin.coroutines.CoroutineContext applyCoroutineContext;
+    property @SuppressCompatibility @androidx.compose.runtime.InternalComposeApi public abstract kotlin.coroutines.CoroutineContext applyCoroutineContext;
     property @SuppressCompatibility @androidx.compose.runtime.InternalComposeApi public abstract long compositeKeyHashCode;
     property @org.jetbrains.annotations.TestOnly public abstract androidx.compose.runtime.ControlledComposition composition;
     property public abstract androidx.compose.runtime.tooling.CompositionData compositionData;
