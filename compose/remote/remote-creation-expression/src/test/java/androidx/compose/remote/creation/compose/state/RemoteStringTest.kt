@@ -28,6 +28,7 @@ import androidx.compose.remote.creation.compose.state.RemoteFloat.Companion.crea
 import androidx.compose.remote.creation.compose.state.RemoteInt.Companion.createNamedRemoteInt
 import androidx.compose.remote.creation.compose.state.RemoteString.Companion.createNamedRemoteString
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -608,6 +609,40 @@ class RemoteStringTest {
         assertThat(context.getText(constId)).isEqualTo("same")
         assertThat(context.getText(idA)).isEqualTo("same")
         assertThat(context.getText(idB)).isEqualTo("same")
+    }
+
+    @Test
+    fun selectIfOrdered_remoteIntEdgeValues_noOverflow() {
+        val a = createNamedRemoteInt("a", 0)
+        val b = createNamedRemoteInt("b", 0)
+        val ltId = creationState.getId(selectIfLt(a, b, RemoteString("T"), RemoteString("F")))
+        val leId = creationState.getId(selectIfLe(a, b, RemoteString("T"), RemoteString("F")))
+        val gtId = creationState.getId(selectIfGt(a, b, RemoteString("T"), RemoteString("F")))
+        val geId = creationState.getId(selectIfGe(a, b, RemoteString("T"), RemoteString("F")))
+
+        val edgeValues = intArrayOf(Int.MIN_VALUE, -1, 0, 1, Int.MAX_VALUE)
+
+        for (av in edgeValues) {
+            for (bv in edgeValues) {
+                makeAndUpdateCoreDocument {
+                    context.setNamedIntegerOverride("USER:a", av)
+                    context.setNamedIntegerOverride("USER:b", bv)
+                }
+
+                assertWithMessage("selectIfLt($av, $bv)")
+                    .that(context.getText(ltId))
+                    .isEqualTo(if (av < bv) "T" else "F")
+                assertWithMessage("selectIfLe($av, $bv)")
+                    .that(context.getText(leId))
+                    .isEqualTo(if (av <= bv) "T" else "F")
+                assertWithMessage("selectIfGt($av, $bv)")
+                    .that(context.getText(gtId))
+                    .isEqualTo(if (av > bv) "T" else "F")
+                assertWithMessage("selectIfGe($av, $bv)")
+                    .that(context.getText(geId))
+                    .isEqualTo(if (av >= bv) "T" else "F")
+            }
+        }
     }
 
     private fun makeAndPaintCoreDocument() = context.loadDocument(creationState)

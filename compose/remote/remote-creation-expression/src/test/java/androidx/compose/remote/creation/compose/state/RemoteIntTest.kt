@@ -23,6 +23,7 @@ import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationSta
 import androidx.compose.remote.creation.compose.state.RemoteFloat.Companion.createNamedRemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteInt.Companion.createNamedRemoteInt
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -811,11 +812,11 @@ class RemoteIntTest {
         val ops = getOperationsStrings()
         assertThat(ops)
             .containsExactly(
-                "VariableName[43] = \"USER:y\" type=4",
-                "IntegerConstant[43] = 10",
-                "VariableName[44] = \"USER:x\" type=4",
-                "IntegerConstant[44] = 5",
-                "IntegerExpression[45] = (20 10 [43] [44] - ifElse)",
+                "VariableName[43] = \"USER:x\" type=4",
+                "IntegerConstant[43] = 5",
+                "VariableName[44] = \"USER:y\" type=4",
+                "IntegerConstant[44] = 10",
+                "IntegerExpression[45] = (20 10 [43] [44] min [44] ^ sign abs ifElse)",
             )
             .inOrder()
     }
@@ -831,7 +832,7 @@ class RemoteIntTest {
             .containsExactly(
                 "VariableName[43] = \"USER:x\" type=4",
                 "IntegerConstant[43] = 5",
-                "IntegerExpression[44] = (40 20 [43] 10 - ifElse)",
+                "IntegerExpression[44] = (40 20 [43] 10 max 10 ^ sign abs ifElse)",
             )
             .inOrder()
     }
@@ -847,7 +848,7 @@ class RemoteIntTest {
             .containsExactly(
                 "VariableName[43] = \"USER:x\" type=4",
                 "IntegerConstant[43] = 5",
-                "IntegerExpression[44] = (15 25 [43] 10 - ifElse)",
+                "IntegerExpression[44] = (15 25 [43] 10 max 10 ^ sign abs ifElse)",
             )
             .inOrder()
     }
@@ -863,7 +864,7 @@ class RemoteIntTest {
             .containsExactly(
                 "VariableName[43] = \"USER:x\" type=4",
                 "IntegerConstant[43] = 5",
-                "IntegerExpression[44] = (5 15 10 [43] - ifElse)",
+                "IntegerExpression[44] = (5 15 [43] 10 min 10 ^ sign abs ifElse)",
             )
             .inOrder()
     }
@@ -878,11 +879,11 @@ class RemoteIntTest {
         val ops = getOperationsStrings()
         assertThat(ops)
             .containsExactly(
-                "VariableName[43] = \"USER:y\" type=4",
-                "IntegerConstant[43] = 10",
-                "VariableName[44] = \"USER:x\" type=4",
-                "IntegerConstant[44] = 5",
-                "IntegerExpression[45] = (60 30 [43] [44] - ifElse)",
+                "VariableName[43] = \"USER:x\" type=4",
+                "IntegerConstant[43] = 5",
+                "VariableName[44] = \"USER:y\" type=4",
+                "IntegerConstant[44] = 10",
+                "IntegerExpression[45] = (60 30 [43] [44] min [44] ^ sign abs ifElse)",
             )
             .inOrder()
     }
@@ -1461,5 +1462,575 @@ class RemoteIntTest {
     fun toString_constant() {
         val ri = RemoteInt(42)
         assertThat(ri.toString()).isEqualTo("42")
+    }
+
+    @Test
+    fun equality_edgeValues_noOverflow() {
+        val a = createNamedRemoteInt("a", 0)
+        val b = createNamedRemoteInt("b", 0)
+        val eqId = creationState.getId(a.isEqualTo(b).toRemoteInt())
+        val neId = creationState.getId(a.isNotEqualTo(b).toRemoteInt())
+        val eqSelectId = creationState.getId(a.isEqualTo(b).select(100.ri, 200.ri))
+        val neSelectId = creationState.getId(a.isNotEqualTo(b).select(100.ri, 200.ri))
+
+        val edgeValues =
+            intArrayOf(
+                Int.MIN_VALUE,
+                Int.MIN_VALUE + 1,
+                -1,
+                0,
+                1,
+                Int.MAX_VALUE - 1,
+                Int.MAX_VALUE,
+            )
+
+        for (av in edgeValues) {
+            for (bv in edgeValues) {
+                makeAndUpdateCoreDocument {
+                    context.setNamedIntegerOverride("USER:a", av)
+                    context.setNamedIntegerOverride("USER:b", bv)
+                }
+
+                val expectedEq = if (av == bv) 1 else 0
+                val expectedNe = if (av != bv) 1 else 0
+                assertWithMessage("$av == $bv").that(context.getInteger(eqId)).isEqualTo(expectedEq)
+                assertWithMessage("$av != $bv").that(context.getInteger(neId)).isEqualTo(expectedNe)
+                assertWithMessage("select($av == $bv)")
+                    .that(context.getInteger(eqSelectId))
+                    .isEqualTo(if (av == bv) 100 else 200)
+                assertWithMessage("select($av != $bv)")
+                    .that(context.getInteger(neSelectId))
+                    .isEqualTo(if (av != bv) 100 else 200)
+            }
+        }
+    }
+
+    @Test
+    fun equality_zeroFastPath_elidesXorAndEvaluatesCorrectly() {
+        val x = createNamedRemoteInt("x", 0)
+        val xEqZeroId = creationState.getId(x.isEqualTo(0.ri).toRemoteInt())
+        val zeroEqXId = creationState.getId(0.ri.isEqualTo(x).toRemoteInt())
+        val xNeZeroId = creationState.getId(x.isNotEqualTo(0.ri).toRemoteInt())
+        val zeroNeXId = creationState.getId(0.ri.isNotEqualTo(x).toRemoteInt())
+        val xEqZeroSelectId = creationState.getId(x.isEqualTo(0.ri).select(10.ri, 20.ri))
+        val zeroEqXSelectId = creationState.getId(0.ri.isEqualTo(x).select(10.ri, 20.ri))
+        val xNeZeroSelectId = creationState.getId(x.isNotEqualTo(0.ri).select(10.ri, 20.ri))
+        val zeroNeXSelectId = creationState.getId(0.ri.isNotEqualTo(x).select(10.ri, 20.ri))
+
+        val ops = getOperationsStrings()
+        assertThat(ops)
+            .containsExactly(
+                "VariableName[43] = \"USER:x\" type=4",
+                "IntegerConstant[43] = 0",
+                "IntegerExpression[44] = ([43] sign abs 1 ^)",
+                "IntegerExpression[45] = ([43] sign abs)",
+                "IntegerExpression[46] = (10 20 [43] sign abs ifElse)",
+                "IntegerExpression[47] = (20 10 [43] sign abs ifElse)",
+            )
+            .inOrder()
+
+        val edgeValues =
+            intArrayOf(
+                Int.MIN_VALUE,
+                Int.MIN_VALUE + 1,
+                -1,
+                0,
+                1,
+                Int.MAX_VALUE - 1,
+                Int.MAX_VALUE,
+            )
+
+        for (xv in edgeValues) {
+            makeAndUpdateCoreDocument { context.setNamedIntegerOverride("USER:x", xv) }
+
+            val expectedEq = if (xv == 0) 1 else 0
+            val expectedNe = if (xv != 0) 1 else 0
+            val expectedEqSelect = if (xv == 0) 10 else 20
+            val expectedNeSelect = if (xv != 0) 10 else 20
+            assertWithMessage("$xv == 0").that(context.getInteger(xEqZeroId)).isEqualTo(expectedEq)
+            assertWithMessage("0 == $xv").that(context.getInteger(zeroEqXId)).isEqualTo(expectedEq)
+            assertWithMessage("$xv != 0").that(context.getInteger(xNeZeroId)).isEqualTo(expectedNe)
+            assertWithMessage("0 != $xv").that(context.getInteger(zeroNeXId)).isEqualTo(expectedNe)
+            assertWithMessage("select($xv == 0)")
+                .that(context.getInteger(xEqZeroSelectId))
+                .isEqualTo(expectedEqSelect)
+            assertWithMessage("select(0 == $xv)")
+                .that(context.getInteger(zeroEqXSelectId))
+                .isEqualTo(expectedEqSelect)
+            assertWithMessage("select($xv != 0)")
+                .that(context.getInteger(xNeZeroSelectId))
+                .isEqualTo(expectedNeSelect)
+            assertWithMessage("select(0 != $xv)")
+                .that(context.getInteger(zeroNeXSelectId))
+                .isEqualTo(expectedNeSelect)
+        }
+    }
+
+    @Test
+    fun equality_largeExpressionsExceedingMaxSafeArray_evaluatesCorrectly() {
+        val a = createNamedRemoteInt("a", 0)
+        val b = createNamedRemoteInt("b", 0)
+        val z = createNamedRemoteInt("z", 0)
+        var bigA: RemoteInt = a
+        var bigB: RemoteInt = b
+        repeat(4) {
+            bigA = (bigA + z) + z
+            bigB = (bigB + z) + z
+        }
+
+        val pairs =
+            listOf(
+                Int.MIN_VALUE to 0,
+                0 to Int.MIN_VALUE,
+                Int.MAX_VALUE to -1,
+                -1 to Int.MAX_VALUE,
+                Int.MIN_VALUE to Int.MIN_VALUE,
+                Int.MAX_VALUE to Int.MAX_VALUE,
+            )
+
+        fun assertSpilledAndEvaluates(
+            label: String,
+            expr: RemoteInt,
+            expected: (Int, Int) -> Int,
+        ) {
+            val state = testCreationState()
+            assertThat(bigA.hasBeenWrittenToDoc(state)).isFalse()
+            assertThat(bigB.hasBeenWrittenToDoc(state)).isFalse()
+            val inlineSize =
+                bigA.arrayForCreationState(state).size + bigB.arrayForCreationState(state).size
+            assertThat(inlineSize).isGreaterThan(MAX_SAFE_LONG_ARRAY)
+            assertThat(bigA.hasBeenWrittenToDoc(state)).isFalse()
+            assertThat(bigB.hasBeenWrittenToDoc(state)).isFalse()
+
+            val id = state.getId(expr)
+            assertThat(bigA.hasBeenWrittenToDoc(state)).isTrue()
+            assertThat(bigB.hasBeenWrittenToDoc(state)).isTrue()
+
+            for ((av, bv) in pairs) {
+                context.loadDocument(state) {
+                    context.setNamedIntegerOverride("USER:a", av)
+                    context.setNamedIntegerOverride("USER:b", bv)
+                    context.setNamedIntegerOverride("USER:z", 0)
+                }
+
+                assertWithMessage("$label ($av, $bv)")
+                    .that(context.getInteger(id))
+                    .isEqualTo(expected(av, bv))
+            }
+        }
+
+        assertSpilledAndEvaluates("eq", bigA.isEqualTo(bigB).toRemoteInt()) { av, bv ->
+            if (av == bv) 1 else 0
+        }
+        assertSpilledAndEvaluates("ne", bigA.isNotEqualTo(bigB).toRemoteInt()) { av, bv ->
+            if (av != bv) 1 else 0
+        }
+        assertSpilledAndEvaluates("eqSelect", bigA.isEqualTo(bigB).select(100.ri, 200.ri)) { av, bv
+            ->
+            if (av == bv) 100 else 200
+        }
+    }
+
+    @Test
+    fun orderedComparisons_edgeValues_noOverflow() {
+        val a = createNamedRemoteInt("a", 0)
+        val b = createNamedRemoteInt("b", 0)
+
+        val ltId = creationState.getId(a.isLessThan(b).toRemoteInt())
+        val leId = creationState.getId(a.isLessThanOrEqualTo(b).toRemoteInt())
+        val gtId = creationState.getId(a.isGreaterThan(b).toRemoteInt())
+        val geId = creationState.getId(a.isGreaterThanOrEqualTo(b).toRemoteInt())
+
+        val boolLtSelectId = creationState.getId(a.isLessThan(b).select(100.ri, 200.ri))
+        val boolLeSelectId = creationState.getId(a.isLessThanOrEqualTo(b).select(100.ri, 200.ri))
+        val boolGtSelectId = creationState.getId(a.isGreaterThan(b).select(100.ri, 200.ri))
+        val boolGeSelectId = creationState.getId(a.isGreaterThanOrEqualTo(b).select(100.ri, 200.ri))
+
+        val selectLtId = creationState.getId(selectIfLt(a, b, 10.ri, 20.ri))
+        val selectLeId = creationState.getId(selectIfLe(a, b, 10.ri, 20.ri))
+        val selectGtId = creationState.getId(selectIfGt(a, b, 10.ri, 20.ri))
+        val selectGeId = creationState.getId(selectIfGe(a, b, 10.ri, 20.ri))
+
+        val edgeValues =
+            intArrayOf(
+                Int.MIN_VALUE,
+                Int.MIN_VALUE + 1,
+                -1,
+                0,
+                1,
+                Int.MAX_VALUE - 1,
+                Int.MAX_VALUE,
+            )
+
+        for (av in edgeValues) {
+            for (bv in edgeValues) {
+                makeAndUpdateCoreDocument {
+                    context.setNamedIntegerOverride("USER:a", av)
+                    context.setNamedIntegerOverride("USER:b", bv)
+                }
+
+                assertWithMessage("$av < $bv")
+                    .that(context.getInteger(ltId))
+                    .isEqualTo(if (av < bv) 1 else 0)
+                assertWithMessage("$av <= $bv")
+                    .that(context.getInteger(leId))
+                    .isEqualTo(if (av <= bv) 1 else 0)
+                assertWithMessage("$av > $bv")
+                    .that(context.getInteger(gtId))
+                    .isEqualTo(if (av > bv) 1 else 0)
+                assertWithMessage("$av >= $bv")
+                    .that(context.getInteger(geId))
+                    .isEqualTo(if (av >= bv) 1 else 0)
+
+                assertWithMessage("bool.select($av < $bv)")
+                    .that(context.getInteger(boolLtSelectId))
+                    .isEqualTo(if (av < bv) 100 else 200)
+                assertWithMessage("bool.select($av <= $bv)")
+                    .that(context.getInteger(boolLeSelectId))
+                    .isEqualTo(if (av <= bv) 100 else 200)
+                assertWithMessage("bool.select($av > $bv)")
+                    .that(context.getInteger(boolGtSelectId))
+                    .isEqualTo(if (av > bv) 100 else 200)
+                assertWithMessage("bool.select($av >= $bv)")
+                    .that(context.getInteger(boolGeSelectId))
+                    .isEqualTo(if (av >= bv) 100 else 200)
+
+                assertWithMessage("selectIfLt($av, $bv)")
+                    .that(context.getInteger(selectLtId))
+                    .isEqualTo(if (av < bv) 10 else 20)
+                assertWithMessage("selectIfLe($av, $bv)")
+                    .that(context.getInteger(selectLeId))
+                    .isEqualTo(if (av <= bv) 10 else 20)
+                assertWithMessage("selectIfGt($av, $bv)")
+                    .that(context.getInteger(selectGtId))
+                    .isEqualTo(if (av > bv) 10 else 20)
+                assertWithMessage("selectIfGe($av, $bv)")
+                    .that(context.getInteger(selectGeId))
+                    .isEqualTo(if (av >= bv) 10 else 20)
+            }
+        }
+    }
+
+    @Test
+    fun orderedComparisons_zeroFastPaths_emitCompactRpnAndEvaluateCorrectly() {
+        val x = createNamedRemoteInt("x", 0)
+
+        val xLt0 = creationState.getId(x.isLessThan(0.ri).toRemoteInt())
+        val xLe0 = creationState.getId(x.isLessThanOrEqualTo(0.ri).toRemoteInt())
+        val xGt0 = creationState.getId(x.isGreaterThan(0.ri).toRemoteInt())
+        val xGe0 = creationState.getId(x.isGreaterThanOrEqualTo(0.ri).toRemoteInt())
+
+        val zeroLtX = creationState.getId(0.ri.isLessThan(x).toRemoteInt())
+        val zeroLeX = creationState.getId(0.ri.isLessThanOrEqualTo(x).toRemoteInt())
+        val zeroGtX = creationState.getId(0.ri.isGreaterThan(x).toRemoteInt())
+        val zeroGeX = creationState.getId(0.ri.isGreaterThanOrEqualTo(x).toRemoteInt())
+
+        val selXLt0 = creationState.getId(selectIfLt(x, 0.ri, 10.ri, 20.ri))
+        val selXLe0 = creationState.getId(selectIfLe(x, 0.ri, 10.ri, 20.ri))
+        val selXGt0 = creationState.getId(selectIfGt(x, 0.ri, 10.ri, 20.ri))
+        val selXGe0 = creationState.getId(selectIfGe(x, 0.ri, 10.ri, 20.ri))
+
+        val sel0LtX = creationState.getId(selectIfLt(0.ri, x, 10.ri, 20.ri))
+        val sel0LeX = creationState.getId(selectIfLe(0.ri, x, 10.ri, 20.ri))
+        val sel0GtX = creationState.getId(selectIfGt(0.ri, x, 10.ri, 20.ri))
+        val sel0GeX = creationState.getId(selectIfGe(0.ri, x, 10.ri, 20.ri))
+
+        val ops = getOperationsStrings()
+        assertThat(ops)
+            .containsExactly(
+                "VariableName[43] = \"USER:x\" type=4",
+                "IntegerConstant[43] = 0",
+                "IntegerExpression[44] = ([43] 31 >>>)",
+                "IntegerExpression[45] = (1 0 [43] ifElse)",
+                "IntegerExpression[46] = (0 1 [43] ifElse)",
+                "IntegerExpression[47] = ([43] 31 >>> 1 ^)",
+                "IntegerExpression[48] = (20 10 [43] 31 >>> ifElse)",
+                "IntegerExpression[49] = (10 20 [43] ifElse)",
+                "IntegerExpression[50] = (20 10 [43] ifElse)",
+                "IntegerExpression[51] = (10 20 [43] 31 >>> ifElse)",
+            )
+            .inOrder()
+
+        val edgeValues =
+            intArrayOf(
+                Int.MIN_VALUE,
+                Int.MIN_VALUE + 1,
+                -1,
+                0,
+                1,
+                Int.MAX_VALUE - 1,
+                Int.MAX_VALUE,
+            )
+
+        for (xv in edgeValues) {
+            makeAndUpdateCoreDocument { context.setNamedIntegerOverride("USER:x", xv) }
+
+            assertWithMessage("$xv < 0")
+                .that(context.getInteger(xLt0))
+                .isEqualTo(if (xv < 0) 1 else 0)
+            assertWithMessage("$xv <= 0")
+                .that(context.getInteger(xLe0))
+                .isEqualTo(if (xv <= 0) 1 else 0)
+            assertWithMessage("$xv > 0")
+                .that(context.getInteger(xGt0))
+                .isEqualTo(if (xv > 0) 1 else 0)
+            assertWithMessage("$xv >= 0")
+                .that(context.getInteger(xGe0))
+                .isEqualTo(if (xv >= 0) 1 else 0)
+
+            assertWithMessage("0 < $xv")
+                .that(context.getInteger(zeroLtX))
+                .isEqualTo(if (0 < xv) 1 else 0)
+            assertWithMessage("0 <= $xv")
+                .that(context.getInteger(zeroLeX))
+                .isEqualTo(if (0 <= xv) 1 else 0)
+            assertWithMessage("0 > $xv")
+                .that(context.getInteger(zeroGtX))
+                .isEqualTo(if (0 > xv) 1 else 0)
+            assertWithMessage("0 >= $xv")
+                .that(context.getInteger(zeroGeX))
+                .isEqualTo(if (0 >= xv) 1 else 0)
+
+            assertWithMessage("select($xv < 0)")
+                .that(context.getInteger(selXLt0))
+                .isEqualTo(if (xv < 0) 10 else 20)
+            assertWithMessage("select($xv <= 0)")
+                .that(context.getInteger(selXLe0))
+                .isEqualTo(if (xv <= 0) 10 else 20)
+            assertWithMessage("select($xv > 0)")
+                .that(context.getInteger(selXGt0))
+                .isEqualTo(if (xv > 0) 10 else 20)
+            assertWithMessage("select($xv >= 0)")
+                .that(context.getInteger(selXGe0))
+                .isEqualTo(if (xv >= 0) 10 else 20)
+
+            assertWithMessage("select(0 < $xv)")
+                .that(context.getInteger(sel0LtX))
+                .isEqualTo(if (0 < xv) 10 else 20)
+            assertWithMessage("select(0 <= $xv)")
+                .that(context.getInteger(sel0LeX))
+                .isEqualTo(if (0 <= xv) 10 else 20)
+            assertWithMessage("select(0 > $xv)")
+                .that(context.getInteger(sel0GtX))
+                .isEqualTo(if (0 > xv) 10 else 20)
+            assertWithMessage("select(0 >= $xv)")
+                .that(context.getInteger(sel0GeX))
+                .isEqualTo(if (0 >= xv) 10 else 20)
+        }
+    }
+
+    @Test
+    fun orderedComparisons_leftConstantAndSingleOperandDuplication_noOverflow() {
+        val x = createNamedRemoteInt("x", 0)
+        val y = createNamedRemoteInt("y", 0)
+        val compoundY = y + 2
+
+        val constLeftLt = creationState.getId((-1).ri.isLessThan(compoundY).toRemoteInt())
+        val constLeftLe = creationState.getId((-1).ri.isLessThanOrEqualTo(compoundY).toRemoteInt())
+        val constLeftGt = creationState.getId(1.ri.isGreaterThan(compoundY).toRemoteInt())
+        val constLeftGe = creationState.getId(1.ri.isGreaterThanOrEqualTo(compoundY).toRemoteInt())
+
+        val singleLeftLt = creationState.getId(x.isLessThan(compoundY).toRemoteInt())
+        val singleLeftGt = creationState.getId(x.isGreaterThan(compoundY).toRemoteInt())
+        val singleLeftSelectLe = creationState.getId(selectIfLe(x, compoundY, 10.ri, 20.ri))
+        val singleLeftSelectGe = creationState.getId(selectIfGe(x, compoundY, 10.ri, 20.ri))
+
+        val edgeValues =
+            intArrayOf(
+                Int.MIN_VALUE,
+                Int.MIN_VALUE + 1,
+                -2,
+                -1,
+                0,
+                1,
+                Int.MAX_VALUE - 1,
+                Int.MAX_VALUE,
+            )
+
+        for (xv in edgeValues) {
+            for (yv in edgeValues) {
+                makeAndUpdateCoreDocument {
+                    context.setNamedIntegerOverride("USER:x", xv)
+                    context.setNamedIntegerOverride("USER:y", yv)
+                }
+                val cy = yv + 2
+
+                assertWithMessage("-1 < $cy")
+                    .that(context.getInteger(constLeftLt))
+                    .isEqualTo(if (-1 < cy) 1 else 0)
+                assertWithMessage("-1 <= $cy")
+                    .that(context.getInteger(constLeftLe))
+                    .isEqualTo(if (-1 <= cy) 1 else 0)
+                assertWithMessage("1 > $cy")
+                    .that(context.getInteger(constLeftGt))
+                    .isEqualTo(if (1 > cy) 1 else 0)
+                assertWithMessage("1 >= $cy")
+                    .that(context.getInteger(constLeftGe))
+                    .isEqualTo(if (1 >= cy) 1 else 0)
+
+                assertWithMessage("$xv < $cy")
+                    .that(context.getInteger(singleLeftLt))
+                    .isEqualTo(if (xv < cy) 1 else 0)
+                assertWithMessage("$xv > $cy")
+                    .that(context.getInteger(singleLeftGt))
+                    .isEqualTo(if (xv > cy) 1 else 0)
+                assertWithMessage("select($xv <= $cy)")
+                    .that(context.getInteger(singleLeftSelectLe))
+                    .isEqualTo(if (xv <= cy) 10 else 20)
+                assertWithMessage("select($xv >= $cy)")
+                    .that(context.getInteger(singleLeftSelectGe))
+                    .isEqualTo(if (xv >= cy) 10 else 20)
+            }
+        }
+    }
+
+    @Test
+    fun orderedComparisons_compoundOperands_materializesDuplicatedOperandOnce() {
+        val x = createNamedRemoteInt("x", 0)
+        val y = createNamedRemoteInt("y", 0)
+        val expr = (x + 2).isLessThan(y + 3).toRemoteInt()
+        val exprId = creationState.getId(expr)
+
+        val ops = getOperationsStrings()
+        assertThat(ops)
+            .containsExactly(
+                "VariableName[43] = \"USER:x\" type=4",
+                "IntegerConstant[43] = 0",
+                "VariableName[44] = \"USER:y\" type=4",
+                "IntegerConstant[44] = 0",
+                "IntegerExpression[45] = ([44] 3 +)",
+                "IntegerExpression[46] = ([43] 2 + [45] min [45] ^ sign abs)",
+            )
+            .inOrder()
+
+        makeAndUpdateCoreDocument {
+            context.setNamedIntegerOverride("USER:x", Int.MIN_VALUE)
+            context.setNamedIntegerOverride("USER:y", 10)
+        }
+        assertThat(context.getInteger(exprId)).isEqualTo(1)
+
+        makeAndUpdateCoreDocument {
+            context.setNamedIntegerOverride("USER:x", Int.MAX_VALUE - 2)
+            context.setNamedIntegerOverride("USER:y", -10)
+        }
+        assertThat(context.getInteger(exprId)).isEqualTo(0)
+    }
+
+    @Test
+    fun orderedComparisons_largeExpressionsExceedingMaxSafeArray_evaluatesCorrectly() {
+        val a = createNamedRemoteInt("a", 0)
+        val b = createNamedRemoteInt("b", 0)
+        val z = createNamedRemoteInt("z", 0)
+        var bigA: RemoteInt = a
+        var bigB: RemoteInt = b
+        repeat(7) {
+            bigA = (bigA + z) + z
+            bigB = (bigB + z) + z
+        }
+
+        val pairs =
+            listOf(
+                Int.MIN_VALUE to 1,
+                1 to Int.MIN_VALUE,
+                Int.MAX_VALUE to -1,
+                -1 to Int.MAX_VALUE,
+                Int.MIN_VALUE to Int.MAX_VALUE,
+                Int.MAX_VALUE to Int.MIN_VALUE,
+                Int.MIN_VALUE to Int.MIN_VALUE,
+                0 to 0,
+            )
+
+        data class SpillCase(
+            val name: String,
+            val expr: RemoteInt,
+            val expectedLoweredSize: Int,
+            val expectBigBSpilled: Boolean,
+            val expectedValue: (Int, Int) -> Int,
+        )
+
+        val cases =
+            listOf(
+                SpillCase(
+                    name = "a < b",
+                    expr = bigA.isLessThan(bigB).toRemoteInt(),
+                    expectedLoweredSize = 7,
+                    expectBigBSpilled = true,
+                    expectedValue = { av, bv -> if (av < bv) 1 else 0 },
+                ),
+                SpillCase(
+                    name = "a <= b",
+                    expr = bigA.isLessThanOrEqualTo(bigB).toRemoteInt(),
+                    expectedLoweredSize = 9,
+                    expectBigBSpilled = true,
+                    expectedValue = { av, bv -> if (av <= bv) 1 else 0 },
+                ),
+                SpillCase(
+                    name = "selectIfLt(a, b, 10, 20)",
+                    expr = selectIfLt(bigA, bigB, 10.ri, 20.ri),
+                    expectedLoweredSize = 10,
+                    expectBigBSpilled = true,
+                    expectedValue = { av, bv -> if (av < bv) 10 else 20 },
+                ),
+                SpillCase(
+                    name = "selectIfLe(a, b, 30, 40)",
+                    expr = selectIfLe(bigA, bigB, 30.ri, 40.ri),
+                    expectedLoweredSize = 10,
+                    expectBigBSpilled = true,
+                    expectedValue = { av, bv -> if (av <= bv) 30 else 40 },
+                ),
+                SpillCase(
+                    name = "a > 0",
+                    expr = bigA.isGreaterThan(0.ri).toRemoteInt(),
+                    expectedLoweredSize = 4,
+                    expectBigBSpilled = false,
+                    expectedValue = { av, _ -> if (av > 0) 1 else 0 },
+                ),
+                SpillCase(
+                    name = "a <= 0",
+                    expr = bigA.isLessThanOrEqualTo(0.ri).toRemoteInt(),
+                    expectedLoweredSize = 4,
+                    expectBigBSpilled = false,
+                    expectedValue = { av, _ -> if (av <= 0) 1 else 0 },
+                ),
+            )
+
+        for (case in cases) {
+            creationState = testCreationState()
+            assertWithMessage("${case.name}: bigA token count")
+                .that(bigA.arrayForCreationState(creationState).size)
+                .isEqualTo(29)
+            assertWithMessage("${case.name}: bigA not written before lowering")
+                .that(bigA.hasBeenWrittenToDoc(creationState))
+                .isFalse()
+            assertWithMessage("${case.name}: bigB not written before lowering")
+                .that(bigB.hasBeenWrittenToDoc(creationState))
+                .isFalse()
+
+            val lowered = case.expr.arrayForCreationState(creationState)
+            assertWithMessage("${case.name}: lowered length")
+                .that(lowered.size)
+                .isEqualTo(case.expectedLoweredSize)
+            assertWithMessage("${case.name}: bigA spilled")
+                .that(bigA.hasBeenWrittenToDoc(creationState))
+                .isTrue()
+            if (case.expectBigBSpilled) {
+                assertWithMessage("${case.name}: bigB spilled")
+                    .that(bigB.hasBeenWrittenToDoc(creationState))
+                    .isTrue()
+            }
+
+            val exprId = creationState.getId(case.expr)
+            for ((av, bv) in pairs) {
+                makeAndUpdateCoreDocument {
+                    context.setNamedIntegerOverride("USER:a", av)
+                    context.setNamedIntegerOverride("USER:b", bv)
+                    context.setNamedIntegerOverride("USER:z", 0)
+                }
+
+                assertWithMessage("${case.name} for ($av, $bv)")
+                    .that(context.getInteger(exprId))
+                    .isEqualTo(case.expectedValue(av, bv))
+            }
+        }
     }
 }

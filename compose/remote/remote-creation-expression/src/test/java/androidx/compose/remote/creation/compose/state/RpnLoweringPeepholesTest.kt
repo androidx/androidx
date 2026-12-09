@@ -377,10 +377,13 @@ class RpnLoweringPeepholesTest {
 
         val eqZero = x.isEqualTo(0.ri).select(10.ri, 20.ri)
         val eqZeroArr = eqZero.arrayForCreationState(testCreationState())
-        assertThat(eqZeroArr).hasLength(5)
-        assertThat(eqZeroArr[3]).isEqualTo(OP_ABS)
+        assertThat(eqZeroArr).hasLength(6)
+        assertThat(eqZeroArr[3]).isEqualTo(OP_SIGN)
+        assertThat(eqZeroArr[4]).isEqualTo(OP_ABS)
+        assertThat(eqZeroArr[5]).isEqualTo(OP_IFELSE)
         assertThat(evalInt(eqZero, overrides = mapOf("x" to 0))).isEqualTo(10)
         assertThat(evalInt(eqZero, overrides = mapOf("x" to -5))).isEqualTo(20)
+        assertThat(evalInt(eqZero, overrides = mapOf("x" to Int.MIN_VALUE))).isEqualTo(20)
     }
 
     @Test
