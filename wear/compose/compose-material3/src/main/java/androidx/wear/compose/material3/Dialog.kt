@@ -309,7 +309,7 @@ private fun BaseDialog(
     val shouldShow = showState || transitionState.currentState == DialogVisibility.Display
     val transition = rememberTransition(transitionState)
 
-    val scaffoldState = LocalScaffoldState.current as? AppScaffoldState
+    val scaffoldState = LocalScaffoldState.current
     val backgroundAnimatable = remember { Animatable(1f) }
 
     val backgroundAnimationSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>().faster(50f)
@@ -324,7 +324,7 @@ private fun BaseDialog(
                     .collectLatest {
                         val scale = lerp(BackgroundMinScale, BackgroundMaxScale, it)
                         if (transitionState.currentState == DialogVisibility.Display) {
-                            scaffoldState?.parentScale?.floatValue = scale
+                            scaffoldState?.updateParentScale(scale)
                             backgroundAnimatable.snapTo(scale)
                         }
                     }
@@ -336,7 +336,7 @@ private fun BaseDialog(
                         if (it) BackgroundMinScale else BackgroundMaxScale,
                         backgroundAnimationSpec,
                     ) {
-                        scaffoldState?.parentScale?.floatValue = value
+                        scaffoldState?.updateParentScale(value)
                     }
                 }
         }
@@ -371,22 +371,24 @@ private fun BaseDialog(
             dialogWindowProvider.window.setDimAmount(0f)
 
             val statusBarState =
-                rememberScaffoldStatusBarState(unsuppressedStatusBarMode = StatusBarMode.Disabled)
+                rememberScaffoldStatusBarState(
+                    unsuppressedStatusBarMode = StatusBarMode.Disabled,
+                    suppressWhenStandalone = true,
+                )
 
             // Dialog runs in a separate Android window (`DialogWindowProvider`), so its Compose
             // hierarchy is separate and cannot cross window boundaries.
             // statusBarState.coordinatorModifier acts as a terminal coordinator within the dialog,
             // allowing descendant Modifier.suppressStatusBar() nodes to coordinate locally rather
             // than falling back to creating redundant standalone StatusBarOrchestrator instances.
-            // When hosted within an AppScaffold, Dialog registers its window layer with
-            // AppScaffoldState.screenContent; otherwise it falls back to window orchestration.
-            if (scaffoldState is AppScaffoldState) {
-                StatusBarRegistration(
-                    showStatusBar = statusBarState.showStatusBar,
-                    scaffoldState = scaffoldState,
-                )
+            // Delegate to the enclosing ScaffoldState when present; otherwise suppress the status
+            // bar directly on the dialog's standalone window.
+            if (scaffoldState != null) {
+                scaffoldState.StatusBarRegistration(statusBarState)
             } else {
-                StandaloneStatusBarSuppression(isSuppressed = true)
+                StandaloneStatusBarSuppression(
+                    isSuppressed = { statusBarState.isStandaloneSuppressed }
+                )
             }
 
             val contentAlpha = animateContentAlpha(transition)
@@ -431,7 +433,7 @@ private fun BaseDialog(
     }
 
     // We want to be sure that background is scaled back to 1f after dialog is disposed.
-    DisposableEffect(Unit) { onDispose { scaffoldState?.parentScale?.floatValue = 1f } }
+    DisposableEffect(Unit) { onDispose { scaffoldState?.updateParentScale(1f) } }
 }
 
 /**

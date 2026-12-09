@@ -64,6 +64,7 @@ import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import com.google.common.truth.Truth.assertThat
 import junit.framework.TestCase.assertEquals
@@ -1700,11 +1701,197 @@ class ScaffoldTest {
         rule.onNodeWithTag("time_text").assertIsDisplayed()
         rule.runOnIdle { assertThat(timeSourceCalled).isTrue() }
     }
+
+    @Test
+    fun resolveScaffoldState_nestedInAppScaffold_sharesAppState() {
+        var appState: ScaffoldState? = null
+        var outerAppChildState: ScaffoldState? = null
+        var innerAppChildState: ScaffoldState? = null
+        var appPagerChildState: ScaffoldState? = null
+
+        rule.setContentWithTheme {
+            AppScaffold {
+                appState = LocalScaffoldState.current
+                ScreenScaffold {
+                    outerAppChildState = LocalScaffoldState.current
+                    ScreenScaffold { innerAppChildState = LocalScaffoldState.current }
+                }
+                val appPagerState = rememberPagerState(pageCount = { 2 })
+                HorizontalPagerScaffold(pagerState = appPagerState) {
+                    HorizontalPager(state = appPagerState) {
+                        ScreenScaffold { appPagerChildState = LocalScaffoldState.current }
+                    }
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            assertThat(appState).isInstanceOf(AppScaffoldState::class.java)
+            assertThat(outerAppChildState).isSameInstanceAs(appState)
+            assertThat(innerAppChildState).isSameInstanceAs(appState)
+            assertThat(appPagerChildState).isSameInstanceAs(appState)
+        }
+    }
+
+    @Test
+    fun resolveScaffoldState_pagerScaffoldInAppScaffold_registersScrollInfoProvider() {
+        var appWithPagerOnlyState: ScaffoldState? = null
+
+        rule.setContentWithTheme {
+            AppScaffold {
+                appWithPagerOnlyState = LocalScaffoldState.current
+                val pagerState = rememberPagerState(pageCount = { 2 })
+                HorizontalPagerScaffold(pagerState = pagerState) {
+                    HorizontalPager(state = pagerState) { Box(Modifier.fillMaxSize()) }
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            // HorizontalPagerScaffold inside AppScaffold registers its ScrollInfoProvider with
+            // the enclosing AppScaffoldState.
+            assertThat(appWithPagerOnlyState).isInstanceOf(AppScaffoldState::class.java)
+            assertThat(appWithPagerOnlyState!!.screenContent.currentScrollInfoProvider.value)
+                .isNotNull()
+        }
+    }
+
+    @Test
+    fun resolveScaffoldState_nestedStandaloneScaffolds_isolatesScreenState() {
+        var outerStandaloneState: ScaffoldState? = null
+        var innerStandaloneState: ScaffoldState? = null
+        var standalonePagerChildState: ScaffoldState? = null
+
+        rule.setContentWithTheme {
+            ScreenScaffold {
+                outerStandaloneState = LocalScaffoldState.current
+                ScreenScaffold { innerStandaloneState = LocalScaffoldState.current }
+                val standalonePagerState = rememberPagerState(pageCount = { 2 })
+                HorizontalPagerScaffold(pagerState = standalonePagerState) {
+                    HorizontalPager(state = standalonePagerState) {
+                        ScreenScaffold { standalonePagerChildState = LocalScaffoldState.current }
+                    }
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            assertThat(outerStandaloneState).isInstanceOf(ScreenScaffoldState::class.java)
+            assertThat(innerStandaloneState).isInstanceOf(ScreenScaffoldState::class.java)
+            assertThat(standalonePagerChildState).isInstanceOf(ScreenScaffoldState::class.java)
+            assertThat(innerStandaloneState).isNotSameInstanceAs(outerStandaloneState)
+            assertThat(standalonePagerChildState).isNotSameInstanceAs(outerStandaloneState)
+
+            // Mutating inner standalone state must not mutate the outer standalone state.
+            innerStandaloneState!!.keepIndicatorVisible.value = true
+            assertThat(outerStandaloneState!!.keepIndicatorVisible.value).isFalse()
+        }
+    }
+
+    @Test
+    fun resolveScaffoldState_nestedStandaloneScaffoldsAndPager_isolateScreenStage() {
+        var outerStandaloneState: ScaffoldState? = null
+        var innerStandaloneState: ScaffoldState? = null
+        var innerScrolling by mutableStateOf(false)
+        var showNestedPager by mutableStateOf(false)
+
+        val outerProvider =
+            object : ScrollInfoProvider {
+                override val isScrollAwayValid: Boolean = true
+                override val isScrollable: Boolean = true
+                override val isScrollInProgress: Boolean = false
+                override val anchorItemOffset: Float = 0f
+                override val lastItemOffset: Float = 0f
+            }
+        val innerProvider =
+            object : ScrollInfoProvider {
+                override val isScrollAwayValid: Boolean = true
+                override val isScrollable: Boolean = true
+                override val isScrollInProgress: Boolean
+                    get() = innerScrolling
+
+                override val anchorItemOffset: Float = 0f
+                override val lastItemOffset: Float = 0f
+            }
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            ScreenScaffold(scrollInfoProvider = outerProvider) {
+                outerStandaloneState = LocalScaffoldState.current
+                ScreenScaffold(scrollInfoProvider = innerProvider) {
+                    innerStandaloneState = LocalScaffoldState.current
+                }
+                if (showNestedPager) {
+                    val pagerState = rememberPagerState(pageCount = { 2 })
+                    HorizontalPagerScaffold(pagerState = pagerState) {
+                        HorizontalPager(state = pagerState) {
+                            Box(Modifier.fillMaxSize().testTag(NESTED_PAGER_TAG))
+                        }
+                    }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+
+        // Let both standalone scaffolds settle to Idle.
+        rule.mainClock.advanceTimeBy(2500)
+        rule.runOnUiThread {
+            assertThat(outerStandaloneState?.screenStage?.value).isEqualTo(ScreenStage.Idle)
+            assertThat(innerStandaloneState?.screenStage?.value).isEqualTo(ScreenStage.Idle)
+        }
+
+        // Scrolling the inner standalone ScreenScaffold must not disturb the outer screenStage.
+        rule.runOnUiThread { innerScrolling = true }
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread {
+            assertThat(innerStandaloneState?.screenStage?.value).isEqualTo(ScreenStage.Scrolling)
+            assertThat(outerStandaloneState?.screenStage?.value).isEqualTo(ScreenStage.Idle)
+        }
+
+        // Mounting a HorizontalPagerScaffold inside a standalone ScreenScaffold must use its own
+        // ScreenScaffoldState rather than resetting the outer scaffold's Idle stage to New.
+        rule.runOnUiThread { showNestedPager = true }
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+        rule.onNodeWithTag(NESTED_PAGER_TAG).assertExists()
+        rule.runOnIdle {
+            assertThat(outerStandaloneState?.screenStage?.value).isEqualTo(ScreenStage.Idle)
+        }
+    }
+
+    @Test
+    fun scaffoldState_updateParentScale_updatesAppStateAndNoOpsForStandalone() {
+        var appState: ScaffoldState? = null
+        var standaloneState: ScaffoldState? = null
+
+        rule.setContentWithTheme {
+            AppScaffold { appState = LocalScaffoldState.current }
+            ScreenScaffold { standaloneState = LocalScaffoldState.current }
+        }
+
+        rule.runOnIdle {
+            val baseAppState: ScaffoldState = checkNotNull(appState)
+            assertThat(baseAppState).isInstanceOf(AppScaffoldState::class.java)
+            val typedAppState = baseAppState as AppScaffoldState
+            val baseStandaloneState: ScaffoldState = checkNotNull(standaloneState)
+            assertThat(baseStandaloneState).isInstanceOf(ScreenScaffoldState::class.java)
+            assertThat(typedAppState.parentScale.floatValue).isEqualTo(1f)
+
+            // Dispatch polymorphically through ScaffoldState before checking AppScaffoldState.
+            baseAppState.updateParentScale(0.85f)
+            assertThat(typedAppState.parentScale.floatValue).isEqualTo(0.85f)
+
+            // Updating a standalone ScreenScaffoldState is a no-op and does not affect appState.
+            baseStandaloneState.updateParentScale(0.5f)
+            assertThat(typedAppState.parentScale.floatValue).isEqualTo(0.85f)
+        }
+    }
 }
 
 private const val CONTENT_MESSAGE = "The Content"
 private const val TIME_TEXT_MESSAGE = "The Time Text"
 private const val SCROLL_TAG = "ScrollTag"
+private const val NESTED_PAGER_TAG = "NestedPagerTag"
 private const val DEFAULT_ITEMS_COUNT = 100
 private const val SMALL_SCREEN_WIDTH = 190
 

@@ -20,19 +20,16 @@ import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastFirstOrNull
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastLastOrNull
-import androidx.wear.compose.foundation.LocalScreenIsActive
 import androidx.wear.compose.foundation.ScrollInfoProvider
 
 /**
@@ -299,38 +296,4 @@ internal class ScreenContent(
         val view: State<View>,
         val showStatusBar: State<Boolean>,
     )
-}
-
-/**
- * Registers an active screen content layer (timeText and scrollInfoProvider) with
- * [AppScaffoldState.screenContent]. Typically used by [ScreenScaffold], [HorizontalPagerScaffold],
- * and [VerticalPagerScaffold] to sync their internal state with the enclosing [AppScaffoldState].
- *
- * Coordinates screen lifecycle with the scaffold, attaching [timeText] and [scrollInfoProvider]
- * state handles while active and removing the screen content registration when leaving composition
- * or becoming inactive.
- */
-@Composable
-internal fun ScreenContentRegistration(
-    timeText: State<(@Composable () -> Unit)?>,
-    scrollInfoProvider: State<ScrollInfoProvider?>,
-) {
-    // If there is no AppScaffold in the hierarchy (such as when ScreenScaffold or
-    // PagerScaffold is rendered standalone in tests or isolated previews), there is no
-    // application-level time text or scroll-away coordination, making registration a safe no-op.
-    val scaffoldState = LocalScaffoldState.current as? AppScaffoldState ?: return
-    val screenIsActive = LocalScreenIsActive.current
-
-    val key = remember { Any() }
-
-    DisposableEffect(screenIsActive, scaffoldState) {
-        if (screenIsActive) {
-            scaffoldState.screenContent.addScreenContent(
-                key = key,
-                timeText = timeText,
-                scrollInfoProvider = scrollInfoProvider,
-            )
-        }
-        onDispose { scaffoldState.screenContent.removeScreenContent(key) }
-    }
 }

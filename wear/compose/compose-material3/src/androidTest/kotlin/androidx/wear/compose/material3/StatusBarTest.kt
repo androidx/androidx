@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -2453,6 +2454,566 @@ class StatusBarTest {
 
         composeTestRule.runOnUiThread { showDialog = false }
         composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun dialog_insideStandaloneScreenScaffold_suppressesAndRestoresStatusBar() {
+        var showDialog by mutableStateOf(false)
+        var scaffoldState: ScaffoldState? = null
+        var hostView: View? = null
+        var dialogView: View? = null
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalStatusBarEnabledForTest provides true) {
+                ScreenScaffold(contentPadding = PaddingValues(0.dp)) {
+                    scaffoldState = LocalScaffoldState.current
+                    hostView = LocalView.current
+                    Dialog(visible = showDialog, onDismissRequest = { showDialog = false }) {
+                        dialogView = LocalView.current
+                        Text("DialogInStandaloneScaffold")
+                    }
+                }
+            }
+        }
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(ScreenScaffoldState::class.java, scaffoldState?.javaClass)
+        }
+
+        composeTestRule.runOnUiThread { showDialog = true }
+        composeTestRule.onNodeWithText("DialogInStandaloneScaffold").assertIsDisplayed()
+        composeTestRule.runOnIdle {
+            val capturedDialogView = checkNotNull(dialogView)
+            Assert.assertNotSame(hostView, capturedDialogView)
+            Assert.assertEquals(
+                1,
+                StandaloneStatusBarCoordinator.getOrCreate(capturedDialogView).suppressionCount,
+            )
+        }
+
+        composeTestRule.runOnUiThread { showDialog = false }
+        composeTestRule.onNodeWithText("DialogInStandaloneScaffold").assertDoesNotExist()
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(
+                0,
+                StandaloneStatusBarCoordinator.getOrCreate(checkNotNull(dialogView))
+                    .suppressionCount,
+            )
+        }
+    }
+
+    @Test
+    fun statusBarRegistration_appScaffoldState_registersLayerWithoutReadingStandaloneSuppression() {
+        val testView = createAttachedTestView()
+        val appScaffoldState = AppScaffoldState(appWindowView = mutableStateOf(testView))
+        val mode = mutableStateOf(StatusBarMode.Disabled)
+        var screenIsActive by mutableStateOf(true)
+        val parentState = CountingParentState()
+        val statusBarState =
+            createStatusBarState(
+                unsuppressedStatusBarMode = mode,
+                parentStatusBarState = parentState,
+            )
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalStatusBarEnabledForTest provides true,
+                LocalScreenIsActive provides screenIsActive,
+                LocalView provides testView,
+            ) {
+                appScaffoldState.StatusBarRegistration(statusBarState)
+            }
+        }
+
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(0, parentState.readCount)
+            Assert.assertFalse(appScaffoldState.screenContent.shouldActiveWindowShowStatusBar.value)
+            Assert.assertTrue(parentState.readCount > 0)
+            parentState.resetReadCount()
+        }
+
+        composeTestRule.runOnUiThread {
+            mode.value = StatusBarMode.Enabled
+            parentState.invalidate()
+        }
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(0, parentState.readCount)
+            Assert.assertTrue(appScaffoldState.screenContent.shouldActiveWindowShowStatusBar.value)
+            Assert.assertTrue(parentState.readCount > 0)
+            parentState.resetReadCount()
+        }
+
+        // Toggle LocalScreenIsActive to force recomposition, disposal, and re-registration.
+        composeTestRule.runOnUiThread {
+            mode.value = StatusBarMode.Disabled
+            screenIsActive = false
+            parentState.invalidate()
+        }
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(0, parentState.readCount)
+            Assert.assertTrue(appScaffoldState.screenContent.shouldActiveWindowShowStatusBar.value)
+            parentState.resetReadCount()
+        }
+
+        composeTestRule.runOnUiThread {
+            screenIsActive = true
+            parentState.invalidate()
+        }
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(0, parentState.readCount)
+            Assert.assertFalse(appScaffoldState.screenContent.shouldActiveWindowShowStatusBar.value)
+            Assert.assertTrue(parentState.readCount > 0)
+        }
+    }
+
+    @Test
+    fun statusBarRegistration_switchingScaffoldState_disposesPreviousRegistration() {
+        val view = createAttachedTestView()
+        val appScaffoldState1 = AppScaffoldState(appWindowView = mutableStateOf(view))
+        val appScaffoldState2 = AppScaffoldState(appWindowView = mutableStateOf(view))
+        val screenScaffoldState = ScreenScaffoldState(mutableStateOf(null))
+        val statusBarState =
+            createStatusBarState(
+                unsuppressedStatusBarMode = mutableStateOf(StatusBarMode.Disabled),
+                suppressWhenStandalone = mutableStateOf(true),
+            )
+        var activeScaffoldState by mutableStateOf<ScaffoldState>(appScaffoldState1)
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalStatusBarEnabledForTest provides true,
+                LocalView provides view,
+            ) {
+                activeScaffoldState.StatusBarRegistration(statusBarState)
+            }
+        }
+        composeTestRule.runOnIdle {
+            Assert.assertFalse(
+                appScaffoldState1.screenContent.shouldActiveWindowShowStatusBar.value
+            )
+            Assert.assertTrue(appScaffoldState2.screenContent.shouldActiveWindowShowStatusBar.value)
+            Assert.assertEquals(0, view.attachListenerCount)
+            Assert.assertEquals(0, view.testController.hideCount)
+        }
+
+        composeTestRule.runOnUiThread { activeScaffoldState = screenScaffoldState }
+        composeTestRule.runOnIdle {
+            Assert.assertTrue(appScaffoldState1.screenContent.shouldActiveWindowShowStatusBar.value)
+            Assert.assertEquals(1, view.attachListenerCount)
+            Assert.assertEquals(1, view.testController.hideCount)
+            Assert.assertEquals(0, view.testController.showCount)
+        }
+
+        composeTestRule.runOnUiThread { activeScaffoldState = appScaffoldState2 }
+        composeTestRule.runOnIdle {
+            Assert.assertFalse(
+                appScaffoldState2.screenContent.shouldActiveWindowShowStatusBar.value
+            )
+            Assert.assertEquals(1, view.testController.hideCount)
+            Assert.assertEquals(1, view.testController.showCount)
+        }
+
+        composeTestRule.runOnUiThread { activeScaffoldState = appScaffoldState1 }
+        composeTestRule.runOnIdle {
+            Assert.assertTrue(appScaffoldState2.screenContent.shouldActiveWindowShowStatusBar.value)
+            Assert.assertFalse(
+                appScaffoldState1.screenContent.shouldActiveWindowShowStatusBar.value
+            )
+            Assert.assertEquals(1, view.testController.hideCount)
+            Assert.assertEquals(1, view.testController.showCount)
+        }
+    }
+
+    @Test
+    fun dialog_switchingScaffoldState_disposesPreviousStatusBarRegistration() {
+        val appWindowView = createAttachedTestView()
+        val appScaffoldState = AppScaffoldState(appWindowView = mutableStateOf(appWindowView))
+        val screenScaffoldState = ScreenScaffoldState(mutableStateOf(null))
+        var currentScaffoldState by mutableStateOf<ScaffoldState?>(appScaffoldState)
+        var showDialog by mutableStateOf(true)
+        var dialogView: View? = null
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalStatusBarEnabledForTest provides true,
+                LocalScaffoldState provides currentScaffoldState,
+            ) {
+                Dialog(visible = showDialog, onDismissRequest = { showDialog = false }) {
+                    dialogView = LocalView.current
+                    Text("HandoffDialog")
+                }
+            }
+        }
+        composeTestRule.onNodeWithText("HandoffDialog").assertIsDisplayed()
+        composeTestRule.runOnIdle {
+            val capturedDialogView = checkNotNull(dialogView)
+            Assert.assertFalse(appScaffoldState.screenContent.shouldActiveWindowShowStatusBar.value)
+            Assert.assertEquals(
+                0,
+                StandaloneStatusBarCoordinator.getOrCreate(capturedDialogView).suppressionCount,
+            )
+        }
+
+        composeTestRule.runOnUiThread { currentScaffoldState = screenScaffoldState }
+        composeTestRule.runOnIdle {
+            Assert.assertTrue(appScaffoldState.screenContent.shouldActiveWindowShowStatusBar.value)
+            Assert.assertEquals(
+                1,
+                StandaloneStatusBarCoordinator.getOrCreate(checkNotNull(dialogView))
+                    .suppressionCount,
+            )
+        }
+
+        composeTestRule.runOnUiThread { currentScaffoldState = null }
+        composeTestRule.runOnIdle {
+            Assert.assertTrue(appScaffoldState.screenContent.shouldActiveWindowShowStatusBar.value)
+            Assert.assertEquals(
+                1,
+                StandaloneStatusBarCoordinator.getOrCreate(checkNotNull(dialogView))
+                    .suppressionCount,
+            )
+        }
+
+        composeTestRule.runOnUiThread { currentScaffoldState = appScaffoldState }
+        composeTestRule.runOnIdle {
+            Assert.assertFalse(appScaffoldState.screenContent.shouldActiveWindowShowStatusBar.value)
+            Assert.assertEquals(
+                0,
+                StandaloneStatusBarCoordinator.getOrCreate(checkNotNull(dialogView))
+                    .suppressionCount,
+            )
+        }
+
+        composeTestRule.runOnUiThread { showDialog = false }
+        composeTestRule.onNodeWithText("HandoffDialog").assertDoesNotExist()
+        composeTestRule.runOnIdle {
+            Assert.assertTrue(appScaffoldState.screenContent.shouldActiveWindowShowStatusBar.value)
+            Assert.assertEquals(
+                0,
+                StandaloneStatusBarCoordinator.getOrCreate(checkNotNull(dialogView))
+                    .suppressionCount,
+            )
+        }
+    }
+
+    @Test
+    fun statusBarRegistration_screenScaffoldStateAndStandaloneSuppression_driveWindowSuppression() {
+        val standaloneView = createAttachedTestView()
+        val directStandaloneView = createAttachedTestView()
+        val modalView = createAttachedTestView()
+        val standaloneScaffoldState = ScreenScaffoldState(mutableStateOf(null))
+        val standaloneStatusBarState = createStatusBarState()
+        val directStandaloneStatusBarState = createStatusBarState()
+        val modalStatusBarState =
+            createStatusBarState(
+                unsuppressedStatusBarMode = mutableStateOf(StatusBarMode.Disabled),
+                suppressWhenStandalone = mutableStateOf(true),
+            )
+        var suppressStandalone by mutableStateOf(false)
+        var suppressDirectStandalone by mutableStateOf(false)
+        var showModal by mutableStateOf(false)
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalStatusBarEnabledForTest provides true,
+                LocalView provides standaloneView,
+            ) {
+                standaloneScaffoldState.StatusBarRegistration(standaloneStatusBarState)
+                Box(standaloneStatusBarState.coordinatorModifier) {
+                    if (suppressStandalone) {
+                        Box(Modifier.suppressStatusBar())
+                    }
+                }
+            }
+            CompositionLocalProvider(
+                LocalStatusBarEnabledForTest provides true,
+                LocalView provides directStandaloneView,
+            ) {
+                StandaloneStatusBarSuppression(
+                    isSuppressed = { directStandaloneStatusBarState.isStandaloneSuppressed }
+                )
+                Box(directStandaloneStatusBarState.coordinatorModifier) {
+                    if (suppressDirectStandalone) {
+                        Box(Modifier.suppressStatusBar())
+                    }
+                }
+            }
+            CompositionLocalProvider(
+                LocalStatusBarEnabledForTest provides true,
+                LocalView provides modalView,
+            ) {
+                if (showModal) {
+                    StandaloneStatusBarSuppression(
+                        isSuppressed = { modalStatusBarState.isStandaloneSuppressed }
+                    )
+                }
+            }
+        }
+        composeTestRule.runOnIdle {
+            // While unsuppressed, StandaloneStatusBarSuppression skips coordinator creation.
+            Assert.assertEquals(0, standaloneView.attachListenerCount)
+            Assert.assertEquals(0, directStandaloneView.attachListenerCount)
+            Assert.assertEquals(0, standaloneView.testController.hideCount)
+            Assert.assertEquals(0, standaloneView.testController.showCount)
+            Assert.assertEquals(0, directStandaloneView.testController.hideCount)
+            Assert.assertEquals(0, directStandaloneView.testController.showCount)
+            Assert.assertEquals(0, modalView.testController.hideCount)
+            Assert.assertEquals(0, modalView.testController.showCount)
+        }
+
+        composeTestRule.runOnUiThread {
+            suppressStandalone = true
+            suppressDirectStandalone = true
+            showModal = true
+        }
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(1, standaloneView.attachListenerCount)
+            Assert.assertEquals(1, directStandaloneView.attachListenerCount)
+            Assert.assertEquals(1, standaloneView.testController.hideCount)
+            Assert.assertEquals(0, standaloneView.testController.showCount)
+            Assert.assertEquals(1, directStandaloneView.testController.hideCount)
+            Assert.assertEquals(0, directStandaloneView.testController.showCount)
+            Assert.assertEquals(1, modalView.testController.hideCount)
+            Assert.assertEquals(0, modalView.testController.showCount)
+        }
+
+        composeTestRule.runOnUiThread {
+            suppressStandalone = false
+            suppressDirectStandalone = false
+            showModal = false
+        }
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(1, standaloneView.testController.hideCount)
+            Assert.assertEquals(1, standaloneView.testController.showCount)
+            Assert.assertEquals(1, directStandaloneView.testController.hideCount)
+            Assert.assertEquals(1, directStandaloneView.testController.showCount)
+            Assert.assertEquals(1, modalView.testController.hideCount)
+            Assert.assertEquals(1, modalView.testController.showCount)
+        }
+    }
+
+    @Test
+    fun rememberScaffoldStatusBarState_togglingSuppressWhenStandalone_preservesInstance() {
+        val view = createAttachedTestView()
+        val scaffoldState = ScreenScaffoldState(mutableStateOf(null))
+        var suppressWhenStandalone by mutableStateOf(false)
+        var latestState: ScaffoldStatusBarState? = null
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalStatusBarEnabledForTest provides true,
+                LocalView provides view,
+            ) {
+                val statusBarState =
+                    rememberScaffoldStatusBarState(
+                        unsuppressedStatusBarMode = StatusBarMode.Disabled,
+                        suppressWhenStandalone = suppressWhenStandalone,
+                    )
+                latestState = statusBarState
+                scaffoldState.StatusBarRegistration(statusBarState)
+            }
+        }
+        lateinit var initialState: ScaffoldStatusBarState
+        composeTestRule.runOnIdle {
+            initialState = latestState!!
+            Assert.assertEquals(0, view.attachListenerCount)
+            Assert.assertEquals(0, view.testController.hideCount)
+            Assert.assertEquals(0, view.testController.showCount)
+        }
+
+        composeTestRule.runOnUiThread { suppressWhenStandalone = true }
+        composeTestRule.runOnIdle {
+            Assert.assertSame(initialState, latestState)
+            Assert.assertEquals(1, view.attachListenerCount)
+            Assert.assertEquals(1, view.testController.hideCount)
+            Assert.assertEquals(0, view.testController.showCount)
+        }
+
+        composeTestRule.runOnUiThread { suppressWhenStandalone = false }
+        composeTestRule.runOnIdle {
+            Assert.assertSame(initialState, latestState)
+            Assert.assertEquals(1, view.testController.hideCount)
+            Assert.assertEquals(1, view.testController.showCount)
+        }
+    }
+
+    @Test
+    fun statusBarRegistration_whenStatusBarDisabled_doesNotReadStandaloneSuppression() {
+        val standaloneView = createAttachedTestView()
+        val directStandaloneView = createAttachedTestView()
+        val standaloneScaffoldState = ScreenScaffoldState(mutableStateOf(null))
+        val suppressedParent = createStatusBarState()
+        var statusBarEnabled by mutableStateOf(false)
+        val activeParent = mutableStateOf<ScaffoldStatusBarState?>(null)
+        val standaloneParent = CountingParentState(activeParent)
+        val directStandaloneParent = CountingParentState(activeParent)
+        val standaloneStatusBarState = createStatusBarState(parentStatusBarState = standaloneParent)
+        val directStandaloneStatusBarState =
+            createStatusBarState(parentStatusBarState = directStandaloneParent)
+
+        composeTestRule.setContent {
+            Box(suppressedParent.coordinatorModifier) { Box(Modifier.suppressStatusBar()) }
+            CompositionLocalProvider(
+                LocalStatusBarEnabledForTest provides statusBarEnabled,
+                LocalView provides standaloneView,
+            ) {
+                standaloneScaffoldState.StatusBarRegistration(standaloneStatusBarState)
+            }
+            CompositionLocalProvider(
+                LocalStatusBarEnabledForTest provides statusBarEnabled,
+                LocalView provides directStandaloneView,
+            ) {
+                StandaloneStatusBarSuppression(
+                    isSuppressed = { directStandaloneStatusBarState.isStandaloneSuppressed }
+                )
+            }
+        }
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(0, standaloneParent.readCount)
+            Assert.assertEquals(0, directStandaloneParent.readCount)
+            Assert.assertEquals(0, standaloneView.attachListenerCount)
+            Assert.assertEquals(0, directStandaloneView.attachListenerCount)
+        }
+
+        // Mutating suppression state while disabled must not read isStandaloneSuppressed or hide.
+        composeTestRule.runOnUiThread { activeParent.value = suppressedParent }
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(0, standaloneParent.readCount)
+            Assert.assertEquals(0, directStandaloneParent.readCount)
+            Assert.assertEquals(0, standaloneView.attachListenerCount)
+            Assert.assertEquals(0, directStandaloneView.attachListenerCount)
+            Assert.assertEquals(0, standaloneView.testController.hideCount)
+            Assert.assertEquals(0, directStandaloneView.testController.hideCount)
+        }
+
+        // Enabling status bar evaluates isStandaloneSuppressed and applies suppression.
+        var standaloneReadsWhenEnabled = 0
+        var directStandaloneReadsWhenEnabled = 0
+        composeTestRule.runOnUiThread { statusBarEnabled = true }
+        composeTestRule.runOnIdle {
+            Assert.assertTrue(standaloneParent.readCount > 0)
+            Assert.assertTrue(directStandaloneParent.readCount > 0)
+            standaloneReadsWhenEnabled = standaloneParent.readCount
+            directStandaloneReadsWhenEnabled = directStandaloneParent.readCount
+            Assert.assertEquals(1, standaloneView.attachListenerCount)
+            Assert.assertEquals(1, directStandaloneView.attachListenerCount)
+            Assert.assertEquals(1, standaloneView.testController.hideCount)
+            Assert.assertEquals(0, standaloneView.testController.showCount)
+            Assert.assertEquals(1, directStandaloneView.testController.hideCount)
+            Assert.assertEquals(0, directStandaloneView.testController.showCount)
+        }
+
+        // Disabling status bar while active releases suppression and stops reading state.
+        composeTestRule.runOnUiThread { statusBarEnabled = false }
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(standaloneReadsWhenEnabled, standaloneParent.readCount)
+            Assert.assertEquals(directStandaloneReadsWhenEnabled, directStandaloneParent.readCount)
+            Assert.assertEquals(1, standaloneView.testController.hideCount)
+            Assert.assertEquals(1, standaloneView.testController.showCount)
+            Assert.assertEquals(1, directStandaloneView.testController.hideCount)
+            Assert.assertEquals(1, directStandaloneView.testController.showCount)
+        }
+
+        composeTestRule.runOnUiThread { activeParent.value = null }
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(standaloneReadsWhenEnabled, standaloneParent.readCount)
+            Assert.assertEquals(directStandaloneReadsWhenEnabled, directStandaloneParent.readCount)
+            Assert.assertEquals(1, standaloneView.testController.hideCount)
+            Assert.assertEquals(1, standaloneView.testController.showCount)
+            Assert.assertEquals(1, directStandaloneView.testController.hideCount)
+            Assert.assertEquals(1, directStandaloneView.testController.showCount)
+        }
+    }
+
+    @Test
+    fun statusBarRegistration_whenScreenInactive_doesNotReadStandaloneSuppression() {
+        val standaloneView = createAttachedTestView()
+        val directStandaloneView = createAttachedTestView()
+        val standaloneScaffoldState = ScreenScaffoldState(mutableStateOf(null))
+        val suppressedParent = createStatusBarState()
+        var screenIsActive by mutableStateOf(false)
+        val activeParent = mutableStateOf<ScaffoldStatusBarState?>(null)
+        val standaloneParent = CountingParentState(activeParent)
+        val directStandaloneParent = CountingParentState(activeParent)
+        val standaloneStatusBarState = createStatusBarState(parentStatusBarState = standaloneParent)
+        val directStandaloneStatusBarState =
+            createStatusBarState(parentStatusBarState = directStandaloneParent)
+
+        composeTestRule.setContent {
+            Box(suppressedParent.coordinatorModifier) { Box(Modifier.suppressStatusBar()) }
+            CompositionLocalProvider(
+                LocalStatusBarEnabledForTest provides true,
+                LocalScreenIsActive provides screenIsActive,
+                LocalView provides standaloneView,
+            ) {
+                standaloneScaffoldState.StatusBarRegistration(standaloneStatusBarState)
+            }
+            CompositionLocalProvider(
+                LocalStatusBarEnabledForTest provides true,
+                LocalScreenIsActive provides screenIsActive,
+                LocalView provides directStandaloneView,
+            ) {
+                StandaloneStatusBarSuppression(
+                    isSuppressed = { directStandaloneStatusBarState.isStandaloneSuppressed }
+                )
+            }
+        }
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(0, standaloneParent.readCount)
+            Assert.assertEquals(0, directStandaloneParent.readCount)
+            Assert.assertEquals(0, standaloneView.attachListenerCount)
+            Assert.assertEquals(0, directStandaloneView.attachListenerCount)
+            Assert.assertEquals(0, standaloneView.testController.hideCount)
+            Assert.assertEquals(0, directStandaloneView.testController.hideCount)
+        }
+
+        // Mutating suppression state while inactive must not read isStandaloneSuppressed or hide.
+        composeTestRule.runOnUiThread { activeParent.value = suppressedParent }
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(0, standaloneParent.readCount)
+            Assert.assertEquals(0, directStandaloneParent.readCount)
+            Assert.assertEquals(0, standaloneView.attachListenerCount)
+            Assert.assertEquals(0, directStandaloneView.attachListenerCount)
+            Assert.assertEquals(0, standaloneView.testController.hideCount)
+            Assert.assertEquals(0, directStandaloneView.testController.hideCount)
+        }
+
+        // Becoming active evaluates isStandaloneSuppressed and applies suppression.
+        var standaloneReadsWhenActive = 0
+        var directStandaloneReadsWhenActive = 0
+        composeTestRule.runOnUiThread { screenIsActive = true }
+        composeTestRule.runOnIdle {
+            Assert.assertTrue(standaloneParent.readCount > 0)
+            Assert.assertTrue(directStandaloneParent.readCount > 0)
+            standaloneReadsWhenActive = standaloneParent.readCount
+            directStandaloneReadsWhenActive = directStandaloneParent.readCount
+            Assert.assertEquals(1, standaloneView.attachListenerCount)
+            Assert.assertEquals(1, directStandaloneView.attachListenerCount)
+            Assert.assertEquals(1, standaloneView.testController.hideCount)
+            Assert.assertEquals(0, standaloneView.testController.showCount)
+            Assert.assertEquals(1, directStandaloneView.testController.hideCount)
+            Assert.assertEquals(0, directStandaloneView.testController.showCount)
+        }
+
+        // Becoming inactive again releases suppression and stops reading suppression state.
+        composeTestRule.runOnUiThread { screenIsActive = false }
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(standaloneReadsWhenActive, standaloneParent.readCount)
+            Assert.assertEquals(directStandaloneReadsWhenActive, directStandaloneParent.readCount)
+            Assert.assertEquals(1, standaloneView.testController.hideCount)
+            Assert.assertEquals(1, standaloneView.testController.showCount)
+            Assert.assertEquals(1, directStandaloneView.testController.hideCount)
+            Assert.assertEquals(1, directStandaloneView.testController.showCount)
+        }
+
+        composeTestRule.runOnUiThread { activeParent.value = null }
+        composeTestRule.runOnIdle {
+            Assert.assertEquals(standaloneReadsWhenActive, standaloneParent.readCount)
+            Assert.assertEquals(directStandaloneReadsWhenActive, directStandaloneParent.readCount)
+            Assert.assertEquals(1, standaloneView.testController.hideCount)
+            Assert.assertEquals(1, standaloneView.testController.showCount)
+            Assert.assertEquals(1, directStandaloneView.testController.hideCount)
+            Assert.assertEquals(1, directStandaloneView.testController.showCount)
+        }
     }
 
     @Test
@@ -5435,6 +5996,53 @@ class StatusBarTest {
             cancellationSignal: android.os.CancellationSignal?,
             listener: android.view.WindowInsetsAnimationControlListener,
         ) {}
+    }
+
+    private fun createAttachedTestView(statusBarVisible: Boolean = true): TestView =
+        TestView(InstrumentationRegistry.getInstrumentation().targetContext).apply {
+            mockIsAttachedToWindow = true
+            mockRootWindowInsets =
+                WindowInsets.Builder()
+                    .setVisible(WindowInsets.Type.statusBars(), statusBarVisible)
+                    .build()
+        }
+
+    private fun createStatusBarState(
+        unsuppressedStatusBarMode: State<StatusBarMode> = mutableStateOf(StatusBarMode.Inherit),
+        isSupported: State<Boolean> = mutableStateOf(true),
+        parentStatusBarState: State<ScaffoldStatusBarState?> = mutableStateOf(null),
+        suppressWhenStandalone: State<Boolean> = mutableStateOf(false),
+    ): ScaffoldStatusBarState =
+        ScaffoldStatusBarState(
+            timeText = mutableStateOf(null),
+            unsuppressedStatusBarMode = unsuppressedStatusBarMode,
+            isSupported = isSupported,
+            parentStatusBarState = parentStatusBarState,
+            suppressWhenStandalone = suppressWhenStandalone,
+        )
+
+    private class CountingParentState(
+        private val backingState: State<ScaffoldStatusBarState?> = mutableStateOf(null)
+    ) : State<ScaffoldStatusBarState?> {
+        private val invalidationVersion = mutableIntStateOf(0)
+
+        var readCount: Int = 0
+            private set
+
+        override val value: ScaffoldStatusBarState?
+            get() {
+                readCount++
+                invalidationVersion.intValue
+                return backingState.value
+            }
+
+        fun invalidate() {
+            invalidationVersion.intValue++
+        }
+
+        fun resetReadCount() {
+            readCount = 0
+        }
     }
 
     private class TestView(context: Context) : View(context) {
