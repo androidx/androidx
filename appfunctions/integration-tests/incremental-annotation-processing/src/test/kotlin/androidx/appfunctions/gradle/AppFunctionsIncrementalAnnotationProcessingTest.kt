@@ -178,7 +178,160 @@ class AppFunctionsIncrementalAnnotationProcessingTest {
             .contains("recoveredInput")
     }
 
-    private fun setupProject() {
+    @Test
+    fun modifyUpstreamSchemaSerializableKDoc_propagatesToDownstreamXml() {
+        // :schema defines SharedInput with KDoc; :app entry point consumes it.
+        setupProject(includeSchemaModule = true)
+        val sharedInputFile =
+            writeKotlinFile(
+                module = "schema",
+                relativePath = "src/main/kotlin/appfunctions/schema/SharedInput.kt",
+                content =
+                    """
+                    package appfunctions.schema
+
+                    import androidx.appfunctions.AppFunctionSerializable
+
+                    /** Initial shared input description. */
+                    @AppFunctionSerializable(isDescribedByKDoc = true)
+                    data class SharedInput(
+                        /** Initial shared label description. */
+                        val label: String,
+                    )
+                    """
+                        .trimIndent(),
+            )
+        writeKotlinFile(
+            module = "app",
+            relativePath = "src/main/kotlin/appfunctions/testapp/SimpleEntryPoint.kt",
+            content =
+                """
+                package appfunctions.testapp
+
+                import androidx.appfunctions.AppFunctionDeclaration
+                import androidx.appfunctions.AppFunctionService
+                import androidx.appfunctions.AppFunctionServiceEntryPoint
+                import appfunctions.schema.SharedInput
+
+                @AppFunctionServiceEntryPoint("MySimpleService", "my_simple_service")
+                abstract class SimpleEntryPoint : AppFunctionService() {
+                    /**
+                     * Uses a cross-module serializable.
+                     *
+                     * @param shared Shared input.
+                     * @return Result string.
+                     */
+                    @AppFunctionDeclaration(isDescribedByKDoc = true)
+                    internal fun useShared(shared: SharedInput): String = shared.label
+                }
+                """
+                    .trimIndent(),
+        )
+        val initialBuild = runGradle(APP_COMPILE_TASK)
+        assertThat(initialBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+
+        // KDoc-only edit on SharedInput in :schema without touching :app.
+        sharedInputFile.writeText(
+            """
+            package appfunctions.schema
+
+            import androidx.appfunctions.AppFunctionSerializable
+
+            /** Updated shared input description. */
+            @AppFunctionSerializable(isDescribedByKDoc = true)
+            data class SharedInput(
+                /** Updated shared label description. */
+                val label: String,
+            )
+            """
+                .trimIndent()
+        )
+        val incrementalBuild = runGradle(APP_COMPILE_TASK)
+
+        expect.that(incrementalBuild.task(SCHEMA_KSP_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        expect.that(incrementalBuild.task(APP_KSP_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        expect.that(incrementalBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+
+        val content =
+            findGeneratedResourceFiles("app") { it.name == "my_simple_service.xml" }
+                .single()
+                .readText()
+        // Verify that the updated KDoc from another module is propagated.
+        expect.that(content).contains("Updated shared input description.")
+        expect.that(content).contains("Updated shared label description.")
+    }
+
+    @Test
+    fun modifyUpstreamSchema_updatesDownstreamSchemaInventory() {
+        // :schema defines SampleSchema; :app aggregates schema metadata.
+        setupProject(includeSchemaModule = true, generateMetadataFromSchema = true)
+        val sampleSchemaFile =
+            writeKotlinFile(
+                module = "schema",
+                relativePath = "src/main/kotlin/appfunctions/schema/SampleSchema.kt",
+                content =
+                    """
+                    package appfunctions.schema
+
+                    import androidx.appfunctions.AppFunctionSchemaDefinition
+
+                    @AppFunctionSchemaDefinition(name = "sampleAction", version = 1, category = "sample")
+                    interface SampleSchema {
+                        suspend fun sampleAction(input: String): String
+                    }
+                    """
+                        .trimIndent(),
+            )
+        writeKotlinFile(
+            module = "app",
+            relativePath = "src/main/kotlin/appfunctions/testapp/AppPlaceholder.kt",
+            content =
+                """
+                package appfunctions.testapp
+
+                class AppPlaceholder
+                """
+                    .trimIndent(),
+        )
+
+        val initialBuild = runGradle(APP_COMPILE_TASK)
+        assertThat(initialBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+
+        // Add a parameter to SampleSchema in :schema without touching :app.
+        sampleSchemaFile.writeText(
+            """
+            package appfunctions.schema
+
+            import androidx.appfunctions.AppFunctionSchemaDefinition
+
+            @AppFunctionSchemaDefinition(name = "sampleAction", version = 1, category = "sample")
+            interface SampleSchema {
+                suspend fun sampleAction(input: String, extraParam: String? = null): String
+            }
+            """
+                .trimIndent()
+        )
+        val incrementalBuild = runGradle(APP_COMPILE_TASK)
+
+        expect.that(incrementalBuild.task(SCHEMA_KSP_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        expect.that(incrementalBuild.task(APP_KSP_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        expect.that(incrementalBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        expect
+            .that(
+                findGeneratedKotlinFiles("app") {
+                        it.name.endsWith("SchemaAppFunctionInventory_Impl.kt")
+                    }
+                    .single()
+                    .readText()
+            )
+            // Verify that the downstream schema inventory includes the new parameter.
+            .contains("extraParam")
+    }
+
+    private fun setupProject(
+        includeSchemaModule: Boolean = false,
+        generateMetadataFromSchema: Boolean = false,
+    ) {
         val projectRoot = projectSetup.rootDir
         val repositoriesBlock = buildString {
             appendLine("repositories {")
@@ -192,11 +345,12 @@ class AppFunctionsIncrementalAnnotationProcessingTest {
             append("}")
         }
 
+        val includedModules = if (includeSchemaModule) "':schema', ':app'" else "':app'"
         File(projectRoot, "settings.gradle")
             .writeText(
                 """
                 rootProject.name = "simple-project"
-                include ':app'
+                include $includedModules
                 """
                     .trimIndent() + "\n"
             )
@@ -225,6 +379,28 @@ class AppFunctionsIncrementalAnnotationProcessingTest {
                 }
             )
 
+        if (includeSchemaModule) {
+            writeManifest("schema")
+            File(projectRoot, "schema/build.gradle")
+                .writeText(
+                    buildString {
+                        appendLine("apply plugin: 'com.android.library'")
+                        appendLine("apply plugin: 'com.google.devtools.ksp'")
+                        appendLine()
+                        appendLine(androidConfigBlock(namespace = "appfunctions.schema"))
+                        appendLine()
+                        appendLine("dependencies {")
+                        appendLine(
+                            "    implementation \"androidx.appfunctions:appfunctions:$appFunctionsVersion\""
+                        )
+                        appendLine(
+                            "    ksp \"androidx.appfunctions:appfunctions-compiler:$appFunctionsVersion\""
+                        )
+                        appendLine("}")
+                    }
+                )
+        }
+
         writeManifest("app")
         File(projectRoot, "app/build.gradle")
             .writeText(
@@ -233,8 +409,17 @@ class AppFunctionsIncrementalAnnotationProcessingTest {
                     appendLine("apply plugin: 'com.google.devtools.ksp'")
                     appendLine()
                     appendLine(androidConfigBlock(namespace = "appfunctions.testapp"))
+                    if (generateMetadataFromSchema) {
+                        appendLine()
+                        appendLine("ksp {")
+                        appendLine("    arg(\"appfunctions:generateMetadataFromSchema\", \"true\")")
+                        appendLine("}")
+                    }
                     appendLine()
                     appendLine("dependencies {")
+                    if (includeSchemaModule) {
+                        appendLine("    implementation project(':schema')")
+                    }
                     appendLine(
                         "    implementation \"androidx.appfunctions:appfunctions:$appFunctionsVersion\""
                     )
@@ -304,7 +489,17 @@ class AppFunctionsIncrementalAnnotationProcessingTest {
         return dir.walkTopDown().filter { it.isFile && predicate(it) }.toList()
     }
 
+    private fun findGeneratedResourceFiles(
+        module: String,
+        predicate: (File) -> Boolean,
+    ): List<File> {
+        val dir = File(projectSetup.rootDir, "$module/build/generated/ksp/debug/resources")
+        if (!dir.exists()) return emptyList()
+        return dir.walkTopDown().filter { it.isFile && predicate(it) }.toList()
+    }
+
     companion object {
+        private const val SCHEMA_KSP_TASK = ":schema:kspDebugKotlin"
         private const val APP_KSP_TASK = ":app:kspDebugKotlin"
         private const val APP_COMPILE_TASK = ":app:compileDebugKotlin"
     }
