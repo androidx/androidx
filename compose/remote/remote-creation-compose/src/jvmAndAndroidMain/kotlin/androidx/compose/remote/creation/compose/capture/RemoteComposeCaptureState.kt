@@ -58,6 +58,12 @@ public open class RemoteComposeCaptureState : RemoteComposeCreationState, Intern
 
     public val time: MutableState<Long> = mutableLongStateOf(0L)
 
+    private var nextFocusRequesterId: Int = 1000
+
+    // TODO(b/590744731): Improve ID allocation to avoid collisions with component IDs set directly
+    // via the componentId modifier.
+    internal fun allocateFocusRequesterId(): Int = nextFocusRequesterId++
+
     public val platform: RcPlatformServices
         get() = profile.platform
 
