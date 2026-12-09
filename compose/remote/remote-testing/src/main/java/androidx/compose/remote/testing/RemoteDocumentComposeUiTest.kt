@@ -37,7 +37,6 @@ import kotlinx.coroutines.test.TestResult
  * Use [runRemoteDocumentComposeUiTest] to start a test and call [setContent] with serialized Remote
  * Compose document bytes to decode and render content.
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class RemoteDocumentComposeUiTest internal constructor(composeTest: ComposeUiTest) {
 
     internal val tester: RemoteDocContentTester = RemoteDocContentTester(composeTest)
@@ -216,7 +215,6 @@ internal constructor(private val androidComposeTest: AndroidComposeUiTest<A>) :
  * @param block suspendable test body executed with a [RemoteDocumentComposeUiTest] receiver
  * @return test result from the underlying [runAndroidComposeUiTest] invocation
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun runRemoteDocumentComposeUiTest(
     block: suspend RemoteDocumentComposeUiTest.() -> Unit
 ): TestResult =

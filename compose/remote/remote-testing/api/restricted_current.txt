@@ -1,2 +1,20 @@
 // Signature format: 5.0
 // - surface=restricted-atomic-group
+package androidx.compose.remote.testing {
+
+  public final class ImageHelpersKt {
+    method public static androidx.compose.ui.graphics.ImageBitmap captureRootToImage(androidx.compose.remote.testing.RemoteDocumentComposeUiTest);
+  }
+
+  public final class RemoteDocumentComposeUiTest {
+    method public void setContent(byte[] document, optional androidx.compose.remote.creation.compose.capture.RemoteProfile profile, optional androidx.compose.remote.creation.compose.capture.RemoteClock clock, optional kotlin.jvm.functions.Function1<? super kotlin.jvm.functions.Function0<kotlin.Unit>,kotlin.Unit> playComposableWrapper);
+    method @BytecodeOnly public void setContent(byte[], androidx.compose.remote.creation.compose.capture.RemoteProfile, androidx.compose.remote.creation.compose.capture.RemoteClock, kotlin.jvm.functions.Function3<? super kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,kotlin.Unit!>!,? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,kotlin.Unit!>);
+    method @BytecodeOnly public static void setContent$default(androidx.compose.remote.testing.RemoteDocumentComposeUiTest!, byte[]!, androidx.compose.remote.creation.compose.capture.RemoteProfile!, androidx.compose.remote.creation.compose.capture.RemoteClock!, kotlin.jvm.functions.Function3!, int, Object!);
+  }
+
+  public final class RemoteDocumentComposeUiTestKt {
+    method public static void runRemoteDocumentComposeUiTest(kotlin.jvm.functions.Function2<? super androidx.compose.remote.testing.RemoteDocumentComposeUiTest,? super kotlin.coroutines.Continuation<? super kotlin.Unit>,? extends java.lang.Object?> block);
+  }
+
+}
+
