@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.asAndroidPathEffect
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.text.PackedTextStylesLatch
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -512,11 +511,10 @@ class AndroidTextPaintTest {
         assertThat(paint.shader).isNull()
 
         val gradient = Brush.linearGradient(listOf(Color.Blue, Color.Green))
-        // Layout-pass call with Size.Unspecified skips backingComposePaint allocation when
-        // PackedTextStylesLatch is enabled and both shaderState and backingComposePaint are null,
-        // while falling back to eager composePaint allocation when the flag is off.
+        // Layout-pass call with Size.Unspecified skips backingComposePaint allocation when both
+        // shaderState and backingComposePaint are null.
         paint.setBrush(gradient, Size.Unspecified, 0.5f)
-        assertThat(paint.hasBackingComposePaint).isEqualTo(!PackedTextStylesLatch.isEnabled)
+        assertThat(paint.hasBackingComposePaint).isFalse()
         assertThat(paint.shader).isNull()
         assertThat(paint.brush).isNull()
         assertThat(paint.brushSize).isNull()

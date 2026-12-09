@@ -58,7 +58,6 @@ import kotlin.reflect.KVisibility
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.jvm.jvmErasure
 import kotlin.test.assertNotEquals
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -1994,7 +1993,6 @@ class TextStyleTest {
 
     @Test
     fun merge_returnsSameInstance_whenNoOpOrFullOverride() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val bodyLarge =
             TextStyle(
                 fontFamily = FontFamily.SansSerif,
@@ -2098,7 +2096,6 @@ class TextStyleTest {
 
     @Test
     fun `default constructor reuses DefaultSpanStyle and DefaultParagraphStyle singletons`() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val defaultStyle = TextStyle()
         assertThat(defaultStyle).isEqualTo(TextStyle.Default)
         assertThat(defaultStyle.toSpanStyle()).isSameInstanceAs(TextStyle.Default.toSpanStyle())
@@ -2153,7 +2150,6 @@ class TextStyleTest {
 
     @Test
     fun `merge TextStyle identity fast-paths and mergePlatformStyle branches`() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val platSpanOnly =
             PlatformTextStyle(spanStyle = PlatformSpanStyle.Default, paragraphStyle = null)
         val platParaOnly =
@@ -2218,7 +2214,6 @@ class TextStyleTest {
 
     @Test
     fun `merge SpanStyle and ParagraphStyle preserve or synthesize PlatformTextStyle`() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         val platSpan = PlatformSpanStyle.Default
         val platParaDefault = PlatformParagraphStyle.Default
         val platParaCustom = PlatformParagraphStyle(includeFontPadding = true)
@@ -2273,7 +2268,6 @@ class TextStyleTest {
 
     @Test
     fun `fastMerge multi-parameter merge matches TextStyle merge across all parameters and fast paths`() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         val platSpanOnly =
             PlatformTextStyle(spanStyle = PlatformSpanStyle.Default, paragraphStyle = null)
         val platParaOnly =
@@ -2503,21 +2497,15 @@ class TextStyleTest {
         assertThat(styleA).isNotEqualTo(styleDiffSpan)
         assertThat(styleA).isNotEqualTo(styleDiffPara)
         assertThat(styleA).isNotEqualTo(styleDiffPlat)
-        if (PackedTextStylesLatch.isEnabled) {
-            assertThat(TextStyle.Default).isEqualTo(styleEmptyPlat)
-        } else {
-            assertThat(TextStyle.Default).isNotEqualTo(styleEmptyPlat)
-        }
+        assertThat(TextStyle.Default).isEqualTo(styleEmptyPlat)
 
         // lerp reuses matching PlatformTextStyle wrappers instead of boxing on read
         val lerpedStart = lerp(styleA, styleDiffPlat, 0.2f)
         val lerpedStop = lerp(styleA, styleDiffPlat, 0.8f)
         assertThat(lerpedStart.platformStyle?.paragraphStyle?.includeFontPadding).isFalse()
         assertThat(lerpedStop.platformStyle?.paragraphStyle?.includeFontPadding).isTrue()
-        if (PackedTextStylesLatch.isEnabled) {
-            assertThat(lerpedStart.platformStyle).isSameInstanceAs(platFalse)
-            assertThat(lerpedStop.platformStyle).isSameInstanceAs(platTrue)
-        }
+        assertThat(lerpedStart.platformStyle).isSameInstanceAs(platFalse)
+        assertThat(lerpedStop.platformStyle).isSameInstanceAs(platTrue)
 
         // toString includes all 26 property labels
         val str = styleA.toString()
@@ -2556,7 +2544,6 @@ class TextStyleTest {
 
     @Test
     fun `empty PlatformTextStyle normalizes to null and preserves merge and default invariants`() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         val emptyPlat =
             TextStyle(platformStyle = PlatformTextStyle(spanStyle = null, paragraphStyle = null))
         assertThat(emptyPlat.platformStyle).isNull()
@@ -2576,7 +2563,6 @@ class TextStyleTest {
 
     @Test
     fun `two-arg and explicit TextStyle preserve platformStyle across SpanStyle and ParagraphStyle merges`() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         val platSpan = PlatformSpanStyle.Default
         val platPara = PlatformParagraphStyle(includeFontPadding = true)
         val twoArg =
@@ -2617,7 +2603,6 @@ class TextStyleTest {
 
     @Test
     fun `lerp reuses matching PlatformTextStyle wrappers and caches mixed wrappers`() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         val platFalse = PlatformTextStyle(includeFontPadding = false)
         val platTrue = PlatformTextStyle(includeFontPadding = true)
         val styleFalse = TextStyle(color = Color.Red, platformStyle = platFalse)
@@ -2655,7 +2640,6 @@ class TextStyleTest {
 
     @Test
     fun `all public constructors including deprecated hidden overloads reuse default child styles`() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         val publicConstructors =
             TextStyle::class.constructors.filter { it.visibility == KVisibility.PUBLIC }
         assertThat(publicConstructors).hasSize(7)

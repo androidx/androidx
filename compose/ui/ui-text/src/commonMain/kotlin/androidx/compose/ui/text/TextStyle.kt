@@ -64,7 +64,6 @@ internal constructor(
     public val platformStyle: PlatformTextStyle? =
         if (
             platformStyle != null &&
-                PackedTextStylesLatch.isEnabled &&
                 platformStyle.spanStyle == null &&
                 platformStyle.paragraphStyle == null
         ) {
@@ -630,7 +629,6 @@ internal constructor(
      */
     @Stable
     public fun merge(other: TextStyle? = null): TextStyle {
-        if (!PackedTextStylesLatch.isEnabled) return mergeLegacy(other)
         if (other == null || other === Default || other === this) return this
         if (this === Default) return other
         val mergedSpan = spanStyle.merge(other.spanStyle)
@@ -641,14 +639,6 @@ internal constructor(
             spanStyle = mergedSpan,
             paragraphStyle = mergedPara,
             platformStyle = mergePlatformStyle(mergedSpan, mergedPara, other.platformStyle),
-        )
-    }
-
-    private fun mergeLegacy(other: TextStyle?): TextStyle {
-        if (other == null || other == Default) return this
-        return TextStyle(
-            spanStyle = toSpanStyle().merge(other.toSpanStyle()),
-            paragraphStyle = toParagraphStyle().merge(other.toParagraphStyle()),
         )
     }
 
@@ -743,9 +733,6 @@ internal constructor(
         if (spanStyle === mergedSpanStyle && paragraphStyle === mergedParagraphStyle) {
             return this
         }
-        if (!PackedTextStylesLatch.isEnabled) {
-            return TextStyle(mergedSpanStyle, mergedParagraphStyle)
-        }
         return TextStyle(
             spanStyle = mergedSpanStyle,
             paragraphStyle = mergedParagraphStyle,
@@ -824,9 +811,6 @@ internal constructor(
         if (spanStyle === mergedSpanStyle && paragraphStyle === mergedParagraphStyle) {
             return this
         }
-        if (!PackedTextStylesLatch.isEnabled) {
-            return TextStyle(mergedSpanStyle, mergedParagraphStyle)
-        }
         return TextStyle(
             spanStyle = mergedSpanStyle,
             paragraphStyle = mergedParagraphStyle,
@@ -842,9 +826,6 @@ internal constructor(
      */
     @Stable
     public fun merge(other: SpanStyle): TextStyle {
-        if (!PackedTextStylesLatch.isEnabled) {
-            return TextStyle(spanStyle = spanStyle.merge(other), paragraphStyle = paragraphStyle)
-        }
         val mergedSpan = spanStyle.merge(other)
         if (mergedSpan === spanStyle) return this
         val mergedPlatform =
@@ -872,9 +853,6 @@ internal constructor(
      */
     @Stable
     public fun merge(other: ParagraphStyle): TextStyle {
-        if (!PackedTextStylesLatch.isEnabled) {
-            return TextStyle(spanStyle = spanStyle, paragraphStyle = paragraphStyle.merge(other))
-        }
         val mergedPara = paragraphStyle.merge(other)
         if (mergedPara === paragraphStyle) return this
         val mergedPlatform =
@@ -1519,7 +1497,6 @@ internal constructor(
 
         if (spanStyle != other.spanStyle) return false
         if (paragraphStyle != other.paragraphStyle) return false
-        if (!PackedTextStylesLatch.isEnabled && platformStyle != other.platformStyle) return false
 
         return true
     }
@@ -1550,26 +1527,19 @@ internal constructor(
     override fun hashCode(): Int {
         var result = spanStyle.hashCode()
         result = 31 * result + paragraphStyle.hashCode()
-        // When PackedTextStylesLatch is enabled, platformStyle is strictly derived from
-        // spanStyle.platformStyle and paragraphStyle.platformStyle, which are already folded
-        // into spanStyle and paragraphStyle packed hashes.
-        if (!PackedTextStylesLatch.isEnabled) {
-            result = 31 * result + (platformStyle?.hashCode() ?: 0)
-        }
+        // platformStyle is strictly derived from spanStyle.platformStyle and
+        // paragraphStyle.platformStyle, which are already folded into their packed hashes.
         return result
     }
 
     internal fun hashCodeLayoutAffectingAttributes(): Int {
         var result = spanStyle.hashCodeLayoutAffectingAttributes()
         result = 31 * result + paragraphStyle.hashCode()
-        // When PackedTextStylesLatch is enabled, platformStyle is strictly a function of
-        // (spanStyle.platformStyle, paragraphStyle.platformStyle), which are already hashed via
+        // platformStyle is strictly a function of (spanStyle.platformStyle,
+        // paragraphStyle.platformStyle), which are already hashed via
         // SpanStyle.LAYOUT_BITS (HAS_PLATFORM_STYLE) and ParagraphStyle.bits (PLATFORM_STYLE_MASK).
         // Any future PlatformTextStyle-only field added to TextStyle must also update
         // hasSameLayoutAffectingAttributes and hashCodeLayoutAffectingAttributes.
-        if (!PackedTextStylesLatch.isEnabled) {
-            result = 31 * result + (platformStyle?.hashCode() ?: 0)
-        }
         return result
     }
 
@@ -1625,9 +1595,6 @@ internal constructor(
 public fun lerp(start: TextStyle, stop: TextStyle, fraction: Float): TextStyle {
     val lerpedSpan = lerp(start.toSpanStyle(), stop.toSpanStyle(), fraction)
     val lerpedPara = lerp(start.toParagraphStyle(), stop.toParagraphStyle(), fraction)
-    if (!PackedTextStylesLatch.isEnabled) {
-        return TextStyle(spanStyle = lerpedSpan, paragraphStyle = lerpedPara)
-    }
     return TextStyle(
         spanStyle = lerpedSpan,
         paragraphStyle = lerpedPara,
@@ -1668,13 +1635,6 @@ private object ResolvedDefaultTextStyles {
  * @return resolved text style.
  */
 public fun resolveDefaults(style: TextStyle, direction: LayoutDirection): TextStyle {
-    if (!PackedTextStylesLatch.isEnabled) {
-        return TextStyle(
-            spanStyle = resolveSpanStyleDefaults(style.spanStyle),
-            paragraphStyle = resolveParagraphStyleDefaults(style.paragraphStyle, direction),
-            platformStyle = style.platformStyle,
-        )
-    }
     if (style === TextStyle.Default) {
         return if (direction == LayoutDirection.Ltr) {
             ResolvedDefaultTextStyles.Ltr

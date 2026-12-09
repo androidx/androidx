@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.sp
 import com.google.common.truth.Truth.assertThat
 import kotlin.random.Random
 import kotlin.test.assertFailsWith
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -789,7 +788,6 @@ class ParagraphStyleTest {
 
     @Test
     fun platformParagraphStyle_defaultPacksWithoutExtras() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         val defaultPlatform = ParagraphStyle(platformStyle = PlatformParagraphStyle.Default)
         assertThat(defaultPlatform.platformStyle).isEqualTo(PlatformParagraphStyle.Default)
         assertThat(defaultPlatform.extras).isNull()
@@ -806,7 +804,6 @@ class ParagraphStyleTest {
 
     @Test
     fun isDefault_andMerge_withExtrasOnlyStyles() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         val defaultStyle = ParagraphStyle()
         assertThat(defaultStyle.isDefault()).isTrue()
 
@@ -915,7 +912,6 @@ class ParagraphStyleTest {
 
     @Test
     fun hashCode_avoidsLineHeightCollision_andDistributesLow16Bits() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         val textAligns =
             listOf(TextAlign.Unspecified, TextAlign.Start, TextAlign.Center, TextAlign.End)
         val textDirections = listOf(TextDirection.Unspecified, TextDirection.Ltr, TextDirection.Rtl)
@@ -979,7 +975,6 @@ class ParagraphStyleTest {
 
     @Test
     fun primaryConstructor_andCreateParagraphStyle_enforceBitInvariantsAndSingletons() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         // Primary constructor clears bit 0 when `extras == null` and forces bit 0 when `extras !=
         // null`.
         val clearedFromOne = ParagraphStyle(bits = 1L, lineHeightStyle = null, extras = null)
@@ -1090,7 +1085,6 @@ class ParagraphStyleTest {
 
     @Test
     fun lineHeight_emNegativeAndNaNThrow_andSpecialFloatsRoundTripLosslessly() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         for (invalid in listOf((-0.1f).em, Float.NaN.em, Float.NEGATIVE_INFINITY.sp)) {
             assertFailsWith<IllegalStateException> { ParagraphStyle(lineHeight = invalid) }
         }
@@ -1124,7 +1118,6 @@ class ParagraphStyleTest {
 
     @Test
     fun packParagraphStyleBits_normalizesStructurallyEqualPresets_andDistinguishesEmZeroIndent() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         // Freshly allocated instances structurally equal to presets must avoid `extras` allocation.
         val equalPresets =
             ParagraphStyle(
@@ -1157,7 +1150,6 @@ class ParagraphStyleTest {
 
     @Test
     fun paragraphStyleExtras_matchesEqualsAndHashCode_andCrossFieldGetters() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         val textIndent = TextIndent(4.sp, 8.sp)
         val platformStyle = PlatformParagraphStyle(includeFontPadding = true)
         val textMotion = TextMotion(TextMotion.Linearity.None, true)
@@ -1247,7 +1239,6 @@ class ParagraphStyleTest {
 
     @Test
     fun isDefault_andMergeParagraphBits_singleFieldIsolation() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         val base = fullyPopulatedParagraphStyle()
         assertParagraphStyleInvariants(base)
 
@@ -1275,7 +1266,6 @@ class ParagraphStyleTest {
 
     @Test
     fun merge_andFastMerge_reuseInstancesAndTransitionExtrasCleanly() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         val customTextIndent = TextIndent(4.sp, 8.sp)
         val customPlatformStyle = PlatformParagraphStyle(includeFontPadding = true)
         val customTextMotion = TextMotion(TextMotion.Linearity.None, true)
@@ -1375,7 +1365,6 @@ class ParagraphStyleTest {
 
     @Test
     fun resolveParagraphStyleDefaults_coversLtrAndRtlSingletons_andAllTextDirections() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         assertThat(resolveParagraphStyleDefaults(ParagraphStyle(), LayoutDirection.Ltr))
             .isSameInstanceAs(BoxedStyleValues.ResolvedDefaultParagraphStyleLtr)
         assertThat(resolveParagraphStyleDefaults(ParagraphStyle(), LayoutDirection.Rtl))
@@ -1430,7 +1419,6 @@ class ParagraphStyleTest {
 
     @Test
     fun equalsHashCodeAndToString_distinguishCustomExtrasWithIdenticalBits() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         val styleA =
             ParagraphStyle(
                 textIndent = TextIndent(4.sp, 8.sp),

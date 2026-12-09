@@ -54,7 +54,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import org.junit.Assume.assumeTrue
 
 /**
  * Machine-generated exhaustive branch-coverage tests for [AnnotatedString], [ParagraphStyle],
@@ -1487,7 +1486,6 @@ class UiTextPackedKexVerifiedTest {
 
     @Test
     fun kex_after_JvmAnnotatedStringHarness_transformRangesPostMerge_17835003271_to_17835003276_fastPathsAndIdentityOffsetMap() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         // Kex: JvmAnnotatedStringHarness_transformRangesPostMerge_17835003272 (empty text, no
         // ranges)
         // Kex: JvmAnnotatedStringHarness_transformRangesPostMerge_17835003276 (non-empty text, no

@@ -54,7 +54,6 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlin.random.Random
 import kotlin.test.assertFailsWith
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -971,7 +970,6 @@ class SpanStyleTest {
 
     @Test
     fun fontWeightRef_andLetterSpacing_surviveMerge() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val customWeight = FontWeight(350)
         assertThat(SpanStyle(fontWeight = customWeight).fontWeight).isSameInstanceAs(customWeight)
 
@@ -1037,7 +1035,6 @@ class SpanStyleTest {
 
     @Test
     fun merge_presetInOtherReplacesCustomInThis() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val custom =
             SpanStyle(
                 baselineShift = BaselineShift(0.3f),
@@ -1058,7 +1055,6 @@ class SpanStyleTest {
 
     @Test
     fun resolvedDefaults_unspecifiedBaselineShiftBecomesNone() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val resolved =
             resolveSpanStyleDefaults(SpanStyle(baselineShift = BaselineShift.Unspecified))
         val expected = resolveSpanStyleDefaults(SpanStyle(baselineShift = BaselineShift.None))
@@ -1072,7 +1068,6 @@ class SpanStyleTest {
     @Suppress("DEPRECATION")
     @Test
     fun fontStyle_validValuesRoundTrip_andInvalidValuesThrow() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val saverScope = SaverScope { true }
         for (raw in listOf(0, 1)) {
             val style = SpanStyle(fontStyle = FontStyle(raw))
@@ -1090,7 +1085,6 @@ class SpanStyleTest {
 
     @Test
     fun merge_colorOntoBrush_preservesBrush() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val shaderBrush = Brush.linearGradient(listOf(Color.Blue, Color.Cyan))
         val brushStyle = SpanStyle(brush = shaderBrush, alpha = 0.75f, fontSize = 16.sp)
 
@@ -1116,7 +1110,6 @@ class SpanStyleTest {
 
     @Test
     fun negativeZeroBaselineShift_preservesRawBitsInExtras() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val negativeZeroStyle = SpanStyle(baselineShift = BaselineShift(-0f))
         val positiveZeroStyle = SpanStyle(baselineShift = BaselineShift.None)
         assertThat(negativeZeroStyle.baselineShift?.multiplier?.toRawBits())
@@ -1245,7 +1238,6 @@ class SpanStyleTest {
 
     @Test
     fun hashCode_andHashCodeLayoutAffectingAttributes_distributeLowBitsWithoutCollisions() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val layoutStyles = buildList {
             for (size in listOf(TextUnit.Unspecified, 12.sp, 14.sp, 16.sp, 20.sp, 1.25.em)) {
                 for (weight in
@@ -1302,7 +1294,6 @@ class SpanStyleTest {
 
     @Test
     fun internalAndPublicConstructors_enforceInvariantsAndNormalizeForeground() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         // Internal 7-arg constructor clears bit 0 when extras == null and forces bit 0 when extras
         // != null.
         val withoutExtras =
@@ -1396,7 +1387,6 @@ class SpanStyleTest {
 
     @Test
     fun packSpanColorXor_andColorBrushAlphaGetters_coverAllBranches() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         assertThat(packSpanColorXor(Color.Unspecified)).isEqualTo(0L)
         assertThat(packSpanColorXor(Color.Transparent)).isEqualTo(0x10L)
         assertThat(packSpanColorXor(Color.Black)).isNotEqualTo(0L)
@@ -1437,7 +1427,6 @@ class SpanStyleTest {
 
     @Test
     fun packSpanStyleBits_createSpanStyleExtras_andCreateSpanStyle_normalizePresetsAndSingletons() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val allPresets =
             createSpanStyle(
                 fontStyle = FontStyle.Normal,
@@ -1562,7 +1551,6 @@ class SpanStyleTest {
 
     @Test
     fun spanStyleExtras_matches_equals_hashCode_andLayoutVsNonLayoutMethods() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val brush1 = Brush.linearGradient(listOf(Color.Red, Color.Blue))
         val brush2 = Brush.linearGradient(listOf(Color.Green, Color.Yellow))
         val fontFeatureSettings = "smcp"
@@ -1874,7 +1862,6 @@ class SpanStyleTest {
 
     @Test
     fun copy_andCopyFontAttributes_andIsDefault_coverAllBranches() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val shaderBrush = Brush.linearGradient(listOf(Color.Red, Color.Blue))
         val otherShader = Brush.linearGradient(listOf(Color.Cyan, Color.Magenta))
         val brushStyle =
@@ -1947,7 +1934,6 @@ class SpanStyleTest {
 
     @Test
     fun singleAttributeFlipMatrix_equals_layout_nonLayout_andHashCode() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val shader1 = Brush.linearGradient(listOf(Color.Red, Color.Blue))
         val shader2 = Brush.linearGradient(listOf(Color.Green, Color.Yellow))
         data class FlipCase(
@@ -2293,7 +2279,6 @@ class SpanStyleTest {
 
     @Test
     fun hasMetricAffectingAttributes_sameAs_hashCode_andToString() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val shaderBrush = Brush.linearGradient(listOf(Color.Red, Color.Blue))
         for (metricStyle in
             listOf(
@@ -2395,7 +2380,6 @@ class SpanStyleTest {
 
     @Test
     fun hashCodeAndLayoutHash_refinedMixers_preventFloatFlagAndBackgroundCollisions() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         // 1. 31 * fontSize + letterSpacing float step pairs:
         val baseFloatPair = SpanStyle(fontSize = 16.sp, letterSpacing = 1.25.sp)
         val steppedFloatPair31 =
@@ -2552,7 +2536,6 @@ class SpanStyleTest {
 
     @Test
     fun mergeAndFastMerge_brushAndColorTransitions_matchTextForegroundStyleRules() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val brush1 = Brush.linearGradient(listOf(Color.Blue, Color.Red))
         val brush2 = Brush.linearGradient(listOf(Color.Green, Color.Yellow))
         val colorStyle = SpanStyle(color = Color.Magenta)
@@ -2698,7 +2681,6 @@ class SpanStyleTest {
 
     @Test
     fun mergeAndFastMerge_allPresetNormalizedFields_crossCancelWithCustomExtras() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val customShift = BaselineShift(0.5f)
         val negativeZeroShift = BaselineShift(-0.0f)
         val customTransform = TextGeometricTransform(scaleX = 1.5f, skewX = 0.25f)
@@ -2800,7 +2782,6 @@ class SpanStyleTest {
 
     @Test
     fun merge_reusesSpanStyleAndExtrasInstancesWhenUnchanged() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val defaultStyle = SpanStyle()
         val custom =
             SpanStyle(
@@ -2834,7 +2815,6 @@ class SpanStyleTest {
 
     @Test
     fun fastMerge_all16Parameters_identityFastReturnAndDifferentialEquivalence() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val brush = Brush.linearGradient(listOf(Color.Red, Color.Blue))
         val baseWithExtras =
             SpanStyle(
@@ -2954,7 +2934,6 @@ class SpanStyleTest {
 
     @Test
     fun resolveSpanStyleDefaults_andWithResolvedDefaults_coverAllBranchesAndIdempotence() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         // 1. Default style resolves to cached singleton and is idempotent on withResolvedDefaults.
         val resolvedDefault = resolveSpanStyleDefaults(SpanStyle())
         assertThat(resolvedDefault).isSameInstanceAs(BoxedStyleValues.ResolvedDefaultSpanStyle)
@@ -3022,7 +3001,6 @@ class SpanStyleTest {
 
     @Test
     fun invokeResolveTypeface_allVariantsPassPreBoxedSingletonsAndReturnResult() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val expectedReturn = Typeface.DEFAULT
         var capturedFamily: Any? = null
         var capturedWeight: Any? = null
@@ -3083,7 +3061,6 @@ class SpanStyleTest {
 
     @Test
     fun boxedStyleValues_nullableGettersReusePreBoxedSingletonsAcrossReads() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         for ((fontStyle, expectedSingleton) in
             listOf(
                 FontStyle.Normal to BoxedStyleValues.NormalFontStyle,
@@ -3124,7 +3101,6 @@ class SpanStyleTest {
 
     @Test
     fun lerp_brushToBrush_colorToBrush_inheritableTextUnits_platformStyle_andPresets() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val brush1 = Brush.linearGradient(listOf(Color.Red, Color.Blue))
         val brush2 = Brush.linearGradient(listOf(Color.Green, Color.Yellow))
 
@@ -3212,8 +3188,7 @@ class SpanStyleTest {
     }
 
     @Test
-    fun lerp_unsetAndEqualShiftAndTransform_matchesLegacyParityAndReusesInstances() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
+    fun lerp_unsetAndEqualShiftAndTransform_reusesInstances() {
 
         val emptyLerp = lerp(SpanStyle(), SpanStyle(), 0.5f)
         assertThat(emptyLerp.extras).isNull()
@@ -3253,7 +3228,6 @@ class SpanStyleTest {
 
     @Test
     fun platformStyle_defaultKeepsExtrasNull_andCustomPreservesInExtrasMergeLerpEqualsAndHashCode() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
 
         // 1. Default and equal Android PlatformSpanStyle instances normalize to extras == null.
         val defaultStyle = SpanStyle(platformStyle = PlatformSpanStyle.Default)

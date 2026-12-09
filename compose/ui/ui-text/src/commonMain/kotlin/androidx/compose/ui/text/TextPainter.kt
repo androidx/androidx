@@ -32,7 +32,6 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextForegroundStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.modulate
 import androidx.compose.ui.unit.Constraints
@@ -65,45 +64,6 @@ public object TextPainter {
         val shadow = style.shadow ?: Shadow.None
         val drawStyle = style.drawStyle ?: Fill
         try {
-            val legacySpanStyle = style.legacySpanStyle
-            if (legacySpanStyle != null) {
-                val brush = legacySpanStyle.brush
-                if (brush != null) {
-                    val alpha =
-                        if (
-                            legacySpanStyle.textForegroundStyle !== TextForegroundStyle.Unspecified
-                        ) {
-                            legacySpanStyle.textForegroundStyle.alpha
-                        } else {
-                            1.0f
-                        }
-                    textLayoutResult.multiParagraph.paint(
-                        canvas = canvas,
-                        brush = brush,
-                        alpha = alpha,
-                        shadow = shadow,
-                        decoration = textDecoration,
-                        drawStyle = drawStyle,
-                    )
-                } else {
-                    val color =
-                        if (
-                            legacySpanStyle.textForegroundStyle !== TextForegroundStyle.Unspecified
-                        ) {
-                            legacySpanStyle.textForegroundStyle.color
-                        } else {
-                            Color.Black
-                        }
-                    textLayoutResult.multiParagraph.paint(
-                        canvas = canvas,
-                        color = color,
-                        shadow = shadow,
-                        decoration = textDecoration,
-                        drawStyle = drawStyle,
-                    )
-                }
-                return
-            }
             val brush = style.brush
             if (brush != null) {
                 // When style.brush is non-null (a ShaderBrush in style.extras), style.alpha reads

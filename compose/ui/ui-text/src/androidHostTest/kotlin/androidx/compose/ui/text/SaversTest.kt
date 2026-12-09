@@ -63,7 +63,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.google.common.truth.Truth.assertThat
 import org.junit.Assert.assertThrows
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -194,7 +193,7 @@ class SaversTest {
     }
 
     @Test
-    fun paragraphStyleSaver_restoresBoth5ElementAnd9ElementLists() {
+    fun paragraphStyleSaver_restores5ElementPackedList() {
         val customPlatform =
             PlatformParagraphStyle(
                 includeFontPadding = true,
@@ -244,20 +243,6 @@ class SaversTest {
                     lineHeight = if (original.lineHeight.isEm) 2.em else 20.sp,
                 )
 
-            // 9-element legacy list
-            val legacyList =
-                arrayListOf(
-                    save(original.textAlign, TextAlign.Saver, defaultSaverScope),
-                    save(original.textDirection, TextDirection.Saver, defaultSaverScope),
-                    save(original.lineHeight, TextUnit.Saver, defaultSaverScope),
-                    save(original.textIndent, TextIndent.Saver, defaultSaverScope),
-                    save(original.platformStyle, PlatformParagraphStyle.Saver, defaultSaverScope),
-                    save(original.lineHeightStyle, LineHeightStyle.Saver, defaultSaverScope),
-                    save(original.lineBreak, LineBreak.Saver, defaultSaverScope),
-                    save(original.hyphens, Hyphens.Saver, defaultSaverScope),
-                    save(original.textMotion, TextMotion.Saver, defaultSaverScope),
-                )
-
             // 5-element packed list
             val packedSource =
                 ParagraphStyle(
@@ -293,16 +278,12 @@ class SaversTest {
                     save(packedSource.extras?.textMotion, TextMotion.Saver, defaultSaverScope),
                 )
 
-            for (payload in listOf(legacyList, packedList)) {
-                val restored = ParagraphStyleSaver.restore(payload)!!
-                assertThat(restored).isEqualTo(original)
-                assertThat(original).isEqualTo(restored)
-                assertThat(restored.hashCode()).isEqualTo(original.hashCode())
-                assertThat(restored.legacyParagraphStyle != null)
-                    .isEqualTo(!PackedTextStylesLatch.isEnabled)
-                assertThat(other.merge(restored)).isEqualTo(other.merge(original))
-                assertThat(lerp(other, restored, 0.5f)).isEqualTo(lerp(other, original, 0.5f))
-            }
+            val restored = ParagraphStyleSaver.restore(packedList)!!
+            assertThat(restored).isEqualTo(original)
+            assertThat(original).isEqualTo(restored)
+            assertThat(restored.hashCode()).isEqualTo(original.hashCode())
+            assertThat(other.merge(restored)).isEqualTo(other.merge(original))
+            assertThat(lerp(other, restored, 0.5f)).isEqualTo(lerp(other, original, 0.5f))
         }
     }
 
@@ -405,43 +386,6 @@ class SaversTest {
         val original = BaselineShift.None
         val saved = save(original, BaselineShift.Saver, defaultSaverScope)
         val restored: BaselineShift? = restore(saved, BaselineShift.Saver)
-
-        assertThat(restored).isEqualTo(original)
-    }
-
-    @Test
-    fun test_TextDecoration() {
-        val original =
-            TextDecoration.combine(listOf(TextDecoration.LineThrough, TextDecoration.Underline))
-        val saved = save(original, TextDecoration.Saver, defaultSaverScope)
-        val restored: TextDecoration? = restore(saved, TextDecoration.Saver)
-
-        assertThat(restored).isEqualTo(original)
-    }
-
-    @Test
-    fun test_TextDecoration_None() {
-        val original = TextDecoration.None
-        val saved = save(original, TextDecoration.Saver, defaultSaverScope)
-        val restored: TextDecoration? = restore(saved, TextDecoration.Saver)
-
-        assertThat(restored).isEqualTo(original)
-    }
-
-    @Test
-    fun testSaveRestore_lineThrough() {
-        val original = TextDecoration.LineThrough
-        val saved = save(original, TextDecoration.Saver, defaultSaverScope)
-        val restored: TextDecoration? = restore(saved, TextDecoration.Saver)
-
-        assertThat(restored).isEqualTo(original)
-    }
-
-    @Test
-    fun testSaveRestore_underline() {
-        val original = TextDecoration.Underline
-        val saved = save(original, TextDecoration.Saver, defaultSaverScope)
-        val restored: TextDecoration? = restore(saved, TextDecoration.Saver)
 
         assertThat(restored).isEqualTo(original)
     }
@@ -660,15 +604,6 @@ class SaversTest {
     }
 
     @Test
-    fun test_LineBreak() {
-        val original = LineBreak.Paragraph
-        val saved = save(original, LineBreak.Saver, defaultSaverScope)
-        val restored: LineBreak? = restore(saved, LineBreak.Saver)
-
-        assertThat(restored).isEqualTo(original)
-    }
-
-    @Test
     fun test_TextMotion() {
         val original = TextMotion.Animated
         val saved = save(original, TextMotion.Saver, defaultSaverScope)
@@ -747,35 +682,7 @@ class SaversTest {
     }
 
     @Test
-    fun orphanedValueClassSavers_roundTripAllValues() {
-        assertSaverRoundTrip(
-            TextAlign.Saver,
-            TextAlign.Left,
-            TextAlign.Right,
-            TextAlign.Center,
-            TextAlign.Justify,
-            TextAlign.Start,
-            TextAlign.End,
-            TextAlign.Unspecified,
-        )
-        assertSaverRoundTrip(
-            TextDirection.Saver,
-            TextDirection.Ltr,
-            TextDirection.Rtl,
-            TextDirection.Content,
-            TextDirection.ContentOrLtr,
-            TextDirection.ContentOrRtl,
-            TextDirection.Unspecified,
-        )
-        assertSaverRoundTrip(Hyphens.Saver, Hyphens.None, Hyphens.Auto, Hyphens.Unspecified)
-        assertSaverRoundTrip(FontStyle.Saver, FontStyle.Normal, FontStyle.Italic)
-        assertSaverRoundTrip(
-            FontSynthesis.Saver,
-            FontSynthesis.None,
-            FontSynthesis.Weight,
-            FontSynthesis.Style,
-            FontSynthesis.All,
-        )
+    fun remainingValueClassSavers_roundTripAllValues() {
         assertSaverRoundTrip(
             TextRange.Saver,
             TextRange.Zero,
@@ -848,7 +755,6 @@ class SaversTest {
 
     @Test
     fun paragraphStyleSaver_presetColdFields_keepExtrasNull() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val presetStyle =
             ParagraphStyle(
                 textAlign = TextAlign.Justify,
@@ -876,7 +782,6 @@ class SaversTest {
 
     @Test
     fun paragraphStyleSaver_nonPresetColdExtras_roundTripsEachColdField() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val coldPlatform =
             PlatformParagraphStyle(
                 includeFontPadding = true,
@@ -927,7 +832,6 @@ class SaversTest {
 
     @Test
     fun spanStyleSaver_unsavedSpanBits_clearedOnRestoreWhenNoSavedColdFieldsExist() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val customShaderBrush =
             object : ShaderBrush() {
                 override fun createShader(size: Size): Shader =
@@ -971,7 +875,6 @@ class SaversTest {
 
     @Test
     fun spanStyleSaver_solidColorBrushWithAlpha_andPresetPackedColdFields() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val solidBrushStyle =
             SpanStyle(brush = SolidColor(Color.Red), alpha = 0.5f, fontSize = 14.sp)
         assertThat(solidBrushStyle.extras).isNull()
@@ -1009,7 +912,6 @@ class SaversTest {
 
     @Test
     fun spanStyleSaver_extrasWithTransparentOrUnspecifiedBackground_andNegativeZeroBaselineShift() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val withTransparentBg =
             SpanStyle(
                 fontFeatureSettings = "smcp",
@@ -1032,7 +934,6 @@ class SaversTest {
 
     @Test
     fun spanStyleSaver_shaderBrushInExtras_clearedByUnsavedSpanBitsAndFallsBackToUnspecifiedColor() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val shaderBrush = Brush.linearGradient(listOf(Color.Red, Color.Blue))
         val style = SpanStyle(brush = shaderBrush, alpha = 0.8f, fontSize = 16.sp)
         assertThat(style.extras).isNotNull()
@@ -1050,7 +951,6 @@ class SaversTest {
 
     @Test
     fun spanStyleSaver_transparentBackgroundWithNullExtras_preservesTransparentViaBits() {
-        assumeTrue(ComposeUiTextFlags.isPackedTextStylesEnabled)
         val transparentStyle = SpanStyle(background = Color.Transparent, fontSize = 14.sp)
         assertThat(transparentStyle.extras).isNull()
         assertThat(transparentStyle.background).isEqualTo(Color.Transparent)
@@ -1068,30 +968,7 @@ class SaversTest {
     }
 
     @Test
-    fun spanStyleSaver_restoresBoth14And11ElementLists() {
-        // 14-element legacy list format:
-        val legacySaved =
-            arrayListOf(
-                with(Color.Saver) { defaultSaverScope.save(Color.Green) },
-                with(TextUnit.Saver) { defaultSaverScope.save(18.sp) },
-                null,
-                null,
-                null,
-                -1,
-                null,
-                with(TextUnit.Saver) { defaultSaverScope.save(0.sp) },
-                null,
-                null,
-                null,
-                with(Color.Saver) { defaultSaverScope.save(Color.Unspecified) },
-                null,
-                null,
-            )
-        assertThat(legacySaved.size).isEqualTo(14)
-        val restoredFromLegacy = SpanStyleSaver.restore(legacySaved)!!
-        assertThat(restoredFromLegacy.color).isEqualTo(Color.Green)
-        assertThat(restoredFromLegacy.fontSize).isEqualTo(18.sp)
-
+    fun spanStyleSaver_restores11ElementList() {
         // 11-element packed list format:
         val packedExpected =
             SpanStyle(
@@ -1133,33 +1010,21 @@ class SaversTest {
         assertThat(packedList.size).isEqualTo(11)
         val restoredFromPacked = SpanStyleSaver.restore(packedList)!!
         assertThat(restoredFromPacked).isEqualTo(packedExpected)
-        assertThat(restoredFromPacked.legacySpanStyle != null)
-            .isEqualTo(!PackedTextStylesLatch.isEnabled)
         assertThat(SpanStyle(fontSize = 20.sp).merge(restoredFromPacked).color).isEqualTo(Color.Red)
         assertThat(lerp(SpanStyle(color = Color.Blue), restoredFromPacked, 0.75f))
             .isEqualTo(lerp(SpanStyle(color = Color.Blue), packedExpected, 0.75f))
 
-        if (PackedTextStylesLatch.isEnabled) {
-            val savedPacked =
-                with(SpanStyleSaver) {
-                    defaultSaverScope.save(SpanStyle(color = Color.Red, fontSize = 14.sp))
-                }!!
-            @Suppress("UNCHECKED_CAST") val savedPackedList = savedPacked as List<Any?>
-            assertThat(savedPackedList.size).isEqualTo(11)
-            assertThat(savedPackedList[0]).isEqualTo(packSpanColorXor(Color.Red))
-        }
+        val savedPacked =
+            with(SpanStyleSaver) {
+                defaultSaverScope.save(SpanStyle(color = Color.Red, fontSize = 14.sp))
+            }!!
+        @Suppress("UNCHECKED_CAST") val savedPackedList = savedPacked as List<Any?>
+        assertThat(savedPackedList.size).isEqualTo(11)
+        assertThat(savedPackedList[0]).isEqualTo(packSpanColorXor(Color.Red))
 
-        // Restore gracefully accepts legacy Int at index 0 from previous runs
-        val savedWithInt = packedList.toMutableList().apply { set(0, Color.Red.toArgb()) }
-        val restoredFromInt = SpanStyleSaver.restore(savedWithInt)!!
-        assertThat(restoredFromInt.color).isEqualTo(Color.Red)
-        assertThat(restoredFromInt.fontSize).isEqualTo(14.sp)
-
-        // Restore gracefully accepts 0L and 0 Int for Unspecified color
+        // Restore gracefully accepts 0L for Unspecified color
         val savedWithZeroLong = packedList.toMutableList().apply { set(0, 0L) }
         assertThat(SpanStyleSaver.restore(savedWithZeroLong)!!.color).isEqualTo(Color.Unspecified)
-        val savedWithZeroInt = packedList.toMutableList().apply { set(0, 0) }
-        assertThat(SpanStyleSaver.restore(savedWithZeroInt)!!.color).isEqualTo(Color.Unspecified)
     }
 
     @Test
@@ -1188,18 +1053,15 @@ class SaversTest {
         assertThat(restoredBrush.color).isEqualTo(Color.Unspecified)
         assertThat(restoredBrush.fontSize).isEqualTo(16.sp)
 
-        if (PackedTextStylesLatch.isEnabled) {
-            @Suppress("UNCHECKED_CAST")
-            assertThat((savedUnspecified as List<Any?>)[0]).isEqualTo(0L)
-            @Suppress("UNCHECKED_CAST") assertThat((savedBrush as List<Any?>)[0]).isEqualTo(0L)
+        @Suppress("UNCHECKED_CAST") assertThat((savedUnspecified as List<Any?>)[0]).isEqualTo(0L)
+        @Suppress("UNCHECKED_CAST") assertThat((savedBrush as List<Any?>)[0]).isEqualTo(0L)
 
-            val displayP3Color = Color(0.9f, 0.1f, 0.2f, 1f, ColorSpaces.DisplayP3)
-            val wideGamutStyle = SpanStyle(color = displayP3Color, fontSize = 14.sp)
-            val savedWideGamut = with(SpanStyleSaver) { defaultSaverScope.save(wideGamutStyle) }!!
-            val restoredWideGamut = SpanStyleSaver.restore(savedWideGamut)!!
-            assertThat(restoredWideGamut.color).isEqualTo(displayP3Color)
-            assertThat(restoredWideGamut).isEqualTo(wideGamutStyle)
-        }
+        val displayP3Color = Color(0.9f, 0.1f, 0.2f, 1f, ColorSpaces.DisplayP3)
+        val wideGamutStyle = SpanStyle(color = displayP3Color, fontSize = 14.sp)
+        val savedWideGamut = with(SpanStyleSaver) { defaultSaverScope.save(wideGamutStyle) }!!
+        val restoredWideGamut = SpanStyleSaver.restore(savedWideGamut)!!
+        assertThat(restoredWideGamut.color).isEqualTo(displayP3Color)
+        assertThat(restoredWideGamut).isEqualTo(wideGamutStyle)
     }
 
     @Test
@@ -1308,7 +1170,6 @@ class SaversTest {
 
     @Test
     fun setBulletSpans_lazyTextIndentEvaluationAndLeadingMargin() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         // 1. Zero bullets: does not evaluate textIndent.firstLine.toPx()
         val noBulletsSpannable = RecordingSpannable("Paragraph without bullets")
         val density0 = CountingDensity()

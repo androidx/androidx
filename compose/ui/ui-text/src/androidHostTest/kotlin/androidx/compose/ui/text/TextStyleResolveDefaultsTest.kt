@@ -459,35 +459,26 @@ class TextStyleResolveDefaultsTest {
     fun resolveDefaults_onTextStyleDefault_returnsCachedSingleton() {
         val resolvedLtr = resolveDefaults(TextStyle.Default, LayoutDirection.Ltr)
         val resolvedRtl = resolveDefaults(TextStyle.Default, LayoutDirection.Rtl)
-        if (PackedTextStylesLatch.isEnabled) {
-            assertThat(resolveDefaults(TextStyle.Default, LayoutDirection.Ltr))
-                .isSameInstanceAs(resolvedLtr)
-            assertThat(resolveDefaults(TextStyle.Default, LayoutDirection.Rtl))
-                .isSameInstanceAs(resolvedRtl)
-            assertThat(resolveDefaults(TextStyle(), LayoutDirection.Ltr))
-                .isSameInstanceAs(resolvedLtr)
-            assertThat(resolveDefaults(TextStyle(), LayoutDirection.Rtl))
-                .isSameInstanceAs(resolvedRtl)
-        }
+        assertThat(resolveDefaults(TextStyle.Default, LayoutDirection.Ltr))
+            .isSameInstanceAs(resolvedLtr)
+        assertThat(resolveDefaults(TextStyle.Default, LayoutDirection.Rtl))
+            .isSameInstanceAs(resolvedRtl)
+        assertThat(resolveDefaults(TextStyle(), LayoutDirection.Ltr)).isSameInstanceAs(resolvedLtr)
+        assertThat(resolveDefaults(TextStyle(), LayoutDirection.Rtl)).isSameInstanceAs(resolvedRtl)
     }
 
     @Test
     fun resolveDefaults_onAlreadyResolvedStyle_returnsSameInstance() {
         val resolved = resolveDefaults(TextStyle.Default, LayoutDirection.Ltr)
-        if (PackedTextStylesLatch.isEnabled) {
-            assertThat(resolveDefaults(resolved, LayoutDirection.Ltr)).isSameInstanceAs(resolved)
-        }
+        assertThat(resolveDefaults(resolved, LayoutDirection.Ltr)).isSameInstanceAs(resolved)
         val customResolved =
             resolveDefaults(TextStyle(color = Color.Red, fontSize = 20.sp), LayoutDirection.Ltr)
-        if (PackedTextStylesLatch.isEnabled) {
-            assertThat(resolveDefaults(customResolved, LayoutDirection.Ltr))
-                .isSameInstanceAs(customResolved)
-        }
+        assertThat(resolveDefaults(customResolved, LayoutDirection.Ltr))
+            .isSameInstanceAs(customResolved)
     }
 
     @Test
     fun resolveDefaults_normalizesEmptyPlatformStyle_andPreservesPlatformStyle() {
-        if (!PackedTextStylesLatch.isEnabled) return
         val resolvedDefaultLtr = resolveDefaults(TextStyle.Default, LayoutDirection.Ltr)
         val resolvedDefaultRtl = resolveDefaults(TextStyle.Default, LayoutDirection.Rtl)
         val emptyPlat =

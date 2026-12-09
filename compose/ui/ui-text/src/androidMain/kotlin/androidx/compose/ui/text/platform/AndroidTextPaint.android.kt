@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.text.PackedTextStylesLatch
 import androidx.compose.ui.text.platform.extensions.correctBlurRadius
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.modulate
@@ -152,9 +151,7 @@ internal class AndroidTextPaint(flags: Int, density: Float) : TextPaint(flags) {
                         this.shaderState = derivedStateOf { brush.createShader(size) }
                     }
                 }
-                if (!PackedTextStylesLatch.isEnabled) {
-                    composePaint.shader = this.shaderState?.value
-                } else if (this.shaderState != null || backingComposePaint != null) {
+                if (this.shaderState != null || backingComposePaint != null) {
                     composePaint.shader = this.shaderState?.value
                 }
                 this.lastColor = Color.Unspecified
