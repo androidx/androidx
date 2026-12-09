@@ -771,6 +771,14 @@ internal class DefaultSpecialEffectsController(container: ViewGroup) :
         var controller: Any? = null
         var noControllerReturned: Boolean = false
 
+        init {
+            // Ensure cancelling an unstarted TransitionEffect (such as a non-seekable predictive
+            // back transition before onCommit) still completes all of its operations.
+            transitionSignal.setOnCancelListener {
+                transitionInfos.forEach { it.operation.completeEffect(this) }
+            }
+        }
+
         override val isSeekingSupported: Boolean
             get() =
                 transitionImpl.isSeekingSupported &&
@@ -824,7 +832,10 @@ internal class DefaultSpecialEffectsController(container: ViewGroup) :
                 transitionInfos
                     .map { it.operation }
                     .forEach { operation ->
-                        val cancelRunnable = Runnable { seekCancelLambda?.invoke() }
+                        val cancelRunnable = Runnable {
+                            seekCancelLambda?.invoke()
+                                ?: transitionInfos.forEach { it.operation.completeEffect(this) }
+                        }
                         transitionImpl.setListenerForTransitionEnd(
                             operation.fragment,
                             mergedTransition,
@@ -944,6 +955,10 @@ internal class DefaultSpecialEffectsController(container: ViewGroup) :
             } else {
                 val (enteringViews, mergedTransition) =
                     createMergedTransition(container, lastIn, firstOut)
+                // Clear the unstarted cancel fallback before delegating to transitionImpl so
+                // implementations that do not support CancellationSignal (such as
+                // FragmentTransitionCompat21) preserve their existing committed cancel behavior.
+                transitionSignal.setOnCancelListener(null)
                 // Now set up our completion signal on the completely merged transition set
                 transitionInfos
                     .map { it.operation }
