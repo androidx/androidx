@@ -18,6 +18,7 @@ package androidx.xr.scenecore.integration.tests
 
 import android.content.Intent
 import android.graphics.Color as AndroidColor
+import android.os.Looper
 import android.view.Gravity
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -70,7 +71,10 @@ import com.google.common.truth.Truth.assertWithMessage
 import java.nio.file.Paths
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Consumer
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -82,16 +86,15 @@ import org.junit.rules.ExternalResource
 import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 
-// TODO(b/569762387): Add integration test coverage for subgraph event propagation from descendant
-// entities that do not have their own InteractableComponent attached.
 /**
  * Integration tests for [InteractableComponent], driven by injected raycast input.
  *
  * Covers baseline input delivery on [androidx.xr.scenecore.MainPanelEntity], [PanelEntity], and
  * [ActivityPanelEntity], attach/detach/reattach lifecycles on [PanelEntity] and [GltfModelEntity],
- * full hover/click sequences, `LEFT`/`RIGHT` pointer handedness isolation and hit coordinates,
- * [Entity.setEnabled] suppression/restoration, and coexistence with [MovableComponent] and
- * [ResizableComponent].
+ * descendant-to-ancestor subgraph propagation and child component overrides, custom callback
+ * [java.util.concurrent.Executor] dispatch, full hover/click sequences, `LEFT`/`RIGHT` pointer
+ * handedness isolation and hit coordinates, [Entity.setEnabled] suppression/restoration, and
+ * coexistence with [MovableComponent] and [ResizableComponent].
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -902,6 +905,219 @@ class InteractableComponentTest {
             expected = resizedPose.translation + POST_RESIZE_HIT_OFFSET,
             epsilon = HIT_POSITION_EPSILON,
         )
+    }
+
+    @Test
+    fun interactableComponent_ancestorEntity_receivesPropagatedSubgraphEventsAndRespectsChildOverride() {
+        val ancestorListener = RecordingInputEventListener()
+        val childListener = RecordingInputEventListener()
+        val session = sessionRule.session
+        session.scene.mainPanelEntity.setEnabled(false)
+
+        val childPanelName = "InteractableSubgraphChildPanel"
+        val (ancestorEntity, childPanel) =
+            sessionRule.onMainThread {
+                val ancestor =
+                    Entity.create(
+                        session = session,
+                        name = "InteractableSubgraphAncestor",
+                        pose = CENTER_PANEL_POSE,
+                        parent = session.scene.activitySpace,
+                    )
+                val child =
+                    PanelEntity.create(
+                        session = session,
+                        view =
+                            TextView(sessionRule.activity).apply {
+                                text = childPanelName
+                                gravity = Gravity.CENTER
+                                setTextColor(AndroidColor.WHITE)
+                                setBackgroundColor(AndroidColor.DKGRAY)
+                            },
+                        dimensions = PANEL_DIMENSIONS,
+                        name = childPanelName,
+                        pose = Pose.Identity,
+                        parent = ancestor,
+                    )
+                ancestor to child
+            }
+
+        assertThat(
+                ancestorEntity.addComponent(InteractableComponent.create(session, ancestorListener))
+            )
+            .isTrue()
+        val childPanelNode = waitVisiblePanelNode(childPanelName)
+
+        // Phase 1: Child without InteractableComponent propagates hit events up to ancestor.
+        childPanelNode.performSpatialInteraction(
+            deviceType = SpatialDeviceType.Hands,
+            pointerType = SpatialPointerType.Left,
+        ) {
+            pointAt()
+            select()
+            movePointerBy(Vector3(PANEL_DIMENSIONS.width + 0.5f, 0f, 0f))
+        }
+        ancestorListener.waitForActions(
+            description = "ancestor receives propagated child HOVER_ENTER, DOWN, UP, HOVER_EXIT",
+            InputEvent.Action.HOVER_ENTER,
+            InputEvent.Action.DOWN,
+            InputEvent.Action.UP,
+            InputEvent.Action.HOVER_EXIT,
+        )
+        assertInBoundsHitEvents(
+            events = ancestorListener.events,
+            expectedEntity = childPanel,
+            expectedPlaneZ = CENTER_PANEL_POSE.translation.z,
+        )
+
+        // Phase 2: Attaching InteractableComponent to the child overrides delivery without
+        // duplicating events to the ancestor.
+        assertThat(childPanel.addComponent(InteractableComponent.create(session, childListener)))
+            .isTrue()
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        ancestorListener.clear()
+        childListener.clear()
+        val unexpectedAncestorEvent = ancestorListener.armNextEventLatch()
+
+        childPanelNode.performSpatialInteraction(
+            deviceType = SpatialDeviceType.Hands,
+            pointerType = SpatialPointerType.Left,
+        ) {
+            pointAt()
+            select()
+            movePointerBy(Vector3(PANEL_DIMENSIONS.width + 0.5f, 0f, 0f))
+        }
+        childListener.waitForActions(
+            description = "child override receives HOVER_ENTER, DOWN, UP, HOVER_EXIT",
+            InputEvent.Action.HOVER_ENTER,
+            InputEvent.Action.DOWN,
+            InputEvent.Action.UP,
+            InputEvent.Action.HOVER_EXIT,
+        )
+        assertInBoundsHitEvents(
+            events = childListener.events,
+            expectedEntity = childPanel,
+            expectedPlaneZ = CENTER_PANEL_POSE.translation.z,
+        )
+        waitNegativeSettleWindow(unexpectedAncestorEvent)
+        assertWithMessage(
+                "Expected no duplicate InputEvents on ancestor while child has override; " +
+                    "received=${ancestorListener.formatEvents()}"
+            )
+            .that(ancestorListener.events)
+            .isEmpty()
+
+        // Phase 3: Removing all components from child resumes propagation to ancestor.
+        childPanel.removeAllComponents()
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        ancestorListener.clear()
+        childListener.clear()
+        val unexpectedChildEvent = childListener.armNextEventLatch()
+
+        childPanelNode.performSpatialInteraction(
+            deviceType = SpatialDeviceType.Hands,
+            pointerType = SpatialPointerType.Left,
+        ) {
+            pointAt()
+            select()
+            movePointerBy(Vector3(PANEL_DIMENSIONS.width + 0.5f, 0f, 0f))
+        }
+        ancestorListener.waitForActions(
+            description = "ancestor resumes propagated child events after removeAllComponents",
+            InputEvent.Action.HOVER_ENTER,
+            InputEvent.Action.DOWN,
+            InputEvent.Action.UP,
+            InputEvent.Action.HOVER_EXIT,
+        )
+        assertInBoundsHitEvents(
+            events = ancestorListener.events,
+            expectedEntity = childPanel,
+            expectedPlaneZ = CENTER_PANEL_POSE.translation.z,
+        )
+        waitNegativeSettleWindow(unexpectedChildEvent)
+        assertWithMessage(
+                "Expected no InputEvents on child after removeAllComponents; " +
+                    "received=${childListener.formatEvents()}"
+            )
+            .that(childListener.events)
+            .isEmpty()
+    }
+
+    @Test
+    fun interactableComponent_customExecutor_dispatchesInputEventsOnProvidedExecutorThread() {
+        val executorThreadRef = AtomicReference<Thread?>()
+        val customExecutor =
+            ThreadPoolExecutor(
+                1,
+                1,
+                0L,
+                TimeUnit.MILLISECONDS,
+                LinkedBlockingQueue(),
+                { runnable ->
+                    Thread(runnable, "InteractableCustomExecutorThread").also { thread ->
+                        executorThreadRef.set(thread)
+                    }
+                },
+                ThreadPoolExecutor.DiscardPolicy(),
+            )
+        val mainLooperThread = Looper.getMainLooper().thread
+        val recordedListener = RecordingInputEventListener()
+        val observedThreads = CopyOnWriteArrayList<Thread>()
+        val wrappedListener =
+            Consumer<InputEvent> { event ->
+                observedThreads.add(Thread.currentThread())
+                recordedListener.accept(event)
+            }
+
+        val session = sessionRule.session
+        session.scene.mainPanelEntity.setEnabled(false)
+        val panelName = "InteractableCustomExecutorPanel"
+        val createdPanel = sessionRule.onMainThread {
+            createSpatialPanel(
+                name = panelName,
+                dimensions = PANEL_DIMENSIONS,
+                pose = CENTER_PANEL_POSE,
+            )
+        }
+        try {
+            assertThat(
+                    createdPanel.addComponent(
+                        InteractableComponent.create(session, customExecutor, wrappedListener)
+                    )
+                )
+                .isTrue()
+            val panelNode = waitVisiblePanelNode(panelName)
+            panelNode.performSpatialInteraction(
+                deviceType = SpatialDeviceType.Hands,
+                pointerType = SpatialPointerType.Left,
+            ) {
+                pointAt()
+                select()
+                movePointerBy(Vector3(PANEL_DIMENSIONS.width + 0.5f, 0f, 0f))
+            }
+            recordedListener.waitForActions(
+                description = "custom executor HOVER_ENTER, DOWN, UP, HOVER_EXIT",
+                InputEvent.Action.HOVER_ENTER,
+                InputEvent.Action.DOWN,
+                InputEvent.Action.UP,
+                InputEvent.Action.HOVER_EXIT,
+            )
+            val executorThread = checkNotNull(executorThreadRef.get())
+            assertThat(observedThreads.size).isAtLeast(4)
+            observedThreads.forEach { thread ->
+                assertThat(thread).isSameInstanceAs(executorThread)
+                assertThat(thread).isNotSameInstanceAs(mainLooperThread)
+            }
+            assertInBoundsHitEvents(
+                events = recordedListener.events,
+                expectedEntity = createdPanel,
+                expectedPlaneZ = CENTER_PANEL_POSE.translation.z,
+            )
+        } finally {
+            createdPanel.removeAllComponents()
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            customExecutor.shutdownNow()
+        }
     }
 
     /** Creates a spatial [PanelEntity] backed by a simple centered [TextView]. Must run on Main. */
