@@ -61,7 +61,9 @@ import androidx.wear.compose.material3.MotionScheme.Companion.standard
 import androidx.wear.compose.materialcore.isRoundDevice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -310,35 +312,95 @@ private fun BaseDialog(
     val transition = rememberTransition(transitionState)
 
     val scaffoldState = LocalScaffoldState.current
-    val backgroundAnimatable = remember { Animatable(1f) }
-
-    val backgroundAnimationSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>().faster(50f)
-
     val isReduceMotionEnabled = LocalReduceMotion.current
 
     if (!isReduceMotionEnabled) {
-        LaunchedEffect(Unit) {
-            launch {
-                snapshotFlow(gestureProgress)
-                    .filter { !it.isNaN() }
-                    .collectLatest {
-                        val scale = lerp(BackgroundMinScale, BackgroundMaxScale, it)
-                        if (transitionState.currentState == DialogVisibility.Display) {
-                            scaffoldState?.updateParentScale(scale)
-                            backgroundAnimatable.snapTo(scale)
-                        }
-                    }
-            }
+        val currentScaffoldState by rememberUpdatedState(scaffoldState)
+        val currentGestureProgress = rememberUpdatedState(gestureProgress)
+        val backgroundAnimatable = remember { Animatable(BackgroundMaxScale) }
+        val scaleTracker = remember { ParentScaleTracker() }
+        val backgroundAnimationSpec =
+            MaterialTheme.motionScheme.defaultEffectsSpec<Float>().faster(50f)
+        val currentBackgroundAnimationSpec by rememberUpdatedState(backgroundAnimationSpec)
 
-            snapshotFlow { showState }
-                .collectLatest {
-                    backgroundAnimatable.animateTo(
-                        if (it) BackgroundMinScale else BackgroundMaxScale,
-                        backgroundAnimationSpec,
-                    ) {
-                        scaffoldState?.updateParentScale(value)
+        LaunchedEffect(Unit) {
+            snapshotFlow { showState to currentScaffoldState }
+                .collectLatest { (show, activeScaffold) ->
+                    if (show) {
+                        coroutineScope {
+                            launch {
+                                if (backgroundAnimatable.value != BackgroundMinScale) {
+                                    backgroundAnimatable.animateTo(
+                                        BackgroundMinScale,
+                                        currentBackgroundAnimationSpec,
+                                    ) {
+                                        if (showState && currentScaffoldState === activeScaffold) {
+                                            scaleTracker.applyScale(activeScaffold, value)
+                                        }
+                                    }
+                                } else if (showState && currentScaffoldState === activeScaffold) {
+                                    scaleTracker.applyScale(activeScaffold, BackgroundMinScale)
+                                }
+                            }
+                            launch {
+                                snapshotFlow { currentGestureProgress.value() }
+                                    .filter { !it.isNaN() }
+                                    .dropWhile { it == 0f }
+                                    .collectLatest { progress ->
+                                        val scale =
+                                            lerp(BackgroundMinScale, BackgroundMaxScale, progress)
+                                        if (
+                                            showState &&
+                                                transitionState.currentState ==
+                                                    DialogVisibility.Display
+                                        ) {
+                                            backgroundAnimatable.snapTo(scale)
+                                            if (
+                                                showState &&
+                                                    transitionState.currentState ==
+                                                        DialogVisibility.Display &&
+                                                    currentScaffoldState === activeScaffold
+                                            ) {
+                                                scaleTracker.applyScale(activeScaffold, scale)
+                                            }
+                                        }
+                                    }
+                            }
+                        }
+                    } else if (backgroundAnimatable.value != BackgroundMaxScale) {
+                        if (activeScaffold != null && scaleTracker.isTracking(activeScaffold)) {
+                            backgroundAnimatable.animateTo(
+                                BackgroundMaxScale,
+                                currentBackgroundAnimationSpec,
+                            ) {
+                                if (
+                                    currentScaffoldState === activeScaffold &&
+                                        scaleTracker.isTracking(activeScaffold)
+                                ) {
+                                    activeScaffold.updateParentScale(value)
+                                }
+                            }
+                            scaleTracker.resetIfTracked(activeScaffold)
+                        } else {
+                            backgroundAnimatable.snapTo(BackgroundMaxScale)
+                            activeScaffold?.let(scaleTracker::resetIfTracked)
+                        }
+                    } else {
+                        activeScaffold?.let(scaleTracker::resetIfTracked)
                     }
                 }
+        }
+
+        // We want to be sure that background is scaled back to 1f after dialog is disposed (or if
+        // reduce motion is enabled while showing), and that a newly attached enclosing scaffold
+        // receives the current scale if the dialog is already showing.
+        if (scaffoldState != null) {
+            DisposableEffect(scaffoldState) {
+                if (showState && backgroundAnimatable.value != BackgroundMaxScale) {
+                    scaleTracker.applyScale(scaffoldState, backgroundAnimatable.value)
+                }
+                onDispose { scaleTracker.resetIfTracked(scaffoldState) }
+            }
         }
     }
 
@@ -431,9 +493,6 @@ private fun BaseDialog(
             }
         }
     }
-
-    // We want to be sure that background is scaled back to 1f after dialog is disposed.
-    DisposableEffect(Unit) { onDispose { scaffoldState?.updateParentScale(1f) } }
 }
 
 /**
@@ -480,6 +539,49 @@ private class DialogContentScope(
                     }
         ) {
             content()
+        }
+    }
+}
+
+/**
+ * Tracks the specific [ScaffoldState] instance this dialog has actively scaled down, distinct from
+ * `LocalScaffoldState.current`.
+ *
+ * This prevents an inactive dialog (hidden, reduce-motion, or already dismissing) or a
+ * [LocalScaffoldState] swap from resetting or writing to a scaffold it did not scale (such as an
+ * idle scaffold or one actively scaled by a sibling dialog). Concurrent visible non-reduce-motion
+ * dialogs sharing the same [AppScaffoldState] (e.g., nested dialogs) still write to its single
+ * `parentScale`.
+ *
+ * Held in a plain non-snapshot object since it is only read and written inside effects and
+ * coroutines.
+ */
+private class ParentScaleTracker {
+    private var scaled: ScaffoldState? = null
+
+    fun isTracking(scaffold: ScaffoldState): Boolean = scaled === scaffold
+
+    fun applyScale(scaffold: ScaffoldState?, scale: Float) {
+        if (scaffold == null) return
+        if (scale != BackgroundMaxScale) {
+            val previous = scaled
+            if (previous != null && previous !== scaffold) {
+                previous.updateParentScale(BackgroundMaxScale)
+            }
+            scaled = scaffold
+            scaffold.updateParentScale(scale)
+        } else {
+            // If scaled !== scaffold, this dialog either already restored scaffold or never scaled
+            // it (e.g. after a LocalScaffoldState swap whose previous scaffold was reset in
+            // onDispose), so leave scaffold untouched.
+            resetIfTracked(scaffold)
+        }
+    }
+
+    fun resetIfTracked(scaffold: ScaffoldState) {
+        if (scaled === scaffold) {
+            scaled = null
+            scaffold.updateParentScale(BackgroundMaxScale)
         }
     }
 }
