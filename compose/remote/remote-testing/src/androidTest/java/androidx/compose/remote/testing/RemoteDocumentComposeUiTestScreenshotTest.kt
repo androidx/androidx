@@ -39,12 +39,12 @@ import org.junit.runner.RunWith
 @MediumTest
 @SdkSuppress(minSdkVersion = 35, maxSdkVersion = 35)
 @RunWith(AndroidJUnit4::class)
-class RemoteDocComposeUiTestScreenshotTest {
+class RemoteDocumentComposeUiTestScreenshotTest {
     @get:Rule val screenshotRule = AndroidXScreenshotTestRule(SCREENSHOT_GOLDEN_DIRECTORY)
     @get:Rule val goldenScreenshotNameTestRule = GoldenScreenshotNameTestRule()
 
     @Test
-    fun textValueChange() = runRemoteDocComposeUiTest {
+    fun textValueChange() = runRemoteDocumentComposeUiTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val doc = CoreDocument()
 
@@ -74,7 +74,7 @@ class RemoteDocComposeUiTestScreenshotTest {
     }
 
     @Test
-    fun textValueChange_withByteArray() = runRemoteDocComposeUiTest {
+    fun textValueChange_withByteArray() = runRemoteDocumentComposeUiTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val bytes = context.assets.open("screenshottest.rc").use { it.readBytes() }
 

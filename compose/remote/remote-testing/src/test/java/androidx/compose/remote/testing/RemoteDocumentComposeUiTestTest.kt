@@ -17,6 +17,7 @@
 package androidx.compose.remote.testing
 
 import android.content.Context
+import androidx.collection.emptyIntSet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -58,11 +59,11 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Config.TARGET_SDK])
-class RemoteDocComposeUiTestTest {
+class RemoteDocumentComposeUiTestTest {
     @get:Rule val captureRule = RemoteCaptureTestRule()
 
     @Test
-    fun runRemoteDocComposeUiTest_rendersAndCaptures() = runRemoteDocComposeUiTest {
+    fun runRemoteDocumentComposeUiTest_rendersAndCaptures() = runRemoteDocumentComposeUiTest {
         val doc =
             captureRule.captureDocument(
                 context = ApplicationProvider.getApplicationContext(),
@@ -81,8 +82,10 @@ class RemoteDocComposeUiTestTest {
     }
 
     @Test
-    fun runRemoteDocComposeUiTest_withConfig_forwardsConfigAndCaptures() =
-        runRemoteDocComposeUiTest(ComposeUiTestConfig(runTestContext = CoroutineName("custom"))) {
+    fun runRemoteDocumentComposeUiTest_withConfig_forwardsConfigAndCaptures() =
+        runRemoteDocumentComposeUiTest(
+            ComposeUiTestConfig(runTestContext = CoroutineName("custom"))
+        ) {
             assertThat(coroutineContext[CoroutineName]?.name).isEqualTo("custom")
             val doc =
                 captureRule.captureDocument(
@@ -102,8 +105,8 @@ class RemoteDocComposeUiTestTest {
         }
 
     @Test
-    fun runAndroidRemoteDocComposeUiTest_reified_launchesCustomActivityAndCaptures() =
-        runAndroidRemoteDocComposeUiTest<CustomTestActivity> {
+    fun runAndroidRemoteDocumentComposeUiTest_reified_launchesCustomActivityAndCaptures() =
+        runAndroidRemoteDocumentComposeUiTest<CustomTestActivity> {
             assertThat(activity).isInstanceOf(CustomTestActivity::class.java)
             val doc =
                 captureRule.captureDocument(
@@ -123,8 +126,8 @@ class RemoteDocComposeUiTestTest {
         }
 
     @Test
-    fun runAndroidRemoteDocComposeUiTest_activityClassWithConfig_forwardsConfigAndCaptures() =
-        runAndroidRemoteDocComposeUiTest(
+    fun runAndroidRemoteDocumentComposeUiTest_activityClassWithConfig_forwardsConfigAndCaptures() =
+        runAndroidRemoteDocumentComposeUiTest(
             activityClass = CustomTestActivity::class.java,
             config = ComposeUiTestConfig(runTestContext = CoroutineName("custom-android")),
         ) {
@@ -148,8 +151,8 @@ class RemoteDocComposeUiTestTest {
         }
 
     @Test
-    fun runAndroidRemoteDocComposeUiTest_supportsIdlingResources() =
-        runAndroidRemoteDocComposeUiTest<CustomTestActivity> {
+    fun runAndroidRemoteDocumentComposeUiTest_supportsIdlingResources() =
+        runAndroidRemoteDocumentComposeUiTest<CustomTestActivity> {
             var queried = false
             val resource =
                 object : IdlingResource {
@@ -175,8 +178,8 @@ class RemoteDocComposeUiTestTest {
         }
 
     @Test
-    fun runRemoteDocComposeUiTest_withByteArrayAndProfile_appliesWrapperAndCaptures() =
-        runRemoteDocComposeUiTest {
+    fun runRemoteDocumentComposeUiTest_withByteArrayAndProfile_appliesWrapperAndCaptures() =
+        runRemoteDocumentComposeUiTest {
             val context = ApplicationProvider.getApplicationContext<Context>()
             val profile = RemoteProfile.AndroidX
             val fixedClock =
@@ -221,14 +224,36 @@ class RemoteDocComposeUiTestTest {
         }
 
     @Test
-    fun runRemoteDocComposeUiTest_withEmptyByteArray_throwsIllegalArgumentException() =
-        runRemoteDocComposeUiTest {
+    fun runRemoteDocumentComposeUiTest_withEmptyByteArray_throwsIllegalArgumentException() =
+        runRemoteDocumentComposeUiTest {
             assertFailsWith<IllegalArgumentException> { setContent(document = byteArrayOf()) }
         }
 
     @Test
-    fun runRemoteDocComposeUiTest_withByteArrayAndCustomPlayer_invokesPlayer() =
-        runRemoteDocComposeUiTest {
+    fun runRemoteDocumentComposeUiTest_withIncompatibleProfile_throwsRuntimeException() =
+        runRemoteDocumentComposeUiTest {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val captured =
+                captureSingleRemoteDocument(
+                    context = context,
+                    creationDisplayInfo =
+                        RemoteCreationDisplayInfo(width = 80, height = 60, densityDpi = 160),
+                    profile = RemoteProfile.AndroidX,
+                ) {
+                    RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
+                }
+            val emptyOpsProfile = RemoteProfile(supportedOperations = emptyIntSet())
+
+            val exception =
+                assertFailsWith<RuntimeException> {
+                    setContent(document = captured.bytes, profile = emptyOpsProfile)
+                }
+            assertThat(exception).hasMessageThat().contains("Unknown operation encountered")
+        }
+
+    @Test
+    fun runRemoteDocumentComposeUiTest_withByteArrayAndCustomPlayer_invokesPlayer() =
+        runRemoteDocumentComposeUiTest {
             val context = ApplicationProvider.getApplicationContext<Context>()
             val captured =
                 captureSingleRemoteDocument(
