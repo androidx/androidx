@@ -168,8 +168,8 @@ public sealed class KnownIssues {
                 6,
                 precondition = {
                     // This known issue only applies to Pixel 10 but not 10a devices.
-                    Build.BRAND.equals("google")
-                    setOf("frankel", "blazer", "mustang", "rango").contains(Build.PRODUCT)
+                    Build.BRAND.equals("google") &&
+                        setOf("frankel", "blazer", "mustang", "rango").contains(Build.PRODUCT)
                 },
             )
     }
