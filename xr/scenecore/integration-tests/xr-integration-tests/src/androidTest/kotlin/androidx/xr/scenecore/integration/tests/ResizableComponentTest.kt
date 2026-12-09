@@ -18,6 +18,7 @@ package androidx.xr.scenecore.integration.tests
 
 import android.content.Intent
 import android.graphics.Color as AndroidColor
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.widget.TextView
@@ -77,7 +78,11 @@ import com.google.common.truth.Truth.assertWithMessage
 import java.nio.file.Paths
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Consumer
 import kotlin.math.abs
 import kotlin.time.Duration
@@ -899,17 +904,6 @@ class ResizableComponentTest {
         val secondaryListener = Consumer<ResizeEvent> {}
 
         session.scene.mainPanelEntity.setEnabled(false)
-        val gltfEntity = sessionRule.onMainThread {
-            val model =
-                GltfModel.create(this.session, Paths.get(GLTF_DIR, BOUNDING_BOX_MODEL_ASSET))
-            GltfModelEntity.create(
-                session = this.session,
-                model = model,
-                pose = initialPose,
-                parent = this.session.scene.activitySpace,
-            )
-        }
-
         val component =
             ResizableComponent.create(
                     session = session,
@@ -917,14 +911,25 @@ class ResizableComponentTest {
                     maximumSize = FloatSize3d(2.0f, 2.0f, 2.0f),
                     resizeEventListener = resizeListener,
                 )
+                .apply { isFixedAspectRatioEnabled = true }
+        val gltfEntity = sessionRule.onMainThread {
+            val model =
+                GltfModel.create(this.session, Paths.get(GLTF_DIR, BOUNDING_BOX_MODEL_ASSET))
+            GltfModelEntity.create(
+                    session = this.session,
+                    model = model,
+                    pose = initialPose,
+                    parent = this.session.scene.activitySpace,
+                )
                 .apply {
-                    isFixedAspectRatioEnabled = true
-                    addResizeEventListener(
+                    loadNodesBeforeTeardown()
+                    component.addResizeEventListener(
                         ContextCompat.getMainExecutor(activity),
                         secondaryListener,
                     )
+                    assertThat(addComponent(component)).isTrue()
                 }
-        assertThat(gltfEntity.addComponent(component)).isTrue()
+        }
         assertThat(gltfEntity.getComponentsOfType(ResizableComponent::class.java))
             .containsExactly(component)
 
@@ -955,8 +960,10 @@ class ResizableComponentTest {
         assertThat(component.minimumEntitySize).isEqualTo(updatedMin)
         assertThat(component.maximumEntitySize).isEqualTo(updatedMax)
 
-        component.removeResizeEventListener(secondaryListener)
-        gltfEntity.removeComponent(component)
+        sessionRule.onMainThread {
+            component.removeResizeEventListener(secondaryListener)
+            gltfEntity.removeComponent(component)
+        }
         assertThat(gltfEntity.getComponentsOfType(ResizableComponent::class.java)).isEmpty()
 
         assertPose(
@@ -1398,11 +1405,12 @@ class ResizableComponentTest {
         component.isFixedAspectRatioEnabled = true
         assertThat(component.isFixedAspectRatioEnabled).isTrue()
 
-        // Phase 1: Asymmetric outward grow on MainPanelAndTaskWindowLeashNode.
+        // Phase 1: Asymmetric outward grow on MainPanelAndTaskWindowLeashNode, keeping the grown
+        // BottomRight corner within narrow-FOV OST view frustums (isHitInViewFrustum).
         val initialMainNode = waitForResizableMainPanelNode(expectedSize = initialSize)
         initialMainNode.performSpatialInteraction {
             resizeNodeBy(
-                delta = Vector3(0.28f, -0.05f, 0f),
+                delta = Vector3(0.14f, -0.02f, 0f),
                 alignment = SpatialAlignment.BottomRight,
             )
         }
@@ -1452,7 +1460,7 @@ class ResizableComponentTest {
         val grownMainNode = waitForResizableMainPanelNode(expectedSize = grownSize)
         grownMainNode.performSpatialInteraction {
             resizeNodeBy(
-                delta = Vector3(-grownSize.width * 0.20f, grownSize.height * 0.06f, 0f),
+                delta = Vector3(-grownSize.width * 0.18f, grownSize.height * 0.05f, 0f),
                 alignment = SpatialAlignment.BottomRight,
             )
         }
@@ -1655,6 +1663,138 @@ class ResizableComponentTest {
             expectedAspect = initialAspect,
             label = "Recovered panel.size",
         )
+    }
+
+    @Test
+    fun resizableComponent_customExecutor_dispatchesCallbacksAndRemovesListener() {
+        val panelName = "custom_executor_resize_panel"
+        val session = sessionRule.session
+        val executorThreadRef = AtomicReference<Thread?>()
+        val customExecutor =
+            ThreadPoolExecutor(
+                1,
+                1,
+                0L,
+                TimeUnit.MILLISECONDS,
+                LinkedBlockingQueue(),
+                { runnable ->
+                    Thread(runnable, "ResizableCustomExecutorThread").also {
+                        executorThreadRef.set(it)
+                    }
+                },
+                ThreadPoolExecutor.DiscardPolicy(),
+            )
+        val mainLooperThread = Looper.getMainLooper().thread
+        val callbackThreads = CopyOnWriteArrayList<Thread>()
+        val recorder = RecordingResizeListener(applyResizeToEntity = false)
+        val latestEndSizeRef = AtomicReference<FloatSize3d?>()
+        val primaryEndLatchRef = AtomicReference(CountDownLatch(1))
+        val primaryListener =
+            Consumer<ResizeEvent> { event ->
+                callbackThreads.add(Thread.currentThread())
+                recorder.accept(event)
+                if (event.resizeState == ResizeEvent.ResizeState.END) {
+                    latestEndSizeRef.set(event.newSize)
+                    primaryEndLatchRef.get().countDown()
+                }
+            }
+        val secondaryEventCount = AtomicInteger(0)
+        val secondaryEndCount = AtomicInteger(0)
+        val secondaryPhase1EndLatch = CountDownLatch(1)
+        val secondaryListener =
+            Consumer<ResizeEvent> { event ->
+                callbackThreads.add(Thread.currentThread())
+                secondaryEventCount.incrementAndGet()
+                if (event.resizeState == ResizeEvent.ResizeState.END) {
+                    secondaryEndCount.incrementAndGet()
+                    secondaryPhase1EndLatch.countDown()
+                }
+            }
+
+        session.scene.mainPanelEntity.setEnabled(false)
+        val panel = sessionRule.onMainThread {
+            createSpatialPanel(name = panelName, pixelSize = DEFAULT_PANEL_PX)
+        }
+        try {
+            val component =
+                ResizableComponent.create(
+                        session = session,
+                        minimumSize = FloatSize3d(0.4f, 0.4f, 0f),
+                        maximumSize = FloatSize3d(2.0f, 2.0f, 0f),
+                        executor = customExecutor,
+                        resizeEventListener = primaryListener,
+                    )
+                    .apply { addResizeEventListener(customExecutor, secondaryListener) }
+
+            assertThat(panel.addComponent(component)).isTrue()
+
+            val initialSize = panel.size
+
+            // Phase 1: Resize and verify both primary and secondary listeners run on
+            // customExecutor.
+            waitForResizablePanelNode(panelName, expectedSize = initialSize)
+                .performSpatialInteraction {
+                    resizeNodeBy(delta = Vector3(0.20f, -0.15f, 0f), alignment = RESIZE_CORNER)
+                }
+            assertWithMessage("Timed out waiting for Phase 1 custom executor resize END")
+                .that(
+                    primaryEndLatchRef.get().await(RESIZE_TIMEOUT.inWholeSeconds, TimeUnit.SECONDS)
+                )
+                .isTrue()
+            val phase1EndSize = checkNotNull(latestEndSizeRef.get())
+            sessionRule.onMainThread { panel.size = phase1EndSize.to2d() }
+            waitUntil("Phase 1 panel.size grows") {
+                panel.size.width > initialSize.width + MIN_RESIZE_DELTA_METERS
+            }
+            val sizeAfterPhase1 = panel.size
+            assertWithMessage("Timed out waiting for Phase 1 secondary executor resize END")
+                .that(
+                    secondaryPhase1EndLatch.await(RESIZE_TIMEOUT.inWholeSeconds, TimeUnit.SECONDS)
+                )
+                .isTrue()
+            assertThat(recorder.snapshotStates()).contains(ResizeEvent.ResizeState.START)
+            assertThat(recorder.hasEnded()).isTrue()
+            assertThat(secondaryEndCount.get()).isEqualTo(1)
+            assertThat(secondaryEventCount.get()).isGreaterThan(1)
+
+            // Phase 2: Remove secondaryListener and confirm primary continues alone on
+            // customExecutor.
+            component.removeResizeEventListener(secondaryListener)
+            recorder.clear()
+            secondaryEventCount.set(0)
+            secondaryEndCount.set(0)
+            latestEndSizeRef.set(null)
+            primaryEndLatchRef.set(CountDownLatch(1))
+
+            waitForResizablePanelNode(panelName, expectedSize = sizeAfterPhase1)
+                .performSpatialInteraction {
+                    resizeNodeBy(delta = Vector3(0.18f, -0.14f, 0f), alignment = RESIZE_CORNER)
+                }
+            assertWithMessage("Timed out waiting for Phase 2 custom executor resize END")
+                .that(
+                    primaryEndLatchRef.get().await(RESIZE_TIMEOUT.inWholeSeconds, TimeUnit.SECONDS)
+                )
+                .isTrue()
+            val phase2EndSize = checkNotNull(latestEndSizeRef.get())
+            sessionRule.onMainThread { panel.size = phase2EndSize.to2d() }
+            waitUntil("Phase 2 panel.size grows further") {
+                panel.size.width > sizeAfterPhase1.width + MIN_RESIZE_DELTA_METERS
+            }
+            customExecutor.submit {}.get(RESIZE_TIMEOUT.inWholeSeconds, TimeUnit.SECONDS)
+            assertThat(recorder.snapshotStates()).contains(ResizeEvent.ResizeState.START)
+            assertThat(recorder.hasEnded()).isTrue()
+            assertThat(secondaryEventCount.get()).isEqualTo(0)
+            assertThat(secondaryEndCount.get()).isEqualTo(0)
+
+            val executorThread = checkNotNull(executorThreadRef.get())
+            assertThat(callbackThreads).isNotEmpty()
+            callbackThreads.forEach { thread ->
+                assertThat(thread).isSameInstanceAs(executorThread)
+                assertThat(thread).isNotSameInstanceAs(mainLooperThread)
+            }
+        } finally {
+            customExecutor.shutdownNow()
+        }
     }
 
     /**
@@ -2085,7 +2225,7 @@ class ResizableComponentTest {
         val PORTRAIT_PANEL_SIZE = FloatSize2d(0.50f, 0.90f)
         val LANDSCAPE_PANEL_SIZE = FloatSize2d(0.90f, 0.50f)
         val TWO_BY_ONE_SIZE = FloatSize2d(1.00f, 0.50f)
-        val MAIN_PANEL_INITIAL_SIZE = FloatSize2d(0.96f, 0.60f)
+        val MAIN_PANEL_INITIAL_SIZE = FloatSize2d(0.72f, 0.45f)
         val SIXTEEN_BY_NINE_PANEL_SIZE = FloatSize2d(0.80f, 0.45f)
         val SURFACE_QUAD_SIZE = FloatSize2d(1.0f, 0.8f)
         val SURFACE_PIXEL_DIMENSIONS = IntSize2d(256, 256)

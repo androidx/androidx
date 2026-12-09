@@ -16,6 +16,7 @@
 
 package androidx.xr.scenecore.integration.tests
 
+import android.os.Looper
 import android.os.SystemClock
 import android.view.View
 import androidx.activity.compose.setContent
@@ -36,11 +37,16 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
+import androidx.xr.runtime.Config
+import androidx.xr.runtime.PlaneTrackingMode
+import androidx.xr.runtime.SessionConfigureSuccess
 import androidx.xr.runtime.math.FloatSize2d
 import androidx.xr.runtime.math.FloatSize3d
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Ray
 import androidx.xr.runtime.math.Vector3
+import androidx.xr.scenecore.AnchorSpace
 import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.EntityMoveListener
 import androidx.xr.scenecore.GltfModel
@@ -58,6 +64,7 @@ import androidx.xr.testutils.SpatialAlignment
 import androidx.xr.testutils.XrDeviceTest
 import androidx.xr.testutils.XrSessionScope
 import androidx.xr.testutils.createXrSessionRule
+import androidx.xr.testutils.filterSupportedPermissions
 import androidx.xr.testutils.performSpatialInteraction
 import androidx.xr.testutils.resetSpatialInteraction
 import androidx.xr.testutils.waitForSpatialScene
@@ -65,14 +72,19 @@ import androidx.xr.testutils.waitUntil
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.nio.file.Paths
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Consumer
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import org.junit.After
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Ignore
 import org.junit.Rule
@@ -97,9 +109,15 @@ import org.junit.runner.RunWith
 @XrDeviceTest
 class MovableComponentTest {
 
-    @get:Rule(order = 0) val sessionRule = createXrSessionRule()
+    @get:Rule(order = 0)
+    val permissionRule: GrantPermissionRule =
+        GrantPermissionRule.grant(
+            *filterSupportedPermissions("android.permission.SCENE_UNDERSTANDING_COARSE")
+        )
 
-    @get:Rule(order = 1) val timeout: Timeout = Timeout.seconds(60)
+    @get:Rule(order = 1) val sessionRule = createXrSessionRule()
+
+    @get:Rule(order = 2) val timeout: Timeout = Timeout.seconds(60)
 
     @Before
     fun setUp() {
@@ -333,31 +351,32 @@ class MovableComponentTest {
         val inputListener = RecordingInputEventListener()
 
         session.scene.mainPanelEntity.setEnabled(false)
-        val entity = sessionRule.onMainThread {
-            val loadedModel =
-                GltfModel.create(this.session, Paths.get("models", BOUNDING_BOX_MODEL_ASSET))
-            GltfModelEntity.create(
-                session = this.session,
-                model = loadedModel,
-                pose = PANEL_POSE,
-                parent = this.session.scene.activitySpace,
-            )
-        }
-
         val movable =
             MovableComponent.createSystemMovable(session, scaleInZ = false).apply {
                 size = GLTF_HALF_EXTENTS * 2f
                 addMoveListener(moveListener)
             }
-        assertThat(entity.addComponent(movable)).isTrue()
-
         val interactable =
             InteractableComponent.create(
                 session = session,
                 executor = activity.mainExecutor,
                 inputEventListener = inputListener,
             )
-        assertThat(entity.addComponent(interactable)).isTrue()
+        val entity = sessionRule.onMainThread {
+            val loadedModel =
+                GltfModel.create(this.session, Paths.get("models", BOUNDING_BOX_MODEL_ASSET))
+            GltfModelEntity.create(
+                    session = this.session,
+                    model = loadedModel,
+                    pose = PANEL_POSE,
+                    parent = this.session.scene.activitySpace,
+                )
+                .apply {
+                    loadNodesBeforeTeardown()
+                    assertThat(addComponent(movable)).isTrue()
+                    assertThat(addComponent(interactable)).isTrue()
+                }
+        }
 
         val gltfSubspaceNode = waitForGltfSubspaceNode()
         val initialPose = entity.getPose(Space.ACTIVITY)
@@ -408,17 +427,6 @@ class MovableComponentTest {
         val inputListener = RecordingInputEventListener()
 
         session.scene.mainPanelEntity.setEnabled(false)
-        val entity = sessionRule.onMainThread {
-            val loadedModel =
-                GltfModel.create(this.session, Paths.get("models", BOUNDING_BOX_MODEL_ASSET))
-            GltfModelEntity.create(
-                session = this.session,
-                model = loadedModel,
-                pose = PANEL_POSE,
-                parent = this.session.scene.activitySpace,
-            )
-        }
-
         val movable =
             MovableComponent.createCustomMovable(
                     session = session,
@@ -427,15 +435,27 @@ class MovableComponentTest {
                     entityMoveListener = moveListener,
                 )
                 .apply { size = GLTF_HALF_EXTENTS * 2f }
-        assertThat(entity.addComponent(movable)).isTrue()
-
         val interactable =
             InteractableComponent.create(
                 session = session,
                 executor = activity.mainExecutor,
                 inputEventListener = inputListener,
             )
-        assertThat(entity.addComponent(interactable)).isTrue()
+        val entity = sessionRule.onMainThread {
+            val loadedModel =
+                GltfModel.create(this.session, Paths.get("models", BOUNDING_BOX_MODEL_ASSET))
+            GltfModelEntity.create(
+                    session = this.session,
+                    model = loadedModel,
+                    pose = PANEL_POSE,
+                    parent = this.session.scene.activitySpace,
+                )
+                .apply {
+                    loadNodesBeforeTeardown()
+                    assertThat(addComponent(movable)).isTrue()
+                    assertThat(addComponent(interactable)).isTrue()
+                }
+        }
 
         val gltfSubspaceNode = waitForGltfSubspaceNode()
         val initialPose = entity.getPose(Space.ACTIVITY)
@@ -880,6 +900,318 @@ class MovableComponentTest {
         )
     }
 
+    @Test
+    fun movableComponent_customMovable_customExecutorAndListenerRemoval_appliesPartialWriteback() {
+        val panelName = "customExecutorPartialWritebackPanel"
+        val session = sessionRule.session
+        val executorThreadRef = AtomicReference<Thread?>()
+        val customExecutor =
+            ThreadPoolExecutor(
+                1,
+                1,
+                0L,
+                TimeUnit.MILLISECONDS,
+                LinkedBlockingQueue(),
+                { runnable ->
+                    Thread(runnable, "MovableCustomExecutorThread").also {
+                        executorThreadRef.set(it)
+                    }
+                },
+                ThreadPoolExecutor.DiscardPolicy(),
+            )
+        val mainLooperThread = Looper.getMainLooper().thread
+        val callbackThreads = CopyOnWriteArrayList<Thread>()
+        val initialPoseRef = AtomicReference(PANEL_POSE)
+        val primaryStartCount = AtomicInteger(0)
+        val primaryUpdateCount = AtomicInteger(0)
+        val endLatchRef = AtomicReference(CountDownLatch(1))
+
+        val partialWritebackListener =
+            object : EntityMoveListener {
+                override fun onMoveStart(
+                    entity: Entity,
+                    initialInputRay: Ray,
+                    initialPose: Pose,
+                    initialScale: Float,
+                    initialParent: Entity,
+                ) {
+                    callbackThreads.add(Thread.currentThread())
+                    primaryStartCount.incrementAndGet()
+                }
+
+                override fun onMoveUpdate(
+                    entity: Entity,
+                    currentInputRay: Ray,
+                    currentPose: Pose,
+                    currentScale: Float,
+                ) {
+                    callbackThreads.add(Thread.currentThread())
+                    primaryUpdateCount.incrementAndGet()
+                    val lockedPose = initialPoseRef.get()
+                    entity.setPose(
+                        Pose(
+                            Vector3(
+                                currentPose.translation.x,
+                                lockedPose.translation.y,
+                                lockedPose.translation.z,
+                            ),
+                            lockedPose.rotation,
+                        )
+                    )
+                }
+
+                override fun onMoveEnd(
+                    entity: Entity,
+                    finalInputRay: Ray,
+                    finalPose: Pose,
+                    finalScale: Float,
+                    updatedParent: Entity?,
+                ) {
+                    callbackThreads.add(Thread.currentThread())
+                    val lockedPose = initialPoseRef.get()
+                    entity.setPose(
+                        Pose(
+                            Vector3(
+                                finalPose.translation.x,
+                                lockedPose.translation.y,
+                                lockedPose.translation.z,
+                            ),
+                            lockedPose.rotation,
+                        )
+                    )
+                    endLatchRef.get().countDown()
+                }
+            }
+
+        val secondaryStartCount = AtomicInteger(0)
+        val secondaryUpdateCount = AtomicInteger(0)
+        val secondaryEndCount = AtomicInteger(0)
+        val secondaryPhase1EndLatch = CountDownLatch(1)
+        val secondaryListener =
+            object : EntityMoveListener {
+                override fun onMoveStart(
+                    entity: Entity,
+                    initialInputRay: Ray,
+                    initialPose: Pose,
+                    initialScale: Float,
+                    initialParent: Entity,
+                ) {
+                    callbackThreads.add(Thread.currentThread())
+                    secondaryStartCount.incrementAndGet()
+                }
+
+                override fun onMoveUpdate(
+                    entity: Entity,
+                    currentInputRay: Ray,
+                    currentPose: Pose,
+                    currentScale: Float,
+                ) {
+                    callbackThreads.add(Thread.currentThread())
+                    secondaryUpdateCount.incrementAndGet()
+                }
+
+                override fun onMoveEnd(
+                    entity: Entity,
+                    finalInputRay: Ray,
+                    finalPose: Pose,
+                    finalScale: Float,
+                    updatedParent: Entity?,
+                ) {
+                    callbackThreads.add(Thread.currentThread())
+                    secondaryEndCount.incrementAndGet()
+                    secondaryPhase1EndLatch.countDown()
+                }
+            }
+
+        session.scene.mainPanelEntity.setEnabled(false)
+        val panel = sessionRule.onMainThread {
+            createSpatialPanel(panelName, "Custom Executor Partial Writeback")
+        }
+        try {
+            val movable =
+                MovableComponent.createCustomMovable(
+                        session = session,
+                        scaleInZ = false,
+                        executor = customExecutor,
+                        entityMoveListener = partialWritebackListener,
+                    )
+                    .apply { addMoveListener(customExecutor, secondaryListener) }
+            assertThat(panel.addComponent(movable)).isTrue()
+
+            val initialNode = awaitPanelNode(panelName)
+            val initialActivitySpace =
+                checkNotNull(
+                    initialNode.activitySpaceRoot?.findNodeByName(ACTIVITY_SPACE_NODE_NAME)
+                ) {
+                    "Missing $ACTIVITY_SPACE_NODE_NAME in spatial scene"
+                }
+            val initialCpmLocalPos =
+                initialActivitySpace.transformPointFromWorld(initialNode.position)
+            val initialPose = panel.getPose(Space.ACTIVITY)
+            initialPoseRef.set(initialPose)
+
+            // Phase 1: Both primary and secondary listeners fire on customExecutor during partial
+            // X-only writeback.
+            initialNode.performSpatialInteraction { moveNodeBy(SMALL_MOVE_DELTA) }
+            awaitLatch(endLatchRef.get(), "Timed out waiting for Phase 1 custom movable end")
+            waitUntil("Phase 1 X-only partial writeback applies", MOVE_TIMEOUT) {
+                panel.getPose(Space.ACTIVITY).translation.x > initialPose.translation.x + 0.05f
+            }
+            val poseAfterPhase1 = panel.getPose(Space.ACTIVITY)
+            assertThat(poseAfterPhase1.translation.y)
+                .isWithin(POSE_TOLERANCE)
+                .of(initialPose.translation.y)
+            assertThat(poseAfterPhase1.translation.z)
+                .isWithin(POSE_TOLERANCE)
+                .of(initialPose.translation.z)
+            assertQuaternion(poseAfterPhase1.rotation, initialPose.rotation, POSE_TOLERANCE)
+            awaitLatch(
+                secondaryPhase1EndLatch,
+                "Timed out waiting for Phase 1 secondary movable end",
+            )
+            assertThat(primaryStartCount.get()).isEqualTo(1)
+            assertThat(primaryUpdateCount.get()).isGreaterThan(0)
+            assertThat(secondaryStartCount.get()).isEqualTo(1)
+            assertThat(secondaryUpdateCount.get()).isGreaterThan(0)
+            assertThat(secondaryEndCount.get()).isEqualTo(1)
+
+            // Phase 2: Remove secondaryListener and confirm primary continues alone on
+            // customExecutor.
+            movable.removeMoveListener(secondaryListener)
+            primaryStartCount.set(0)
+            primaryUpdateCount.set(0)
+            secondaryStartCount.set(0)
+            secondaryUpdateCount.set(0)
+            secondaryEndCount.set(0)
+            endLatchRef.set(CountDownLatch(1))
+            val expectedPhase1LocalDelta = poseAfterPhase1.translation - initialPose.translation
+            val movedNode =
+                awaitPanelNode(
+                    panelName = panelName,
+                    description = "movable spatial panel '$panelName' settled at Phase 1 pose",
+                ) { node ->
+                    val activitySpaceNode =
+                        node.activitySpaceRoot?.findNodeByName(ACTIVITY_SPACE_NODE_NAME)
+                            ?: return@awaitPanelNode false
+                    val cpmLocalDelta =
+                        activitySpaceNode.transformPointFromWorld(node.position) -
+                            initialCpmLocalPos
+                    node.isMovable &&
+                        Vector3.distance(cpmLocalDelta, expectedPhase1LocalDelta) <=
+                            CPM_POSE_SETTLE_TOLERANCE
+                }
+            movedNode.performSpatialInteraction { moveNodeBy(SMALL_MOVE_DELTA) }
+            awaitLatch(endLatchRef.get(), "Timed out waiting for Phase 2 custom movable end")
+            waitUntil("Phase 2 X-only partial writeback applies", MOVE_TIMEOUT) {
+                panel.getPose(Space.ACTIVITY).translation.x > poseAfterPhase1.translation.x + 0.05f
+            }
+            val poseAfterPhase2 = panel.getPose(Space.ACTIVITY)
+            assertThat(poseAfterPhase2.translation.y)
+                .isWithin(POSE_TOLERANCE)
+                .of(initialPose.translation.y)
+            assertThat(poseAfterPhase2.translation.z)
+                .isWithin(POSE_TOLERANCE)
+                .of(initialPose.translation.z)
+            assertQuaternion(poseAfterPhase2.rotation, initialPose.rotation, POSE_TOLERANCE)
+            customExecutor.submit {}.get(MOVE_TIMEOUT.inWholeSeconds, TimeUnit.SECONDS)
+            assertThat(primaryStartCount.get()).isEqualTo(1)
+            assertThat(primaryUpdateCount.get()).isGreaterThan(0)
+            assertThat(secondaryStartCount.get()).isEqualTo(0)
+            assertThat(secondaryUpdateCount.get()).isEqualTo(0)
+            assertThat(secondaryEndCount.get()).isEqualTo(0)
+
+            val executorThread = checkNotNull(executorThreadRef.get())
+            assertThat(callbackThreads).isNotEmpty()
+            callbackThreads.forEach { thread ->
+                assertThat(thread).isSameInstanceAs(executorThread)
+                assertThat(thread).isNotSameInstanceAs(mainLooperThread)
+            }
+        } finally {
+            customExecutor.shutdownNow()
+        }
+    }
+
+    /**
+     * Verifies [MovableComponent.createAnchorable] rejects an empty `anchorPlacement` set and
+     * completes a free-space drag with [PlaneTrackingMode.HORIZONTAL_AND_VERTICAL] enabled.
+     *
+     * Without simulated semantic planes on CI (b/552681285, TODO(b/585230953)), `planesFlow` is
+     * empty so this covers free-space dragging (keeping `panel.parent` under `activitySpace`),
+     * while still validating movement and reparenting if a real plane matches locally.
+     */
+    @Test
+    fun movableComponent_createAnchorable_validatesEmptySetAndFreeSpaceDragWithPlaneTracking() {
+        val panelName = "anchorableMovablePanel"
+        val session = sessionRule.session
+        assertThrows(IllegalArgumentException::class.java) {
+            MovableComponent.createAnchorable(session = session, anchorPlacement = emptySet())
+        }
+
+        val updatedParentRef = AtomicReference<Entity?>()
+        val moveEndLatch = CountDownLatch(1)
+        session.scene.mainPanelEntity.setEnabled(false)
+        val panel = sessionRule.onMainThread {
+            createSpatialPanel(panelName, "Anchorable Movable Panel")
+        }
+
+        val configureResult =
+            session.configure(
+                Config.Builder(session.config)
+                    .setPlaneTracking(PlaneTrackingMode.HORIZONTAL_AND_VERTICAL)
+                    .build()
+            )
+        assertThat(configureResult).isInstanceOf(SessionConfigureSuccess::class.java)
+
+        val anchorableMovable =
+            MovableComponent.createAnchorable(session = session).apply {
+                size = panel.size.to3d()
+                addMoveListener(
+                    object : EntityMoveListener {
+                        override fun onMoveEnd(
+                            entity: Entity,
+                            finalInputRay: Ray,
+                            finalPose: Pose,
+                            finalScale: Float,
+                            updatedParent: Entity?,
+                        ) {
+                            updatedParentRef.set(updatedParent)
+                            moveEndLatch.countDown()
+                        }
+                    }
+                )
+            }
+        // b/586576069: Entity shadow renderer creates a panel requiring a Looper.
+        assertThat(sessionRule.onMainThread { panel.addComponent(anchorableMovable) }).isTrue()
+
+        val panelNode = awaitPanelNode(panelName)
+        val initialPosition = panel.getPose(Space.ACTIVITY).translation
+        val initialWorldPosition = panelNode.position
+
+        panelNode.performSpatialInteraction { moveNodeBy(MOVE_DELTA) }
+
+        awaitLatch(moveEndLatch, "Timed out waiting for anchorable MovableComponent onMoveEnd")
+        val updatedParent = updatedParentRef.get()
+        // b/552681285, TODO(b/585230953): Without simulated semantic planes on CI, free-space
+        // drags end with updatedParent in {ActivitySpace, null} and panel staying under
+        // activitySpace, or AnchorSpace if a real plane matches locally.
+        assertThat(
+                updatedParent == null ||
+                    updatedParent === session.scene.activitySpace ||
+                    updatedParent is AnchorSpace
+            )
+            .isTrue()
+        if (updatedParent is AnchorSpace) {
+            assertThat(panel.parent).isSameInstanceAs(updatedParent)
+        } else {
+            assertThat(panel.parent).isSameInstanceAs(session.scene.activitySpace)
+        }
+        awaitPanelNode(panelName) {
+            it.isMovable &&
+                Vector3.distance(it.position, initialWorldPosition) > MIN_MOVE_DISTANCE_METERS
+        }
+        assertPanelHasMoved(panel, initialPosition)
+    }
+
     /**
      * Creates a [PanelEntity] named [name] under [parent] (defaulting to
      * `session.scene.activitySpace`) that hosts a [ComposeView] displaying [text].
@@ -1093,6 +1425,7 @@ class MovableComponentTest {
         /** Settle window after arrival-anchor UP before verifying no delayed move occurred. */
         const val NO_EFFECT_SETTLE_MS = 300L
 
+        const val ACTIVITY_SPACE_NODE_NAME = "SpatialSceneAndActivitySpaceRootNode"
         const val BOUNDING_BOX_MODEL_ASSET = "BoundingBoxBlue.glb"
         const val GLTF_ENTITY_SUBSPACE_PREFIX = "gltf_entity_subspace_"
 
@@ -1146,6 +1479,7 @@ class MovableComponentTest {
         const val MIN_SCALE_INCREASE = 0.05f
         const val SCALE_TOLERANCE = 1e-3f
         const val POSE_TOLERANCE = 1e-3f
+        const val CPM_POSE_SETTLE_TOLERANCE = 0.03f
     }
 }
 
