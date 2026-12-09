@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+@file:Suppress("DEPRECATION")
+
 package androidx.compose.material.navigation
 
 import androidx.compose.foundation.layout.ColumnScope
@@ -27,6 +29,14 @@ import kotlin.reflect.KClass
 import kotlin.reflect.KType
 
 /** DSL for constructing a new [BottomSheetNavigator.Destination] */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. There is no direct Material 3 equivalent of " +
+            "material-navigation. For Navigation 3, use the bottom sheet recipe in " +
+            "https://github.com/android/nav3-recipes. For Navigation 2, use " +
+            "androidx.compose.material3.ModalBottomSheet outside NavHost."
+)
 @NavDestinationDsl
 public class BottomSheetNavigatorDestinationBuilder :
     NavDestinationBuilder<BottomSheetNavigator.Destination> {
