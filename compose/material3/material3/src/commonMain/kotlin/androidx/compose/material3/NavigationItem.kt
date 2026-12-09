@@ -619,18 +619,17 @@ internal fun AnimatedNavigationItem(
                 animationSpec = MotionSchemeKeyTokens.DefaultSpatial.value(),
             )
 
-        val textStyle by remember {
-            derivedStateOf {
-                if (isIconPositionTop && iconPositionProgress < 0.5f) topIconLabelTextStyle
-                else startIconLabelTextStyle
-            }
-        }
         val styledLabel: @Composable (() -> Unit)? =
             if (label != null) {
                 {
+                    val useTopIconLabelTextStyle by remember {
+                        derivedStateOf { iconPositionProgress < 0.5f }
+                    }
                     StyledLabel(
                         selected = selected,
-                        labelTextStyle = textStyle,
+                        labelTextStyle =
+                            if (useTopIconLabelTextStyle) topIconLabelTextStyle
+                            else startIconLabelTextStyle,
                         color = textColor,
                         enabled = enabled,
                         animateColor = true,

@@ -66,9 +66,11 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
@@ -804,5 +806,144 @@ class WideNavigationRailTest {
         rule
             .onNodeWithTag("item", useUnmergedTree = true)
             .assertTopPositionInRootIsEqualTo((railBounds.height - itemBounds.height))
+    }
+
+    @Test
+    fun railItem_startsExpanded_collapsesToTop_updatesLabelTextStyle() {
+        var railExpanded by mutableStateOf(true)
+        var capturedStyle: TextStyle? = null
+        lateinit var expectedTopStyle: TextStyle
+        lateinit var expectedStartStyle: TextStyle
+
+        rule.setMaterialContent(lightColorScheme()) {
+            val baseStyle = LocalTextStyle.current
+            expectedTopStyle = baseStyle.merge(NavigationRailVerticalItemTokens.LabelTextFont.value)
+            expectedStartStyle =
+                baseStyle.merge(NavigationRailHorizontalItemTokens.LabelTextFont.value)
+
+            WideNavigationRailItem(
+                railExpanded = railExpanded,
+                icon = { Icon(Icons.Filled.Favorite, null) },
+                label = {
+                    capturedStyle = LocalTextStyle.current
+                    Text("ItemText")
+                },
+                selected = true,
+                onClick = {},
+            )
+        }
+
+        rule.runOnIdle { assertThat(capturedStyle).isEqualTo(expectedStartStyle) }
+
+        rule.mainClock.autoAdvance = false
+        railExpanded = false
+        // Frame 1 launches animateTo(0f); +48ms reaches playTime = 32ms (progress ~= 0.78f > 0.5f).
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeBy(48L)
+
+        rule.runOnUiThread { assertThat(capturedStyle).isEqualTo(expectedStartStyle) }
+
+        // +64ms reaches playTime = 96ms (progress ~= 0.23f < 0.5f), crossing midpoint
+        // mid-animation.
+        rule.mainClock.advanceTimeBy(64L)
+
+        rule.runOnUiThread { assertThat(capturedStyle).isEqualTo(expectedTopStyle) }
+
+        rule.mainClock.autoAdvance = true
+        rule.runOnIdle { assertThat(capturedStyle).isEqualTo(expectedTopStyle) }
+    }
+
+    @Test
+    fun railItem_expandsFromTopToStart_switchesLabelTextStyleAtMidpoint() {
+        var railExpanded by mutableStateOf(false)
+        var capturedStyle: TextStyle? = null
+        lateinit var expectedTopStyle: TextStyle
+        lateinit var expectedStartStyle: TextStyle
+
+        rule.setMaterialContent(lightColorScheme()) {
+            val baseStyle = LocalTextStyle.current
+            expectedTopStyle = baseStyle.merge(NavigationRailVerticalItemTokens.LabelTextFont.value)
+            expectedStartStyle =
+                baseStyle.merge(NavigationRailHorizontalItemTokens.LabelTextFont.value)
+
+            WideNavigationRailItem(
+                railExpanded = railExpanded,
+                icon = { Icon(Icons.Filled.Favorite, null) },
+                label = {
+                    capturedStyle = LocalTextStyle.current
+                    Text("ItemText")
+                },
+                selected = true,
+                onClick = {},
+            )
+        }
+
+        rule.runOnIdle { assertThat(capturedStyle).isEqualTo(expectedTopStyle) }
+
+        rule.mainClock.autoAdvance = false
+        railExpanded = true
+        // Frame 1 launches animateTo(1f); +48ms reaches playTime = 32ms (progress ~= 0.22f < 0.5f).
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeBy(48L)
+
+        rule.runOnUiThread { assertThat(capturedStyle).isEqualTo(expectedTopStyle) }
+
+        // +64ms reaches playTime = 96ms (progress ~= 0.77f > 0.5f), crossing midpoint
+        // mid-animation.
+        rule.mainClock.advanceTimeBy(64L)
+
+        rule.runOnUiThread { assertThat(capturedStyle).isEqualTo(expectedStartStyle) }
+
+        rule.mainClock.autoAdvance = true
+        rule.runOnIdle { assertThat(capturedStyle).isEqualTo(expectedStartStyle) }
+    }
+
+    @Test
+    fun railItem_typographyUpdates_updatesLabelTextStyle() {
+        var railExpanded by mutableStateOf(false)
+        var typography by
+            mutableStateOf(
+                Typography(
+                    labelMedium = TextStyle(fontSize = 11.sp),
+                    labelLarge = TextStyle(fontSize = 15.sp),
+                )
+            )
+        var capturedStyle: TextStyle? = null
+
+        rule.setContent {
+            MaterialTheme(colorScheme = lightColorScheme(), typography = typography) {
+                WideNavigationRailItem(
+                    railExpanded = railExpanded,
+                    icon = { Icon(Icons.Filled.Favorite, null) },
+                    label = {
+                        capturedStyle = LocalTextStyle.current
+                        Text("ItemText")
+                    },
+                    selected = true,
+                    onClick = {},
+                )
+            }
+        }
+
+        rule.runOnIdle { assertThat(capturedStyle?.fontSize).isEqualTo(11.sp) }
+
+        // Update only labelMedium while collapsed, leaving labelLarge unchanged.
+        typography =
+            Typography(
+                labelMedium = TextStyle(fontSize = 13.sp),
+                labelLarge = TextStyle(fontSize = 15.sp),
+            )
+        rule.runOnIdle { assertThat(capturedStyle?.fontSize).isEqualTo(13.sp) }
+
+        railExpanded = true
+        rule.runOnIdle { assertThat(capturedStyle?.fontSize).isEqualTo(15.sp) }
+
+        // Update only labelLarge while already expanded.
+        typography =
+            Typography(
+                labelMedium = TextStyle(fontSize = 13.sp),
+                labelLarge = TextStyle(fontSize = 17.sp),
+            )
+        rule.runOnIdle { assertThat(capturedStyle?.fontSize).isEqualTo(17.sp) }
     }
 }
