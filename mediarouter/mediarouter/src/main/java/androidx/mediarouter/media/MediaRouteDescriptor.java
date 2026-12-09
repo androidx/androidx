@@ -24,6 +24,7 @@ import android.media.RouteDiscoveryPreference;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.util.Log;
 
 import androidx.annotation.RestrictTo;
 import androidx.core.os.BundleCompat;
@@ -49,6 +50,9 @@ import java.util.Set;
  * </p>
  */
 public final class MediaRouteDescriptor {
+    private static final String TAG = "MediaRouteDescriptor";
+    private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);
+
     static final String KEY_ID = "id";
     static final String KEY_GROUP_MEMBER_IDS = "groupMemberIds";
     static final String KEY_NAME = "name";
@@ -114,8 +118,7 @@ public final class MediaRouteDescriptor {
      */
     @RestrictTo(LIBRARY)
     public @NonNull List<String> getGroupMemberIds() {
-        ArrayList<String> ids = mBundle.getStringArrayList(KEY_GROUP_MEMBER_IDS);
-        return ids != null ? new ArrayList<>(ids) : new ArrayList<>();
+        return getStringList(KEY_GROUP_MEMBER_IDS);
     }
 
     /**
@@ -249,7 +252,19 @@ public final class MediaRouteDescriptor {
         ArrayList<IntentFilter> filters =
                 BundleCompat.getParcelableArrayList(
                         mBundle, KEY_CONTROL_FILTERS, IntentFilter.class);
-        return filters != null ? new ArrayList<>(filters) : new ArrayList<>();
+        if (filters == null) {
+            return new ArrayList<>();
+        }
+        List<IntentFilter> result = new ArrayList<>();
+        // BundleCompat.getParcelableArrayList() does not check element types on API <= 33 (or for
+        // in-memory Bundles), so filter out unexpected types to prevent ClassCastException.
+        // Preserve null entries so isValid() still detects them.
+        for (Object filter : (List<?>) filters) {
+            if (filter == null || filter instanceof IntentFilter) {
+                result.add((IntentFilter) filter);
+            }
+        }
+        return result;
     }
 
     /**
@@ -313,10 +328,10 @@ public final class MediaRouteDescriptor {
      * deduplication ids match.
      */
     public @NonNull Set<String> getDeduplicationIds() {
-        ArrayList<String> deduplicationIds = mBundle.getStringArrayList(KEY_DEDUPLICATION_IDS);
-        return deduplicationIds != null
-                ? Collections.unmodifiableSet(new HashSet<>(deduplicationIds))
-                : Collections.emptySet();
+        List<String> deduplicationIds = getStringList(KEY_DEDUPLICATION_IDS);
+        return deduplicationIds.isEmpty()
+                ? Collections.emptySet()
+                : Collections.unmodifiableSet(new HashSet<>(deduplicationIds));
     }
 
     /**
@@ -366,8 +381,21 @@ public final class MediaRouteDescriptor {
      * {@link #isVisibilityPublic} returns {@code false}.
      */
     public @NonNull Set<String> getAllowedPackages() {
-        ArrayList<String> pkgs = mBundle.getStringArrayList(KEY_ALLOWED_PACKAGES);
-        return pkgs != null ? new HashSet<>(pkgs) : new HashSet<>();
+        return new HashSet<>(getStringList(KEY_ALLOWED_PACKAGES));
+    }
+
+    private @NonNull ArrayList<String> getStringList(@NonNull String key) {
+        ArrayList<String> values = mBundle.getStringArrayList(key);
+        if (values == null) {
+            return new ArrayList<>();
+        }
+        ArrayList<String> result = new ArrayList<>();
+        for (Object value : (List<?>) values) {
+            if (value instanceof String) {
+                result.add((String) value);
+            }
+        }
+        return result;
     }
 
     /**
@@ -450,10 +478,34 @@ public final class MediaRouteDescriptor {
      * Creates an instance from a bundle.
      *
      * @param bundle The bundle, or null if none.
-     * @return The new instance, or null if the bundle was null.
+     * @return The new instance, or null if the bundle was null or could not be unparceled.
      */
     public static @Nullable MediaRouteDescriptor fromBundle(@Nullable Bundle bundle) {
-        return bundle != null ? new MediaRouteDescriptor(bundle) : null;
+        if (bundle == null) {
+            return null;
+        }
+        MediaRouteDescriptor descriptor = new MediaRouteDescriptor(new Bundle(bundle));
+        try {
+            // Eagerly unparcel all fields that can trigger Parcel$LazyValue evaluation on a copy so
+            // cross-process Bundles containing unknown Parcelables fail cleanly here instead of
+            // crashing later on the main thread (without mutating the caller's Bundle or
+            // unparceling nested KEY_EXTRAS). On API <= 32, getId() triggers eager unparceling of
+            // all top-level entries; on API 33+, Parcelable and ArrayList getters (VAL_PARCELABLE /
+            // VAL_LIST) unwrap Parcel$LazyValue and can throw BadParcelableException.
+            descriptor.getId();
+            descriptor.getName();
+            descriptor.getGroupMemberIds();
+            descriptor.getControlFilters();
+            descriptor.getSettingsActivity();
+            descriptor.getDeduplicationIds();
+            descriptor.getAllowedPackages();
+        } catch (Exception ex) {
+            if (DEBUG) {
+                Log.d(TAG, "Exception while unparceling route descriptor bundle.", ex);
+            }
+            return null;
+        }
+        return descriptor;
     }
 
     /**

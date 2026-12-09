@@ -17,15 +17,25 @@
 package androidx.mediarouter.media;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+
+import android.content.Intent;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Parcelable;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
+import org.jspecify.annotations.Nullable;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -139,5 +149,55 @@ public class MediaRouteProviderDescriptorTest {
         builder.setRoutes(null);
         MediaRouteProviderDescriptor descriptor = builder.build();
         assertTrue(descriptor.getRoutes().isEmpty());
+    }
+
+    @Test
+    public void fromBundle_withUnparcelableRoute_skipsBadRouteAndKeepsValidRoutes() {
+        Bundle badRouteBundle = new Bundle(FAKE_MEDIA_ROUTE_2.asBundle());
+        badRouteBundle.putParcelableArrayList(
+                MediaRouteDescriptor.KEY_CONTROL_FILTERS,
+                new ArrayList<>(Collections.singletonList(new TestUtils.TestParcelable())));
+
+        MediaRouteProviderDescriptor descriptor =
+                unparcelProviderDescriptor(FAKE_MEDIA_ROUTE_1.asBundle(), badRouteBundle);
+
+        assertNotNull(descriptor);
+        assertTrue(descriptor.isValid());
+        assertNotNull(descriptor.toString());
+        List<MediaRouteDescriptor> routes = descriptor.getRoutes();
+        assertEquals(1, routes.size());
+        assertEquals(FAKE_MEDIA_ROUTE_ID_1, routes.get(0).getId());
+    }
+
+    @Test
+    public void fromBundle_withNonBundleRouteEntry_doesNotThrow() {
+        MediaRouteProviderDescriptor descriptor =
+                unparcelProviderDescriptor(new Intent(), FAKE_MEDIA_ROUTE_1.asBundle());
+
+        assertNotNull(descriptor);
+        assertTrue(descriptor.isValid());
+        // On API 34+, BundleCompat rejects the entire mismatched ArrayList (returning empty);
+        // on API 33 and below, non-Bundle elements are filtered out individually.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            assertTrue(descriptor.getRoutes().isEmpty());
+        } else {
+            assertEquals(1, descriptor.getRoutes().size());
+            assertEquals(FAKE_MEDIA_ROUTE_ID_1, descriptor.getRoutes().get(0).getId());
+        }
+    }
+
+    @Test
+    public void fromBundle_withUnparcelableRoutesList_returnsNull() {
+        assertNull(unparcelProviderDescriptor(new TestUtils.TestParcelable()));
+    }
+
+    private static @Nullable MediaRouteProviderDescriptor unparcelProviderDescriptor(
+            Parcelable... routeEntries) {
+        Bundle source = new Bundle();
+        source.putParcelableArrayList(
+                MediaRouteProviderDescriptor.KEY_ROUTES,
+                new ArrayList<>(Arrays.asList(routeEntries)));
+        return MediaRouteProviderDescriptor.fromBundle(
+                TestUtils.parcelAndReadWithBootClassLoader(source));
     }
 }

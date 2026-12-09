@@ -72,6 +72,10 @@
                 <action android:name="android.media.MediaRouteProviderService"/>
             </intent-filter>
         </service>
+        <service
+            android:name="androidx.mediarouter.media.RegisteredMediaRouteProviderTest$RemoteBadDescriptorService"
+            android:exported="false"
+            android:process=":remote_bad_provider" />
     </application>
 
 </manifest>

@@ -20,13 +20,18 @@ import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Parcelable;
 
+import androidx.core.os.BundleCompat;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SmallTest;
 
@@ -34,6 +39,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -369,5 +375,194 @@ public class MediaRouteDescriptorTest {
         List<IntentFilter> controlFilters = routeDescriptor.getControlFilters();
         assertEquals(1, controlFilters.size());
         assertEquals(FAKE_CONTROL_ACTION_1, controlFilters.get(0).getAction(0));
+    }
+
+    @Test
+    @SmallTest
+    public void testFromBundle_withUnparcelableControlFilters_returnsNull() {
+        Bundle source = createDefaultRouteBundle();
+        source.putParcelableArrayList(
+                MediaRouteDescriptor.KEY_CONTROL_FILTERS,
+                parcelableList(new TestUtils.TestParcelable()));
+
+        Bundle parceled = TestUtils.parcelAndReadWithBootClassLoader(source);
+
+        assertNull(MediaRouteDescriptor.fromBundle(parceled));
+
+        // Verify caller's original Bundle was not mutated or locked to the boot ClassLoader.
+        parceled.setClassLoader(TestUtils.TestParcelable.class.getClassLoader());
+        ArrayList<TestUtils.TestParcelable> restored =
+                BundleCompat.getParcelableArrayList(
+                        parceled,
+                        MediaRouteDescriptor.KEY_CONTROL_FILTERS,
+                        TestUtils.TestParcelable.class);
+        assertThat(restored).hasSize(1);
+    }
+
+    @Test
+    @SmallTest
+    public void testFromBundle_withUnparcelableSettingsIntent_returnsNull() {
+        Bundle source = createDefaultRouteBundle();
+        source.putParcelable(
+                MediaRouteDescriptor.KEY_SETTINGS_INTENT, new TestUtils.TestParcelable());
+
+        Bundle parceled = TestUtils.parcelAndReadWithBootClassLoader(source);
+
+        assertNull(MediaRouteDescriptor.fromBundle(parceled));
+    }
+
+    @Test
+    @SmallTest
+    public void testFromBundle_withUnparcelableExtrasValue_doesNotThrow() {
+        Bundle source = createDefaultRouteBundle();
+        source.putParcelable(MediaRouteDescriptor.KEY_EXTRAS, new TestUtils.TestParcelable());
+
+        Bundle parceled = TestUtils.parcelAndReadWithBootClassLoader(source);
+        MediaRouteDescriptor descriptor = MediaRouteDescriptor.fromBundle(parceled);
+
+        // On API <= 32, getId() triggers eager unparceling and fromBundle() returns null.
+        // On API 33+, Bundle.getBundle() does not unwrap Parcel$LazyValue and returns null safely.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            assertNotNull(descriptor);
+            assertNull(descriptor.getExtras());
+            assertNotNull(descriptor.toString());
+        } else {
+            assertNull(descriptor);
+        }
+    }
+
+    @Test
+    @SmallTest
+    public void testFromBundle_withForeignParcelableInExtras_preservesExtras() {
+        String customKey = "custom_parcelable_key";
+        Bundle routeExtras = new Bundle();
+        routeExtras.putParcelable(customKey, new TestUtils.TestParcelable());
+        Bundle source =
+                new MediaRouteDescriptor.Builder(FAKE_MEDIA_ROUTE_ID_1, FAKE_MEDIA_ROUTE_NAME)
+                        .setExtras(routeExtras)
+                        .build()
+                        .asBundle();
+
+        Bundle parceled = TestUtils.parcelAndReadWithBootClassLoader(source);
+        MediaRouteDescriptor descriptor = MediaRouteDescriptor.fromBundle(parceled);
+
+        assertNotNull(descriptor);
+        assertTrue(descriptor.isValid());
+        assertEquals(FAKE_MEDIA_ROUTE_ID_1, descriptor.getId());
+        assertEquals(FAKE_MEDIA_ROUTE_NAME, descriptor.getName());
+        assertNotNull(descriptor.toString());
+
+        Bundle restoredExtras = descriptor.getExtras();
+        assertNotNull(restoredExtras);
+        restoredExtras.setClassLoader(TestUtils.TestParcelable.class.getClassLoader());
+        assertNotNull(
+                BundleCompat.getParcelable(
+                        restoredExtras, customKey, TestUtils.TestParcelable.class));
+    }
+
+    @Test
+    @SmallTest
+    public void testGetControlFilters_withPollutedBundleList_ignoresInvalidTypes() {
+        MediaRouteDescriptor descriptor =
+                MediaRouteDescriptor.fromBundle(createBundleWithPollutedControlFilters());
+
+        assertNotNull(descriptor);
+        List<IntentFilter> controlFilters = descriptor.getControlFilters();
+        assertEquals(1, controlFilters.size());
+        assertEquals(FAKE_CONTROL_ACTION_1, controlFilters.get(0).getAction(0));
+    }
+
+    @Test
+    @SmallTest
+    public void testFromBundle_withParceledPollutedControlFilters_doesNotThrow() {
+        Bundle parceled =
+                TestUtils.parcelAndReadWithBootClassLoader(
+                        createBundleWithPollutedControlFilters());
+        MediaRouteDescriptor descriptor = MediaRouteDescriptor.fromBundle(parceled);
+
+        assertNotNull(descriptor);
+        assertTrue(descriptor.isValid());
+        List<IntentFilter> controlFilters = descriptor.getControlFilters();
+        // On API 34+, BundleCompat rejects the entire mismatched ArrayList (returning empty);
+        // on API 33 and below, non-IntentFilter elements are filtered out individually.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            assertTrue(controlFilters.isEmpty());
+        } else {
+            assertEquals(1, controlFilters.size());
+            assertEquals(FAKE_CONTROL_ACTION_1, controlFilters.get(0).getAction(0));
+        }
+    }
+
+    @Test
+    @SmallTest
+    public void testFromBundle_withUnparcelableStringListFields_returnsNull() {
+        String[] stringListKeys = {
+            MediaRouteDescriptor.KEY_GROUP_MEMBER_IDS,
+            MediaRouteDescriptor.KEY_DEDUPLICATION_IDS,
+            MediaRouteDescriptor.KEY_ALLOWED_PACKAGES,
+        };
+        for (String key : stringListKeys) {
+            Bundle source = createDefaultRouteBundle();
+            source.putParcelableArrayList(key, parcelableList(new TestUtils.TestParcelable()));
+
+            Bundle parceled = TestUtils.parcelAndReadWithBootClassLoader(source);
+
+            assertNull("Expected null for key=" + key, MediaRouteDescriptor.fromBundle(parceled));
+        }
+    }
+
+    @Test
+    @SmallTest
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public void testStringListGetters_withPollutedLists_ignoresInvalidTypes() {
+        Bundle inMemory = createDefaultRouteBundle();
+        ArrayList polluted = new ArrayList();
+        polluted.add("valid_entry");
+        polluted.add(new Intent());
+        inMemory.putStringArrayList(MediaRouteDescriptor.KEY_GROUP_MEMBER_IDS, polluted);
+        inMemory.putStringArrayList(MediaRouteDescriptor.KEY_DEDUPLICATION_IDS, polluted);
+        inMemory.putStringArrayList(MediaRouteDescriptor.KEY_ALLOWED_PACKAGES, polluted);
+
+        MediaRouteDescriptor inMemoryDescriptor = MediaRouteDescriptor.fromBundle(inMemory);
+        assertNotNull(inMemoryDescriptor);
+        assertThat(inMemoryDescriptor.getGroupMemberIds()).containsExactly("valid_entry");
+        assertThat(inMemoryDescriptor.getDeduplicationIds()).containsExactly("valid_entry");
+        assertThat(inMemoryDescriptor.getAllowedPackages()).containsExactly("valid_entry");
+
+        Bundle parceledSource = createDefaultRouteBundle();
+        ArrayList<Parcelable> intentList = parcelableList(new Intent());
+        parceledSource.putParcelableArrayList(
+                MediaRouteDescriptor.KEY_GROUP_MEMBER_IDS, intentList);
+        parceledSource.putParcelableArrayList(
+                MediaRouteDescriptor.KEY_DEDUPLICATION_IDS, intentList);
+        parceledSource.putParcelableArrayList(
+                MediaRouteDescriptor.KEY_ALLOWED_PACKAGES, intentList);
+
+        MediaRouteDescriptor parceledDescriptor =
+                MediaRouteDescriptor.fromBundle(
+                        TestUtils.parcelAndReadWithBootClassLoader(parceledSource));
+        assertNotNull(parceledDescriptor);
+        assertThat(parceledDescriptor.getGroupMemberIds()).isEmpty();
+        assertThat(parceledDescriptor.getDeduplicationIds()).isEmpty();
+        assertThat(parceledDescriptor.getAllowedPackages()).isEmpty();
+        assertNotNull(parceledDescriptor.toString());
+    }
+
+    private static Bundle createDefaultRouteBundle() {
+        return new MediaRouteDescriptor.Builder(FAKE_MEDIA_ROUTE_ID_1, FAKE_MEDIA_ROUTE_NAME)
+                .build()
+                .asBundle();
+    }
+
+    private static Bundle createBundleWithPollutedControlFilters() {
+        Bundle bundle = createDefaultRouteBundle();
+        bundle.putParcelableArrayList(
+                MediaRouteDescriptor.KEY_CONTROL_FILTERS,
+                parcelableList(new IntentFilter(FAKE_CONTROL_ACTION_1), new Intent()));
+        return bundle;
+    }
+
+    private static ArrayList<Parcelable> parcelableList(Parcelable... items) {
+        return new ArrayList<>(Arrays.asList(items));
     }
 }
