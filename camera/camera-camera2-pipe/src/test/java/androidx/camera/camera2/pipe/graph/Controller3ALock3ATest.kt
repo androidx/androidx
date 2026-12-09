@@ -1993,6 +1993,246 @@ internal class Controller3ALock3ATest {
         assertThat(graphState3A.current.afLock).isNull()
     }
 
+    @Test
+    fun testAfAfterNewScanAeImmediateInAutoModeSkipsCancelAndLocksImmediately() = runTest {
+        graphState3A.update(afMode = AfMode.AUTO)
+
+        val result =
+            controller3A.lock3A(
+                afLockBehavior = Lock3ABehavior.AFTER_NEW_SCAN,
+                aeLockBehavior = Lock3ABehavior.IMMEDIATE,
+            )
+        assertThat(result.isCompleted).isFalse()
+
+        // Event 0: initial update3AParameters in lock3A.
+        val event0 = captureSequenceProcessor.nextEvent()
+        assertThat(event0.isRepeating).isTrue()
+
+        // Step (a) is skipped (no AF_TRIGGER_CANCEL and no passive convergence wait).
+        // Event 1: repeating request from lock3ANow to lock AE.
+        val event1 = captureSequenceProcessor.nextEvent()
+        assertThat(event1.isRepeating).isTrue()
+        assertThat(event1.requiredParameters).containsEntry(CaptureRequest.CONTROL_AE_LOCK, true)
+
+        // Event 2: single request from lock3ANow with AF_TRIGGER_START.
+        val event2 = captureSequenceProcessor.nextEvent()
+        assertThat(event2.isCapture).isTrue()
+        assertThat(event2.requiredParameters)
+            .containsEntry(
+                CaptureRequest.CONTROL_AF_TRIGGER,
+                CaptureRequest.CONTROL_AF_TRIGGER_START,
+            )
+
+        listener3A.onRequestSequenceCreated(FakeRequestMetadata(requestNumber = RequestNumber(1)))
+        listener3A.onPartialCaptureResult(
+            FakeRequestMetadata(requestNumber = RequestNumber(1)),
+            CameraFrameNumber(101L),
+            FakeFrameMetadata(
+                frameNumber = CameraFrameNumber(101L),
+                resultMetadata =
+                    mapOf(
+                        CaptureResult.CONTROL_AF_STATE to
+                            CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED,
+                        CaptureResult.CONTROL_AE_STATE to CaptureResult.CONTROL_AE_STATE_LOCKED,
+                    ),
+            ),
+        )
+
+        val result3A = result.await()
+        assertThat(result3A.status).isEqualTo(Result3A.Status.OK)
+        assertThat(result3A.frameMetadata!!.frameNumber.value).isEqualTo(101L)
+    }
+
+    @Test
+    fun testAfAfterNewScanInMacroModeSkipsCancelAndTriggersStart() = runTest {
+        val result =
+            controller3A.lock3A(
+                afMode = AfMode.MACRO,
+                afLockBehavior = Lock3ABehavior.AFTER_NEW_SCAN,
+            )
+        assertThat(result.isCompleted).isFalse()
+
+        // Event 0: repeating request setting afMode = MACRO.
+        val event0 = captureSequenceProcessor.nextEvent()
+        assertThat(event0.isRepeating).isTrue()
+        assertThat(event0.requiredParameters)
+            .containsEntry(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_MACRO)
+
+        // Event 1: repeating request from lock3ANow.
+        val event1 = captureSequenceProcessor.nextEvent()
+        assertThat(event1.isRepeating).isTrue()
+
+        // Event 2: single request with AF_TRIGGER_START (no AF_TRIGGER_CANCEL).
+        val event2 = captureSequenceProcessor.nextEvent()
+        assertThat(event2.isCapture).isTrue()
+        assertThat(event2.requiredParameters)
+            .containsEntry(
+                CaptureRequest.CONTROL_AF_TRIGGER,
+                CaptureRequest.CONTROL_AF_TRIGGER_START,
+            )
+
+        listener3A.onRequestSequenceCreated(FakeRequestMetadata(requestNumber = RequestNumber(1)))
+        listener3A.onPartialCaptureResult(
+            FakeRequestMetadata(requestNumber = RequestNumber(1)),
+            CameraFrameNumber(102L),
+            FakeFrameMetadata(
+                frameNumber = CameraFrameNumber(102L),
+                resultMetadata =
+                    mapOf(
+                        CaptureResult.CONTROL_AF_STATE to
+                            CaptureResult.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED
+                    ),
+            ),
+        )
+
+        val result3A = result.await()
+        assertThat(result3A.status).isEqualTo(Result3A.Status.OK)
+        assertThat(result3A.frameMetadata!!.frameNumber.value).isEqualTo(102L)
+    }
+
+    @Test
+    fun testAfAfterNewScanAeAfterNewScanInAutoModeWaitsOnlyForAeThenLocks() = runTest {
+        graphState3A.update(afMode = AfMode.AUTO)
+
+        val lock3AAsyncTask = async {
+            controller3A.lock3A(
+                afLockBehavior = Lock3ABehavior.AFTER_NEW_SCAN,
+                aeLockBehavior = Lock3ABehavior.AFTER_NEW_SCAN,
+            )
+        }
+        advanceUntilIdle()
+        assertThat(lock3AAsyncTask.isCompleted).isFalse()
+
+        // Event 0: initial update3AParameters in lock3A.
+        val event0 = captureSequenceProcessor.nextEvent()
+        assertThat(event0.isRepeating).isTrue()
+
+        // Event 1: repeating request to unlock AE (no AF_TRIGGER_CANCEL before it).
+        val event1 = captureSequenceProcessor.nextEvent()
+        assertThat(event1.isRepeating).isTrue()
+        assertThat(event1.requiredParameters).containsEntry(CaptureRequest.CONTROL_AE_LOCK, false)
+
+        // AE converges while AF remains INACTIVE; step (a) should still complete and proceed to
+        // lock3ANow.
+        listener3A.onRequestSequenceCreated(FakeRequestMetadata(requestNumber = RequestNumber(1)))
+        listener3A.onPartialCaptureResult(
+            FakeRequestMetadata(requestNumber = RequestNumber(1)),
+            CameraFrameNumber(101L),
+            FakeFrameMetadata(
+                frameNumber = CameraFrameNumber(101L),
+                resultMetadata =
+                    mapOf(
+                        CaptureResult.CONTROL_AF_STATE to CaptureResult.CONTROL_AF_STATE_INACTIVE,
+                        CaptureResult.CONTROL_AE_STATE to CaptureResult.CONTROL_AE_STATE_CONVERGED,
+                    ),
+            ),
+        )
+
+        val lockDeferred = lock3AAsyncTask.await()
+        assertThat(lockDeferred.isCompleted).isFalse()
+
+        // Event 2: repeating request from lock3ANow to lock AE.
+        val event2 = captureSequenceProcessor.nextEvent()
+        assertThat(event2.isRepeating).isTrue()
+        assertThat(event2.requiredParameters).containsEntry(CaptureRequest.CONTROL_AE_LOCK, true)
+
+        // Event 3: single request from lock3ANow with AF_TRIGGER_START.
+        val event3 = captureSequenceProcessor.nextEvent()
+        assertThat(event3.isCapture).isTrue()
+        assertThat(event3.requiredParameters)
+            .containsEntry(
+                CaptureRequest.CONTROL_AF_TRIGGER,
+                CaptureRequest.CONTROL_AF_TRIGGER_START,
+            )
+
+        listener3A.onRequestSequenceCreated(FakeRequestMetadata(requestNumber = RequestNumber(2)))
+        listener3A.onPartialCaptureResult(
+            FakeRequestMetadata(requestNumber = RequestNumber(2)),
+            CameraFrameNumber(102L),
+            FakeFrameMetadata(
+                frameNumber = CameraFrameNumber(102L),
+                resultMetadata =
+                    mapOf(
+                        CaptureResult.CONTROL_AF_STATE to
+                            CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED,
+                        CaptureResult.CONTROL_AE_STATE to CaptureResult.CONTROL_AE_STATE_LOCKED,
+                    ),
+            ),
+        )
+
+        val result3A = lockDeferred.await()
+        assertThat(result3A.status).isEqualTo(Result3A.Status.OK)
+        assertThat(result3A.frameMetadata!!.frameNumber.value).isEqualTo(102L)
+    }
+
+    @Test
+    fun testAfAfterCurrentScanWithCustomConvergedConditionInAutoModeStillWaits() = runTest {
+        graphState3A.update(afMode = AfMode.AUTO)
+        var customConditionChecked = false
+
+        val lock3AAsyncTask = async {
+            controller3A.lock3A(
+                afLockBehavior = Lock3ABehavior.AFTER_CURRENT_SCAN,
+                convergedCondition = { frameMetadata ->
+                    customConditionChecked = true
+                    frameMetadata[CaptureResult.CONTROL_AE_STATE] ==
+                        CaptureResult.CONTROL_AE_STATE_CONVERGED
+                },
+            )
+        }
+        advanceUntilIdle()
+        assertThat(lock3AAsyncTask.isCompleted).isFalse()
+
+        // Event 0: initial update3AParameters; Event 1: repeating request for step (a) wait.
+        captureSequenceProcessor.nextEvent()
+        captureSequenceProcessor.nextEvent()
+
+        listener3A.onRequestSequenceCreated(FakeRequestMetadata(requestNumber = RequestNumber(1)))
+        listener3A.onPartialCaptureResult(
+            FakeRequestMetadata(requestNumber = RequestNumber(1)),
+            CameraFrameNumber(101L),
+            FakeFrameMetadata(
+                frameNumber = CameraFrameNumber(101L),
+                resultMetadata =
+                    mapOf(
+                        CaptureResult.CONTROL_AF_STATE to CaptureResult.CONTROL_AF_STATE_INACTIVE,
+                        CaptureResult.CONTROL_AE_STATE to CaptureResult.CONTROL_AE_STATE_CONVERGED,
+                    ),
+            ),
+        )
+
+        val lockDeferred = lock3AAsyncTask.await()
+        assertThat(customConditionChecked).isTrue()
+
+        // Event 2: repeating request from lock3ANow; Event 3: single request with AF_TRIGGER_START.
+        captureSequenceProcessor.nextEvent()
+        val event3 = captureSequenceProcessor.nextEvent()
+        assertThat(event3.isCapture).isTrue()
+        assertThat(event3.requiredParameters)
+            .containsEntry(
+                CaptureRequest.CONTROL_AF_TRIGGER,
+                CaptureRequest.CONTROL_AF_TRIGGER_START,
+            )
+
+        listener3A.onRequestSequenceCreated(FakeRequestMetadata(requestNumber = RequestNumber(2)))
+        listener3A.onPartialCaptureResult(
+            FakeRequestMetadata(requestNumber = RequestNumber(2)),
+            CameraFrameNumber(102L),
+            FakeFrameMetadata(
+                frameNumber = CameraFrameNumber(102L),
+                resultMetadata =
+                    mapOf(
+                        CaptureResult.CONTROL_AF_STATE to
+                            CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED
+                    ),
+            ),
+        )
+
+        val result3A = lockDeferred.await()
+        assertThat(result3A.status).isEqualTo(Result3A.Status.OK)
+        assertThat(result3A.frameMetadata!!.frameNumber.value).isEqualTo(102L)
+    }
+
     companion object {
         // The time duration in milliseconds between two frame results.
         private val FRAME_RATE = 33.milliseconds
