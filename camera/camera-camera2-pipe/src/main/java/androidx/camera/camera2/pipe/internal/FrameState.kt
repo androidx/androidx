@@ -112,16 +112,30 @@ internal class FrameState(
         COMPLETE,
     }
 
+    private enum class FrameInfoListenerHoldState {
+        /** No listener has acquired a hold on [frameInfoOutput] yet. */
+        NONE,
+        /** At least one listener holds a reference on [frameInfoOutput] until completion. */
+        HELD,
+        /** [FrameInfo] has completed and any listener hold has been released. */
+        RELEASED,
+    }
+
     // The state is initialized as STARTED, and we are expected to receive all stream results and
     // the frame info to mark the frame as completed. However, if we are not expecting any stream
     // outputs then arrival of frame info is sufficient for frame completion.
     private val state = atomic(if (imageOutputs.isEmpty()) STREAM_RESULTS_COMPLETE else STARTED)
     private val remainingStreamCount = atomic(imageOutputs.map { it.streamId }.distinct().size)
+    private val frameInfoListenerHoldState = atomic(FrameInfoListenerHoldState.NONE)
 
     // A list of ListenerState, one for each listener.
     private val listenerStates = CopyOnWriteArrayList<ListenerState>()
 
     fun addListener(listener: Frame.Listener) {
+        // Keep FrameInfoOutput alive until FrameInfo completes so closing all Frame references
+        // early does not cancel FrameInfo delivery.
+        acquireListenerFrameInfoHold()
+
         val listenerState = ListenerState(listener, frameNumber, frameTimestamp, listenerScope)
         listenerStates.add(listenerState)
 
@@ -149,12 +163,40 @@ internal class FrameState(
             }
         }
 
+        releaseListenerFrameInfoHold()
+
         for (listenerState in listenerStates) {
             listenerState.invokeOnFrameInfoAvailable()
         }
 
         if (state == COMPLETE) {
             invokeOnFrameComplete()
+        }
+    }
+
+    private fun acquireListenerFrameInfoHold() {
+        if (frameInfoListenerHoldState.value != FrameInfoListenerHoldState.NONE) return
+
+        // Acquire the reference before publishing HELD so a concurrent release cannot decrement
+        // before this increment takes effect.
+        if (!frameInfoOutput.increment()) return
+
+        if (
+            !frameInfoListenerHoldState.compareAndSet(
+                expect = FrameInfoListenerHoldState.NONE,
+                update = FrameInfoListenerHoldState.HELD,
+            )
+        ) {
+            frameInfoOutput.decrement()
+        }
+    }
+
+    private fun releaseListenerFrameInfoHold() {
+        if (
+            frameInfoListenerHoldState.getAndSet(FrameInfoListenerHoldState.RELEASED) ==
+                FrameInfoListenerHoldState.HELD
+        ) {
+            frameInfoOutput.decrement()
         }
     }
 

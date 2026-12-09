@@ -20,6 +20,7 @@ import android.util.Size
 import androidx.camera.camera2.pipe.CameraStream
 import androidx.camera.camera2.pipe.CameraTimestamp
 import androidx.camera.camera2.pipe.Frame
+import androidx.camera.camera2.pipe.FrameInfo
 import androidx.camera.camera2.pipe.OutputId
 import androidx.camera.camera2.pipe.OutputStatus
 import androidx.camera.camera2.pipe.StreamFormat
@@ -46,6 +47,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -53,6 +55,11 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.inOrder
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -651,5 +658,220 @@ class FrameStateTest {
                     "complete:exit",
                 )
                 .inOrder()
+        }
+
+    @Test
+    fun addListener_keepsFrameInfoOutputAliveAfterEarlyDecrement() = testScope.runTest {
+        var observedFrameInfo: FrameInfo? = null
+        val listener = mock<Frame.Listener>()
+        doAnswer { observedFrameInfo = frameState.frameInfoOutput.outputOrNull() }
+            .whenever(listener)
+            .onFrameInfoAvailable()
+
+        frameState.addListener(listener)
+
+        // Release the initial frame references before FrameInfo arrives.
+        frameState.frameInfoOutput.decrement()
+        imageResult1.decrement()
+
+        // Image output is cancelled immediately, while FrameInfoOutput stays pending for listeners.
+        assertThat(imageResult1.status).isEqualTo(OutputStatus.UNAVAILABLE)
+        assertThat(frameState.frameInfoOutput.status).isEqualTo(OutputStatus.PENDING)
+
+        frameState.onStreamResultComplete(stream1Id)
+        frameState.onStreamResultComplete(stream2Id)
+        frameState.onStreamResultComplete(stream3Id)
+
+        frameState.frameInfoOutput.onOutputComplete(
+            frameNumber,
+            frameTimestamp,
+            10,
+            frameNumber.value,
+            OutputResult.from(fakeFrameInfo),
+        )
+        advanceUntilIdle()
+
+        val order = inOrder(listener)
+        order.verify(listener).onFrameStarted(frameNumber, frameTimestamp)
+        order.verify(listener).onImagesAvailable()
+        order.verify(listener).onFrameInfoAvailable()
+        order.verify(listener).onFrameComplete()
+        order.verifyNoMoreInteractions()
+
+        assertThat(observedFrameInfo).isSameInstanceAs(fakeFrameInfo)
+
+        // Listener hold is released cleanly on completion (count drops to 0), while FrameInfo
+        // remains readable from the completed result.
+        assertThat(frameState.frameInfoOutput.status).isEqualTo(OutputStatus.UNAVAILABLE)
+        assertThat(frameState.frameInfoOutput.increment()).isFalse()
+        assertThat(frameState.frameInfoOutput.outputOrNull()).isSameInstanceAs(fakeFrameInfo)
+    }
+
+    @Test
+    fun addListener_multipleListeners_releasesFrameInfoOutputOnceAfterCompletion() =
+        testScope.runTest {
+            var observedFrameInfo1: FrameInfo? = null
+            var observedFrameInfo2: FrameInfo? = null
+            val listener1 = mock<Frame.Listener>()
+            val listener2 = mock<Frame.Listener>()
+            doAnswer { observedFrameInfo1 = frameState.frameInfoOutput.outputOrNull() }
+                .whenever(listener1)
+                .onFrameInfoAvailable()
+            doAnswer { observedFrameInfo2 = frameState.frameInfoOutput.outputOrNull() }
+                .whenever(listener2)
+                .onFrameInfoAvailable()
+
+            frameState.addListener(listener1)
+            frameState.addListener(listener2)
+
+            frameState.frameInfoOutput.decrement()
+            assertThat(frameState.frameInfoOutput.status).isEqualTo(OutputStatus.PENDING)
+
+            frameState.frameInfoOutput.onOutputComplete(
+                frameNumber,
+                frameTimestamp,
+                10,
+                frameNumber.value,
+                OutputResult.from(fakeFrameInfo),
+            )
+            advanceUntilIdle()
+
+            verify(listener1).onFrameInfoAvailable()
+            verify(listener2).onFrameInfoAvailable()
+            assertThat(observedFrameInfo1).isSameInstanceAs(fakeFrameInfo)
+            assertThat(observedFrameInfo2).isSameInstanceAs(fakeFrameInfo)
+            assertThat(frameState.frameInfoOutput.status).isEqualTo(OutputStatus.UNAVAILABLE)
+            assertThat(frameState.frameInfoOutput.increment()).isFalse()
+        }
+
+    @Test
+    fun addListener_whenFrameInfoFails_releasesFrameInfoOutputAndNotifiesComplete() =
+        testScope.runTest {
+            var observedFrameInfo: FrameInfo? = fakeFrameInfo
+            val listener = mock<Frame.Listener>()
+            doAnswer { observedFrameInfo = frameState.frameInfoOutput.outputOrNull() }
+                .whenever(listener)
+                .onFrameInfoAvailable()
+
+            frameState.addListener(listener)
+            frameState.onStreamResultComplete(stream1Id)
+            frameState.onStreamResultComplete(stream2Id)
+            frameState.onStreamResultComplete(stream3Id)
+
+            frameState.frameInfoOutput.decrement()
+            assertThat(frameState.frameInfoOutput.status).isEqualTo(OutputStatus.PENDING)
+
+            frameState.frameInfoOutput.onOutputComplete(
+                frameNumber,
+                frameTimestamp,
+                10,
+                frameNumber.value,
+                OutputResult.failure(OutputStatus.ERROR_OUTPUT_FAILED),
+            )
+            advanceUntilIdle()
+
+            val order = inOrder(listener)
+            order.verify(listener).onFrameStarted(frameNumber, frameTimestamp)
+            order.verify(listener).onImagesAvailable()
+            order.verify(listener).onFrameInfoAvailable()
+            order.verify(listener).onFrameComplete()
+            order.verifyNoMoreInteractions()
+
+            assertThat(observedFrameInfo).isNull()
+            assertThat(frameState.frameInfoOutput.status).isEqualTo(OutputStatus.UNAVAILABLE)
+            assertThat(frameState.frameInfoOutput.increment()).isFalse()
+        }
+
+    @Test
+    fun addListener_whenFrameInfoAborted_releasesFrameInfoOutputAndNotifiesComplete() =
+        testScope.runTest {
+            var observedFrameInfo: FrameInfo? = fakeFrameInfo
+            val listener = mock<Frame.Listener>()
+            doAnswer { observedFrameInfo = frameState.frameInfoOutput.outputOrNull() }
+                .whenever(listener)
+                .onFrameInfoAvailable()
+
+            frameState.addListener(listener)
+            frameState.onStreamResultComplete(stream1Id)
+            frameState.onStreamResultComplete(stream2Id)
+            frameState.onStreamResultComplete(stream3Id)
+
+            frameState.frameInfoOutput.decrement()
+            assertThat(frameState.frameInfoOutput.status).isEqualTo(OutputStatus.PENDING)
+
+            frameState.frameInfoOutput.onOutputComplete(
+                frameNumber,
+                frameTimestamp,
+                10,
+                frameNumber.value,
+                OutputResult.failure(OutputStatus.ERROR_OUTPUT_ABORTED),
+            )
+            advanceUntilIdle()
+
+            val order = inOrder(listener)
+            order.verify(listener).onFrameStarted(frameNumber, frameTimestamp)
+            order.verify(listener).onImagesAvailable()
+            order.verify(listener).onFrameInfoAvailable()
+            order.verify(listener).onFrameComplete()
+            order.verifyNoMoreInteractions()
+
+            assertThat(observedFrameInfo).isNull()
+            assertThat(frameState.frameInfoOutput.status).isEqualTo(OutputStatus.UNAVAILABLE)
+            assertThat(frameState.frameInfoOutput.increment()).isFalse()
+        }
+
+    @Test
+    fun concurrentAddListenerCloseAndFrameInfoComplete_releasesFrameInfoOutputCleanly() =
+        runBlocking {
+            val executor = Executors.newFixedThreadPool(4)
+            val dispatcher = executor.asCoroutineDispatcher()
+            try {
+                repeat(20) {
+                    val callbackScope = CoroutineScope(SupervisorJob() + dispatcher)
+                    try {
+                        val concurrentFrameState =
+                            FrameState(
+                                requestMetadata = fakeRequestMetadata,
+                                frameNumber = frameNumber,
+                                frameTimestamp = frameTimestamp,
+                                imageStreams = emptySet(),
+                                concurrentImageStreams = emptySet(),
+                                listenerScope = callbackScope,
+                            )
+                        val listener1 = mock<Frame.Listener>()
+                        val listener2 = mock<Frame.Listener>()
+
+                        val jobs =
+                            listOf(
+                                launch(dispatcher) { concurrentFrameState.addListener(listener1) },
+                                launch(dispatcher) { concurrentFrameState.addListener(listener2) },
+                                launch(dispatcher) {
+                                    concurrentFrameState.frameInfoOutput.decrement()
+                                },
+                                launch(dispatcher) {
+                                    concurrentFrameState.frameInfoOutput.onOutputComplete(
+                                        frameNumber,
+                                        frameTimestamp,
+                                        10,
+                                        frameNumber.value,
+                                        OutputResult.from(fakeFrameInfo),
+                                    )
+                                },
+                            )
+                        jobs.joinAll()
+                        callbackScope.coroutineContext[Job]!!.children.toList().joinAll()
+
+                        assertThat(concurrentFrameState.frameInfoOutput.status)
+                            .isEqualTo(OutputStatus.UNAVAILABLE)
+                        assertThat(concurrentFrameState.frameInfoOutput.increment()).isFalse()
+                        verify(listener1).onFrameComplete()
+                        verify(listener2).onFrameComplete()
+                    } finally {
+                        callbackScope.cancel()
+                    }
+                }
+            } finally {
+                executor.shutdown()
+            }
         }
 }
