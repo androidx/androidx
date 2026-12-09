@@ -28,7 +28,6 @@ import android.graphics.Matrix
  * delegate rendering of [InkInProgressShape] instances to
  * [InkShapeWorkflow.inProgressShapeRenderer].
  */
-@ExperimentalInkCustomShapeWorkflowApi
 public interface InProgressShapeRenderer<in InProgressShapeT : InProgressShape<*, *>> {
     /**
      * Draw the given [shape] onto the provided [canvas]. This will typically be called on a

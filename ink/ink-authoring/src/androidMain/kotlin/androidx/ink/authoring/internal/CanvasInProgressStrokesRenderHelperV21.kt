@@ -27,7 +27,6 @@ import android.view.ViewGroup
 import androidx.annotation.UiThread
 import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.withMatrix
-import androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi
 import androidx.ink.authoring.ExperimentalInkLatencyDataApi
 import androidx.ink.authoring.InProgressShape
 import androidx.ink.authoring.InProgressShapeRenderer
@@ -42,7 +41,7 @@ import androidx.ink.geometry.MutableBox
  * higher than it would be with [CanvasInProgressStrokesRenderHelperV29] or
  * [CanvasInProgressStrokesRenderHelperV33].
  */
-@OptIn(ExperimentalInkLatencyDataApi::class, ExperimentalInkCustomShapeWorkflowApi::class)
+@OptIn(ExperimentalInkLatencyDataApi::class)
 @UiThread
 internal class CanvasInProgressStrokesRenderHelperV21<
     ShapeSpecT : Any,

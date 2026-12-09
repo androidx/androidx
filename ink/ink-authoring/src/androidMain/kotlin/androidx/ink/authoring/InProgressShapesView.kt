@@ -74,7 +74,6 @@ private const val CM_PER_INCH = 2.54f
  *
  * @sample androidx.ink.authoring.samples.configureInProgressShapesViewSample
  */
-@ExperimentalInkCustomShapeWorkflowApi
 @OptIn(
     ExperimentalInkAnimationApi::class,
     ExperimentalInkLatencyDataApi::class,
@@ -316,7 +315,6 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      * publicly documented to only occur on [startShape] and [eagerInit], so don't add it anywhere
      * else in the non-test API.
      */
-    @OptIn(ExperimentalInkCustomShapeWorkflowApi::class)
     private fun ensureInit(): InitializedState {
         return initializedState
             ?: InitializedState(
@@ -986,7 +984,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
  * Renders finished shapes until the client says they are ready to render the shapes themselves with
  * [InProgressShapesView.removeCompletedShapes].
  */
-@OptIn(ExperimentalInkAnimationApi::class, ExperimentalInkCustomShapeWorkflowApi::class)
+@OptIn(ExperimentalInkAnimationApi::class)
 @SuppressLint("ViewConstructor") // Not inflated through XML
 @UiThread
 private class FinishedShapesView<CompletedShapeT : Any>(

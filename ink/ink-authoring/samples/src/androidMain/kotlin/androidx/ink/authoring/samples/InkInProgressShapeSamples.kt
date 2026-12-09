@@ -19,7 +19,6 @@
 package androidx.ink.authoring.samples
 
 import androidx.annotation.Sampled
-import androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi
 import androidx.ink.authoring.InProgressShape
 import androidx.ink.authoring.InkInProgressShape
 import androidx.ink.brush.Brush
@@ -39,7 +38,6 @@ import kotlin.jvm.JvmName
  * effects do not flicker as the endpoint moves and projecting predicted input collinearly onto the
  * line segment.
  */
-@ExperimentalInkCustomShapeWorkflowApi
 @Sampled
 public fun createStraightLineInkInProgressShape(
     inkShape: InkInProgressShape

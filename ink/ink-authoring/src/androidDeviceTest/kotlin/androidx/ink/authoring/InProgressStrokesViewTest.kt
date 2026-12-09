@@ -1411,7 +1411,6 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
         }
     }
 
-    @OptIn(ExperimentalInkCustomShapeWorkflowApi::class)
     @Test
     fun deviceAndPointerId_andUnpackDeviceId_roundTripsDeviceIdAndDistinguishesPairs() {
         for (deviceId in listOf(0, 1, 2, -1, Int.MAX_VALUE, Int.MIN_VALUE)) {

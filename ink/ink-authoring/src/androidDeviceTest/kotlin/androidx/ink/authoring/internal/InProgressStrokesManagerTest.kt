@@ -20,7 +20,6 @@ import android.graphics.Matrix
 import android.os.Build
 import android.view.InputDevice
 import android.view.MotionEvent
-import androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi
 import androidx.ink.authoring.ExperimentalInkLatencyDataApi
 import androidx.ink.authoring.InProgressStrokeId
 import androidx.ink.authoring.latency.LatencyData
@@ -60,11 +59,7 @@ import org.junit.runner.RunWith
  * by running async requests synchronously, or by queueing those async requests for the test code to
  * run at a specific time of the test.
  */
-@OptIn(
-    ExperimentalInkLatencyDataApi::class,
-    ExperimentalInkCustomShapeWorkflowApi::class,
-    ExperimentalInkBarrelTwistApi::class,
-)
+@OptIn(ExperimentalInkLatencyDataApi::class, ExperimentalInkBarrelTwistApi::class)
 @RunWith(AndroidJUnit4::class)
 @SmallTest
 @UiThreadTest
@@ -3203,7 +3198,6 @@ private class LatencyDataRecorder() {
     }
 }
 
-@OptIn(ExperimentalInkCustomShapeWorkflowApi::class)
 private class FakeInProgressStrokePool : InProgressStrokePool<FakeShapeSpec, FakeInProgressShape> {
     private val real = InProgressStrokePoolImpl(FakeShapeWorkflow())
     var obtainCount = 0
@@ -3232,7 +3226,7 @@ private class FakeInProgressStrokePool : InProgressStrokePool<FakeShapeSpec, Fak
  * A fake for [InProgressStrokesRenderHelper] which simulates its typically multi-threaded nature in
  * a single-threaded test by providing hooks to run the queued "render thread" jobs.
  */
-@OptIn(ExperimentalInkLatencyDataApi::class, ExperimentalInkCustomShapeWorkflowApi::class)
+@OptIn(ExperimentalInkLatencyDataApi::class)
 private class FakeRenderHelper(
     private val clock: FakeClock,
     override val contentsPreservedBetweenDraws: Boolean = true,

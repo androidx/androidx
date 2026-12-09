@@ -54,7 +54,6 @@ import java.util.concurrent.TimeUnit
     InkInternalOnlyApi::class,
     ExperimentalInkAnimationApi::class,
     ExperimentalInkLatencyDataApi::class,
-    ExperimentalInkCustomShapeWorkflowApi::class,
 )
 @UiThread
 public class InProgressStrokesView

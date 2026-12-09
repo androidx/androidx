@@ -28,7 +28,6 @@ import androidx.ink.strokes.StrokePaintAnimationClock
  * [androidx.ink.rendering.android.canvas.CanvasStrokeRenderer].
  */
 @OpenForTesting
-@ExperimentalInkCustomShapeWorkflowApi
 @OptIn(ExperimentalInkAnimationApi::class)
 internal open class InkInProgressShapeRenderer(
     private val strokePaintAnimationClock: StrokePaintAnimationClock,

@@ -24,7 +24,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
-import androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi
 import androidx.ink.authoring.InkShapeWorkflow
 import androidx.ink.brush.Brush
 import androidx.ink.brush.ExperimentalInkAnimationApi
@@ -221,7 +220,6 @@ internal fun InProgressStrokesImpl(
         delegatingClock.delegate = strokePaintAnimationClock
         delegatingTextureBitmapStore.delegate = textureBitmapStore
     }
-    @OptIn(ExperimentalInkCustomShapeWorkflowApi::class)
     val workflow = remember {
         if (createCanvasStrokeRenderer != null) {
             InkShapeWorkflow.createWithCustomRendererFactory(delegatingClock) {
@@ -234,7 +232,6 @@ internal fun InProgressStrokesImpl(
             )
         }
     }
-    @OptIn(ExperimentalInkCustomShapeWorkflowApi::class)
     InProgressShapesImpl(
         customShapeWorkflow = workflow,
         nextShapeSpec = nextBrush,

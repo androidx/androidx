@@ -21,7 +21,6 @@ import android.graphics.Path
 import androidx.annotation.AnyThread
 import androidx.annotation.UiThread
 import androidx.annotation.VisibleForTesting
-import androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi
 import androidx.ink.authoring.ExperimentalInkLatencyDataApi
 import androidx.ink.authoring.InProgressShape
 import androidx.ink.authoring.latency.LatencyData
@@ -44,7 +43,7 @@ import androidx.ink.geometry.MutableBox
  * - Stroke cohort: A group of strokes that are in progress at the same time, which means that they
  *   need to be handed off to HWUI rendering at the same time.
  */
-@OptIn(ExperimentalInkLatencyDataApi::class, ExperimentalInkCustomShapeWorkflowApi::class)
+@OptIn(ExperimentalInkLatencyDataApi::class)
 internal abstract class InProgressStrokesRenderHelper<
     ShapeSpecT : Any,
     InProgressShapeT : InProgressShape<ShapeSpecT, CompletedShapeT>,

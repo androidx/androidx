@@ -17,7 +17,6 @@
 package androidx.ink.authoring
 
 import android.util.Log
-import androidx.annotation.RestrictTo
 import androidx.ink.brush.Brush
 import androidx.ink.brush.ExperimentalInkAnimationApi
 import androidx.ink.geometry.Box
@@ -43,8 +42,6 @@ import kotlin.random.Random
  * @param strokePaintAnimationClock Clock providing animation state for animated brush paints.
  * @sample androidx.ink.authoring.samples.createStraightLineInkInProgressShape
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
-@ExperimentalInkCustomShapeWorkflowApi
 @OptIn(ExperimentalInkAnimationApi::class)
 public class InkInProgressShape
 @ExperimentalInkAnimationApi

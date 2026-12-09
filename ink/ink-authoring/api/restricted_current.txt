@@ -2,18 +2,15 @@
 // - surface=restricted-atomic-group
 package androidx.ink.authoring {
 
-  @SuppressCompatibility @androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi public interface CompletedShapeRenderer<CompletedShapeT> {
+  public interface CompletedShapeRenderer<CompletedShapeT> {
     method @UiThread public default boolean changesWithTime(CompletedShapeT shape);
     method @UiThread public void draw(android.graphics.Canvas canvas, CompletedShapeT shape, android.graphics.Matrix strokeToScreenTransform, long animatorClockStateMillis);
-  }
-
-  @SuppressCompatibility @kotlin.RequiresOptIn(level=kotlin.RequiresOptIn.Level.ERROR) @kotlin.annotation.MustBeDocumented @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) @kotlin.annotation.Target(allowedTargets={kotlin.annotation.AnnotationTarget.CLASS, kotlin.annotation.AnnotationTarget.ANNOTATION_CLASS, kotlin.annotation.AnnotationTarget.PROPERTY, kotlin.annotation.AnnotationTarget.FIELD, kotlin.annotation.AnnotationTarget.LOCAL_VARIABLE, kotlin.annotation.AnnotationTarget.VALUE_PARAMETER, kotlin.annotation.AnnotationTarget.CONSTRUCTOR, kotlin.annotation.AnnotationTarget.FUNCTION, kotlin.annotation.AnnotationTarget.PROPERTY_GETTER, kotlin.annotation.AnnotationTarget.PROPERTY_SETTER, kotlin.annotation.AnnotationTarget.TYPEALIAS}) public @interface ExperimentalInkCustomShapeWorkflowApi {
   }
 
   @SuppressCompatibility @kotlin.RequiresOptIn(level=kotlin.RequiresOptIn.Level.ERROR) @kotlin.annotation.MustBeDocumented @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) @kotlin.annotation.Target(allowedTargets={kotlin.annotation.AnnotationTarget.CLASS, kotlin.annotation.AnnotationTarget.ANNOTATION_CLASS, kotlin.annotation.AnnotationTarget.PROPERTY, kotlin.annotation.AnnotationTarget.FIELD, kotlin.annotation.AnnotationTarget.LOCAL_VARIABLE, kotlin.annotation.AnnotationTarget.VALUE_PARAMETER, kotlin.annotation.AnnotationTarget.CONSTRUCTOR, kotlin.annotation.AnnotationTarget.FUNCTION, kotlin.annotation.AnnotationTarget.PROPERTY_GETTER, kotlin.annotation.AnnotationTarget.PROPERTY_SETTER, kotlin.annotation.AnnotationTarget.TYPEALIAS}) public @interface ExperimentalInkGestureHandlingApi {
   }
 
-  @SuppressCompatibility @androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi public interface InProgressShape<ShapeSpecT, CompletedShapeT> {
+  public interface InProgressShape<ShapeSpecT, CompletedShapeT> {
     method public void cancel();
     method public boolean changesWithTime();
     method public void enqueueInputs(androidx.ink.strokes.StrokeInputBatch realInputs, androidx.ink.strokes.StrokeInputBatch predictedInputs);
@@ -28,15 +25,15 @@ package androidx.ink.authoring {
     method public void update(long shapeDurationMillis);
   }
 
-  @SuppressCompatibility @androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi public interface InProgressShapeRenderer<InProgressShapeT extends androidx.ink.authoring.InProgressShape<?, ?>> {
+  public interface InProgressShapeRenderer<InProgressShapeT extends androidx.ink.authoring.InProgressShape<?, ?>> {
     method public void draw(android.graphics.Canvas canvas, InProgressShapeT shape, android.graphics.Matrix strokeToScreenTransform);
   }
 
-  @SuppressCompatibility @UiThread @androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi public interface InProgressShapesCompletedListener<CompletedShapeT> {
+  @UiThread public interface InProgressShapesCompletedListener<CompletedShapeT> {
     method public default void onShapesCompleted(java.util.Map<androidx.ink.authoring.InProgressStrokeId,? extends CompletedShapeT> shapes);
   }
 
-  @SuppressCompatibility @UiThread @androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi public final class InProgressShapesView<ShapeSpecT, InProgressShapeT extends androidx.ink.authoring.InProgressShape<? super ShapeSpecT, ? extends CompletedShapeT>, CompletedShapeT> extends android.widget.FrameLayout {
+  @UiThread public final class InProgressShapesView<ShapeSpecT, InProgressShapeT extends androidx.ink.authoring.InProgressShape<? super ShapeSpecT, ? extends CompletedShapeT>, CompletedShapeT> extends android.widget.FrameLayout {
     ctor public InProgressShapesView(android.content.Context context);
     ctor public InProgressShapesView(android.content.Context context, optional android.util.AttributeSet? attrs);
     ctor public InProgressShapesView(android.content.Context context, optional android.util.AttributeSet? attrs, optional @AttrRes int defStyleAttr);
@@ -150,7 +147,41 @@ package androidx.ink.authoring {
     property public androidx.ink.brush.TextureBitmapStore textureBitmapStore;
   }
 
-  @SuppressCompatibility @androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi public final class ShapeGestureCallback<ShapeSpecT> implements android.view.View.OnTouchListener {
+  public final class InkInProgressShape implements androidx.ink.authoring.InProgressShape<androidx.ink.brush.Brush,androidx.ink.strokes.Stroke> {
+    ctor public InkInProgressShape();
+    ctor @SuppressCompatibility @androidx.ink.brush.ExperimentalInkAnimationApi public InkInProgressShape(androidx.ink.strokes.StrokePaintAnimationClock strokePaintAnimationClock);
+    method public void cancel();
+    method public boolean changesWithTime();
+    method public void enqueueInputs(androidx.ink.strokes.StrokeInputBatch realInputs, androidx.ink.strokes.StrokeInputBatch predictedInputs);
+    method public void finishInput();
+    method public void forceCompletion();
+    method public androidx.ink.strokes.Stroke? getCompletedShape();
+    method @InaccessibleFromKotlin public int getNoiseSeed();
+    method public androidx.ink.geometry.Box? getUpdatedRegion();
+    method public boolean isCanceled();
+    method public void resetUpdatedRegion();
+    method public void start(androidx.ink.brush.Brush shapeSpec, long systemElapsedTimeMillis);
+    method public void start(androidx.ink.brush.Brush shapeSpec, long systemElapsedTimeMillis, int noiseSeed);
+    method public void update(long shapeDurationMillis);
+    property public int noiseSeed;
+  }
+
+  public final class InkShapeWorkflow implements androidx.ink.authoring.ShapeWorkflow<androidx.ink.brush.Brush,androidx.ink.authoring.InkInProgressShape,androidx.ink.strokes.Stroke> {
+    ctor public InkShapeWorkflow();
+    ctor public InkShapeWorkflow(optional androidx.ink.brush.TextureBitmapStore textureBitmapStore);
+    ctor @BytecodeOnly public InkShapeWorkflow(androidx.ink.brush.TextureBitmapStore!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor @SuppressCompatibility @androidx.ink.brush.ExperimentalInkAnimationApi public InkShapeWorkflow(androidx.ink.strokes.StrokePaintAnimationClock strokePaintAnimationClock);
+    ctor @SuppressCompatibility @androidx.ink.brush.ExperimentalInkAnimationApi public InkShapeWorkflow(androidx.ink.strokes.StrokePaintAnimationClock strokePaintAnimationClock, optional androidx.ink.brush.TextureBitmapStore textureBitmapStore);
+    ctor @BytecodeOnly @SuppressCompatibility @androidx.ink.brush.ExperimentalInkAnimationApi public InkShapeWorkflow(androidx.ink.strokes.StrokePaintAnimationClock!, androidx.ink.brush.TextureBitmapStore!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    method public androidx.ink.authoring.InkInProgressShape create(int shapeType);
+    method @InaccessibleFromKotlin public androidx.ink.authoring.CompletedShapeRenderer<androidx.ink.strokes.Stroke> getCompletedShapeRenderer();
+    method @InaccessibleFromKotlin public androidx.ink.authoring.InProgressShapeRenderer<androidx.ink.authoring.InkInProgressShape> getInProgressShapeRenderer();
+    method public int getShapeType(androidx.ink.brush.Brush shapeSpec);
+    property public androidx.ink.authoring.CompletedShapeRenderer<androidx.ink.strokes.Stroke> completedShapeRenderer;
+    property public androidx.ink.authoring.InProgressShapeRenderer<androidx.ink.authoring.InkInProgressShape> inProgressShapeRenderer;
+  }
+
+  @SuppressCompatibility @androidx.ink.authoring.ExperimentalInkGestureHandlingApi public final class ShapeGestureCallback<ShapeSpecT> implements android.view.View.OnTouchListener {
     ctor @BytecodeOnly public ShapeGestureCallback(androidx.ink.authoring.InProgressShapesView!, Object!, android.graphics.Matrix!, android.graphics.Matrix!, boolean, int, kotlin.jvm.internal.DefaultConstructorMarker!);
     ctor public ShapeGestureCallback(androidx.ink.authoring.InProgressShapesView<ShapeSpecT,? extends java.lang.Object?,? extends java.lang.Object?> inProgressShapesView, ShapeSpecT shapeSpecForNewShapes, optional android.graphics.Matrix motionEventToWorldTransformForNewShapes, optional android.graphics.Matrix shapeToWorldTransformForNewShapes, optional boolean isRestrictedToSingleShape);
     method @InaccessibleFromKotlin public android.graphics.Matrix getMotionEventToWorldTransformForNewShapes();
@@ -166,7 +197,7 @@ package androidx.ink.authoring {
     property public android.graphics.Matrix shapeToWorldTransformForNewShapes;
   }
 
-  @SuppressCompatibility @androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi public interface ShapeWorkflow<ShapeSpecT, InProgressShapeT extends androidx.ink.authoring.InProgressShape<? super ShapeSpecT, ? extends CompletedShapeT>, CompletedShapeT> {
+  public interface ShapeWorkflow<ShapeSpecT, InProgressShapeT extends androidx.ink.authoring.InProgressShape<? super ShapeSpecT, ? extends CompletedShapeT>, CompletedShapeT> {
     method public InProgressShapeT create(int shapeType);
     method @InaccessibleFromKotlin public androidx.ink.authoring.CompletedShapeRenderer<CompletedShapeT> getCompletedShapeRenderer();
     method @InaccessibleFromKotlin public androidx.ink.authoring.InProgressShapeRenderer<InProgressShapeT> getInProgressShapeRenderer();
