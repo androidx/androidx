@@ -16,14 +16,29 @@
 
 package androidx.wear.compose.remote.material3
 
+import androidx.compose.remote.creation.compose.capture.LocalRemoteLayoutDirection
+import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
+import androidx.compose.remote.creation.compose.modifier.RemoteModifier
+import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.state.RemoteColor
+import androidx.compose.remote.creation.compose.state.rdp
+import androidx.compose.remote.creation.compose.state.rf
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
 import com.google.common.truth.Truth.assertThat
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
-@RunWith(JUnit4::class)
+@Config(sdk = [35], qualifiers = "w1000dp-h500dp")
+@RunWith(RobolectricTestRunner::class)
 class RemoteSliderTest {
+
+    @get:Rule val painterRule = DocumentPainterRule()
 
     @Test
     fun defaultValues() {
@@ -91,4 +106,55 @@ class RemoteSliderTest {
         assertThat(colors2.hashCode()).isEqualTo(colors1.hashCode())
         assertThat(colors3).isNotEqualTo(colors1)
     }
+
+    @Test
+    fun slider_rtl_flipsSelectedBarToRight() {
+        val ltrPainter = painterRule.paintDocument { TestSlider() }
+        val ltrSelectedXs = ltrPainter.pixelsWhere(::isSelectedBar).map { it % ltrPainter.width }
+        val ltrUnselectedXs =
+            ltrPainter.pixelsWhere(::isUnselectedBar).map { it % ltrPainter.width }
+        assertThat(ltrSelectedXs).isNotEmpty()
+        assertThat(ltrUnselectedXs).isNotEmpty()
+        assertThat(ltrSelectedXs.average()).isLessThan(ltrUnselectedXs.average())
+
+        val rtlPainter = painterRule.paintDocument {
+            CompositionLocalProvider(
+                LocalRemoteLayoutDirection provides RemoteLayoutDirection.Rtl
+            ) {
+                TestSlider()
+            }
+        }
+        val rtlSelectedXs = rtlPainter.pixelsWhere(::isSelectedBar).map { it % rtlPainter.width }
+        val rtlUnselectedXs =
+            rtlPainter.pixelsWhere(::isUnselectedBar).map { it % rtlPainter.width }
+        assertThat(rtlSelectedXs).isNotEmpty()
+        assertThat(rtlUnselectedXs).isNotEmpty()
+        assertThat(rtlSelectedXs.average()).isGreaterThan(rtlUnselectedXs.average())
+    }
+
+    @Composable
+    @RemoteComposable
+    private fun TestSlider() {
+        RemoteSlider(
+            value = 0.25f.rf,
+            steps = 0,
+            valueRange = 0f..1f,
+            segmented = false,
+            modifier = RemoteModifier.size(200.rdp, 52.rdp),
+            colors =
+                RemoteSliderDefaults.sliderColors(
+                    containerColor = RemoteColor.Black,
+                    selectedBarColor = RemoteColor.Red,
+                    unselectedBarColor = RemoteColor.Blue,
+                ),
+            decreaseIcon = {},
+            increaseIcon = {},
+        )
+    }
+
+    private fun isSelectedBar(color: Color): Boolean =
+        color.red > 0.9f && color.green < 0.1f && color.blue < 0.1f
+
+    private fun isUnselectedBar(color: Color): Boolean =
+        color.blue > 0.9f && color.red < 0.1f && color.green < 0.1f
 }

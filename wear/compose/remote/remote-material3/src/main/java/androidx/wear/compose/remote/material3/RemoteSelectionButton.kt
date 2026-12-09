@@ -20,12 +20,14 @@ package androidx.wear.compose.remote.material3
 
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.action.RemoteAction
+import androidx.compose.remote.creation.compose.capture.LocalRemoteLayoutDirection
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.RemoteCornerRadius
+import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
 import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.layout.RemotePaddingValues
 import androidx.compose.remote.creation.compose.layout.RemoteRow
@@ -61,8 +63,6 @@ import androidx.compose.remote.creation.compose.state.toRad
 import androidx.compose.remote.creation.compose.text.RemoteTextAlign
 import androidx.compose.remote.creation.compose.text.RemoteTextOverflow
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
 
 /**
  * Returns the progress of a selection control, such as a checkbox, switch or radio dot, from
@@ -322,7 +322,7 @@ internal fun RemoteSwitchControl(
     modifier: RemoteModifier = RemoteModifier,
     progress: RemoteFloat = checked.select(1f.rf, 0f.rf),
 ) {
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val isRtl = LocalRemoteLayoutDirection.current == RemoteLayoutDirection.Rtl
 
     RemoteCanvas(modifier = modifier.size(32.rdp, 24.rdp)) {
         val trackWidthPx = 32.rdp.toPx()

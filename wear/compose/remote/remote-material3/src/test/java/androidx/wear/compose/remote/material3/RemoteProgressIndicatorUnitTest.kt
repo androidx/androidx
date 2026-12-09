@@ -16,7 +16,9 @@
 
 package androidx.wear.compose.remote.material3
 
+import androidx.compose.remote.creation.compose.capture.LocalRemoteLayoutDirection
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.state.RemoteColor
@@ -28,6 +30,7 @@ import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.ri
 import androidx.compose.remote.player.compose.test.utils.TestClock
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -169,6 +172,31 @@ class RemoteProgressIndicatorUnitTest {
 
         dynamicPainter.setFloat(StrokeWidthName, -8f)
         assertThat(dynamicPainter.countDrawnPixels()).isEqualTo(0)
+    }
+
+    @Test
+    fun linear_rtl_flipsIndicatorToRight() {
+        val ltrPainter = painterRule.paintDocument {
+            RemoteLinearProgressIndicator(progress = 0.25f.rf, colors = testColors())
+        }
+        // Read pixels before calling paintDocument again, since DocumentPainterRule renders into a
+        // single shared host slot lazily on pixel read.
+        val ltrLeftPixels = ltrPainter.countRegionPixels(20 until 100, ::isIndicator)
+        val ltrRightPixels = ltrPainter.countRegionPixels(400 until 480, ::isIndicator)
+        assertThat(ltrLeftPixels).isGreaterThan(0)
+        assertThat(ltrRightPixels).isEqualTo(0)
+
+        val rtlPainter = painterRule.paintDocument {
+            CompositionLocalProvider(
+                LocalRemoteLayoutDirection provides RemoteLayoutDirection.Rtl
+            ) {
+                RemoteLinearProgressIndicator(progress = 0.25f.rf, colors = testColors())
+            }
+        }
+        val rtlLeftPixels = rtlPainter.countRegionPixels(20 until 100, ::isIndicator)
+        val rtlRightPixels = rtlPainter.countRegionPixels(400 until 480, ::isIndicator)
+        assertThat(rtlRightPixels).isGreaterThan(0)
+        assertThat(rtlLeftPixels).isEqualTo(0)
     }
 
     @Test
