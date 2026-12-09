@@ -35,6 +35,7 @@ import androidx.compose.foundation.text.selection.MouseSelectionObserver
 import androidx.compose.foundation.text.selection.addPlatformTextContextMenuItems
 import androidx.compose.foundation.text.startLookUpActivity
 import androidx.compose.foundation.text.textItem
+import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.platform.Clipboard
@@ -47,7 +48,9 @@ import kotlinx.coroutines.launch
 internal actual fun Modifier.addBasicTextFieldTextContextMenuComponents(
     state: TextFieldSelectionState,
     coroutineScope: CoroutineScope,
+    isPassword: State<Boolean>,
 ): Modifier = addTextContextMenuComponentsWithContext { context ->
+    val isPasswordInput = isPassword.value || state.isPassword
     fun TextContextMenuBuilderScope.textFieldItem(
         item: TextContextMenuItems,
         enabled: Boolean,
@@ -72,7 +75,7 @@ internal actual fun Modifier.addBasicTextFieldTextContextMenuComponents(
         }
     }
 
-    val visualText = state.textFieldState.visualText.takeIf { !state.isPassword }
+    val visualText = state.textFieldState.visualText.takeIf { !isPasswordInput }
     addPlatformTextContextMenuItems(
         context = context,
         editable = state.editable,
@@ -87,8 +90,10 @@ internal actual fun Modifier.addBasicTextFieldTextContextMenuComponents(
                 copy(cancelSelection = textToolbarShown)
             }
             textFieldSuspendItem(Paste, enabled = canShowPasteMenuItem()) { paste() }
-            if (Build.VERSION.SDK_INT >= 37) {
-                textFieldItem(LookUp, enabled = canShowLookUpMenuItem(context)) { lookUp(context) }
+            if (Build.VERSION.SDK_INT >= 37 && !isPasswordInput) {
+                textFieldItem(LookUp, enabled = canShowLookUpMenuItem(context)) {
+                    lookUp(context)
+                }
             }
             textFieldItem(
                 item = SelectAll,
@@ -159,6 +164,8 @@ internal fun TextFieldSelectionState.canShowLookUpMenuItem(context: Context): Bo
 }
 
 internal fun TextFieldSelectionState.lookUp(context: Context) {
+    if (!isCopyAllowed()) return
+
     val selectedText = textFieldState.visualText.getSelectedText().toString()
     startLookUpActivity(context, selectedText)
 }

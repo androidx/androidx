@@ -409,3 +409,11 @@ public class KeyboardOptions(
         )
     }
 }
+
+internal fun KeyboardType.isPassword(): Boolean =
+    this == KeyboardType.Password ||
+        this == KeyboardType.NumberPassword ||
+        this == KeyboardType.PasswordVisible ||
+        this == KeyboardType.DecimalPassword ||
+        this == KeyboardType.NumberPasswordSigned ||
+        this == KeyboardType.DecimalPasswordSigned

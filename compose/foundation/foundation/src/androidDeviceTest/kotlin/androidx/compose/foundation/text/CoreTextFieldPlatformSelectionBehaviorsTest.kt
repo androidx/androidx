@@ -29,11 +29,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
@@ -181,5 +186,71 @@ class CoreTextFieldPlatformSelectionBehaviorsTest(override val testLongPress: Bo
             "abc def ghi",
             TextRange(4, 7),
         )
+    }
+
+    @Test
+    fun passwordVisualTransformation_doesNotCallPlatformSelectionBehaviors() =
+        assertNoPlatformSelectionBehaviorsCalls(
+            visualTransformation = PasswordVisualTransformation()
+        )
+
+    @Test
+    fun passwordKeyboardType_doesNotCallPlatformSelectionBehaviors() =
+        assertNoPlatformSelectionBehaviorsCalls(
+            imeOptions = ImeOptions(keyboardType = KeyboardType.PasswordVisible)
+        )
+
+    @Test
+    fun dynamicToggleToPassword_stopsCallingPlatformSelectionBehaviors() {
+        var value by mutableStateOf(TextFieldValue("abc def ghi"))
+        var visualTransformation by mutableStateOf<VisualTransformation>(VisualTransformation.None)
+        rule.setTextFieldTestContent {
+            CoreTextField(
+                value = value,
+                onValueChange = { value = it },
+                textStyle = defaultTextStyle,
+                visualTransformation = visualTransformation,
+                modifier = Modifier.testTag(TAG).width(200.dp),
+            )
+        }
+
+        performLongPressOrDoubleClick { Offset(x = fontSize.toPx() * 5, y = fontSize.toPx() / 2) }
+        platformSelectionBehaviorsRule.expectSuggestSelectionForLongPressOrDoubleClick(
+            "abc def ghi",
+            TextRange(4, 7),
+        )
+        expectOnShowContextMenu("abc def ghi", TextRange(4, 7))
+
+        visualTransformation = PasswordVisualTransformation()
+        rule.waitForIdle()
+        performLongPressOrDoubleClick { Offset(x = fontSize.toPx() * 2, y = fontSize.toPx() / 2) }
+        rule.onNodeWithTag(TAG).performMouseInput { rightClick(center) }
+        rule.waitForIdle()
+        assertThat(value.selection.collapsed).isFalse()
+        platformSelectionBehaviorsRule.assertNoMoreCalls()
+    }
+
+    private fun assertNoPlatformSelectionBehaviorsCalls(
+        visualTransformation: VisualTransformation = VisualTransformation.None,
+        imeOptions: ImeOptions = ImeOptions.Default,
+    ) {
+        var value by mutableStateOf(TextFieldValue("abc def ghi"))
+        rule.setTextFieldTestContent {
+            CoreTextField(
+                value = value,
+                onValueChange = { value = it },
+                textStyle = defaultTextStyle,
+                visualTransformation = visualTransformation,
+                imeOptions = imeOptions,
+                modifier = Modifier.testTag(TAG).width(200.dp),
+            )
+        }
+
+        performLongPressOrDoubleClick { Offset(x = fontSize.toPx() * 2, y = fontSize.toPx() / 2) }
+        rule.onNodeWithTag(TAG).performMouseInput { rightClick(center) }
+        rule.waitForIdle()
+
+        assertThat(value.selection.collapsed).isFalse()
+        platformSelectionBehaviorsRule.assertNoMoreCalls()
     }
 }

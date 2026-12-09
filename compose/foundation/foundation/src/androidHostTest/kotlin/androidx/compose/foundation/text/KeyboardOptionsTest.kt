@@ -23,6 +23,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PlatformImeOptions
 import androidx.compose.ui.text.intl.LocaleList
 import com.google.common.truth.Truth.assertThat
+import kotlin.reflect.full.memberProperties
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -126,5 +127,52 @@ class KeyboardOptionsTest {
             )
 
         assertThat(receiver.fillUnspecifiedValuesWith(other)).isEqualTo(receiver)
+    }
+
+    @Test
+    fun keyboardType_isPassword() {
+        val passwordTypes =
+            setOf(
+                KeyboardType.Password,
+                KeyboardType.NumberPassword,
+                KeyboardType.PasswordVisible,
+                KeyboardType.DecimalPassword,
+                KeyboardType.NumberPasswordSigned,
+                KeyboardType.DecimalPasswordSigned,
+            )
+        passwordTypes.forEach { assertThat(it.isPassword()).isTrue() }
+
+        val nonPasswordTypes =
+            setOf(
+                KeyboardType.Unspecified,
+                KeyboardType.Text,
+                KeyboardType.Ascii,
+                KeyboardType.Number,
+                KeyboardType.Phone,
+                KeyboardType.Uri,
+                KeyboardType.Email,
+                KeyboardType.Decimal,
+                KeyboardType.PostalAddress,
+                KeyboardType.PersonName,
+                KeyboardType.EmailSubject,
+                KeyboardType.ShortMessage,
+                KeyboardType.LongMessage,
+                KeyboardType.Filter,
+                KeyboardType.Phonetic,
+                KeyboardType.DateTime,
+                KeyboardType.Date,
+                KeyboardType.Time,
+                KeyboardType.NumberSigned,
+                KeyboardType.DecimalSigned,
+            )
+        nonPasswordTypes.forEach { assertThat(it.isPassword()).isFalse() }
+
+        val allTypes =
+            KeyboardType.Companion::class
+                .memberProperties
+                .filter { it.returnType.classifier == KeyboardType::class }
+                .map { it.get(KeyboardType.Companion) as KeyboardType }
+                .toSet()
+        assertThat(allTypes).containsExactlyElementsIn(passwordTypes + nonPasswordTypes)
     }
 }

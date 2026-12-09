@@ -52,6 +52,7 @@ import androidx.compose.runtime.DontMemoize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.RecomposeScope
+import androidx.compose.runtime.State
 import androidx.compose.runtime.currentRecomposeScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -105,7 +106,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.EditProcessor
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.ImeOptions
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
@@ -302,6 +302,10 @@ internal fun CoreTextField(
     val coroutineScope = rememberCoroutineScope()
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
 
+    val isPassword = visualTransformation is PasswordVisualTransformation
+    val isPasswordInput = isPassword || imeOptions.keyboardType.isPassword()
+    val isPasswordInputState = rememberUpdatedState(isPasswordInput)
+
     val manager = remember { TextFieldSelectionManager(undoManager) }
     manager.offsetMapping = offsetMapping
     manager.visualTransformation = visualTransformation
@@ -316,13 +320,15 @@ internal fun CoreTextField(
     manager.editable = !readOnly
     manager.enabled = enabled
     @OptIn(ExperimentalFoundationApi::class)
-    if (ComposeFoundationFlags.isSmartSelectionEnabled) {
-        manager.platformSelectionBehaviors =
+    manager.platformSelectionBehaviors =
+        if (ComposeFoundationFlags.isSmartSelectionEnabled && !isPasswordInput) {
             rememberPlatformSelectionBehaviors(
                 SelectedTextType.EditableText,
                 textStyle.localeList ?: LocalLocaleList.current,
             )
-    }
+        } else {
+            null
+        }
 
     rememberClipboardEventsHandler(
         isEnabled = state.hasFocus,
@@ -446,7 +452,6 @@ internal fun CoreTextField(
         }
     }
 
-    val isPassword = visualTransformation is PasswordVisualTransformation
     val semanticsModifier =
         CoreTextFieldSemanticsModifier(
             transformedText,
@@ -495,9 +500,7 @@ internal fun CoreTextField(
             imeAction = imeOptions.imeAction,
         )
 
-    val handwritingEnabled =
-        imeOptions.keyboardType != KeyboardType.Password &&
-            imeOptions.keyboardType != KeyboardType.NumberPassword
+    val handwritingEnabled = !isPasswordInput
     val stylusHandwritingModifier =
         Modifier.stylusHandwriting(writeable, handwritingEnabled) {
             // If this is a password field, we can't trigger handwriting.
@@ -548,7 +551,7 @@ internal fun CoreTextField(
             .then(pointerModifier)
             .then(semanticsModifier)
             .onGloballyPositioned @DontMemoize { state.layoutResult?.decorationBoxCoordinates = it }
-            .addContextMenuComponents(manager, coroutineScope)
+            .addContextMenuComponents(manager, coroutineScope, isPasswordInputState)
             .textFieldOverlay(state, imeOptions, interactionSource)
 
     val showHandleAndMagnifier =
@@ -1235,9 +1238,14 @@ private fun notifyFocusedRect(
 private fun Modifier.addContextMenuComponents(
     textFieldSelectionManager: TextFieldSelectionManager,
     coroutineScope: CoroutineScope,
+    isPassword: State<Boolean>,
 ): Modifier =
     if (ComposeFoundationFlags.isNewContextMenuEnabled)
-        addBasicTextFieldTextContextMenuComponents(textFieldSelectionManager, coroutineScope)
+        addBasicTextFieldTextContextMenuComponents(
+            textFieldSelectionManager,
+            coroutineScope,
+            isPassword,
+        )
     else this
 
 /**

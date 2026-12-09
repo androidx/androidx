@@ -20,6 +20,8 @@ import android.os.Looper
 import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.contextmenu.ContextMenuItemLabels
+import androidx.compose.foundation.contextmenu.ProcessTextItemOverrideRule
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.internal.toClipEntry
 import androidx.compose.foundation.layout.Box
@@ -99,6 +101,9 @@ internal class BasicSecureTextFieldTest {
     @get:Rule val rule = createComposeRule().apply { mainClock.autoAdvance = false }
 
     @get:Rule val immRule = ComposeInputMethodManagerTestRule()
+
+    @get:Rule
+    val processTextRule = ProcessTextItemOverrideRule(ContextMenuItemLabels.PROCESS_TEXT_1)
 
     private val inputMethodInterceptor = InputMethodInterceptor(rule)
 
@@ -631,6 +636,7 @@ internal class BasicSecureTextFieldTest {
         assertThat(actualLabels).isNotEmpty()
         assertThat(actualLabels).doesNotContain("Cut")
         assertThat(actualLabels).doesNotContain("Copy")
+        assertThat(actualLabels).doesNotContain(ContextMenuItemLabels.PROCESS_TEXT_1)
 
         rule.mainClock.autoAdvance = false
     }

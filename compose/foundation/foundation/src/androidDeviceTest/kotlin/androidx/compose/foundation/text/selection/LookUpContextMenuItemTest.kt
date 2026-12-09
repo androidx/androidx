@@ -101,6 +101,15 @@ class LookUpContextMenuItemTest {
     }
 
     @Test
+    fun textFieldSelectionState_lookUp_password_doesNotStartActivity() {
+        val state = createTextFieldSelectionState(TextRange(0, 5), isPassword = true)
+
+        state.lookUp(mockContext)
+
+        verify(mockContext, never()).startActivity(any())
+    }
+
+    @Test
     @SdkSuppress(maxSdkVersion = 36)
     fun textFieldSelectionState_canShowLookUpMenuItem_beforeApi37() {
         val state = createTextFieldSelectionState(TextRange(0, 5))

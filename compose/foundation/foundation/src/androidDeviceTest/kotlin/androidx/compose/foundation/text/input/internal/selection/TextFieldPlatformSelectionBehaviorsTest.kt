@@ -17,23 +17,33 @@
 package androidx.compose.foundation.text.input.internal.selection
 
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.OutputTransformationPerGlyph
 import androidx.compose.foundation.text.PlatformSelectionBehaviorCommonTestCases
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.insert
 import androidx.compose.foundation.text.selection.gestures.util.longPress
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
@@ -178,5 +188,76 @@ class TextFieldPlatformSelectionBehaviorsTest(override val testLongPress: Boolea
             TextRange(4, 7),
         )
         expectOnShowContextMenu("abc *** def", TextRange(4, 7))
+    }
+
+    @Test
+    fun secureTextField_visible_doesNotCallPlatformSelectionBehaviors() =
+        assertNoPlatformSelectionBehaviorsCalls { state ->
+            BasicSecureTextField(
+                state = state,
+                textStyle = defaultTextStyle,
+                textObfuscationMode = TextObfuscationMode.Visible,
+                modifier = Modifier.testTag(TAG).width(200.dp),
+            )
+        }
+
+    @Test
+    fun passwordKeyboardType_viaInputTransformation_doesNotCallPlatformSelectionBehaviors() =
+        assertNoPlatformSelectionBehaviorsCalls { state ->
+            BasicTextField(
+                state = state,
+                textStyle = defaultTextStyle,
+                inputTransformation =
+                    object : InputTransformation {
+                        override val keyboardOptions =
+                            KeyboardOptions(keyboardType = KeyboardType.PasswordVisible)
+
+                        override fun TextFieldBuffer.transformInput() {}
+                    },
+                modifier = Modifier.testTag(TAG).width(200.dp),
+            )
+        }
+
+    @Test
+    fun dynamicToggleKeyboardType_updatesPlatformSelectionBehaviors() {
+        val state = TextFieldState("abc def ghi")
+        var keyboardType by mutableStateOf(KeyboardType.Text)
+        rule.setTextFieldTestContent {
+            BasicTextField(
+                state = state,
+                textStyle = defaultTextStyle,
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                modifier = Modifier.testTag(TAG).width(200.dp),
+            )
+        }
+
+        performLongPressOrDoubleClick { Offset(x = fontSize.toPx() * 5, y = fontSize.toPx() / 2) }
+        platformSelectionBehaviorsRule.expectSuggestSelectionForLongPressOrDoubleClick(
+            "abc def ghi",
+            TextRange(4, 7),
+        )
+        expectOnShowContextMenu("abc def ghi", TextRange(4, 7))
+
+        keyboardType = KeyboardType.Password
+        rule.waitForIdle()
+        performLongPressOrDoubleClick { Offset(x = fontSize.toPx() * 2, y = fontSize.toPx() / 2) }
+        rule.onNodeWithTag(TAG).performMouseInput { rightClick(center) }
+        rule.waitForIdle()
+        assertThat(state.selection.collapsed).isFalse()
+        platformSelectionBehaviorsRule.assertNoMoreCalls()
+    }
+
+    private fun assertNoPlatformSelectionBehaviorsCalls(
+        content: @Composable (TextFieldState) -> Unit
+    ) {
+        val state = TextFieldState("abc def ghi")
+        rule.setTextFieldTestContent { content(state) }
+
+        performLongPressOrDoubleClick { Offset(x = fontSize.toPx() * 5, y = fontSize.toPx() / 2) }
+        rule.onNodeWithTag(TAG).performMouseInput { rightClick(center) }
+        rule.waitForIdle()
+
+        assertThat(state.selection.collapsed).isFalse()
+        platformSelectionBehaviorsRule.assertNoMoreCalls()
     }
 }
