@@ -32,14 +32,17 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.measureTime
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
@@ -47,6 +50,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class BackupDeviceShellTest {
 
     @get:Rule val tempFolder = TemporaryFolder()
@@ -92,7 +96,7 @@ class BackupDeviceShellTest {
 
     /** Some tools take their time to exit after their last line, which tells all there is. */
     @Test
-    fun execWithALastLineReturnsOnThatLineWithoutWaitingForTheCommandToExit() = runBlocking {
+    fun execWithALastLineReturnsOnThatLineWithoutWaitingForTheCommandToExit() = runTest {
         device.onShell {
             shellOutput(stdout = "Running\nResult: 1\nBye\n", stderr = "warning\n")
         }
@@ -136,13 +140,14 @@ class BackupDeviceShellTest {
 
     /** A caller that stops waiting, such as on a timeout, must not leave the command running. */
     @Test
-    fun execWithALastLineEndsTheCommandWhenItIsCancelled() = runBlocking {
+    fun execWithALastLineEndsTheCommandWhenItIsCancelled() = runTest {
         device.onShell { shellOutput("Running\n") }
         device.lingerOn { true }
 
         val output = withTimeoutOrNull(100.milliseconds) { shell.exec("tool", Regex("Result")) }
 
         assertNull(output)
+        assertEquals(100L, currentTime)
         assertEquals(listOf("tool"), device.commands)
         assertEquals(emptyList(), device.runningCommands)
     }
@@ -156,45 +161,42 @@ class BackupDeviceShellTest {
     }
 
     @Test
-    fun execTimesOutWithCommandAndDeviceSerialInMessage() {
+    fun execTimesOutWithCommandAndDeviceSerialInMessage() = runTest {
         val shortShell =
             BackupDeviceShell(device.session, FAKE_SERIAL, defaultCommandTimeout = 100.milliseconds)
         device.hangOn { it == "pm clear com.example.app" }
 
-        val e =
-            assertFailsWith<IOException> {
-                runBlocking { shortShell.exec("pm clear com.example.app") }
-            }
+        val e = assertFailsWith<IOException> { shortShell.exec("pm clear com.example.app") }
 
         assertEquals(
             "Command 'pm clear com.example.app' on $FAKE_SERIAL timed out after 100ms",
             e.message,
         )
+        assertEquals(100L, currentTime)
         assertEquals(emptyList(), device.runningCommands)
     }
 
     @Test
-    fun execWithLastLineTimesOutWithCommandAndDeviceSerialInMessage() {
+    fun execWithLastLineTimesOutWithCommandAndDeviceSerialInMessage() = runTest {
         val shortShell =
             BackupDeviceShell(device.session, FAKE_SERIAL, defaultCommandTimeout = 100.milliseconds)
         device.hangOn { it == "bmgr backupnow @pm@ com.example.app" }
 
         val e =
             assertFailsWith<IOException> {
-                runBlocking {
-                    shortShell.exec("bmgr backupnow @pm@ com.example.app", Regex("done"))
-                }
+                shortShell.exec("bmgr backupnow @pm@ com.example.app", Regex("done"))
             }
 
         assertEquals(
             "Command 'bmgr backupnow @pm@ com.example.app' on $FAKE_SERIAL timed out after 100ms",
             e.message,
         )
+        assertEquals(100L, currentTime)
         assertEquals(emptyList(), device.runningCommands)
     }
 
     @Test
-    fun pullFileAndPushFileTimeOutWithPathAndDeviceSerialInMessage() {
+    fun pullFileAndPushFileTimeOutWithPathAndDeviceSerialInMessage() = runTest {
         val shortShell =
             BackupDeviceShell(device.session, FAKE_SERIAL, defaultCommandTimeout = 100.milliseconds)
         device.hangOnTransfer { true }
@@ -202,7 +204,7 @@ class BackupDeviceShellTest {
 
         val pullError =
             assertFailsWith<IOException> {
-                runBlocking { shortShell.pullFile("/data/local/tmp/out.json", hostFile) }
+                shortShell.pullFile("/data/local/tmp/out.json", hostFile)
             }
         assertEquals(
             "Command 'pull /data/local/tmp/out.json' on $FAKE_SERIAL timed out after 100ms",
@@ -211,39 +213,39 @@ class BackupDeviceShellTest {
 
         val pushError =
             assertFailsWith<IOException> {
-                runBlocking { shortShell.pushFile(hostFile, "/data/local/tmp/in.json") }
+                shortShell.pushFile(hostFile, "/data/local/tmp/in.json")
             }
         assertEquals(
             "Command 'push /data/local/tmp/in.json' on $FAKE_SERIAL timed out after 100ms",
             pushError.message,
         )
+        assertEquals(200L, currentTime)
     }
 
     @Test
-    fun instrumentUsesCallerSuppliedTimeout() = runBlocking {
+    fun instrumentUsesCallerSuppliedTimeout() = runTest {
         val shortShell =
             BackupDeviceShell(device.session, FAKE_SERIAL, defaultCommandTimeout = 50.milliseconds)
         device.hangOn { it.startsWith("am instrument") }
 
-        val elapsed = measureTime {
-            val e =
-                assertFailsWith<IOException> {
-                    shortShell.instrument(
-                        "com.example.app.test/Runner",
-                        mapOf("actionClass" to "com.example.A"),
-                        timeout = 250.milliseconds,
-                    )
-                }
-            assertTrue(e.message.orEmpty().contains("am instrument -w"), e.message)
-            assertTrue(e.message.orEmpty().contains(FAKE_SERIAL), e.message)
-            assertTrue(e.message.orEmpty().contains("250ms"), e.message)
-        }
+        val start = currentTime
+        val e =
+            assertFailsWith<IOException> {
+                shortShell.instrument(
+                    "com.example.app.test/Runner",
+                    mapOf("actionClass" to "com.example.A"),
+                    timeout = 250.milliseconds,
+                )
+            }
 
-        assertTrue(elapsed >= 200.milliseconds, "Timed out too early at $elapsed")
+        assertTrue(e.message.orEmpty().contains("am instrument -w"), e.message)
+        assertTrue(e.message.orEmpty().contains(FAKE_SERIAL), e.message)
+        assertTrue(e.message.orEmpty().contains("250ms"), e.message)
+        assertEquals(250L, currentTime - start)
     }
 
     @Test
-    fun installPackageUsesInstallTimeoutRatherThanDefaultCommandTimeout() {
+    fun installPackageUsesInstallTimeoutRatherThanDefaultCommandTimeout() = runTest {
         val shortShell =
             BackupDeviceShell(
                 device.session,
@@ -254,17 +256,13 @@ class BackupDeviceShellTest {
         device.hangOn { it.startsWith("pm install") }
         val apk = tempFolder.newFile("app.apk").toPath()
 
-        val elapsed = measureTime {
-            val e =
-                assertFailsWith<IOException> {
-                    runBlocking { shortShell.installPackage(apk, listOf("-r")) }
-                }
-            assertTrue(e.message.orEmpty().contains("pm install -r"), e.message)
-            assertTrue(e.message.orEmpty().contains(FAKE_SERIAL), e.message)
-            assertTrue(e.message.orEmpty().contains("250ms"), e.message)
-        }
+        val start = currentTime
+        val e = assertFailsWith<IOException> { shortShell.installPackage(apk, listOf("-r")) }
 
-        assertTrue(elapsed >= 200.milliseconds, "Timed out too early at $elapsed")
+        assertTrue(e.message.orEmpty().contains("pm install -r"), e.message)
+        assertTrue(e.message.orEmpty().contains(FAKE_SERIAL), e.message)
+        assertTrue(e.message.orEmpty().contains("250ms"), e.message)
+        assertEquals(250L, currentTime - start)
     }
 
     @Test
@@ -592,16 +590,18 @@ class BackupDeviceShellTest {
     }
 
     @Test
-    fun waitForBootCompletedReturnsAtOnceWhenAlreadyBooted() = runBlocking {
+    fun waitForBootCompletedReturnsAtOnceWhenAlreadyBooted() = runTest {
         device.onShell { if (it == "getprop sys.boot_completed") shellOutput("1\n") else null }
+        val testShell = shellWithTestClock()
 
-        shell.waitForBootCompleted(timeout = 1.seconds, pollInterval = 50.milliseconds)
+        testShell.waitForBootCompleted(timeout = 1.seconds, pollInterval = 50.milliseconds)
 
         assertEquals(listOf("getprop sys.boot_completed"), device.commands)
+        assertEquals(0L, currentTime)
     }
 
     @Test
-    fun waitForBootCompletedPollsUntilPropertyBecomesOne() = runBlocking {
+    fun waitForBootCompletedPollsUntilPropertyBecomesOne() = runTest {
         var polls = 0
         device.onShell { command ->
             if (command == "getprop sys.boot_completed") {
@@ -614,60 +614,52 @@ class BackupDeviceShellTest {
                 null
             }
         }
+        val testShell = shellWithTestClock()
 
-        shell.waitForBootCompleted(timeout = 5.seconds, pollInterval = 20.milliseconds)
+        testShell.waitForBootCompleted(timeout = 5.seconds, pollInterval = 20.milliseconds)
 
         assertEquals(3, polls)
+        assertEquals(40L, currentTime)
     }
 
     @Test
-    fun waitForBootCompletedThrowsWhenDeviceDoesNotFinishBootingInTime() {
+    fun waitForBootCompletedThrowsWhenDeviceDoesNotFinishBootingInTime() = runTest {
         device.onShell { if (it == "getprop sys.boot_completed") shellOutput("0\n") else null }
+        val testShell = shellWithTestClock()
 
         val e =
             assertFailsWith<IOException> {
-                runBlocking {
-                    shell.waitForBootCompleted(
-                        timeout = 120.milliseconds,
-                        pollInterval = 25.milliseconds,
-                    )
-                }
+                testShell.waitForBootCompleted(
+                    timeout = 120.milliseconds,
+                    pollInterval = 25.milliseconds,
+                )
             }
 
         assertEquals(
             "Device $FAKE_SERIAL did not finish booting (sys.boot_completed != 1) within 120ms",
             e.message,
         )
+        assertEquals(120L, currentTime)
     }
 
     @Test
-    fun waitForBootCompletedRespectsTimeoutWhenGetpropHangs() {
+    fun waitForBootCompletedRespectsTimeoutWhenGetpropHangs() = runTest {
         device.hangOn { it == "getprop sys.boot_completed" }
-        val boundedShell =
-            BackupDeviceShell(device.session, FAKE_SERIAL, defaultCommandTimeout = 5.seconds)
+        val boundedShell = shellWithTestClock(defaultCommandTimeout = 5.seconds)
 
-        val (e, elapsed) =
-            run {
-                lateinit var caught: IOException
-                val duration = measureTime {
-                    caught =
-                        assertFailsWith<IOException> {
-                            runBlocking {
-                                boundedShell.waitForBootCompleted(
-                                    timeout = 120.milliseconds,
-                                    pollInterval = 25.milliseconds,
-                                )
-                            }
-                        }
-                }
-                caught to duration
+        val e =
+            assertFailsWith<IOException> {
+                boundedShell.waitForBootCompleted(
+                    timeout = 120.milliseconds,
+                    pollInterval = 25.milliseconds,
+                )
             }
 
         assertEquals(
             "Device $FAKE_SERIAL did not finish booting (sys.boot_completed != 1) within 120ms",
             e.message,
         )
-        assertTrue(elapsed < 2.seconds, "Hung for $elapsed instead of timing out near 120ms")
+        assertEquals(120L, currentTime)
     }
 
     @Test
@@ -690,7 +682,7 @@ class BackupDeviceShellTest {
 
     /** Android versions without `pm unstop` report it as an unknown command. */
     @Test
-    fun unstopPackageStartsTheLauncherActivityThenGoesHomeWithoutPmUnstop() = runBlocking {
+    fun unstopPackageStartsTheLauncherActivityThenGoesHomeWithoutPmUnstop() = runTest {
         device.onShell { command ->
             when {
                 command == "dumpsys package $PACKAGE" ->
@@ -1162,7 +1154,7 @@ class BackupDeviceShellTest {
     }
 
     @Test
-    fun waitForUserUnlockedPollsTransientLockedStatesUntilUnlocked() = runBlocking {
+    fun waitForUserUnlockedPollsTransientLockedStatesUntilUnlocked() = runTest {
         var polls = 0
         device.onShell { cmd ->
             if (cmd == "am get-started-user-state 0") {
@@ -1176,9 +1168,10 @@ class BackupDeviceShellTest {
                 null
             }
         }
+        val testShell = shellWithTestClock()
 
         val state =
-            shell.waitForUserUnlocked(
+            testShell.waitForUserUnlocked(
                 userId = 0,
                 timeout = 5.seconds,
                 pollInterval = 15.milliseconds,
@@ -1186,41 +1179,49 @@ class BackupDeviceShellTest {
 
         assertEquals(BackupDeviceShell.USER_STATE_RUNNING_UNLOCKED, state)
         assertEquals(4, polls)
+        assertEquals(45L, currentTime)
     }
 
     @Test
-    fun waitForUserUnlockedReturnsImmediatelyWhenUnlockedOrNull(): Unit = runBlocking {
+    fun waitForUserUnlockedReturnsImmediatelyWhenUnlockedOrNull() = runTest {
+        val testShell = shellWithTestClock()
         device.onShell { shellOutput("RUNNING_UNLOCKED\n") }
         assertEquals(
             BackupDeviceShell.USER_STATE_RUNNING_UNLOCKED,
-            shell.waitForUserUnlocked(userId = 0, timeout = 5.seconds, pollInterval = 1.seconds),
+            testShell.waitForUserUnlocked(
+                userId = 0,
+                timeout = 5.seconds,
+                pollInterval = 1.seconds,
+            ),
         )
         assertEquals(listOf("am get-started-user-state 0"), device.commands)
 
         device.onShell { shellOutput("User is not started: 0\n") }
         assertNull(
-            shell.waitForUserUnlocked(userId = 0, timeout = 5.seconds, pollInterval = 1.seconds)
+            testShell.waitForUserUnlocked(userId = 0, timeout = 5.seconds, pollInterval = 1.seconds)
         )
         assertEquals(2, device.commands.size)
+        assertEquals(0L, currentTime)
 
-        assertFailsWith<IllegalArgumentException> {
-            runBlocking { shell.waitForUserUnlocked(userId = -1) }
-        }
+        assertFailsWith<IllegalArgumentException> { testShell.waitForUserUnlocked(userId = -1) }
     }
 
     @Test
-    fun waitForUserUnlockedReturnsLastLockedStateOnTimeoutAndHangingPoll() = runBlocking {
+    fun waitForUserUnlockedReturnsLastLockedStateOnTimeoutAndHangingPoll() = runTest {
+        val testShell = shellWithTestClock()
         device.onShell {
             if (it == "am get-started-user-state 0") shellOutput("RUNNING_LOCKED\n") else null
         }
 
+        val timedOutStart = currentTime
         val timedOutState =
-            shell.waitForUserUnlocked(
+            testShell.waitForUserUnlocked(
                 userId = 0,
                 timeout = 120.milliseconds,
                 pollInterval = 25.milliseconds,
             )
         assertEquals(BackupDeviceShell.USER_STATE_RUNNING_LOCKED, timedOutState)
+        assertEquals(120L, currentTime - timedOutStart)
 
         var polls = 0
         device.onShell { cmd ->
@@ -1232,20 +1233,17 @@ class BackupDeviceShellTest {
             }
         }
         device.hangOn { it == "am get-started-user-state 0" && polls >= 1 }
-        val boundedShell =
-            BackupDeviceShell(device.session, FAKE_SERIAL, defaultCommandTimeout = 5.seconds)
+        val boundedShell = shellWithTestClock(defaultCommandTimeout = 5.seconds)
 
-        var hungState: String? = null
-        val elapsed = measureTime {
-            hungState =
-                boundedShell.waitForUserUnlocked(
-                    userId = 0,
-                    timeout = 120.milliseconds,
-                    pollInterval = 20.milliseconds,
-                )
-        }
+        val hungStart = currentTime
+        val hungState =
+            boundedShell.waitForUserUnlocked(
+                userId = 0,
+                timeout = 120.milliseconds,
+                pollInterval = 20.milliseconds,
+            )
         assertEquals(BackupDeviceShell.USER_STATE_RUNNING_UNLOCKING, hungState)
-        assertTrue(elapsed < 2.seconds, "Hung for $elapsed instead of timing out near 120ms")
+        assertEquals(120L, currentTime - hungStart)
     }
 
     @Test
@@ -1503,18 +1501,18 @@ class BackupDeviceShellTest {
      * force-stop` already tore the task down.
      */
     @Test
-    fun clearPackageDataWaitsOutTheSettleTimeAfterItRemovedATask() = runBlocking {
+    fun clearPackageDataWaitsOutTheSettleTimeAfterItRemovedATask() = runTest {
         val shell = shellWithTaskRemoval(settleTime = 300.milliseconds, timeout = 5.seconds)
         var listings = 0
         onClearedDevice { if (++listings == 1) taskList(TASK) else taskList() }
 
-        val elapsed = measureTime { shell.clearPackageData(PACKAGE) }
+        shell.clearPackageData(PACKAGE)
 
         assertEquals(
             listOf("am stack list", "am force-stop $PACKAGE", "pm clear $PACKAGE", "am stack list"),
             device.commands,
         )
-        assertTrue(elapsed >= 300.milliseconds, "Returned after $elapsed")
+        assertEquals(300L, currentTime)
     }
 
     /**
@@ -1522,7 +1520,7 @@ class BackupDeviceShellTest {
      * defeat the task-removal settle wait even if force-stop removes the task before `pm clear`.
      */
     @Test
-    fun clearPackageDataChecksTasksBeforeForceStopSoTaskRemovalWaitIsNotDefeated() = runBlocking {
+    fun clearPackageDataChecksTasksBeforeForceStopSoTaskRemovalWaitIsNotDefeated() = runTest {
         val shell = shellWithTaskRemoval(settleTime = 200.milliseconds, timeout = 5.seconds)
         var forceStopped = false
         device.onShell { command ->
@@ -1537,18 +1535,18 @@ class BackupDeviceShellTest {
             }
         }
 
-        val elapsed = measureTime { shell.clearPackageData(PACKAGE) }
+        shell.clearPackageData(PACKAGE)
 
         assertEquals(
             listOf("am stack list", "am force-stop $PACKAGE", "pm clear $PACKAGE", "am stack list"),
             device.commands,
         )
-        assertTrue(elapsed >= 200.milliseconds, "Returned after $elapsed")
+        assertEquals(200L, currentTime)
     }
 
     /** The device kills the processes of the app when the last activity of the task is gone. */
     @Test
-    fun clearPackageDataWaitsUntilTheTaskIsGone() = runBlocking {
+    fun clearPackageDataWaitsUntilTheTaskIsGone() = runTest {
         val shell = shellWithTaskRemoval(settleTime = 1.milliseconds, timeout = 5.seconds)
         var listings = 0
         onClearedDevice { if (++listings <= 3) taskList(TASK) else taskList() }
@@ -1560,13 +1558,13 @@ class BackupDeviceShellTest {
     }
 
     @Test
-    fun clearPackageDataGivesUpOnATaskThatStays() = runBlocking {
+    fun clearPackageDataGivesUpOnATaskThatStays() = runTest {
         val shell = shellWithTaskRemoval(settleTime = 50.milliseconds, timeout = 300.milliseconds)
         onClearedDevice { taskList(TASK) }
 
-        val (elapsed, warnings) = warningsOf { measureTime { shell.clearPackageData(PACKAGE) } }
+        val (_, warnings) = warningsOf { shell.clearPackageData(PACKAGE) }
 
-        assertTrue(elapsed >= 300.milliseconds, "Returned after $elapsed")
+        assertTrue(currentTime in 300L..400L, "Returned after ${currentTime}ms")
         assertEquals(
             listOf("$PACKAGE still has a task 300ms after its data was cleared."),
             warnings,
@@ -1591,7 +1589,7 @@ class BackupDeviceShellTest {
 
     /** A task belongs to the app that started it, whatever is on top of it now. */
     @Test
-    fun clearPackageDataWaitsForATaskThatTheAppStarted() = runBlocking {
+    fun clearPackageDataWaitsForATaskThatTheAppStarted() = runTest {
         val tasksOfTheApp =
             listOf(
                 TASK,
@@ -1843,30 +1841,21 @@ class BackupDeviceShellTest {
     }
 
     @Test
-    fun withCleanupFailsWhenCleanupDoesNotFinishInTime() {
+    fun withCleanupFailsWhenCleanupDoesNotFinishInTime() = runTest {
         val e =
             assertFailsWith<IOException> {
-                runBlocking {
-                    withCleanup(
-                        cleanup = { awaitCancellation() },
-                        cleanupTimeout = 100.milliseconds,
-                    ) {}
-                }
+                withCleanup(cleanup = { awaitCancellation() }, cleanupTimeout = 100.milliseconds) {}
             }
         assertEquals("Cleanup did not finish within 100ms", e.message)
+        assertEquals(100L, currentTime)
     }
 
     @Test
-    fun withCleanupKeepsTheBlockFailureWhenCleanupDoesNotFinishInTime() {
+    fun withCleanupKeepsTheBlockFailureWhenCleanupDoesNotFinishInTime() = runTest {
         val e =
             assertFailsWith<IOException> {
-                runBlocking {
-                    withCleanup(
-                        cleanup = { awaitCancellation() },
-                        cleanupTimeout = 100.milliseconds,
-                    ) {
-                        throw IOException("bmgr restore failed")
-                    }
+                withCleanup(cleanup = { awaitCancellation() }, cleanupTimeout = 100.milliseconds) {
+                    throw IOException("bmgr restore failed")
                 }
             }
         assertEquals("bmgr restore failed", e.message)
@@ -1874,6 +1863,7 @@ class BackupDeviceShellTest {
             listOf("Cleanup did not finish within 100ms"),
             e.suppressed.map { it.message },
         )
+        assertEquals(100L, currentTime)
     }
 
     @Test
@@ -2048,14 +2038,32 @@ class BackupDeviceShellTest {
         assertEquals(listOf("adb -s $FAKE_SERIAL shell echo trace"), messages)
     }
 
+    /** Returns a shell whose wait-loop clock is driven by this test's virtual scheduler. */
+    private fun TestScope.shellWithTestClock(
+        defaultCommandTimeout: kotlin.time.Duration = BackupDeviceShell.DEFAULT_COMMAND_TIMEOUT
+    ) =
+        BackupDeviceShell(
+            device.session,
+            FAKE_SERIAL,
+            defaultCommandTimeout = defaultCommandTimeout,
+            timeSource = testScheduler.timeSource,
+        )
+
     /**
      * Returns a shell of the device that takes the device to be done with a removed task
      * [settleTime] after a data clear, and waits for the task to go until [timeout] after it.
      */
-    private fun shellWithTaskRemoval(
+    private fun TestScope.shellWithTaskRemoval(
         settleTime: kotlin.time.Duration,
         timeout: kotlin.time.Duration,
-    ) = BackupDeviceShell(device.session, FAKE_SERIAL, settleTime, timeout)
+    ) =
+        BackupDeviceShell(
+            device.session,
+            FAKE_SERIAL,
+            settleTime,
+            timeout,
+            timeSource = testScheduler.timeSource,
+        )
 
     /** Answers `pm clear` with success, and each `am stack list` with what [taskList] returns. */
     private fun onClearedDevice(taskList: () -> String) {

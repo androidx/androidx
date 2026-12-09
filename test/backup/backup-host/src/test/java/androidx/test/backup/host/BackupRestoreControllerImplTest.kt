@@ -51,14 +51,16 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.measureTime
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
@@ -74,6 +76,7 @@ import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class BackupRestoreControllerImplTest {
 
     @get:Rule val tempFolder = TemporaryFolder()
@@ -177,7 +180,7 @@ class BackupRestoreControllerImplTest {
 
     /** The arguments file is deleted however the action ends. */
     @Test
-    fun runOnDeviceDeletesTheArgumentsFileWhenTheActionTimesOut() = runBlocking {
+    fun runOnDeviceDeletesTheArgumentsFileWhenTheActionTimesOut() = runTest {
         device.hangOn { it.startsWith("am instrument") }
 
         val result =
@@ -230,7 +233,7 @@ class BackupRestoreControllerImplTest {
 
     /** With the token gone, an action that the device starts late does not run. */
     @Test
-    fun runOnDeviceRemovesTheRunTokenWhenTheActionTimesOut() = runBlocking {
+    fun runOnDeviceRemovesTheRunTokenWhenTheActionTimesOut() = runTest {
         device.hangOn { it.startsWith("am instrument") }
 
         val result = controller.runOnDevice("com.example.MyAction", timeout = SHORT_TIMEOUT)
@@ -244,13 +247,12 @@ class BackupRestoreControllerImplTest {
     }
 
     @Test
-    fun runOnDeviceRemovesTheRunTokenWhenTheCallIsCancelled() = runBlocking {
+    fun runOnDeviceRemovesTheRunTokenWhenTheCallIsCancelled() = runTest {
         device.hangOn { it.startsWith("am instrument") }
 
         val call = launch { controller.runOnDevice("com.example.MyAction") }
-        withTimeout(10.seconds) {
-            while (device.commands.none { it.startsWith("am instrument") }) delay(10)
-        }
+        runCurrent()
+        assertTrue(device.commands.any { it.startsWith("am instrument") }, "${device.commands}")
         call.cancelAndJoin()
 
         assertEquals("rm -f -- '$RUN_TOKEN_FILE'", device.commands.last())
@@ -1953,7 +1955,7 @@ class BackupRestoreControllerImplTest {
 
     /** Studio's backup service returns its own cancellation, such as by a timeout, as an error. */
     @Test
-    fun performBackupTimesOutWhenTheBackupServiceReturnsItsCancellation() {
+    fun performBackupTimesOutWhenTheBackupServiceReturnsItsCancellation() = runTest {
         val controller =
             BackupRestoreControllerImpl(
                 device.session,
@@ -1965,13 +1967,11 @@ class BackupRestoreControllerImplTest {
 
         val e =
             assertFailsWith<IOException> {
-                runBlocking {
-                    controller.performBackup(
-                        BackupTransportMode.CLOUD_ENCRYPTED,
-                        outputDir(),
-                        SHORT_TIMEOUT,
-                    )
-                }
+                controller.performBackup(
+                    BackupTransportMode.CLOUD_ENCRYPTED,
+                    outputDir(),
+                    SHORT_TIMEOUT,
+                )
             }
 
         assertEquals("Backup (CLOUD_ENCRYPTED) timed out after 200ms", e.message)
@@ -1979,7 +1979,7 @@ class BackupRestoreControllerImplTest {
     }
 
     @Test
-    fun performBackupRestoresDeviceBackupSettingsWhenTimedOut() {
+    fun performBackupRestoresDeviceBackupSettingsWhenTimedOut() = runTest {
         device.onShell { command ->
             when (command) {
                 "bmgr enabled" -> shellOutput("Backup Manager currently disabled\n")
@@ -1999,13 +1999,11 @@ class BackupRestoreControllerImplTest {
             )
 
         assertFailsWith<IOException> {
-            runBlocking {
-                controller.performBackup(
-                    BackupTransportMode.CLOUD_ENCRYPTED,
-                    outputDir(),
-                    SHORT_TIMEOUT,
-                )
-            }
+            controller.performBackup(
+                BackupTransportMode.CLOUD_ENCRYPTED,
+                outputDir(),
+                SHORT_TIMEOUT,
+            )
         }
 
         assertEquals(
@@ -2021,7 +2019,7 @@ class BackupRestoreControllerImplTest {
     }
 
     @Test
-    fun performRestoreRestoresDeviceBackupSettingsWhenCancelled() = runBlocking {
+    fun performRestoreRestoresDeviceBackupSettingsWhenCancelled() = runTest {
         device.onShell { command ->
             when (command) {
                 "bmgr enabled" -> shellOutput("Backup Manager currently enabled\n")
@@ -2054,7 +2052,8 @@ class BackupRestoreControllerImplTest {
         val archive = tempFolder.newFile("backup_cloud_encrypted_device.zip").toPath()
 
         val job = launch { controller.performRestore(archive) }
-        withTimeout(10.seconds) { while (!restoreStarted) delay(10) }
+        runCurrent()
+        assertTrue(restoreStarted)
         job.cancelAndJoin()
 
         assertEquals(
@@ -2126,7 +2125,7 @@ class BackupRestoreControllerImplTest {
 
     @Test
     fun performRestorePermissionDenialRetryRefreshesLogcatWindowAndRestoresSettingsOnTimeout() =
-        runBlocking {
+        runTest {
             val archive = tempFolder.newFile().toPath()
             writeServiceArchive(archive, authBackup = ByteArray(162) { 1 })
             val denial =
@@ -2271,7 +2270,7 @@ class BackupRestoreControllerImplTest {
     }
 
     @Test
-    fun runOnDeviceWithTimeoutLongerThanDefaultShellTimeoutIsNotCutShort() = runBlocking {
+    fun runOnDeviceWithTimeoutLongerThanDefaultShellTimeoutIsNotCutShort() = runTest {
         val controllerWithShortShellDefault =
             BackupRestoreControllerImpl(
                 device.session,
@@ -2282,16 +2281,15 @@ class BackupRestoreControllerImplTest {
             )
         device.hangOn { it.startsWith("am instrument") }
 
-        val elapsed = measureTime {
-            val result =
-                controllerWithShortShellDefault.runOnDevice(
-                    "com.example.SlowAction",
-                    timeout = Duration.ofMillis(250),
-                )
-            assertEquals(BackupActionResult.Failure("Timed out after 250ms"), result)
-        }
+        val start = currentTime
+        val result =
+            controllerWithShortShellDefault.runOnDevice(
+                "com.example.SlowAction",
+                timeout = Duration.ofMillis(250),
+            )
 
-        assertTrue(elapsed >= 200.milliseconds, "Cut short at $elapsed")
+        assertEquals(BackupActionResult.Failure("Timed out after 250ms"), result)
+        assertEquals(250L, currentTime - start)
     }
 
     @Test
@@ -2328,14 +2326,18 @@ class BackupRestoreControllerImplTest {
         }
 
     @Test
-    fun clearAppDataForIsolationWaitsRemainingWindowAfterGmsRestoreOnlyOnApi31To34() = runBlocking {
+    fun clearAppDataForIsolationWaitsRemainingWindowAfterGmsRestoreOnlyOnApi31To34() = runTest {
         device.onShell { command ->
             when (command) {
                 "pm clear $PACKAGE" -> shellOutput("Success\n")
                 else -> null
             }
         }
-        val tracker = RestoreCredentialWindowTracker(window = 250.milliseconds)
+        val tracker =
+            RestoreCredentialWindowTracker(
+                window = 250.milliseconds,
+                timeSource = testScheduler.timeSource,
+            )
         val api34Controller =
             BackupRestoreControllerImpl(
                 device.session,
@@ -2357,22 +2359,26 @@ class BackupRestoreControllerImplTest {
         val archive = tempFolder.newFile("backup_d2d.zip").toPath()
 
         // No restore has run yet -> 0 ms wait on API 34.
-        val beforeRestore = measureTime { api34Controller.clearAppDataForIsolation() }
-        assertTrue(beforeRestore < 150.milliseconds, "Unexpected wait: $beforeRestore")
+        val beforeStart = currentTime
+        api34Controller.clearAppDataForIsolation()
+        assertEquals(0L, currentTime - beforeStart)
 
         // After a GMS restore on API 34, automatic isolation waits out the remaining window.
         api34Controller.performRestore(archive)
-        val afterRestore = measureTime { api34Controller.clearAppDataForIsolation() }
-        assertTrue(afterRestore >= 200.milliseconds, "Did not wait out window: $afterRestore")
+        delay(100.milliseconds)
+        val afterStart = currentTime
+        api34Controller.clearAppDataForIsolation()
+        assertEquals(150L, currentTime - afterStart)
 
         // On API 35, no wait is needed even immediately after a recorded restore.
         tracker.recordRestoreCompleted(FAKE_SERIAL)
-        val onApi35 = measureTime { api35Controller.clearAppDataForIsolation() }
-        assertTrue(onApi35 < 150.milliseconds, "Unexpected wait on API 35: $onApi35")
+        val api35Start = currentTime
+        api35Controller.clearAppDataForIsolation()
+        assertEquals(0L, currentTime - api35Start)
     }
 
     @Test
-    fun uninstallAppAndReinstallAppClearRestoreCredentialWindowTracker() = runBlocking {
+    fun uninstallAppAndReinstallAppClearRestoreCredentialWindowTracker() = runTest {
         val apk = tempFolder.newFile("app-debug.apk").toPath()
         device.onShell { command ->
             when {
@@ -2383,7 +2389,11 @@ class BackupRestoreControllerImplTest {
                 else -> null
             }
         }
-        val tracker = RestoreCredentialWindowTracker(window = 2.seconds)
+        val tracker =
+            RestoreCredentialWindowTracker(
+                window = 2.seconds,
+                timeSource = testScheduler.timeSource,
+            )
         val api34Controller =
             BackupRestoreControllerImpl(
                 device.session,
@@ -2400,19 +2410,21 @@ class BackupRestoreControllerImplTest {
         assertTrue(tracker.remainingWindow(FAKE_SERIAL) > kotlin.time.Duration.ZERO)
         api34Controller.uninstallApp()
         assertEquals(kotlin.time.Duration.ZERO, tracker.remainingWindow(FAKE_SERIAL))
-        val afterUninstall = measureTime { api34Controller.clearAppDataForIsolation() }
-        assertTrue(afterUninstall < 500.milliseconds, "Unexpected wait: $afterUninstall")
+        val afterUninstallStart = currentTime
+        api34Controller.clearAppDataForIsolation()
+        assertEquals(0L, currentTime - afterUninstallStart)
 
         api34Controller.performRestore(archive)
         assertTrue(tracker.remainingWindow(FAKE_SERIAL) > kotlin.time.Duration.ZERO)
         api34Controller.reinstallApp()
         assertEquals(kotlin.time.Duration.ZERO, tracker.remainingWindow(FAKE_SERIAL))
-        val afterReinstall = measureTime { api34Controller.clearAppDataForIsolation() }
-        assertTrue(afterReinstall < 500.milliseconds, "Unexpected wait: $afterReinstall")
+        val afterReinstallStart = currentTime
+        api34Controller.clearAppDataForIsolation()
+        assertEquals(0L, currentTime - afterReinstallStart)
     }
 
     @Test
-    fun runOnDeviceReturnsAFailureAndStopsTheAppWhenTheActionTimesOut() = runBlocking {
+    fun runOnDeviceReturnsAFailureAndStopsTheAppWhenTheActionTimesOut() = runTest {
         device.hangOn { it.startsWith("am instrument") }
 
         val result = controller.runOnDevice("com.example.MyAction", timeout = SHORT_TIMEOUT)
@@ -2423,7 +2435,7 @@ class BackupRestoreControllerImplTest {
 
     /** A force-stop that fails must not replace the timeout as the reported outcome. */
     @Test
-    fun runOnDeviceReportsTheTimeoutWhenForceStopFails() = runBlocking {
+    fun runOnDeviceReportsTheTimeoutWhenForceStopFails() = runTest {
         device.onShell { command ->
             if (command.startsWith("am force-stop")) throw IOException("device offline")
             shellOutput()
@@ -2438,7 +2450,7 @@ class BackupRestoreControllerImplTest {
 
     /** A force-stop that never returns is abandoned after its own bound. */
     @Test
-    fun runOnDeviceReportsTheTimeoutWhenForceStopHangs() = runBlocking {
+    fun runOnDeviceReportsTheTimeoutWhenForceStopHangs() = runTest {
         val controller =
             BackupRestoreControllerImpl(
                 device.session,
@@ -2449,29 +2461,24 @@ class BackupRestoreControllerImplTest {
             )
         device.hangOn { it.startsWith("am instrument") || it.startsWith("am force-stop") }
 
-        val elapsed = measureTime {
-            val result = controller.runOnDevice("com.example.MyAction", timeout = SHORT_TIMEOUT)
-            assertEquals(BackupActionResult.Failure("Timed out after 200ms"), result)
-        }
+        val start = currentTime
+        val result = controller.runOnDevice("com.example.MyAction", timeout = SHORT_TIMEOUT)
 
-        assertTrue(elapsed < 2.seconds, "runOnDevice took $elapsed")
+        assertEquals(BackupActionResult.Failure("Timed out after 200ms"), result)
+        assertEquals(300L, currentTime - start)
         assertEquals("am force-stop $PACKAGE", device.commands.last())
     }
 
     /** A timeout truncated to zero would expire before the action sends any command. */
     @Test
-    fun runOnDeviceRunsTheActionForASubMillisecondTimeout() = runBlocking {
+    fun runOnDeviceRunsTheActionForASubMillisecondTimeout() = runTest {
         device.hangOn { it.startsWith("am instrument") }
 
         val result = controller.runOnDevice("com.example.MyAction", timeout = Duration.ofNanos(500))
 
         assertEquals(BackupActionResult.Failure("Timed out after 500ns"), result)
-        // The action starts by looking up its runner, and the deadline may end it there.
-        assertEquals(
-            "pm list instrumentation $PACKAGE",
-            device.commands.first(),
-            "${device.commands}",
-        )
+        assertTrue(device.commands.any { it.startsWith("am instrument") }, "${device.commands}")
+        assertEquals(1L, currentTime)
     }
 
     @Test
@@ -2483,13 +2490,13 @@ class BackupRestoreControllerImplTest {
     }
 
     @Test
-    fun performBackupThrowsAndStopsTheAppWhenTheBackupTimesOut() {
+    fun performBackupThrowsAndStopsTheAppWhenTheBackupTimesOut() = runTest {
         onHealthyDevice()
         device.hangOn { it == "bmgr backupnow @pm@ $PACKAGE" }
 
         val e =
             assertFailsWith<IOException> {
-                runBlocking { controller.performBackup(LOCAL, outputDir(), SHORT_TIMEOUT) }
+                controller.performBackup(LOCAL, outputDir(), SHORT_TIMEOUT)
             }
 
         assertEquals("Backup (LOCAL) timed out after 200ms", e.message)
@@ -2498,14 +2505,14 @@ class BackupRestoreControllerImplTest {
     }
 
     @Test
-    fun performRestoreThrowsAndStopsTheAppWhenTheRestoreTimesOut() {
+    fun performRestoreThrowsAndStopsTheAppWhenTheRestoreTimesOut() = runTest {
         onHealthyDevice()
         device.hangOn { it == "bmgr restore 1 $PACKAGE" }
         val archive = localArchive()
 
         val e =
             assertFailsWith<BackupRestoreException> {
-                runBlocking { controller.performRestore(archive, SHORT_TIMEOUT) }
+                controller.performRestore(archive, SHORT_TIMEOUT)
             }
 
         assertEquals("Restore timed out after 200ms", e.message)
@@ -2515,12 +2522,13 @@ class BackupRestoreControllerImplTest {
     }
 
     @Test
-    fun runOnDeviceDoesNotReportCancellationAsATimeout() = runBlocking {
+    fun runOnDeviceDoesNotReportCancellationAsATimeout() = runTest {
         device.hangOn { it.startsWith("am instrument") }
         var result: BackupActionResult? = null
 
         val job = launch { result = controller.runOnDevice("com.example.MyAction") }
-        delay(200)
+        runCurrent()
+        assertTrue(device.commands.any { it.startsWith("am instrument") }, "${device.commands}")
         job.cancelAndJoin()
 
         assertNull(result)
@@ -4049,13 +4057,12 @@ class BackupRestoreControllerImplTest {
 
     /** A cancelled flow, such as one that a test timeout stops, neither failed nor succeeded. */
     @Test
-    fun flowRecordsNothingWhenCancelled() = runBlocking {
+    fun flowRecordsNothingWhenCancelled() = runTest {
         device.hangOn { it.startsWith("am instrument") }
 
         val flow = launch { controller.runBackupRestoreFlow(PREFERENCE, outputDir(), LOCAL) }
-        withTimeout(10.seconds) {
-            while (device.commands.none { it.startsWith("am instrument") }) delay(10)
-        }
+        runCurrent()
+        assertTrue(device.commands.any { it.startsWith("am instrument") }, "${device.commands}")
         flow.cancelAndJoin()
 
         assertNull(controller.lastExecutionSummary)

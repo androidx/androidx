@@ -37,6 +37,7 @@ dependencies {
     implementation(libs.androidToolsCommon)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinCoroutinesTest)
     testImplementation(libs.kotlinTest)
     testImplementation(libs.mockitoCore)
 }

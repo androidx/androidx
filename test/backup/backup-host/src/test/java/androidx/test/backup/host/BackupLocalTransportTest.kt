@@ -36,14 +36,17 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.measureTime
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class BackupLocalTransportTest {
 
     @get:Rule val tempFolder = TemporaryFolder()
@@ -535,7 +538,7 @@ class BackupLocalTransportTest {
 
     /** `bmgr` takes its time to exit after the line that ends its work. */
     @Test
-    fun backupDoesNotWaitForBmgrToExit() = runBlocking {
+    fun backupDoesNotWaitForBmgrToExit() = runTest {
         onDevice(backupDump(enabled = false, GMS_TRANSPORT))
         device.lingerOn { it.startsWith("bmgr") }
 
@@ -707,7 +710,7 @@ class BackupLocalTransportTest {
      * keep a timed-out caller waiting.
      */
     @Test
-    fun restoreStopsWaitingForAnUnresponsiveTransportReselection() = runBlocking {
+    fun restoreStopsWaitingForAnUnresponsiveTransportReselection() = runTest {
         onDevice(GMS_SELECTED)
         device.hangOn {
             it == "bmgr restore 1 $PACKAGE" || it == "bmgr transport '$GMS_TRANSPORT'"
@@ -719,11 +722,10 @@ class BackupLocalTransportTest {
                 reselectTransportTimeout = 200.milliseconds,
             )
 
-        val elapsed = measureTime {
-            assertNull(withTimeoutOrNull(300.milliseconds) { boundedTransport.restore() })
-        }
+        val start = currentTime
+        assertNull(withTimeoutOrNull(300.milliseconds) { boundedTransport.restore() })
 
-        assertTrue(elapsed < 2.seconds, "Restore took $elapsed")
+        assertEquals(500L, currentTime - start)
         assertEquals("bmgr transport '$GMS_TRANSPORT'", device.commands.last())
     }
 
@@ -747,7 +749,7 @@ class BackupLocalTransportTest {
 
     /** `bmgr` takes its time to exit after the line that ends its work. */
     @Test
-    fun restoreDoesNotWaitForBmgrToExit() = runBlocking {
+    fun restoreDoesNotWaitForBmgrToExit() = runTest {
         onDevice(GMS_SELECTED)
         device.lingerOn { it.startsWith("bmgr") }
 
@@ -767,7 +769,7 @@ class BackupLocalTransportTest {
 
     /** `bmgr` ends the restore session after it has printed the result, and then prints `done`. */
     @Test
-    fun restoreWaitsForBmgrToEndTheRestoreSession() = runBlocking {
+    fun restoreWaitsForBmgrToEndTheRestoreSession() = runTest {
         onDevice(LOCAL_SELECTED) { command ->
             if (command == "bmgr restore 1 $PACKAGE") {
                 shellOutput(
@@ -783,6 +785,7 @@ class BackupLocalTransportTest {
         device.lingerOn { it == "bmgr restore 1 $PACKAGE" }
 
         assertNull(withTimeoutOrNull(300.milliseconds) { transport.restore() })
+        assertEquals(300L, currentTime)
         assertEquals(emptyList(), device.runningCommands)
     }
 

@@ -57,6 +57,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * @param taskRemovalTimeout how long after such a data clear to wait for the task to go, at most
  * @param defaultCommandTimeout default time limit for a shell command or file transfer
  * @param installTimeout time limit for pushing and installing an APK
+ * @param timeSource measures elapsed time for the boot, user-unlock, and task-removal waits
  */
 internal class BackupDeviceShell(
     private val adbSession: AdbSession,
@@ -65,6 +66,7 @@ internal class BackupDeviceShell(
     private val taskRemovalTimeout: KotlinDuration = TASK_REMOVAL_TIMEOUT,
     private val defaultCommandTimeout: KotlinDuration = DEFAULT_COMMAND_TIMEOUT,
     private val installTimeout: KotlinDuration = INSTALL_TIMEOUT,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
 
     private val device = DeviceSelector.fromSerialNumber(serialNumber)
@@ -353,7 +355,7 @@ internal class BackupDeviceShell(
         timeout: KotlinDuration = BOOT_COMPLETED_TIMEOUT,
         pollInterval: KotlinDuration = BOOT_POLL_INTERVAL,
     ) {
-        val start = TimeSource.Monotonic.markNow()
+        val start = timeSource.markNow()
         while (true) {
             val remainingBefore = timeout - start.elapsedNow()
             if (remainingBefore <= KotlinDuration.ZERO) {
@@ -737,7 +739,7 @@ internal class BackupDeviceShell(
         pollInterval: KotlinDuration = BOOT_POLL_INTERVAL,
     ): String? {
         require(userId >= 0) { "userId must be non-negative: $userId" }
-        val start = TimeSource.Monotonic.markNow()
+        val start = timeSource.markNow()
         var lastState: String? = null
         while (true) {
             val remainingBefore = timeout - start.elapsedNow()
@@ -881,7 +883,7 @@ internal class BackupDeviceShell(
         // Stop running services and scheduled background work (such as WorkManager workers) before
         // wiping app data so they cannot restart and race with `pm clear`.
         forceStop(packageName)
-        val start = TimeSource.Monotonic.markNow()
+        val start = timeSource.markNow()
         val output = exec("pm clear ${quoteIfNeeded(packageName)}")
         // `pm clear` prints "Success" on stdout when the data was removed. Otherwise it prints
         // "Failed", or the exception that stopped it, on stderr with a non-zero exit code.
