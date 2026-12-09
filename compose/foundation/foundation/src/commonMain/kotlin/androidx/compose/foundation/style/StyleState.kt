@@ -58,8 +58,8 @@ private const val ToggleStateMask = 3 shl ToggleStateShift
  * value of the style state and the current value can be retrieved from a [StyleState] using array
  * index syntax or calling [StyleState.get] directly.
  *
- * A [StyleStateKey] can be used to create a custom value that can be used in a [Style] to provide
- * properties based on the state of the value.
+ * A [StyleStateKey] can be used to create a custom value that can be used in a [CustomStyle] to
+ * provide properties based on the state of the value.
  *
  * There are a set of predefined states that are expected to be commonly provided by elements that
  * are styleable, [StyleStateKey.Pressed], [StyleStateKey.Hovered], [StyleStateKey.Toggle],
@@ -73,8 +73,8 @@ private const val ToggleStateMask = 3 shl ToggleStateShift
  * styleStateKey(false)` then it is recommended for a `val StyleState.isPlaying =
  * this.get(PlayingStateKey)` to be declared.
  *
- * It is also recommended that an extension function for [StyleScope] also be created that allows
- * the style`fun StyleScope.playing(block: StyleScope.() -> Unit)` be declared that will only call
+ * It is also recommended that an extension function for [StyleStateScope] also be created that
+ * allows the style `fun StyleStateScope.playing(block: () -> Unit)` be declared that will only call
  * `block` when the `StyleState.isPlaying` is `true`.
  *
  * @sample androidx.compose.foundation.samples.StyleStateKeySample
@@ -223,9 +223,9 @@ internal object PredefinedToggleStateKey :
  * style for.
  *
  * @sample androidx.compose.foundation.samples.StyleStateSample
- * @see StyleScope.pressed
- * @see StyleScope.focused
- * @see StyleScope.hovered
+ * @see StyleStateScope.pressed
+ * @see StyleStateScope.focused
+ * @see StyleStateScope.hovered
  */
 @ExperimentalFoundationStyleApi
 public sealed class StyleState {
@@ -247,8 +247,8 @@ public sealed class StyleState {
      *
      * Elements that are focusable will set this state to `true` when are focused.
      *
-     * The [StyleScope.focused] function reads this state and will only set the properties set in
-     * its `block` parameter when [isPressed] is true.
+     * The [StyleStateScope.focused] function reads this state and will only set the properties set
+     * in its `block` parameter when [isFocused] is true.
      *
      * For example, [focusable] will send [FocusInteraction.Focus] and [FocusInteraction.Unfocus]
      * interactions when the component receives focus or loses focus. When the style state is
@@ -262,8 +262,8 @@ public sealed class StyleState {
      *
      * Elements that are hoverable will set this state to `true` when they are hovered.
      *
-     * The [StyleScope.hovered] function reads this state and will only set the properties set in
-     * its `block` parameter when [isPressed] is true.
+     * The [StyleStateScope.hovered] function reads this state and will only set the properties set
+     * in its `block` parameter when [isHovered] is true.
      *
      * For example, [hoverable] will send [HoverInteraction.Enter] and [HoverInteraction.Exit]
      * interactions when a mouse enters or exits the component. When the style state is watching an
@@ -277,8 +277,8 @@ public sealed class StyleState {
      *
      * Elements that are pressable will set this state to `true` when they are pressed.
      *
-     * The [StyleScope.pressed] function reads this state and will only set the properties set in
-     * its `block` parameter when [isPressed] is `true`.
+     * The [StyleStateScope.pressed] function reads this state and will only set the properties set
+     * in its `block` parameter when [isPressed] is `true`.
      *
      * For example, [clickable] will send [PressInteraction.Press] and [PressInteraction.Release]
      * interactions when the component is pressed and released. When the style state is watching an
@@ -291,8 +291,8 @@ public sealed class StyleState {
      *
      * Elements that are selectable will set this property to `true` when they are selected.
      *
-     * The [StyleScope.selected] function reads this state and will only set the properties in its
-     * `block` parameter when [isSelected] is `true`.
+     * The [StyleStateScope.selected] function reads this state and will only set the properties in
+     * its `block` parameter when [isSelected] is `true`.
      */
     public abstract val isSelected: Boolean
 
@@ -304,8 +304,8 @@ public sealed class StyleState {
      * For example, components that use [toggleable] set [isChecked] to the value of the `checked`
      * parameter.
      *
-     * The [StyleScope.checked] function reads this state and will only set the properties in its
-     * `block` parameter when [isChecked] is `true`.
+     * The [StyleStateScope.checked] function reads this state and will only set the properties in
+     * its `block` parameter when [isChecked] is `true`.
      */
     public abstract val isChecked: Boolean
 
@@ -318,11 +318,11 @@ public sealed class StyleState {
      * For example, components that use [triStateToggleable] will set [triStateToggle] parameter to
      * the value of the `checked` parameter.
      *
-     * The [StyleScope.checked] function reads this state and will only set the properties in its
-     * `block` parameter when [triStateToggle] is [ToggleableState.On].
+     * The [StyleStateScope.checked] function reads this state and will only set the properties in
+     * its `block` parameter when [triStateToggle] is [ToggleableState.On].
      *
-     * The [StyleScope.triStateToggleIndeterminate] function reads this state and will only set the
-     * properties in its `block` parameter when the [triStateToggle] is
+     * The [StyleStateScope.triStateToggleIndeterminate] function reads this state and will only set
+     * the properties in its `block` parameter when the [triStateToggle] is
      * [ToggleableState.Indeterminate].
      */
     public abstract val triStateToggle: ToggleableState
@@ -333,8 +333,9 @@ public sealed class StyleState {
      *
      * This allows components to define custom state that can be used in a style to control the look
      * of a composable. For example, a video playing application can introduce a custom
-     * `PlayingStyleState<Boolean>` and set the value of this state. This state can then be in a
-     * [Style] to customize the look of the component when it moves in an out of playing a value.
+     * `PlayingStyleState<Boolean>` and set the value of this state. This state can then be used in
+     * a [CustomStyle] to customize the look of the component when it moves in and out of playing a
+     * value.
      */
     public abstract operator fun <T> get(key: StyleStateKey<T>): T
 
@@ -344,7 +345,7 @@ public sealed class StyleState {
 }
 
 /**
- * Defines a [Style] to be applied when the component is [StyleState.isChecked] is `true`. The
+ * Defines a block to be applied when the component's [StyleState.isChecked] is `true`. The
  * properties within the provided [block] will override or merge with the base style of the
  * component when a toggle interaction is detected.
  *
@@ -361,11 +362,11 @@ public fun StyleStateScope.checked(block: () -> Unit): Unit {
 }
 
 /**
- * Defines a [Style] to be applied when the component is disabled. The properties within the
- * provided `value` Style will override or merge with the base style of the component when the style
- * state for the component is disabled.
+ * Defines a block to be applied when the component is disabled. The properties within the provided
+ * [block] will override or merge with the base style of the component when the style state for the
+ * component is disabled.
  *
- * @param block The [Style] to apply on hover.
+ * @param block The block to apply when disabled.
  * @see StyleState.isEnabled
  */
 @ExperimentalFoundationStyleApi
@@ -374,11 +375,11 @@ public fun StyleStateScope.disabled(block: () -> Unit): Unit {
 }
 
 /**
- * Defines a [Style] to be applied when the component is focused. The properties within the provided
- * `value` Style will override or merge with the base style of the component when a focus
- * interaction is detected.
+ * Defines a block to be applied when the component is focused. The properties within the provided
+ * [block] will override or merge with the base style of the component when a focus interaction is
+ * detected.
  *
- * @param block The [Style] to apply on focus.
+ * @param block The block to apply on focus.
  * @see StyleState.isFocused
  * @see checked
  * @see hovered
@@ -391,11 +392,11 @@ public fun StyleStateScope.focused(block: () -> Unit): Unit {
 }
 
 /**
- * Defines a [Style] to be applied when the component is hovered. The properties within the provided
- * `value` Style will override or merge with the base style of the component when a hover
- * interaction is detected.
+ * Defines a block to be applied when the component is hovered. The properties within the provided
+ * [block] will override or merge with the base style of the component when a hover interaction is
+ * detected.
  *
- * @param block The [Style] to apply on hover.
+ * @param block The block to apply on hover.
  * @see StyleState.isHovered
  * @see checked
  * @see focused
@@ -408,11 +409,11 @@ public fun StyleStateScope.hovered(block: () -> Unit): Unit {
 }
 
 /**
- * Defines a [Style] to be applied when the component is pressed. The properties within the provided
- * `value` Style will override or merge with the base style of the component when a press
- * interaction is detected.
+ * Defines a block to be applied when the component is pressed. The properties within the provided
+ * [block] will override or merge with the base style of the component when a press interaction is
+ * detected.
  *
- * @param block The [Style] to apply on press.
+ * @param block The block to apply on press.
  * @see StyleState.isPressed
  * @see checked
  * @see focused
@@ -425,11 +426,11 @@ public fun StyleStateScope.pressed(block: () -> Unit): Unit {
 }
 
 /**
- * Defines a [Style] to be applied when the component is [StyleState.isSelected] is `true`. The
- * properties within the provided [block] Style will override or merge with the base style of the
+ * Defines a block to be applied when the component's [StyleState.isSelected] is `true`. The
+ * properties within the provided [block] will override or merge with the base style of the
  * component when a toggle interaction is detected.
  *
- * @param block The [Style] to apply on press.
+ * @param block The block to apply when selected.
  * @see StyleState.isSelected
  */
 @ExperimentalFoundationStyleApi
@@ -438,11 +439,11 @@ public fun StyleStateScope.selected(block: () -> Unit) {
 }
 
 /**
- * Defines a [Style] to be applied when the component is [StyleState.triStateToggle] is
- * [ToggleableState.On]. The properties within the provided [block] Style will override or merge
- * with the base style of the component when a toggle interaction is detected.
+ * Defines a block to be applied when the component's [StyleState.triStateToggle] is
+ * [ToggleableState.On]. The properties within the provided [block] will override or merge with the
+ * base style of the component when a toggle interaction is detected.
  *
- * @param block The [Style] to apply on press.
+ * @param block The block to apply when on.
  * @see StyleState.triStateToggle
  * @see androidx.compose.ui.Modifier.triStateToggleable
  */
@@ -452,11 +453,11 @@ public fun StyleStateScope.triStateToggleOn(block: () -> Unit) {
 }
 
 /**
- * Defines a [Style] to be applied when the component is [StyleState.triStateToggle] is
- * [ToggleableState.Off]. The properties within the provided [block] Style will override or merge
- * with the base style of the component when a toggle interaction is detected.
+ * Defines a block to be applied when the component's [StyleState.triStateToggle] is
+ * [ToggleableState.Off]. The properties within the provided [block] will override or merge with the
+ * base style of the component when a toggle interaction is detected.
  *
- * @param block The [Style] to apply on press.
+ * @param block The block to apply when off.
  * @see StyleState.triStateToggle
  * @see androidx.compose.ui.Modifier.triStateToggleable
  */
@@ -466,11 +467,11 @@ public fun StyleStateScope.triStateToggleOff(block: () -> Unit) {
 }
 
 /**
- * Defines a [Style] to be applied when the component is [StyleState.triStateToggle] is
- * [ToggleableState.Indeterminate]. The properties within the provided [block] Style will override
- * or merge with the base style of the component when a toggle interaction is detected.
+ * Defines a block to be applied when the component's [StyleState.triStateToggle] is
+ * [ToggleableState.Indeterminate]. The properties within the provided [block] will override or
+ * merge with the base style of the component when a toggle interaction is detected.
  *
- * @param block The [Style] to apply on press.
+ * @param block The block to apply when indeterminate.
  * @see StyleState.triStateToggle
  * @see androidx.compose.ui.Modifier.triStateToggleable
  */
@@ -490,9 +491,9 @@ public fun StyleStateScope.triStateToggleIndeterminate(block: () -> Unit) {
  * interactions emitted to the interaction source.
  *
  * @sample androidx.compose.foundation.samples.StyleStateSample
- * @see StyleScope.pressed
- * @see StyleScope.focused
- * @see StyleScope.hovered
+ * @see StyleStateScope.pressed
+ * @see StyleStateScope.focused
+ * @see StyleStateScope.hovered
  */
 @ExperimentalFoundationStyleApi
 public class MutableStyleState
@@ -556,7 +557,7 @@ constructor(override val interactionSource: InteractionSource?) : StyleState() {
     /**
      * Removes the [StyleStateKey] from the [StyleState].
      *
-     * A [Style] will read the [StyleStateKey.defaultValue] for the [StyleStateKey] when the key is
+     * A style will read the [StyleStateKey.defaultValue] for the [StyleStateKey] when the key is
      * not present in the [StyleState].
      *
      * Removing a key that is updated via an [InteractionSource] will no longer observe the
@@ -633,8 +634,8 @@ constructor(override val interactionSource: InteractionSource?) : StyleState() {
 }
 
 /**
- * Create, remember and update a [StyleState] for use as a parameter of a
- * [androidx.compose.ui.Modifier.styleable] modifier.
+ * Create, remember and update a [StyleState] for use as a parameter of [StyleResolver] or
+ * [rememberStyleResolver].
  *
  * @param interactionSource the interaction source to observe for the style state.
  * @param block a lambda that will initializes or updates the style state.
