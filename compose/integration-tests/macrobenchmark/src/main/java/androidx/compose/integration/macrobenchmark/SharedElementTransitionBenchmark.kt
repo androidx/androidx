@@ -76,6 +76,9 @@ class SharedElementTransitionBenchmark(private val sharedElementsEnabled: Boolea
     fun coldStartup() {
         measure(
             startupMode = StartupMode.COLD,
+            // Startup is measured with the baseline profile, like after a real install. The JIT
+            // doesn't compile app code during this test, so it doesn't need full compilation.
+            compilationMode = CompilationMode.Partial(),
             metrics = getStartupMetrics() + gpuMemoryMetric(),
             setupBlock = { pressHome() },
         ) {
@@ -140,11 +143,15 @@ class SharedElementTransitionBenchmark(private val sharedElementsEnabled: Boolea
     /**
      * Runs the benchmark. After the measured iterations, a heapprofd pass records ART and native
      * allocations (API 29+).
+     *
+     * By default the whole app is compiled ahead of time, so the JIT doesn't compile app code while
+     * we measure. When it did, peak memory changed from build to build (b/594165666).
      */
     @OptIn(ExperimentalBenchmarkConfigApi::class, ExperimentalPerfettoCaptureApi::class)
     private fun measure(
         startupMode: StartupMode?,
         metrics: List<Metric>,
+        compilationMode: CompilationMode = CompilationMode.Full(),
         setupBlock: MacrobenchmarkScope.() -> Unit,
         measureBlock: MacrobenchmarkScope.() -> Unit,
     ) {
@@ -164,7 +171,7 @@ class SharedElementTransitionBenchmark(private val sharedElementsEnabled: Boolea
                             null
                         }
                 ),
-            compilationMode = CompilationMode.Partial(),
+            compilationMode = compilationMode,
             startupMode = startupMode,
             setupBlock = setupBlock,
             measureBlock = {
