@@ -22,6 +22,7 @@ import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
@@ -57,6 +58,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -1994,6 +1996,60 @@ class BasicTextLookaheadTest {
 
         assertThat(measuredSize.width).isAtMost(80)
         assertThat(measuredSize.height).isAtLeast(singleLineSize.height * 2)
+    }
+
+    @Test
+    @Suppress("UnusedBoxWithConstraintsScope") // Subcomposition reproduces the detached update.
+    fun lookaheadText_selectable_movedWithStyleChange_doesNotCrash() {
+        var inFirstParent by mutableStateOf(true)
+        var fontSize by mutableStateOf(20.sp)
+        var layoutResult: TextLayoutResult? = null
+
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                val movableText = remember {
+                    movableContentOf {
+                        // The subcomposition makes the move update the text's modifier before the
+                        // text is reattached.
+                        BoxWithConstraints {
+                            SelectionContainer {
+                                BasicText(
+                                    text = "aaaa bbbb",
+                                    modifier = Modifier.testTag("text"),
+                                    style =
+                                        TextStyle(
+                                            fontSize = fontSize,
+                                            fontFamily = TEST_FONT_FAMILY,
+                                        ),
+                                    onTextLayout = { layoutResult = it },
+                                )
+                            }
+                        }
+                    }
+                }
+                LookaheadScope {
+                    if (inFirstParent) {
+                        Box { movableText() }
+                    } else {
+                        Box(Modifier.fillMaxWidth()) { movableText() }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        assertThat(checkNotNull(layoutResult).layoutInput.style.fontSize).isEqualTo(20.sp)
+
+        // Change the style and move the text in the same frame.
+        rule.runOnIdle {
+            fontSize = 30.sp
+            inFirstParent = false
+        }
+        rule.waitForIdle()
+
+        assertThat(checkNotNull(layoutResult).layoutInput.style.fontSize).isEqualTo(30.sp)
+        // If the text node's update() reads a composition local during the move, attach() fails
+        // but the text is still visible. The failure surfaces when the composition is disposed.
+        rule.onNodeWithTag("text").assertIsDisplayed()
     }
 
     @Test

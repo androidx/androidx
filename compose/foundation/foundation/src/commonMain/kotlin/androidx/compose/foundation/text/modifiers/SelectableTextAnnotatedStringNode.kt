@@ -310,7 +310,9 @@ private constructor(
             this.selectionController?.onUnplaced()
             selectionController?.onPlaced()
         }
-        selectionController?.updatePinnableContainer(retrievePinnableContainer())
+        if (isAttached) {
+            selectionController?.updatePinnableContainer(retrievePinnableContainer())
+        }
 
         this.selectionController = selectionController
 
@@ -364,7 +366,9 @@ private constructor(
             this.selectionController?.onUnplaced()
             selectionController?.onPlaced()
         }
-        selectionController?.updatePinnableContainer(retrievePinnableContainer())
+        if (isAttached) {
+            selectionController?.updatePinnableContainer(retrievePinnableContainer())
+        }
 
         this.selectionController = selectionController
 
