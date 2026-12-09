@@ -20,6 +20,7 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.params.MeteringRectangle
+import androidx.camera.camera2.pipe.AfMode
 import androidx.camera.camera2.pipe.Converge3ABehavior
 import androidx.camera.camera2.pipe.RequestNumber
 import androidx.camera.camera2.pipe.Result3A
@@ -181,6 +182,155 @@ internal class Controller3AConverge3ATest {
         assertThat(result3A.status).isEqualTo(Result3A.Status.OK)
 
         backgroundScope.cancel()
+    }
+
+    @Test
+    fun testAfAfterNewScanInAutoModeTriggersAfStart() = runTest {
+        graphState3A.update(afMode = AfMode.AUTO)
+
+        val result3ADeferred =
+            controller3A.converge3A(
+                afBehavior = Converge3ABehavior.AFTER_NEW_SCAN,
+                aeBehavior = Converge3ABehavior.AFTER_NEW_SCAN,
+            )
+
+        // 1. One repeating request to update metering regions and ae/awb locks.
+        val event0 = captureSequenceProcessor.nextEvent()
+        assertThat(event0.isCapture).isFalse()
+        assertThat(event0.requiredParameters).containsEntry(CaptureRequest.CONTROL_AE_LOCK, false)
+
+        // 2. One single request with AF_TRIGGER_START (not CANCEL) to initiate a new scan in AUTO.
+        val event1 = captureSequenceProcessor.nextEvent()
+        assertThat(event1.isCapture).isTrue()
+        assertThat(event1.requiredParameters)
+            .containsEntry(
+                CaptureRequest.CONTROL_AF_TRIGGER,
+                CaptureRequest.CONTROL_AF_TRIGGER_START,
+            )
+        assertThat(graphState3A.current.afLock).isTrue()
+
+        // 3. One repeating request to attach the exit listener.
+        val event2 = captureSequenceProcessor.nextEvent()
+        assertThat(event2.isRepeating).isTrue()
+        assertThat(event2.requiredParameters).containsEntry(CaptureRequest.CONTROL_AE_LOCK, false)
+
+        backgroundScope.launch {
+            val frameCounter = atomic(0L)
+            while (true) {
+                val frameNumber = frameCounter.incrementAndGet()
+                listener3A.onRequestSequenceCreated(
+                    FakeRequestMetadata(requestNumber = RequestNumber(frameNumber))
+                )
+                listener3A.onPartialCaptureResult(
+                    FakeRequestMetadata(requestNumber = RequestNumber(frameNumber)),
+                    CameraFrameNumber(101L),
+                    FakeFrameMetadata(
+                        frameNumber = CameraFrameNumber(101L),
+                        resultMetadata =
+                            mapOf(
+                                CaptureResult.CONTROL_AF_STATE to
+                                    CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED,
+                                CaptureResult.CONTROL_AE_STATE to
+                                    CaptureResult.CONTROL_AE_STATE_CONVERGED,
+                            ),
+                    ),
+                )
+                delay(FRAME_RATE)
+            }
+        }
+
+        val result3A = result3ADeferred.await()
+        assertThat(result3A.frameMetadata!!.frameNumber.value).isEqualTo(101L)
+        assertThat(result3A.status).isEqualTo(Result3A.Status.OK)
+
+        backgroundScope.cancel()
+    }
+
+    @Test
+    fun testAfAfterNewScanInMacroModeTriggersAfStart() = runTest {
+        graphState3A.update(afMode = AfMode.MACRO)
+
+        val result3ADeferred =
+            controller3A.converge3A(afBehavior = Converge3ABehavior.AFTER_NEW_SCAN)
+
+        // 1. One repeating request to update 3A parameters.
+        val event0 = captureSequenceProcessor.nextEvent()
+        assertThat(event0.isCapture).isFalse()
+
+        // 2. One single request with AF_TRIGGER_START to initiate a new scan in MACRO mode.
+        val event1 = captureSequenceProcessor.nextEvent()
+        assertThat(event1.isCapture).isTrue()
+        assertThat(event1.requiredParameters)
+            .containsEntry(
+                CaptureRequest.CONTROL_AF_TRIGGER,
+                CaptureRequest.CONTROL_AF_TRIGGER_START,
+            )
+        assertThat(graphState3A.current.afLock).isTrue()
+
+        // 3. One repeating request to attach the exit listener.
+        val event2 = captureSequenceProcessor.nextEvent()
+        assertThat(event2.isRepeating).isTrue()
+
+        listener3A.onRequestSequenceCreated(FakeRequestMetadata(requestNumber = RequestNumber(1)))
+        listener3A.onPartialCaptureResult(
+            FakeRequestMetadata(requestNumber = RequestNumber(1)),
+            CameraFrameNumber(102L),
+            FakeFrameMetadata(
+                frameNumber = CameraFrameNumber(102L),
+                resultMetadata =
+                    mapOf(
+                        CaptureResult.CONTROL_AF_STATE to
+                            CaptureResult.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED
+                    ),
+            ),
+        )
+
+        val result3A = result3ADeferred.await()
+        assertThat(result3A.frameMetadata!!.frameNumber.value).isEqualTo(102L)
+        assertThat(result3A.status).isEqualTo(Result3A.Status.OK)
+    }
+
+    @Test
+    fun testAfAfterNewScanInContinuousModeTriggersAfCancel() = runTest {
+        graphState3A.update(afMode = AfMode.CONTINUOUS_PICTURE)
+
+        val result3ADeferred =
+            controller3A.converge3A(afBehavior = Converge3ABehavior.AFTER_NEW_SCAN)
+
+        // 1. One repeating request to update 3A parameters.
+        val event0 = captureSequenceProcessor.nextEvent()
+        assertThat(event0.isCapture).isFalse()
+
+        // 2. One single request with AF_TRIGGER_CANCEL to start a new passive scan.
+        val event1 = captureSequenceProcessor.nextEvent()
+        assertThat(event1.isCapture).isTrue()
+        assertThat(event1.requiredParameters)
+            .containsEntry(
+                CaptureRequest.CONTROL_AF_TRIGGER,
+                CaptureRequest.CONTROL_AF_TRIGGER_CANCEL,
+            )
+
+        // 3. One repeating request to attach the exit listener.
+        val event2 = captureSequenceProcessor.nextEvent()
+        assertThat(event2.isRepeating).isTrue()
+
+        listener3A.onRequestSequenceCreated(FakeRequestMetadata(requestNumber = RequestNumber(1)))
+        listener3A.onPartialCaptureResult(
+            FakeRequestMetadata(requestNumber = RequestNumber(1)),
+            CameraFrameNumber(103L),
+            FakeFrameMetadata(
+                frameNumber = CameraFrameNumber(103L),
+                resultMetadata =
+                    mapOf(
+                        CaptureResult.CONTROL_AF_STATE to
+                            CaptureResult.CONTROL_AF_STATE_PASSIVE_FOCUSED
+                    ),
+            ),
+        )
+
+        val result3A = result3ADeferred.await()
+        assertThat(result3A.frameMetadata!!.frameNumber.value).isEqualTo(103L)
+        assertThat(result3A.status).isEqualTo(Result3A.Status.OK)
     }
 
     @Test
