@@ -1550,5 +1550,18 @@ public class AppSearchStatsTest {
         assertThat(result.getPageTokenType()).isEqualTo(QueryStats.PAGE_TOKEN_TYPE_EMPTY);
         assertThat(result.getResultSchemas()).containsExactly("SchemaA", "SchemaB", "SchemaC");
     }
+
+    @Test
+    public void testAppSearchCallStatsBuilder_getIcingSearchEngineResponseBytes() {
+        CallStats.Builder builder = new CallStats.Builder();
+        assertThat(builder.getIcingSearchEngineResponseBytes()).isEqualTo(0L);
+
+        builder.addIcingSearchEngineResponseBytes(100_000);
+        assertThat(builder.getIcingSearchEngineResponseBytes()).isEqualTo(100_000L);
+
+        builder.addIcingSearchEngineResponseBytes(50_000);
+        assertThat(builder.getIcingSearchEngineResponseBytes()).isEqualTo(150_000L);
+        assertThat(builder.build().getIcingSearchEngineResponseBytes()).isEqualTo(150_000L);
+    }
 }
 
