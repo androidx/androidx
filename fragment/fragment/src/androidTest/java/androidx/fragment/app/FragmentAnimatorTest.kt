@@ -24,6 +24,7 @@ import android.content.res.Resources
 import android.os.Build
 import android.view.Choreographer
 import android.view.View
+import android.view.ViewGroup
 import android.window.BackEvent
 import androidx.activity.BackEventCompat
 import androidx.annotation.AnimatorRes
@@ -844,7 +845,64 @@ class FragmentAnimatorTest {
 
         // Make sure the original fragment was correctly readded to the container
         assertThat(fragment2.view?.parent).isNotNull()
+        assertThat(fragment2.requireView().alpha).isEqualTo(1f)
+        val container = activityRule.activity.findViewById<ViewGroup>(R.id.fragmentContainer)
+        assertThat(container.childCount).isEqualTo(1)
 
+        assertThat(fragment1.lifecycle.currentState).isEqualTo(Lifecycle.State.CREATED)
+        assertThat(fragment1.view).isNull()
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @Test
+    fun replaceOperationWithAnimatorsThenCancelWithoutProgress() {
+        val fm1 = activityRule.activity.supportFragmentManager
+
+        val fragment1 = AnimatorFragment(R.layout.scene1)
+        fm1.beginTransaction()
+            .replace(R.id.fragmentContainer, fragment1, "1")
+            .setReorderingAllowed(true)
+            .commit()
+        activityRule.waitForExecution()
+
+        val fragment2 = AnimatorFragment()
+        fm1.beginTransaction()
+            .setCustomAnimations(
+                android.R.animator.fade_in,
+                android.R.animator.fade_out,
+                android.R.animator.fade_in,
+                android.R.animator.fade_out,
+            )
+            .replace(R.id.fragmentContainer, fragment2, "2")
+            .addToBackStack(null)
+            .setReorderingAllowed(true)
+            .commit()
+        activityRule.executePendingTransactions(fm1)
+
+        assertThat(fragment2.wasStarted).isTrue()
+        assertThat(fragment1.endLatch.await(1000, TimeUnit.MILLISECONDS)).isTrue()
+
+        val dispatcher = activityRule.activity.onBackPressedDispatcher
+        activityRule.runOnUiThread {
+            dispatcher.dispatchOnBackStarted(BackEventCompat(0.1F, 0.1F, 0.1F, BackEvent.EDGE_LEFT))
+        }
+        activityRule.executePendingTransactions(fm1)
+
+        fragment2.resumeLatch = CountDownLatch(1)
+
+        activityRule.runOnUiThread { dispatcher.dispatchOnBackCancelled() }
+        activityRule.executePendingTransactions(fm1)
+
+        assertThat(fragment1.isAdded).isFalse()
+        assertThat(fragment2.isAdded).isTrue()
+        assertThat(fm1.findFragmentByTag("2")).isEqualTo(fragment2)
+        assertThat(fragment2.resumeLatch.await(1000, TimeUnit.MILLISECONDS)).isTrue()
+        assertThat(fragment2.lifecycle.currentState).isEqualTo(Lifecycle.State.RESUMED)
+        assertThat(fragment2.requireView().parent).isNotNull()
+        assertThat(fragment2.requireView().alpha).isEqualTo(1f)
+
+        val container = activityRule.activity.findViewById<ViewGroup>(R.id.fragmentContainer)
+        assertThat(container.childCount).isEqualTo(1)
         assertThat(fragment1.lifecycle.currentState).isEqualTo(Lifecycle.State.CREATED)
         assertThat(fragment1.view).isNull()
     }
