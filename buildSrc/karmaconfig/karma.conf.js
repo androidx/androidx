@@ -16,16 +16,29 @@ config.set({
     }
 });
 
-// Add 10 second delay exit to ensure log flushing. This is needed for Kotlin to avoid flakiness when
-// marking a test as complete. See (b/382336155)
+// Flush stdout and stderr completely before exiting so truncated pipe output
+// does not trigger KT-73911 / b/382336155 / b/593042403 when the Gradle daemon
+// pauses while reading the pipe.
 // Remove when https://youtrack.jetbrains.com/issue/KT-73911/ is resolved.
 (function() {
   const originalExit = process.exit;
+  let exiting = false;
   process.exit = function(code) {
-    console.log('Delaying exit for logs...');
-    setTimeout(() => {
-      originalExit(code);
-    }, 10000);
+    if (exiting) return;
+    exiting = true;
+    const exitCode = code !== undefined ? code : (process.exitCode || 0);
+    process.exitCode = exitCode;
+    const finish = () => originalExit(exitCode);
+    // Safety net in case a stream callback never fires (kept unref'd so it
+    // never delays normal shutdown; active libuv write requests keep the loop alive).
+    const fallback = setTimeout(finish, 60000);
+    fallback.unref();
+    process.stdout.write('', () => {
+      process.stderr.write('', () => {
+        clearTimeout(fallback);
+        finish();
+      });
+    });
   };
 })();
 
