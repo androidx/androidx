@@ -21,6 +21,7 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.Typeface
 import androidx.compose.ui.tooling.preview.Preview
 
@@ -42,7 +43,7 @@ fun TypefaceDemo() {
 @Composable
 fun AndroidTypefaceDemo() {
     val fontFamily = FontFamily(Typeface(android.graphics.Typeface.DEFAULT_BOLD))
-    Text("Hello World", style = TextStyle(fontFamily = fontFamily))
+    Text("Hello World", style = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold))
 }
 
 @Composable
