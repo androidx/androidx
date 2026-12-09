@@ -55,7 +55,7 @@ class MigrationTest : BaseNonWebMigrationTest() {
         deleteDatabaseFile()
     }
 
-    private fun deleteDatabaseFile() {
+    override fun deleteDatabaseFile() {
         remove(filename)
         remove("$filename-wal")
         remove("$filename-shm")

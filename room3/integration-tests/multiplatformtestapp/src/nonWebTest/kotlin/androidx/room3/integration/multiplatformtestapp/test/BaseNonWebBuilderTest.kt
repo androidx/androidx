@@ -150,4 +150,59 @@ abstract class BaseNonWebBuilderTest : BaseBuilderTest() {
             deleteFile(path)
         }
     }
+
+    @Test
+    fun openFailureHandler_corruptedFile_deleteAndRecreate() = runTest {
+        val path = getDatabasePath("corrupted_handler_recovery")
+        try {
+            createCorruptedFile(path)
+            var handlerInvoked = 0
+            var handledException: Exception? = null
+
+            val db =
+                getRoomDatabaseBuilder(path)
+                    .allowDataLossOnRecovery(false)
+                    .setOpenFailureHandler { ex ->
+                        handlerInvoked++
+                        handledException = ex
+                        deleteFile(path)
+                    }
+                    .build()
+            try {
+                db.dao().insertItem(1)
+                val items = db.dao().getItemList()
+                assertThat(items).hasSize(1)
+                assertThat(items.first().pk).isEqualTo(1)
+                assertThat(handlerInvoked).isEqualTo(1)
+                assertThat(handledException).isInstanceOf<SQLiteException>()
+            } finally {
+                db.close()
+            }
+        } finally {
+            deleteFile(path)
+        }
+    }
+
+    @Test
+    fun openFailureHandler_corruptedFile_allowDataLossOnRecoveryTakesPrecedence() = runTest {
+        val path = getDatabasePath("corrupted_recovery_precedence")
+        try {
+            createCorruptedFile(path)
+            var handlerInvoked = 0
+
+            val db =
+                getRoomDatabaseBuilder(path)
+                    .allowDataLossOnRecovery(true)
+                    .setOpenFailureHandler { handlerInvoked++ }
+                    .build()
+            try {
+                db.dao().insertItem(1)
+                assertThat(handlerInvoked).isEqualTo(0)
+            } finally {
+                db.close()
+            }
+        } finally {
+            deleteFile(path)
+        }
+    }
 }

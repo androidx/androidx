@@ -14,6 +14,10 @@ package androidx.room3 {
     method public android.os.IBinder onBind(android.content.Intent? intent);
   }
 
+  public fun interface OpenFailureHandler {
+    method public suspend Object? onOpenFailure(Exception exception, kotlin.coroutines.Continuation<? super kotlin.Unit>);
+  }
+
   public interface PooledConnection {
     method public suspend <R> Object? usePrepared(String sql, kotlin.jvm.functions.Function2<? super androidx.sqlite.SQLiteStatement,? super kotlin.coroutines.Continuation<? super R>,? extends java.lang.Object?> block, kotlin.coroutines.Continuation<? super R>);
   }
@@ -75,6 +79,7 @@ package androidx.room3 {
     method public androidx.room3.RoomDatabase.Builder<T> setJournalMode(androidx.room3.RoomDatabase.JournalMode journalMode);
     method @SuppressCompatibility @androidx.room3.ExperimentalRoomApi public androidx.room3.RoomDatabase.Builder<T> setMultiInstanceInvalidationServiceIntent(android.content.Intent invalidationServiceIntent);
     method public androidx.room3.RoomDatabase.Builder<T> setMultipleConnectionPool(@IntRange(from=1L) int maxNumOfReaders, @IntRange(from=1L) int maxNumOfWriters);
+    method public androidx.room3.RoomDatabase.Builder<T> setOpenFailureHandler(androidx.room3.OpenFailureHandler handler);
     method @SuppressCompatibility @androidx.room3.ExperimentalRoomApi public androidx.room3.RoomDatabase.Builder<T> setPreparedStatementCacheSize(@IntRange(from=0L) int maxCacheSize);
     method public androidx.room3.RoomDatabase.Builder<T> setQueryCoroutineContext(kotlin.coroutines.CoroutineContext context);
     method public androidx.room3.RoomDatabase.Builder<T> setSingleConnectionPool();

@@ -96,6 +96,12 @@ constructor(
 
     /* Whether Room is allowed to delete and recreate the database file during corruption recovery. */
     public actual val allowDataLossOnRecovery: Boolean,
+
+    /*
+     * Handler called when initial database opening or configuration fails after
+     * allowDataLossOnRecovery and destructive migration fallbacks did not resolve the error.
+     */
+    public actual val openFailureHandler: OpenFailureHandler?,
 ) {
     /* Whether the invalidation tracker will use temp or real tables for invalidation tracking. */
     internal var useTempTrackingTable = true
@@ -136,6 +142,7 @@ constructor(
         connectionPoolConfiguration: ConnectionPoolConfiguration = this.connectionPoolConfiguration,
         connectionPoolTimeout: Duration = this.connectionPoolTimeout,
         allowDataLossOnRecovery: Boolean = this.allowDataLossOnRecovery,
+        openFailureHandler: OpenFailureHandler? = this.openFailureHandler,
     ): DatabaseConfiguration =
         DatabaseConfiguration(
                 context,
@@ -158,6 +165,7 @@ constructor(
                 connectionPoolConfiguration,
                 connectionPoolTimeout,
                 allowDataLossOnRecovery,
+                openFailureHandler,
             )
             .also {
                 it.useTempTrackingTable = this.useTempTrackingTable

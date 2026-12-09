@@ -589,6 +589,7 @@ public actual abstract class RoomDatabase actual constructor() {
         private var connectionPoolConfiguration: ConnectionPoolConfiguration? = null
         private var connectionPoolTimeout: Duration = DEFAULT_CONNECTION_POOL_TIMEOUT
         private var allowDataLossOnRecovery: Boolean = false
+        private var openFailureHandler: OpenFailureHandler? = null
 
         private var inMemoryTrackingTableMode = true
         private var preparedStatementCacheSize = 25
@@ -925,6 +926,7 @@ public actual abstract class RoomDatabase actual constructor() {
          *   dropped. Default value is `true` as otherwise Room could leave obsolete data when table
          *   names or existence changes between versions.
          * @return This builder instance.
+         * @see setOpenFailureHandler
          */
         @JvmOverloads
         @Suppress("BuilderSetStyle") // Overload of existing API
@@ -946,6 +948,7 @@ public actual abstract class RoomDatabase actual constructor() {
          *   dropped. Default value is `true` as otherwise Room could leave obsolete data when table
          *   names or existence changes between versions.
          * @return This builder instance.
+         * @see setOpenFailureHandler
          */
         @JvmOverloads
         @Suppress("BuilderSetStyle") // Overload of existing API
@@ -981,6 +984,7 @@ public actual abstract class RoomDatabase actual constructor() {
          * @param startVersions The set of schema versions from which Room should use a destructive
          *   migration.
          * @return This builder instance.
+         * @see setOpenFailureHandler
          */
         @JvmOverloads
         @Suppress("BuilderSetStyle") // Overload of existing API
@@ -1217,9 +1221,14 @@ public actual abstract class RoomDatabase actual constructor() {
          * * If [allowDataLossOnRecovery] is `false` (the default), Room rethrows the exception
          *   without attempting recovery.
          *
+         * This setting only applies to file corruption and IO errors while opening the database
+         * file, not to migration or schema validation failures. For missing migrations, see
+         * [fallbackToDestructiveMigration]. For custom recovery, see [setOpenFailureHandler].
+         *
          * @param allowDataLossOnRecovery whether database deletion and recreation is permitted on
          *   corruption
          * @return this builder instance
+         * @see setOpenFailureHandler
          */
         @JvmOverloads
         @Suppress("BuilderSetStyle")
@@ -1227,6 +1236,28 @@ public actual abstract class RoomDatabase actual constructor() {
             apply {
                 this.allowDataLossOnRecovery = allowDataLossOnRecovery
             }
+
+        /**
+         * Sets an [OpenFailureHandler] for custom recovery from initial database open and
+         * configuration failures.
+         *
+         * Room handles initial open failures in the following order:
+         * 1. [allowDataLossOnRecovery] handles corrupted database files and file IO issues during
+         *    opening (not schema validation).
+         * 2. [fallbackToDestructiveMigration], [fallbackToDestructiveMigrationOnDowngrade], and
+         *    [fallbackToDestructiveMigrationFrom] handle missing migrations by recreating tables.
+         * 3. [handler] runs when neither of the above resolved the failure, after any opened
+         *    connection has been rolled back and closed.
+         *
+         * See [OpenFailureHandler] for retry behavior and usage constraints.
+         *
+         * @param handler handler called when initial database opening fails
+         * @return this builder instance
+         */
+        @Suppress("MissingGetterMatchingBuilder")
+        public actual fun setOpenFailureHandler(handler: OpenFailureHandler): Builder<T> = apply {
+            this.openFailureHandler = handler
+        }
 
         /**
          * Sets the maximum number of prepared statements cached per database connection.
@@ -1338,6 +1369,7 @@ public actual abstract class RoomDatabase actual constructor() {
                         connectionPoolConfiguration = poolConfig,
                         connectionPoolTimeout = connectionPoolTimeout,
                         allowDataLossOnRecovery = allowDataLossOnRecovery,
+                        openFailureHandler = openFailureHandler,
                     )
                     .apply {
                         this.useTempTrackingTable = inMemoryTrackingTableMode

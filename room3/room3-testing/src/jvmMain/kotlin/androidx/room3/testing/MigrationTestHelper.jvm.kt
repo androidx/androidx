@@ -188,5 +188,6 @@ public actual class MigrationTestHelper(
             connectionPoolConfiguration = SingleConnection,
             connectionPoolTimeout = 30.seconds,
             allowDataLossOnRecovery = false,
+            openFailureHandler = null,
         )
 }

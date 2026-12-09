@@ -6,6 +6,10 @@
 // - Show declarations: true
 
 // Library unique name: <androidx.room3:room3-runtime>
+abstract fun interface androidx.room3/OpenFailureHandler { // androidx.room3/OpenFailureHandler|null[0]
+    abstract suspend fun onOpenFailure(kotlin/Exception) // androidx.room3/OpenFailureHandler.onOpenFailure|onOpenFailure(kotlin.Exception){}[0]
+}
+
 abstract interface <#A: androidx.room3/RoomDatabase> androidx.room3/RoomDatabaseConstructor { // androidx.room3/RoomDatabaseConstructor|null[0]
     abstract fun initialize(): #A // androidx.room3/RoomDatabaseConstructor.initialize|initialize(){}[0]
 }
@@ -164,6 +168,7 @@ abstract class androidx.room3/RoomDatabase { // androidx.room3/RoomDatabase|null
         final fun setDriver(androidx.sqlite/SQLiteDriver): androidx.room3/RoomDatabase.Builder<#A1> // androidx.room3/RoomDatabase.Builder.setDriver|setDriver(androidx.sqlite.SQLiteDriver){}[0]
         final fun setJournalMode(androidx.room3/RoomDatabase.JournalMode): androidx.room3/RoomDatabase.Builder<#A1> // androidx.room3/RoomDatabase.Builder.setJournalMode|setJournalMode(androidx.room3.RoomDatabase.JournalMode){}[0]
         final fun setMultipleConnectionPool(kotlin/Int, kotlin/Int): androidx.room3/RoomDatabase.Builder<#A1> // androidx.room3/RoomDatabase.Builder.setMultipleConnectionPool|setMultipleConnectionPool(kotlin.Int;kotlin.Int){}[0]
+        final fun setOpenFailureHandler(androidx.room3/OpenFailureHandler): androidx.room3/RoomDatabase.Builder<#A1> // androidx.room3/RoomDatabase.Builder.setOpenFailureHandler|setOpenFailureHandler(androidx.room3.OpenFailureHandler){}[0]
         final fun setQueryCoroutineContext(kotlin.coroutines/CoroutineContext): androidx.room3/RoomDatabase.Builder<#A1> // androidx.room3/RoomDatabase.Builder.setQueryCoroutineContext|setQueryCoroutineContext(kotlin.coroutines.CoroutineContext){}[0]
         final fun setSingleConnectionPool(): androidx.room3/RoomDatabase.Builder<#A1> // androidx.room3/RoomDatabase.Builder.setSingleConnectionPool|setSingleConnectionPool(){}[0]
     }
@@ -389,7 +394,7 @@ final class androidx.room3.util/ViewInfo { // androidx.room3.util/ViewInfo|null[
 }
 
 final class androidx.room3/DatabaseConfiguration { // androidx.room3/DatabaseConfiguration|null[0]
-    constructor <init>(kotlin/String?, androidx.room3/RoomDatabase.MigrationContainer, kotlin.collections/List<androidx.room3/RoomDatabase.Callback>, androidx.room3/RoomDatabase.JournalMode, kotlin/Boolean, kotlin/Boolean, kotlin.collections/Set<kotlin/Int>?, kotlin.collections/List<kotlin/Any>, kotlin.collections/List<kotlin/Any>, kotlin.collections/List<androidx.room3.migration/AutoMigrationSpec>, kotlin/Boolean, androidx.sqlite/SQLiteDriver, kotlin.coroutines/CoroutineContext, androidx.room3/ConnectionPoolConfiguration, kotlin.time/Duration, kotlin/Boolean) // androidx.room3/DatabaseConfiguration.<init>|<init>(kotlin.String?;androidx.room3.RoomDatabase.MigrationContainer;kotlin.collections.List<androidx.room3.RoomDatabase.Callback>;androidx.room3.RoomDatabase.JournalMode;kotlin.Boolean;kotlin.Boolean;kotlin.collections.Set<kotlin.Int>?;kotlin.collections.List<kotlin.Any>;kotlin.collections.List<kotlin.Any>;kotlin.collections.List<androidx.room3.migration.AutoMigrationSpec>;kotlin.Boolean;androidx.sqlite.SQLiteDriver;kotlin.coroutines.CoroutineContext;androidx.room3.ConnectionPoolConfiguration;kotlin.time.Duration;kotlin.Boolean){}[0]
+    constructor <init>(kotlin/String?, androidx.room3/RoomDatabase.MigrationContainer, kotlin.collections/List<androidx.room3/RoomDatabase.Callback>, androidx.room3/RoomDatabase.JournalMode, kotlin/Boolean, kotlin/Boolean, kotlin.collections/Set<kotlin/Int>?, kotlin.collections/List<kotlin/Any>, kotlin.collections/List<kotlin/Any>, kotlin.collections/List<androidx.room3.migration/AutoMigrationSpec>, kotlin/Boolean, androidx.sqlite/SQLiteDriver, kotlin.coroutines/CoroutineContext, androidx.room3/ConnectionPoolConfiguration, kotlin.time/Duration, kotlin/Boolean, androidx.room3/OpenFailureHandler?) // androidx.room3/DatabaseConfiguration.<init>|<init>(kotlin.String?;androidx.room3.RoomDatabase.MigrationContainer;kotlin.collections.List<androidx.room3.RoomDatabase.Callback>;androidx.room3.RoomDatabase.JournalMode;kotlin.Boolean;kotlin.Boolean;kotlin.collections.Set<kotlin.Int>?;kotlin.collections.List<kotlin.Any>;kotlin.collections.List<kotlin.Any>;kotlin.collections.List<androidx.room3.migration.AutoMigrationSpec>;kotlin.Boolean;androidx.sqlite.SQLiteDriver;kotlin.coroutines.CoroutineContext;androidx.room3.ConnectionPoolConfiguration;kotlin.time.Duration;kotlin.Boolean;androidx.room3.OpenFailureHandler?){}[0]
 
     final val allowDataLossOnRecovery // androidx.room3/DatabaseConfiguration.allowDataLossOnRecovery|{}allowDataLossOnRecovery[0]
         final fun <get-allowDataLossOnRecovery>(): kotlin/Boolean // androidx.room3/DatabaseConfiguration.allowDataLossOnRecovery.<get-allowDataLossOnRecovery>|<get-allowDataLossOnRecovery>(){}[0]
@@ -417,6 +422,8 @@ final class androidx.room3/DatabaseConfiguration { // androidx.room3/DatabaseCon
         final fun <get-migrationContainer>(): androidx.room3/RoomDatabase.MigrationContainer // androidx.room3/DatabaseConfiguration.migrationContainer.<get-migrationContainer>|<get-migrationContainer>(){}[0]
     final val name // androidx.room3/DatabaseConfiguration.name|{}name[0]
         final fun <get-name>(): kotlin/String? // androidx.room3/DatabaseConfiguration.name.<get-name>|<get-name>(){}[0]
+    final val openFailureHandler // androidx.room3/DatabaseConfiguration.openFailureHandler|{}openFailureHandler[0]
+        final fun <get-openFailureHandler>(): androidx.room3/OpenFailureHandler? // androidx.room3/DatabaseConfiguration.openFailureHandler.<get-openFailureHandler>|<get-openFailureHandler>(){}[0]
     final val queryCoroutineContext // androidx.room3/DatabaseConfiguration.queryCoroutineContext|{}queryCoroutineContext[0]
         final fun <get-queryCoroutineContext>(): kotlin.coroutines/CoroutineContext // androidx.room3/DatabaseConfiguration.queryCoroutineContext.<get-queryCoroutineContext>|<get-queryCoroutineContext>(){}[0]
     final val sqliteDriver // androidx.room3/DatabaseConfiguration.sqliteDriver|{}sqliteDriver[0]
