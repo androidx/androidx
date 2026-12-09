@@ -283,7 +283,7 @@ SLICE_REMOTECALLBACK = "1.0.0-alpha01"
 
 SLIDINGPANELAYOUT = "1.3.0-alpha01"
 
-SQLITE = "2.8.0-alpha04"
+SQLITE = "2.8.0-rc01"
 
 STABLE_AIDL = "1.0.0-alpha01"
 
