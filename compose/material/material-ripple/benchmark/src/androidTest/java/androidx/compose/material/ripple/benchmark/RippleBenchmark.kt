@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+@file:Suppress("DEPRECATION")
+
 package androidx.compose.material.ripple.benchmark
 
 import androidx.compose.foundation.IndicationNodeFactory

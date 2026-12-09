@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -412,7 +411,9 @@ class RippleTest {
         val contentColor = Color.Black
 
         val rippleConfiguration =
-            RippleConfiguration(rippleAlpha = RippleAlpha(0.5f, 0.5f, 0.5f, 0.5f))
+            RippleConfiguration(
+                rippleAlpha = androidx.compose.material.ripple.RippleAlpha(0.5f, 0.5f, 0.5f, 0.5f)
+            )
 
         var scope: CoroutineScope? = null
 
@@ -744,7 +745,7 @@ class RippleTest {
         val newConfiguration =
             RippleConfiguration(
                 color = Color.Red,
-                rippleAlpha = RippleAlpha(0.5f, 0.5f, 0.5f, 0.5f),
+                rippleAlpha = androidx.compose.material.ripple.RippleAlpha(0.5f, 0.5f, 0.5f, 0.5f),
             )
 
         rule.runOnUiThread { rippleConfiguration = newConfiguration }

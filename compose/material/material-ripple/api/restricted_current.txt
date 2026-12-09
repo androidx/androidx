@@ -2,21 +2,21 @@
 // - surface=restricted-non-atomic-group
 package androidx.compose.material.ripple {
 
-  @androidx.compose.runtime.Immutable public final class RippleAlpha {
-    ctor public RippleAlpha(float draggedAlpha, float focusedAlpha, float hoveredAlpha, float pressedAlpha);
-    method @InaccessibleFromKotlin public float getDraggedAlpha();
-    method @InaccessibleFromKotlin public float getFocusedAlpha();
-    method @InaccessibleFromKotlin public float getHoveredAlpha();
-    method @InaccessibleFromKotlin public float getPressedAlpha();
-    property public float draggedAlpha;
-    property public float focusedAlpha;
-    property public float hoveredAlpha;
-    property public float pressedAlpha;
+  @Deprecated @androidx.compose.runtime.Immutable public final class RippleAlpha {
+    ctor @Deprecated public RippleAlpha(float draggedAlpha, float focusedAlpha, float hoveredAlpha, float pressedAlpha);
+    method @InaccessibleFromKotlin @Deprecated public float getDraggedAlpha();
+    method @InaccessibleFromKotlin @Deprecated public float getFocusedAlpha();
+    method @InaccessibleFromKotlin @Deprecated public float getHoveredAlpha();
+    method @InaccessibleFromKotlin @Deprecated public float getPressedAlpha();
+    property @Deprecated public float draggedAlpha;
+    property @Deprecated public float focusedAlpha;
+    property @Deprecated public float hoveredAlpha;
+    property @Deprecated public float pressedAlpha;
   }
 
   public final class RippleKt {
-    method @KotlinOnly public static androidx.compose.ui.node.DelegatableNode createRippleModifierNode(androidx.compose.foundation.interaction.InteractionSource interactionSource, boolean bounded, androidx.compose.ui.unit.Dp radius, androidx.compose.ui.graphics.ColorProducer color, kotlin.jvm.functions.Function0<androidx.compose.material.ripple.RippleAlpha> rippleAlpha);
-    method @BytecodeOnly public static androidx.compose.ui.node.DelegatableNode createRippleModifierNode-TDGSqEk(androidx.compose.foundation.interaction.InteractionSource, boolean, float, androidx.compose.ui.graphics.ColorProducer, kotlin.jvm.functions.Function0<androidx.compose.material.ripple.RippleAlpha!>);
+    method @KotlinOnly @Deprecated public static androidx.compose.ui.node.DelegatableNode createRippleModifierNode(androidx.compose.foundation.interaction.InteractionSource interactionSource, boolean bounded, androidx.compose.ui.unit.Dp radius, androidx.compose.ui.graphics.ColorProducer color, kotlin.jvm.functions.Function0<androidx.compose.material.ripple.RippleAlpha> rippleAlpha);
+    method @BytecodeOnly @Deprecated public static androidx.compose.ui.node.DelegatableNode createRippleModifierNode-TDGSqEk(androidx.compose.foundation.interaction.InteractionSource, boolean, float, androidx.compose.ui.graphics.ColorProducer, kotlin.jvm.functions.Function0<androidx.compose.material.ripple.RippleAlpha!>);
     method @KotlinOnly @Deprecated @androidx.compose.runtime.Composable public static androidx.compose.foundation.Indication rememberRipple(optional boolean bounded, optional androidx.compose.ui.unit.Dp radius, optional androidx.compose.ui.graphics.Color color);
     method @BytecodeOnly @Deprecated @androidx.compose.runtime.Composable public static androidx.compose.foundation.Indication rememberRipple-9IZ8Weo(boolean, float, long, androidx.compose.runtime.Composer?, int, int);
   }
