@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +39,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
@@ -1272,14 +1277,141 @@ class ScrollInfoProviderTest {
         rule.waitForIdle()
 
         rule.runOnIdle {
-            // Workaround (Known Issue): As explicitly flagged in the provider's source code,
-            // `prevOffset` is cached to handle timing issues when animations end. The first
-            // idle read returns true because it catches the final un-synced offset delta from
-            // the animation that just finished. The second read confirms the offset has fully
-            // settled (false).
-
-            assertThat(provider.isScrollInProgress).isTrue()
             assertThat(provider.isScrollInProgress).isFalse()
+            assertThat(provider.isScrollInProgress).isFalse()
+        }
+    }
+
+    @Test
+    fun scrollState_scrollTo_isScrollInProgress_isFalseAndIdempotent() {
+        lateinit var scrollState: ScrollState
+        lateinit var provider: ScrollInfoProvider
+        lateinit var scope: CoroutineScope
+
+        rule.setContent {
+            scrollState = rememberScrollState()
+            provider = remember(scrollState) { ScrollInfoProvider(scrollState) }
+            scope = rememberCoroutineScope()
+            Box(Modifier.requiredSize(100.dp).verticalScroll(scrollState)) {
+                Box(Modifier.size(300.dp))
+            }
+        }
+
+        rule.runOnIdle { assertThat(provider.isScrollInProgress).isFalse() }
+
+        val scrollDelta = with(rule.density) { 40.dp.roundToPx() }
+        rule.runOnIdle { scope.launch { scrollState.scrollTo(scrollDelta) } }
+        rule.waitForIdle()
+
+        rule.runOnIdle {
+            assertThat(scrollState.value).isEqualTo(scrollDelta)
+            assertThat(provider.isScrollInProgress).isFalse()
+            assertThat(provider.isScrollInProgress).isFalse()
+        }
+    }
+
+    @Test
+    fun scrollState_isScrollInProgress_snapshotFlow_settlesToFalseAfterScroll() {
+        lateinit var scrollState: ScrollState
+        lateinit var scope: CoroutineScope
+        val snapshotFlowValues = mutableListOf<Boolean>()
+
+        rule.setContent {
+            scrollState = rememberScrollState()
+            val provider = remember(scrollState) { ScrollInfoProvider(scrollState) }
+            scope = rememberCoroutineScope()
+            LaunchedEffect(provider) {
+                snapshotFlow { provider.isScrollInProgress }.collect { snapshotFlowValues += it }
+            }
+            Box(
+                Modifier.requiredSize(100.dp)
+                    .verticalScroll(scrollState)
+                    .testTag("scroll_state_snapshot_flow")
+            ) {
+                Box(Modifier.size(300.dp))
+            }
+        }
+
+        rule.runOnIdle { assertThat(snapshotFlowValues.last()).isFalse() }
+
+        val animatedTarget = with(rule.density) { 40.dp.roundToPx() }
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { scope.launch { scrollState.animateScrollTo(animatedTarget) } }
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread { assertThat(snapshotFlowValues.last()).isTrue() }
+
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertThat(scrollState.value).isEqualTo(animatedTarget)
+            assertThat(snapshotFlowValues.last()).isFalse()
+        }
+
+        val jumpTarget = with(rule.density) { 80.dp.roundToPx() }
+        rule.runOnIdle { scope.launch { scrollState.scrollTo(jumpTarget) } }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertThat(scrollState.value).isEqualTo(jumpTarget)
+            assertThat(snapshotFlowValues.last()).isFalse()
+        }
+
+        rule.onNodeWithTag("scroll_state_snapshot_flow").performTouchInput { swipeUp() }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertThat(scrollState.value).isGreaterThan(jumpTarget)
+            assertThat(snapshotFlowValues.last()).isFalse()
+        }
+    }
+
+    @Test
+    fun scrollState_isScrollInProgress_derivedStateOf_settlesToFalseAfterScroll() {
+        lateinit var scrollState: ScrollState
+        lateinit var derivedIsScrolling: State<Boolean>
+        lateinit var scope: CoroutineScope
+
+        rule.setContent {
+            scrollState = rememberScrollState()
+            val provider = remember(scrollState) { ScrollInfoProvider(scrollState) }
+            scope = rememberCoroutineScope()
+            derivedIsScrolling =
+                remember(provider) { derivedStateOf { provider.isScrollInProgress } }
+            Box(
+                Modifier.requiredSize(100.dp)
+                    .verticalScroll(scrollState)
+                    .testTag("scroll_state_derived_state")
+            ) {
+                Box(Modifier.size(300.dp))
+            }
+        }
+
+        rule.runOnIdle { assertThat(derivedIsScrolling.value).isFalse() }
+
+        val animatedTarget = with(rule.density) { 40.dp.roundToPx() }
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { scope.launch { scrollState.animateScrollTo(animatedTarget) } }
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread { assertThat(derivedIsScrolling.value).isTrue() }
+
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertThat(scrollState.value).isEqualTo(animatedTarget)
+            assertThat(derivedIsScrolling.value).isFalse()
+        }
+
+        val jumpTarget = with(rule.density) { 80.dp.roundToPx() }
+        rule.runOnIdle { scope.launch { scrollState.scrollTo(jumpTarget) } }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertThat(scrollState.value).isEqualTo(jumpTarget)
+            assertThat(derivedIsScrolling.value).isFalse()
+        }
+
+        rule.onNodeWithTag("scroll_state_derived_state").performTouchInput { swipeUp() }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertThat(scrollState.value).isGreaterThan(jumpTarget)
+            assertThat(derivedIsScrolling.value).isFalse()
         }
     }
 
