@@ -357,7 +357,7 @@ WEB = "1.0.0-alpha02"
 
 WEBGPU = "1.0.0-alpha06"
 
-WEBKIT = "1.19.0-alpha03"
+WEBKIT = "1.19.0-alpha04"
 
 WINDOW = "1.6.0-alpha06"
 
