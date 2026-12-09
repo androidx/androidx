@@ -182,7 +182,7 @@ public object InstrumentationResults {
             } else {
                 ideWarningPrefix + "\n" + string
             }
-        string.split("\n").map { Log.w(BenchmarkState.TAG, it) }
+        val _ = string.split("\n").map { Log.w(BenchmarkState.TAG, it) }
     }
 
     internal fun ideSummary(
