@@ -57,7 +57,6 @@ fun CrossfadeDemo() {
         Crossfade(targetState = current, animationSpec = tween(1000)) { current ->
             saveableStateHolder.SaveableStateProvider(current) {
                 val tab = tabs[current]
-                arrayOf<Any?>()
                 tab.lastInt = rememberSaveable { Random.nextInt() }
                 Box(Modifier.fillMaxSize().background(tab.color))
             }

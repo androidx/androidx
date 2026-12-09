@@ -75,7 +75,9 @@ fun AnimatedVisibilityContentSizeChange() {
                     .fillMaxWidth()
                     .then(if (checked) Modifier.animateContentSize() else Modifier)
             ) {
-                itemList.map { Text("Item #$it", Modifier.align(Alignment.CenterHorizontally)) }
+                val _ = itemList.map {
+                    Text("Item #$it", Modifier.align(Alignment.CenterHorizontally))
+                }
             }
         }
     }
