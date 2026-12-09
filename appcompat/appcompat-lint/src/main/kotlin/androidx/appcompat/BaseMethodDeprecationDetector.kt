@@ -119,7 +119,7 @@ abstract class BaseMethodDeprecationDetector(
         method: PsiMethod,
     ) {
         // Find the first condition that matches and report the issue.
-        conditions.find { condition ->
+        val _ = conditions.find { condition ->
             if (condition.matches(context, node, method)) {
                 val incident = Incident(context).issue(issue).at(node).message(condition.message)
                 condition.constraint?.let { constraint -> context.report(incident, constraint) }

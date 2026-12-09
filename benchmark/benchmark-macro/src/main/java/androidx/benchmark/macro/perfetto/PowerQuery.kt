@@ -90,7 +90,7 @@ internal object PowerQuery {
     ): Map<PowerCategory, CategoryMeasurement> {
         // gather all recorded rails
         val railMetrics: List<ComponentMeasurement> = getRailMetrics(session, slice)
-        railMetrics.ifEmpty {
+        val _ = railMetrics.ifEmpty {
             return emptyMap()
         }
 

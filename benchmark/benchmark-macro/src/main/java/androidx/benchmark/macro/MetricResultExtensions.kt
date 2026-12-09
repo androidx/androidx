@@ -47,31 +47,32 @@ public fun assertEqualMeasurements(
     }
 
     var errorString = ""
-    expectedSorted.zip(observedSorted) { expectedMeasurement, observedMeasurement ->
-        val name = expectedMeasurement.name
-        if (expectedMeasurement.requireSingleValue != observedMeasurement.requireSingleValue) {
-            errorString +=
-                "expected value of requireSingleValue " +
-                    "(${expectedMeasurement.requireSingleValue}) does not match observed " +
-                    "value ${observedMeasurement.requireSingleValue}\n"
-        }
+    val _ =
+        expectedSorted.zip(observedSorted) { expectedMeasurement, observedMeasurement ->
+            val name = expectedMeasurement.name
+            if (expectedMeasurement.requireSingleValue != observedMeasurement.requireSingleValue) {
+                errorString +=
+                    "expected value of requireSingleValue " +
+                        "(${expectedMeasurement.requireSingleValue}) does not match observed " +
+                        "value ${observedMeasurement.requireSingleValue}\n"
+            }
 
-        val expectedSamples = expectedMeasurement.data
-        val observedSamples = observedMeasurement.data
-        if (expectedSamples.size != observedSamples.size) {
-            errorString +=
-                "$name expected ${expectedSamples.size} samples," +
-                    " observed ${observedSamples.size}\n"
-        } else {
-            expectedSamples.zip(observedSamples).forEachIndexed { index, pair ->
-                if (abs(pair.first - pair.second) > threshold) {
-                    errorString +=
-                        "$name sample $index observed ${pair.second}, which is" +
-                            " more than $threshold from expected ${pair.first}\n"
+            val expectedSamples = expectedMeasurement.data
+            val observedSamples = observedMeasurement.data
+            if (expectedSamples.size != observedSamples.size) {
+                errorString +=
+                    "$name expected ${expectedSamples.size} samples," +
+                        " observed ${observedSamples.size}\n"
+            } else {
+                expectedSamples.zip(observedSamples).forEachIndexed { index, pair ->
+                    if (abs(pair.first - pair.second) > threshold) {
+                        errorString +=
+                            "$name sample $index observed ${pair.second}, which is" +
+                                " more than $threshold from expected ${pair.first}\n"
+                    }
                 }
             }
         }
-    }
 
     if (errorString.isNotBlank()) {
         throw AssertionError(errorString)
