@@ -131,7 +131,7 @@ class ReplaceWithUsageKotlin {
         @Deprecated("Use [Object#toString()] directly.", ReplaceWith("obj.toString()"))
         @JvmStatic
         fun toString(obj: Any) {
-            obj.toString()
+            val _ = obj.toString()
         }
 
         /** Returns a new object. */
