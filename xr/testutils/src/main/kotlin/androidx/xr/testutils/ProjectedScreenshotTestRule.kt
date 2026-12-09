@@ -375,7 +375,7 @@ private fun executeBinaryShellCommand(
                         try {
                             stdoutStream.readBytes()
                         } catch (t: Throwable) {
-                            runCatching { stderrStream.close() }
+                            val _ = runCatching { stderrStream.close() }
                             throw t
                         } finally {
                             try {

@@ -44,7 +44,7 @@ internal class ActionQueue<T>(
         set(nextValue) {
             field = nextValue
             while (value != null && !queue.isEmpty()) {
-                field?.let(queue.removeFirst())
+                val _ = field?.let(queue.removeFirst())
             }
         }
 
