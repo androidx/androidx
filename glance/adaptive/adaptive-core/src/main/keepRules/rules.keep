@@ -17,3 +17,9 @@
 -keep public class * implements androidx.glance.adaptive.core.action.GlanceAdaptiveActionCallback {
   public <init>();
 }
+
+# Prevent R8 VerticalClassMerger from collapsing GlanceAdaptiveTemplate into a sole reachable
+# subclass, which would rewrite `templateClass != GlanceAdaptiveTemplate::class.java` in
+# TemplateRegistry to reject that subclass. Allows shrinking and obfuscation, and places no keep
+# rules on subclasses so unused templates and their selectors/renderers continue to shrink.
+-keep,allowobfuscation,allowshrinking class androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate

@@ -193,40 +193,68 @@ class TemplateRegistryTest {
     }
 
     @Test
-    fun defaultRenderer_abstractTemplateClass_throwsIllegalArgumentException() {
+    fun defaultRenderer_baseTemplateClass_throwsIllegalArgumentException() {
         val error =
             assertThrows(IllegalArgumentException::class.java) {
-                defaultRenderer<AbstractTestTemplate, TestSurface, String> { _, _ -> "abstract" }
+                defaultRenderer<GlanceAdaptiveTemplate, TestSurface, String> { _, _ -> "base" }
             }
 
-        assertThat(error).hasMessageThat().contains(AbstractTestTemplate::class.java.name)
+        assertThat(error).hasMessageThat().contains(GlanceAdaptiveTemplate::class.java.name)
     }
 
     @Test
-    fun registerDefault_abstractTemplateClass_throwsIllegalArgumentException() {
+    fun registerDefault_baseTemplateClass_throwsIllegalArgumentException() {
         val error =
             assertThrows(IllegalArgumentException::class.java) {
                 registry.registerDefault(
-                    AbstractTestTemplate::class.java,
-                    TemplateRenderer { _, _ -> "abstract" },
+                    GlanceAdaptiveTemplate::class.java,
+                    TemplateRenderer { _, _ -> "base" },
                 )
             }
 
-        assertThat(error).hasMessageThat().contains(AbstractTestTemplate::class.java.name)
+        assertThat(error).hasMessageThat().contains(GlanceAdaptiveTemplate::class.java.name)
     }
 
     @Test
-    fun registerOverride_abstractTemplateClass_throwsIllegalArgumentException() {
+    fun registerOverride_baseTemplateClass_throwsIllegalArgumentException() {
         val error =
             assertThrows(IllegalArgumentException::class.java) {
                 registry.registerOverride(
                     "custom",
-                    AbstractTestTemplate::class.java,
-                    TemplateRenderer { _, _ -> "abstract" },
+                    GlanceAdaptiveTemplate::class.java,
+                    TemplateRenderer { _, _ -> "base" },
                 )
             }
 
-        assertThat(error).hasMessageThat().contains(AbstractTestTemplate::class.java.name)
+        assertThat(error).hasMessageThat().contains(GlanceAdaptiveTemplate::class.java.name)
+    }
+
+    @Test
+    fun registrationAndRemoval_acceptAbstractTemplateSubclass() {
+        // R8 full mode marks uninstantiated concrete template classes ACC_ABSTRACT, so
+        // registration and override APIs must accept template subclasses with the abstract flag.
+        val registration =
+            defaultRenderer<AbstractTestTemplate, TestSurface, String> { _, _ -> "r8-abstract" }
+        val r8Registry = TemplateRegistry(listOf(home, lock), listOf(registration))
+        r8Registry.registerDefault(
+            AbstractTestTemplate::class.java,
+            TemplateRenderer { _, _ -> "r8-default" },
+            home,
+        )
+        r8Registry.registerOverride(
+            "custom",
+            AbstractTestTemplate::class.java,
+            TemplateRenderer { _, _ -> "r8-override" },
+            lock,
+        )
+
+        assertThat(r8Registry.hasOverride("custom", AbstractTestTemplate::class.java, lock))
+            .isTrue()
+
+        r8Registry.removeOverride("custom", AbstractTestTemplate::class.java, lock)
+
+        assertThat(r8Registry.hasOverride("custom", AbstractTestTemplate::class.java, lock))
+            .isFalse()
     }
 
     @Test
@@ -280,7 +308,7 @@ class TemplateRegistryTest {
     }
 
     @Test
-    fun removeOverride_blankWidgetNameOrAbstractClass_throwsIllegalArgumentException() {
+    fun removeOverride_blankWidgetNameOrBaseTemplateClass_throwsIllegalArgumentException() {
         assertThrows(IllegalArgumentException::class.java) {
             registry.removeOverride("", TestTemplate::class.java, home)
         }
@@ -289,9 +317,9 @@ class TemplateRegistryTest {
         }
         val error =
             assertThrows(IllegalArgumentException::class.java) {
-                registry.removeOverride("custom", AbstractTestTemplate::class.java, home)
+                registry.removeOverride("custom", GlanceAdaptiveTemplate::class.java, home)
             }
-        assertThat(error).hasMessageThat().contains(AbstractTestTemplate::class.java.name)
+        assertThat(error).hasMessageThat().contains(GlanceAdaptiveTemplate::class.java.name)
     }
 
     @Test
