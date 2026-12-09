@@ -16,8 +16,11 @@
 package androidx.compose.remote.creation.compose.state
 
 import androidx.compose.remote.core.CoreDocument
+import androidx.compose.remote.core.operations.Theme
 import androidx.compose.remote.core.operations.Utils
+import androidx.compose.remote.core.operations.layout.LoopOperation
 import androidx.compose.remote.creation.compose.state.RemoteColor.Companion.createNamedRemoteColor
+import androidx.compose.remote.creation.compose.state.RemoteColor.Companion.createThemedRemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteFloat.Companion.createNamedRemoteFloat
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -572,6 +575,86 @@ class RemoteColorTest {
         makeAndPaintCoreDocument()
         assertThat((context.getColor(halfId) ushr 24) and 0xFF).isEqualTo(128)
         assertThat((context.getColor(opaqueId) ushr 24) and 0xFF).isEqualTo(255)
+    }
+
+    @Test
+    fun createThemedRemoteColor_lightDark_evaluatesConstantAndNamedInLightAndDark() {
+        val constantThemed =
+            createThemedRemoteColor(
+                light = RemoteColor(COLOR_WHITE),
+                dark = RemoteColor(COLOR_BLACK),
+            )
+        val namedLight = createNamedRemoteColor("bg_light", COLOR_RED)
+        val namedDark = createNamedRemoteColor("bg_dark", COLOR_GREEN)
+        val namedThemed = createThemedRemoteColor(light = namedLight, dark = namedDark)
+
+        val constantId = creationState.getId(constantThemed)
+        val namedId = creationState.getId(namedThemed)
+
+        val doc =
+            CoreDocument().apply {
+                val buffer = creationState.document.buffer
+                buffer.buffer.index = 0
+                initFromBuffer(buffer)
+            }
+
+        doc.paint(context, Theme.LIGHT)
+        assertThat(context.getColor(constantId)).isEqualTo(COLOR_WHITE)
+        assertThat(context.getColor(namedId)).isEqualTo(COLOR_RED)
+
+        doc.paint(context, Theme.DARK)
+        assertThat(context.getColor(constantId)).isEqualTo(COLOR_BLACK)
+        assertThat(context.getColor(namedId)).isEqualTo(COLOR_GREEN)
+
+        // Overriding a named color propagates through the themed color on repaint.
+        val overrideColor = argb(255, 10, 20, 30)
+        context.setNamedColorOverride("USER:bg_dark", overrideColor)
+        doc.paint(context, Theme.DARK)
+        assertThat(context.getColor(namedId)).isEqualTo(overrideColor)
+    }
+
+    @Test
+    fun createThemedRemoteColor_lightDark_deduplicatesByCacheKey() {
+        val themed1 =
+            createThemedRemoteColor(
+                light = RemoteColor(COLOR_WHITE),
+                dark = RemoteColor(COLOR_BLACK),
+            )
+        val themed2 =
+            createThemedRemoteColor(
+                light = RemoteColor(COLOR_WHITE),
+                dark = RemoteColor(COLOR_BLACK),
+            )
+        val different =
+            createThemedRemoteColor(light = RemoteColor(COLOR_RED), dark = RemoteColor(COLOR_BLACK))
+
+        assertThat(themed1).isEqualTo(themed2)
+        assertThat(themed1).isNotEqualTo(different)
+
+        val id1 = creationState.getId(themed1)
+        val id2 = creationState.getId(themed2)
+        val diffId = creationState.getId(different)
+        assertThat(id1).isEqualTo(id2)
+        assertThat(diffId).isNotEqualTo(id1)
+
+        val doc = makeAndPaintCoreDocument()
+        // Two distinct themed colors -> two Theme.DARK/Theme.LIGHT loop pairs (4 loops total).
+        assertThat(doc.operations.filterIsInstance<LoopOperation>()).hasSize(4)
+    }
+
+    @Test
+    fun createThemedRemoteColor_lightDark_sameColorShortCircuits() {
+        val named = createNamedRemoteColor("same", COLOR_RED)
+        assertThat(createThemedRemoteColor(named, named)).isSameInstanceAs(named)
+
+        val constantLight = RemoteColor(COLOR_RED)
+        val constantDark = RemoteColor(COLOR_RED)
+        val result = createThemedRemoteColor(constantLight, constantDark)
+        assertThat(result).isSameInstanceAs(constantLight)
+
+        creationState.getId(result)
+        val doc = makeAndPaintCoreDocument()
+        assertThat(doc.operations.filterIsInstance<Theme>()).isEmpty()
     }
 
     private fun makeAndPaintCoreDocument() =

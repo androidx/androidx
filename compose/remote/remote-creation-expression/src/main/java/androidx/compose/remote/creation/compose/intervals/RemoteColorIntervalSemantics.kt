@@ -119,7 +119,8 @@ internal object RemoteColorIntervalSemantics : RemoteOperationIntervalSemantics 
                 } else {
                     ColorInterval.UNKNOWN
                 }
-            ColorOperationKey.Component -> ColorInterval.UNKNOWN
+            ColorOperationKey.Component,
+            ColorOperationKey.ThemeLightDark -> ColorInterval.UNKNOWN
         }
     }
 

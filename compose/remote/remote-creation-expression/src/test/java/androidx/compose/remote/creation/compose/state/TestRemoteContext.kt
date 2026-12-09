@@ -201,6 +201,9 @@ internal class TestRemoteDocumentWriter(val delegate: RemoteComposeWriter) :
             delegate.addThemedColor(groupName, lightId, darkId, lightFallback, darkFallback).toInt()
         )
 
+    override fun addThemedColor(lightId: RemoteColorId, darkId: RemoteColorId): RemoteColorId =
+        RemoteColorId(delegate.addThemedColor(lightId.id.toShort(), darkId.id.toShort()).toInt())
+
     override fun addColorExpressionArgb(
         alpha: MaybeVariableFloat,
         red: MaybeVariableFloat,

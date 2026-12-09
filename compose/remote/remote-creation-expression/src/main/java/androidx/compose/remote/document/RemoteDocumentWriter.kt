@@ -782,6 +782,15 @@ public interface RemoteDocumentWriter {
     ): RemoteColorId
 
     /**
+     * Writes a themed color that switches between [lightId] and [darkId] for light and dark themes.
+     *
+     * @param lightId handle to the color used in light theme
+     * @param darkId handle to the color used in dark theme
+     * @return handle to the themed color
+     */
+    public fun addThemedColor(lightId: RemoteColorId, darkId: RemoteColorId): RemoteColorId
+
+    /**
      * Writes a dynamic color computed from normalized ARGB channels.
      *
      * Channel values are expected in `[0, 1]` and converted via `(channel * 255 + 0.5).toInt()`.
