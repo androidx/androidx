@@ -214,7 +214,7 @@ internal class StrokeInputPool(preAllocatedInstances: Int = 15) {
                         forceHasBarrelTwist
                             ?: if (outBatch.isEmpty()) null else outBatch.hasBarrelTwist(),
                 )
-            runCatching { outBatch.add(input) }
+            val _ = runCatching { outBatch.add(input) }
             recycle(input)
         }
     }

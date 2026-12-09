@@ -644,8 +644,8 @@ internal class InProgressStrokesManager<
         }
         val addAction =
             threadSharedState.addActionPool.obtain().apply {
-                runCatching { realInputs.add(inputs) }
-                runCatching { predictedInputs.add(prediction) }
+                val _ = runCatching { realInputs.add(inputs) }
+                val _ = runCatching { predictedInputs.add(prediction) }
                 this.strokeId = strokeId
             }
         queueAddActionIfNonEmpty(addAction)
@@ -1102,7 +1102,9 @@ internal class InProgressStrokesManager<
             )
         inProgressShape.start(shapeSpec, action.startSystemElapsedTimeMillis)
         inProgressShape.enqueueInputs(
-            MutableStrokeInputBatch().apply { runCatching { add(action.strokeInput) } },
+            MutableStrokeInputBatch().apply {
+                val _ = runCatching { add(action.strokeInput) }
+            },
             ImmutableStrokeInputBatch.EMPTY,
         )
         threadSharedState.strokeInputPool.recycle(action.strokeInput)
@@ -1170,7 +1172,9 @@ internal class InProgressStrokesManager<
         check(!inProgressShape.isCanceled()) { "Stroke with ID ${action.strokeId} was canceled." }
         if (action.strokeInput != null) {
             inProgressShape.enqueueInputs(
-                MutableStrokeInputBatch().apply { runCatching { add(action.strokeInput) } },
+                MutableStrokeInputBatch().apply {
+                    val _ = runCatching { add(action.strokeInput) }
+                },
                 ImmutableStrokeInputBatch.EMPTY,
             )
         }
