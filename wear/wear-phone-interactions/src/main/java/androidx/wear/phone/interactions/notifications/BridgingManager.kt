@@ -25,6 +25,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.RemoteException
 import android.support.wearable.notifications.IBridgingManagerService
+import android.util.Log
 
 /**
  * APIs to enable/disable notification bridging at runtime.
@@ -84,7 +85,7 @@ public class BridgingManager private constructor(private val context: Context) {
         val intent = Intent(ACTION_BIND_BRIDGING_MANAGER)
         intent.setPackage(BRIDGING_CONFIG_SERVICE_PACKAGE)
         if (!context.bindService(intent, connection, Context.BIND_AUTO_CREATE)) {
-            context.unbindService(connection)
+            safeUnbindService(context, connection)
             throw RuntimeException("BridgingManager: Failed to bind service")
         }
     }
@@ -101,16 +102,19 @@ public class BridgingManager private constructor(private val context: Context) {
                 service.setBridgingConfig(bundle)
             } catch (e: RemoteException) {
                 throw e.cause!!
+            } finally {
+                safeUnbindService(context, this)
             }
-            context.unbindService(this)
         }
 
         override fun onServiceDisconnected(arg0: ComponentName) {
-            context.unbindService(this)
+            safeUnbindService(context, this)
         }
     }
 
     public companion object {
+        private const val TAG = "BridgingManager"
+
         internal const val ACTION_BIND_BRIDGING_MANAGER =
             "android.support.wearable.notifications.action.BIND_BRIDGING_MANAGER"
 
@@ -126,5 +130,22 @@ public class BridgingManager private constructor(private val context: Context) {
 
         private fun isWearableDevice(context: Context): Boolean =
             context.packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)
+
+        private fun safeUnbindService(context: Context, connection: ServiceConnection) {
+            try {
+                context.unbindService(connection)
+            } catch (e: RuntimeException) {
+                when (e) {
+                    is IllegalArgumentException,
+                    is IllegalStateException,
+                    is NoSuchElementException -> {
+                        // The service may already be unbound or its binder death link may have
+                        // been cleared concurrently before unbindService runs.
+                        Log.w(TAG, "Failed to unbind bridging service", e)
+                    }
+                    else -> throw e
+                }
+            }
+        }
     }
 }

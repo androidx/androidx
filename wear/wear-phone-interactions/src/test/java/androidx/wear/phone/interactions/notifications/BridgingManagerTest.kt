@@ -16,15 +16,27 @@
 
 package androidx.wear.phone.interactions.notifications
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.os.Bundle
+import android.os.RemoteException
+import android.support.wearable.notifications.IBridgingManagerService
 import androidx.wear.phone.interactions.WearPhoneInteractionsTestRunner
 import com.google.common.truth.Truth.assertThat
 import java.util.Arrays
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
+import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doThrow
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.verify
 import org.robolectric.annotation.internal.DoNotInstrument
 
 /** Unit tests for [BridgingManager]. */
@@ -144,7 +156,162 @@ public class BridgingManagerTest {
             .isEqualTo(bridgingConfig)
     }
 
+    @Test
+    public fun setConfig_bindsSendsConfigAndUnbinds() {
+        val bridgingConfig = BridgingConfig.Builder(mContext, false).addExcludedTag("foo").build()
+        val connection = bindAndCaptureConnection(bridgingConfig)
+        val fakeService = FakeBridgingManagerService()
+
+        connection.onServiceConnected(SERVICE_COMPONENT, fakeService)
+
+        assertThat(fakeService.receivedConfig).isEqualTo(bridgingConfig)
+        verify(mContext).unbindService(connection)
+    }
+
+    @Test
+    public fun setConfig_onServiceConnected_unbindThrowsNoSuchElementException_doesNotThrow() {
+        val bridgingConfig = BridgingConfig.Builder(mContext, true).build()
+        val connection = bindAndCaptureConnection(bridgingConfig)
+        val fakeService = FakeBridgingManagerService()
+        doThrow(NoSuchElementException("Death link does not exist (NAME_NOT_FOUND)"))
+            .`when`(mContext)
+            .unbindService(connection)
+
+        connection.onServiceConnected(SERVICE_COMPONENT, fakeService)
+
+        assertThat(fakeService.receivedConfig).isEqualTo(bridgingConfig)
+        verify(mContext).unbindService(connection)
+    }
+
+    @Test
+    public fun setConfig_onServiceConnected_unbindThrowsIllegalArgumentException_doesNotThrow() {
+        val bridgingConfig = BridgingConfig.Builder(mContext, true).build()
+        val connection = bindAndCaptureConnection(bridgingConfig)
+        val fakeService = FakeBridgingManagerService()
+        doThrow(IllegalArgumentException("Service not registered"))
+            .`when`(mContext)
+            .unbindService(connection)
+
+        connection.onServiceConnected(SERVICE_COMPONENT, fakeService)
+
+        assertThat(fakeService.receivedConfig).isEqualTo(bridgingConfig)
+        verify(mContext).unbindService(connection)
+    }
+
+    @Test
+    public fun setConfig_onServiceConnected_unbindThrowsIllegalStateException_doesNotThrow() {
+        val bridgingConfig = BridgingConfig.Builder(mContext, true).build()
+        val connection = bindAndCaptureConnection(bridgingConfig)
+        val fakeService = FakeBridgingManagerService()
+        doThrow(IllegalStateException("Invalid state")).`when`(mContext).unbindService(connection)
+
+        connection.onServiceConnected(SERVICE_COMPONENT, fakeService)
+
+        assertThat(fakeService.receivedConfig).isEqualTo(bridgingConfig)
+        verify(mContext).unbindService(connection)
+    }
+
+    @Test
+    public fun setConfig_onServiceConnected_unbindThrowsUnexpectedException_rethrows() {
+        val bridgingConfig = BridgingConfig.Builder(mContext, true).build()
+        val connection = bindAndCaptureConnection(bridgingConfig)
+        val fakeService = FakeBridgingManagerService()
+        doThrow(SecurityException("Unexpected security failure"))
+            .`when`(mContext)
+            .unbindService(connection)
+
+        assertThrows(SecurityException::class.java) {
+            connection.onServiceConnected(SERVICE_COMPONENT, fakeService)
+        }
+    }
+
+    @Test
+    public fun setConfig_onServiceConnected_setBridgingConfigThrows_stillUnbinds() {
+        val bridgingConfig = BridgingConfig.Builder(mContext, true).build()
+        val connection = bindAndCaptureConnection(bridgingConfig)
+        val expectedCause = IllegalStateException("Remote failure")
+        val remoteException = RemoteException("Failed").apply { initCause(expectedCause) }
+        val fakeService = FakeBridgingManagerService(throwOnSetConfig = remoteException)
+
+        val thrown =
+            assertThrows(IllegalStateException::class.java) {
+                connection.onServiceConnected(SERVICE_COMPONENT, fakeService)
+            }
+
+        assertThat(thrown).isSameInstanceAs(expectedCause)
+        verify(mContext).unbindService(connection)
+    }
+
+    @Test
+    public fun setConfig_onServiceDisconnected_unbindThrowsNoSuchElementException_doesNotThrow() {
+        val bridgingConfig = BridgingConfig.Builder(mContext, true).build()
+        val connection = bindAndCaptureConnection(bridgingConfig)
+        doThrow(NoSuchElementException("Death link does not exist (NAME_NOT_FOUND)"))
+            .`when`(mContext)
+            .unbindService(connection)
+
+        connection.onServiceDisconnected(SERVICE_COMPONENT)
+
+        verify(mContext).unbindService(connection)
+    }
+
+    @Test
+    public fun setConfig_bindServiceFails_unbindThrowsIllegalArgumentException_throwsRuntimeException() {
+        val bridgingConfig = BridgingConfig.Builder(mContext, true).build()
+        `when`(
+                mContext.bindService(
+                    any<Intent>(),
+                    any<ServiceConnection>(),
+                    eq(Context.BIND_AUTO_CREATE),
+                )
+            )
+            .thenReturn(false)
+        doThrow(IllegalArgumentException("Service not registered"))
+            .`when`(mContext)
+            .unbindService(any<ServiceConnection>())
+
+        val thrown =
+            assertThrows(RuntimeException::class.java) {
+                BridgingManager.fromContext(mContext).setConfig(bridgingConfig)
+            }
+
+        assertThat(thrown).hasMessageThat().isEqualTo("BridgingManager: Failed to bind service")
+        verify(mContext).unbindService(any<ServiceConnection>())
+    }
+
+    private fun bindAndCaptureConnection(bridgingConfig: BridgingConfig): ServiceConnection {
+        `when`(
+                mContext.bindService(
+                    any<Intent>(),
+                    any<ServiceConnection>(),
+                    eq(Context.BIND_AUTO_CREATE),
+                )
+            )
+            .thenReturn(true)
+        BridgingManager.fromContext(mContext).setConfig(bridgingConfig)
+        val connectionCaptor = argumentCaptor<ServiceConnection>()
+        verify(mContext)
+            .bindService(any<Intent>(), connectionCaptor.capture(), eq(Context.BIND_AUTO_CREATE))
+        return connectionCaptor.firstValue
+    }
+
+    private class FakeBridgingManagerService(private val throwOnSetConfig: Throwable? = null) :
+        IBridgingManagerService.Stub() {
+        var receivedConfig: BridgingConfig? = null
+
+        override fun getApiVersion(): Int = IBridgingManagerService.API_VERSION
+
+        override fun setBridgingConfig(bridgingConfigBundle: Bundle) {
+            throwOnSetConfig?.let { throw it }
+            receivedConfig = BridgingConfig.fromBundle(bridgingConfigBundle)
+        }
+
+        override fun getInterfaceVersion(): Int = VERSION
+    }
+
     private companion object {
         private const val PACKAGE_NAME = "foo_package"
+        private val SERVICE_COMPONENT =
+            ComponentName("com.google.android.wearable.app", "BridgingManagerService")
     }
 }
