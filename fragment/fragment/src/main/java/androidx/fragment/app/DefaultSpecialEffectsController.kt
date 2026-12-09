@@ -620,6 +620,9 @@ internal class DefaultSpecialEffectsController(container: ViewGroup) :
             get() = true
 
         var animator: AnimatorSet? = null
+        private var isSeeked = false
+        private var isHideOperation = false
+        private var viewToAnimate: View? = null
 
         override fun onStart(container: ViewGroup) {
             if (animatorInfo.isVisibilityUnchanged) {
@@ -632,29 +635,18 @@ internal class DefaultSpecialEffectsController(container: ViewGroup) :
             val fragment = operation.fragment
 
             // Okay, let's run the Animator!
-            val isHideOperation = operation.finalState === Operation.State.GONE
-            val viewToAnimate = fragment.mView
-            container.startViewTransition(viewToAnimate)
+            isHideOperation = operation.finalState === Operation.State.GONE
+            val view = fragment.mView
+            viewToAnimate = view
+            container.startViewTransition(view)
             animator?.addListener(
                 object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(anim: Animator) {
-                        container.endViewTransition(viewToAnimate)
-                        if (isHideOperation || operation.finalState === Operation.State.GONE) {
-                            // Specifically for hide operations with Animator, we can't
-                            // applyState until the Animator finishes
-                            operation.finalState.applyState(viewToAnimate, container)
-                        }
-                        animatorInfo.operation.completeEffect(this@AnimatorEffect)
-                        if (FragmentManager.isLoggingEnabled(Log.VERBOSE)) {
-                            Log.v(
-                                FragmentManager.TAG,
-                                "Animator from operation $operation has ended.",
-                            )
-                        }
+                        completeAnimator(container)
                     }
                 }
             )
-            animator?.setTarget(viewToAnimate)
+            animator?.setTarget(view)
         }
 
         override fun onProgress(backEvent: BackEventCompat, container: ViewGroup) {
@@ -691,6 +683,7 @@ internal class DefaultSpecialEffectsController(container: ViewGroup) :
                     )
                 }
                 Api26Impl.setCurrentPlayTime(animatorSet, time)
+                isSeeked = true
             }
         }
 
@@ -715,11 +708,20 @@ internal class DefaultSpecialEffectsController(container: ViewGroup) :
                 animatorInfo.operation.completeEffect(this)
             } else {
                 val operation = animatorInfo.operation
-                if (operation.isSeeking) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        Api26Impl.reverse(animator)
-                    }
+                if (!animator.isStarted && !isSeeked) {
+                    // Animator was neither started nor seeked, so AnimatorSet.end() will not
+                    // notify end listeners and reverse() would play the animation backward from
+                    // end to start.
+                    completeAnimator(container)
+                } else if (operation.isSeeking && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    Api26Impl.reverse(animator)
                 } else {
+                    if (!animator.isStarted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        // Rewind a seeked-but-unstarted AnimatorSet back to start so view
+                        // properties are restored before ending, since AnimatorSet.end() skips
+                        // unstarted children.
+                        Api26Impl.setCurrentPlayTime(animator, 0L)
+                    }
                     animator.end()
                 }
                 if (FragmentManager.isLoggingEnabled(Log.VERBOSE)) {
@@ -729,6 +731,22 @@ internal class DefaultSpecialEffectsController(container: ViewGroup) :
                             "${if (operation.isSeeking) " with seeking." else "."} ",
                     )
                 }
+            }
+        }
+
+        private fun completeAnimator(container: ViewGroup) {
+            val view = viewToAnimate ?: return
+            viewToAnimate = null
+            val operation = animatorInfo.operation
+            container.endViewTransition(view)
+            if (isHideOperation || operation.finalState === Operation.State.GONE) {
+                // Specifically for hide operations with Animator, we can't
+                // applyState until the Animator finishes
+                operation.finalState.applyState(view, container)
+            }
+            operation.completeEffect(this)
+            if (FragmentManager.isLoggingEnabled(Log.VERBOSE)) {
+                Log.v(FragmentManager.TAG, "Animator from operation $operation has ended.")
             }
         }
     }
