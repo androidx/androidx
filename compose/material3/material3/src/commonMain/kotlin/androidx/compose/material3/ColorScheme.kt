@@ -694,6 +694,7 @@ public class ColorScheme(
 
     internal var defaultNavigationBarItemColorsCached: NavigationBarItemColors? = null
     internal var defaultShortNavigationBarItemColorsCached: NavigationItemColors? = null
+    internal var defaultFloatingNavigationBarItemColorsCached: NavigationItemColors? = null
 
     internal var defaultNavigationRailItemColorsCached: NavigationRailItemColors? = null
     internal var defaultWideWideNavigationRailColorsCached: WideNavigationRailColors? = null
