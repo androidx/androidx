@@ -72,9 +72,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.PinnableContainer.PinnedHandle
 import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.node.GlobalPositionAwareModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.ObserverModifierNode
+import androidx.compose.ui.node.observeReads
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.TextToolbar
 import androidx.compose.ui.platform.TextToolbarStatus
 import androidx.compose.ui.text.AnnotatedString
@@ -178,7 +182,15 @@ internal class SelectionManager(private val selectionRegistrar: SelectionRegistr
     val modifier
         get() =
             Modifier.onClearSelectionRequested { onRelease() }
-                .onGloballyPositioned { containerLayoutCoordinates = it }
+                .then(
+                    SelectionContainerPositionObserverElement(
+                        manager = this,
+                        observePositionChanges =
+                            @OptIn(ExperimentalFoundationApi::class)
+                            (ComposeFoundationFlags.isSelectionPositionChangeOptimizationEnabled &&
+                                showToolbar),
+                    )
+                )
                 .focusRequester(focusRequester)
                 .onFocusChanged { focusState ->
                     if (!focusState.hasFocus && hasFocus) {
@@ -270,7 +282,21 @@ internal class SelectionManager(private val selectionRegistrar: SelectionRegistr
         }
 
     /** Updated whenever a position change is received on a selected text. */
-    private var positionChangeState by mutableStateOf(Unit, neverEqualPolicy())
+    internal var positionChangeState by mutableStateOf(Unit, neverEqualPolicy())
+
+    /**
+     * Tracks whether [positionChangeState] has already been invalidated for an unconsumed batch of
+     * selected-text position changes, preventing redundant snapshot writes when many selected texts
+     * move in the same layout pass.
+     */
+    internal var isPositionChangePending: Boolean = false
+
+    internal fun onObservedPositionChange() {
+        isPositionChangePending = false
+        if (showToolbar) {
+            updateSelectionToolbar()
+        }
+    }
 
     /**
      * The calculated position of the start handle in the [SelectionContainer] coordinates. It is
@@ -350,9 +376,25 @@ internal class SelectionManager(private val selectionRegistrar: SelectionRegistr
     init {
         selectionRegistrar.onPositionChangeCallback = { selectableId ->
             if (selectableId in selectionRegistrar.subselections) {
-                positionChangeState = Unit
-                updateHandleOffsets()
-                updateSelectionToolbar()
+                @OptIn(ExperimentalFoundationApi::class)
+                if (ComposeFoundationFlags.isSelectionPositionChangeOptimizationEnabled) {
+                    val currentSelection = selection
+                    if (
+                        currentSelection == null ||
+                            selectableId == currentSelection.start.selectableId ||
+                            selectableId == currentSelection.end.selectableId
+                    ) {
+                        updateHandleOffsets()
+                    }
+                    if (!isPositionChangePending) {
+                        isPositionChangePending = true
+                        positionChangeState = Unit
+                    }
+                } else {
+                    positionChangeState = Unit
+                    updateHandleOffsets()
+                    updateSelectionToolbar()
+                }
             }
         }
 
@@ -655,8 +697,14 @@ internal class SelectionManager(private val selectionRegistrar: SelectionRegistr
     }
 
     /** Returns whether the selection encompasses the entire container. */
+    @OptIn(ExperimentalFoundationApi::class)
     internal fun isEntireContainerSelected(): Boolean {
-        val selectables = selectionRegistrar.sort(requireContainerCoordinates())
+        val selectables =
+            if (ComposeFoundationFlags.isSelectionPositionChangeOptimizationEnabled) {
+                selectionRegistrar.selectables
+            } else {
+                selectionRegistrar.sort(requireContainerCoordinates())
+            }
 
         // If there are no selectables, then an empty selection spans the entire container.
         if (selectables.isEmpty()) return true
@@ -986,6 +1034,7 @@ internal class SelectionManager(private val selectionRegistrar: SelectionRegistr
      * a user to try and copy zero characters. To test for whether the anchors are equal, use
      * [isTriviallyCollapsedSelection].
      */
+    @OptIn(ExperimentalFoundationApi::class)
     internal fun isNonEmptySelection(): Boolean {
         val selection = selection ?: return false
         if (selection.start == selection.end) {
@@ -999,7 +1048,13 @@ internal class SelectionManager(private val selectionRegistrar: SelectionRegistr
         }
 
         // All subselections associated with a selectable must be an empty selection.
-        return selectionRegistrar.sort(requireContainerCoordinates()).fastAny { selectable ->
+        val selectables =
+            if (ComposeFoundationFlags.isSelectionPositionChangeOptimizationEnabled) {
+                selectionRegistrar.selectables
+            } else {
+                selectionRegistrar.sort(requireContainerCoordinates())
+            }
+        return selectables.fastAny { selectable ->
             selectionRegistrar.subselections[selectable.selectableId]?.run {
                 start.offset != end.offset
             } ?: false
@@ -1145,7 +1200,7 @@ internal class SelectionManager(private val selectionRegistrar: SelectionRegistr
      * Whether toolbar should be shown right now. Examples: Show toolbar after user finishes
      * selection. Hide it during selection. Hide it when no selection exists.
      */
-    internal var showToolbar = false
+    internal var showToolbar by mutableStateOf(false)
         private set
 
     /**
@@ -1206,27 +1261,73 @@ internal class SelectionManager(private val selectionRegistrar: SelectionRegistr
     }
 
     /**
+     * Returns the first and last selectables in geometric order that have a subselection without
+     * allocating an intermediate list of all selected pairs.
+     */
+    private fun sortedFirstAndLastSelected(
+        containerCoordinates: LayoutCoordinates
+    ): List<Pair<Selectable, Selection>> {
+        val sorted = selectionRegistrar.sort(containerCoordinates)
+        val subselections = selectionRegistrar.subselections
+        var first: Selectable? = null
+        var firstSub: Selection? = null
+        for (i in sorted.indices) {
+            val selectable = sorted[i]
+            val sub = subselections[selectable.selectableId]
+            if (sub != null) {
+                first = selectable
+                firstSub = sub
+                break
+            }
+        }
+        val firstSelectable = first ?: return emptyList()
+        var lastSelectable: Selectable = firstSelectable
+        var lastSub: Selection = firstSub!!
+        for (i in sorted.lastIndex downTo 0) {
+            val selectable = sorted[i]
+            val sub = subselections[selectable.selectableId]
+            if (sub != null) {
+                lastSelectable = selectable
+                lastSub = sub
+                break
+            }
+        }
+        return if (firstSelectable === lastSelectable) {
+            listOf(firstSelectable to firstSub!!)
+        } else {
+            listOf(firstSelectable to firstSub!!, lastSelectable to lastSub)
+        }
+    }
+
+    /**
      * Calculate selected region as [Rect]. The result is the smallest [Rect] that encapsulates the
      * entire selection, coerced into visible bounds.
      */
-    private fun getContentRect(): Rect? {
+    @VisibleForTesting
+    @OptIn(ExperimentalFoundationApi::class)
+    internal fun getContentRect(): Rect? {
         // TODO(grantapher) Instead of a useless state read, the state should be incorporated into
         //   the selectables themselves.
         positionChangeState // State read. Updated when a selected text position changes.
+        isPositionChangePending = false
 
         selection ?: return null
         val containerCoordinates = containerLayoutCoordinates ?: return null
         if (!containerCoordinates.isAttached) return null
 
         val selectableSubSelections =
-            selectionRegistrar
-                .sort(requireContainerCoordinates())
-                .fastMapNotNull { selectable ->
-                    selectionRegistrar.subselections[selectable.selectableId]?.let {
-                        selectable to it
+            if (ComposeFoundationFlags.isSelectionPositionChangeOptimizationEnabled) {
+                sortedFirstAndLastSelected(containerCoordinates)
+            } else {
+                selectionRegistrar
+                    .sort(requireContainerCoordinates())
+                    .fastMapNotNull { selectable ->
+                        selectionRegistrar.subselections[selectable.selectableId]?.let {
+                            selectable to it
+                        }
                     }
-                }
-                .firstAndLast()
+                    .firstAndLast()
+            }
 
         if (selectableSubSelections.isEmpty()) return null
         val selectedRegionRect =
@@ -1806,4 +1907,82 @@ private fun LayoutCoordinates.nearestPointTo(point: Offset): Offset {
         x = point.x.coerceIn(0f, size.width.toFloat()),
         y = point.y.coerceIn(0f, size.height.toFloat()),
     )
+}
+
+/**
+ * Combines [GlobalPositionAwareModifierNode] (for tracking
+ * [SelectionManager.containerLayoutCoordinates]) and [ObserverModifierNode] (for coalescing toolbar
+ * updates once per snapshot apply pass after all moved selectables finish their positioned
+ * callbacks).
+ */
+private class SelectionContainerPositionObserverElement(
+    private val manager: SelectionManager,
+    private val observePositionChanges: Boolean,
+) : ModifierNodeElement<SelectionContainerPositionObserverNode>() {
+    override fun create(): SelectionContainerPositionObserverNode =
+        SelectionContainerPositionObserverNode(manager, observePositionChanges)
+
+    override fun update(node: SelectionContainerPositionObserverNode) {
+        node.update(manager, observePositionChanges)
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "selectionContainerPositionObserver"
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is SelectionContainerPositionObserverElement) return false
+        return manager === other.manager && observePositionChanges == other.observePositionChanges
+    }
+
+    override fun hashCode(): Int {
+        var result = manager.hashCode()
+        result = 31 * result + observePositionChanges.hashCode()
+        return result
+    }
+}
+
+private class SelectionContainerPositionObserverNode(
+    private var manager: SelectionManager,
+    private var observePositionChanges: Boolean,
+) : Modifier.Node(), GlobalPositionAwareModifierNode, ObserverModifierNode {
+    fun update(newManager: SelectionManager, newObservePositionChanges: Boolean) {
+        val changed = manager !== newManager || observePositionChanges != newObservePositionChanges
+        manager = newManager
+        observePositionChanges = newObservePositionChanges
+        if (isAttached && changed && observePositionChanges) {
+            syncObservation()
+        }
+    }
+
+    override fun onAttach() {
+        if (observePositionChanges) {
+            syncObservation()
+        }
+    }
+
+    override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+        manager.containerLayoutCoordinates = coordinates
+    }
+
+    private fun syncObservation() {
+        val hadPending = manager.isPositionChangePending
+        observePositionState()
+        if (hadPending) {
+            manager.onObservedPositionChange()
+        }
+    }
+
+    private fun observePositionState() {
+        manager.isPositionChangePending = false
+        observeReads { manager.positionChangeState }
+    }
+
+    override fun onObservedReadsChanged() {
+        if (observePositionChanges) {
+            observePositionState()
+            manager.onObservedPositionChange()
+        }
+    }
 }

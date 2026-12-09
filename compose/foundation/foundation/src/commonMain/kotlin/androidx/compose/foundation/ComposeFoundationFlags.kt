@@ -499,6 +499,18 @@ public object ComposeFoundationFlags {
     @field:Suppress("MutableBareField")
     @JvmField
     public var isParagraphLayoutCacheStaleDirectionFixEnabled: Boolean = false
+
+    /**
+     * Controls whether [androidx.compose.foundation.text.selection.SelectionContainer] optimizes
+     * position change updates by coalescing toolbar updates once per frame via
+     * [androidx.compose.ui.node.ObserverModifierNode], updating handle offsets only on anchor
+     * moves, precomputing selectable coordinates once per sort, and avoiding unnecessary sorting in
+     * order-free selection queries.
+     */
+    // TODO: Remove this flag once it has soaked (b/592308333)
+    @field:Suppress("MutableBareField")
+    @JvmField
+    public var isSelectionPositionChangeOptimizationEnabled: Boolean = true
 }
 
 /** The initial value of [ComposeFoundationFlags.isNewContextMenuEnabled] */
