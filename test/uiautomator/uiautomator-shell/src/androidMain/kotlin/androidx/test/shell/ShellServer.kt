@@ -64,7 +64,9 @@ private constructor(
                 repeat(count) { sockets.add(ServerSocket(0)) }
                 return sockets.map { it.localPort }
             } finally {
-                sockets.forEach { runCatching { it.close() } }
+                sockets.forEach {
+                    val _ = runCatching { it.close() }
+                }
             }
         }
 

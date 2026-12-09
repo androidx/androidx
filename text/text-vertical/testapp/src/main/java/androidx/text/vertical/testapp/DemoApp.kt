@@ -93,14 +93,15 @@ class DemoAppState(initialBackStack: List<Demo>) {
                 save = { it.backStack.map(Demo::title) },
                 restore = { titles ->
                     val backStack = mutableListOf<Demo>(root)
-                    titles.drop(1).fold<String, Demo>(root) { parent, title ->
-                        (parent as DemoCategory)
-                            .demos
-                            .first { it.title == title }
-                            .also {
-                                backStack.add(it)
-                            }
-                    }
+                    val _ =
+                        titles.drop(1).fold<String, Demo>(root) { parent, title ->
+                            (parent as DemoCategory)
+                                .demos
+                                .first { it.title == title }
+                                .also {
+                                    backStack.add(it)
+                                }
+                        }
                     DemoAppState(backStack)
                 },
             )

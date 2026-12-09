@@ -21,7 +21,6 @@ import androidx.compose.runtime.external.kotlinx.collections.immutable.Persisten
 import androidx.compose.runtime.external.kotlinx.collections.immutable.persistentSetOf
 import androidx.compose.runtime.platform.makeSynchronizedObject
 import androidx.compose.runtime.platform.synchronized
-import kotlin.js.JsName
 
 /**
  * An implementation of [MutableSet] that can be observed and snapshot. This is the result type
@@ -210,7 +209,7 @@ private val sync = makeSynchronizedObject()
 internal class StateSetIterator<T>(val set: SnapshotStateSet<T>, val iterator: Iterator<T>) :
     MutableIterator<T> {
     var current: T? = null
-    @JsName("var_next") var next: T? = null
+    var next: T? = null
     var modification = set.modification
 
     init {

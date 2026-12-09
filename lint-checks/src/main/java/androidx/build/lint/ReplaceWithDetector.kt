@@ -92,7 +92,6 @@ class ReplaceWithDetector : Detector(), SourceCodeScanner {
                 imports =
                     replaceWith.valueArguments.getOrNull(1)?.parseVarargLiteral(context)
                         ?: emptyList()
-                Pair(expression, imports)
             }
             JAVA_REPLACE_WITH_ANNOTATION -> {
                 expression =
@@ -100,7 +99,6 @@ class ReplaceWithDetector : Detector(), SourceCodeScanner {
                         ConstantEvaluator.evaluate(context, expr)
                     } as? String ?: return
                 imports = annotation.getAttributeValueVarargLiteral(context, "imports")
-                Pair(expression, imports)
             }
             else -> return
         }

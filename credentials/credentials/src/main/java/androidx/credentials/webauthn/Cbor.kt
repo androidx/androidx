@@ -76,7 +76,7 @@ public class Cbor {
             }
 
             val keysList = ArrayList<ByteArray>(byteMap.keys)
-            keysList.sortedWith(
+            keysList.sortWith(
                 Comparator<ByteArray> { a, b ->
                     // If two keys have different lengths, the shorter one sorts earlier;
                     // If two keys have the same length, the one with the lower value in (byte-wise)

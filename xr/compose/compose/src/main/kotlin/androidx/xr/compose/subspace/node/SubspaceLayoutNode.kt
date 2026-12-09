@@ -673,11 +673,6 @@ internal fun SubspaceLayoutNode.debugTreeToString(depth: Int = 0): String = buil
     }
 
     children.fastForEach { child -> append(child.debugTreeToString(depth + 1)) }
-
-    if (depth == 0 && isNotEmpty()) {
-        // Delete trailing newline
-        dropLast(1)
-    }
 }
 
 /** Call this method to see a dump of the Jetpack XR node hierarchy. */
@@ -690,11 +685,6 @@ internal fun SubspaceLayoutNode.debugEntityTreeToString(depth: Int = 0): String 
     }
 
     children.fastForEach { child -> append(child.debugEntityTreeToString(nextDepth)) }
-
-    if (depth == 0 && isNotEmpty()) {
-        // Delete trailing newline
-        dropLast(1)
-    }
 }
 
 private fun SubspaceLayoutNode.fillOneLayerOfSemanticsWrappers(

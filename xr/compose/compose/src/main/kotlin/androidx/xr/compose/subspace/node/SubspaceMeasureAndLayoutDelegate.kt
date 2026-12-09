@@ -23,7 +23,7 @@ import androidx.xr.compose.unit.VolumeConstraints
 import androidx.xr.runtime.math.Pose
 
 internal class SubspaceMeasureAndLayoutDelegate(private val root: SubspaceLayoutNode) {
-    val snapshotStateObserver: SnapshotStateObserver = SnapshotStateObserver(::run)
+    val snapshotStateObserver: SnapshotStateObserver = SnapshotStateObserver { it() }
 
     /**
      * Set of nodes that have invalidated measurement and need to call "remeasure()". Automatically
