@@ -27,21 +27,19 @@ import androidx.compose.ui.text.TextRange
 /**
  * A [TextStyleBuffer] implemented as an interval tree. It is also order-aware; styles are returned
  * in the order they were added.
- */
-internal class TextStyleBuffer<T>
-/**
- * Private primary constructor that initializes all state fields directly. Used internally for
- * copying and restoration.
- *
- * **Note:** This constructor is not intended to be used for purposes other than
- * deserialization/restoration. Use the secondary constructor [TextStyleBuffer] (which accepts a
- * source buffer) for all other purposes.
  *
  * @param intervalTree The underlying [IntIntervalTree].
  * @param gapStart The start index of the gap.
  * @param gapEnd The end index of the gap.
  * @param mutable Whether this buffer is mutable.
+ * @constructor Private primary constructor that initializes all state fields directly. Used
+ *   internally for copying and restoration.
+ *
+ *   **Note:** This constructor is not intended to be used for purposes other than
+ *   deserialization/restoration. Use the secondary constructor [TextStyleBuffer] (which accepts a
+ *   source buffer) for all other purposes.
  */
+internal class TextStyleBuffer<T>
 private constructor(
     internal val intervalTree: IntIntervalTree<T>,
     var gapStart: Int,

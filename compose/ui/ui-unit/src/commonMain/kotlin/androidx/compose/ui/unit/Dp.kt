@@ -46,17 +46,14 @@ import kotlin.math.min
  * Drawing and Layout are done in pixels. To retrieve the pixel size of a Dp, use [Density.toPx]:
  *
  * @sample androidx.compose.ui.unit.samples.ToPxSample
+ * @constructor Constructs a new [Dp] value. Use [Float.dp] instead to avoid problems with comparing
+ *   `-0.0.dp` and `0.dp`. While the floating point values are treated the same, if the value passed
+ *   to the constructor is `-0f`, the [Dp] value will not be considered equal to `0.dp`. When
+ *   `-0f.dp` is used, the value will be constructed in a way that avoids the problem.
  */
 @Immutable
 @JvmInline
-public value class Dp
-/**
- * Constructs a new [Dp] value. Use [Float.dp] instead to avoid problems with comparing `-0.0.dp`
- * and `0.dp`. While the floating point values are treated the same, if the value passed to the
- * constructor is `-0f`, the [Dp] value will not be considered equal to `0.dp`. When `-0f.dp` is
- * used, the value will be constructed in a way that avoids the problem.
- */
-public constructor(public val value: Float) : Comparable<Dp> {
+public value class Dp(public val value: Float) : Comparable<Dp> {
     /** Add two [Dp]s together. */
     @Stable public inline operator fun plus(other: Dp): Dp = Dp((this.value + other.value) + 0f)
 

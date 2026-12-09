@@ -29,10 +29,6 @@ import androidx.core.util.Supplier
 /**
  * A [VideoEncoderConfig] supplier that resolves requested encoder settings from a [VideoSpec] for
  * the given surface [Size] using the provided [VideoProfileProxy].
- */
-public class VideoEncoderConfigVideoProfileResolver
-/**
- * Constructor for a VideoEncoderConfigVideoProfileResolver.
  *
  * @param mimeType The mime type for the video encoder
  * @param inputTimebase The timebase of the input frame
@@ -46,8 +42,9 @@ public class VideoEncoderConfigVideoProfileResolver
  *   should not produce frames at a frame rate outside this range. If equal to
  *   [SurfaceRequest.FRAME_RATE_RANGE_UNSPECIFIED], then no information about the source frame rate
  *   is available and it does not need to be used in calculations.
+ * @constructor Constructor for a VideoEncoderConfigVideoProfileResolver.
  */
-public constructor(
+public class VideoEncoderConfigVideoProfileResolver(
     private val mimeType: String,
     private val inputTimebase: Timebase,
     private val videoSpec: VideoSpec,

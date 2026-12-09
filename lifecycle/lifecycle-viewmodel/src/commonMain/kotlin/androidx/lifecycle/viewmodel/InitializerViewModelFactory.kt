@@ -69,15 +69,17 @@ public inline fun <reified VM : ViewModel> InitializerViewModelFactoryBuilder.in
     addInitializer(VM::class, initializer)
 }
 
-/** Holds a [ViewModel] class and initializer for that class */
-public expect class ViewModelInitializer<T : ViewModel>
 /**
- * Constructs a new [ViewModelInitializer] instance.
+ * Holds a [ViewModel] class and initializer for that class
  *
  * @param clazz The [ViewModel] class to associate with the [initializer].
  * @param initializer The factory lambda associated with the [ViewModel] class.
+ * @constructor Constructs a new [ViewModelInitializer] instance.
  */
-public constructor(clazz: KClass<T>, initializer: CreationExtras.() -> T) {
+public expect class ViewModelInitializer<T : ViewModel>(
+    clazz: KClass<T>,
+    initializer: CreationExtras.() -> T,
+) {
     internal val clazz: KClass<T>
     internal val initializer: CreationExtras.() -> T
 }

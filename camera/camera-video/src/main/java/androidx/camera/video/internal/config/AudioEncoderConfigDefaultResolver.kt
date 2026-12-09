@@ -26,10 +26,6 @@ import androidx.core.util.Supplier
 /**
  * An [AudioEncoderConfig] supplier that resolves requested encoder settings from a [AudioSpec] for
  * the given [AudioSettings] using pre-defined default values.
- */
-public class AudioEncoderConfigDefaultResolver
-/**
- * Constructor for an AudioEncoderConfigDefaultResolver.
  *
  * @param mimeType The mime type for the audio encoder
  * @param audioProfile The profile required for the audio encoder
@@ -37,8 +33,9 @@ public class AudioEncoderConfigDefaultResolver
  * @param audioSpec The [AudioSpec] which defines the settings that should be used with the audio
  *   encoder.
  * @param audioSettings The settings used to configure the source of audio.
+ * @constructor Constructor for an AudioEncoderConfigDefaultResolver.
  */
-public constructor(
+public class AudioEncoderConfigDefaultResolver(
     private val mimeType: String,
     private val audioProfile: Int,
     private val inputTimeBase: Timebase,

@@ -166,16 +166,15 @@ private constructor(private val impl: ViewModelProviderImpl) {
         }
     }
 
-    /** Factory that creates [ViewModel] instances by calling their no-argument constructor. */
-    @Suppress("KmpSignatureClash") // also defined in desktop
-    public open class NewInstanceFactory
     /**
-     * Constructs a new [NewInstanceFactory].
+     * Factory that creates [ViewModel] instances by calling their no-argument constructor.
      *
-     * Use [NewInstanceFactory.instance] to get a default instance of [NewInstanceFactory].
+     * @constructor Constructs a new [NewInstanceFactory].
+     *
+     *   Use [NewInstanceFactory.instance] to get a default instance of [NewInstanceFactory].
      */
-    @Suppress("SingletonConstructor")
-    constructor() : Factory {
+    @Suppress("KmpSignatureClash") // also defined in desktop
+    public open class NewInstanceFactory @Suppress("SingletonConstructor") constructor() : Factory {
 
         public override fun <T : ViewModel> create(modelClass: Class<T>): T =
             JvmViewModelProviders.createViewModel(modelClass)

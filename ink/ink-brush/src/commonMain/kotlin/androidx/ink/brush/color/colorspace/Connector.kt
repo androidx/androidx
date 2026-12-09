@@ -47,6 +47,10 @@ import androidx.ink.nativeloader.InkInternalOnlyApi
  *     val p3 = connector.transform(1.0f, 0.0f, 0.0f);
  *     // p3 contains { 0.9473, 0.2740, 0.2076 }
  *
+ * @constructor To connect between color spaces, we might need to use adapted transforms. This
+ *   should be transparent to the user so this constructor takes the original source and
+ *   destinations (returned by the getters), as well as possibly adapted color spaces used by
+ *   transform().
  * @see Adaptation
  * @see ColorSpace.adapt
  * @see ColorSpace.connect
@@ -54,11 +58,6 @@ import androidx.ink.nativeloader.InkInternalOnlyApi
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // NonPublicApi
 @InkInternalOnlyApi
 public open class Connector
-/**
- * To connect between color spaces, we might need to use adapted transforms. This should be
- * transparent to the user so this constructor takes the original source and destinations (returned
- * by the getters), as well as possibly adapted color spaces used by transform().
- */
 internal constructor(
     /**
      * Returns the source color space this connector will convert from.

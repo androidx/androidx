@@ -85,11 +85,7 @@ internal fun buildHorizontalLayout(
  * Measured horizontal text layout with precomputed plain text background boxes.
  *
  * Queries line metrics and draws the layout and plain text backgrounds onto a [Canvas].
- */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-// TODO(b/571750156): Remove @RestrictTo in 1.1.0-alpha01
-public class HorizontalTextLayout
-/**
+ *
  * @param text text to lay out
  * @param start inclusive start offset of the target text range in [text]
  * @param end exclusive end offset of the target text range in [text]
@@ -99,6 +95,9 @@ public class HorizontalTextLayout
  * @param alignment horizontal line alignment
  * @param textDir paragraph text direction heuristic
  */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+// TODO(b/571750156): Remove @RestrictTo in 1.1.0-alpha01
+public class HorizontalTextLayout
 @JvmOverloads
 constructor(
     internal val text: CharSequence = "",

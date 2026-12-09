@@ -86,12 +86,8 @@ import java.util.function.Consumer
 // TODO: b/568008351 - Remove this constant once a native per-frame driver replaces the timer.
 internal const val ROOT_SPACE_POSE_SAMPLE_PERIOD_NANOS = 11_111_111L
 
-/** Implementation of [SceneRuntime] for devices that support OpenXR. */
-internal class OpenXrSceneRuntime
 /**
- * Internal constructor visible for testing to allow injecting test doubles and dependencies.
- *
- * For standard production creation, use [OpenXrSceneRuntime.create].
+ * Implementation of [SceneRuntime] for devices that support OpenXR.
  *
  * @param activity The [Activity] hosting this SceneCore session.
  * @param unscaledGravityAlignedActivitySpace Whether the activity space is unscaled and
@@ -99,7 +95,12 @@ internal class OpenXrSceneRuntime
  * @param nativeWrapper The [SceneCoreOpenXrNative] bridge for native OpenXR calls.
  * @param sceneNodeRegistry The [OpenXrSceneNodeRegistry] tracking entity node mappings.
  * @param scheduledExecutorService The [ScheduledExecutorService] for asynchronous tasks.
+ * @constructor Internal constructor visible for testing to allow injecting test doubles and
+ *   dependencies.
+ *
+ *   For standard production creation, use [OpenXrSceneRuntime.create].
  */
+internal class OpenXrSceneRuntime
 @VisibleForTesting
 internal constructor(
     private var activity: Activity?,

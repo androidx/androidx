@@ -37,13 +37,6 @@ private const val DURATION_20FPS_NS = 50000000L
  * output stream formats, sizes, frame durations, and high-speed video ranges without requiring a
  * physical camera device.
  *
- * @sample androidx.camera.common.testing.samples.fakeStreamConfigurationMapSample
- * @sample androidx.camera.common.testing.samples.fakeCameraCharacteristicsSample
- */
-public class FakeStreamConfigurationMap
-/**
- * Creates a [FakeStreamConfigurationMap] instance with the specified output and input tables.
- *
  * @param outputsTable The map of supported outputs, mapping [OutputKey] to [OutputValues]. Must be
  *   a [LinkedHashMap] to preserve insertion order for output queries such as [getOutputFormats],
  *   [getOutputSizes], and [getOutputMinFrameDuration].
@@ -54,8 +47,12 @@ public class FakeStreamConfigurationMap
  * @param outputClassTypes Set of class types supported as outputs by class-based queries in
  *   [isOutputSupportedFor] and [getOutputMinFrameDuration]. Class-based queries map internally to
  *   [GraphicsImageFormat.PRIVATE].
+ * @constructor Creates a [FakeStreamConfigurationMap] instance with the specified output and input
+ *   tables.
  * @sample androidx.camera.common.testing.samples.fakeStreamConfigurationMapSample
+ * @sample androidx.camera.common.testing.samples.fakeCameraCharacteristicsSample
  */
+public class FakeStreamConfigurationMap
 @JvmOverloads
 constructor(
     outputsTable: LinkedHashMap<OutputKey, OutputValues>,

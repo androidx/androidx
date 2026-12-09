@@ -7452,3 +7452,39 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/compose/subspace/layout/PitchLim
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/compose/subspace/layout/PitchLimits\.kt:[0-9]+ Missing @param tag for parameter `maximumPitch` in DFunction copy
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/compose/subspace/layout/PitchLimits\.kt:[0-9]+ Missing @return tag in DFunction copy
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/compose/subspace/media/SpatializedAudioOutput\.kt:[0-9]+ Missing @param tag for parameter `params` in DFunction PointSourceExoplayerAudioOutput
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/paging/AsyncPagingDataDiffer\.kt:[0-9]+ Missing @param tag for parameter `diffCallback` in DFunction AsyncPagingDataDiffer
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/paging/AsyncPagingDataDiffer\.kt:[0-9]+ Missing @param tag for parameter `updateCallback` in DFunction AsyncPagingDataDiffer
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/paging/AsyncPagingDataDiffer\.kt:[0-9]+ Missing @param tag for parameter `mainDispatcher` in DFunction AsyncPagingDataDiffer
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/paging/AsyncPagingDataDiffer\.kt:[0-9]+ Missing @param tag for parameter `workerDispatcher` in DFunction AsyncPagingDataDiffer
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/paging/PagingDataAdapter\.kt:[0-9]+ Missing @param tag for parameter `diffCallback` in DFunction PagingDataAdapter
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/paging/PagingDataAdapter\.kt:[0-9]+ Missing @param tag for parameter `mainDispatcher` in DFunction PagingDataAdapter
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/paging/PagingDataAdapter\.kt:[0-9]+ Missing @param tag for parameter `workerDispatcher` in DFunction PagingDataAdapter
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/text/vertical/VerticalTextLayout\.kt:[0-9]+ Missing @param tag for parameter `text` in DFunction VerticalTextLayout
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/text/vertical/VerticalTextLayout\.kt:[0-9]+ Missing @param tag for parameter `start` in DFunction VerticalTextLayout
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/text/vertical/VerticalTextLayout\.kt:[0-9]+ Missing @param tag for parameter `end` in DFunction VerticalTextLayout
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/text/vertical/VerticalTextLayout\.kt:[0-9]+ Missing @param tag for parameter `paint` in DFunction VerticalTextLayout
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/text/vertical/VerticalTextLayout\.kt:[0-9]+ Missing @param tag for parameter `height` in DFunction VerticalTextLayout
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/text/vertical/VerticalTextLayout\.kt:[0-9]+ Missing @param tag for parameter `orientation` in DFunction VerticalTextLayout
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/expression/DynamicDataKey\.kt:[0-9]+ Missing top\-level documentation in DFunction getKey
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/expression/DynamicDataKey\.kt:[0-9]+ Missing top\-level documentation in DFunction getNamespace
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/material[0-9]+/MaterialScope\.kt:[0-9]+ Missing top\-level documentation in DFunction getContext
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/material[0-9]+/MaterialScope\.kt:[0-9]+ Missing top\-level documentation in DFunction getDeviceConfiguration
+WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/ui/text/font/FontStyle\.kt:[0-9]+ Missing top\-level documentation in DProperty value
+WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/lifecycle/viewmodel/InitializerViewModelFactory\.kt:[0-9]+ Missing @param tag for parameter `clazz` in DFunction ViewModelInitializer
+WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/lifecycle/viewmodel/InitializerViewModelFactory\.kt:[0-9]+ Missing @param tag for parameter `initializer` in DFunction ViewModelInitializer
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/expression/DynamicDataKey\.kt:[0-9]+ Missing top\-level documentation in DProperty key
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/expression/DynamicDataKey\.kt:[0-9]+ Missing top\-level documentation in DProperty namespace
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/material[0-9]+/MaterialScope\.kt:[0-9]+ Missing top\-level documentation in DProperty context
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/material[0-9]+/MaterialScope\.kt:[0-9]+ Missing top\-level documentation in DProperty deviceConfiguration
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/camera/common/testing/FakeStreamConfigurationMap\.kt:[0-9]+ Missing @param tag for parameter `outputsTable` in DFunction FakeStreamConfigurationMap
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/camera/common/testing/FakeStreamConfigurationMap\.kt:[0-9]+ Missing @param tag for parameter `inputTable` in DFunction FakeStreamConfigurationMap
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/camera/common/testing/FakeStreamConfigurationMap\.kt:[0-9]+ Missing @param tag for parameter `outputFormatsForInputFormats` in DFunction FakeStreamConfigurationMap
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/camera/common/testing/FakeStreamConfigurationMap\.kt:[0-9]+ Missing @param tag for parameter `outputClassTypes` in DFunction FakeStreamConfigurationMap
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/camera/common/testing/FakeImage\.kt:[0-9]+ Missing @param tag for parameter `byteBuffer` in DFunction FakeImage
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/camera/common/testing/FakeImage\.kt:[0-9]+ Missing @param tag for parameter `hardwareBuffer` in DFunction FakeImage
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/camera/common/testing/FakeImage\.kt:[0-9]+ Missing @param tag for parameter `imagePlanes` in DFunction FakeImage
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/camera/effects/playservices/lowlight/LowLightBoostException\.kt:[0-9]+ Missing @param tag for parameter `message` in DFunction LowLightBoostException
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/camera/effects/playservices/lowlight/LowLightBoostException\.kt:[0-9]+ Missing @param tag for parameter `cause` in DFunction LowLightBoostException
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/datastore/rxjava[0-9]+/RxSharedPreferencesMigration\.kt:[0-9]+ Missing @param tag for parameter `context` in DFunction RxSharedPreferencesMigrationBuilder
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/datastore/rxjava[0-9]+/RxSharedPreferencesMigration\.kt:[0-9]+ Missing @param tag for parameter `sharedPreferencesName` in DFunction RxSharedPreferencesMigrationBuilder
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/datastore/rxjava[0-9]+/RxSharedPreferencesMigration\.kt:[0-9]+ Missing @param tag for parameter `rxSharedPreferencesMigration` in DFunction RxSharedPreferencesMigrationBuilder

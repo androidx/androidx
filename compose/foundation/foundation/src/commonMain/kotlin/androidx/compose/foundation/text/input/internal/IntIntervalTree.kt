@@ -65,21 +65,19 @@ import kotlin.math.min
  *
  * This data structure is **NOT** thread-safe and is not intended to be called from multiple
  * threads.
- */
-internal class IntIntervalTree<T>
-/**
- * Internal primary constructor that initializes all state fields directly.
- *
- * **Note:** This constructor is not intended to be used for purposes other than
- * deserialization/restoration. Use the secondary constructor [IntIntervalTree] (which accepts a
- * source tree) for all other purposes.
  *
  * @param items The list of items stored in the tree, indexed by node index / STRIDE.
  * @param nodeInfo The flat list storing the tree structure and node metadata.
  * @param root The root node of the tree.
  * @param nextNodeId The ID to assign to the next inserted node.
  * @param deletedNodeCount The number of nodes currently marked as deleted.
+ * @constructor Internal primary constructor that initializes all state fields directly.
+ *
+ *   **Note:** This constructor is not intended to be used for purposes other than
+ *   deserialization/restoration. Use the secondary constructor [IntIntervalTree] (which accepts a
+ *   source tree) for all other purposes.
  */
+internal class IntIntervalTree<T>
 internal constructor(
     private val items: MutableObjectList<T?>,
     private val nodeInfo: MutableLongList,

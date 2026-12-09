@@ -53,29 +53,28 @@ import androidx.wear.protolayout.types.argb
 //    Builder tool.
 @MaterialScopeMarker
 public open class MaterialScope
-/**
- * @param context The Android Context for the Tile service
- * @param deviceConfiguration The device parameters for where the components will be rendered
- * @param allowDynamicTheme Whether dynamic colors theme should be used on components, meaning that
- *   the colors following the current system theme
- * @param theme The theme to be used. If not set, default Material theme will be applied
- * @param defaultTextElementStyle The opinionated text style that text component can use as defaults
- * @param defaultIconStyle The opinionated icon style that icon component can use as defaults
- * @param defaultBackgroundImageStyle The opinionated background image style that background image
- *   component can use as defaults
- * @param defaultAvatarImageStyle The opinionated avatar image style that avatar image component can
- *   use as defaults
- * @property deviceConfiguration The device parameters for where the components will be rendered
- */
 internal constructor(
+    /** The Android Context for the Tile service */
     public val context: Context,
+    /** The device parameters for where the components will be rendered */
     public val deviceConfiguration: DeviceParameters,
     private val _protoLayoutScope: ProtoLayoutScope?,
+    /**
+     * Whether dynamic colors theme should be used on components, meaning that the colors following
+     * the current system theme
+     */
     internal val allowDynamicTheme: Boolean,
+    /** The theme to be used. If not set, default Material theme will be applied */
     internal val theme: MaterialTheme,
+    /** The opinionated text style that text component can use as defaults */
     internal val defaultTextElementStyle: TextElementStyle,
+    /** The opinionated icon style that icon component can use as defaults */
     internal val defaultIconStyle: IconStyle,
+    /**
+     * The opinionated background image style that background image component can use as defaults
+     */
     internal val defaultBackgroundImageStyle: BackgroundImageStyle,
+    /** The opinionated avatar image style that avatar image component can use as defaults */
     internal val defaultAvatarImageStyle: AvatarImageStyle,
     internal val layoutSlotsPresence: LayoutSlotsPresence,
     internal val defaultProgressIndicatorStyle: ProgressIndicatorStyle,

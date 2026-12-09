@@ -24,6 +24,16 @@ import kotlin.math.sign
  * A lookup table for non-linear font scaling. Converts font sizes given in "sp" dimensions to a
  * "dp" dimension according to a non-linear curve by interpolating values in a lookup table.
  *
+ * @param fromSp array of dimensions in SP
+ * @param toDp array of dimensions in DP that correspond to an SP value in fromSp
+ * @constructor Creates a lookup table for the given conversions.
+ *
+ *   Any "sp" value not in the lookup table will be derived via linear interpolation.
+ *
+ *   The arrays must be sorted ascending and monotonically increasing.
+ *
+ *   Throws [IllegalArgumentException] if the array lengths don't match or are empty.
+ *
  * @see FontScaleConverter
  */
 // TODO(b/294384826): move these into core:core when the FontScaleConverter APIs are available.
@@ -32,17 +42,6 @@ import kotlin.math.sign
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class FontScaleConverterTable
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-/**
- * Creates a lookup table for the given conversions.
- *
- * Any "sp" value not in the lookup table will be derived via linear interpolation.
- *
- * The arrays must be sorted ascending and monotonically increasing.
- *
- * @param fromSp array of dimensions in SP
- * @param toDp array of dimensions in DP that correspond to an SP value in fromSp
- * @throws IllegalArgumentException if the array lengths don't match or are empty
- */
 public constructor(fromSp: FloatArray, toDp: FloatArray) : FontScaleConverter {
     @VisibleForTesting public val mFromSpValues: FloatArray
 

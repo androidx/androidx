@@ -33,10 +33,6 @@ import androidx.core.util.Supplier
  *
  * The bitrate is derived from an optional reference [VideoProfileProxy] of another codec, but never
  * lower than the pre-defined default values, which are used when no reference is available.
- */
-public class VideoEncoderConfigDefaultResolver
-/**
- * Constructor for a VideoEncoderConfigDefaultResolver.
  *
  * @param mimeType The mime type for the video encoder
  * @param inputTimebase The time base of the input frame.
@@ -54,8 +50,9 @@ public class VideoEncoderConfigDefaultResolver
  *   different codec, used to derive the default bitrate. The derived bitrate is never lower than
  *   the pre-defined default. If `null`, invalid, or its codec has no known relative coding
  *   efficiency, the pre-defined default is used.
+ * @constructor Constructor for a VideoEncoderConfigDefaultResolver.
  */
-public constructor(
+public class VideoEncoderConfigDefaultResolver(
     private val mimeType: String,
     private val inputTimebase: Timebase,
     private val videoSpec: VideoSpec,

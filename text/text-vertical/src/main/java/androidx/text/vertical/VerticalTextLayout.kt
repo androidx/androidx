@@ -26,9 +26,7 @@ import androidx.annotation.RestrictTo
  *
  * This class encapsulates the result of a vertical text layout process. It stores the layout's
  * properties and provides methods to draw the layout on a [Canvas].
- */
-public class VerticalTextLayout
-/**
+ *
  * @param text The text to be laid out.
  * @param start The inclusive start offset of the target text range.
  * @param end The exclusive end offset of the target text range.
@@ -36,6 +34,7 @@ public class VerticalTextLayout
  * @param height The height constraint in pixels.
  * @param orientation The text orientation used for building this vertical layout.
  */
+public class VerticalTextLayout
 @JvmOverloads
 constructor(
     internal val text: CharSequence = "",
