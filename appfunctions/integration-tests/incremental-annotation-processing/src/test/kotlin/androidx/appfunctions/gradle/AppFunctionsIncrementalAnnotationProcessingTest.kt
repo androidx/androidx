@@ -1,0 +1,311 @@
+/*
+ * Copyright 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package androidx.appfunctions.gradle
+
+import androidx.testutils.gradle.ProjectSetupRule
+import com.google.common.truth.Expect
+import com.google.common.truth.Truth.assertThat
+import java.io.File
+import org.gradle.testkit.runner.BuildResult
+import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.TaskOutcome
+import org.junit.Rule
+import org.junit.Test
+
+class AppFunctionsIncrementalAnnotationProcessingTest {
+    @get:Rule(order = 0) val projectSetup = ProjectSetupRule()
+
+    @get:Rule(order = 1) val expect: Expect = Expect.create()
+
+    private val appFunctionsVersion by lazy {
+        projectSetup.getLibraryLatestVersionInLocalRepo(
+            "androidx/appfunctions/appfunctions-compiler"
+        )
+    }
+
+    @Test
+    fun noChangeRebuild_tasksAreUpToDate() {
+        setupProject()
+        writeKotlinFile(
+            module = "app",
+            relativePath = "src/main/kotlin/appfunctions/testapp/MyInput.kt",
+            content =
+                """
+                package appfunctions.testapp
+
+                import androidx.appfunctions.AppFunctionSerializable
+
+                @AppFunctionSerializable(isDescribedByKDoc = false)
+                data class MyInput(val text: String)
+                """
+                    .trimIndent(),
+        )
+        writeKotlinFile(
+            module = "app",
+            relativePath = "src/main/kotlin/appfunctions/testapp/SimpleEntryPoint.kt",
+            content =
+                """
+                package appfunctions.testapp
+
+                import androidx.appfunctions.AppFunctionDeclaration
+                import androidx.appfunctions.AppFunctionService
+                import androidx.appfunctions.AppFunctionServiceEntryPoint
+
+                @AppFunctionServiceEntryPoint("MySimpleService", "my_simple_service")
+                abstract class SimpleEntryPoint : AppFunctionService() {
+                    @AppFunctionDeclaration(isDescribedByKDoc = false)
+                    internal fun simpleFunction(input: MyInput): String = input.text
+                }
+                """
+                    .trimIndent(),
+        )
+        val initialBuild = runGradle(APP_COMPILE_TASK)
+        assertThat(initialBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        assertThat(findGeneratedKotlinFiles("app") { it.name.endsWith("MyInputFactory.kt") })
+            .hasSize(1)
+        assertThat(findGeneratedKotlinFiles("app") { it.name == "MySimpleService.kt" }).hasSize(1)
+        assertThat(
+                findGeneratedKotlinFiles("app") {
+                    it.name.endsWith("SimpleEntryPoint_AppFunctionInventory.kt")
+                }
+            )
+            .hasSize(1)
+
+        val rebuild = runGradle(APP_COMPILE_TASK)
+
+        expect.that(rebuild.task(APP_KSP_TASK)?.outcome).isEqualTo(TaskOutcome.UP_TO_DATE)
+        expect.that(rebuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.UP_TO_DATE)
+    }
+
+    @Test
+    fun recoverFromFailedKspBuild_restoresIncrementalState() {
+        setupProject()
+        val entryPointFile =
+            writeKotlinFile(
+                module = "app",
+                relativePath = "src/main/kotlin/appfunctions/testapp/SimpleEntryPoint.kt",
+                content =
+                    """
+                    package appfunctions.testapp
+
+                    import androidx.appfunctions.AppFunctionDeclaration
+                    import androidx.appfunctions.AppFunctionService
+                    import androidx.appfunctions.AppFunctionServiceEntryPoint
+
+                    @AppFunctionServiceEntryPoint("MySimpleService", "my_simple_service")
+                    abstract class SimpleEntryPoint : AppFunctionService() {
+                        @AppFunctionDeclaration(isDescribedByKDoc = false)
+                        internal fun simpleFunction(input: String): String = input
+                    }
+                    """
+                        .trimIndent(),
+            )
+
+        val initialBuild = runGradle(APP_COMPILE_TASK)
+        assertThat(initialBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+
+        // Introduce a KSP error: java.io.File is not a supported AppFunction parameter type.
+        entryPointFile.writeText(
+            """
+            package appfunctions.testapp
+
+            import androidx.appfunctions.AppFunctionDeclaration
+            import androidx.appfunctions.AppFunctionService
+            import androidx.appfunctions.AppFunctionServiceEntryPoint
+            import java.io.File
+
+            @AppFunctionServiceEntryPoint("MySimpleService", "my_simple_service")
+            abstract class SimpleEntryPoint : AppFunctionService() {
+                @AppFunctionDeclaration(isDescribedByKDoc = false)
+                internal fun simpleFunction(input: File): String = input.name
+            }
+            """
+                .trimIndent()
+        )
+        val failedBuild = runGradleAndFail(APP_COMPILE_TASK)
+        assertThat(failedBuild.task(APP_KSP_TASK)?.outcome).isEqualTo(TaskOutcome.FAILED)
+        // Fix the entry point and rebuild incrementally.
+        entryPointFile.writeText(
+            """
+            package appfunctions.testapp
+
+            import androidx.appfunctions.AppFunctionDeclaration
+            import androidx.appfunctions.AppFunctionService
+            import androidx.appfunctions.AppFunctionServiceEntryPoint
+
+            @AppFunctionServiceEntryPoint("MySimpleService", "my_simple_service")
+            abstract class SimpleEntryPoint : AppFunctionService() {
+                @AppFunctionDeclaration(isDescribedByKDoc = false)
+                internal fun simpleFunction(recoveredInput: String): String = recoveredInput
+            }
+            """
+                .trimIndent()
+        )
+        val recoveredBuild = runGradle(APP_COMPILE_TASK)
+
+        expect.that(recoveredBuild.task(APP_KSP_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        expect.that(recoveredBuild.task(APP_COMPILE_TASK)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+        expect
+            .that(
+                findGeneratedKotlinFiles("app") { it.name == "MySimpleService.kt" }
+                    .single()
+                    .readText()
+            )
+            .contains("recoveredInput")
+        expect
+            .that(
+                findGeneratedKotlinFiles("app") {
+                        it.name.endsWith("SimpleEntryPoint_AppFunctionInventory.kt")
+                    }
+                    .single()
+                    .readText()
+            )
+            // Only check the diff is included in the generated output.
+            .contains("recoveredInput")
+    }
+
+    private fun setupProject() {
+        val projectRoot = projectSetup.rootDir
+        val repositoriesBlock = buildString {
+            appendLine("repositories {")
+            projectSetup.allRepositoryPaths.forEach { repoPath ->
+                val repoUri =
+                    if (repoPath.contains("://")) repoPath else File(repoPath).toURI().toString()
+                appendLine("    maven {")
+                appendLine("        url '$repoUri'")
+                appendLine("    }")
+            }
+            append("}")
+        }
+
+        File(projectRoot, "settings.gradle")
+            .writeText(
+                """
+                rootProject.name = "simple-project"
+                include ':app'
+                """
+                    .trimIndent() + "\n"
+            )
+
+        File(projectRoot, "build.gradle")
+            .writeText(
+                buildString {
+                    appendLine("buildscript {")
+                    appendLine(repositoriesBlock.prependIndent("    "))
+                    appendLine()
+                    appendLine("    dependencies {")
+                    appendLine("        classpath \"${projectSetup.props.agpDependency}\"")
+                    // AGP 9's built-in Kotlin compiles Kotlin without applying 'kotlin-android'.
+                    // Pin kgpDependency here to match AndroidX's tip-of-tree KGP instead of AGP's
+                    // older transitive default.
+                    appendLine("        classpath \"${projectSetup.props.kgpDependency}\"")
+                    appendLine(
+                        "        classpath \"com.google.devtools.ksp:symbol-processing-gradle-plugin:${projectSetup.props.kspVersion}\""
+                    )
+                    appendLine("    }")
+                    appendLine("}")
+                    appendLine()
+                    appendLine("allprojects {")
+                    appendLine(repositoriesBlock.prependIndent("    "))
+                    appendLine("}")
+                }
+            )
+
+        writeManifest("app")
+        File(projectRoot, "app/build.gradle")
+            .writeText(
+                buildString {
+                    appendLine("apply plugin: 'com.android.application'")
+                    appendLine("apply plugin: 'com.google.devtools.ksp'")
+                    appendLine()
+                    appendLine(androidConfigBlock(namespace = "appfunctions.testapp"))
+                    appendLine()
+                    appendLine("dependencies {")
+                    appendLine(
+                        "    implementation \"androidx.appfunctions:appfunctions:$appFunctionsVersion\""
+                    )
+                    appendLine("    implementation libs.kotlinCoroutinesAndroid")
+                    appendLine(
+                        "    ksp \"androidx.appfunctions:appfunctions-compiler:$appFunctionsVersion\""
+                    )
+                    appendLine(
+                        "    kspTest \"androidx.appfunctions:appfunctions-compiler:$appFunctionsVersion\""
+                    )
+                    appendLine("}")
+                }
+            )
+
+        // Append with a leading newline so we don't overwrite or join onto ProjectSetupRule's
+        // defaults. ksp.incremental.intermodule defaults to true.
+        projectSetup.gradlePropertiesFile.appendText("\nksp.incremental=true\n")
+    }
+
+    private fun androidConfigBlock(namespace: String): String =
+        """
+        android {
+            namespace = "$namespace"
+            buildToolsVersion = "${projectSetup.props.buildToolsVersion}"
+            compileSdk { version = release(37) { minorApiLevel = 2 } }
+            defaultConfig {
+                minSdk = 33
+            }
+            compileOptions {
+                sourceCompatibility = JavaVersion.VERSION_11
+                targetCompatibility = JavaVersion.VERSION_11
+            }
+        }
+        """
+            .trimIndent()
+
+    private fun writeManifest(module: String) {
+        val manifest = File(projectSetup.rootDir, "$module/src/main/AndroidManifest.xml")
+        manifest.parentFile.mkdirs()
+        manifest.writeText("<manifest />\n")
+    }
+
+    private fun writeKotlinFile(module: String, relativePath: String, content: String): File {
+        val file = File(projectSetup.rootDir, "$module/$relativePath")
+        file.parentFile.mkdirs()
+        file.writeText(content)
+        return file
+    }
+
+    private fun runGradle(vararg args: String): BuildResult = createGradleRunner(*args).build()
+
+    private fun runGradleAndFail(vararg args: String): BuildResult =
+        createGradleRunner(*args).buildAndFail()
+
+    private fun createGradleRunner(vararg args: String): GradleRunner =
+        GradleRunner.create()
+            .withProjectDir(projectSetup.rootDir)
+            // workaround for b/231154556
+            .withArguments("-Dorg.gradle.jvmargs=-Xmx1g -XX:MaxMetaspaceSize=512m", *args)
+
+    private fun findGeneratedKotlinFiles(
+        module: String,
+        predicate: (File) -> Boolean,
+    ): List<File> {
+        val dir = File(projectSetup.rootDir, "$module/build/generated/ksp/debug/kotlin")
+        if (!dir.exists()) return emptyList()
+        return dir.walkTopDown().filter { it.isFile && predicate(it) }.toList()
+    }
+
+    companion object {
+        private const val APP_KSP_TASK = ":app:kspDebugKotlin"
+        private const val APP_COMPILE_TASK = ":app:compileDebugKotlin"
+    }
+}
