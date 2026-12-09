@@ -37,10 +37,11 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.node.AndroidOwner
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.NodeCoordinator
 import androidx.compose.ui.node.PointerInputModifierNode
-import androidx.compose.ui.platform.AndroidComposeView
+import androidx.compose.ui.platform.ExperimentalComposeUiHostApi
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.debugInspectorInfo
 import androidx.compose.ui.unit.IntSize
@@ -223,16 +224,15 @@ internal fun Modifier.pointerInteropFilter(view: AndroidViewHolder): Modifier {
             ACTION_HOVER_ENTER,
             ACTION_HOVER_MOVE,
             ACTION_HOVER_EXIT -> {
-                val owner = view.layoutNode.owner as? AndroidComposeView
-                // In AndroidComposeView.dispatchHoverEvent(), all hover MotionEvents (including
-                // finger touch exploration and hardware mouse/stylus hover) are first sent to
-                // AndroidComposeViewAccessibilityDelegateCompat.dispatchHoverEvent(). When touch
-                // exploration is active, the accessibility delegate acts as the sole dispatcher of
-                // hover events to androidViewsHandler: it forwards hover to uncovered interop views
-                // and blocks hover when covered by Compose semantics nodes. Returning false here
-                // avoids bypassing non-pointer-input Compose semantics overlays (e.g. Text) and
-                // prevents duplicate hover dispatches to uncovered interop views.
-                if (owner?.isTouchExplorationEnabled == true) {
+                @OptIn(ExperimentalComposeUiHostApi::class)
+                val host = (view.layoutNode.owner as? AndroidOwner)?.composeUiHost
+                // When the host handles hover for embedded Android Views itself (for example during
+                // touch exploration, where the accessibility delegate forwards hover to uncovered
+                // interop views and blocks hover when covered by Compose semantics nodes), skip
+                // forwarding here to avoid bypassing non-pointer-input Compose overlays (e.g. Text)
+                // and to prevent duplicate hover dispatches to uncovered interop views.
+                @OptIn(ExperimentalComposeUiHostApi::class)
+                if (host?.isAndroidViewHoverHandled == true) {
                     false
                 } else {
                     view.dispatchGenericMotionEvent(motionEvent)

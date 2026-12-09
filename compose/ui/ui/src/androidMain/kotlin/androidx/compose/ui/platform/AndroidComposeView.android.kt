@@ -73,7 +73,6 @@ import android.view.ViewTreeObserver
 import android.view.Window
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.AnimationUtils
-import android.view.autofill.AutofillId
 import android.view.autofill.AutofillValue
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -116,7 +115,7 @@ import androidx.compose.ui.autofill.PlatformAutofillManagerImpl
 import androidx.compose.ui.autofill.performAutofill
 import androidx.compose.ui.autofill.populateViewStructure
 import androidx.compose.ui.contentcapture.AndroidContentCaptureManager
-import androidx.compose.ui.contentcapture.ContentCaptureSessionWrapper
+import androidx.compose.ui.contentcapture.getContentCaptureSessionCompat
 import androidx.compose.ui.draganddrop.AndroidDragAndDropManager
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusDirection.Companion.Down
@@ -192,6 +191,7 @@ import androidx.compose.ui.layout.areWindowInsetsRulersEnabled
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.modifier.ModifierLocalManager
+import androidx.compose.ui.node.AndroidOwner
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.LayoutNode
 import androidx.compose.ui.node.LayoutNode.UsageByParent
@@ -218,7 +218,7 @@ import androidx.compose.ui.semantics.EmptySemanticsModifier
 import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsPropertyProvider
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
-import androidx.compose.ui.semantics.findClosestParentNode
+import androidx.compose.ui.semantics.semanticsConfiguration
 import androidx.compose.ui.spatial.ExecuteDelayed
 import androidx.compose.ui.spatial.RectManager
 import androidx.compose.ui.text.font.Font
@@ -236,7 +236,6 @@ import androidx.compose.ui.util.fastIsFinite
 import androidx.compose.ui.util.fastLastOrNull
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.trace
-import androidx.compose.ui.viewinterop.AndroidViewHolder
 import androidx.compose.ui.viewinterop.InteropView
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.withClip
@@ -251,7 +250,6 @@ import androidx.core.view.ViewConfigurationCompat.getScaledHorizontalScrollFacto
 import androidx.core.view.ViewConfigurationCompat.getScaledVerticalScrollFactor
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeProviderCompat
-import androidx.core.view.contentcapture.ContentCaptureSessionCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -278,7 +276,7 @@ private const val ONE_FRAME_120_HERTZ_IN_MILLISECONDS = 8L
 @OptIn(InternalComposeUiApi::class, ExperimentalComposeUiHostApi::class)
 internal class AndroidComposeView(context: Context, composeViewContext: ComposeViewContext) :
     ViewGroup(context),
-    Owner,
+    AndroidOwner,
     PlatformFocusOwner,
     ViewRootForTest,
     MatrixPositionCalculator,
@@ -289,7 +287,11 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
     ViewTreeObserver.OnTouchModeChangeListener,
     FocusListener,
     ExecuteDelayed,
-    ComposeUiHost {
+    ComposeUiHost,
+    AndroidSemanticsHost {
+
+    override val composeUiHost: ComposeUiHost
+        get() = this
 
     override fun <T : ObservationTarget> observeReads(
         target: T,
@@ -297,6 +299,21 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
         block: () -> Unit,
     ) {
         snapshotObserver.observeReads(target, onChanged, block)
+    }
+
+    override fun dispatchInteropGenericMotionEvent(event: MotionEvent): Boolean =
+        _androidViewsHandler?.dispatchGenericMotionEvent(event) ?: false
+
+    override val activeFocusedNode: LayoutInfo?
+        get() = focusOwner.activeFocusTargetNode?.takeIf { it.isAttached }?.requireLayoutNode()
+
+    override fun clearFocusForAccessibility() {
+        focusOwner.clearFocus(
+            force = false,
+            refreshFocusEvents = true,
+            clearOwnerFocus = true,
+            focusDirection = FocusDirection.Exit,
+        )
     }
 
     override fun invalidateDraw() {
@@ -339,43 +356,52 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
         clearOwnerFocus()
     }
 
-    override fun addAndroidView(view: View, semanticsId: Int, invalidateMeasurement: () -> Unit) {
-        if (view is AndroidViewHolder) {
-            addAndroidView(view, view.layoutNode)
-        }
+    override fun onLayoutChanged(node: LayoutInfo) {
+        composeAccessibilityDelegate.onLayoutChange(node)
+        contentCaptureManager.onLayoutChange()
     }
 
-    override fun removeAndroidView(view: View, semanticsId: Int) {
-        if (view is AndroidViewHolder) {
-            removeAndroidView(view)
-        }
+    override fun onSemanticsChanged(node: LayoutInfo, previousConfig: SemanticsPropertyProvider?) {
+        onSemanticsTreeChanged()
     }
-
-    override fun drawAndroidView(view: View, canvas: Canvas) {
-        if (view is AndroidViewHolder) {
-            drawAndroidView(view, canvas.nativeCanvas)
-        }
-    }
-
-    // AndroidComposeView observes its own LayoutNodes directly, so the ComposeUiHost
-    // notifications below are not used for it.
-    override fun onLayoutChanged(node: LayoutInfo) {}
-
-    override fun onSemanticsChanged(node: LayoutInfo, previousConfig: SemanticsPropertyProvider?) {}
 
     override fun onFocusChanged(previous: LayoutInfo?, current: LayoutInfo?) {}
 
+    // Attaching or detaching a node changes the semantics tree only when the node has semantics,
+    // which is reported through onSemanticsChanged.
     override fun onNodeAttached(node: LayoutInfo) {}
 
-    override fun onNodeDetached(node: LayoutInfo) {}
+    override fun onNodeDetached(node: LayoutInfo) {
+        requestClearInvalidObservations()
+    }
 
-    override fun onNodeDeactivated(node: LayoutInfo) {}
+    override fun onNodeDeactivated(node: LayoutInfo) {
+        onSemanticsTreeChanged()
+    }
 
-    override fun onNodeReused(node: LayoutInfo, previousSemanticsId: Int) {}
+    override fun onNodeReused(node: LayoutInfo, previousSemanticsId: Int) {
+        if (node.semanticsConfiguration != null) {
+            onSemanticsTreeChanged()
+        }
+    }
+
+    private fun onSemanticsTreeChanged() {
+        composeAccessibilityDelegate.onSemanticsChange()
+        contentCaptureManager.onSemanticsChange()
+    }
 
     override fun onAutofillRequested(node: LayoutInfo) {}
 
-    override fun onChangesApplied() {}
+    override fun onChangesApplied() {
+        if (observationClearRequested) {
+            snapshotObserver.clearInvalidObservations()
+            observationClearRequested = false
+        }
+        val childAndroidViews = _androidViewsHandler
+        if (childAndroidViews != null) {
+            clearChildInvalidObservations(childAndroidViews)
+        }
+    }
 
     var composeViewContext: ComposeViewContext = composeViewContext
         set(newContext) {
@@ -804,7 +830,7 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
 
     internal val contentCaptureManager =
         AndroidContentCaptureManager(
-            view = this,
+            host = this,
             onContentCaptureSession = ::getContentCaptureSessionCompat,
         )
 
@@ -934,14 +960,15 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
             }
         }
 
-    /**
-     * Retrieves the [View] corresponding to a [semanticsId] in O(1) time via [layoutNodes] and
-     * [androidViewsHandler].
-     */
-    internal fun semanticsIdToView(semanticsId: Int): View? {
+    /** Retrieves the embedded wrapper [View] corresponding to [semanticsId] in O(1) time. */
+    override fun semanticsIdToView(semanticsId: Int): View? {
+        // Use the getter so disabling isDelayAndroidViewsHandlerCreationEnabled still creates
+        // AndroidViewsHandler on semantics/accessibility lookups.
+        val viewsHandler = androidViewsHandler
+        if (viewsHandler == null || viewsHandler.childCount == 0) return null
         val layoutNode = layoutNodes[semanticsId] ?: return null
         if (layoutNode.isDeactivated) return null
-        return androidViewsHandler?.layoutNodeToHolder?.get(layoutNode)
+        return layoutNode.interopViewFactoryHolder
     }
 
     private var viewLayersContainer: DrawChildContainer? = null
@@ -1281,14 +1308,7 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
      *   View to be laid out so that a subsequent requestLayout() call will trigger remeasurement.
      */
     private val layoutChildViewsIfNeeded: () -> Unit = {
-        _androidViewsHandler?.let { viewsHandler ->
-            for (i in 0 until viewsHandler.childCount) {
-                val child = viewsHandler.getChildAt(i) as? AndroidViewHolder ?: continue
-                if (child.isLayoutRequested) {
-                    child.layout(child.left, child.top, child.right, child.bottom)
-                }
-            }
-        }
+        _androidViewsHandler?.layoutChildViewsIfNeeded()
     }
 
     /**
@@ -1327,6 +1347,7 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
         ViewCompat.setAccessibilityDelegate(this, composeAccessibilityDelegate)
         ViewRootForTest.onViewCreatedCallback?.invoke(this)
         setOnDragListener(dragAndDropManager)
+        semanticsOwner.listeners += this
 
         // Support for this feature in Compose is tracked here: b/207654434
         if (SDK_INT >= Q) Api29Impl.disallowForceDark(this)
@@ -1819,6 +1840,7 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
     }
 
     override fun onPostAttach(node: LayoutNode) {
+        super.onPostAttach(node)
         if (autofillSupported()) {
             autofillManager?.onPostAttach(node)
         }
@@ -1827,7 +1849,7 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
     override fun onDetach(node: LayoutNode) {
         layoutNodes.remove(node.semanticsId)
         measureAndLayoutDelegate.onNodeDetached(node)
-        requestClearInvalidObservations()
+        onNodeDetached(node)
         if (autofillSupported()) {
             autofillManager?.onDetach(node)
         }
@@ -1844,14 +1866,7 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
     }
 
     override fun onEndApplyChanges() {
-        if (observationClearRequested) {
-            snapshotObserver.clearInvalidObservations()
-            observationClearRequested = false
-        }
-        val childAndroidViews = _androidViewsHandler
-        if (childAndroidViews != null) {
-            clearChildInvalidObservations(childAndroidViews)
-        }
+        onChangesApplied()
         if (autofillSupported()) {
             autofillManager?.onEndApplyChanges()
         }
@@ -1881,7 +1896,7 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
         for (i in 0 until viewGroup.childCount) {
             val child = viewGroup.getChildAt(i)
             if (child is AndroidComposeView) {
-                child.onEndApplyChanges()
+                child.onChangesApplied()
             } else if (child is ViewGroup) {
                 clearChildInvalidObservations(child)
             }
@@ -1947,7 +1962,7 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
      * hierarchy.
      */
     @OptIn(ExperimentalComposeUiApi::class)
-    fun addAndroidView(view: AndroidViewHolder, layoutNode: LayoutNode) {
+    override fun addAndroidView(view: View, layoutInfo: LayoutInfo) {
         val androidViewsHandler =
             if (AndroidComposeUiFlags.isDelayAndroidViewsHandlerCreationEnabled) {
                 _androidViewsHandler
@@ -1966,9 +1981,9 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
                 this.androidViewsHandler!!
             }
 
-        androidViewsHandler.holderToLayoutNode[view] = layoutNode
+        androidViewsHandler.registerHolder(view, layoutInfo)
+
         androidViewsHandler.addView(view)
-        androidViewsHandler.layoutNodeToHolder[layoutNode] = view
         // Fetching AccessibilityNodeInfo from a View which is not set to
         // IMPORTANT_FOR_ACCESSIBILITY_YES will return null.
         view.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES)
@@ -1990,15 +2005,23 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
                         info.isVisibleToUser = false
                     }
 
-                    var parentId =
-                        layoutNode
-                            .findClosestParentNode { it.nodes.has(Nodes.Semantics) }
-                            ?.semanticsId
-                    if (parentId == null || parentId == semanticsOwner.rootInfo.semanticsId) {
-                        parentId = AccessibilityNodeProviderCompat.HOST_VIEW_ID
-                    }
+                    // The semantics id changes when the layout node is reused, so read the
+                    // current id from the registered LayoutInfo.
+                    val currentLayoutInfo = androidViewsHandler.layoutInfoOf(host) ?: return
+                    val semanticsId = currentLayoutInfo.semanticsId
+
+                    val semanticsParentId = findSemanticsParentId(currentLayoutInfo)
+                    val parentId =
+                        if (
+                            semanticsParentId ==
+                                AndroidComposeViewAccessibilityDelegateCompat.InvalidId ||
+                                semanticsParentId == semanticsOwner.rootInfo.semanticsId
+                        ) {
+                            AccessibilityNodeProviderCompat.HOST_VIEW_ID
+                        } else {
+                            semanticsParentId
+                        }
                     info.setParent(thisView, parentId)
-                    val semanticsId = layoutNode.semanticsId
 
                     val beforeId =
                         composeAccessibilityDelegate.idToBeforeMap.getOrDefault(semanticsId, -1)
@@ -2041,22 +2064,36 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
     }
 
     /**
+     * Returns the semantics id of the closest ancestor of [layoutInfo] that has semantics, or
+     * [AndroidComposeViewAccessibilityDelegateCompat.InvalidId] if there is none.
+     */
+    private fun findSemanticsParentId(layoutInfo: LayoutInfo): Int {
+        var parent = layoutInfo.parentInfo
+        while (parent != null) {
+            if (parent.semanticsConfiguration != null) return parent.semanticsId
+            parent = parent.parentInfo
+        }
+        return AndroidComposeViewAccessibilityDelegateCompat.InvalidId
+    }
+
+    /**
      * Called to inform the owner that an Android [View] was [detached][Owner.onDetach] from the
      * hierarchy.
      */
-    fun removeAndroidView(view: AndroidViewHolder) {
+    override fun removeAndroidView(view: View) {
         val androidViewsHandler = _androidViewsHandler ?: return
         androidViewsHandler.removeViewInLayout(view)
-        androidViewsHandler.layoutNodeToHolder.remove(
-            androidViewsHandler.holderToLayoutNode.remove(view)
-        )
+        androidViewsHandler.unregisterHolder(view)
         view.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO)
     }
 
     /** Called to ask the owner to draw a child Android [View] to [canvas]. */
-    fun drawAndroidView(view: AndroidViewHolder, canvas: android.graphics.Canvas) {
-        _androidViewsHandler?.drawView(view, canvas)
+    override fun drawAndroidView(view: View, canvas: Canvas) {
+        _androidViewsHandler?.drawView(view, canvas.nativeCanvas)
     }
+
+    override val isAndroidViewHoverHandled: Boolean
+        get() = isTouchExplorationEnabled
 
     private fun scheduleMeasureAndLayout(nodeToRemeasure: LayoutNode? = null) {
         if (!isLayoutRequested && isAttachedToWindow) {
@@ -2426,18 +2463,9 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
         return cacheValue
     }
 
-    override fun onSemanticsChange() {
-        composeAccessibilityDelegate.onSemanticsChange()
-        contentCaptureManager.onSemanticsChange()
-    }
-
-    override fun onLayoutChange(layoutNode: LayoutNode) {
-        composeAccessibilityDelegate.onLayoutChange(layoutNode)
-        contentCaptureManager.onLayoutChange()
-    }
-
     override fun onLayoutNodeDeactivated(layoutNode: LayoutNode) {
         measureAndLayoutDelegate.onNodeDeactivated(layoutNode)
+        onNodeDeactivated(layoutNode)
         if (autofillSupported()) {
             autofillManager?.onLayoutNodeDeactivated(layoutNode)
         }
@@ -2450,6 +2478,7 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
     }
 
     override fun onPostLayoutNodeReused(layoutNode: LayoutNode, oldSemanticsId: Int) {
+        super.onPostLayoutNodeReused(layoutNode, oldSemanticsId)
         if (autofillSupported()) {
             autofillManager?.onPostLayoutNodeReused(layoutNode, oldSemanticsId)
         }
@@ -2602,10 +2631,6 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
 
     override fun invalidateDescendants() {
         invalidateLayers(root)
-    }
-
-    override fun invalidateRootLayer() {
-        invalidate()
     }
 
     @OptIn(ExperimentalComposeUiApi::class, ExperimentalMediaQueryApi::class)
@@ -4208,42 +4233,6 @@ private fun View.containsDescendant(other: View): Boolean {
     return false
 }
 
-private fun View.getContentCaptureSessionCompat(): ContentCaptureSessionWrapper? {
-    ViewCompat.setImportantForContentCapture(this, ViewCompat.IMPORTANT_FOR_CONTENT_CAPTURE_YES)
-    return ViewCompat.getContentCaptureSession(this)?.let { ComposeContentCaptureSession(it) }
-}
-
-private class ComposeContentCaptureSession(private val sessionCompat: ContentCaptureSessionCompat) :
-    ContentCaptureSessionWrapper {
-    override fun newAutofillId(virtualChildId: Long) = sessionCompat.newAutofillId(virtualChildId)
-
-    override fun newVirtualViewStructure(parentId: AutofillId, virtualId: Long): ViewStructure? {
-        // Direct call to platform ContentCaptureSession to avoid transient allocation of
-        // ViewStructureCompat per virtual node, while continuing to use sessionCompat for
-        // compatibility polyfills (e.g. flush, notifyViewsAppeared).
-        return if (SDK_INT >= 29) {
-            Api29Impl.newVirtualViewStructure(sessionCompat, parentId, virtualId)
-        } else {
-            null
-        }
-    }
-
-    override fun notifyViewAppeared(node: ViewStructure) = sessionCompat.notifyViewAppeared(node)
-
-    override fun flush() = sessionCompat.flush()
-
-    override fun notifyViewsAppeared(appearedNodes: @JvmSuppressWildcards List<ViewStructure>) =
-        sessionCompat.notifyViewsAppeared(appearedNodes)
-
-    override fun notifyViewsDisappeared(virtualIds: LongArray) =
-        sessionCompat.notifyViewsDisappeared(virtualIds)
-
-    override fun notifyViewDisappeared(id: AutofillId) = sessionCompat.notifyViewDisappeared(id)
-
-    override fun notifyViewTextChanged(id: AutofillId, text: CharSequence?) =
-        sessionCompat.notifyViewTextChanged(id, text)
-}
-
 /** Sets this [Matrix] to be the result of `this` times [other] */
 private fun Matrix.preTransform(other: Matrix) {
     val v00 = dot(other, 0, this, 0)
@@ -4418,15 +4407,6 @@ private object Api29Impl {
     fun isValidMotionEvent(event: MotionEvent, index: Int): Boolean {
         return event.getRawX(index).fastIsFinite() && event.getRawY(index).fastIsFinite()
     }
-
-    @JvmStatic
-    @DoNotInline
-    fun newVirtualViewStructure(
-        sessionCompat: ContentCaptureSessionCompat,
-        parentId: AutofillId,
-        virtualId: Long,
-    ): ViewStructure =
-        sessionCompat.toContentCaptureSession().newVirtualViewStructure(parentId, virtualId)
 }
 
 /** Split out to avoid class verification errors. This class will only be loaded when SDK >= 30. */

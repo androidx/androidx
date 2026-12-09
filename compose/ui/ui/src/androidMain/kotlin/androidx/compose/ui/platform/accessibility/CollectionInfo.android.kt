@@ -17,18 +17,22 @@
 package androidx.compose.ui.platform.accessibility
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.ExperimentalComposeUiHostApi
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastReduce
 import androidx.compose.ui.util.fastZipWithNext
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import kotlin.math.abs
 
-internal fun setCollectionInfo(node: SemanticsNode, info: AccessibilityNodeInfoCompat) {
+@OptIn(ExperimentalComposeUiHostApi::class)
+internal fun setCollectionInfo(
+    node: SemanticsNode,
+    info: AccessibilityNodeInfoCompat,
+) {
     // prioritise collection info provided by developer
     val collectionInfo = node.config.getOrNull(SemanticsProperties.CollectionInfo)
     if (collectionInfo != null) {
@@ -40,7 +44,7 @@ internal fun setCollectionInfo(node: SemanticsNode, info: AccessibilityNodeInfoC
     val groupedChildren = mutableListOf<SemanticsNode>()
 
     if (node.config.getOrNull(SemanticsProperties.SelectableGroup) != null) {
-        node.replacedChildren.fastForEach { childNode ->
+        node.forEachAccessibilityChild { childNode ->
             // we assume that Tabs and RadioButtons are not mixed under a single group
             if (childNode.config.contains(SemanticsProperties.Selected)) {
                 groupedChildren.add(childNode)
@@ -61,7 +65,11 @@ internal fun setCollectionInfo(node: SemanticsNode, info: AccessibilityNodeInfoC
     }
 }
 
-internal fun setCollectionItemInfo(node: SemanticsNode, info: AccessibilityNodeInfoCompat) {
+@OptIn(ExperimentalComposeUiHostApi::class)
+internal fun setCollectionItemInfo(
+    node: SemanticsNode,
+    info: AccessibilityNodeInfoCompat,
+) {
     // prioritise collection item info provided by developer
     val collectionItemInfo = node.config.getOrNull(SemanticsProperties.CollectionItemInfo)
     if (collectionItemInfo != null) {
@@ -84,11 +92,11 @@ internal fun setCollectionItemInfo(node: SemanticsNode, info: AccessibilityNodeI
 
         // find all siblings to calculate the index
         var index = 0
-        parentNode.replacedChildren.fastForEach { childNode ->
+        parentNode.forEachAccessibilityChild { childNode ->
             if (childNode.config.contains(SemanticsProperties.Selected)) {
                 groupedChildren.add(childNode)
                 // Grouped children is ordered preferring zIndex
-                if (childNode.layoutNode.placeOrder < node.layoutNode.placeOrder) {
+                if (childNode.layoutInfo.placeOrder < node.layoutInfo.placeOrder) {
                     index++
                 }
             }
@@ -103,7 +111,7 @@ internal fun setCollectionItemInfo(node: SemanticsNode, info: AccessibilityNodeI
                     if (isHorizontal) index else 0,
                     1,
                     false,
-                    node.config.getOrElse(SemanticsProperties.Selected) { false },
+                    node.config.getOrNull(SemanticsProperties.Selected) ?: false,
                 )
             if (itemInfo != null) {
                 info.setCollectionItemInfo(itemInfo)
@@ -152,5 +160,5 @@ private fun CollectionItemInfo.toAccessibilityCollectionItemInfo(itemNode: Seman
         columnIndex,
         columnSpan,
         false,
-        itemNode.config.getOrElse(SemanticsProperties.Selected) { false },
+        itemNode.config.getOrNull(SemanticsProperties.Selected) ?: false,
     )

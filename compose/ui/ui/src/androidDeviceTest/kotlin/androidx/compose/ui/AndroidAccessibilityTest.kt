@@ -107,6 +107,7 @@ import androidx.compose.material.rememberDrawerState
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReusableContent
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -209,6 +210,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastMap
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.viewinterop.AndroidViewHolder
 import androidx.compose.ui.window.Dialog
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityEventCompat.CONTENT_CHANGE_TYPE_PANE_APPEARED
@@ -246,6 +248,7 @@ import java.io.Serializable
 import java.lang.reflect.Method
 import java.util.Date
 import kotlin.math.max
+import kotlin.test.assertNotNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.hamcrest.CoreMatchers.instanceOf
@@ -2230,9 +2233,8 @@ class AndroidAccessibilityTest {
         }
         val colSemanticsNode =
             rule.onNodeWithTag(columnTag).fetchSemanticsNode("can't find node with tag $columnTag")
-        val viewHolder =
-            androidComposeView.androidViewsHandler
-                ?.layoutNodeToHolder[colSemanticsNode.replacedChildren[1].layoutNode]
+        val viewNode = colSemanticsNode.replacedChildren[1]
+        val viewHolder = androidComposeView.semanticsIdToView(viewNode.id)
         checkNotNull(viewHolder)
         val firstButtonId = rule.onNodeWithText(firstButtonText).semanticsId()
         val lastButtonId = rule.onNodeWithText(lastButtonText).semanticsId()
@@ -2251,11 +2253,9 @@ class AndroidAccessibilityTest {
             assertThat(colAccessibilityNode.childCount).isEqualTo(3)
             assertThat(colSemanticsNode.replacedChildren.size).isEqualTo(3)
             // Then verify that the first button comes before the View
-            assertThat(firstButtonANI.extras.traversalBefore)
-                .isEqualTo(viewHolder.layoutNode.semanticsId)
+            assertThat(firstButtonANI.extras.traversalBefore).isEqualTo(viewNode.id)
             // And the last button comes after the View
-            assertThat(lastButtonANI.extras.traversalAfter)
-                .isEqualTo(viewHolder.layoutNode.semanticsId)
+            assertThat(lastButtonANI.extras.traversalAfter).isEqualTo(viewNode.id)
 
             // Check the View's `before` and `after` values have also been set
             assertThat(viewANI.extras.traversalAfter).isEqualTo(firstButtonId)
@@ -2328,9 +2328,8 @@ class AndroidAccessibilityTest {
         }
         val colSemanticsNode =
             rule.onNodeWithTag(columnTag).fetchSemanticsNode("can't find node with tag $columnTag")
-        val viewHolder =
-            androidComposeView.androidViewsHandler
-                ?.layoutNodeToHolder[colSemanticsNode.replacedChildren[1].layoutNode]
+        val viewNode = colSemanticsNode.replacedChildren[1]
+        val viewHolder = androidComposeView.semanticsIdToView(viewNode.id)
         checkNotNull(viewHolder) // Check that the View exists
         val firstButtonId = rule.onNodeWithText(firstButtonText).semanticsId()
         val thirdButtonId = rule.onNodeWithText(thirdButtonText).semanticsId()
@@ -2353,11 +2352,9 @@ class AndroidAccessibilityTest {
             // Fourth button comes before the third button
             assertThat(fourthButtonANI.extras.traversalBefore).isEqualTo(thirdButtonId)
             // Then verify that the third button comes before Android View
-            assertThat(thirdButtonANI.extras.traversalBefore)
-                .isEqualTo(viewHolder.layoutNode.semanticsId)
+            assertThat(thirdButtonANI.extras.traversalBefore).isEqualTo(viewNode.id)
             // And the first button comes after the View
-            assertThat(firstButtonANI.extras.traversalAfter)
-                .isEqualTo(viewHolder.layoutNode.semanticsId)
+            assertThat(firstButtonANI.extras.traversalAfter).isEqualTo(viewNode.id)
             // Check the View's `before` and `after` values have also been set
             assertThat(viewANI.extras.traversalAfter).isEqualTo(thirdButtonId)
             assertThat(viewANI.extras.traversalBefore).isEqualTo(firstButtonId)
@@ -4480,9 +4477,8 @@ class AndroidAccessibilityTest {
         val androidView =
             rule.onNodeWithTag(tag).fetchSemanticsNode("can't find node with tag $tag")
         val viewGroup =
-            androidComposeView.androidViewsHandler
-                ?.layoutNodeToHolder[androidView.layoutNode]!!
-                .view as ViewGroup
+            (androidComposeView.semanticsIdToView(androidView.id) as AndroidViewHolder).view
+                as ViewGroup
         val getAccessibilityViewIdMethod =
             View::class.java.getDeclaredMethod("getAccessibilityViewId")
         getAccessibilityViewIdMethod.isAccessible = true
@@ -4517,8 +4513,8 @@ class AndroidAccessibilityTest {
 
         // Act.
         val buttonHolder = rule.runOnIdle {
-            androidComposeView.androidViewsHandler
-                ?.layoutNodeToHolder[colSemanticsNode.replacedChildren[0].layoutNode]
+            androidComposeView.semanticsIdToView(colSemanticsNode.replacedChildren[0].id)
+                as AndroidViewHolder?
         }
         checkNotNull(buttonHolder)
 
@@ -4592,10 +4588,108 @@ class AndroidAccessibilityTest {
         }
     }
 
+    @Test
+    fun testViewInterop_reusedAndroidView_usesNewSemanticsId() {
+        // Arrange.
+        val columnTag = "Column Tag"
+        val viewTag = "View Tag"
+        val firstButtonText = "First Button"
+        val lastButtonText = "Last Button"
+        var reuseKey by mutableStateOf(0)
+        setContent {
+            Column(Modifier.testTag(columnTag)) {
+                Button(onClick = {}) { Text(firstButtonText) }
+                ReusableContent(reuseKey) {
+                    AndroidView(
+                        factory = ::TextView,
+                        modifier = Modifier.testTag(viewTag),
+                        onReset = {},
+                        update = { it.text = "interop" },
+                    )
+                }
+                Button(onClick = {}) { Text(lastButtonText) }
+            }
+        }
+        val oldViewId = rule.onNodeWithTag(viewTag).semanticsId()
+        val holder = rule.runOnIdle { androidComposeView.semanticsIdToView(oldViewId) }
+        checkNotNull(holder)
+
+        // Act: reuse the AndroidView's layout node, which gives it a new semantics id.
+        rule.runOnIdle { reuseKey = 1 }
+        rule.mainClock.advanceTimeBy(accessibilityEventLoopIntervalMs)
+        rule.waitForIdle()
+
+        // Assert.
+        val newViewId = rule.onNodeWithTag(viewTag).semanticsId()
+        assertThat(newViewId).isNotEqualTo(oldViewId)
+        val firstButtonId = rule.onNodeWithText(firstButtonText).semanticsId()
+        val lastButtonId = rule.onNodeWithText(lastButtonText).semanticsId()
+        rule.runOnIdle {
+            // The same holder is now found under the new id only.
+            val handler = assertNotNull(androidComposeView.androidViewsHandler)
+            assertThat(androidComposeView.semanticsIdToView(newViewId)).isSameInstanceAs(holder)
+            assertThat(androidComposeView.semanticsIdToView(oldViewId)).isNull()
+            assertThat(handler.layoutInfoOf(holder)?.semanticsId).isEqualTo(newViewId)
+        }
+        val firstButtonANI = createAccessibilityNodeInfo(firstButtonId)
+        val lastButtonANI = createAccessibilityNodeInfo(lastButtonId)
+        val viewANI = rule.runOnIdle { holder.createAccessibilityNodeInfo() }
+        rule.runOnIdle {
+            // Compose nodes link to the view by its new id.
+            assertThat(firstButtonANI.extras.traversalBefore).isEqualTo(newViewId)
+            assertThat(lastButtonANI.extras.traversalAfter).isEqualTo(newViewId)
+            // The view's delegate reads the new id when the node info is created.
+            assertThat(viewANI.extras.traversalAfter).isEqualTo(firstButtonId)
+            assertThat(viewANI.extras.traversalBefore).isEqualTo(lastButtonId)
+        }
+    }
+
+    @Test
+    fun testViewInterop_hoverOverReusedAndroidView_forwardsToView() {
+        // Arrange.
+        val bgTag = "backgroundCompose"
+        val viewTag = "View Tag"
+        val receivedActions = mutableListOf<Int>()
+        var reuseKey by mutableStateOf(0)
+        setContent {
+            Box(Modifier.size(100.dp)) {
+                Box(
+                    Modifier.fillMaxSize().testTag(bgTag).semantics {
+                        contentDescription = "Background"
+                    }
+                )
+                ReusableContent(reuseKey) {
+                    RecordingAndroidView(
+                        receivedActions,
+                        Modifier.testTag(viewTag),
+                        reusable = true,
+                    )
+                }
+            }
+        }
+        val oldViewId = rule.onNodeWithTag(viewTag).semanticsId()
+
+        // Act: reuse the AndroidView's layout node, which gives it a new semantics id.
+        rule.runOnIdle { reuseKey = 1 }
+        rule.mainClock.advanceTimeBy(accessibilityEventLoopIntervalMs)
+        rule.waitForIdle()
+
+        // Assert: the view is still the front-most hit. A holder that was still registered under
+        // the old id would not be found, and the hover would go to the background node instead.
+        assertThat(rule.onNodeWithTag(viewTag).semanticsId()).isNotEqualTo(oldViewId)
+        val (centerX, centerY) = nodeCenter(bgTag)
+        rule.runOnUiThread {
+            assertThat(dispatchHover(ACTION_HOVER_ENTER, centerX, centerY)).isTrue()
+            assertThat(delegate.hoveredVirtualViewId).isEqualTo(InvalidId)
+            assertThat(receivedActions).containsExactly(ACTION_HOVER_ENTER)
+        }
+    }
+
     @Composable
     private fun RecordingAndroidView(
         receivedActions: MutableList<Int>,
         modifier: Modifier = Modifier,
+        reusable: Boolean = false,
     ) {
         AndroidView(
             factory = { context ->
@@ -4615,6 +4709,7 @@ class AndroidAccessibilityTest {
                 }
             },
             modifier = modifier,
+            onReset = if (reusable) ({}) else null,
         )
     }
 

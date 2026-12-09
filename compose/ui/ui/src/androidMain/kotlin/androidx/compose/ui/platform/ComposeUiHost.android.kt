@@ -201,26 +201,29 @@ public interface ComposeUiHost {
      *
      * [view] is a wrapper created by Compose around the [View] supplied to `AndroidView`. The host
      * adds it to its View tree under the host's View, and draws it only from [drawAndroidView].
-     * When the host performs a forced layout, it lays out [view] again at its current bounds.
+     * Compose drives measurement and layout of [view] directly (including remeasuring and relaying
+     * it out after [View.forceLayout]), so hosts should not measure or lay out [view] from their
+     * own [View.onMeasure] or [android.view.ViewGroup.onLayout] passes. The wrapper invalidates
+     * Compose measurement directly when its subtree calls [View.requestLayout], so hosts that place
+     * [view] in an intermediate container can suppress [View.requestLayout] propagation on that
+     * container by overriding [View.requestLayout] without calling `super`, avoiding redundant
+     * View-tree layout passes.
      *
-     * The semantics node of the embedded view is identified by [semanticsId]. The id can change
-     * while [view] is attached, when its layout node is reused; the host is then notified with
-     * [onNodeReused] and must re-key any state it stores by id.
+     * [layoutInfo] is the layout node that contains [view]. Its [LayoutInfo.semanticsId] stays
+     * current when the node is reused, so hosts that need the id of an embedded view can read it
+     * from [layoutInfo] without re-keying in [onNodeReused].
      *
-     * @param view The wrapper [View] to add.
-     * @param semanticsId The semantics id of the layout node that contains [view].
-     * @param invalidateMeasurement Called when [view] requests a layout (`View.requestLayout`), so
-     *   that Compose measures it again.
+     * @param view the wrapper [View] to add
+     * @param layoutInfo the [LayoutInfo] of the layout node that contains [view]
      */
-    public fun addAndroidView(view: View, semanticsId: Int, invalidateMeasurement: () -> Unit)
+    public fun addAndroidView(view: View, layoutInfo: LayoutInfo)
 
     /**
      * Removes an embedded Android [View] previously added with [addAndroidView].
      *
      * @param view The wrapper [View] to remove.
-     * @param semanticsId The current semantics id of the layout node that contains [view].
      */
-    public fun removeAndroidView(view: View, semanticsId: Int)
+    public fun removeAndroidView(view: View)
 
     /**
      * Draws an embedded Android [View] previously added with [addAndroidView] into [canvas].
@@ -229,6 +232,17 @@ public interface ComposeUiHost {
      * @param canvas The [Canvas] to draw [view] into.
      */
     public fun drawAndroidView(view: View, canvas: Canvas)
+
+    /**
+     * Whether the host dispatches hover events to embedded Android [View]s added through
+     * [addAndroidView].
+     *
+     * When `true` (for example, during accessibility touch exploration), Compose skips forwarding
+     * hover events to embedded [View]s through pointer input, avoiding duplicate dispatches and
+     * preventing hover from reaching an embedded [View] behind Compose content. Return `false` when
+     * the host does not dispatch hover to embedded [View]s.
+     */
+    public val isAndroidViewHoverHandled: Boolean
 
     /**
      * Starts a platform text input session for [request] and suspends until the session is
@@ -342,8 +356,8 @@ public interface ComposeUiHost {
      *
      * A node is reused after [onNodeDeactivated], or when the key of
      * [androidx.compose.runtime.ReusableContent] changes. Treat [node] as newly added content:
-     * re-key state stored by [previousSemanticsId] to the new [LayoutInfo.semanticsId], for example
-     * embedded Views added with [addAndroidView], and track it again as in [onNodeAttached].
+     * re-key any host state stored by [previousSemanticsId] to the new [LayoutInfo.semanticsId] and
+     * track it again as in [onNodeAttached].
      * - Called after the modifiers of [node] are attached again and its semantics recalculated.
      * - [node] stays attached throughout, so [onNodeAttached] isn't called.
      * - Called on the UI thread, often during the measure pass of a lazy layout.
