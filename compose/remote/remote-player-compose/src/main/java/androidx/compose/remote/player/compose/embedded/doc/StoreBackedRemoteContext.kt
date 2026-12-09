@@ -16,12 +16,15 @@
 
 package androidx.compose.remote.player.compose.embedded.doc
 
+import androidx.collection.MutableObjectFloatMap
+import androidx.collection.MutableObjectIntMap
 import androidx.compose.remote.core.RemoteClock
 import androidx.compose.remote.core.RemoteComposeState
 import androidx.compose.remote.core.RemoteContext
 import androidx.compose.remote.core.TouchListener
 import androidx.compose.remote.core.VariableSupport
 import androidx.compose.remote.core.operations.FloatExpression
+import androidx.compose.remote.core.operations.NamedVariable
 import androidx.compose.remote.core.operations.ShaderData
 import androidx.compose.remote.core.operations.utilities.ArrayAccess
 import androidx.compose.remote.core.operations.utilities.DataMap
@@ -42,6 +45,11 @@ internal open class StoreBackedRemoteContext(clock: RemoteClock) : RemoteContext
     private class VarName(val name: String, val id: Int, val type: Int)
 
     private val varNameHashMap = HashMap<String, ArrayList<VarName>>()
+    private val pendingStringOverrides = HashMap<String, String>()
+    private val pendingIntegerOverrides = MutableObjectIntMap<String>()
+    private val pendingFloatOverrides = MutableObjectFloatMap<String>()
+    private val pendingColorOverrides = MutableObjectIntMap<String>()
+    private val pendingDataOverrides = HashMap<String, Any>()
 
     override fun clearVariables() {
         varNameHashMap.clear()
@@ -62,10 +70,37 @@ internal open class StoreBackedRemoteContext(clock: RemoteClock) : RemoteContext
 
     override fun loadVariableName(varName: String, varId: Int, varType: Int) {
         val list = varNameHashMap.getOrPut(varName) { ArrayList() }
+        var exists = false
         for (i in list.indices) {
-            if (list[i].id == varId) return
+            if (list[i].id == varId) {
+                exists = true
+                break
+            }
         }
-        list.add(VarName(varName, varId, varType))
+        if (!exists) {
+            list.add(VarName(varName, varId, varType))
+        }
+        applyPendingNamedOverride(varName, varId, varType)
+    }
+
+    private fun applyPendingNamedOverride(varName: String, varId: Int, varType: Int) {
+        when (varType) {
+            NamedVariable.STRING_TYPE ->
+                pendingStringOverrides[varName]?.let { overrideText(varId, it) }
+            NamedVariable.INT_TYPE ->
+                if (pendingIntegerOverrides.containsKey(varName)) {
+                    overrideInt(varId, pendingIntegerOverrides[varName])
+                }
+            NamedVariable.FLOAT_TYPE ->
+                if (pendingFloatOverrides.containsKey(varName)) {
+                    overrideFloat(varId, pendingFloatOverrides[varName])
+                }
+            NamedVariable.COLOR_TYPE ->
+                if (pendingColorOverrides.containsKey(varName)) {
+                    mRemoteComposeState.overrideColor(varId, pendingColorOverrides[varName])
+                }
+            else -> pendingDataOverrides[varName]?.let { overrideData(varId, it) }
+        }
     }
 
     override fun loadPathData(instanceId: Int, winding: Int, floatPath: FloatArray) {
@@ -78,10 +113,12 @@ internal open class StoreBackedRemoteContext(clock: RemoteClock) : RemoteContext
     }
 
     override fun setNamedStringOverride(stringName: String, value: String) {
+        pendingStringOverrides[stringName] = value
         varNameHashMap[stringName]?.fastForEach { overrideText(it.id, value) }
     }
 
     override fun clearNamedStringOverride(stringName: String) {
+        pendingStringOverrides.remove(stringName)
         varNameHashMap[stringName]?.fastForEach { clearDataOverride(it.id) }
     }
 
@@ -94,18 +131,22 @@ internal open class StoreBackedRemoteContext(clock: RemoteClock) : RemoteContext
     }
 
     override fun setNamedIntegerOverride(integerName: String, value: Int) {
+        pendingIntegerOverrides[integerName] = value
         varNameHashMap[integerName]?.fastForEach { overrideInt(it.id, value) }
     }
 
     override fun clearNamedIntegerOverride(integerName: String) {
+        pendingIntegerOverrides.remove(integerName)
         varNameHashMap[integerName]?.fastForEach { clearIntegerOverride(it.id) }
     }
 
     override fun setNamedFloatOverride(floatName: String, value: Float) {
+        pendingFloatOverrides[floatName] = value
         varNameHashMap[floatName]?.fastForEach { overrideFloat(it.id, value) }
     }
 
     override fun clearNamedFloatOverride(floatName: String) {
+        pendingFloatOverrides.remove(floatName)
         varNameHashMap[floatName]?.fastForEach { clearFloatOverride(it.id) }
     }
 
@@ -117,14 +158,17 @@ internal open class StoreBackedRemoteContext(clock: RemoteClock) : RemoteContext
     }
 
     override fun setNamedDataOverride(dataName: String, value: Any) {
+        pendingDataOverrides[dataName] = value
         varNameHashMap[dataName]?.fastForEach { overrideData(it.id, value) }
     }
 
     override fun clearNamedDataOverride(dataName: String) {
+        pendingDataOverrides.remove(dataName)
         varNameHashMap[dataName]?.fastForEach { clearDataOverride(it.id) }
     }
 
     override fun setNamedColorOverride(colorName: String, color: Int) {
+        pendingColorOverrides[colorName] = color
         varNameHashMap[colorName]?.fastForEach { mRemoteComposeState.overrideColor(it.id, color) }
     }
 
