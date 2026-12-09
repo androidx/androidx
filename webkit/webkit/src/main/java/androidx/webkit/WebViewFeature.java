@@ -158,6 +158,7 @@ public class WebViewFeature {
             HEADER_INTERCEPTOR,
             DOWNLOAD_HANDLER_EXPERIMENTAL_V1,
             PAGE_GET_CANONICAL_URL,
+            SERIALIZE_STATE,
     })
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.PARAMETER, ElementType.METHOD})
@@ -1148,6 +1149,15 @@ public class WebViewFeature {
      */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public static final String PAGE_GET_CANONICAL_URL = "PAGE_GET_CANONICAL_URL";
+
+    /**
+     * Feature for {@link #isFeatureSupported(String)}.
+     * This feature covers
+     * {@link WebViewCompat#serializeState(WebView, int, boolean)} and
+     * {@link WebViewCompat#restoreState(WebView, byte[])}.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public static final String SERIALIZE_STATE = "SERIALIZE_STATE";
 
     /**
      * Return whether a feature is supported at run-time. This will check whether a feature is
