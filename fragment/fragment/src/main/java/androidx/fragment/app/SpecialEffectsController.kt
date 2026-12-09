@@ -244,13 +244,15 @@ internal abstract class SpecialEffectsController(val container: ViewGroup) {
                     }
                     operation.cancel(container)
                 }
-                runningNonSeekableTransition = false
                 if (!operation.isComplete) {
                     // Re-add any animations that didn't synchronously call complete()
                     // to continue to track them as running operations
                     runningOperations.add(operation)
                 }
             }
+            // Reset after processing all running operations so every operation in a
+            // non-seekable transition completes rather than only the first one.
+            runningNonSeekableTransition = false
             if (pendingOperations.isNotEmpty()) {
                 updateFinalState()
                 val newPendingOperations = pendingOperations.toMutableList()
@@ -477,6 +479,7 @@ internal abstract class SpecialEffectsController(val container: ViewGroup) {
         if (FragmentManager.isLoggingEnabled(Log.DEBUG)) {
             Log.d(FragmentManager.TAG, "SpecialEffectsController: Completing Back ")
         }
+        runningNonSeekableTransition = false
         processStart(runningOperations)
         commitEffects(runningOperations)
     }
