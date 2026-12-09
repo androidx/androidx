@@ -29,8 +29,10 @@ import static androidx.camera.core.impl.UseCaseConfig.OPTION_CAPTURE_TYPE;
 import static androidx.camera.core.impl.UseCaseConfig.OPTION_STREAM_USE_CASE;
 import static androidx.camera.core.impl.utils.Threads.checkMainThread;
 import static androidx.camera.core.impl.utils.TransformUtils.getRotatedSize;
+import static androidx.camera.core.impl.utils.TransformUtils.isAspectRatioMatchingWithRoundingError;
 import static androidx.camera.core.impl.utils.TransformUtils.sizeToRect;
 import static androidx.core.util.Preconditions.checkNotNull;
+import static androidx.core.util.Preconditions.checkState;
 
 import static java.util.Collections.singleton;
 import static java.util.Collections.singletonList;
@@ -86,6 +88,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -103,6 +106,12 @@ public class StreamSharing extends UseCase {
     private @NonNull CompositionSettings mSecondaryCompositionSettings;
     // Node that applies effect to the input.
     private @Nullable SurfaceProcessorNode mEffectNode;
+    // Effect applied to a sub-group (>= 2) of children when no top-level effect covers all.
+    private final @Nullable CameraEffect mSubSharingEffect;
+    // Node that applies sub-group effect before Stage 2 copy (ONE_FOR_ALL_TARGETS).
+    private @Nullable SurfaceProcessorNode mSubSharingEffectNode;
+    // Node that outputs processed frames to the sub-group children (and takes JPEG snapshots).
+    private @Nullable SurfaceProcessorNode mSubSharingNode;
     // Node that shares a single stream to multiple UseCases.
     private @Nullable SurfaceProcessorNode mSharingNode;
     // Node that shares dual streams to multiple UseCases.
@@ -115,6 +124,10 @@ public class StreamSharing extends UseCase {
     private @Nullable SurfaceEdge mSecondaryCameraEdge;
     // The input edge of the sharing node.
     private @Nullable SurfaceEdge mSharingInputEdge;
+    // The input edge passed from Stage 1 to Stage 2 sub-group sharing.
+    private @Nullable SurfaceEdge mSubSharingInputEdge;
+    // The edge transformed by mSubSharingEffectNode before Stage 2 copy.
+    private @Nullable SurfaceEdge mSubSharingEffectEdge;
     // The input edge of the secondary sharing node in dual camera case.
     private @Nullable SurfaceEdge mSecondarySharingInputEdge;
     // The edge processed by the dual processor. This is used when effect is enabled.
@@ -150,9 +163,9 @@ public class StreamSharing extends UseCase {
 
     /**
      * Constructs a {@link StreamSharing} with a parent {@link CameraInternal}, children
-     * {@link UseCase}s, the active {@link CameraEffect}s used to resolve child effect resolution
-     * validators, and a {@link UseCaseConfigFactory} for getting default {@link UseCase}
-     * configurations.
+     * {@link UseCase}s, the active {@link CameraEffect}s used to resolve the sub-group effect and
+     * child effect resolution validators, and a {@link UseCaseConfigFactory} for getting default
+     * {@link UseCase} configurations.
      */
     public StreamSharing(@NonNull CameraInternal camera,
             @Nullable CameraInternal secondaryCamera,
@@ -166,19 +179,20 @@ public class StreamSharing extends UseCase {
         // Must initialize before VirtualCameraAdapter, whose validator resolution queries
         // isEffectTargetsSupported() on this StreamSharing instance.
         mSupportedEffectTargets = resolveSupportedEffectTargets(children);
+        mSubSharingEffect = resolveSubSharingEffect(children, effects);
         mCompositionSettings = compositionSettings;
         mSecondaryCompositionSettings = secondaryCompositionSettings;
         mVirtualCameraAdapter = new VirtualCameraAdapter(
                 camera, secondaryCamera, children, useCaseConfigFactory,
-                resolveChildrenEffectResolutionValidators(children, effects),
+                resolveChildrenEffectResolutionValidators(children, effects, mSubSharingEffect),
                 new Control() {
                     @Override
                     public @NonNull ListenableFuture<Void> jpegSnapshot(
                             @IntRange(from = 0, to = 100) int jpegQuality,
                             @IntRange(from = 0, to = 359) int rotationDegrees) {
-                        SurfaceProcessorNode sharingNode = mSharingNode;
-                        if (sharingNode != null) {
-                            return sharingNode.getSurfaceProcessor().snapshot(
+                        SurfaceProcessorNode snapshotNode = getSnapshotNode();
+                        if (snapshotNode != null) {
+                            return snapshotNode.getSurfaceProcessor().snapshot(
                                     jpegQuality, rotationDegrees);
                         } else {
                             return Futures.immediateFailedFuture(new Exception(
@@ -330,38 +344,109 @@ public class StreamSharing extends UseCase {
      * from the given {@link CameraEffect} list.
      */
     public boolean hasSameChildrenEffectResolutionValidators(@NonNull List<CameraEffect> effects) {
+        Set<UseCase> children = getChildren();
         return mVirtualCameraAdapter.hasSameChildrenEffectResolutionValidators(
-                resolveChildrenEffectResolutionValidators(getChildren(), effects));
+                resolveChildrenEffectResolutionValidators(
+                        children, effects, resolveSubSharingEffect(children, effects)));
+    }
+
+    /**
+     * Returns whether the configured sub-group {@link CameraEffect} matches the one resolved from
+     * the given {@link CameraEffect} list.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public boolean hasSameSubSharingEffect(@NonNull List<CameraEffect> effects) {
+        return Objects.equals(mSubSharingEffect, resolveSubSharingEffect(getChildren(), effects));
+    }
+
+    /**
+     * Gets the {@link CameraEffect} applied to a sub-group of children, or {@code null} if none.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public @Nullable CameraEffect getSubSharingEffect() {
+        return mSubSharingEffect;
+    }
+
+    private @Nullable CameraEffect resolveSubSharingEffect(
+            @NonNull Set<UseCase> children,
+            @NonNull List<CameraEffect> effects) {
+        for (CameraEffect effect : effects) {
+            if (isEffectTargetsSupported(effect.getTargets())) {
+                return null;
+            }
+        }
+        CameraEffect matched = null;
+        for (CameraEffect effect : effects) {
+            int matchCount = 0;
+            for (UseCase child : children) {
+                if (child.isEffectTargetsSupported(effect.getTargets())) {
+                    matchCount++;
+                }
+            }
+            if (matchCount >= 2) {
+                checkState(matched == null,
+                        "Multiple effects match a sub-group of StreamSharing children.");
+                matched = effect;
+            }
+        }
+        return matched;
     }
 
     /**
      * Resolves the effect resolution validator for each child, using the same effect assignment
      * as {@link CameraUseCaseAdapter#resolveEffects}.
      *
-     * <p>Only this {@link StreamSharing} is passed as the camera {@link UseCase}. Other app camera
-     * {@link UseCase}s cannot use an effect that targets only the children: such an effect targets
-     * {@link CameraEffect#PREVIEW}, {@link CameraEffect#VIDEO_CAPTURE}, or
-     * {@link CameraEffect#IMAGE_CAPTURE}, and another app {@link UseCase} of the same type would
-     * either become a child itself or be rejected by
-     * {@code CameraUseCaseAdapter.isStreamSharingChildrenCombinationValid()}. The internal
-     * Extensions placeholder is not considered.
+     * <p>Called before {@code mVirtualCameraAdapter} is initialized, so {@code children} is used
+     * directly rather than {@link #getChildren()}.
      *
-     * <p>A child without its own effect inherits the validator of the effect applied to this
-     * {@link StreamSharing}, since the child's output is derived from the shared stream.
+     * <p>A child without its own effect inherits the validator of the sub-group effect (if part of
+     * a matched sub-group) or top-level effect applied to this {@link StreamSharing}, since the
+     * child's output is derived from the shared stream.
      */
     private @NonNull Map<UseCase, Predicate<Size>> resolveChildrenEffectResolutionValidators(
             @NonNull Set<UseCase> children,
-            @NonNull List<CameraEffect> effects) {
-        Map<UseCase, Predicate<Size>> validators = new HashMap<>();
-        Map<UseCase, CameraEffect> resolvedEffects =
-                CameraUseCaseAdapter.resolveEffects(effects, singletonList(this), children);
-        CameraEffect sharingEffect = resolvedEffects.get(this);
+            @NonNull List<CameraEffect> effects,
+            @Nullable CameraEffect subSharingEffect) {
+        CameraEffect sharingEffect = null;
+        List<CameraEffect> remaining = new ArrayList<>(effects.size());
+        for (CameraEffect effect : effects) {
+            if (isEffectTargetsSupported(effect.getTargets())) {
+                checkState(sharingEffect == null,
+                        this + " already has effect" + sharingEffect);
+                sharingEffect = effect;
+            } else {
+                remaining.add(effect);
+            }
+        }
+        if (subSharingEffect != null) {
+            remaining.remove(subSharingEffect);
+        }
+        Map<UseCase, CameraEffect> childEffects = new HashMap<>();
+        for (UseCase child : children) {
+            for (CameraEffect effect : remaining) {
+                if (child.isEffectTargetsSupported(effect.getTargets())) {
+                    checkState(!childEffects.containsKey(child),
+                            child + " already has effect" + childEffects.get(child));
+                    childEffects.put(child, effect);
+                }
+            }
+        }
         Predicate<Size> parentValidator =
                 sharingEffect != null ? sharingEffect.getResolutionValidator() : null;
+        Predicate<Size> subSharingValidator =
+                subSharingEffect != null ? subSharingEffect.getResolutionValidator() : null;
+        Map<UseCase, Predicate<Size>> validators = new HashMap<>();
         for (UseCase child : children) {
-            CameraEffect childEffect = resolvedEffects.get(child);
-            Predicate<Size> validator =
-                    childEffect != null ? childEffect.getResolutionValidator() : parentValidator;
+            CameraEffect childEffect = childEffects.get(child);
+            Predicate<Size> validator;
+            if (childEffect != null) {
+                validator = childEffect.getResolutionValidator();
+            } else if (subSharingEffect != null
+                    && child.isEffectTargetsSupported(subSharingEffect.getTargets())) {
+                validator = subSharingValidator;
+            } else {
+                validator = parentValidator;
+            }
             if (validator != null) {
                 validators.put(child, validator);
             }
@@ -375,9 +460,10 @@ public class StreamSharing extends UseCase {
      * <p>An effect applied to {@link StreamSharing} processes the shared stream upstream of all
      * children, so its targets must cover every child's target type: {@link CameraEffect#PREVIEW}
      * plus {@link CameraEffect#VIDEO_CAPTURE} and/or {@link CameraEffect#IMAGE_CAPTURE} when
-     * present among the children. An effect that targets only a subset (such as a
-     * {@link CameraEffect#PREVIEW}-only effect when a child is a {@code VideoCapture}) is
-     * excluded here so it applies only to the matching child.
+     * present among the children. An effect that targets a subset (such as
+     * {@link CameraEffect#PREVIEW} | {@link CameraEffect#IMAGE_CAPTURE} when {@code VideoCapture}
+     * is also a child) is excluded here so it applies either via sub-group sharing or directly to
+     * the matching child.
      */
     @Override
     public @NonNull Set<Integer> getSupportedEffectTargets() {
@@ -421,6 +507,7 @@ public class StreamSharing extends UseCase {
             mSharingNode = createEffectOrCopyNode(requireNonNull(getCamera()), primaryStreamSpec);
 
             transformAndOutputToChildUseCases(inputSurfaceEdge, mSharingNode,
+                    primaryStreamSpec,
                     // Use children useCases's mirroring for single camera stream sharing.
                     /* skipMirroring */ false);
             return List.of(mSessionConfigBuilder.build());
@@ -450,9 +537,41 @@ public class StreamSharing extends UseCase {
         }
     }
 
-    private void transformAndOutputToChildUseCases(SurfaceEdge inputSurfaceEdge,
-            SurfaceProcessorNode processorNode, boolean skipMirroring) {
+    private void transformAndOutputToChildUseCases(
+            @NonNull SurfaceEdge inputSurfaceEdge,
+            @NonNull SurfaceProcessorNode processorNode,
+            @NonNull StreamSpec streamSpec,
+            boolean skipMirroring) {
         boolean isViewportSet = getViewPortCropRect() != null;
+        if (getEffect() == null && mSubSharingEffect != null) {
+            Set<UseCase> subGroupChildren = new HashSet<>();
+            Set<UseCase> directChildren = new HashSet<>();
+            partitionSubSharingChildren(mSubSharingEffect, subGroupChildren, directChildren);
+            if (subGroupChildren.size() >= 2 && !directChildren.isEmpty()) {
+                Map<UseCase, OutConfig> directOutConfigMap =
+                        mVirtualCameraAdapter.getChildrenOutConfigs(inputSurfaceEdge,
+                                directChildren, getTargetRotationInternal(), isViewportSet,
+                                skipMirroring);
+                OutConfig subGroupOutConfig = createSubGroupOutConfig(
+                        inputSurfaceEdge, subGroupChildren, mSubSharingEffect);
+                List<OutConfig> stage1OutConfigs = new ArrayList<>(directOutConfigMap.values());
+                stage1OutConfigs.add(subGroupOutConfig);
+
+                SurfaceProcessorNode.Out stage1Out = processorNode.transform(
+                        SurfaceProcessorNode.In.of(inputSurfaceEdge, stage1OutConfigs));
+                Map<UseCase, SurfaceEdge> outputEdges = new HashMap<>();
+                for (Map.Entry<UseCase, OutConfig> entry : directOutConfigMap.entrySet()) {
+                    outputEdges.put(entry.getKey(), stage1Out.get(entry.getValue()));
+                }
+                mSubSharingInputEdge = requireNonNull(stage1Out.get(subGroupOutConfig));
+
+                applySubGroupOutputsAndSelectChildSizes(inputSurfaceEdge, mSubSharingInputEdge,
+                        directChildren, subGroupChildren, mSubSharingEffect, streamSpec,
+                        isViewportSet, skipMirroring, outputEdges);
+                return;
+            }
+        }
+
         Map<UseCase, OutConfig> outConfigMap =
                 mVirtualCameraAdapter.getChildrenOutConfigs(inputSurfaceEdge,
                         getTargetRotationInternal(), isViewportSet, skipMirroring);
@@ -469,6 +588,133 @@ public class StreamSharing extends UseCase {
                 inputSurfaceEdge, isViewportSet);
 
         mVirtualCameraAdapter.setChildrenEdges(outputEdges, selectedChildSizeMap);
+    }
+
+    private void partitionSubSharingChildren(
+            @NonNull CameraEffect subSharingEffect,
+            @NonNull Set<UseCase> subGroupChildren,
+            @NonNull Set<UseCase> directChildren) {
+        for (UseCase child : getChildren()) {
+            if (child.isEffectTargetsSupported(subSharingEffect.getTargets())) {
+                subGroupChildren.add(child);
+            } else {
+                directChildren.add(child);
+            }
+        }
+    }
+
+    private @NonNull OutConfig createSubGroupOutConfig(
+            @NonNull SurfaceEdge inputSurfaceEdge,
+            @NonNull Set<UseCase> subGroupChildren,
+            @NonNull CameraEffect subSharingEffect) {
+        Size inputSize = inputSurfaceEdge.getStreamSpec().getResolution();
+        Size subGroupSize = resolveSubGroupResolution(
+                inputSurfaceEdge, subGroupChildren, subSharingEffect);
+        return OutConfig.of(
+                subSharingEffect.getTargets(),
+                inputSurfaceEdge.getFormat(),
+                sizeToRect(inputSize),
+                subGroupSize,
+                /* rotationDegrees= */ 0,
+                /* mirroring= */ false,
+                /* shouldRespectInputCropRect= */ true);
+    }
+
+    private @NonNull Size resolveSubGroupResolution(
+            @NonNull SurfaceEdge inputSurfaceEdge,
+            @NonNull Set<UseCase> subGroupChildren,
+            @NonNull CameraEffect subSharingEffect) {
+        Size inputSize = inputSurfaceEdge.getStreamSpec().getResolution();
+        Predicate<Size> validator = subSharingEffect.getResolutionValidator();
+        if (validator == null || validator.test(inputSize)
+                || !mVirtualCameraAdapter.shouldDownscaleSubGroupForValidator(
+                        subGroupChildren, validator)) {
+            return inputSize;
+        }
+        Size bestSize = null;
+        long bestArea = -1L;
+        List<Size> supportedSizes = requireNonNull(getCamera()).getCameraInfoInternal()
+                .getSupportedResolutions(inputSurfaceEdge.getFormat());
+        for (Size candidate : supportedSizes) {
+            if (candidate.getWidth() <= inputSize.getWidth()
+                    && candidate.getHeight() <= inputSize.getHeight()
+                    && isAspectRatioMatchingWithRoundingError(inputSize, candidate)
+                    && validator.test(candidate)) {
+                long area = (long) candidate.getWidth() * candidate.getHeight();
+                if (area > bestArea) {
+                    bestArea = area;
+                    bestSize = candidate;
+                }
+            }
+        }
+        if (bestSize == null) {
+            Logger.w(TAG, "No supported size satisfies sub-group effect resolution validator; "
+                    + "keeping " + inputSize);
+            return inputSize;
+        }
+        return bestSize;
+    }
+
+    private void applySubGroupOutputsAndSelectChildSizes(
+            @NonNull SurfaceEdge stage1InputEdge,
+            @NonNull SurfaceEdge subInputSurfaceEdge,
+            @NonNull Set<UseCase> directChildren,
+            @NonNull Set<UseCase> subGroupChildren,
+            @NonNull CameraEffect subSharingEffect,
+            @NonNull StreamSpec streamSpec,
+            boolean isViewportSet,
+            boolean skipMirroring,
+            @NonNull Map<UseCase, SurfaceEdge> outputEdges) {
+        SurfaceEdge subInputEdge = transformSubGroupAndOutput(subInputSurfaceEdge,
+                subGroupChildren, subSharingEffect, streamSpec, isViewportSet, skipMirroring,
+                outputEdges);
+        Map<UseCase, Size> selectedChildSizeMap = new HashMap<>(
+                mVirtualCameraAdapter.getSelectedChildSizes(stage1InputEdge,
+                        directChildren, isViewportSet));
+        selectedChildSizeMap.putAll(mVirtualCameraAdapter.getSelectedChildSizes(
+                subInputEdge, subGroupChildren, isViewportSet));
+        mVirtualCameraAdapter.setChildrenEdges(outputEdges, selectedChildSizeMap);
+    }
+
+    private @NonNull SurfaceEdge transformSubGroupAndOutput(
+            @NonNull SurfaceEdge subInputSurfaceEdge,
+            @NonNull Set<UseCase> subGroupChildren,
+            @NonNull CameraEffect subSharingEffect,
+            @NonNull StreamSpec streamSpec,
+            boolean isViewportSet,
+            boolean skipMirroring,
+            @NonNull Map<UseCase, SurfaceEdge> outputEdges) {
+        CameraInternal camera = requireNonNull(getCamera());
+        SurfaceEdge subInputEdge;
+        if (subSharingEffect.getOutputOption() == CameraEffect.OUTPUT_OPTION_ONE_FOR_EACH_TARGET) {
+            mSubSharingNode = new SurfaceProcessorNode(camera,
+                    subSharingEffect.createSurfaceProcessorInternal(), TAG);
+            subInputEdge = subInputSurfaceEdge;
+        } else {
+            if (subSharingEffect.getTransformation() == CameraEffect.TRANSFORMATION_PASSTHROUGH) {
+                subInputEdge = subInputSurfaceEdge;
+            } else {
+                mSubSharingEffectNode = new SurfaceProcessorNode(camera,
+                        subSharingEffect.createSurfaceProcessorInternal(), TAG);
+                mSubSharingEffectEdge = transformWithEffectNode(subInputSurfaceEdge,
+                        mSubSharingEffectNode, subSharingEffect);
+                subInputEdge = mSubSharingEffectEdge;
+            }
+            mSubSharingNode = new SurfaceProcessorNode(camera,
+                    DefaultSurfaceProcessor.Factory.newInstance(streamSpec.getDynamicRange()),
+                    TAG);
+        }
+
+        Map<UseCase, OutConfig> subOutConfigMap = mVirtualCameraAdapter.getChildrenOutConfigs(
+                subInputEdge, subGroupChildren, getTargetRotationInternal(), isViewportSet,
+                skipMirroring);
+        SurfaceProcessorNode.Out subOut = mSubSharingNode.transform(
+                SurfaceProcessorNode.In.of(subInputEdge,
+                        new ArrayList<>(subOutConfigMap.values())));
+        for (Map.Entry<UseCase, OutConfig> entry : subOutConfigMap.entrySet()) {
+            outputEdges.put(entry.getKey(), subOut.get(entry.getValue()));
+        }
+        return subInputEdge;
     }
 
     private void transformDualSurfacesAndOutputToChildUseCases(SurfaceEdge inputSurfacePrimary,
@@ -509,9 +755,48 @@ public class StreamSharing extends UseCase {
             // We have processed the mirroring in the beginning and the input edge contains
             // the composition content which should not be mirrored.
             transformAndOutputToChildUseCases(mDualSharingInputEdgeForEffect,
-                    mDualSharingNodeForEffect, /* skipMirroring */ true);
+                    mDualSharingNodeForEffect, streamSpec, /* skipMirroring */ true);
         } else {
             boolean isViewportSet = getViewPortCropRect() != null;
+            if (mSubSharingEffect != null) {
+                Set<UseCase> subGroupChildren = new HashSet<>();
+                Set<UseCase> directChildren = new HashSet<>();
+                partitionSubSharingChildren(mSubSharingEffect, subGroupChildren, directChildren);
+                if (subGroupChildren.size() >= 2 && !directChildren.isEmpty()) {
+                    Map<UseCase, DualOutConfig> directOutConfigMap =
+                            mVirtualCameraAdapter.getChildrenOutConfigs(inputSurfacePrimary,
+                                    inputSurfaceSecondary, directChildren,
+                                    getTargetRotationInternal(), isViewportSet);
+                    // Dual-camera Stage 1 already sizes the composed preview edge using
+                    // Preview's validator-sorted config, matching top-level dual effect handling.
+                    DualOutConfig subGroupDualOutConfig =
+                            mVirtualCameraAdapter.getChildPreviewOutConfig(inputSurfacePrimary,
+                                    inputSurfaceSecondary, getTargetRotationInternal(),
+                                    isViewportSet);
+                    List<DualOutConfig> stage1OutConfigs =
+                            new ArrayList<>(directOutConfigMap.values());
+                    stage1OutConfigs.add(subGroupDualOutConfig);
+
+                    DualSurfaceProcessorNode.Out out =
+                            requireNonNull(mDualSharingNode).transform(
+                                    DualSurfaceProcessorNode.In.of(
+                                            inputSurfacePrimary,
+                                            inputSurfaceSecondary,
+                                            stage1OutConfigs));
+
+                    Map<UseCase, SurfaceEdge> outputEdges = new HashMap<>();
+                    for (Map.Entry<UseCase, DualOutConfig> entry : directOutConfigMap.entrySet()) {
+                        outputEdges.put(entry.getKey(), out.get(entry.getValue()));
+                    }
+                    mSubSharingInputEdge = requireNonNull(out.get(subGroupDualOutConfig));
+
+                    applySubGroupOutputsAndSelectChildSizes(inputSurfacePrimary,
+                            mSubSharingInputEdge, directChildren, subGroupChildren,
+                            mSubSharingEffect, streamSpec, isViewportSet,
+                            /* skipMirroring */ true, outputEdges);
+                    return;
+                }
+            }
             Map<UseCase, DualOutConfig> outConfigMap =
                     mVirtualCameraAdapter.getChildrenOutConfigs(
                             inputSurfacePrimary,
@@ -685,22 +970,29 @@ public class StreamSharing extends UseCase {
 
     private @NonNull SurfaceEdge getEffectTransformedEdge(@NonNull SurfaceEdge inputEdge,
             @NonNull CameraInternal camera) {
-        // Transform the camera edge to get the input edge.
+        CameraEffect effect = requireNonNull(getEffect());
         mEffectNode = new SurfaceProcessorNode(camera,
-                requireNonNull(getEffect()).createSurfaceProcessorInternal(), TAG);
-        int rotationAppliedByEffect = getRotationAppliedByEffect();
-        Rect cropRectAppliedByEffect = getCropRectAppliedByEffect(inputEdge);
+                effect.createSurfaceProcessorInternal(), TAG);
+        return transformWithEffectNode(inputEdge, mEffectNode, effect);
+    }
+
+    private @NonNull SurfaceEdge transformWithEffectNode(
+            @NonNull SurfaceEdge inputEdge,
+            @NonNull SurfaceProcessorNode effectNode,
+            @NonNull CameraEffect effect) {
+        int rotationAppliedByEffect = getRotationAppliedByEffect(effect);
+        Rect cropRectAppliedByEffect = getCropRectAppliedByEffect(inputEdge, effect);
         OutConfig outConfig = OutConfig.of(
                 inputEdge.getTargets(),
                 inputEdge.getFormat(),
                 cropRectAppliedByEffect,
                 getRotatedSize(cropRectAppliedByEffect, rotationAppliedByEffect),
                 rotationAppliedByEffect,
-                getMirroringAppliedByEffect(),
+                getMirroringAppliedByEffect(inputEdge, effect),
                 /*shouldRespectInputCropRect=*/true);
         SurfaceProcessorNode.In in = SurfaceProcessorNode.In.of(inputEdge,
                 singletonList(outConfig));
-        SurfaceProcessorNode.Out out = mEffectNode.transform(in);
+        SurfaceProcessorNode.Out out = effectNode.transform(in);
         return requireNonNull(out.get(outConfig));
     }
 
@@ -735,8 +1027,7 @@ public class StreamSharing extends UseCase {
                         secondaryCompositionSettings), TAG);
     }
 
-    private int getRotationAppliedByEffect() {
-        CameraEffect effect = checkNotNull(getEffect());
+    private int getRotationAppliedByEffect(@NonNull CameraEffect effect) {
         if (effect.getTransformation() == CameraEffect.TRANSFORMATION_CAMERA_AND_SURFACE_ROTATION) {
             // Apply the rotation degrees if the effect is configured to do so.
             // TODO: handle this option in VideoCapture.
@@ -747,31 +1038,34 @@ public class StreamSharing extends UseCase {
         }
     }
 
-    private boolean getMirroringAppliedByEffect() {
-        CameraEffect effect = checkNotNull(getEffect());
+    private boolean getMirroringAppliedByEffect(
+            @NonNull SurfaceEdge inputEdge,
+            @NonNull CameraEffect effect) {
         if (effect.getTransformation() == CameraEffect.TRANSFORMATION_CAMERA_AND_SURFACE_ROTATION) {
             // TODO: handle this option in VideoCapture.
             // For a Surface that connects to the front camera directly, the texture
             // transformation contains mirroring bit which will be applied by libraries using the
-            // TRANSFORMATION_CAMERA_AND_SURFACE_ROTATION option.
+            // TRANSFORMATION_CAMERA_AND_SURFACE_ROTATION option. When inputEdge was already
+            // copied by Stage 1, inputEdge.hasCameraTransform() is false, so do not double-mirror.
             CameraInternal camera = checkNotNull(getCamera());
-            return camera.isFrontFacing() && camera.getHasTransform();
+            return camera.isFrontFacing() && inputEdge.hasCameraTransform();
         } else {
             // By default, the effect node does not apply any mirroring.
             return false;
         }
     }
 
-    private Rect getCropRectAppliedByEffect(SurfaceEdge cameraEdge) {
-        CameraEffect effect = checkNotNull(getEffect());
+    private Rect getCropRectAppliedByEffect(
+            @NonNull SurfaceEdge inputEdge,
+            @NonNull CameraEffect effect) {
         if (effect.getTransformation() == CameraEffect.TRANSFORMATION_CAMERA_AND_SURFACE_ROTATION) {
             // TODO: handle this option in VideoCapture.
             // Do not apply the crop rect if the effect is configured to do so.
-            Size parentSize = cameraEdge.getStreamSpec().getResolution();
+            Size parentSize = inputEdge.getStreamSpec().getResolution();
             return sizeToRect(parentSize);
         } else {
             // By default, the effect node does not apply any crop rect.
-            return cameraEdge.getCropRect();
+            return inputEdge.getCropRect();
         }
     }
 
@@ -855,9 +1149,27 @@ public class StreamSharing extends UseCase {
             mDualSharingInputEdgeForEffect = null;
         }
 
+        if (mSubSharingInputEdge != null) {
+            mSubSharingInputEdge.close();
+            mSubSharingInputEdge = null;
+        }
+
+        if (mSubSharingEffectEdge != null) {
+            mSubSharingEffectEdge.close();
+            mSubSharingEffectEdge = null;
+        }
+
         if (mSharingNode != null) {
             mSharingNode.release();
             mSharingNode = null;
+        }
+        if (mSubSharingNode != null) {
+            mSubSharingNode.release();
+            mSubSharingNode = null;
+        }
+        if (mSubSharingEffectNode != null) {
+            mSubSharingEffectNode.release();
+            mSubSharingEffectNode = null;
         }
         if (mDualSharingNode != null) {
             mDualSharingNode.release();
@@ -872,6 +1184,18 @@ public class StreamSharing extends UseCase {
             mDualSharingNodeForEffect.release();
             mDualSharingNodeForEffect = null;
         }
+    }
+
+    private @Nullable SurfaceProcessorNode getSnapshotNode() {
+        SurfaceProcessorNode subSharingNode = mSubSharingNode;
+        CameraEffect subSharingEffect = mSubSharingEffect;
+        if (subSharingNode != null
+                && subSharingEffect != null
+                && (subSharingEffect.getTargets() & IMAGE_CAPTURE) != 0) {
+            return subSharingNode;
+        }
+        SurfaceProcessorNode sharingNode = mSharingNode;
+        return sharingNode != null ? sharingNode : mDualSharingNodeForEffect;
     }
 
     private @Nullable Rect getCropRect(@NonNull Size surfaceResolution) {
@@ -908,6 +1232,26 @@ public class StreamSharing extends UseCase {
     @VisibleForTesting
     @Nullable SurfaceProcessorNode getSharingNode() {
         return mSharingNode;
+    }
+
+    @VisibleForTesting
+    @Nullable SurfaceProcessorNode getSubSharingNode() {
+        return mSubSharingNode;
+    }
+
+    @VisibleForTesting
+    @Nullable SurfaceProcessorNode getSubSharingEffectNode() {
+        return mSubSharingEffectNode;
+    }
+
+    @VisibleForTesting
+    @Nullable SurfaceEdge getSubSharingInputEdge() {
+        return mSubSharingInputEdge;
+    }
+
+    @VisibleForTesting
+    @Nullable SurfaceEdge getSubSharingEffectEdge() {
+        return mSubSharingEffectEdge;
     }
 
     @VisibleForTesting

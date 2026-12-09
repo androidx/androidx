@@ -36,7 +36,6 @@ import static androidx.camera.core.impl.UseCaseConfig.OPTION_EFFECT_RESOLUTION_V
 import static androidx.camera.core.impl.UseCaseConfig.OPTION_IS_STRICT_FRAME_RATE_REQUIRED;
 import static androidx.camera.core.impl.UseCaseConfig.OPTION_SESSION_TYPE;
 import static androidx.camera.core.impl.UseCaseConfig.OPTION_TARGET_FRAME_RATE;
-import static androidx.camera.core.processing.TargetUtils.getNumberOfTargets;
 import static androidx.camera.core.streamsharing.StreamSharing.isStreamSharing;
 import static androidx.core.util.Preconditions.checkArgument;
 import static androidx.core.util.Preconditions.checkNotNull;
@@ -624,8 +623,10 @@ public final class CameraUseCaseAdapter implements Camera {
         // Camera2Interop session color space is passed through to the camera unchanged so that
         // existing interop users keep their current behavior.
         ColorSpace effectiveColorSpace = mColorSpace;
+        Collection<UseCase> effectCameraUseCases =
+                filterOutPlaceholder(cameraUseCases, placeholderForExtensions);
         Map<UseCase, Predicate<Size>> effectResolutionValidators =
-                resolveEffectResolutionValidators(mEffects, cameraUseCases, appUseCases);
+                resolveEffectResolutionValidators(mEffects, effectCameraUseCases, appUseCases);
         Map<UseCase, ConfigPair> configs = getConfigs(cameraUseCasesToAttach,
                 mCameraConfig.getUseCaseConfigFactory(), mUseCaseConfigFactory,
                 mSessionType, mFrameRate, effectResolutionValidators, effectiveColorSpace);
@@ -704,7 +705,9 @@ public final class CameraUseCaseAdapter implements Camera {
         updateViewPortAndSensorToBufferMatrix(
                 info.getPrimaryStreamSpecResult().getStreamSpecs(),
                 info.getCameraUseCases());
-        updateEffects(mEffects, info.getCameraUseCases(), info.getAppUseCases());
+        updateEffects(mEffects,
+                filterOutPlaceholder(info.getCameraUseCases(), info.getPlaceholderForExtensions()),
+                info.getAppUseCases());
         // Don't retain CameraEffect references in UseCases that are no longer bound.
         for (UseCase useCase : mAppUseCases) {
             if (!info.getAppUseCases().contains(useCase)) {
@@ -1095,9 +1098,6 @@ public final class CameraUseCaseAdapter implements Camera {
 
     private static boolean isSharingEffect(@NonNull CameraEffect effect,
             @NonNull Collection<UseCase> appUseCases) {
-        if (getNumberOfTargets(effect.getTargets()) > 1) {
-            return true;
-        }
         int matchingUseCases = 0;
         for (UseCase useCase : appUseCases) {
             if (useCase.isEffectTargetsSupported(effect.getTargets())) {
@@ -1132,9 +1132,10 @@ public final class CameraUseCaseAdapter implements Camera {
             if (mStreamSharing != null
                     && mStreamSharing.getChildren().equals(newChildren)
                     && Objects.equals(mStreamSharing.getPhysicalCameraId(), physicalCameraId)
-                    && mStreamSharing.hasSameChildrenEffectResolutionValidators(mEffects)) {
-                // Returns the current instance if the new children, physical camera ID and child
-                // effect validators equal the old.
+                    && mStreamSharing.hasSameChildrenEffectResolutionValidators(mEffects)
+                    && mStreamSharing.hasSameSubSharingEffect(mEffects)) {
+                // Returns the current instance if the new children, physical camera ID, child
+                // effect validators, and sub-sharing effect equal the old.
                 mStreamSharing.updateFeatureGroup(newChildren);
                 return requireNonNull(mStreamSharing);
             }
@@ -1339,6 +1340,7 @@ public final class CameraUseCaseAdapter implements Camera {
 
         List<CameraEffect> unusedEffects = new ArrayList<>(effects);
         unusedEffects.removeAll(resolvedEffects.values());
+        removeSubSharingEffects(cameraUseCases, resolvedEffects, unusedEffects);
         if (!unusedEffects.isEmpty()) {
             Logger.w(TAG, "Unused effects: " + unusedEffects);
         }
@@ -1360,8 +1362,8 @@ public final class CameraUseCaseAdapter implements Camera {
      * {@link UseCase}.
      *
      * <p>Camera {@link UseCase}s are matched first so that effects are applied as early in the
-     * pipeline as possible. Effects not used by any camera {@link UseCase} are then matched with
-     * app-only {@link UseCase}s, such as the children of {@link StreamSharing}.
+     * pipeline as possible. Effects not used by any camera {@link UseCase} or
+     * {@link StreamSharing} sub-group are then matched with app-only {@link UseCase}s.
      *
      * @return a map from each matched {@link UseCase} to its effect. {@link UseCase}s without a
      * matching effect are not included.
@@ -1378,6 +1380,8 @@ public final class CameraUseCaseAdapter implements Camera {
         // Match camera UseCases first. Apply the effect early in the pipeline if possible.
         List<CameraEffect> unusedEffects = new ArrayList<>(effects);
         matchEffects(effects, cameraUseCases, resolvedEffects, unusedEffects);
+        // Exclude effects already handled by a StreamSharing sub-group from child UseCases.
+        removeSubSharingEffects(cameraUseCases, resolvedEffects, unusedEffects);
 
         // Match unused effects with app only UseCases.
         List<UseCase> appOnlyUseCases = new ArrayList<>(appUseCases);
@@ -1385,6 +1389,31 @@ public final class CameraUseCaseAdapter implements Camera {
         matchEffects(new ArrayList<>(unusedEffects), appOnlyUseCases, resolvedEffects,
                 unusedEffects);
         return resolvedEffects;
+    }
+
+    private static void removeSubSharingEffects(
+            @NonNull Collection<UseCase> cameraUseCases,
+            @NonNull Map<UseCase, CameraEffect> resolvedEffects,
+            @NonNull List<CameraEffect> unusedEffects) {
+        for (UseCase useCase : cameraUseCases) {
+            if (isStreamSharing(useCase) && !resolvedEffects.containsKey(useCase)) {
+                CameraEffect subEffect = ((StreamSharing) useCase).getSubSharingEffect();
+                if (subEffect != null) {
+                    unusedEffects.remove(subEffect);
+                }
+            }
+        }
+    }
+
+    private static @NonNull Collection<UseCase> filterOutPlaceholder(
+            @NonNull Collection<UseCase> cameraUseCases,
+            @Nullable UseCase placeholderForExtensions) {
+        if (placeholderForExtensions == null) {
+            return cameraUseCases;
+        }
+        List<UseCase> filtered = new ArrayList<>(cameraUseCases);
+        filtered.remove(placeholderForExtensions);
+        return filtered;
     }
 
     private static void matchEffects(@NonNull List<CameraEffect> candidateEffects,
