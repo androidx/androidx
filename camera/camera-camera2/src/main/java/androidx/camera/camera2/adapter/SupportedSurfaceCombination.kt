@@ -2397,7 +2397,7 @@ public class SupportedSurfaceCombination(
      */
     private fun getRecordSize(): Size {
         try {
-            this.cameraId.toInt()
+            val _ = this.cameraId.toInt()
 
             val recordSize = getRecordSizeFromCamcorderProfile()
             if (recordSize != null) {

@@ -339,11 +339,12 @@ class SimpleCamera(
                 )
             }
 
-            cameraGraphs.zip(viewfinderStreams).map { (cameraGraph, viewfinderStream) ->
-                cameraGraph.acquireSessionOrNull()!!.use {
-                    it.startRepeating(Request(streams = listOf(viewfinderStream.id)))
+            val _ =
+                cameraGraphs.zip(viewfinderStreams).map { (cameraGraph, viewfinderStream) ->
+                    cameraGraph.acquireSessionOrNull()!!.use {
+                        it.startRepeating(Request(streams = listOf(viewfinderStream.id)))
+                    }
                 }
-            }
 
             return configs.mapIndexed { i, config ->
                 SimpleCamera(config, cameraGraphs[i], cameraMetadatas[i])

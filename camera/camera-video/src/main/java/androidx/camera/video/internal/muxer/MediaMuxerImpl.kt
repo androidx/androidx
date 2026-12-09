@@ -147,7 +147,7 @@ public class MediaMuxerImpl : Muxer {
         }
         // MediaMuxer.release() will internally call MediaMuxer.stop().
         // Ignore any exception thrown.
-        runCatching { mediaMuxer?.release() }
+        val _ = runCatching { mediaMuxer?.release() }
         mediaMuxer = null
         state = State.RELEASED
     }

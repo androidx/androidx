@@ -260,7 +260,7 @@ internal constructor(
      */
     internal fun addTransitionObserver(observer: Runnable) {
         synchronized(listenerLock) {
-            transitionObservers.getOrPut(observer) { AtomicBoolean(true) }
+            val _ = transitionObservers.getOrPut(observer) { AtomicBoolean(true) }
         }
     }
 
