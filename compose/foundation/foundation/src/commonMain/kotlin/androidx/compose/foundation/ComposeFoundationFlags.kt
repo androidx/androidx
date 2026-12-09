@@ -488,6 +488,17 @@ public object ComposeFoundationFlags {
     @field:Suppress("MutableBareField")
     @JvmField
     public var isBasicTextInlineContentOptimizationEnabled: Boolean = true
+
+    /**
+     * Controls whether [androidx.compose.foundation.text.BasicText] invalidates its cached
+     * paragraph when the layout direction changes during an intrinsics query before layout. When
+     * enabled, the next layout pass recalculates the paragraph for the new layout direction instead
+     * of reusing the stale paragraph.
+     */
+    // TODO: Remove this flag once it has soaked (b/594206272)
+    @field:Suppress("MutableBareField")
+    @JvmField
+    public var isParagraphLayoutCacheStaleDirectionFixEnabled: Boolean = false
 }
 
 /** The initial value of [ComposeFoundationFlags.isNewContextMenuEnabled] */

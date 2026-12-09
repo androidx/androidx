@@ -16,6 +16,8 @@
 
 package androidx.compose.foundation.text.modifiers
 
+import androidx.compose.foundation.ComposeFoundationFlags
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.text.DefaultMinLines
 import androidx.compose.foundation.text.TEST_FONT_FAMILY
 import androidx.compose.foundation.text.TEST_LOCALE_LIST
@@ -423,8 +425,48 @@ class ParagraphLayoutCacheTest {
                 it.density = density
             }
 
-        subject.layoutWithConstraints(Constraints(minWidth = 5, minHeight = 5), LayoutDirection.Ltr)
-        assertThat(subject.slowCreateTextLayoutResultOrNull(style = style)).isNotNull()
+        val constraints = Constraints(minWidth = 5, minHeight = 5)
+        subject.layoutWithConstraints(constraints, LayoutDirection.Ltr)
+        val result = subject.slowCreateTextLayoutResultOrNull(style = style)
+        assertThat(result).isNotNull()
+        assertThat(result!!.layoutInput.constraints).isEqualTo(constraints)
+    }
+
+    @Test
+    fun slowCreate_boundedWidthGreaterThanText_doesNotReportOverflow() {
+        val text = "hello"
+        val style = createTextStyle(fontSize = 10.sp)
+        val subject =
+            ParagraphLayoutCache(text, style, fontFamilyResolver, defaultLocaleList).also {
+                it.density = density
+            }
+
+        subject.layoutWithConstraints(Constraints(maxWidth = 200), LayoutDirection.Ltr)
+        val result = subject.slowCreateTextLayoutResultOrNull(style = style)!!
+        assertThat(result.didOverflowWidth).isFalse()
+        assertThat(result.hasVisualOverflow).isFalse()
+        assertThat(result.multiParagraph.width).isEqualTo(result.size.width.toFloat())
+    }
+
+    @Test
+    fun slowCreate_unwrappedEllipsis_clampsMaxLinesToOne() {
+        val text = "hello\nworld"
+        val style = createTextStyle(fontSize = 10.sp)
+        val subject =
+            ParagraphLayoutCache(
+                    text = text,
+                    style = style,
+                    fontFamilyResolver = fontFamilyResolver,
+                    defaultLocaleList = defaultLocaleList,
+                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
+                    maxLines = 2,
+                )
+                .also { it.density = density }
+
+        subject.layoutWithConstraints(Constraints(maxWidth = 200), LayoutDirection.Ltr)
+        val result = subject.slowCreateTextLayoutResultOrNull(style = style)!!
+        assertThat(result.multiParagraph.maxLines).isEqualTo(1)
     }
 
     @Test
@@ -501,6 +543,62 @@ class ParagraphLayoutCacheTest {
 
         // Paragraph should still not be null/cleared
         assertThat(subject.paragraph).isNotNull()
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun layoutWithConstraints_afterIntrinsicWithDifferentLayoutDirection_updatesParagraph_whenFlagEnabled() {
+        val previous = ComposeFoundationFlags.isParagraphLayoutCacheStaleDirectionFixEnabled
+        ComposeFoundationFlags.isParagraphLayoutCacheStaleDirectionFixEnabled = true
+        try {
+            val text = "(212) 555-0143"
+            val style = createTextStyle(fontSize = 10.sp)
+            val subject =
+                ParagraphLayoutCache(text, style, fontFamilyResolver, defaultLocaleList).also {
+                    it.density = density
+                }
+
+            subject.layoutWithConstraints(Constraints(), LayoutDirection.Rtl)
+            val rtlParagraph = subject.paragraph!!
+
+            // Intrinsics query for Ltr updates intrinsicsLayoutDirection before
+            // layoutWithConstraints
+            subject.maxIntrinsicWidth(LayoutDirection.Ltr)
+            val didChange = subject.layoutWithConstraints(Constraints(), LayoutDirection.Ltr)
+
+            assertThat(didChange).isTrue()
+            assertThat(subject.paragraph).isNotSameInstanceAs(rtlParagraph)
+        } finally {
+            ComposeFoundationFlags.isParagraphLayoutCacheStaleDirectionFixEnabled = previous
+        }
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun layoutWithConstraints_afterIntrinsicWithDifferentLayoutDirection_keepsParagraph_whenFlagDisabled() {
+        val previous = ComposeFoundationFlags.isParagraphLayoutCacheStaleDirectionFixEnabled
+        ComposeFoundationFlags.isParagraphLayoutCacheStaleDirectionFixEnabled = false
+        try {
+            val text = "(212) 555-0143"
+            val style = createTextStyle(fontSize = 10.sp)
+            val subject =
+                ParagraphLayoutCache(text, style, fontFamilyResolver, defaultLocaleList).also {
+                    it.density = density
+                }
+
+            subject.layoutWithConstraints(Constraints(), LayoutDirection.Rtl)
+            val rtlParagraph = subject.paragraph!!
+
+            // Intrinsics query for Ltr updates intrinsicsLayoutDirection before
+            // layoutWithConstraints
+            subject.maxIntrinsicWidth(LayoutDirection.Ltr)
+            val didChange = subject.layoutWithConstraints(Constraints(), LayoutDirection.Ltr)
+
+            assertThat(didChange).isFalse()
+            assertThat(subject.paragraph).isSameInstanceAs(rtlParagraph)
+        } finally {
+            ComposeFoundationFlags.isParagraphLayoutCacheStaleDirectionFixEnabled = previous
+        }
     }
 
     private fun createTextStyle(

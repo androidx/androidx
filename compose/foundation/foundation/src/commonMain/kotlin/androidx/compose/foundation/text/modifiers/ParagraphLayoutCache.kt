@@ -17,6 +17,8 @@
 package androidx.compose.foundation.text.modifiers
 
 import androidx.annotation.VisibleForTesting
+import androidx.compose.foundation.ComposeFoundationFlags
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.text.DefaultMinLines
 import androidx.compose.foundation.text.ceilToIntPx
 import androidx.compose.ui.text.AnnotatedString
@@ -271,7 +273,10 @@ internal class ParagraphLayoutCache(
         markDirty()
     }
 
-    /** Forces text layout recalculation on next measure pass after font resolution. */
+    /**
+     * Forces text layout recalculation on next measure pass after font resolution or layout
+     * direction change.
+     */
     private var isParagraphStale: Boolean = false
 
     /**
@@ -279,6 +284,7 @@ internal class ParagraphLayoutCache(
      *
      * After calling paragraphIntrinsics is cached.
      */
+    @OptIn(ExperimentalFoundationApi::class)
     private fun setLayoutDirection(layoutDirection: LayoutDirection): ParagraphIntrinsics {
         val localIntrinsics = paragraphIntrinsics
         val intrinsics =
@@ -287,7 +293,13 @@ internal class ParagraphLayoutCache(
                     layoutDirection != intrinsicsLayoutDirection ||
                     localIntrinsics.hasStaleResolvedFonts
             ) {
-                if (localIntrinsics?.hasStaleResolvedFonts == true) {
+                val shouldMarkParagraphStale =
+                    if (ComposeFoundationFlags.isParagraphLayoutCacheStaleDirectionFixEnabled) {
+                        paragraph != null
+                    } else {
+                        localIntrinsics?.hasStaleResolvedFonts == true
+                    }
+                if (shouldMarkParagraphStale) {
                     isParagraphStale = true
                 }
                 intrinsicsLayoutDirection = layoutDirection
@@ -397,7 +409,16 @@ internal class ParagraphLayoutCache(
         val annotatedString = AnnotatedString(text)
         paragraph ?: return null
         paragraphIntrinsics ?: return null
-        val finalConstraints = prevConstraints.copyMaxDimensions()
+        val intrinsics =
+            MultiParagraphIntrinsics(
+                annotatedString = annotatedString,
+                style = resolveDefaults(style, localLayoutDirection),
+                placeholders = emptyList(),
+                density = localDensity,
+                fontFamilyResolver = fontFamilyResolver,
+                softWrap = softWrap,
+                defaultLocaleList = defaultLocaleList,
+            )
 
         // and redo layout with MultiParagraph
         return TextLayoutResult(
@@ -412,21 +433,19 @@ internal class ParagraphLayoutCache(
                 localLayoutDirection,
                 fontFamilyResolver,
                 defaultLocaleList,
-                finalConstraints,
+                prevConstraints,
             ),
             MultiParagraph(
-                MultiParagraphIntrinsics(
-                    annotatedString = annotatedString,
-                    style = style,
-                    placeholders = emptyList(),
-                    density = localDensity,
-                    fontFamilyResolver = fontFamilyResolver,
-                    softWrap = softWrap,
-                    defaultLocaleList = defaultLocaleList,
-                ),
-                finalConstraints,
-                maxLines,
-                overflow,
+                intrinsics = intrinsics,
+                constraints =
+                    finalConstraints(
+                        prevConstraints,
+                        softWrap,
+                        overflow,
+                        intrinsics.maxIntrinsicWidth,
+                    ),
+                maxLines = finalMaxLines(softWrap, overflow, maxLines),
+                overflow = overflow,
             ),
             layoutSize,
         )
