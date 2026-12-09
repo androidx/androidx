@@ -323,6 +323,12 @@ validThroughLibraryVersion = "1.0.0-beta01"
 reason = "b/TODO - <reason>"
 
 [[exemption]]
+library = "androidx.glance.adaptive:adaptive-wear"
+dependsOn = "androidx.wear.compose.remote:remote-material3"
+validThroughLibraryVersion = "1.0.0-beta01"
+reason = "b/544632510 - Wear Remote Material 3 has no beta release yet and adaptive-wear uses RemoteMaterialTheme, RemoteCircularProgressIndicator, RemoteIcon, and RemoteText for Wear template rendering."
+
+[[exemption]]
 library = "androidx.glance.wear:wear"
 dependsOn = "androidx.compose.remote:remote-creation-compose"
 validThroughLibraryVersion = "1.0.0"
