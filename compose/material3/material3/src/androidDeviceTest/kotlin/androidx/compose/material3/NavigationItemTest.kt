@@ -75,7 +75,7 @@ class NavigationItemTest {
 
         rule.setMaterialContent(lightColorScheme()) {
             TestNavigationItem(
-                filled = false,
+                fullIndicator = false,
                 iconPosition = NavigationItemIconPosition.Start,
                 hasLabel = true,
                 modifier =
@@ -95,7 +95,7 @@ class NavigationItemTest {
     }
 
     @Test
-    fun filledNavigationItem_startIcon_expandsToConstraintsMinusItemPadding() {
+    fun fullIndicatorNavigationItem_startIcon_expandsToConstraintsMinusItemPadding() {
         val itemWidth = 220.dp
         val itemHeight = 80.dp
         val itemHorizontalPadding = 10.dp
@@ -104,7 +104,7 @@ class NavigationItemTest {
 
         rule.setMaterialContent(lightColorScheme()) {
             TestNavigationItem(
-                filled = true,
+                fullIndicator = true,
                 iconPosition = NavigationItemIconPosition.Start,
                 hasLabel = true,
                 startIconItemPadding =
@@ -141,7 +141,7 @@ class NavigationItemTest {
 
         rule.setMaterialContent(lightColorScheme()) {
             TestNavigationItem(
-                filled = false,
+                fullIndicator = false,
                 iconPosition = NavigationItemIconPosition.Start,
                 hasLabel = false,
                 modifier =
@@ -165,7 +165,7 @@ class NavigationItemTest {
     }
 
     @Test
-    fun filledNavigationItem_iconOnly_expandsWidthAndHeight() {
+    fun fullIndicatorNavigationItem_iconOnly_expandsWidthAndHeight() {
         val itemWidth = 140.dp
         val itemHeight = 76.dp
         val itemHorizontalPadding = 8.dp
@@ -174,7 +174,7 @@ class NavigationItemTest {
 
         rule.setMaterialContent(lightColorScheme()) {
             TestNavigationItem(
-                filled = true,
+                fullIndicator = true,
                 iconPosition = NavigationItemIconPosition.Start,
                 hasLabel = false,
                 startIconItemPadding =
@@ -201,7 +201,7 @@ class NavigationItemTest {
     }
 
     @Test
-    fun filledNavigationItem_labelOnly_expandsWidthAndHeight() {
+    fun fullIndicatorNavigationItem_labelOnly_expandsWidthAndHeight() {
         val itemWidth = 140.dp
         val itemHeight = 76.dp
         val itemHorizontalPadding = 8.dp
@@ -210,7 +210,7 @@ class NavigationItemTest {
 
         rule.setMaterialContent(lightColorScheme()) {
             TestNavigationItem(
-                filled = true,
+                fullIndicator = true,
                 iconPosition = NavigationItemIconPosition.Start,
                 hasIcon = false,
                 hasLabel = true,
@@ -249,7 +249,7 @@ class NavigationItemTest {
 
         rule.setMaterialContent(lightColorScheme()) {
             TestNavigationItem(
-                filled = false,
+                fullIndicator = false,
                 iconPosition = NavigationItemIconPosition.Top,
                 hasLabel = true,
                 modifier =
@@ -267,7 +267,7 @@ class NavigationItemTest {
     }
 
     @Test
-    fun filledNavigationItem_topIconWithLabel_expandsWidthAndHeightToSurroundIconAndLabel() {
+    fun fullIndicatorNavigationItem_topIconWithLabel_expandsWidthAndHeightToSurroundIconAndLabel() {
         val itemWidth = 160.dp
         val itemHeight = 96.dp
         val itemHorizontalPadding = 8.dp
@@ -277,7 +277,7 @@ class NavigationItemTest {
 
         rule.setMaterialContent(lightColorScheme()) {
             TestNavigationItem(
-                filled = true,
+                fullIndicator = true,
                 iconPosition = NavigationItemIconPosition.Top,
                 hasLabel = true,
                 topIconItemPadding =
@@ -308,14 +308,14 @@ class NavigationItemTest {
     }
 
     @Test
-    fun filledNavigationItem_startIcon_respectsMaxIntrinsicHeightWithVerticalItemPadding() {
+    fun fullIndicatorNavigationItem_startIcon_respectsMaxIntrinsicHeightWithVerticalItemPadding() {
         val itemHorizontalPadding = 24.dp
         val itemVerticalPadding = 10.dp
 
         rule.setMaterialContent(lightColorScheme()) {
             Row(Modifier.testTag("row").height(IntrinsicSize.Max)) {
                 TestNavigationItem(
-                    filled = true,
+                    fullIndicator = true,
                     iconPosition = NavigationItemIconPosition.Start,
                     hasLabel = true,
                     startIconItemPadding =
@@ -333,7 +333,7 @@ class NavigationItemTest {
     }
 
     @Test
-    fun filledNavigationItem_asymmetricItemAndIndicatorPadding_offsetsContent() {
+    fun fullIndicatorNavigationItem_asymmetricItemAndIndicatorPadding_offsetsContent() {
         val itemWidth = 220.dp
         val itemHeight = 80.dp
         val itemStart = 16.dp
@@ -348,7 +348,7 @@ class NavigationItemTest {
 
         rule.setMaterialContent(lightColorScheme()) {
             TestNavigationItem(
-                filled = true,
+                fullIndicator = true,
                 iconPosition = NavigationItemIconPosition.Start,
                 hasLabel = true,
                 indicatorPadding =
@@ -389,9 +389,57 @@ class NavigationItemTest {
             )
     }
 
+    @Test
+    fun fullIndicatorNavigationItem_minWidthAndMinHeight_enforced() {
+        var indicatorSize = DpSize.Zero
+
+        rule.setMaterialContent(lightColorScheme()) {
+            FullIndicatorNavigationItem(
+                selected = true,
+                onClick = {},
+                icon = { Box(Modifier.size(iconSize).testTag("icon")) },
+                labelTextStyle = TextStyle.Default,
+                indicatorShape =
+                    object : Shape {
+                        override fun createOutline(
+                            size: Size,
+                            layoutDirection: LayoutDirection,
+                            density: Density,
+                        ): Outline {
+                            with(density) {
+                                indicatorSize = DpSize(size.width.toDp(), size.height.toDp())
+                            }
+                            return RectangleShape.createOutline(size, layoutDirection, density)
+                        }
+                    },
+                indicatorPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                topIconToLabelVerticalPadding = 0.dp,
+                startIconToLabelHorizontalPadding = 4.dp,
+                topIconItemPadding = PaddingValues(0.dp),
+                startIconItemPadding = PaddingValues(0.dp),
+                textColor = Color.Black,
+                iconColor = Color.Black,
+                indicatorColor = Color.Blue,
+                modifier = Modifier.testTag("item"),
+                enabled = true,
+                label = null,
+                iconPosition = NavigationItemIconPosition.Top,
+                interactionSource = remember { MutableInteractionSource() },
+                minWidth = 72.dp,
+                minHeight = 56.dp,
+            )
+        }
+
+        rule.onNodeWithTag("item").assertWidthIsEqualTo(72.dp).assertHeightIsEqualTo(56.dp)
+        rule.runOnIdle {
+            indicatorSize.width.assertIsEqualTo(72.dp)
+            indicatorSize.height.assertIsEqualTo(56.dp)
+        }
+    }
+
     @Composable
     private fun TestNavigationItem(
-        filled: Boolean,
+        fullIndicator: Boolean,
         iconPosition: NavigationItemIconPosition,
         hasLabel: Boolean,
         modifier: Modifier = Modifier,
@@ -427,8 +475,8 @@ class NavigationItemTest {
             else null
         val interactionSource = remember { MutableInteractionSource() }
 
-        if (filled) {
-            FilledNavigationItem(
+        if (fullIndicator) {
+            FullIndicatorNavigationItem(
                 selected = true,
                 onClick = {},
                 icon = icon,

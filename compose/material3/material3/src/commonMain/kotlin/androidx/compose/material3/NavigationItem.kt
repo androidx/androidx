@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.util.fastFirst
@@ -431,8 +432,8 @@ internal fun NavigationItem(
 }
 
 /**
- * Internal function to make a filled navigation item whose active indicator encloses its content
- * and expands to fill the item's minimum size constraints minus item padding.
+ * Internal function to make a full-indicator navigation item whose active indicator encloses its
+ * content and expands to fill the item's minimum size constraints minus item padding.
  *
  * @param selected whether this item is selected
  * @param onClick called when this item is clicked
@@ -460,9 +461,13 @@ internal fun NavigationItem(
  * @param interactionSource the [MutableInteractionSource] representing the stream of [Interaction]s
  *   for this item. You can create and pass in your own `remember`ed instance to observe
  *   [Interaction]s and customize the appearance / behavior of this item in different states
+ * @param minWidth optional default minimum width for this item. Resolved against
+ *   [LocalMinimumInteractiveComponentSize] so the larger specified dimension wins.
+ * @param minHeight optional default minimum height for this item. Resolved against
+ *   [LocalMinimumInteractiveComponentSize] so the larger specified dimension wins.
  */
 @Composable
-internal fun FilledNavigationItem(
+internal fun FullIndicatorNavigationItem(
     selected: Boolean,
     onClick: () -> Unit,
     icon: @Composable (() -> Unit)?,
@@ -481,6 +486,8 @@ internal fun FilledNavigationItem(
     label: @Composable (() -> Unit)?,
     iconPosition: NavigationItemIconPosition,
     interactionSource: MutableInteractionSource,
+    minWidth: Dp = Dp.Unspecified,
+    minHeight: Dp = Dp.Unspecified,
 ) {
     val styledIcon: @Composable (() -> Unit)? =
         if (icon == null) {
@@ -504,6 +511,10 @@ internal fun FilledNavigationItem(
             }
         }
 
+    val minInteractiveSize = LocalMinimumInteractiveComponentSize.current
+    val resolvedMinWidth = maxOfSpecified(minWidth, minInteractiveSize)
+    val resolvedMinHeight = maxOfSpecified(minHeight, minInteractiveSize)
+
     Box(
         modifier
             .selectable(
@@ -514,10 +525,7 @@ internal fun FilledNavigationItem(
                 interactionSource = interactionSource,
                 indication = null,
             )
-            .defaultMinSize(
-                minWidth = LocalMinimumInteractiveComponentSize.current,
-                minHeight = LocalMinimumInteractiveComponentSize.current,
-            ),
+            .defaultMinSize(minWidth = resolvedMinWidth, minHeight = resolvedMinHeight),
         contentAlignment = Alignment.Center,
         propagateMinConstraints = true,
     ) {
@@ -544,7 +552,7 @@ internal fun FilledNavigationItem(
                 }
             },
             measurePolicy =
-                FilledNavigationItemMeasurePolicy(
+                FullIndicatorNavigationItemMeasurePolicy(
                     iconPosition = iconPosition,
                     indicatorAnimationProgress = indicatorProgress,
                     indicatorPadding = indicatorPadding,
@@ -1026,7 +1034,7 @@ private class StartIconMeasurePolicy(
     }
 }
 
-private class FilledNavigationItemMeasurePolicy(
+private class FullIndicatorNavigationItemMeasurePolicy(
     val iconPosition: NavigationItemIconPosition,
     val indicatorAnimationProgress: () -> Float,
     val indicatorPadding: PaddingValues,
@@ -1060,11 +1068,18 @@ private class FilledNavigationItemMeasurePolicy(
                 .fastFirstOrNull { it.layoutId == IconLayoutIdTag }
                 ?.measure(
                     looseConstraints.offset(
-                        horizontal = -(itemHorizontalPaddingPx + indicatorHorizontalPaddingPx),
-                        vertical = -(itemVerticalPaddingPx + indicatorVerticalPaddingPx),
+                        horizontal = -itemHorizontalPaddingPx,
+                        vertical = -itemVerticalPaddingPx,
                     )
                 )
-        val iconToLabelSpacingPx = if (iconPlaceable != null) iconToLabelSpacing.roundToPx() else 0
+        val iconWidth = iconPlaceable?.width ?: 0
+        val iconHeight = iconPlaceable?.height ?: 0
+        val iconToLabelSpacingPx =
+            if (if (isTopIcon) iconHeight > 0 else iconWidth > 0) {
+                iconToLabelSpacing.roundToPx()
+            } else {
+                0
+            }
         val labelPlaceable =
             measurables
                 .fastFirstOrNull { it.layoutId == LabelLayoutIdTag }
@@ -1075,7 +1090,7 @@ private class FilledNavigationItemMeasurePolicy(
                             vertical =
                                 -(itemVerticalPaddingPx +
                                     indicatorVerticalPaddingPx +
-                                    (iconPlaceable?.height ?: 0) +
+                                    iconHeight +
                                     iconToLabelSpacingPx),
                         )
                     } else {
@@ -1083,20 +1098,21 @@ private class FilledNavigationItemMeasurePolicy(
                             horizontal =
                                 -(itemHorizontalPaddingPx +
                                     indicatorHorizontalPaddingPx +
-                                    (iconPlaceable?.width ?: 0) +
+                                    iconWidth +
                                     iconToLabelSpacingPx),
                             vertical = -(itemVerticalPaddingPx + indicatorVerticalPaddingPx),
                         )
                     }
                 )
 
-        val iconWidth = iconPlaceable?.width ?: 0
-        val iconHeight = iconPlaceable?.height ?: 0
         val labelWidth = labelPlaceable?.width ?: 0
         val labelHeight = labelPlaceable?.height ?: 0
         val appliedSpacingPx =
-            if (iconPlaceable != null && labelPlaceable != null) {
-                iconToLabelSpacing.roundToPx()
+            if (
+                if (isTopIcon) iconHeight > 0 && labelHeight > 0
+                else iconWidth > 0 && labelWidth > 0
+            ) {
+                iconToLabelSpacingPx
             } else {
                 0
             }
@@ -1144,7 +1160,7 @@ private class FilledNavigationItemMeasurePolicy(
                     )
                 )
 
-        return placeFilledNavigationItem(
+        return placeFullIndicatorNavigationItem(
             isTopIcon = isTopIcon,
             iconPlaceable = iconPlaceable,
             labelPlaceable = labelPlaceable,
@@ -1169,7 +1185,7 @@ private class FilledNavigationItemMeasurePolicy(
         val labelWidth = labelMeasurable?.maxIntrinsicWidth(height) ?: 0
         val isTopIcon = iconPosition == NavigationItemIconPosition.Top
         val spacing =
-            if (!isTopIcon && iconMeasurable != null && labelMeasurable != null) {
+            if (!isTopIcon && iconWidth > 0 && labelWidth > 0) {
                 iconToLabelSpacing.roundToPx()
             } else {
                 0
@@ -1202,7 +1218,7 @@ private class FilledNavigationItemMeasurePolicy(
         val labelHeight = labelMeasurable?.maxIntrinsicHeight(width) ?: 0
         val isTopIcon = iconPosition == NavigationItemIconPosition.Top
         val spacing =
-            if (isTopIcon && iconMeasurable != null && labelMeasurable != null) {
+            if (isTopIcon && iconHeight > 0 && labelHeight > 0) {
                 iconToLabelSpacing.roundToPx()
             } else {
                 0
@@ -1591,8 +1607,8 @@ private fun MeasureScope.placeAnimatedLabelAndIcon(
     }
 }
 
-/** Places the provided [Placeable]s for a [FilledNavigationItem]. */
-private fun MeasureScope.placeFilledNavigationItem(
+/** Places the provided [Placeable]s for a [FullIndicatorNavigationItem]. */
+private fun MeasureScope.placeFullIndicatorNavigationItem(
     isTopIcon: Boolean,
     iconPlaceable: Placeable?,
     labelPlaceable: Placeable?,
@@ -1626,10 +1642,8 @@ private fun MeasureScope.placeFilledNavigationItem(
     val indicatorEndPadding = indicatorPadding.calculateEndPadding(layoutDirection).roundToPx()
     val indicatorTopPadding = indicatorPadding.calculateTopPadding().roundToPx()
     val indicatorBottomPadding = indicatorPadding.calculateBottomPadding().roundToPx()
-    val innerContentWidth =
-        (contentWidth - indicatorStartPadding - indicatorEndPadding).coerceAtLeast(0)
-    val innerContentHeight =
-        (contentHeight - indicatorTopPadding - indicatorBottomPadding).coerceAtLeast(0)
+    val innerContentWidth = contentWidth - indicatorStartPadding - indicatorEndPadding
+    val innerContentHeight = contentHeight - indicatorTopPadding - indicatorBottomPadding
     val innerStart = startPadding + indicatorStartPadding
     val innerTop = topPadding + indicatorTopPadding
 
@@ -1759,6 +1773,13 @@ internal class DynamicPaddingValues(
         )
     }
 }
+
+private fun maxOfSpecified(a: Dp, b: Dp): Dp =
+    when {
+        a.isSpecified && b.isSpecified -> maxOf(a, b)
+        a.isSpecified -> a
+        else -> b
+    }
 
 private const val IndicatorRippleLayoutIdTag: String = "indicatorRipple"
 private const val IndicatorLayoutIdTag: String = "indicator"

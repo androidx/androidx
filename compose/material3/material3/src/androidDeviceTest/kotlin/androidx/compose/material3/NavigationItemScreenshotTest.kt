@@ -80,29 +80,29 @@ class NavigationItemScreenshotTest {
     }
 
     @Test
-    fun filledNavigationItem_startIcon() {
-        assertFilledNavigationItemMatches(
+    fun fullIndicatorNavigationItem_startIcon() {
+        assertFullIndicatorNavigationItemMatches(
             iconPosition = NavigationItemIconPosition.Start,
             hasLabel = true,
-            goldenIdentifier = "filledNavigationItem_startIcon",
+            goldenIdentifier = "fullIndicatorNavigationItem_startIcon",
         )
     }
 
     @Test
-    fun filledNavigationItem_topIcon() {
-        assertFilledNavigationItemMatches(
+    fun fullIndicatorNavigationItem_topIcon() {
+        assertFullIndicatorNavigationItemMatches(
             iconPosition = NavigationItemIconPosition.Top,
             hasLabel = true,
-            goldenIdentifier = "filledNavigationItem_topIcon",
+            goldenIdentifier = "fullIndicatorNavigationItem_topIcon",
         )
     }
 
     @Test
-    fun filledNavigationItem_iconOnly() {
-        assertFilledNavigationItemMatches(
+    fun fullIndicatorNavigationItem_iconOnly() {
+        assertFullIndicatorNavigationItemMatches(
             iconPosition = NavigationItemIconPosition.Start,
             hasLabel = false,
-            goldenIdentifier = "filledNavigationItem_iconOnly",
+            goldenIdentifier = "fullIndicatorNavigationItem_iconOnly",
         )
     }
 
@@ -125,7 +125,7 @@ class NavigationItemScreenshotTest {
             .assertAgainstGolden(screenshotRule, goldenIdentifier)
     }
 
-    private fun assertFilledNavigationItemMatches(
+    private fun assertFullIndicatorNavigationItemMatches(
         iconPosition: NavigationItemIconPosition,
         hasLabel: Boolean,
         goldenIdentifier: String,
@@ -133,7 +133,10 @@ class NavigationItemScreenshotTest {
         rule.setMaterialContent(lightColorScheme()) {
             Surface(Modifier.testTag(Tag)) {
                 Box(Modifier.padding(8.dp)) {
-                    SampleFilledNavigationItem(iconPosition = iconPosition, hasLabel = hasLabel)
+                    SampleFullIndicatorNavigationItem(
+                        iconPosition = iconPosition,
+                        hasLabel = hasLabel,
+                    )
                 }
             }
         }
@@ -182,7 +185,7 @@ class NavigationItemScreenshotTest {
     }
 
     @Composable
-    private fun SampleFilledNavigationItem(
+    private fun SampleFullIndicatorNavigationItem(
         iconPosition: NavigationItemIconPosition,
         hasLabel: Boolean,
     ) {
@@ -190,7 +193,7 @@ class NavigationItemScreenshotTest {
             if (iconPosition == NavigationItemIconPosition.Top && hasLabel) 80.dp else 64.dp
         val itemPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
 
-        FilledNavigationItem(
+        FullIndicatorNavigationItem(
             selected = true,
             onClick = {},
             icon = { Icon(Icons.Filled.Home, contentDescription = null) },
