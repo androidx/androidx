@@ -155,7 +155,7 @@ private fun IntSet.withUpdatedValuePresence(value: Int, shouldBePresent: Boolean
     return if (isPresent && !shouldBePresent) {
         // New set will not contain value
         val newSet = MutableIntSet(initialCapacity = this.size - 1)
-        forEach { element -> if (element != value) newSet.add(value) }
+        forEach { element -> if (element != value) newSet.add(element) }
         newSet
     } else if (!isPresent && shouldBePresent) {
         // New set will contain value
