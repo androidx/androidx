@@ -32,6 +32,7 @@ import androidx.camera.camera2.pipe.Frame
 import androidx.camera.camera2.pipe.FrameBuffer
 import androidx.camera.camera2.pipe.FrameBuffers.tryPeekFirst
 import androidx.camera.camera2.pipe.FrameGraph
+import androidx.camera.camera2.pipe.FrameInfo
 import androidx.camera.camera2.pipe.FrameReference.Companion.acquire
 import androidx.camera.camera2.pipe.GraphState.GraphStateStarting
 import androidx.camera.camera2.pipe.GraphState.GraphStateStopped
@@ -77,8 +78,11 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricCameraPipeTestRunner::class)
@@ -2023,6 +2027,105 @@ class FrameGraphImplTest {
 
             buffer1.close()
             buffer2.close()
+        }
+
+    @Test
+    fun capture_closingFrameEarlyWithListener_releasesImageAndDeliversFrameInfo() =
+        testScope.runTest {
+            initialize(this)
+            val streamId = frameGraph.streams[streamConfig1]!!.id
+
+            val frameCapture = frameGraph.capture(Request(streams = listOf(streamId)))
+            var frame: Frame? = null
+            var observedFrameInfo: FrameInfo? = null
+            val listener = mock<Frame.Listener>()
+            doAnswer { observedFrameInfo = frame?.getFrameInfo() }
+                .whenever(listener)
+                .onFrameInfoAvailable()
+            frameCapture.addListener(listener)
+
+            val simulatedFrame = frameGraph.simulateNextFrame()
+            advanceUntilIdle()
+
+            frame = checkNotNull(frameCapture.getFrame())
+            simulatedFrame.simulateImage(streamId)
+            advanceUntilIdle()
+
+            // Close both FrameCapture and Frame before FrameInfo arrives.
+            frameCapture.close()
+            frame.close()
+            advanceUntilIdle()
+
+            // The image must be released immediately on Frame.close().
+            cameraPipeSimulator.checkImagesClosed()
+
+            // Deliver FrameInfo after close; the registered listener still receives valid metadata.
+            simulatedFrame.simulateComplete(
+                resultMetadata = mapOf(CaptureResult.SENSOR_EXPOSURE_TIME to 12_345L)
+            )
+            advanceUntilIdle()
+
+            val order = inOrder(listener)
+            order.verify(listener).onFrameStarted(frame.frameNumber, frame.frameTimestamp)
+            order.verify(listener).onImagesAvailable()
+            order.verify(listener).onFrameInfoAvailable()
+            order.verify(listener).onFrameComplete()
+
+            assertThat(observedFrameInfo).isNotNull()
+            assertThat(observedFrameInfo!!.metadata[CaptureResult.SENSOR_EXPOSURE_TIME])
+                .isEqualTo(12_345L)
+            assertThat(frame.getFrameInfo()).isSameInstanceAs(observedFrameInfo)
+
+            frameGraph.close()
+            cameraPipeSimulator.close()
+            cameraPipeSimulator.checkCameraGraphsClosed()
+            cameraPipeSimulator.checkImagesClosed()
+            cameraPipeSimulator.checkImageReadersClosed()
+        }
+
+    @Test
+    fun capture_closingFrameEarlyWithListenerAndClosingGraph_notifiesCompleteWithoutLeaks() =
+        testScope.runTest {
+            initialize(this)
+            val streamId = frameGraph.streams[streamConfig1]!!.id
+
+            val frameCapture = frameGraph.capture(Request(streams = listOf(streamId)))
+            var frame: Frame? = null
+            var observedFrameInfo: FrameInfo? = null
+            val listener = mock<Frame.Listener>()
+            doAnswer { observedFrameInfo = frame?.getFrameInfo() }
+                .whenever(listener)
+                .onFrameInfoAvailable()
+            frameCapture.addListener(listener)
+
+            val simulatedFrame = frameGraph.simulateNextFrame()
+            advanceUntilIdle()
+
+            frame = checkNotNull(frameCapture.getFrame())
+            simulatedFrame.simulateImage(streamId)
+            advanceUntilIdle()
+
+            // Close FrameCapture and Frame early, then close the graph before FrameInfo arrives.
+            frameCapture.close()
+            frame.close()
+            advanceUntilIdle()
+            cameraPipeSimulator.checkImagesClosed()
+
+            frameGraph.close()
+            advanceUntilIdle()
+
+            val order = inOrder(listener)
+            order.verify(listener).onFrameStarted(frame.frameNumber, frame.frameTimestamp)
+            order.verify(listener).onImagesAvailable()
+            order.verify(listener).onFrameInfoAvailable()
+            order.verify(listener).onFrameComplete()
+
+            assertThat(observedFrameInfo).isNull()
+
+            cameraPipeSimulator.close()
+            cameraPipeSimulator.checkCameraGraphsClosed()
+            cameraPipeSimulator.checkImagesClosed()
+            cameraPipeSimulator.checkImageReadersClosed()
         }
 
     /** Simulates frames until a frame of [request] is produced, and returns all of them. */

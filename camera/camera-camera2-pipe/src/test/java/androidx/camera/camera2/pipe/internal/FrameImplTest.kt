@@ -22,6 +22,7 @@ import androidx.camera.camera2.pipe.CameraTimestamp
 import androidx.camera.camera2.pipe.Frame
 import androidx.camera.camera2.pipe.Frame.Companion.isFrameInfoAvailable
 import androidx.camera.camera2.pipe.Frame.Companion.isImageAvailable
+import androidx.camera.camera2.pipe.FrameInfo
 import androidx.camera.camera2.pipe.OutputId
 import androidx.camera.camera2.pipe.OutputStatus
 import androidx.camera.camera2.pipe.Request
@@ -38,15 +39,21 @@ import androidx.camera.common.CameraFrameNumber
 import androidx.camera.common.CameraId
 import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -817,6 +824,164 @@ class FrameImplTest {
 
         assertThrows<IllegalStateException> { sharedOutputFrame.addListener(listener) }
         verifyNoInteractions(listener)
+    }
+
+    @Test
+    fun closingFrameEarlyWithListener_releasesImagesImmediatelyAndDeliversFrameInfo() =
+        testScope.runTest {
+            var observedFrameInfo: FrameInfo? = null
+            val listener = mock<Frame.Listener>()
+            doAnswer { observedFrameInfo = sharedOutputFrame.getFrameInfo() }
+                .whenever(listener)
+                .onFrameInfoAvailable()
+
+            sharedOutputFrame.addListener(listener)
+
+            // Deliver stream1 and stream2 images before closing the frame.
+            streamResult1.onOutputComplete(
+                frameNumber,
+                frameTimestamp,
+                42,
+                frameTimestamp.value,
+                OutputResult.from(stream1OutputImage),
+            )
+            streamResult2.onOutputComplete(
+                frameNumber,
+                frameTimestamp,
+                42,
+                frameTimestamp.value,
+                OutputResult.from(stream2OutputImage),
+            )
+
+            // Acquire only stream1's image before closing the frame early (before FrameInfo
+            // arrives).
+            val acquiredStream1Image = checkNotNull(sharedOutputFrame.getImage(stream1Id))
+            sharedOutputFrame.close()
+
+            // Unacquired arrived images are closed immediately and pending image outputs are
+            // cancelled.
+            assertThat(stream2Image.isClosed).isTrue()
+            assertThat(stream1Image.isClosed).isFalse()
+            streamResult3.forEach { assertThat(it.status).isEqualTo(OutputStatus.UNAVAILABLE) }
+            streamResult4.forEach { assertThat(it.status).isEqualTo(OutputStatus.UNAVAILABLE) }
+
+            // FrameInfoOutput remains pending while the listener is waiting for FrameInfo.
+            assertThat(frameInfoResult.status).isEqualTo(OutputStatus.PENDING)
+
+            // Late-arriving images for cancelled outputs are closed immediately.
+            streamResult3[0].onOutputComplete(
+                frameNumber,
+                frameTimestamp,
+                42,
+                frameTimestamp.value,
+                OutputResult.from(stream3OutputImage1),
+            )
+            streamResult3[1].onOutputComplete(
+                frameNumber,
+                frameTimestamp,
+                42,
+                frameTimestamp.value,
+                OutputResult.failure(OutputStatus.UNAVAILABLE),
+            )
+            streamResult3[2].onOutputComplete(
+                frameNumber,
+                frameTimestamp,
+                42,
+                frameTimestamp.value,
+                OutputResult.failure(OutputStatus.UNAVAILABLE),
+            )
+            streamResult4[0].onOutputComplete(
+                frameNumber,
+                frameTimestamp,
+                42,
+                frameTimestamp.value,
+                OutputResult.from(stream4OutputImage1),
+            )
+            streamResult4[1].onOutputComplete(
+                frameNumber,
+                frameTimestamp,
+                42,
+                frameTimestamp.value,
+                OutputResult.from(stream4OutputImage2),
+            )
+            streamResult4[2].onOutputComplete(
+                frameNumber,
+                frameTimestamp,
+                42,
+                frameTimestamp.value,
+                OutputResult.failure(OutputStatus.UNAVAILABLE),
+            )
+            assertThat(stream3Image1.isClosed).isTrue()
+            assertThat(stream4Image1.isClosed).isTrue()
+            assertThat(stream4Image2.isClosed).isTrue()
+
+            // Complete FrameInfo after the frame was closed.
+            frameInfoResult.onOutputComplete(
+                frameNumber,
+                frameTimestamp,
+                42,
+                frameNumber.value,
+                OutputResult.from(fakeFrameInfo),
+            )
+            advanceUntilIdle()
+
+            val order = inOrder(listener)
+            order.verify(listener).onFrameStarted(frameNumber, frameTimestamp)
+            order.verify(listener).onImagesAvailable()
+            order.verify(listener).onFrameInfoAvailable()
+            order.verify(listener).onFrameComplete()
+
+            assertThat(observedFrameInfo).isSameInstanceAs(fakeFrameInfo)
+            assertThat(sharedOutputFrame.getFrameInfo()).isSameInstanceAs(fakeFrameInfo)
+            assertThat(frameInfoResult.status).isEqualTo(OutputStatus.UNAVAILABLE)
+            assertThat(frameInfoResult.increment()).isFalse()
+
+            acquiredStream1Image.close()
+            assertThat(stream1Image.isClosed).isTrue()
+        }
+
+    @Test
+    fun closingFrameEarlyWithoutListener_cancelsFrameInfoImmediately() {
+        sharedOutputFrame.close()
+
+        assertThat(frameInfoResult.status).isEqualTo(OutputStatus.UNAVAILABLE)
+
+        frameInfoResult.onOutputComplete(
+            frameNumber,
+            frameTimestamp,
+            42,
+            frameNumber.value,
+            OutputResult.from(fakeFrameInfo),
+        )
+
+        assertThat(sharedOutputFrame.getFrameInfo()).isNull()
+        assertThat(frameInfoResult.status).isEqualTo(OutputStatus.UNAVAILABLE)
+    }
+
+    @Test
+    fun closingFrameEarlyWithListener_awaitFrameInfoReturnsFrameInfo() = testScope.runTest {
+        val listener = mock<Frame.Listener>()
+        sharedOutputFrame.addListener(listener)
+
+        val deferredFrameInfo =
+            async(start = CoroutineStart.UNDISPATCHED) { sharedOutputFrame.awaitFrameInfo() }
+        sharedOutputFrame.close()
+
+        assertThat(deferredFrameInfo.isCompleted).isFalse()
+        assertThat(frameInfoResult.status).isEqualTo(OutputStatus.PENDING)
+
+        frameInfoResult.onOutputComplete(
+            frameNumber,
+            frameTimestamp,
+            42,
+            frameNumber.value,
+            OutputResult.from(fakeFrameInfo),
+        )
+        advanceUntilIdle()
+
+        assertThat(deferredFrameInfo.await()).isSameInstanceAs(fakeFrameInfo)
+        assertThat(frameInfoResult.status).isEqualTo(OutputStatus.UNAVAILABLE)
+        assertThat(frameInfoResult.increment()).isFalse()
     }
 
     private fun distributeAllOutputs() {
