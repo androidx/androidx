@@ -66,12 +66,13 @@ class AnimationSystemSettingsTestRule(
 
     private fun setSetting(uiAutomation: UiAutomation, value: String) {
         // Read the setting to ensure the shell command finished before continuing.
-        uiAutomation
-            .executeShellCommand("settings put global animator_duration_scale $value")
-            .use { pfd ->
-                ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { reader ->
-                    reader.readText()
+        val _ =
+            uiAutomation
+                .executeShellCommand("settings put global animator_duration_scale $value")
+                .use { pfd ->
+                    ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { reader ->
+                        reader.readText()
+                    }
                 }
-            }
     }
 }
