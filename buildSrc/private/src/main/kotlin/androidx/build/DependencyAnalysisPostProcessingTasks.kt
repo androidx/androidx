@@ -58,11 +58,6 @@ abstract class ReportDependencyAnalysisAdviceTask : AbstractPostProcessingTask()
     fun getDependencyAnalysisBaseline(): File? = baseLineFile.get().asFile.takeIf { it.exists() }
 
     @get:Internal val projectPath: String = project.path
-    @get:Internal val isKMP: Boolean = project.multiplatformExtension != null
-    @get:Internal
-    val isPublishedLibrary: Boolean =
-        project.extensions.getByType(AndroidXExtension::class.java).type ==
-            SoftwareType.PUBLISHED_LIBRARY
 
     @TaskAction
     fun getAdvice() {
@@ -162,11 +157,6 @@ abstract class UpdateDependencyAnalysisBaseLineTask : AbstractPostProcessingTask
     }
 
     @get:OutputFile abstract val outputFile: RegularFileProperty
-    @get:Internal val isKMP: Boolean = project.multiplatformExtension != null
-    @get:Internal
-    val isPublishedLibrary: Boolean =
-        project.extensions.getByType(AndroidXExtension::class.java).type ==
-            SoftwareType.PUBLISHED_LIBRARY
 
     @TaskAction
     fun updateBaseLineForDependencyAnalysisAdvice() {
@@ -186,6 +176,8 @@ abstract class UpdateDependencyAnalysisBaseLineTask : AbstractPostProcessingTask
 internal fun Project.configureDependencyAnalysisPlugin() {
     plugins.apply("com.autonomousapps.dependency-analysis")
 
+    val isPublishedLibrary = androidXExtension.type.map { it == SoftwareType.PUBLISHED_LIBRARY }
+
     val updateDependencyAnalysisBaselineTask =
         tasks.register(
             "updateDependencyAnalysisBaseline",
@@ -193,8 +185,7 @@ internal fun Project.configureDependencyAnalysisPlugin() {
         ) { task ->
             task.outputFile.set(layout.projectDirectory.file("dependencyAnalysis-baseline.json"))
             task.cacheEvenIfNoOutputs()
-            // DAGP currently doesn't support KMP, enable KMP projects when b/394970486 is resolved
-            task.onlyIf { !(task.isKMP) && task.isPublishedLibrary }
+            task.onlyIf { isPublishedLibrary.get() }
         }
 
     val reportDependencyAnalysisAdviceTask =
@@ -204,8 +195,7 @@ internal fun Project.configureDependencyAnalysisPlugin() {
         ) { task ->
             task.baseLineFile.set(layout.projectDirectory.file("dependencyAnalysis-baseline.json"))
             task.cacheEvenIfNoOutputs()
-            // DAGP currently doesn't support KMP, enable KMP projects when b/394970486 is resolved
-            task.onlyIf { !(task.isKMP) && task.isPublishedLibrary }
+            task.onlyIf { isPublishedLibrary.get() }
         }
 
     val dependencyAnalysisSubExtension =
@@ -219,12 +209,8 @@ internal fun Project.configureDependencyAnalysisPlugin() {
     dependencyAnalysisSubExtension.issues { it.onRuntimeOnly { it.severity("ignore") } }
     dependencyAnalysisSubExtension.issues { it.onCompileOnly { it.severity("ignore") } }
 
-    // DAGP currently doesn't support KMP, enable KMP projects when b/394970486 is resolved
     // Enable CI check for published libraries
-    if (
-        multiplatformExtension == null &&
-            androidXExtension.type.get() == SoftwareType.PUBLISHED_LIBRARY
-    ) {
+    if (androidXExtension.type.get() == SoftwareType.PUBLISHED_LIBRARY) {
         addToBuildOnServer(reportDependencyAnalysisAdviceTask)
     }
 }
