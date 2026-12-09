@@ -19,8 +19,6 @@ package androidx.compose.foundation.text.input
 import android.content.Context
 import android.graphics.Typeface
 import android.os.Build
-import androidx.compose.foundation.ComposeFoundationFlags
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.TEST_FONT
@@ -65,8 +63,6 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import org.junit.After
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,21 +73,6 @@ class TextFieldSizeModifierTest {
     private val context = InstrumentationRegistry.getInstrumentation().context
 
     @get:Rule val rule = createComposeRule()
-
-    var flagValue = true
-
-    @OptIn(ExperimentalFoundationApi::class)
-    @Before
-    fun setup() {
-        flagValue = ComposeFoundationFlags.isBasicTextFieldSizeOptimizationEnabled
-        ComposeFoundationFlags.isBasicTextFieldSizeOptimizationEnabled = true
-    }
-
-    @OptIn(ExperimentalFoundationApi::class)
-    @After
-    fun cleanup() {
-        ComposeFoundationFlags.isBasicTextFieldSizeOptimizationEnabled = flagValue
-    }
 
     @Test
     fun singleLine_fixedHeight_ignoresTextContent() {

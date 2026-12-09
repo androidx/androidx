@@ -17,6 +17,7 @@
 package androidx.compose.foundation.text
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.internal.requirePrecondition
 import androidx.compose.foundation.internal.requirePreconditionNotNull
 import androidx.compose.foundation.text.input.internal.HeightForSingleLineFieldProvider
 import androidx.compose.runtime.State
@@ -49,6 +50,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceAtLeast
 import androidx.compose.ui.util.fastCoerceAtMost
 import androidx.compose.ui.util.fastCoerceIn
+
+/**
+ * The default minimum height in terms of minimum number of visible lines.
+ *
+ * Should not be used in public API and samples unless it's public, too.
+ */
+internal const val DefaultMinLines = 1
 
 /**
  * This is a modifier to calculate a text field's height in the number of lines and minimum width.
@@ -426,5 +434,14 @@ private fun computeHeightFromThreeLines(
                     bottomLine * (linesLimit - 1).fastCoerceAtMost(1))
                 .ceilToIntPx()
         }
+    }
+}
+
+internal fun validateMinMaxLines(minLines: Int, maxLines: Int) {
+    requirePrecondition(minLines > 0 && maxLines > 0) {
+        "both minLines $minLines and maxLines $maxLines must be greater than zero"
+    }
+    requirePrecondition(minLines <= maxLines) {
+        "minLines $minLines must be less than or equal to maxLines $maxLines"
     }
 }
