@@ -4759,6 +4759,35 @@ package androidx.compose.ui.platform {
     property public abstract kotlinx.coroutines.CoroutineDispatcher IO;
   }
 
+  @androidx.compose.runtime.Stable public interface TestMode extends kotlin.coroutines.CoroutineContext.Element {
+    method @InaccessibleFromKotlin public default kotlin.coroutines.CoroutineContext.Key<? extends java.lang.Object?> getKey();
+    property public default kotlin.coroutines.CoroutineContext.Key<? extends java.lang.Object?> key;
+    field public static final androidx.compose.ui.platform.TestMode.Companion Companion;
+  }
+
+  public static final class TestMode.Companion {
+    method @KotlinOnly @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable public androidx.compose.ui.platform.TestMode? current();
+    method @BytecodeOnly @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable public androidx.compose.ui.platform.TestMode? current(androidx.compose.runtime.Composer?, int);
+    method public androidx.compose.ui.platform.TestMode? current(androidx.compose.ui.node.DelegatableNode node);
+    method public <T extends androidx.compose.ui.platform.TestMode.Element> T? current(androidx.compose.ui.node.DelegatableNode node, kotlin.coroutines.CoroutineContext.Key<T> key);
+    method @KotlinOnly @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable public <T extends androidx.compose.ui.platform.TestMode.Element> T? current(kotlin.coroutines.CoroutineContext.Key<T> key);
+    method @BytecodeOnly @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable public <T extends androidx.compose.ui.platform.TestMode.Element> T? current(kotlin.coroutines.CoroutineContext.Key<T>, androidx.compose.runtime.Composer?, int);
+    method @InaccessibleFromKotlin public androidx.compose.ui.platform.TestMode getDefault();
+    method @InaccessibleFromKotlin public androidx.compose.ui.platform.TestMode getDisabled();
+    method @KotlinOnly @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable public boolean isInTestMode();
+    method @BytecodeOnly @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable public boolean isInTestMode(androidx.compose.runtime.Composer?, int);
+    method public boolean isInTestMode(androidx.compose.ui.node.DelegatableNode node);
+    property public androidx.compose.ui.platform.TestMode Default;
+    property public androidx.compose.ui.platform.TestMode Disabled;
+  }
+
+  @androidx.compose.runtime.Stable public static interface TestMode.Element extends kotlin.coroutines.CoroutineContext.Element {
+  }
+
+  public static final class TestMode.Key implements kotlin.coroutines.CoroutineContext.Key<androidx.compose.ui.platform.TestMode> {
+    field public static final androidx.compose.ui.platform.TestMode.Key INSTANCE;
+  }
+
   public final class TestTagKt {
     method @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier testTag(androidx.compose.ui.Modifier, String tag);
   }
