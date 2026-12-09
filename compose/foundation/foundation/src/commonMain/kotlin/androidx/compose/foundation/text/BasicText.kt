@@ -333,7 +333,7 @@ public fun BasicText(
  *   defined in [styleProvider]
  */
 @Composable
-public fun BasicText(
+internal fun BasicText(
     text: String,
     styleProvider: TextStyleScope.() -> Unit,
     modifier: Modifier = Modifier,
@@ -435,7 +435,7 @@ public fun BasicText(
  *   defined in [styleProvider]
  */
 @Composable
-public fun BasicText(
+internal fun BasicText(
     text: AnnotatedString,
     styleProvider: TextStyleScope.() -> Unit,
     modifier: Modifier = Modifier,
