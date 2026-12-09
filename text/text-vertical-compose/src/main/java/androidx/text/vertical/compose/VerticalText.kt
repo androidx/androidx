@@ -28,7 +28,13 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.semantics.semantics
@@ -40,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.text.vertical.TextOrientation
 import androidx.text.vertical.VerticalTextLayout
 import kotlin.math.ceil
@@ -111,7 +118,7 @@ public fun VerticalText(
     }
     val density = LocalDensity.current
     val resolver = LocalFontFamilyResolver.current
-    val typeface by
+    val typefaceState =
         remember(
             style.fontFamily,
             style.fontWeight,
@@ -127,62 +134,135 @@ public fun VerticalText(
             )
         }
 
-    // TODO(b/571750156): The default MeasurePolicy answers intrinsic queries by running this
-    // measure lambda, which can evict the cache with an intrinsic height.
-    Layout(modifier = modifier.then(semanticsModifier).then(clipModifier).then(drawModifier)) {
-        _,
-        constraints ->
-        val vtl =
-            cache.getLayout(
-                text,
-                constraints.maxHeight,
-                orientation,
-                style,
-                typeface as Typeface,
-                density,
-            )
-        textLayout = vtl
+    // Intrinsic size queries use their own cache slot and never write textLayout, so draw keeps
+    // the layout that the last measure pass returned.
+    val measurePolicy =
+        remember(text, style, orientation, typefaceState, density, maxColumns, minColumns) {
+            object : MeasurePolicy {
+                override fun MeasureScope.measure(
+                    measurables: List<Measurable>,
+                    constraints: Constraints,
+                ): MeasureResult {
+                    val vtl =
+                        cache.getLayout(
+                            text,
+                            constraints.maxHeight,
+                            orientation,
+                            style,
+                            typefaceState.value as Typeface,
+                            density,
+                        )
+                    textLayout = vtl
 
-        val columnWidth = if (vtl.lineCount > 0) vtl.columnWidth else cache.lastTextSize
-        val effectiveColumns = min(vtl.lineCount, maxColumns)
-        var desiredWidth = 0f
-        var desiredHeight = 0f
-        for (i in 0 until effectiveColumns) {
-            desiredWidth += vtl.getLineWidth(i)
-            desiredHeight = max(desiredHeight, vtl.getLineHeight(i))
+                    val size = measureSize(vtl, cache.lastTextSize, maxColumns, minColumns)
+                    return layout(
+                        size.width.coerceIn(constraints.minWidth, constraints.maxWidth),
+                        size.height.coerceIn(constraints.minHeight, constraints.maxHeight),
+                    ) {}
+                }
+
+                override fun IntrinsicMeasureScope.minIntrinsicWidth(
+                    measurables: List<IntrinsicMeasurable>,
+                    height: Int,
+                ): Int = intrinsicSize(height).width
+
+                override fun IntrinsicMeasureScope.maxIntrinsicWidth(
+                    measurables: List<IntrinsicMeasurable>,
+                    height: Int,
+                ): Int = intrinsicSize(height).width
+
+                override fun IntrinsicMeasureScope.minIntrinsicHeight(
+                    measurables: List<IntrinsicMeasurable>,
+                    width: Int,
+                ): Int = intrinsicSize(Constraints.Infinity).height
+
+                override fun IntrinsicMeasureScope.maxIntrinsicHeight(
+                    measurables: List<IntrinsicMeasurable>,
+                    width: Int,
+                ): Int = intrinsicSize(Constraints.Infinity).height
+
+                /** Returns the unclamped size of the text laid out with [height]. */
+                private fun intrinsicSize(height: Int): IntSize {
+                    val vtl =
+                        cache.getIntrinsicLayout(
+                            text,
+                            height,
+                            orientation,
+                            style,
+                            typefaceState.value as Typeface,
+                            density,
+                        )
+                    return measureSize(vtl, cache.lastIntrinsicTextSize, maxColumns, minColumns)
+                }
+            }
         }
-        val extraMinColumns = (minColumns - effectiveColumns).coerceAtLeast(0)
 
-        val layoutWidth =
-            ceil(desiredWidth + columnWidth * extraMinColumns)
-                .toInt()
-                .coerceIn(constraints.minWidth, constraints.maxWidth)
-        val layoutHeight =
-            ceil(desiredHeight).toInt().coerceIn(constraints.minHeight, constraints.maxHeight)
-
-        layout(layoutWidth, layoutHeight) {}
-    }
+    Layout(
+        modifier = modifier.then(semanticsModifier).then(clipModifier).then(drawModifier),
+        measurePolicy = measurePolicy,
+    )
 }
 
-/** Caches the most recent [VerticalTextLayout] across measure and draw passes. */
-internal class VerticalTextLayoutCache {
-    private var cachedLayout: VerticalTextLayout? = null
-    private var lastText: CharSequence? = null
-    private var lastConstraintsHeight: Int = -1
-    private var lastOrientation: TextOrientation? = null
-    private var lastStyle: VerticalTextStyle? = null
-    private var lastTypeface: Typeface? = null
-    private var lastDensity: Density? = null
+/**
+ * Returns the unclamped size that wraps the first [maxColumns] columns of [layout].
+ *
+ * Pads the width to [minColumns] columns. Each added column uses the bounding column width of
+ * [layout], or [fallbackColumnWidth] when [layout] has no column.
+ *
+ * @param layout measured [VerticalTextLayout]
+ * @param fallbackColumnWidth width in pixels of each added column when [layout] has no column
+ * @param maxColumns maximum number of columns to include in the width and height
+ * @param minColumns minimum number of columns to reserve in the width
+ * @return width and height in pixels before any [Constraints] apply
+ */
+private fun measureSize(
+    layout: VerticalTextLayout,
+    fallbackColumnWidth: Float,
+    maxColumns: Int,
+    minColumns: Int,
+): IntSize {
+    val columnWidth = if (layout.lineCount > 0) layout.columnWidth else fallbackColumnWidth
+    val effectiveColumns = min(layout.lineCount, maxColumns)
+    var desiredWidth = 0f
+    var desiredHeight = 0f
+    for (i in 0 until effectiveColumns) {
+        desiredWidth += layout.getLineWidth(i)
+        desiredHeight = max(desiredHeight, layout.getLineHeight(i))
+    }
+    val extraMinColumns = (minColumns - effectiveColumns).coerceAtLeast(0)
+    return IntSize(
+        ceil(desiredWidth + columnWidth * extraMinColumns).toInt(),
+        ceil(desiredHeight).toInt(),
+    )
+}
 
-    /** Text size in pixels that the last cache miss applied to its [TextPaint]. */
-    var lastTextSize: Float = 0f
+/**
+ * Caches the [VerticalTextLayout] from the last measure pass and the one from the last intrinsic
+ * size query.
+ *
+ * An intrinsic size query never replaces the measured layout, so a draw pass keeps the layout that
+ * [getLayout] returned.
+ */
+internal class VerticalTextLayoutCache {
+    private var measured: Entry? = null
+    private var intrinsic: Entry? = null
+
+    /** Text size in pixels of the [TextPaint] behind the layout that [getLayout] last returned. */
+    val lastTextSize: Float
+        get() = measured?.textSize ?: 0f
+
+    /**
+     * Text size in pixels of the [TextPaint] behind the layout that [getIntrinsicLayout] last
+     * returned.
+     */
+    var lastIntrinsicTextSize: Float = 0f
         private set
 
     /**
-     * Returns the cached [VerticalTextLayout] when all inputs match, or builds a new one.
+     * Returns the measured [VerticalTextLayout] when all inputs match, or builds a new one.
      *
-     * Each cache miss creates its own [TextPaint], so a layout returned earlier keeps the paint it
-     * was built with.
+     * Reuses the layout from [getIntrinsicLayout] when its inputs match. Each new layout gets its
+     * own [TextPaint], so a layout returned earlier keeps the paint it was built with.
      *
      * @param text text to lay out, which may be an [AnnotatedString] or [android.text.Spanned]
      * @param height maximum height in pixels, or [Constraints.Infinity] for unbounded height
@@ -200,40 +280,108 @@ internal class VerticalTextLayoutCache {
         typeface: Typeface,
         density: Density,
     ): VerticalTextLayout {
-        val cached = cachedLayout
-        if (
-            cached != null &&
-                lastText == text &&
-                lastConstraintsHeight == height &&
-                lastOrientation == orientation &&
-                lastStyle == style &&
-                lastTypeface == typeface &&
-                lastDensity == density
-        ) {
-            return cached
+        val entry =
+            measured?.takeIf { it.matches(text, height, orientation, style, typeface, density) }
+                ?: intrinsic
+                    ?.takeIf { it.matches(text, height, orientation, style, typeface, density) }
+                    ?.also { intrinsic = null }
+                ?: Entry(text, height, orientation, style, typeface, density).also {
+                    if (
+                        intrinsic?.matchesInputs(text, orientation, style, typeface, density) ==
+                            false
+                    ) {
+                        intrinsic = null
+                    }
+                }
+        measured = entry
+        return entry.layout
+    }
+
+    /**
+     * Returns a [VerticalTextLayout] for an intrinsic size query and keeps the measured layout.
+     *
+     * Reuses the layout from [getLayout] or from the last intrinsic size query when all inputs
+     * match, or builds a new one with its own [TextPaint].
+     *
+     * @param text text to lay out, which may be an [AnnotatedString] or [android.text.Spanned]
+     * @param height maximum height in pixels, or [Constraints.Infinity] for unbounded height
+     * @param orientation [TextOrientation] mode for each character
+     * @param style [VerticalTextStyle] for measurement and rendering
+     * @param typeface resolved [Typeface] for [style]
+     * @param density current [Density]
+     * @return [VerticalTextLayout] laid out with [height]
+     */
+    fun getIntrinsicLayout(
+        text: CharSequence,
+        height: Int,
+        orientation: TextOrientation,
+        style: VerticalTextStyle,
+        typeface: Typeface,
+        density: Density,
+    ): VerticalTextLayout {
+        val entry =
+            measured?.takeIf { it.matches(text, height, orientation, style, typeface, density) }
+                ?: intrinsic?.takeIf {
+                    it.matches(text, height, orientation, style, typeface, density)
+                }
+                ?: Entry(text, height, orientation, style, typeface, density).also {
+                    intrinsic = it
+                }
+        lastIntrinsicTextSize = entry.textSize
+        return entry.layout
+    }
+
+    /** Holds one [VerticalTextLayout] with the inputs and the text size it was built with. */
+    private class Entry(
+        private val text: CharSequence,
+        private val height: Int,
+        private val orientation: TextOrientation,
+        private val style: VerticalTextStyle,
+        private val typeface: Typeface,
+        private val density: Density,
+    ) {
+        val layout: VerticalTextLayout
+        val textSize: Float
+
+        init {
+            val paint = TextPaint()
+            setStyleToPaint(style, typeface, density, paint)
+            val layoutText = if (text is AnnotatedString) text.toSpanned(density) else text
+            val heightConstraint =
+                if (height == Constraints.Infinity) Float.POSITIVE_INFINITY else height.toFloat()
+            layout =
+                VerticalTextLayout(
+                    text = layoutText,
+                    start = 0,
+                    end = layoutText.length,
+                    paint = paint,
+                    height = heightConstraint,
+                    orientation = orientation,
+                )
+            textSize = paint.textSize
         }
-        val paint = TextPaint()
-        setStyleToPaint(style, typeface, density, paint)
-        val layoutText = if (text is AnnotatedString) text.toSpanned(density) else text
-        val heightConstraint =
-            if (height == Constraints.Infinity) Float.POSITIVE_INFINITY else height.toFloat()
-        val newLayout =
-            VerticalTextLayout(
-                text = layoutText,
-                start = 0,
-                end = layoutText.length,
-                paint = paint,
-                height = heightConstraint,
-                orientation = orientation,
-            )
-        cachedLayout = newLayout
-        lastTextSize = paint.textSize
-        lastText = text
-        lastConstraintsHeight = height
-        lastOrientation = orientation
-        lastStyle = style
-        lastTypeface = typeface
-        lastDensity = density
-        return newLayout
+
+        fun matches(
+            text: CharSequence,
+            height: Int,
+            orientation: TextOrientation,
+            style: VerticalTextStyle,
+            typeface: Typeface,
+            density: Density,
+        ): Boolean =
+            this.height == height && matchesInputs(text, orientation, style, typeface, density)
+
+        fun matchesInputs(
+            text: CharSequence,
+            orientation: TextOrientation,
+            style: VerticalTextStyle,
+            typeface: Typeface,
+            density: Density,
+        ): Boolean =
+            this.text == text &&
+                this.orientation == orientation &&
+                this.style == style &&
+                this.typeface == typeface &&
+                this.density == density
     }
 }
