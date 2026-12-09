@@ -140,16 +140,17 @@ public object SuspendToFutureAdapter {
          * the [delegateFuture]
          */
         override fun resumeWith(result: Result<T>) {
-            result.fold(
-                onSuccess = { delegateFuture.set(it) },
-                onFailure = {
-                    if (it is CancellationException) {
-                        delegateFuture.cancel(false)
-                    } else {
-                        delegateFuture.setException(it)
-                    }
-                },
-            )
+            val _ =
+                result.fold(
+                    onSuccess = { delegateFuture.set(it) },
+                    onFailure = {
+                        if (it is CancellationException) {
+                            delegateFuture.cancel(false)
+                        } else {
+                            delegateFuture.setException(it)
+                        }
+                    },
+                )
         }
     }
 }
