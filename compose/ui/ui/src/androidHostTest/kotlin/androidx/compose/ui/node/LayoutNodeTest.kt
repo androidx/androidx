@@ -112,6 +112,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
+import org.mockito.kotlin.mock
 
 @RunWith(JUnit4::class)
 class LayoutNodeTest {
@@ -3525,8 +3526,7 @@ internal open class MockOwner(
     override val pointerIconService: PointerIconService
         get() = TODO("Not yet implemented")
 
-    override val focusOwner: FocusOwner
-        get() = TODO("Not yet implemented")
+    override val focusOwner: FocusOwner by lazy { mock() }
 
     override val retainedValuesStore: RetainedValuesStore
         get() = TODO("Not yet implemented")

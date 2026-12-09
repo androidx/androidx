@@ -854,19 +854,9 @@ internal constructor(
      * there are no nodes with isImportantForBounds == true), this method returns null.
      */
     private fun findSemanticsModifierNodeToGetBounds(): SemanticsModifierNode? {
-        var nodeForBounds: SemanticsModifierNode? = null
-        if (_unmergedConfig.isMergingSemanticsOfDescendants) {
-            layoutNode.nodes.headToTail(Nodes.Semantics) {
-                if (it.isImportantForBounds) {
-                    if (it.shouldMergeDescendantSemantics) return it
-                    if (nodeForBounds == null) nodeForBounds = it
-                }
-            }
-        } else {
-            nodeForBounds =
-                layoutNode.nodes.firstFromHead(Nodes.Semantics) { it.isImportantForBounds }
-        }
-        return nodeForBounds
+        return layoutNode.findSemanticsModifierNodeToGetBounds(
+            isMergingSemanticsOfDescendants = _unmergedConfig.isMergingSemanticsOfDescendants
+        )
     }
 
     // Fake nodes
@@ -1040,3 +1030,27 @@ private fun <T> LayoutNode.mergeDescendantValue(key: SemanticsPropertyKey<T>, in
 @ExperimentalComposeUiHostApi
 public val LayoutInfo.semanticsConfiguration: SemanticsPropertyProvider?
     get() = (this as? LayoutNode)?.semanticsConfiguration
+
+/**
+ * Look for an outermost [SemanticsModifierNode] that has
+ * [SemanticsModifierNode.isImportantForBounds] == true, while prioritizing nodes with
+ * [SemanticsModifierNode.shouldMergeDescendantSemantics] == true when
+ * [isMergingSemanticsOfDescendants] is true. If no such node is found, returns null.
+ */
+internal fun LayoutNode.findSemanticsModifierNodeToGetBounds(
+    isMergingSemanticsOfDescendants: Boolean =
+        semanticsConfiguration?.isMergingSemanticsOfDescendants == true
+): SemanticsModifierNode? {
+    var nodeForBounds: SemanticsModifierNode? = null
+    if (isMergingSemanticsOfDescendants) {
+        nodes.headToTail(Nodes.Semantics) {
+            if (it.isImportantForBounds) {
+                if (it.shouldMergeDescendantSemantics) return it
+                if (nodeForBounds == null) nodeForBounds = it
+            }
+        }
+    } else {
+        nodeForBounds = nodes.firstFromHead(Nodes.Semantics) { it.isImportantForBounds }
+    }
+    return nodeForBounds
+}

@@ -33,8 +33,8 @@ import androidx.compose.ui.focus.FocusStateImpl.Captured
 import androidx.compose.ui.focus.FocusStateImpl.Inactive
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.isInUserInteractionDisabledSubtree
+import androidx.compose.ui.isOccludedByInteractionBarrier
 import androidx.compose.ui.layout.findRootCoordinates
-import androidx.compose.ui.node.LayoutNode
 import androidx.compose.ui.node.Nodes
 import androidx.compose.ui.node.requireOwner
 import androidx.compose.ui.node.visitAncestors
@@ -162,8 +162,8 @@ internal val FocusTargetNode.isEligibleForFocusSearch: Boolean
     get() =
         coordinator?.layoutNode?.isPlaced == true &&
             coordinator?.layoutNode?.isAttached == true &&
-            !isOccludedByInteractionBarrier() &&
-            !isInUserInteractionDisabledSubtree()
+            !isInUserInteractionDisabledSubtree() &&
+            !isOccludedByInteractionBarrier()
 
 internal val FocusTargetNode.activeChild: FocusTargetNode?
     get() {
@@ -192,110 +192,9 @@ private fun FocusTargetNode.findNonDeactivatedParent(): FocusTargetNode? {
 }
 
 internal fun FocusTargetNode.isOccludedByInteractionBarrier(): Boolean {
-    val myLayoutNode = coordinator?.layoutNode ?: return false
-    val owner = myLayoutNode.owner ?: return false
-    val activeBarriers = owner.focusOwner.activeInteractionBarriers ?: return false
-    if (activeBarriers.isEmpty()) return false
-
-    val rootCoords = owner.root.coordinates
     val myCoordinator = coordinator ?: return false
-    if (!myCoordinator.isAttached) return false
-    // Unclipped so off-screen scrollable candidates remain eligible for focus search.
-    val myBoundsInRoot = rootCoords.localBoundingBoxOf(myCoordinator, clipBounds = false)
-
-    for (i in 0 until activeBarriers.size) {
-        val barrierNode = activeBarriers[i]
-        if (!barrierNode.isAttached) continue
-        val barrierLayoutNode = barrierNode.coordinator?.layoutNode ?: continue
-        if (!barrierLayoutNode.isPlaced) continue
-        if (barrierLayoutNode === myLayoutNode) continue
-
-        val barrierCoordinates = barrierLayoutNode.coordinates
-        if (!barrierCoordinates.isAttached) continue
-
-        // Clipped so barriers only block focus within their visible, hit-tested bounds.
-        val barrierBoundsInRoot =
-            rootCoords.localBoundingBoxOf(barrierCoordinates, clipBounds = true)
-
-        // Zero-area barriers cannot occlude anything.
-        if (barrierBoundsInRoot.isEmpty) continue
-
-        // Fast-exit if the barrier does not contain the focus target.
-        if (!barrierBoundsInRoot.contains(myBoundsInRoot)) {
-            continue
-        }
-
-        // Ancestor or descendant barriers do not occlude the focus target.
-        val lca = findLca(myLayoutNode, barrierLayoutNode) ?: continue
-        if (lca === barrierLayoutNode || lca === myLayoutNode) {
-            continue
-        }
-
-        // Compare z-order at LCA level.
-        val childFocus = findChildOfLca(lca, myLayoutNode) ?: continue
-        val childBarrier = findChildOfLca(lca, barrierLayoutNode) ?: continue
-
-        val zSorted = lca.zSortedChildrenList
-        var indexFocus = -1
-        var indexBarrier = -1
-        for (j in 0 until zSorted.size) {
-            val child = zSorted[j]
-            if (child === childFocus) indexFocus = j
-            if (child === childBarrier) indexBarrier = j
-            if (indexFocus >= 0 && indexBarrier >= 0) break
-        }
-
-        if (indexFocus >= 0 && indexBarrier > indexFocus) {
-            return true
-        }
-    }
-
-    return false
-}
-
-private fun findLca(node1: LayoutNode, node2: LayoutNode): LayoutNode? {
-    var depth1 = 0
-    var curr1: LayoutNode? = node1
-    while (curr1 != null) {
-        depth1++
-        curr1 = curr1.parent
-    }
-
-    var depth2 = 0
-    var curr2: LayoutNode? = node2
-    while (curr2 != null) {
-        depth2++
-        curr2 = curr2.parent
-    }
-
-    curr1 = node1
-    curr2 = node2
-
-    while (depth1 > depth2) {
-        curr1 = curr1?.parent
-        depth1--
-    }
-    while (depth2 > depth1) {
-        curr2 = curr2?.parent
-        depth2--
-    }
-
-    while (curr1 != null && curr2 != null && curr1 !== curr2) {
-        curr1 = curr1.parent
-        curr2 = curr2.parent
-    }
-
-    return if (curr1 === curr2) curr1 else null
-}
-
-private fun findChildOfLca(lca: LayoutNode, descendant: LayoutNode): LayoutNode? {
-    var curr = descendant
-    while (curr.parent != null && curr.parent !== lca) {
-        curr = curr.parent!!
-    }
-    return if (curr.parent === lca) curr else null
-}
-
-private operator fun Rect.contains(other: Rect): Boolean {
-    return left <= other.left && right >= other.right && top <= other.top && bottom >= other.bottom
+    return myCoordinator.layoutNode.isOccludedByInteractionBarrier(
+        targetCoordinator = myCoordinator,
+        clipTargetBounds = false,
+    )
 }
