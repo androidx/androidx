@@ -21,9 +21,12 @@ import android.os.Bundle
 import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.currentCompositeKeyHash
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -166,15 +169,24 @@ public fun <T : Fragment> AndroidFragment(
     onUpdate: (T) -> Unit = {},
 ) {
     val updateCallback = rememberUpdatedState(onUpdate)
-    // TODO: After upgrading Compose Runtime, replace with `currentCompositeKeyHashCode.hashCode()`
-    val hashKey = @Suppress("Deprecation") currentCompositeKeyHash
     val view = LocalView.current
     val fragmentManager = remember(view) { FragmentManager.findFragmentManager(view) }
+    var containerKey by rememberSaveable { mutableIntStateOf(View.NO_ID) }
     val context = LocalContext.current
-    val containerFactory = remember { FragmentContainerViewFactory(hashKey) }
+    val containerFactory = remember { FragmentContainerViewFactory { containerKey } }
     AndroidView(factory = containerFactory, modifier)
 
     DisposableEffect(fragmentManager, containerFactory, clazz, fragmentState) {
+        if (containerKey == View.NO_ID) {
+            // Generate a view ID and save it in rememberSaveable.
+            var id = View.generateViewId()
+            // Skip any ID already occupied by a restored fragment to avoid clashing IDs.
+            while (fragmentManager.findFragmentById(id) != null) {
+                id = View.generateViewId()
+            }
+            containerKey = id
+            containerFactory.container.id = id
+        }
         var removeEvenIfStateIsSaved = false
         val fragment =
             fragmentManager.findFragmentById(containerFactory.container.id)
@@ -187,7 +199,7 @@ public fun <T : Fragment> AndroidFragment(
                             fragmentManager
                                 .beginTransaction()
                                 .setReorderingAllowed(true)
-                                .add(containerFactory.container, this, "$hashKey")
+                                .add(containerFactory.container, this, "$containerKey")
                         if (maxLifecycle.isAtLeast(Lifecycle.State.CREATED)) {
                             transaction.setMaxLifecycle(this, maxLifecycle)
                         }
@@ -243,7 +255,7 @@ public fun <T : Fragment> AndroidFragment(
     }
 }
 
-private class FragmentContainerViewFactory(private val containerId: Int) : (Context) -> View {
+private class FragmentContainerViewFactory(private val containerId: () -> Int) : (Context) -> View {
 
     // Backing field that stores the last created container
     // that is assumed to be created always before it is access
@@ -253,12 +265,12 @@ private class FragmentContainerViewFactory(private val containerId: Int) : (Cont
     val container: FragmentContainerView
         get() =
             checkNotNull(lastCreatedContainer) {
-                "AndroidView has not created a container for $containerId yet"
+                "AndroidView has not created a container for ${containerId()} yet"
             }
 
     override operator fun invoke(context: Context) =
         FragmentContainerView(context).also { container ->
-            container.id = containerId
+            container.id = containerId()
             lastCreatedContainer = container
         }
 }
