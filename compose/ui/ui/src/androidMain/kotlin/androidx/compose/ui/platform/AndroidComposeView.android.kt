@@ -3416,7 +3416,10 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
     override fun localToScreen(localTransform: Matrix) {
         recalculateWindowPosition()
         localTransform.timesAssign(viewToWindowMatrix)
-        localTransform.preTranslate(windowPosition.x, windowPosition.y, tmpMatrix)
+        // Apply the window offset after the existing transforms.
+        tmpMatrix.reset()
+        tmpMatrix.translate(windowPosition.x, windowPosition.y)
+        localTransform.timesAssign(tmpMatrix)
     }
 
     // PositionCalculator and ComposeUiHost name this parameter differently.
