@@ -16,6 +16,8 @@
 
 package androidx.compose.ui.text
 
+import kotlin.jvm.JvmField
+
 /**
  * This is a collection of flags which are used to guard against regressions in some of the
  * "riskier" refactors or new feature support that is added to this module. These flags are always
@@ -48,4 +50,18 @@ package androidx.compose.ui.text
  *          public static boolean SomeFeatureEnabled return false
  *      }
  */
-@ExperimentalTextApi public object AndroidComposeUiTextFlags
+@ExperimentalTextApi
+public object AndroidComposeUiTextFlags {
+
+    /**
+     * When `true`, `Typeface(android.graphics.Typeface)` and
+     * `FontFamily(android.graphics.Typeface)` resolve requested font weights and italic styles from
+     * the underlying platform family rather than returning the base `Typeface` unchanged. Because
+     * `FontFamilyResolver` caches resolved `Typeface` instances, toggling this flag after text has
+     * already been resolved will not affect cached entries.
+     */
+    // TODO(b/586659410): Remove isFontFamilyTypefaceResolutionEnabled after soak
+    @field:Suppress("MutableBareField")
+    @JvmField
+    public var isFontFamilyTypefaceResolutionEnabled: Boolean = true
+}
