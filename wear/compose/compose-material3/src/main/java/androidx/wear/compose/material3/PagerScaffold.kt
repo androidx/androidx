@@ -337,8 +337,6 @@ private fun PagerScaffoldImpl(
     val scrollInfoProviderState = rememberUpdatedState(scrollInfoProvider)
     val scaffoldState = resolveScaffoldState(scrollInfoProviderState)
 
-    scaffoldState.UpdateIdlingDetectorIfNeeded()
-
     scaffoldState.ScreenContentRegistration(
         timeText = statusBarState.timeText,
         scrollInfoProvider = scrollInfoProviderState,

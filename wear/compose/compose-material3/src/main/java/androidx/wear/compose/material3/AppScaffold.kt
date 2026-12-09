@@ -158,15 +158,16 @@ public fun AppScaffold(
                 content()
                 // Draw local time text when status bar is disabled or unsupported on the app
                 // window. When system status bar is enabled and supported, system overlay takes
-                // over. Note: When time bar is suppressed, screenContent.timeText() automatically
-                // resolves to EmptyTimeText (via appTimeText's derivedStateOf), so reading
-                // isSuppressed directly here is unnecessary and avoids invalidating content().
-                if (!scaffoldState.screenContent.shouldAppWindowShowStatusBar.value) {
-                    scaffoldState.screenContent.timeText()
-                }
+                // over. Note: ScreenContent.ScreenTimeText(...) checks
+                // shouldAppWindowShowStatusBar inside its own restartable scope and resolves
+                // suppressed time bars to EmptyTimeText (via appTimeText's derivedStateOf),
+                // avoiding invalidating content().
+                scaffoldState.screenContent.ScreenTimeText(scaffoldState.screenStage)
             }
         }
     }
+
+    scaffoldState.IdlingDetector()
 
     if (LocalStatusBarEnabled.current) {
         StatusBarVisibilitySynchronization(scaffoldState)
@@ -185,7 +186,7 @@ private fun StatusBarVisibilitySynchronization(scaffoldState: AppScaffoldState) 
                     return@derivedStateOf false
                 }
 
-                val stage = screenContent.screenStage.value
+                val stage = scaffoldState.screenStage.value
                 val provider = screenContent.currentScrollInfoProvider.value
                 val offset = screenContent.currentAnchorItemOffset.value
 

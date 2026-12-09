@@ -17,16 +17,20 @@
 package androidx.wear.compose.material3
 
 import android.os.Build
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
@@ -35,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.testutils.assertContainsColor
 import androidx.compose.testutils.assertDoesNotContainColor
@@ -54,6 +59,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -66,10 +72,13 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.foundation.pager.HorizontalPager
+import androidx.wear.compose.foundation.pager.PagerState
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import com.google.common.truth.Truth.assertThat
 import junit.framework.TestCase.assertEquals
 import kotlin.OptIn
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.junit.Rule
 import org.junit.Test
 
@@ -278,39 +287,628 @@ class ScaffoldTest {
         rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(scrollIndicatorColor)
     }
 
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
     @Test
-    fun updateIdlingDetector_resetsStageToNew_whenScrollInfoProviderChanges() {
+    fun idlingDetector_resetsStageToNew_whenScrollInfoProviderChanges() {
         var scaffoldState: ScaffoldState? = null
-        val providerState = mutableStateOf<ScrollInfoProvider?>(null)
+        val initialProvider = MutableScrollInfoProvider(initialScrolling = true)
+        val providerState = mutableStateOf<ScrollInfoProvider?>(initialProvider)
 
+        rule.mainClock.autoAdvance = false
         rule.setContentWithTheme {
             AppScaffold {
                 scaffoldState = LocalScaffoldState.current
-                val currentProvider = providerState.value
-                if (currentProvider != null) {
-                    ScreenScaffold(scrollInfoProvider = currentProvider) {}
-                } else {
-                    ScreenScaffold {}
+                ScreenScaffold(scrollInfoProvider = providerState.value) {}
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+        assertScreenStage(scaffoldState, ScreenStage.Scrolling)
+
+        rule.runOnUiThread {
+            providerState.value = MutableScrollInfoProvider(initialScrolling = false)
+        }
+        rule.mainClock.advanceTimeByFrame()
+        assertScreenStage(scaffoldState, ScreenStage.New)
+    }
+
+    @Test
+    fun idlingDetector_staysScrolling_whenSwitchingToAlreadyScrollingProvider() {
+        var scaffoldState: ScaffoldState? = null
+        val providerState =
+            mutableStateOf<ScrollInfoProvider?>(MutableScrollInfoProvider(initialScrolling = false))
+        val scrollingProvider = MutableScrollInfoProvider(initialScrolling = true)
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            AppScaffold {
+                scaffoldState = LocalScaffoldState.current
+                ScreenScaffold(scrollInfoProvider = providerState.value) {}
+            }
+        }
+
+        // Advance halfway through the initial New window, then switch to an already-scrolling
+        // provider so the initial New timer must be cancelled.
+        rule.mainClock.advanceTimeBy(IDLE_DELAY / 2)
+        assertScreenStage(scaffoldState, ScreenStage.New)
+
+        rule.runOnUiThread { providerState.value = scrollingProvider }
+        rule.mainClock.advanceTimeByFrame()
+        assertScreenStage(scaffoldState, ScreenStage.Scrolling)
+
+        // Stopping the newly attached scrolling provider must hold ScreenStage.Scrolling for the
+        // full cooldown (past when the cancelled New timer would have fired) before Idle.
+        rule.runOnUiThread { scrollingProvider.isScrollInProgress = false }
+        rule.mainClock.advanceTimeBy(IDLE_DELAY * 3 / 4)
+        assertScreenStage(scaffoldState, ScreenStage.Scrolling)
+
+        rule.mainClock.advanceTimeBy(IDLE_DELAY / 2)
+        assertScreenStage(scaffoldState, ScreenStage.Idle)
+
+        // Switching from Idle to another already-scrolling provider must also enter Scrolling and
+        // hold through the full cooldown before returning to Idle.
+        val secondScrollingProvider = MutableScrollInfoProvider(initialScrolling = true)
+        rule.runOnUiThread { providerState.value = secondScrollingProvider }
+        rule.mainClock.advanceTimeByFrame()
+        assertScreenStage(scaffoldState, ScreenStage.Scrolling)
+
+        rule.runOnUiThread { secondScrollingProvider.isScrollInProgress = false }
+        assertCooldownToIdle(scaffoldState)
+    }
+
+    @Test
+    fun idlingDetector_providerSwitchMidNewWindow_resetsFullIdleDelay() {
+        var scaffoldState: ScaffoldState? = null
+        val providerA = MutableScrollInfoProvider(initialScrolling = false)
+        val providerB = MutableScrollInfoProvider(initialScrolling = false)
+        val providerState = mutableStateOf<ScrollInfoProvider?>(providerA)
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            AppScaffold {
+                scaffoldState = LocalScaffoldState.current
+                ScreenScaffold(scrollInfoProvider = providerState.value) {}
+            }
+        }
+
+        // Advance halfway through providerA's initial New window, then switch to providerB.
+        rule.mainClock.advanceTimeBy(IDLE_DELAY / 2)
+        rule.runOnUiThread {
+            assertThat(scaffoldState?.screenStage?.value).isEqualTo(ScreenStage.New)
+            providerState.value = providerB
+        }
+        rule.mainClock.advanceTimeByFrame()
+
+        // Past IDLE_DELAY since providerA started, but before IDLE_DELAY since providerB attached:
+        // providerA's timer must have been cancelled so providerB stays in New.
+        rule.mainClock.advanceTimeBy(IDLE_DELAY * 3 / 4)
+        assertScreenStage(scaffoldState, ScreenStage.New)
+
+        rule.mainClock.advanceTimeBy(IDLE_DELAY / 2)
+        assertScreenStage(scaffoldState, ScreenStage.Idle)
+    }
+
+    @Test
+    fun idlingDetector_nestedPagerAndScreenScaffold_transitionsCleanlyToIdle() {
+        var scaffoldState: ScaffoldState? = null
+        val provider = MutableScrollInfoProvider(initialScrolling = false)
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            AppScaffold {
+                scaffoldState = LocalScaffoldState.current
+                val pagerState = rememberPagerState(pageCount = { 2 })
+                HorizontalPagerScaffold(pagerState = pagerState) {
+                    HorizontalPager(state = pagerState) {
+                        ScreenScaffold(scrollInfoProvider = provider) {}
+                    }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+        assertScreenStage(scaffoldState, ScreenStage.New)
+
+        rule.mainClock.advanceTimeBy(IDLE_DELAY + 500)
+        assertScreenStage(scaffoldState, ScreenStage.Idle)
+
+        assertScrollAndCooldownToIdle(provider, scaffoldState)
+    }
+
+    @Test
+    fun idlingDetector_nestedPagerAndScreenScaffold_pagerSwipeUpdatesScreenStage() {
+        var scaffoldState: ScaffoldState? = null
+        lateinit var pagerState: PagerState
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            AppScaffold {
+                scaffoldState = LocalScaffoldState.current
+                pagerState = rememberPagerState(pageCount = { 3 })
+                HorizontalPagerScaffold(
+                    modifier = Modifier.testTag(TEST_TAG),
+                    pagerState = pagerState,
+                ) {
+                    HorizontalPager(
+                        state = pagerState,
+                        flingBehavior =
+                            PagerScaffoldDefaults.snapWithSpringFlingBehavior(pagerState),
+                    ) { page ->
+                        ScreenScaffold { Box(Modifier.fillMaxSize()) { Text("Page $page") } }
+                    }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(IDLE_DELAY + 500)
+        assertScreenStage(scaffoldState, ScreenStage.Idle)
+
+        // Swiping the pager horizontally in a nested AppScaffold -> HorizontalPagerScaffold ->
+        // ScreenScaffold hierarchy must transition to Scrolling, hold through cooldown, then Idle.
+        rule.onNodeWithTag(TEST_TAG).performTouchInput { swipeLeft() }
+        rule.mainClock.advanceTimeUntil(timeoutMillis = 5_000L) { !pagerState.isScrollInProgress }
+        rule.runOnUiThread {
+            assertThat(pagerState.currentPage).isEqualTo(1)
+            assertThat(scaffoldState?.screenStage?.value).isEqualTo(ScreenStage.Scrolling)
+        }
+
+        assertCooldownToIdle(scaffoldState)
+    }
+
+    @Test
+    fun idlingDetector_standaloneScreenScaffold_tracksScrollAndCooldown() {
+        var scaffoldState: ScaffoldState? = null
+        val provider = MutableScrollInfoProvider(initialScrolling = false)
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            ScreenScaffold(scrollInfoProvider = provider) {
+                scaffoldState = LocalScaffoldState.current
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+
+        rule.runOnUiThread {
+            assertThat(scaffoldState).isInstanceOf(ScreenScaffoldState::class.java)
+            assertThat(scaffoldState?.screenStage?.value).isEqualTo(ScreenStage.New)
+        }
+
+        rule.mainClock.advanceTimeBy(IDLE_DELAY + 500)
+        assertScreenStage(scaffoldState, ScreenStage.Idle)
+
+        assertScrollAndCooldownToIdle(provider, scaffoldState)
+    }
+
+    @Test
+    fun idlingDetector_resetsStageToNew_onNullAndNonNullProviderTransitions() {
+        var scaffoldState: ScaffoldState? = null
+        val providerState = mutableStateOf<ScrollInfoProvider?>(null)
+        val scrollableProvider = MutableScrollInfoProvider(initialScrolling = false)
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            AppScaffold {
+                scaffoldState = LocalScaffoldState.current
+                ScreenScaffold(scrollInfoProvider = providerState.value) {}
+            }
+        }
+        rule.mainClock.advanceTimeBy(IDLE_DELAY + 500)
+        assertScreenStage(scaffoldState, ScreenStage.Idle)
+
+        rule.runOnUiThread { providerState.value = scrollableProvider }
+        rule.mainClock.advanceTimeByFrame()
+        assertScreenStage(scaffoldState, ScreenStage.New)
+
+        rule.runOnUiThread { scrollableProvider.isScrollInProgress = true }
+        rule.mainClock.advanceTimeByFrame()
+        assertScreenStage(scaffoldState, ScreenStage.Scrolling)
+
+        rule.runOnUiThread { providerState.value = null }
+        rule.mainClock.advanceTimeByFrame()
+        assertScreenStage(scaffoldState, ScreenStage.New)
+
+        rule.mainClock.advanceTimeBy(IDLE_DELAY + 500)
+        assertScreenStage(scaffoldState, ScreenStage.Idle)
+    }
+
+    @Test
+    fun idlingDetector_staggeredOverlappingScaffolds_doesNotResetOrExpireEarly() {
+        var scaffoldState: ScaffoldState? = null
+        val primaryProvider = MutableScrollInfoProvider(initialScrolling = false)
+        val inactiveSecondaryProvider = MutableScrollInfoProvider(initialScrolling = true)
+        var showInactiveSecondary by mutableStateOf(false)
+        var showActiveNullProviderSecondary by mutableStateOf(false)
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            AppScaffold {
+                scaffoldState = LocalScaffoldState.current
+                ScreenScaffold(scrollInfoProvider = primaryProvider) {}
+                if (showInactiveSecondary) {
+                    CompositionLocalProvider(LocalScreenIsActive provides false) {
+                        ScreenScaffold(scrollInfoProvider = inactiveSecondaryProvider) {}
+                    }
+                }
+                if (showActiveNullProviderSecondary) {
+                    ScreenScaffold(scrollInfoProvider = null) {}
                 }
             }
         }
 
-        rule.runOnIdle { scaffoldState?.screenContent?.screenStage?.value = ScreenStage.Scrolling }
+        // Let primary screen reach Idle.
+        rule.mainClock.advanceTimeBy(IDLE_DELAY + 500)
+        assertScreenStage(scaffoldState, ScreenStage.Idle)
 
-        providerState.value =
-            object : ScrollInfoProvider {
-                override val isScrollAwayValid = true
-                override val isScrollable = true
-                override val isScrollInProgress = false
-                override val anchorItemOffset = 0f
-                override val lastItemOffset = 0f
-            }
-        rule.waitForIdle()
-
-        rule.runOnIdle {
-            assertThat(scaffoldState?.screenContent?.screenStage?.value).isEqualTo(ScreenStage.New)
+        // Mounting an inactive scrolling scaffold or an active null-provider scaffold must not
+        // hijack currentScrollInfoProvider or disturb Idle.
+        rule.runOnUiThread { showInactiveSecondary = true }
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread {
+            assertThat(scaffoldState?.screenContent?.currentScrollInfoProvider?.value)
+                .isSameInstanceAs(primaryProvider)
+            assertThat(scaffoldState?.screenStage?.value).isEqualTo(ScreenStage.Idle)
         }
+
+        rule.runOnUiThread { showActiveNullProviderSecondary = true }
+        rule.mainClock.advanceTimeByFrame()
+        assertScreenStage(scaffoldState, ScreenStage.Idle)
+
+        // Scroll primary, stop, and mount/remount secondary mid-cooldown: stage must remain
+        // Scrolling for the full IDLE_DELAY cooldown without resetting to New or expiring early.
+        rule.runOnUiThread { primaryProvider.isScrollInProgress = true }
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread { primaryProvider.isScrollInProgress = false }
+        rule.mainClock.advanceTimeBy(IDLE_DELAY / 2)
+        rule.runOnUiThread {
+            assertThat(scaffoldState?.screenStage?.value).isEqualTo(ScreenStage.Scrolling)
+            showActiveNullProviderSecondary = false
+        }
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread { showActiveNullProviderSecondary = true }
+        rule.mainClock.advanceTimeBy(IDLE_DELAY / 4)
+        assertScreenStage(scaffoldState, ScreenStage.Scrolling)
+
+        rule.mainClock.advanceTimeBy(IDLE_DELAY / 2)
+        assertScreenStage(scaffoldState, ScreenStage.Idle)
+    }
+
+    @Test
+    fun idlingDetector_resumingScrollDuringCooldown_cancelsIdleTimer() {
+        var scaffoldState: ScaffoldState? = null
+        val provider = MutableScrollInfoProvider(initialScrolling = false)
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            AppScaffold {
+                scaffoldState = LocalScaffoldState.current
+                ScreenScaffold(scrollInfoProvider = provider) {}
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+
+        rule.runOnUiThread { provider.isScrollInProgress = true }
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread { provider.isScrollInProgress = false }
+
+        // Advance halfway through the cooldown, then start scrolling again.
+        rule.mainClock.advanceTimeBy(IDLE_DELAY / 2)
+        rule.runOnUiThread {
+            assertThat(scaffoldState?.screenStage?.value).isEqualTo(ScreenStage.Scrolling)
+            provider.isScrollInProgress = true
+        }
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread { provider.isScrollInProgress = false }
+
+        // Before IDLE_DELAY elapses after the second scroll (but past IDLE_DELAY from the first),
+        // stage must still be Scrolling because the first cooldown timer was cancelled.
+        rule.mainClock.advanceTimeBy(IDLE_DELAY * 3 / 4)
+        assertScreenStage(scaffoldState, ScreenStage.Scrolling)
+
+        rule.mainClock.advanceTimeBy(IDLE_DELAY / 2)
+        assertScreenStage(scaffoldState, ScreenStage.Idle)
+    }
+
+    @Test
+    fun idlingDetector_nestedStandaloneScreenScaffold_tracksOwnScrollState() {
+        var outerScaffoldState: ScaffoldState? = null
+        var innerScaffoldState: ScaffoldState? = null
+        val outerProvider = MutableScrollInfoProvider(initialScrolling = false)
+        val innerProvider = MutableScrollInfoProvider(initialScrolling = false)
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            ScreenScaffold(scrollInfoProvider = outerProvider) {
+                outerScaffoldState = LocalScaffoldState.current
+                ScreenScaffold(scrollInfoProvider = innerProvider) {
+                    innerScaffoldState = LocalScaffoldState.current
+                }
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+
+        rule.runOnUiThread {
+            assertThat(outerScaffoldState).isInstanceOf(ScreenScaffoldState::class.java)
+            assertThat(innerScaffoldState).isInstanceOf(ScreenScaffoldState::class.java)
+            assertThat(innerScaffoldState).isNotSameInstanceAs(outerScaffoldState)
+        }
+
+        rule.mainClock.advanceTimeBy(IDLE_DELAY + 500)
+        rule.runOnUiThread {
+            assertThat(outerScaffoldState?.screenStage?.value).isEqualTo(ScreenStage.Idle)
+            assertThat(innerScaffoldState?.screenStage?.value).isEqualTo(ScreenStage.Idle)
+        }
+
+        // Scrolling the inner standalone scaffold must update its own stage without disturbing
+        // the outer standalone scaffold.
+        rule.runOnUiThread { innerProvider.isScrollInProgress = true }
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread {
+            assertThat(innerScaffoldState?.screenStage?.value).isEqualTo(ScreenStage.Scrolling)
+            assertThat(outerScaffoldState?.screenStage?.value).isEqualTo(ScreenStage.Idle)
+        }
+
+        rule.runOnUiThread { innerProvider.isScrollInProgress = false }
+        assertCooldownToIdle(innerScaffoldState)
+    }
+
+    @Test
+    fun screenStageHolder_restartAfterIdle_staysIdleWithoutResettingToNew() {
+        val provider = MutableScrollInfoProvider(initialScrolling = false)
+        val holder = ScreenStageHolder(mutableStateOf(provider))
+        var runDetector by mutableStateOf(true)
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            if (runDetector) {
+                holder.IdlingDetector()
+            }
+        }
+        rule.mainClock.advanceTimeBy(IDLE_DELAY + 500)
+        assertScreenStage(holder, ScreenStage.Idle)
+
+        // Stop and restart IdlingDetector on the same holder while provider is unchanged:
+        // screenStage must remain Idle instead of spuriously resetting to New.
+        rule.runOnUiThread { runDetector = false }
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread { runDetector = true }
+        rule.mainClock.advanceTimeByFrame()
+        assertScreenStage(holder, ScreenStage.Idle)
+    }
+
+    @Test
+    fun screenStageHolder_restartMidCooldown_restartsIdleTimer() {
+        val provider = MutableScrollInfoProvider(initialScrolling = false)
+        val holder = ScreenStageHolder(mutableStateOf(provider))
+        var runDetector by mutableStateOf(true)
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            if (runDetector) {
+                holder.IdlingDetector()
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+
+        // Scroll and stop so baseStage is ScreenStage.Scrolling during cooldown.
+        rule.runOnUiThread { provider.isScrollInProgress = true }
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread { provider.isScrollInProgress = false }
+        rule.mainClock.advanceTimeBy(IDLE_DELAY / 2)
+        assertScreenStage(holder, ScreenStage.Scrolling)
+
+        // Stop and restart IdlingDetector mid-cooldown while provider is unchanged and not
+        // scrolling: stage must stay Scrolling and restart the idle timer to reach Idle.
+        rule.runOnUiThread { runDetector = false }
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread { runDetector = true }
+        rule.mainClock.advanceTimeByFrame()
+        assertScreenStage(holder, ScreenStage.Scrolling)
+
+        rule.mainClock.advanceTimeBy(IDLE_DELAY / 2)
+        assertScreenStage(holder, ScreenStage.Scrolling)
+
+        rule.mainClock.advanceTimeBy(IDLE_DELAY / 2 + 500)
+        assertScreenStage(holder, ScreenStage.Idle)
+    }
+
+    @Test
+    fun screenStageHolder_screenStage_evaluatesSynchronouslyBeforeFrame() {
+        val providerA = MutableScrollInfoProvider(initialScrolling = false)
+        val providerState = mutableStateOf<ScrollInfoProvider?>(providerA)
+        val holder = ScreenStageHolder(providerState)
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme { holder.IdlingDetector() }
+        rule.mainClock.advanceTimeBy(IDLE_DELAY + 500)
+        assertScreenStage(holder, ScreenStage.Idle)
+
+        // Starting scroll on the active provider must synchronously evaluate to Scrolling before
+        // advancing a frame (before IdlingDetector's snapshotFlow runs).
+        rule.runOnUiThread {
+            providerA.isScrollInProgress = true
+            assertThat(holder.screenStage.value).isEqualTo(ScreenStage.Scrolling)
+        }
+
+        // Return providerA to Idle so the next check starts from a settled providerA state.
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread { providerA.isScrollInProgress = false }
+        rule.mainClock.advanceTimeBy(IDLE_DELAY + 500)
+        assertScreenStage(holder, ScreenStage.Idle)
+
+        // Switching to a different provider that is already scrolling must synchronously evaluate
+        // to Scrolling (taking precedence over provider != lastProvider -> ScreenStage.New).
+        val scrollingProvider = MutableScrollInfoProvider(initialScrolling = true)
+        rule.runOnUiThread {
+            providerState.value = scrollingProvider
+            assertThat(holder.screenStage.value).isEqualTo(ScreenStage.Scrolling)
+        }
+
+        // Advance into Scrolling cooldown on scrollingProvider, then switch to a non-scrolling
+        // provider without advancing a frame: stage must synchronously evaluate to New.
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread { scrollingProvider.isScrollInProgress = false }
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread {
+            assertThat(holder.screenStage.value).isEqualTo(ScreenStage.Scrolling)
+            providerState.value = MutableScrollInfoProvider(initialScrolling = false)
+            assertThat(holder.screenStage.value).isEqualTo(ScreenStage.New)
+        }
+    }
+
+    @Test
+    fun idlingDetector_scrollState_transitionsToIdleAfterScroll() {
+        var scaffoldState: ScaffoldState? = null
+        lateinit var scrollState: ScrollState
+        lateinit var scope: CoroutineScope
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            scrollState = rememberScrollState()
+            scope = rememberCoroutineScope()
+            AppScaffold {
+                scaffoldState = LocalScaffoldState.current
+                ScreenScaffold(scrollState = scrollState) {
+                    Column(
+                        modifier =
+                            Modifier.fillMaxSize().verticalScroll(scrollState).testTag(TEST_TAG)
+                    ) {
+                        repeat(20) { Box(Modifier.size(60.dp)) }
+                    }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(IDLE_DELAY + 500)
+        assertScreenStage(scaffoldState, ScreenStage.Idle)
+
+        val animatedTarget = with(rule.density) { 60.dp.roundToPx() }
+        val jumpTarget = with(rule.density) { 120.dp.roundToPx() }
+
+        // Animated scroll must enter Scrolling and cleanly return to Idle after IDLE_DELAY.
+        rule.runOnUiThread { scope.launch { scrollState.animateScrollTo(animatedTarget) } }
+        rule.mainClock.advanceTimeByFrame()
+        assertScreenStage(scaffoldState, ScreenStage.Scrolling)
+
+        // Let the animation finish and verify screenStage stays Scrolling during the cooldown
+        // before transitioning back to Idle.
+        rule.mainClock.advanceTimeUntil(timeoutMillis = 5_000L) { !scrollState.isScrollInProgress }
+        rule.runOnUiThread {
+            assertThat(scrollState.value).isEqualTo(animatedTarget)
+            assertThat(scaffoldState?.screenStage?.value).isEqualTo(ScreenStage.Scrolling)
+        }
+        rule.mainClock.advanceTimeBy(IDLE_DELAY + 500)
+        assertScreenStage(scaffoldState, ScreenStage.Idle)
+
+        // Instant scrollTo must also never leave screenStage stuck in Scrolling.
+        rule.runOnUiThread { scope.launch { scrollState.scrollTo(jumpTarget) } }
+        rule.mainClock.advanceTimeBy(IDLE_DELAY + 500)
+        rule.runOnUiThread {
+            assertThat(scrollState.value).isEqualTo(jumpTarget)
+            assertThat(scaffoldState?.screenStage?.value).isEqualTo(ScreenStage.Idle)
+        }
+
+        // Touch swipe must enter Scrolling, stay Scrolling after fling ends, and transition back
+        // to Idle after IDLE_DELAY.
+        rule.onNodeWithTag(TEST_TAG).performTouchInput { swipeUp() }
+        rule.mainClock.advanceTimeUntil(timeoutMillis = 5_000L) { !scrollState.isScrollInProgress }
+        rule.runOnUiThread {
+            assertThat(scrollState.value).isGreaterThan(jumpTarget)
+            assertThat(scaffoldState?.screenStage?.value).isEqualTo(ScreenStage.Scrolling)
+        }
+        rule.mainClock.advanceTimeBy(IDLE_DELAY + 500)
+        assertScreenStage(scaffoldState, ScreenStage.Idle)
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun idlingDetector_backNavFromScrolledChild_doesNotFlickerTimeText() {
+        val timeTextColor = Color.Blue
+        var scaffoldState: ScaffoldState? = null
+        val parentProvider =
+            MutableScrollInfoProvider(initialScrolling = false, anchorItemOffset = Float.NaN)
+        val childProvider =
+            MutableScrollInfoProvider(initialScrolling = false, anchorItemOffset = 0f)
+        var showChild by mutableStateOf(false)
+        var checkingParentDismissal by mutableStateOf(false)
+        val observedStagesForParent = mutableListOf<ScreenStage>()
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            CompositionLocalProvider(LocalStatusBarEnabledForTest provides false) {
+                AppScaffold(
+                    modifier = Modifier.testTag(TEST_TAG),
+                    timeText = { Box(Modifier.size(40.dp).background(timeTextColor)) },
+                ) {
+                    scaffoldState = LocalScaffoldState.current
+                    CompositionLocalProvider(LocalScreenIsActive provides !showChild) {
+                        ScreenScaffold(scrollInfoProvider = parentProvider) {
+                            Box(
+                                Modifier.fillMaxSize().layout { measurable, constraints ->
+                                    if (
+                                        checkingParentDismissal &&
+                                            scaffoldState
+                                                ?.screenContent
+                                                ?.currentScrollInfoProvider
+                                                ?.value === parentProvider
+                                    ) {
+                                        observedStagesForParent.add(
+                                            scaffoldState!!.screenStage.value
+                                        )
+                                    }
+                                    val placeable = measurable.measure(constraints)
+                                    layout(placeable.width, placeable.height) {
+                                        placeable.place(0, 0)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    if (showChild) {
+                        ScreenScaffold(scrollInfoProvider = childProvider) {}
+                    }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(timeTextColor)
+
+        // Open child screen and let ScreenContent.ScreenTimeText recompose to childProvider before
+        // scrolling the child.
+        rule.runOnUiThread { showChild = true }
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(timeTextColor)
+
+        // Scroll child screen, then lift finger so stage remains Scrolling during the IDLE_DELAY
+        // cooldown.
+        rule.runOnUiThread { childProvider.isScrollInProgress = true }
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread { childProvider.isScrollInProgress = false }
+        rule.mainClock.advanceTimeByFrame()
+        assertScreenStage(scaffoldState, ScreenStage.Scrolling)
+        rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(timeTextColor)
+
+        // Dismiss child screen back to the scrolled-down parent screen and inspect every frame
+        // (both the disposal frame and the recomposition/layout frame for parentProvider).
+        rule.runOnUiThread {
+            checkingParentDismissal = true
+            showChild = false
+        }
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread {
+            assertThat(scaffoldState?.screenStage?.value).isEqualTo(ScreenStage.New)
+            assertThat(observedStagesForParent).doesNotContain(ScreenStage.Scrolling)
+        }
+        rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(timeTextColor)
+
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnUiThread {
+            assertThat(scaffoldState?.screenStage?.value).isEqualTo(ScreenStage.New)
+            assertThat(observedStagesForParent).isNotEmpty()
+            assertThat(observedStagesForParent).doesNotContain(ScreenStage.Scrolling)
+        }
+        rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(timeTextColor)
+
+        rule.mainClock.advanceTimeBy(100)
+        rule.runOnUiThread {
+            assertThat(observedStagesForParent).doesNotContain(ScreenStage.Scrolling)
+        }
+        rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(timeTextColor)
     }
 
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
@@ -1943,6 +2541,34 @@ class ScaffoldTest {
             assertThat(recorder.eventsInMaterial3File("EdgeButton.kt")).isEmpty()
         }
     }
+
+    private fun assertScreenStage(scaffoldState: ScaffoldState?, expected: ScreenStage) {
+        rule.runOnUiThread { assertThat(scaffoldState?.screenStage?.value).isEqualTo(expected) }
+    }
+
+    private fun assertScreenStage(holder: ScreenStageHolder, expected: ScreenStage) {
+        rule.runOnUiThread { assertThat(holder.screenStage.value).isEqualTo(expected) }
+    }
+
+    private fun assertScrollAndCooldownToIdle(
+        provider: MutableScrollInfoProvider,
+        scaffoldState: ScaffoldState?,
+    ) {
+        rule.runOnUiThread { provider.isScrollInProgress = true }
+        rule.mainClock.advanceTimeByFrame()
+        assertScreenStage(scaffoldState, ScreenStage.Scrolling)
+
+        rule.runOnUiThread { provider.isScrollInProgress = false }
+        assertCooldownToIdle(scaffoldState)
+    }
+
+    private fun assertCooldownToIdle(scaffoldState: ScaffoldState?) {
+        rule.mainClock.advanceTimeBy(IDLE_DELAY / 2)
+        assertScreenStage(scaffoldState, ScreenStage.Scrolling)
+
+        rule.mainClock.advanceTimeBy(IDLE_DELAY / 2 + 500)
+        assertScreenStage(scaffoldState, ScreenStage.Idle)
+    }
 }
 
 private const val CONTENT_MESSAGE = "The Content"
@@ -1955,6 +2581,16 @@ private const val SMALL_SCREEN_WIDTH = 190
 @Suppress("UNCHECKED_CAST")
 private val LocalStatusBarEnabledForTest: ProvidableCompositionLocal<Boolean>
     get() = LocalStatusBarEnabled as ProvidableCompositionLocal<Boolean>
+
+private class MutableScrollInfoProvider(
+    initialScrolling: Boolean = false,
+    override val anchorItemOffset: Float = 0f,
+) : ScrollInfoProvider {
+    override var isScrollInProgress by mutableStateOf(initialScrolling)
+    override val isScrollAwayValid: Boolean = true
+    override val isScrollable: Boolean = true
+    override val lastItemOffset: Float = 0f
+}
 
 private val ScaffoldState.screenContent: ScreenContent
     get() = (this as AppScaffoldState).screenContent

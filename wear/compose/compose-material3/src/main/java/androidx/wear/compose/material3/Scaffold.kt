@@ -22,17 +22,22 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalView
 import androidx.wear.compose.foundation.LocalScreenIsActive
 import androidx.wear.compose.foundation.ScrollInfoProvider
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * Base state class for scaffold components ([AppScaffold], [ScreenScaffold],
@@ -43,11 +48,15 @@ internal sealed class ScaffoldState {
     /** Whether the scroll indicator should be kept visible even when it's idle. */
     val keepIndicatorVisible: MutableState<Boolean> = mutableStateOf(false)
 
+    /** Holds and derives [screenStage] from the active [ScrollInfoProvider] for this scaffold. */
+    protected abstract val screenStageHolder: ScreenStageHolder
+
     /**
      * The current [ScreenStage] (e.g. [ScreenStage.New], [ScreenStage.Scrolling],
      * [ScreenStage.Idle]).
      */
-    abstract val screenStage: State<ScreenStage>
+    val screenStage: State<ScreenStage>
+        get() = screenStageHolder.screenStage
 
     /**
      * The [ScaffoldState] a nested screen ([ScreenScaffold], [HorizontalPagerScaffold], or
@@ -62,12 +71,17 @@ internal sealed class ScaffoldState {
      */
     abstract fun updateParentScale(scale: Float)
 
-    /** Updates [screenStage] based on active scroll progress and idling timeout. */
-    @Composable abstract fun UpdateIdlingDetectorIfNeeded()
-
     /**
      * Registers an active screen content layer ([timeText] and [scrollInfoProvider]) with this
      * scaffold state.
+     *
+     * For [AppScaffoldState], this registers the screen with [AppScaffoldState.screenContent] so
+     * [AppScaffold] coordinates [TimeText], scroll-away, and idling detection. For standalone
+     * [ScreenScaffoldState], this runs the screen's scroll idling detector directly since there is
+     * no enclosing [AppScaffold]; standalone callers must invoke this exactly once per
+     * [ScreenScaffoldState] instance, passing the same [scrollInfoProvider] state given to
+     * [resolveScaffoldState], so idling detection runs without introducing competing
+     * `delay(IDLE_DELAY)` timers.
      *
      * Callers must pass stable [State] instances whose values update reactively across
      * recompositions.
@@ -109,6 +123,8 @@ internal class AppScaffoldState(
             appWindowView = appWindowView,
         )
 
+    override val screenStageHolder = ScreenStageHolder(screenContent.currentScrollInfoProvider)
+
     private val _parentScale = mutableFloatStateOf(1f)
 
     /**
@@ -118,9 +134,6 @@ internal class AppScaffoldState(
     val parentScale: FloatState
         get() = _parentScale
 
-    override val screenStage: State<ScreenStage>
-        get() = screenContent.screenStage
-
     override val sharedStateForChildScreen: ScaffoldState
         get() = this
 
@@ -128,9 +141,15 @@ internal class AppScaffoldState(
         _parentScale.floatValue = scale
     }
 
+    /**
+     * Runs the scroll idling detector for the active screen's [ScrollInfoProvider].
+     *
+     * Must only be called once per [AppScaffoldState] instance (from [AppScaffold]) to avoid
+     * introducing competing `delay(IDLE_DELAY)` timers.
+     */
     @Composable
-    override fun UpdateIdlingDetectorIfNeeded() {
-        screenContent.UpdateIdlingDetectorIfNeeded()
+    fun IdlingDetector() {
+        screenStageHolder.IdlingDetector()
     }
 
     @Composable
@@ -184,7 +203,7 @@ internal class AppScaffoldState(
  */
 internal class ScreenScaffoldState(private val scrollInfoProvider: State<ScrollInfoProvider?>) :
     ScaffoldState() {
-    override val screenStage: MutableState<ScreenStage> = mutableStateOf(ScreenStage.New)
+    override val screenStageHolder = ScreenStageHolder(scrollInfoProvider)
 
     override val sharedStateForChildScreen: ScaffoldState?
         get() = null
@@ -194,16 +213,17 @@ internal class ScreenScaffoldState(private val scrollInfoProvider: State<ScrollI
     }
 
     @Composable
-    override fun UpdateIdlingDetectorIfNeeded() {
-        UpdateIdlingDetectorIfNeeded(scrollInfoProvider.value, screenStage)
-    }
-
-    @Composable
     override fun ScreenContentRegistration(
         timeText: State<(@Composable () -> Unit)?>,
         scrollInfoProvider: State<ScrollInfoProvider?>,
     ) {
-        // Standalone screens have no application-level time text or scroll-away coordination.
+        require(scrollInfoProvider === this.scrollInfoProvider) {
+            "ScreenScaffoldState.ScreenContentRegistration must receive the same " +
+                "scrollInfoProvider State passed to resolveScaffoldState."
+        }
+        // Standalone screens have no application-level time text or scroll-away coordination, and
+        // no enclosing AppScaffold to drive idling detection, so run the idling detector here.
+        screenStageHolder.IdlingDetector()
     }
 
     @Composable
@@ -219,6 +239,10 @@ internal class ScreenScaffoldState(private val scrollInfoProvider: State<ScrollI
 /**
  * Returns the shared enclosing [ScaffoldState] if present (e.g. inside an [AppScaffold]), or
  * creates and remembers a standalone [ScreenScaffoldState] for the current screen.
+ *
+ * Callers receiving a standalone [ScreenScaffoldState] must invoke
+ * [ScaffoldState.ScreenContentRegistration] exactly once with the same [scrollInfoProviderState]
+ * instance to drive the screen's idling detector.
  */
 @Composable
 internal fun resolveScaffoldState(
@@ -227,24 +251,63 @@ internal fun resolveScaffoldState(
     LocalScaffoldState.current?.sharedStateForChildScreen
         ?: remember(scrollInfoProviderState) { ScreenScaffoldState(scrollInfoProviderState) }
 
-@Composable
-internal fun UpdateIdlingDetectorIfNeeded(
-    scrollInfoProvider: ScrollInfoProvider?,
-    screenStage: MutableState<ScreenStage>,
-) {
-    SideEffect(scrollInfoProvider) { screenStage.value = ScreenStage.New }
-    if (scrollInfoProvider?.isScrollInProgress == true) {
-        screenStage.value = ScreenStage.Scrolling
-    } else {
-        LaunchedEffect(scrollInfoProvider) {
-            // Entering the idle state will show the Time text (if it's hidden) AND hide the
-            // scroll indicator.
-            delay(IDLE_DELAY)
-            screenStage.value = ScreenStage.Idle
+/**
+ * Holds and updates the [ScreenStage] for a reactive [ScrollInfoProvider] state without mutating
+ * state during composition.
+ *
+ * [screenStage] synchronously reflects scrolling and provider changes via [derivedStateOf], while
+ * [IdlingDetector] observes `(provider, isScrollInProgress)` via [snapshotFlow] to latch
+ * [ScreenStage.Scrolling] and drive the [IDLE_DELAY] cooldown. Because [snapshotFlow] conflates
+ * intermediate snapshot changes before dispatch, latching the scrolling cooldown requires
+ * [IdlingDetector] to observe an applied scrolling snapshot (same-frame `false -> true -> false`
+ * transitions such as instant `scrollTo` are conflated).
+ */
+@Stable
+internal class ScreenStageHolder(private val scrollInfoProvider: State<ScrollInfoProvider?>) {
+    private var baseStage by mutableStateOf(ScreenStage.New)
+    private var lastProvider by mutableStateOf<ScrollInfoProvider?>(null)
+
+    val screenStage: State<ScreenStage> = derivedStateOf {
+        val provider = scrollInfoProvider.value
+        when {
+            provider?.isScrollInProgress == true -> ScreenStage.Scrolling
+            provider != lastProvider -> ScreenStage.New
+            else -> baseStage
+        }
+    }
+
+    /**
+     * Launches the scroll idling detector for this holder.
+     *
+     * Must only be called once per [ScreenStageHolder] instance to avoid introducing competing
+     * `delay(IDLE_DELAY)` timers.
+     */
+    @Composable
+    fun IdlingDetector() {
+        LaunchedEffect(this) {
+            snapshotFlow {
+                val provider = scrollInfoProvider.value
+                provider to (provider?.isScrollInProgress == true)
+            }
+                .collectLatest { (provider, isScrolling) ->
+                    val providerChanged = provider != lastProvider
+                    if (isScrolling) {
+                        baseStage = ScreenStage.Scrolling
+                    } else if (providerChanged) {
+                        baseStage = ScreenStage.New
+                    }
+                    lastProvider = provider
+                    if (!isScrolling && baseStage != ScreenStage.Idle) {
+                        // Entering the idle state will show the Time text (if it's hidden) AND
+                        // hide the scroll indicator.
+                        delay(IDLE_DELAY)
+                        baseStage = ScreenStage.Idle
+                    }
+                }
         }
     }
 }
 
 internal val LocalScaffoldState = compositionLocalOf<ScaffoldState?> { null }
 
-private const val IDLE_DELAY = 2000L
+internal const val IDLE_DELAY = 2000L

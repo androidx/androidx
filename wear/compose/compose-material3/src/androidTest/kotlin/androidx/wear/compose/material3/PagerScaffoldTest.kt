@@ -54,6 +54,7 @@ import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.PagerState
 import androidx.wear.compose.foundation.pager.VerticalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
+import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.junit.Rule
@@ -137,6 +138,68 @@ class PagerScaffoldTest {
             pageIndicatorColor = pageIndicatorColor,
             pageIndicatorAnimationSpec = PagerScaffoldDefaults.FadeOutAnimationSpec,
         )
+
+        wait_for_page_indicator_timeout_and_assert_page_indicator_visibility(
+            pageIndicatorColor = pageIndicatorColor,
+            assertVisible = false,
+        )
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun standalone_horizontal_page_indicator_fades_out_when_animation_spec_set() {
+        val pageIndicatorColor = Color.Blue
+        lateinit var pagerState: PagerState
+
+        rule.setContentWithTheme {
+            Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
+                pagerState = rememberPagerState(pageCount = { 10 })
+                HorizontalPagerScaffold(
+                    modifier = Modifier.testTag(PAGER_SCAFFOLD_TAG),
+                    pagerState = pagerState,
+                    pageIndicator = {
+                        HorizontalPageIndicator(
+                            pagerState = pagerState,
+                            backgroundColor = pageIndicatorColor,
+                        )
+                    },
+                    pageIndicatorAnimationSpec = PagerScaffoldDefaults.FadeOutAnimationSpec,
+                ) {
+                    HorizontalPager(
+                        state = pagerState,
+                        flingBehavior =
+                            PagerScaffoldDefaults.snapWithSpringFlingBehavior(pagerState),
+                    ) { page ->
+                        Box(Modifier.fillMaxSize()) { Text("Page $page") }
+                    }
+                }
+            }
+        }
+
+        // Page indicator visible when standalone pager scaffold first composed (ScreenStage.New).
+        rule
+            .onNodeWithTag(PAGER_SCAFFOLD_TAG)
+            .captureToImage()
+            .assertContainsColor(pageIndicatorColor)
+
+        // Indicator fades out once the standalone scaffold transitions to ScreenStage.Idle.
+        wait_for_page_indicator_timeout_and_assert_page_indicator_visibility(
+            pageIndicatorColor = pageIndicatorColor,
+            assertVisible = false,
+        )
+
+        // Swiping after reaching Idle wakes the indicator back up and holds it visible through
+        // the cooldown before fading out again.
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag(PAGER_SCAFFOLD_TAG).performTouchInput { swipeLeft() }
+        rule.mainClock.advanceTimeUntil(timeoutMillis = 5_000L) { !pagerState.isScrollInProgress }
+        rule.runOnUiThread { assertThat(pagerState.currentPage).isEqualTo(1) }
+        rule.mainClock.advanceTimeBy(IDLE_DELAY / 2)
+
+        rule
+            .onNodeWithTag(PAGER_SCAFFOLD_TAG)
+            .captureToImage()
+            .assertContainsColor(pageIndicatorColor)
 
         wait_for_page_indicator_timeout_and_assert_page_indicator_visibility(
             pageIndicatorColor = pageIndicatorColor,

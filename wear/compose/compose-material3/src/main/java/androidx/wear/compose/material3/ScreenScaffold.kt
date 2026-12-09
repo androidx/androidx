@@ -1522,8 +1522,6 @@ public fun ScreenScaffold(
     val scrollInfoProviderState = rememberUpdatedState(scrollInfoProvider)
     val scaffoldState = resolveScaffoldState(scrollInfoProviderState)
 
-    scaffoldState.UpdateIdlingDetectorIfNeeded()
-
     scaffoldState.ScreenContentRegistration(
         timeText = statusBarState.timeText,
         scrollInfoProvider = scrollInfoProviderState,
