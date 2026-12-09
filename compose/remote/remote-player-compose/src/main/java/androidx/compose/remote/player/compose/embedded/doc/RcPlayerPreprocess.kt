@@ -720,7 +720,7 @@ private fun initializePlayerRemoteContextImpl(
     preprocessed: DocumentPreprocessResult,
     bitmapLoader: BitmapLoader? = null,
 ): AndroidRemoteContext {
-    val ctx = AndroidRemoteContext(document.clock)
+    val ctx = EmbeddedAndroidRemoteContext(document.clock)
     bitmapLoader?.let(ctx::setBitmapLoader)
     ctx.useChoreographer = true
     val touchVersion = document.featureIntValue(Header.FEATURE_TOUCH_VERSION)
