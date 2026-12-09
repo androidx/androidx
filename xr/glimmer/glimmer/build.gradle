@@ -29,7 +29,7 @@ plugins {
 }
 
 dependencies {
-    api(project(":compose:foundation:foundation"))
+    api("androidx.compose.foundation:foundation:1.14.0-alpha02")
     api("androidx.compose.ui:ui:1.13.0")
     api("androidx.compose.runtime:runtime:1.13.0")
     api("androidx.annotation:annotation:1.9.1")
