@@ -17,15 +17,19 @@
 package androidx.photopicker.integration.testapp
 
 import android.content.res.Configuration
+import android.net.Uri
 import android.provider.MediaStore
+import android.widget.Toast
 import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo
 import android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +50,7 @@ import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -59,9 +64,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.photopicker.activity.PickMultipleVisualMedia
+import androidx.photopicker.activity.PickVisualMedia
 
 /** Custom accent colors offered by the config screen, in addition to the system default. */
 private val ACCENT_COLORS: LongArray = longArrayOf(0xFF007AFF, 0xFF34C759, 0xFFFF3B30, 0xFFAF52DE)
@@ -73,23 +81,100 @@ private val ACCENT_COLORS: LongArray = longArrayOf(0xFF007AFF, 0xFF34C759, 0xFFF
  */
 @Composable
 fun ConfigScreen(state: TestAppState, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val onActivityResult: (List<Uri>) -> Unit = { uris ->
+        if (uris.isEmpty()) {
+            Toast.makeText(context, R.string.toast_nothing_picked, Toast.LENGTH_SHORT).show()
+        } else {
+            state.selectedUris = uris
+            state.currentScreen = Screen.ACTIVITY_RESULT
+        }
+    }
+    val pickSingle =
+        rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
+            onActivityResult(listOfNotNull(uri))
+        }
+    val pickMultiple =
+        rememberLauncherForActivityResult(PickMultipleVisualMedia(), onActivityResult)
+    val invalidConfigFormat = stringResource(R.string.toast_invalid_config)
+
     Column(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            PickerTypeGroup(state)
             SelectionGroup(state)
             SelectionFiltersGroup(state)
             AppearanceGroup(state)
             LaunchBehaviourGroup(state)
             ExpandedModeUiGroup(state)
+            TranscodingGroup(state)
         }
         ConfigBottomBar(
             summary = configSummary(state),
+            buttonText =
+                when (state.pickerType) {
+                    PickerType.EMBEDDED -> stringResource(R.string.btn_launch_embedded_picker)
+                    PickerType.ACTIVITY -> stringResource(R.string.btn_launch_activity_picker)
+                },
             onLaunchClicked = {
-                state.prepareSelectionForLaunch()
-                state.currentScreen = Screen.COMPOSE_PICKER
+                try {
+                    when (state.pickerType) {
+                        PickerType.EMBEDDED -> {
+                            state.validateEmbeddedConfig()
+                            state.prepareSelectionForLaunch()
+                            state.currentScreen = Screen.COMPOSE_PICKER
+                        }
+                        PickerType.ACTIVITY -> {
+                            val request = state.buildPickVisualMediaRequest()
+                            if (state.isSingleSelection) pickSingle.launch(request)
+                            else pickMultiple.launch(request)
+                        }
+                    }
+                } catch (e: IllegalArgumentException) {
+                    // Surface builder validation failures (e.g. a zero size limit or a bad mime
+                    // type) instead of crashing the tool.
+                    Toast.makeText(
+                            context,
+                            invalidConfigFormat.format(e.message),
+                            Toast.LENGTH_LONG,
+                        )
+                        .show()
+                }
             },
+        )
+    }
+}
+
+/** Chooses between the embedded Compose picker and the activity-result contracts. */
+@Composable
+private fun PickerTypeGroup(state: TestAppState) {
+    val context = LocalContext.current
+    val systemPickerAvailable =
+        remember(context) { PickVisualMedia.isPhotoPickerAvailable(context) }
+    val pickerType = state.pickerType
+    OptionGroup(
+        title = stringResource(R.string.group_picker_type),
+        summary = stringResource(pickerTypeLabelRes(pickerType)),
+        initiallyExpanded = true,
+        prominent = true,
+    ) {
+        SegmentedRow(
+            title = stringResource(R.string.label_picker_type),
+            description =
+                when (pickerType) {
+                    PickerType.EMBEDDED -> stringResource(R.string.desc_picker_type_embedded)
+                    PickerType.ACTIVITY ->
+                        if (systemPickerAvailable) {
+                            stringResource(R.string.desc_picker_type_activity)
+                        } else {
+                            stringResource(R.string.desc_picker_type_activity_fallback)
+                        }
+                },
+            options = PickerType.entries.map { it to stringResource(pickerTypeLabelRes(it)) },
+            selected = state.pickerType,
+            onSelected = { state.pickerType = it },
         )
     }
 }
@@ -97,6 +182,8 @@ fun ConfigScreen(state: TestAppState, modifier: Modifier = Modifier) {
 /** Max selection limit, ordered selection and media type filter. */
 @Composable
 private fun SelectionGroup(state: TestAppState) {
+    val isEmbedded = state.pickerType == PickerType.EMBEDDED
+    val embeddedOnly = stringResource(R.string.badge_embedded_only)
     val mediaTypeLabel = stringResource(mediaTypeLabelRes(state.mediaTypeFilter))
     OptionGroup(
         title = stringResource(R.string.group_selection),
@@ -115,6 +202,11 @@ private fun SelectionGroup(state: TestAppState) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             inputTransformation = DigitsOnlyTransformation,
             lineLimits = TextFieldLineLimits.SingleLine,
+            supportingText =
+                if (isEmbedded) null
+                else {
+                    { Text(stringResource(R.string.desc_max_items_activity)) }
+                },
             modifier = Modifier.fillMaxWidth(),
         )
         SwitchRow(
@@ -135,6 +227,11 @@ private fun SelectionGroup(state: TestAppState) {
                 label = { Text(stringResource(R.string.label_custom_mime_types)) },
                 placeholder = { Text(stringResource(R.string.placeholder_custom_mime_types)) },
                 lineLimits = TextFieldLineLimits.SingleLine,
+                supportingText =
+                    if (isEmbedded) null
+                    else {
+                        { Text(stringResource(R.string.desc_custom_mime_activity)) }
+                    },
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -143,13 +240,15 @@ private fun SelectionGroup(state: TestAppState) {
             description = stringResource(R.string.desc_pre_select_previous),
             checked = state.preSelectPreviousItems && state.selectedUris.isNotEmpty(),
             onCheckedChange = { state.preSelectPreviousItems = it },
-            enabled = state.selectedUris.isNotEmpty(),
+            enabled = isEmbedded && state.selectedUris.isNotEmpty(),
+            badge = if (isEmbedded) null else embeddedOnly,
         )
         SwitchRow(
             title = stringResource(R.string.label_request_location_metadata),
             description = stringResource(R.string.desc_request_location_metadata),
             checked = state.requestLocationMetadata,
             onCheckedChange = { state.requestLocationMetadata = it },
+            // Both libraries drop this option below Ext 23.
             requiredExtension = PickerExtensions.LOCATION_METADATA,
         )
     }
@@ -229,6 +328,8 @@ private fun NumberField(state: TextFieldState, label: String, modifier: Modifier
 /** Accent color and theme night mode. */
 @Composable
 private fun AppearanceGroup(state: TestAppState) {
+    val isEmbedded = state.pickerType == PickerType.EMBEDDED
+    val embeddedOnly = stringResource(R.string.badge_embedded_only)
     val themeLabel = stringResource(themeLabelRes(state.themeNightMode))
     OptionGroup(
         title = stringResource(R.string.group_appearance),
@@ -251,6 +352,8 @@ private fun AppearanceGroup(state: TestAppState) {
                 ),
             selected = state.themeNightMode,
             onSelected = { state.themeNightMode = it },
+            enabled = isEmbedded,
+            badge = if (isEmbedded) null else embeddedOnly,
         )
         SegmentedRow(
             title = stringResource(R.string.label_grid_aspect_ratio),
@@ -265,6 +368,7 @@ private fun AppearanceGroup(state: TestAppState) {
                 ),
             selected = state.gridAspectRatio,
             onSelected = { state.gridAspectRatio = it },
+            // Both libraries drop UI customization params below Ext 22.
             requiredExtension = PickerExtensions.LEGACY_UI_CUSTOMIZATION,
         )
     }
@@ -312,6 +416,8 @@ private fun AccentSwatch(color: Color, isSelected: Boolean, onClick: () -> Unit)
 /** How the picker opens: expanded or collapsed, and what it highlights first. */
 @Composable
 private fun LaunchBehaviourGroup(state: TestAppState) {
+    val isEmbedded = state.pickerType == PickerType.EMBEDDED
+    val embeddedOnly = stringResource(R.string.badge_embedded_only)
     val summary = buildList {
         if (state.launchExpanded) add(stringResource(R.string.summary_launch_expanded))
         if (state.launchTab != EmbeddedPhotoPickerFeatureInfo.TAB_UNSET) {
@@ -332,6 +438,8 @@ private fun LaunchBehaviourGroup(state: TestAppState) {
             checked = state.launchExpanded,
             onCheckedChange = { state.launchExpanded = it },
             requiredExtension = PickerExtensions.LAUNCH_EXPANDED,
+            enabled = isEmbedded,
+            badge = if (isEmbedded) null else embeddedOnly,
         )
         SegmentedRow(
             title = stringResource(R.string.label_launch_tab),
@@ -346,7 +454,8 @@ private fun LaunchBehaviourGroup(state: TestAppState) {
                 ),
             selected = state.launchTab,
             onSelected = { state.launchTab = it },
-            requiredExtension = PickerExtensions.UI_CUSTOMIZATION,
+            // The activity library sends the launch tab as a plain intent extra on every level.
+            requiredExtension = if (isEmbedded) PickerExtensions.UI_CUSTOMIZATION else null,
         )
         SwitchRow(
             title = stringResource(R.string.label_collapsed_mode_scrolling),
@@ -354,6 +463,8 @@ private fun LaunchBehaviourGroup(state: TestAppState) {
             checked = state.collapsedModeScrollingEnabled,
             onCheckedChange = { state.collapsedModeScrollingEnabled = it },
             requiredExtension = PickerExtensions.UI_CUSTOMIZATION,
+            enabled = isEmbedded,
+            badge = if (isEmbedded) null else embeddedOnly,
         )
         SegmentedRow(
             title = stringResource(R.string.label_highlight),
@@ -361,6 +472,7 @@ private fun LaunchBehaviourGroup(state: TestAppState) {
             options = HighlightMode.entries.map { it to stringResource(highlightModeLabelRes(it)) },
             selected = state.highlightMode,
             onSelected = { state.highlightMode = it },
+            // Both libraries drop highlight params below Ext 19.
             requiredExtension = PickerExtensions.HIGHLIGHTS,
         )
         AnimatedVisibility(visible = state.highlightMode == HighlightMode.SEARCH_QUERY) {
@@ -442,12 +554,15 @@ private fun HighlightAlbumDropdown(
 /** Which picker chrome is shown while expanded (EmbeddedPhotoPickerUiCustomizationParams). */
 @Composable
 private fun ExpandedModeUiGroup(state: TestAppState) {
+    val isEmbedded = state.pickerType == PickerType.EMBEDDED
     OptionGroup(
         title = stringResource(R.string.group_expanded_mode_ui),
         summary =
             if (state.selectionBarVisibleInExpandedMode) ""
             else stringResource(R.string.summary_selection_bar_hidden),
         requiredExtension = PickerExtensions.UI_CUSTOMIZATION,
+        enabled = isEmbedded,
+        badge = if (isEmbedded) null else stringResource(R.string.badge_embedded_only),
     ) {
         SwitchRow(
             title = stringResource(R.string.label_show_selection_bar),
@@ -458,10 +573,59 @@ private fun ExpandedModeUiGroup(state: TestAppState) {
     }
 }
 
+/** HDR capabilities declared via PickVisualMedia.MediaCapabilities (activity picker only). */
+@Composable
+private fun TranscodingGroup(state: TestAppState) {
+    val isActivity = state.pickerType == PickerType.ACTIVITY
+    val transcodingEnabled = state.transcodingEnabled
+    val supportedHdrTypes = state.supportedHdrTypes
+    val hdrLabels = HdrType.entries.associateWith { stringResource(hdrTypeLabelRes(it)) }
+    OptionGroup(
+        title = stringResource(R.string.group_transcoding),
+        summary =
+            when {
+                !transcodingEnabled -> ""
+                // No HDR types declared: every HDR video is transcoded to SDR.
+                supportedHdrTypes.isEmpty() -> stringResource(R.string.summary_sdr_only)
+                else ->
+                    HdrType.entries
+                        .filter { it in supportedHdrTypes }
+                        .joinToString(SUMMARY_SEPARATOR) { hdrLabels.getValue(it) }
+            },
+        enabled = isActivity,
+        badge = if (isActivity) null else stringResource(R.string.badge_activity_only),
+    ) {
+        SwitchRow(
+            title = stringResource(R.string.label_request_transcoding),
+            description = stringResource(R.string.desc_request_transcoding),
+            checked = transcodingEnabled,
+            onCheckedChange = { state.transcodingEnabled = it },
+        )
+        AnimatedVisibility(visible = transcodingEnabled) {
+            // Wrap onto extra lines on narrow screens / large font scales.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HdrType.entries.forEach { type ->
+                    val isSelected = type in supportedHdrTypes
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = {
+                            state.supportedHdrTypes =
+                                if (isSelected) supportedHdrTypes - type
+                                else supportedHdrTypes + type
+                        },
+                        label = { Text(hdrLabels.getValue(type)) },
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** Fixed bottom bar with a one-line summary of the configuration and the launch button. */
 @Composable
 private fun ConfigBottomBar(
     summary: String,
+    buttonText: String,
     onLaunchClicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -480,7 +644,7 @@ private fun ConfigBottomBar(
             maxLines = 2,
         )
         Button(onClick = onLaunchClicked, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.btn_launch_picker))
+            Text(buttonText)
         }
     }
 }
@@ -488,24 +652,29 @@ private fun ConfigBottomBar(
 /** A compact description of every non-default option, shown above the launch button. */
 @Composable
 private fun configSummary(state: TestAppState): String {
+    val pickerType = state.pickerType
+    val isEmbedded = pickerType == PickerType.EMBEDDED
     val parts = mutableListOf<String>()
+    parts += stringResource(pickerTypeLabelRes(pickerType))
     parts += stringResource(R.string.summary_limit, state.maxSelectionLimit.text.toString())
     parts += stringResource(mediaTypeLabelRes(state.mediaTypeFilter))
     if (state.orderedSelection) parts += stringResource(R.string.summary_ordered)
-    if (state.preSelectPreviousItems && state.selectedUris.isNotEmpty()) {
+    if (isEmbedded && state.preSelectPreviousItems && state.selectedUris.isNotEmpty()) {
         parts += stringResource(R.string.summary_pre_selected, state.selectedUris.size)
     }
     if (state.requestLocationMetadata) parts += stringResource(R.string.summary_location)
     if (state.hasSelectionFilters) parts += stringResource(R.string.summary_filters_active)
     if (state.accentColor != null) parts += stringResource(R.string.summary_accent)
-    if (state.themeNightMode != Configuration.UI_MODE_NIGHT_UNDEFINED) {
+    if (isEmbedded && state.themeNightMode != Configuration.UI_MODE_NIGHT_UNDEFINED) {
         parts += stringResource(themeLabelRes(state.themeNightMode))
     }
-    if (state.launchExpanded) parts += stringResource(R.string.summary_launch_expanded)
+    if (isEmbedded && state.launchExpanded) {
+        parts += stringResource(R.string.summary_launch_expanded)
+    }
     if (state.launchTab != EmbeddedPhotoPickerFeatureInfo.TAB_UNSET) {
         parts += stringResource(launchTabLabelRes(state.launchTab))
     }
-    if (state.collapsedModeScrollingEnabled) {
+    if (isEmbedded && state.collapsedModeScrollingEnabled) {
         parts += stringResource(R.string.summary_collapsed_scrolling)
     }
     if (state.highlightMode != HighlightMode.NONE) {
@@ -517,13 +686,30 @@ private fun configSummary(state: TestAppState): String {
     if (state.gridAspectRatio != EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_UNDEFINED) {
         parts += stringResource(aspectRatioLabelRes(state.gridAspectRatio))
     }
-    if (!state.selectionBarVisibleInExpandedMode) {
+    if (isEmbedded && !state.selectionBarVisibleInExpandedMode) {
         parts += stringResource(R.string.summary_selection_bar_hidden)
+    }
+    if (!isEmbedded && state.transcodingEnabled) {
+        parts += stringResource(R.string.summary_transcoding)
     }
     return parts.joinToString(SUMMARY_SEPARATOR)
 }
 
 private const val SUMMARY_SEPARATOR = " · "
+
+private fun pickerTypeLabelRes(type: PickerType): Int =
+    when (type) {
+        PickerType.EMBEDDED -> R.string.picker_type_embedded
+        PickerType.ACTIVITY -> R.string.picker_type_activity
+    }
+
+private fun hdrTypeLabelRes(type: HdrType): Int =
+    when (type) {
+        HdrType.HLG10 -> R.string.hdr_hlg10
+        HdrType.HDR10 -> R.string.hdr_hdr10
+        HdrType.HDR10_PLUS -> R.string.hdr_hdr10_plus
+        HdrType.DOLBY_VISION -> R.string.hdr_dolby_vision
+    }
 
 private fun launchTabLabelRes(tab: Int): Int =
     when (tab) {

@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /** Alpha applied to options that are not supported on the current device. */
@@ -65,7 +66,8 @@ val DigitsOnlyTransformation = InputTransformation {
  * The header shows the [title], a one-line [summary] of the current configuration and, when
  * [requiredExtension] is set, a chip describing the minimum SDK extension needed. Groups whose
  * extension is not available on the device render disabled and cannot be expanded, so testers can
- * see which options exist but are unavailable.
+ * see which options exist but are unavailable. [prominent] enlarges the header and bolds the
+ * summary, for the top-level choice that drives the rest of the screen.
  */
 @Composable
 fun OptionGroup(
@@ -74,34 +76,54 @@ fun OptionGroup(
     modifier: Modifier = Modifier,
     requiredExtension: Int? = null,
     initiallyExpanded: Boolean = false,
+    enabled: Boolean = true,
+    badge: String? = null,
+    prominent: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val isSupported = SdkExtensionsHelper.isAtLeast(requiredExtension)
+    val extensionSupported = SdkExtensionsHelper.isAtLeast(requiredExtension)
+    val isEnabled = enabled && extensionSupported
     var expanded by rememberSaveable(title) { mutableStateOf(initiallyExpanded) }
-    val chevronRotation by animateFloatAsState(if (expanded && isSupported) 180f else 0f)
+    val chevronRotation by animateFloatAsState(if (expanded && isEnabled) 180f else 0f)
 
     OutlinedCard(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier =
                 Modifier.fillMaxWidth()
-                    .clickable(enabled = isSupported) { expanded = !expanded }
+                    .clickable(enabled = isEnabled) { expanded = !expanded }
                     .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .alpha(if (isSupported) 1f else DISABLED_ALPHA),
+                    .alpha(if (isEnabled) 1f else DISABLED_ALPHA),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = title,
+                    style =
+                        if (prominent) MaterialTheme.typography.titleLarge
+                        else MaterialTheme.typography.titleMedium,
+                )
                 if (summary.isNotEmpty()) {
                     Text(
                         text = summary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style =
+                            if (prominent) MaterialTheme.typography.bodyLarge
+                            else MaterialTheme.typography.bodySmall,
+                        fontWeight = if (prominent) FontWeight.Bold else null,
+                        color =
+                            if (prominent) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
+            if (badge != null) InfoChip(text = badge)
             if (requiredExtension != null) {
-                ExtensionChip(requiredExtension = requiredExtension, isSupported = isSupported)
+                // Only reflect the device's extension level here; a group disabled for the
+                // selected picker type is explained by [badge] instead.
+                ExtensionChip(
+                    requiredExtension = requiredExtension,
+                    isSupported = extensionSupported,
+                )
             }
             Icon(
                 imageVector = Icons.Default.ExpandMore,
@@ -111,7 +133,7 @@ fun OptionGroup(
                 modifier = Modifier.rotate(chevronRotation),
             )
         }
-        AnimatedVisibility(visible = expanded && isSupported) {
+        AnimatedVisibility(visible = expanded && isEnabled) {
             Column(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -124,20 +146,30 @@ fun OptionGroup(
 /** A small pill indicating the SDK extension level an option requires. */
 @Composable
 fun ExtensionChip(requiredExtension: Int, isSupported: Boolean, modifier: Modifier = Modifier) {
+    InfoChip(
+        text =
+            if (isSupported) stringResource(R.string.chip_ext_level, requiredExtension)
+            else stringResource(R.string.chip_requires_ext_level, requiredExtension),
+        modifier = modifier,
+        isWarning = !isSupported,
+    )
+}
+
+/** A small informational pill, e.g. "Embedded only"; [isWarning] uses the error palette. */
+@Composable
+fun InfoChip(text: String, modifier: Modifier = Modifier, isWarning: Boolean = false) {
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.small,
         color =
-            if (isSupported) MaterialTheme.colorScheme.secondaryContainer
-            else MaterialTheme.colorScheme.errorContainer,
+            if (isWarning) MaterialTheme.colorScheme.errorContainer
+            else MaterialTheme.colorScheme.secondaryContainer,
         contentColor =
-            if (isSupported) MaterialTheme.colorScheme.onSecondaryContainer
-            else MaterialTheme.colorScheme.onErrorContainer,
+            if (isWarning) MaterialTheme.colorScheme.onErrorContainer
+            else MaterialTheme.colorScheme.onSecondaryContainer,
     ) {
         Text(
-            text =
-                if (isSupported) stringResource(R.string.chip_ext_level, requiredExtension)
-                else stringResource(R.string.chip_requires_ext_level, requiredExtension),
+            text = text,
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
         )
@@ -151,6 +183,7 @@ private fun OptionLabel(
     modifier: Modifier = Modifier,
     description: String? = null,
     requiredExtension: Int? = null,
+    badge: String? = null,
 ) {
     val isSupported = SdkExtensionsHelper.isAtLeast(requiredExtension)
     Column(modifier = modifier) {
@@ -158,7 +191,12 @@ private fun OptionLabel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (badge != null) InfoChip(text = badge)
             if (requiredExtension != null) {
                 ExtensionChip(requiredExtension = requiredExtension, isSupported = isSupported)
             }
@@ -186,6 +224,7 @@ fun SwitchRow(
     description: String? = null,
     requiredExtension: Int? = null,
     enabled: Boolean = true,
+    badge: String? = null,
 ) {
     val isEnabled = enabled && SdkExtensionsHelper.isAtLeast(requiredExtension)
     Row(
@@ -206,6 +245,7 @@ fun SwitchRow(
             title = title,
             description = description,
             requiredExtension = requiredExtension,
+            badge = badge,
             modifier = Modifier.weight(1f),
         )
         Switch(checked = checked, onCheckedChange = null, enabled = isEnabled)
@@ -227,13 +267,19 @@ fun <T> SegmentedRow(
     description: String? = null,
     requiredExtension: Int? = null,
     enabled: Boolean = true,
+    badge: String? = null,
 ) {
     val isEnabled = enabled && SdkExtensionsHelper.isAtLeast(requiredExtension)
     Column(
         modifier = modifier.fillMaxWidth().alpha(if (isEnabled) 1f else DISABLED_ALPHA),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        OptionLabel(title = title, description = description, requiredExtension = requiredExtension)
+        OptionLabel(
+            title = title,
+            description = description,
+            requiredExtension = requiredExtension,
+            badge = badge,
+        )
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             options.forEachIndexed { index, (value, label) ->
                 SegmentedButton(
