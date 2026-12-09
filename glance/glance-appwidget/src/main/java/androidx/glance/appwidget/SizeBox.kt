@@ -109,5 +109,5 @@ internal fun ForEachSize(sizeMode: SizeMode, minSize: DpSize, content: @Composab
                         .ifEmpty { listOf(smallestSize, smallestSize) }
                 }
         }
-    sizes.distinct().map { size -> SizeBox(size, sizeMode, content) }
+    val _ = sizes.distinct().map { size -> SizeBox(size, sizeMode, content) }
 }
