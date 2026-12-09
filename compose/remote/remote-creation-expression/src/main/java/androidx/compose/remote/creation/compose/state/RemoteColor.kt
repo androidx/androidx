@@ -449,6 +449,36 @@ public sealed interface RemoteColor : RemoteValue<Int> {
                 },
             )
         }
+
+        /**
+         * Creates a themed [RemoteColor] that switches between [light] and [dark] by theme.
+         *
+         * Works with constant, named, or dynamic [RemoteColor]s, and returns [light] directly when
+         * [light] and [dark] are equal.
+         *
+         * @param light [RemoteColor] used in light theme
+         * @param dark [RemoteColor] used in dark theme
+         * @return a themed [RemoteColor] switching between [light] and [dark]
+         */
+        @JvmStatic
+        public fun createThemedRemoteColor(light: RemoteColor, dark: RemoteColor): RemoteColor {
+            if (light.cacheKey == dark.cacheKey) {
+                return light
+            }
+            val cacheKey =
+                RemoteOperationCacheKey.create(ColorOperationKey.ThemeLightDark, light, dark)
+            return RemoteColorImpl(
+                cacheKey = cacheKey,
+                idProvider = { creationState ->
+                    creationState.document
+                        .addThemedColor(
+                            RemoteColorId(creationState.getId(light)),
+                            RemoteColorId(creationState.getId(dark)),
+                        )
+                        .id
+                },
+            )
+        }
     }
 }
 
@@ -602,7 +632,8 @@ internal enum class ColorOperationKey : RemoteOperation {
     Component,
     Multiply,
     Tween,
-    TweenInt;
+    TweenInt,
+    ThemeLightDark;
 
     override fun toDebugString(args: List<RemoteStateCacheKey>): String =
         when (this) {
@@ -659,6 +690,11 @@ internal enum class ColorOperationKey : RemoteOperation {
                     else -> throw IllegalArgumentException("Unknown component: $component")
                 }
             }
+            ThemeLightDark ->
+                RemoteColor.createThemedRemoteColor(
+                    light = asRemoteColor(args[0]),
+                    dark = asRemoteColor(args[1]),
+                )
         }
     }
 
