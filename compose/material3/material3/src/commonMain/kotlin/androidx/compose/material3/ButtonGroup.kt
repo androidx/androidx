@@ -1004,7 +1004,7 @@ internal class EnlargeOnPressElement(
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
-        val otherModifier = other as? EnlargeOnPressNode ?: return false
+        val otherModifier = other as? EnlargeOnPressElement ?: return false
         return interactionSource == otherModifier.interactionSource &&
             animationSpec == otherModifier.animationSpec &&
             compressionLimit == otherModifier.compressionLimit

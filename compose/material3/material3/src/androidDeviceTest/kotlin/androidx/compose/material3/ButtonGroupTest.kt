@@ -17,6 +17,7 @@
 package androidx.compose.material3
 
 import android.annotation.SuppressLint
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -27,11 +28,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.testutils.assertIsEqualTo
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -1769,5 +1774,65 @@ class ButtonGroupTest {
         // B should expand by the actual growth: 10.dp (from A) + 10.dp (from C) = 20.dp.
         // Expected width of B: 100 + 20 = 120.dp
         bButtonNode.assertWidthIsEqualTo(120.dp, tolerance = 1.dp)
+    }
+
+    @Test
+    fun enlargeOnPressElement_equalsAndHashCode() {
+        val interactionSource1 = MutableInteractionSource()
+        val interactionSource2 = MutableInteractionSource()
+        val spec1 = spring<Float>()
+        val spec2 = spring<Float>(stiffness = 100f)
+
+        val element1 = EnlargeOnPressElement(interactionSource1, spec1, 10.dp)
+        val element2 = EnlargeOnPressElement(interactionSource1, spec1, 10.dp)
+        val elementNullLimit1 = EnlargeOnPressElement(interactionSource1, spec1, null)
+        val elementNullLimit2 = EnlargeOnPressElement(interactionSource1, spec1, null)
+        val diffInteractionSource = EnlargeOnPressElement(interactionSource2, spec1, 10.dp)
+        val diffSpec = EnlargeOnPressElement(interactionSource1, spec2, 10.dp)
+        val diffLimit = EnlargeOnPressElement(interactionSource1, spec1, 20.dp)
+
+        assertThat(element1).isEqualTo(element2)
+        assertThat(element1.hashCode()).isEqualTo(element2.hashCode())
+        assertThat(elementNullLimit1).isEqualTo(elementNullLimit2)
+        assertThat(elementNullLimit1.hashCode()).isEqualTo(elementNullLimit2.hashCode())
+        assertThat(element1).isNotEqualTo(elementNullLimit1)
+        assertThat(element1).isNotEqualTo(diffInteractionSource)
+        assertThat(element1).isNotEqualTo(diffSpec)
+        assertThat(element1).isNotEqualTo(diffLimit)
+    }
+
+    @Test
+    fun animateWidth_recompositionWithUnchangedParams_doesNotRemeasureButtonGroup() {
+        var recomposeTrigger by mutableIntStateOf(0)
+        var measureCount = 0
+        val interactionSource = MutableInteractionSource()
+
+        rule.setMaterialContent(lightColorScheme()) {
+            ButtonGroup(
+                overflowIndicator = {},
+                modifier =
+                    Modifier.layout { measurable, constraints ->
+                        measureCount++
+                        val placeable = measurable.measure(constraints)
+                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                    },
+            ) {
+                customItem(
+                    buttonGroupContent = {
+                        @Suppress("UNUSED_VARIABLE") val trigger = recomposeTrigger
+                        Box(Modifier.width(48.dp).height(48.dp).animateWidth(interactionSource))
+                    },
+                    menuContent = {},
+                )
+            }
+        }
+
+        rule.waitForIdle()
+        val initialMeasureCount = measureCount
+
+        recomposeTrigger++
+        rule.waitForIdle()
+
+        assertThat(measureCount).isEqualTo(initialMeasureCount)
     }
 }
