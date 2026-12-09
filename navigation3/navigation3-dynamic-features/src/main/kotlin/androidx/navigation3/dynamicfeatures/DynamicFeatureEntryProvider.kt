@@ -45,13 +45,14 @@ internal class DynamicFeatureEntryProvider<T : Any>(
         entryProviderClassName: String,
         loadingContent: (@Composable (sessionState: SplitInstallSessionState) -> Unit)?,
     ) {
-        modules.getOrPut(initialKey) {
-            DynamicFeatureModule(
-                moduleName = moduleName,
-                entryProviderClassName = entryProviderClassName,
-                loadingContent = loadingContent ?: defaultLoadingContent,
-            )
-        }
+        val _ =
+            modules.getOrPut(initialKey) {
+                DynamicFeatureModule(
+                    moduleName = moduleName,
+                    entryProviderClassName = entryProviderClassName,
+                    loadingContent = loadingContent ?: defaultLoadingContent,
+                )
+            }
     }
 
     override fun invoke(key: T): NavEntry<T> {
