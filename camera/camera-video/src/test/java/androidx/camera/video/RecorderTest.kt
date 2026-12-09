@@ -363,6 +363,50 @@ class RecorderTest {
     }
 
     @Test
+    fun audioPrivacySensitive_isTrueWhenNotSet() {
+        val recorder = Recorder.Builder().build()
+
+        assertThat(recorder.isAudioPrivacySensitive).isTrue()
+    }
+
+    @Test
+    fun audioPrivacySensitive_isTrueWithMicAudioSource() {
+        val recorder = Recorder.Builder().setAudioSource(MediaRecorder.AudioSource.MIC).build()
+
+        assertThat(recorder.isAudioPrivacySensitive).isTrue()
+    }
+
+    @Test
+    fun canSetAudioPrivacySensitive() {
+        val privacySensitive = Recorder.Builder().setAudioPrivacySensitive(true).build()
+        val notPrivacySensitive = Recorder.Builder().setAudioPrivacySensitive(false).build()
+
+        assertThat(privacySensitive.isAudioPrivacySensitive).isTrue()
+        assertThat(notPrivacySensitive.isAudioPrivacySensitive).isFalse()
+    }
+
+    @Test
+    fun audioPrivacySensitive_isPassedToAudioStream() {
+        // Arrange.
+        var audioSettings: AudioSettings? = null
+        val recorder =
+            createRecorder(
+                audioStreamFactory = { settings, _ ->
+                    audioSettings = settings
+                    createFakeAudioStream()
+                },
+                audioPrivacySensitive = false,
+            )
+
+        // Act.
+        val recording = createRecording(recorder, withAudio = true).startAndVerify()
+
+        // Assert.
+        assertThat(checkNotNull(audioSettings).privacySensitive).isFalse()
+        recording.sendFrames().stopAndVerify()
+    }
+
+    @Test
     fun canSetAudioSource() {
         // Arrange.
         val recorder = createRecorder(audioSource = MediaRecorder.AudioSource.VOICE_RECOGNITION)
@@ -2871,6 +2915,7 @@ class RecorderTest {
         requiredFreeStorageBytes: Long? = null,
         audioProcessors: List<AudioProcessor>? = null,
         targetAudioSampleRate: Int? = null,
+        audioPrivacySensitive: Boolean? = null,
     ): Recorder {
         val defaultVideoEncoderFactory = FakeVideoEncoderFactory { _, config ->
             FakeEncoder(
@@ -2907,6 +2952,7 @@ class RecorderTest {
                     requiredFreeStorageBytes?.let { setRequiredFreeStorageBytes(it) }
                     audioProcessors?.let { setAudioProcessors(it) }
                     targetAudioSampleRate?.let { setTargetAudioSampleRate(it) }
+                    audioPrivacySensitive?.let { setAudioPrivacySensitive(it) }
                 }
                 .build()
                 .apply {

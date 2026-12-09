@@ -35,6 +35,7 @@ constructor(
     public val sampleRate: Int = SAMPLE_RATE_UNSPECIFIED,
     @get:ChannelCount public val channelCount: Int = CHANNEL_COUNT_UNSPECIFIED,
     public val mimeType: String = MIME_TYPE_UNSPECIFIED,
+    public val privacySensitive: Boolean? = PRIVACY_SENSITIVE_UNSPECIFIED,
 ) {
     /** Returns a [Builder] instance with the same property values as this instance. */
     public fun toBuilder(): Builder {
@@ -45,6 +46,7 @@ constructor(
             .setSource(source)
             .setSourceFormat(sourceFormat)
             .setMimeType(mimeType)
+            .setPrivacySensitive(privacySensitive)
     }
 
     override fun equals(other: Any?): Boolean {
@@ -55,11 +57,19 @@ constructor(
             channelCount == other.channelCount &&
             bitrate == other.bitrate &&
             sampleRate == other.sampleRate &&
-            mimeType == other.mimeType
+            mimeType == other.mimeType &&
+            privacySensitive == other.privacySensitive
     }
 
     override fun hashCode(): Int {
-        return Objects.hash(bitrate, sourceFormat, source, sampleRate, channelCount)
+        return Objects.hash(
+            bitrate,
+            sourceFormat,
+            source,
+            sampleRate,
+            channelCount,
+            privacySensitive,
+        )
     }
 
     override fun toString(): String {
@@ -69,7 +79,8 @@ constructor(
             "source=$source, " +
             "sampleRate=$sampleRate, " +
             "channelCount=$channelCount, " +
-            "mimeType=$mimeType" +
+            "mimeType=$mimeType, " +
+            "privacySensitive=$privacySensitive" +
             '}'
     }
 
@@ -82,6 +93,7 @@ constructor(
         private var sampleRate: Int = SAMPLE_RATE_UNSPECIFIED
         private var channelCount: Int = CHANNEL_COUNT_UNSPECIFIED
         private var mimeType: String = MIME_TYPE_UNSPECIFIED
+        private var privacySensitive: Boolean? = PRIVACY_SENSITIVE_UNSPECIFIED
 
         /**
          * Sets the desired bitrate to be used by the encoder.
@@ -142,9 +154,30 @@ constructor(
          */
         public fun setMimeType(mimeType: String): Builder = apply { this.mimeType = mimeType }
 
+        /**
+         * Sets whether the audio capture is privacy sensitive.
+         *
+         * If not set, defaults to [PRIVACY_SENSITIVE_UNSPECIFIED].
+         *
+         * @param privacySensitive whether the audio capture is privacy sensitive, or
+         *   [PRIVACY_SENSITIVE_UNSPECIFIED]
+         * @see android.media.AudioRecord.Builder.setPrivacySensitive
+         */
+        public fun setPrivacySensitive(privacySensitive: Boolean?): Builder = apply {
+            this.privacySensitive = privacySensitive
+        }
+
         /** Builds the AudioSpec instance. */
         public fun build(): AudioSpec {
-            return AudioSpec(bitrate, sourceFormat, source, sampleRate, channelCount, mimeType)
+            return AudioSpec(
+                bitrate,
+                sourceFormat,
+                source,
+                sampleRate,
+                channelCount,
+                mimeType,
+                privacySensitive,
+            )
         }
     }
 
@@ -167,6 +200,8 @@ constructor(
     )
     public annotation class ChannelCount
 
+    // When adding an audio source, check whether it allows setting the privacy sensitive option
+    // and update the privacy sensitive configurable sources in AudioConfigUtil accordingly.
     @RestrictTo(Scope.LIBRARY)
     @IntDef(
         SOURCE_UNSPECIFIED,
@@ -182,6 +217,9 @@ constructor(
     public annotation class Source
 
     public companion object {
+        /** The privacy sensitive option representing no preference. */
+        @JvmField public val PRIVACY_SENSITIVE_UNSPECIFIED: Boolean? = null
+
         /** The audio source format representing no preference for audio source format. */
         public const val SOURCE_FORMAT_UNSPECIFIED: Int = -1
 

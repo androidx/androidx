@@ -42,6 +42,7 @@ import androidx.camera.core.Logger;
 import androidx.camera.core.impl.Quirks;
 import androidx.camera.core.impl.utils.ContextUtil;
 import androidx.camera.video.internal.compat.Api29Impl;
+import androidx.camera.video.internal.compat.Api30Impl;
 import androidx.camera.video.internal.compat.Api31Impl;
 import androidx.camera.video.internal.compat.quirk.AudioTimestampFramePositionIncorrectQuirk;
 import androidx.camera.video.internal.compat.quirk.DeviceQuirks;
@@ -369,6 +370,11 @@ public class AudioStreamImpl implements AudioStream {
         audioRecordBuilder.setAudioSource(settings.getAudioSource());
         audioRecordBuilder.setAudioFormat(audioFormatObj);
         audioRecordBuilder.setBufferSizeInBytes(bufferSizeInByte);
+        Boolean privacySensitive = settings.getPrivacySensitive();
+        // The privacy sensitive setting is only available from API 30, and ignored below it.
+        if (privacySensitive != null && Build.VERSION.SDK_INT >= 30) {
+            Api30Impl.setPrivacySensitive(audioRecordBuilder, privacySensitive);
+        }
         try {
             return audioRecordBuilder.build();
         } catch (UnsupportedOperationException e) {

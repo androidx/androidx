@@ -38,6 +38,7 @@ class AudioSpecTest {
         assertThat(audioSpec.channelCount).isEqualTo(AudioSpec.CHANNEL_COUNT_UNSPECIFIED)
         assertThat(audioSpec.sampleRate).isEqualTo(AudioSpec.SAMPLE_RATE_UNSPECIFIED)
         assertThat(audioSpec.mimeType).isEqualTo(MIME_TYPE_UNSPECIFIED)
+        assertThat(audioSpec.privacySensitive).isEqualTo(AudioSpec.PRIVACY_SENSITIVE_UNSPECIFIED)
     }
 
     @Test
@@ -57,6 +58,7 @@ class AudioSpecTest {
                 .setSampleRate(sampleRate)
                 .setChannelCount(channelCount)
                 .setMimeType(mimeType)
+                .setPrivacySensitive(false)
                 .build()
 
         assertThat(audioSpec.bitrate).isEqualTo(bitrate)
@@ -65,6 +67,24 @@ class AudioSpecTest {
         assertThat(audioSpec.sampleRate).isEqualTo(sampleRate)
         assertThat(audioSpec.channelCount).isEqualTo(channelCount)
         assertThat(audioSpec.mimeType).isEqualTo(mimeType)
+        assertThat(audioSpec.privacySensitive).isFalse()
+    }
+
+    @Test
+    fun toBuilder_keepsPrivacySensitive() {
+        val audioSpec = AudioSpec.builder().setPrivacySensitive(false).build()
+
+        assertThat(audioSpec.toBuilder().build()).isEqualTo(audioSpec)
+    }
+
+    @Test
+    fun differentPrivacySensitive_notEqual() {
+        val privacySensitive = AudioSpec.builder().setPrivacySensitive(true).build()
+        val notPrivacySensitive = AudioSpec.builder().setPrivacySensitive(false).build()
+
+        assertThat(privacySensitive).isNotEqualTo(notPrivacySensitive)
+        assertThat(privacySensitive).isNotEqualTo(AudioSpec.builder().build())
+        assertThat(notPrivacySensitive).isNotEqualTo(AudioSpec.builder().build())
     }
 
     @Test
@@ -84,10 +104,11 @@ class AudioSpecTest {
                 .setSampleRate(sampleRate)
                 .setChannelCount(channelCount)
                 .setMimeType(mimeType)
+                .setPrivacySensitive(true)
                 .build()
 
         val fromConstructor =
-            AudioSpec(bitrate, sourceFormat, source, sampleRate, channelCount, mimeType)
+            AudioSpec(bitrate, sourceFormat, source, sampleRate, channelCount, mimeType, true)
 
         assertThat(fromBuilder).isEqualTo(fromConstructor)
         assertThat(fromBuilder.hashCode()).isEqualTo(fromConstructor.hashCode())

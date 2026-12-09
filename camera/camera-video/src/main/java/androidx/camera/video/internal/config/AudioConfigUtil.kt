@@ -61,6 +61,8 @@ public object AudioConfigUtil {
 
     // Defaults to Camcorder as this should be the source closest to the camera
     public const val AUDIO_SOURCE_DEFAULT: Int = AudioSpec.SOURCE_CAMCORDER
+    /** Whether the audio capture is privacy sensitive if unspecified. */
+    public const val PRIVACY_SENSITIVE_DEFAULT: Boolean = true
 
     private const val AAC_DEFAULT_PROFILE = MediaCodecInfo.CodecProfileLevel.AACObjectLC
 
@@ -302,6 +304,7 @@ public object AudioConfigUtil {
             .setChannelCount(resolvedChannelCount)
             .setCaptureSampleRate(resolvedSampleRates.captureRate)
             .setEncodeSampleRate(resolvedSampleRates.encodeRate)
+            .setPrivacySensitive(resolveAudioRecordPrivacySensitive(audioSpec, resolvedAudioSource))
             .build()
     }
 
@@ -342,6 +345,47 @@ public object AudioConfigUtil {
             }
         return configSupplier.get()
     }
+
+    /**
+     * The audio sources for which the platform allows setting whether the audio capture is privacy
+     * sensitive. Other audio sources keep the platform default.
+     *
+     * @see android.media.AudioRecord.Builder.setPrivacySensitive
+     */
+    private val PRIVACY_SENSITIVE_CONFIGURABLE_SOURCES =
+        setOf(
+            AudioSpec.SOURCE_MIC,
+            AudioSpec.SOURCE_CAMCORDER,
+            AudioSpec.SOURCE_VOICE_RECOGNITION,
+            AudioSpec.SOURCE_VOICE_COMMUNICATION,
+            AudioSpec.SOURCE_UNPROCESSED,
+            AudioSpec.SOURCE_VOICE_PERFORMANCE,
+        )
+
+    /**
+     * Resolves whether the audio capture is privacy sensitive. It is [PRIVACY_SENSITIVE_DEFAULT] if
+     * unspecified in [audioSpec].
+     */
+    @JvmStatic
+    public fun resolvePrivacySensitive(audioSpec: AudioSpec): Boolean =
+        audioSpec.privacySensitive ?: PRIVACY_SENSITIVE_DEFAULT
+
+    /**
+     * Resolves whether the audio capture is privacy sensitive for the [android.media.AudioRecord],
+     * or `null` to keep the platform default for an audio source that isn't in
+     * [PRIVACY_SENSITIVE_CONFIGURABLE_SOURCES], such as [AudioSpec.SOURCE_DEFAULT].
+     *
+     * @see android.media.AudioRecord.Builder.setPrivacySensitive
+     */
+    private fun resolveAudioRecordPrivacySensitive(
+        audioSpec: AudioSpec,
+        audioSource: Int,
+    ): Boolean? =
+        if (audioSource in PRIVACY_SENSITIVE_CONFIGURABLE_SOURCES) {
+            resolvePrivacySensitive(audioSpec)
+        } else {
+            null
+        }
 
     public fun resolveAudioSource(audioSpec: AudioSpec): Int {
         var resolvedAudioSource = audioSpec.source
