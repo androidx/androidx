@@ -31,6 +31,254 @@
 #     Zsh:  compdef _androidx_gradlew_zsh_complete gw
 #
 
+# ==============================================================================
+# Task registries
+#
+# To add a new task:
+#   - Root task (valid as `./gradlew :<task>` and `./gradlew <task>`):
+#       Add to _ANDROIDX_GRADLEW_ROOT_TASKS.
+#   - Base task (valid unqualified as `./gradlew <task>`):
+#       Add to _ANDROIDX_GRADLEW_BASE_TASKS.
+#   - Project task (valid as `./gradlew :<project>:<task>`):
+#       Add to the appropriate capability block in
+#       _androidx_gradlew_tasks_for_capability (and, if needed, detect a new
+#       capability tag in _androidx_gradlew_detect_project_capabilities).
+# ==============================================================================
+
+# Tasks registered on the root AndroidX project (`:`). Suggested both when
+# typing `./gradlew :` (alongside top-level projects) and `./gradlew ` (no colon).
+_ANDROIDX_GRADLEW_ROOT_TASKS=(
+  "aswb"
+  "bOS"
+  "buildOnServer"
+  "createAllArchives"
+  "createArchive"
+  "createProject"
+  "dependencies"
+  "help"
+  "projects"
+  "studio"
+  "tasks"
+)
+
+# Additional unqualified tasks suggested when typing `./gradlew ` (no leading
+# colon), in addition to _ANDROIDX_GRADLEW_ROOT_TASKS. These run across
+# subprojects rather than on the root project itself.
+_ANDROIDX_GRADLEW_BASE_TASKS=(
+  "assemble"
+  "build"
+  "check"
+  "checkApi"
+  "clean"
+  "connectedAndroidTest"
+  "connectedCheck"
+  "docs"
+  "generateApi"
+  "javaFormat"
+  "ktCheck"
+  "ktFormat"
+  "lint"
+  "publish"
+  "publishToMavenLocal"
+  "test"
+  "updateApi"
+  "updateApiLintBaseline"
+  "verifyDependencyVersions"
+)
+
+# Emit project-scoped tasks enabled by a given capability tag (one per line).
+# Capabilities are detected from a project's build.gradle in
+# _androidx_gradlew_detect_project_capabilities.
+# Arguments:
+#   $1 (capability): Capability tag name (e.g. "android_library", "kmp_android").
+_androidx_gradlew_tasks_for_capability() {
+  case "$1" in
+    gradle_project)
+      # Available on any project registered in settings.gradle, including
+      # container/grouping projects without a build.gradle (e.g. `:compose:ui`).
+      printf '%s\n' \
+        help \
+        projects \
+        tasks
+      ;;
+    build_project)
+      # Requires a build.gradle(.kts) (not available on empty container projects).
+      printf '%s\n' \
+        clean \
+        dependencies
+      ;;
+    androidx)
+      printf '%s\n' \
+        bOS \
+        buildOnServer \
+        javaFormat \
+        ktCheck \
+        ktFormat
+      ;;
+    docs)
+      printf '%s\n' \
+        bOS \
+        buildOnServer \
+        docs
+      ;;
+    buildable)
+      printf '%s\n' \
+        assemble \
+        build \
+        check \
+        lint
+      ;;
+    android_library)
+      # In AndroidX, `com.android.library` disables the debug build type and
+      # runs tests against the release build type (`testBuildType = "release"`).
+      printf '%s\n' \
+        assembleAndroidTest \
+        assembleRelease \
+        bundleReleaseAar \
+        compileReleaseAndroidTestSources \
+        compileReleaseSources \
+        connectedAndroidTest \
+        connectedCheck \
+        connectedReleaseAndroidTest \
+        ftlmediumphoneapi35releaseAndroidTest \
+        ftlmediumphoneapi37releaseAndroidTest \
+        lintRelease \
+        runErrorProneRelease \
+        test \
+        testReleaseUnitTest
+      ;;
+    android_app)
+      printf '%s\n' \
+        assembleAndroidTest \
+        assembleDebug \
+        assembleRelease \
+        compileDebugAndroidTestSources \
+        compileReleaseSources \
+        connectedAndroidTest \
+        connectedCheck \
+        connectedDebugAndroidTest \
+        ftlmediumphoneapi37debugAndroidTest \
+        installDebug \
+        installDebugAndroidTest \
+        lintDebug \
+        lintRelease \
+        runErrorProneRelease \
+        test \
+        testDebugUnitTest
+      ;;
+    android_test)
+      printf '%s\n' \
+        assembleDebug \
+        assembleRelease \
+        compileReleaseSources \
+        connectedAndroidTest \
+        connectedCheck \
+        connectedDebugAndroidTest \
+        connectedReleaseAndroidTest \
+        installDebug \
+        lintDebug \
+        lintRelease \
+        runErrorProneRelease
+      ;;
+    jvm)
+      printf '%s\n' \
+        jar \
+        lintJvm \
+        runErrorProne \
+        test \
+        testClasses
+      ;;
+    kotlin_jvm)
+      printf '%s\n' \
+        compileKotlin
+      ;;
+    kmp)
+      printf '%s\n' \
+        compileCommonMainKotlinMetadata
+      ;;
+    kmp_android)
+      printf '%s\n' \
+        compileAndroidDeviceTestSources \
+        compileAndroidHostTestSources \
+        connectedAndroidDeviceTest \
+        connectedCheck \
+        ftlmediumphoneapi35androidDeviceTest \
+        installAndroidDeviceTest \
+        lintAndroidMain \
+        testAndroidHostTest
+      ;;
+    kmp_jvm)
+      printf '%s\n' \
+        jvmTest \
+        lintJvm
+      ;;
+    kmp_jvm_errorprone)
+      printf '%s\n' \
+        runErrorProne
+      ;;
+    kmp_desktop)
+      printf '%s\n' \
+        desktopTest
+      ;;
+    kmp_linux_x64)
+      printf '%s\n' \
+        compileKotlinLinuxX64 \
+        compileTestKotlinLinuxX64
+      ;;
+    kmp_linux_arm64)
+      printf '%s\n' \
+        compileKotlinLinuxArm64
+      ;;
+    kmp_linux_x64_stubs)
+      printf '%s\n' \
+        compileKotlinLinuxx64Stubs \
+        compileTestKotlinLinuxx64Stubs
+      ;;
+    kmp_mingw_x64)
+      printf '%s\n' \
+        compileKotlinMingwX64
+      ;;
+    kmp_ios_arm64)
+      printf '%s\n' \
+        compileKotlinIosArm64
+      ;;
+    kmp_macos_arm64)
+      printf '%s\n' \
+        compileKotlinMacosArm64
+      ;;
+    api_tasks)
+      printf '%s\n' \
+        checkApi \
+        generateApi \
+        updateApi \
+        updateApiLintBaseline
+      ;;
+    android_resource_api)
+      printf '%s\n' \
+        checkResourceApi
+      ;;
+    kmp_native_abi)
+      printf '%s\n' \
+        checkAbiNative \
+        checkAbiRelease \
+        updateAbiNative
+      ;;
+    publishable)
+      printf '%s\n' \
+        publish \
+        publishToMavenLocal
+      ;;
+    publishable_non_samples)
+      printf '%s\n' \
+        verifyDependencyVersions
+      ;;
+    maven_pom)
+      printf '%s\n' \
+        generatePomFileForMavenPublication
+      ;;
+  esac
+}
+
 # Walk upward from $PWD to locate the enclosing AndroidX settings.gradle.
 # Only activates inside an AndroidX frameworks/support/ checkout whose nearest
 # enclosing settings.gradle declares `includeProject(`. Stopping at the first
@@ -211,6 +459,481 @@ _androidx_gradlew_complete_projects() {
       }
     # LC_ALL=C ensures deterministic byte-order sorting regardless of user locale.
     ' "$settings_file" | LC_ALL=C command sort
+  )
+}
+
+# Verify that a normalized Gradle project path (e.g. ":core:core" or
+# ":compose:material3:material3:material3-samples") is a complete project
+# registered via `includeProject(...)` in settings.gradle, and resolve its
+# build.gradle (or build.gradle.kts) path.
+#
+# Handles default paths derived from the project invocation as well as custom
+# string paths and `new File(<rootVar>, "...")` entries in settings.gradle.
+#
+# Arguments:
+#   $1 (project_path): Normalized Gradle project path starting with ':'.
+#   $2 (settings_file): Path to AndroidX's settings.gradle.
+# Prints:
+#   Absolute path to the project's build.gradle(.kts) if present, or empty string
+#   if the project is registered without a build file.
+# Returns:
+#   0 if project_path is a registered project in settings.gradle; 1 otherwise.
+_androidx_gradlew_resolve_project_build_file() {
+  local project_path="$1"
+  local settings_file="$2"
+  local root_dir="${settings_file%/settings.gradle}"
+
+  local rel_dir
+  rel_dir="$(
+    GRADLEC_PROJ="$project_path" \
+    command awk '
+      # Track helper root directory variables such as:
+      #   File samplesRoot = new File(rootDir, "samples")
+      #   File externalRoot = new File(rootDir, "../../external")
+      /^[ \t]*(File|def)[ \t]+[A-Za-z0-9_]+[ \t]*=[ \t]*new[ \t]+File\([ \t]*rootDir[ \t]*,[ \t]*"/ {
+        line = $0
+        sub(/^[ \t]*(File|def)[ \t]+/, "", line)
+        var_name = line
+        sub(/[ \t]*=.*/, "", var_name)
+        sub(/^[^"]*"/, "", line)
+        q = index(line, "\"")
+        if (q > 0) {
+          roots[var_name] = substr(line, 1, q - 1)
+        }
+        next
+      }
+
+      /^[ \t]*includeProject\([ \t]*"/ {
+        line = $0
+        sub(/^[ \t]*includeProject\([ \t]*"/, "", line)
+        q = index(line, "\"")
+        if (q == 0) next
+        proj = substr(line, 1, q - 1)
+        if (proj != ENVIRON["GRADLEC_PROJ"]) next
+
+        found = 1
+        rest = substr(line, q + 1)
+
+        # Custom string path: includeProject(":a:b", "custom/dir", ...)
+        if (rest ~ /^[ \t]*,[ \t]*"/) {
+          sub(/^[ \t]*,[ \t]*"/, "", rest)
+          q2 = index(rest, "\"")
+          if (q2 > 0) {
+            print substr(rest, 1, q2 - 1)
+            exit 0
+          }
+        }
+
+        # Custom File path: includeProject(":a", new File(samplesRoot, "Dir"), ...)
+        if (rest ~ /^[ \t]*,[ \t]*new[ \t]+File\([ \t]*[A-Za-z0-9_]+[ \t]*,[ \t]*"/) {
+          sub(/^[ \t]*,[ \t]*new[ \t]+File\([ \t]*/, "", rest)
+          var_name = rest
+          sub(/[ \t]*,.*/, "", var_name)
+          sub(/^[^"]*"/, "", rest)
+          q2 = index(rest, "\"")
+          if (q2 > 0) {
+            sub_dir = substr(rest, 1, q2 - 1)
+            if (var_name == "rootDir") {
+              print sub_dir
+            } else if (var_name in roots) {
+              print roots[var_name] "/" sub_dir
+            }
+            exit 0
+          }
+        }
+
+        # Default path derived from project invocation (":a:b" -> "a/b").
+        default_dir = substr(proj, 2)
+        gsub(/:/, "/", default_dir)
+        print default_dir
+        exit 0
+      }
+
+      END {
+        if (!found) exit 1
+      }
+    ' "$settings_file"
+  )" || return 1
+
+  if [[ -n "$rel_dir" ]]; then
+    if [[ -f "$root_dir/$rel_dir/build.gradle" ]]; then
+      printf '%s\n' "$root_dir/$rel_dir/build.gradle"
+    elif [[ -f "$root_dir/$rel_dir/build.gradle.kts" ]]; then
+      printf '%s\n' "$root_dir/$rel_dir/build.gradle.kts"
+    fi
+  fi
+  return 0
+}
+
+# Inspect a project's build.gradle (or build.gradle.kts) and print capability
+# tags (one per line) describing which task groups apply to that project.
+#
+# Arguments:
+#   $1 (build_file): Path to build.gradle(.kts), or empty string.
+_androidx_gradlew_detect_project_capabilities() {
+  local build_file="$1"
+
+  if [[ -z "$build_file" || ! -f "$build_file" ]]; then
+    # Registered container project with no build.gradle (e.g. `:compose:ui`):
+    # only built-in Gradle project inspection tasks apply.
+    printf '%s\n' "gradle_project"
+    return 0
+  fi
+
+  command awk '
+    BEGIN {
+      in_block_comment = 0
+      in_triple_quote = ""
+      brace_depth = 0
+      kmp_depth = -1
+      bcv_disabled = 0
+      is_samples = 0
+    }
+    {
+      raw = $0
+
+      # Strip /* ... */ block comments and // line comments while skipping
+      # string literals so /* or // inside quotes (e.g. "jni/**") or after //
+      # do not trigger block comment mode.
+      if (!in_block_comment && in_triple_quote == "" &&
+          index(raw, "/*") == 0 && index(raw, "//") == 0 &&
+          index(raw, "\"\"\"") == 0 && index(raw, "\047\047\047") == 0) {
+        line = raw
+      } else {
+        line = ""
+        in_quote = ""
+        n = length(raw)
+        i = 1
+        while (i <= n) {
+          if (in_block_comment) {
+            if (substr(raw, i, 2) == "*/") {
+              in_block_comment = 0
+              i += 2
+            } else {
+              i++
+            }
+            continue
+          }
+          if (in_triple_quote != "") {
+            if (substr(raw, i, 3) == in_triple_quote) {
+              line = line in_triple_quote
+              in_triple_quote = ""
+              i += 3
+            } else {
+              line = line substr(raw, i, 1)
+              i++
+            }
+            continue
+          }
+          ch = substr(raw, i, 1)
+          if (in_quote != "") {
+            if (ch == "\\" && i < n) {
+              line = line substr(raw, i, 2)
+              i += 2
+            } else {
+              line = line ch
+              if (ch == in_quote) {
+                in_quote = ""
+              }
+              i++
+            }
+            continue
+          }
+          two = substr(raw, i, 2)
+          if (two == "//") {
+            break
+          }
+          if (two == "/*") {
+            in_block_comment = 1
+            line = line " "
+            i += 2
+            continue
+          }
+          if (ch == "\"" || ch == "\047") {
+            three = substr(raw, i, 3)
+            if (three == "\"\"\"" || three == "\047\047\047") {
+              in_triple_quote = three
+              line = line three
+              i += 3
+            } else {
+              in_quote = ch
+              line = line ch
+              i++
+            }
+            continue
+          }
+          line = line ch
+          i++
+        }
+      }
+
+      if (line ~ /^[ \t]*$/) next
+
+      # Detect applied plugins on plugin declaration lines (`id(...)`, `id "..."`,
+      # `apply plugin: ...`, `apply(plugin = ...)`).
+      if (line ~ /(id[ \t]*(\(|["\047])|plugin[ \t]*[:=])/) {
+        if (line ~ /["\047]AndroidXPlugin["\047]/ ||
+            line ~ /plugin[ \t]*:[ \t]*AndroidXPlugin([^A-Za-z0-9_]|$)/) {
+          caps["androidx"] = 1
+        }
+        if (line ~ /["\047]AndroidXDocsPlugin["\047]/ ||
+            line ~ /plugin[ \t]*:[ \t]*AndroidXDocsPlugin([^A-Za-z0-9_]|$)/) {
+          caps["docs"] = 1
+        }
+        if (line ~ /["\047]com\.android\.library["\047]/) {
+          caps["android_library"] = 1
+        }
+        if (line ~ /["\047]com\.android\.application["\047]/) {
+          caps["android_app"] = 1
+        }
+        if (line ~ /["\047]com\.android\.test["\047]/) {
+          caps["android_test"] = 1
+        }
+        if (line ~ /["\047]com\.android\.kotlin\.multiplatform\.library["\047]/) {
+          caps["kmp"] = 1
+          caps["kmp_android"] = 1
+        }
+        if (line ~ /["\047](org\.jetbrains\.kotlin\.multiplatform|kotlin-multiplatform)["\047]/) {
+          caps["kmp"] = 1
+        }
+        if (line ~ /["\047](java|java-library)["\047]/) {
+          caps["jvm"] = 1
+        }
+        if (line ~ /["\047](kotlin|org\.jetbrains\.kotlin\.jvm)["\047]/) {
+          caps["kotlin_jvm"] = 1
+        }
+        if (line ~ /["\047]java-gradle-plugin["\047]/) {
+          caps["java_gradle_plugin"] = 1
+        }
+      }
+
+      # Detect `androidx { type = SoftwareType.<TYPE> }` for API & publishing tasks.
+      if (line ~ /type[ \t]*(\.set\(|=[ \t]*)SoftwareType\.[A-Z0-9_]+/ &&
+          match(line, /SoftwareType\.[A-Z0-9_]+/)) {
+        st = substr(line, RSTART + 13, RLENGTH - 13)
+        if (st == "PUBLISHED_LIBRARY" ||
+            st == "PUBLISHED_LIBRARY_ONLY_USED_BY_KOTLIN_CONSUMERS" ||
+            st == "PUBLISHED_TEST_LIBRARY" ||
+            st == "PUBLISHED_KOTLIN_ONLY_TEST_LIBRARY" ||
+            st == "SNAPSHOT_ONLY_TEST_LIBRARY_WITH_API_TASKS" ||
+            st == "SNAPSHOT_ONLY_LIBRARY_WITH_API_TASKS" ||
+            st == "STUBS" ||
+            st == "INTERNAL_LIBRARY_WITH_API_TASKS") {
+          caps["api_tasks"] = 1
+        }
+        if (st == "PUBLISHED_LIBRARY" ||
+            st == "PUBLISHED_PROTO_LIBRARY" ||
+            st == "PUBLISHED_LIBRARY_ONLY_USED_BY_KOTLIN_CONSUMERS" ||
+            st == "PUBLISHED_TEST_LIBRARY" ||
+            st == "PUBLISHED_KOTLIN_ONLY_TEST_LIBRARY" ||
+            st == "SNAPSHOT_ONLY_LIBRARY" ||
+            st == "SNAPSHOT_ONLY_LIBRARY_WITH_API_TASKS" ||
+            st == "SNAPSHOT_ONLY_LIBRARY_ONLY_USED_BY_KOTLIN_CONSUMERS" ||
+            st == "SNAPSHOT_ONLY_TEST_LIBRARY_WITH_API_TASKS" ||
+            st == "SAMPLES" ||
+            st == "STUBS" ||
+            st == "ANNOTATION_PROCESSOR" ||
+            st == "ANNOTATION_PROCESSOR_UTILS" ||
+            st == "GRADLE_PLUGIN" ||
+            st == "OTHER_CODE_PROCESSOR" ||
+            st == "STANDALONE_PUBLISHED_LINT") {
+          caps["publishable"] = 1
+        }
+        if (st == "SAMPLES") {
+          is_samples = 1
+        }
+      }
+
+      # Track brace depth (ignoring braces inside quoted strings) so we only
+      # inspect direct target declarations inside `androidXMultiplatform { ... }`
+      # and avoid false matches inside nested `sourceSets { ... }` blocks.
+      brace_line = line
+      gsub(/"[^"]*"/, "", brace_line)
+      gsub(/\047[^\047]*\047/, "", brace_line)
+      tmp_o = brace_line
+      opens = gsub(/\{/, "{", tmp_o)
+      tmp_c = brace_line
+      closes = gsub(/\}/, "}", tmp_c)
+
+      just_entered_kmp = 0
+      if (kmp_depth == -1 && line ~ /(^|[^A-Za-z0-9_])androidXMultiplatform[ \t]*\{/) {
+        caps["kmp"] = 1
+        kmp_depth = brace_depth + 1
+        just_entered_kmp = 1
+      }
+
+      if (kmp_depth != -1 && (brace_depth == kmp_depth || just_entered_kmp)) {
+        if (line ~ /(^|[^A-Za-z0-9_.])androidLibrary[ \t]*(\(|\{)/) {
+          caps["kmp_android"] = 1
+        }
+        if (line ~ /(^|[^A-Za-z0-9_.])jvm[ \t]*(\(|\{)/) {
+          caps["kmp_jvm"] = 1
+        }
+        if (line ~ /(^|[^A-Za-z0-9_.])desktop[ \t]*(\(|\{)/) {
+          caps["kmp_desktop"] = 1
+        }
+        if (line ~ /(^|[^A-Za-z0-9_.])linux[ \t]*(\(|\{)/) {
+          caps["kmp_linux_x64"] = 1
+          caps["kmp_linux_arm64"] = 1
+          caps["kmp_native"] = 1
+        }
+        if (line ~ /(^|[^A-Za-z0-9_.])linuxX64[ \t]*(\(|\{)/) {
+          caps["kmp_linux_x64"] = 1
+          caps["kmp_native"] = 1
+        }
+        if (line ~ /(^|[^A-Za-z0-9_.])linuxArm64[ \t]*(\(|\{)/) {
+          caps["kmp_linux_arm64"] = 1
+          caps["kmp_native"] = 1
+        }
+        if (line ~ /(^|[^A-Za-z0-9_.])linuxX64Stubs[ \t]*(\(|\{)/) {
+          caps["kmp_linux_x64_stubs"] = 1
+          caps["kmp_native"] = 1
+        }
+        if (line ~ /(^|[^A-Za-z0-9_.])mingwX64[ \t]*(\(|\{)/) {
+          caps["kmp_mingw_x64"] = 1
+          caps["kmp_native"] = 1
+        }
+        if (line ~ /(^|[^A-Za-z0-9_.])ios[ \t]*(\(|\{)/ ||
+            line ~ /(^|[^A-Za-z0-9_.])iosArm64[ \t]*(\(|\{)/) {
+          caps["kmp_ios_arm64"] = 1
+          caps["kmp_native"] = 1
+        }
+        if (line ~ /(^|[^A-Za-z0-9_.])mac[ \t]*(\(|\{)/ ||
+            line ~ /(^|[^A-Za-z0-9_.])macosArm64[ \t]*(\(|\{)/) {
+          caps["kmp_macos_arm64"] = 1
+          caps["kmp_native"] = 1
+        }
+        if (line ~ /(^|[^A-Za-z0-9_.])(iosSimulatorArm64|watchos|watchosArm64|watchosDeviceArm64|watchosSimulatorArm64|tvos|tvosArm64|tvosSimulatorArm64)[ \t]*(\(|\{)/) {
+          caps["kmp_native"] = 1
+        }
+        if (line ~ /enableBinaryCompatibilityValidator[ \t]*=[ \t]*false/) {
+          bcv_disabled = 1
+        }
+      }
+
+      brace_depth = brace_depth + opens - closes
+      if (brace_depth < 0) brace_depth = 0
+      if (kmp_depth != -1 && brace_depth < kmp_depth) {
+        kmp_depth = -1
+      }
+    }
+    END {
+      caps["gradle_project"] = 1
+      caps["build_project"] = 1
+      if ("docs" in caps) {
+        # Docs projects (`:docs-tip-of-tree`, `:docs-public`) disable standard
+        # KMP/Android tasks in AndroidXDocsImplPlugin.
+        delete caps["kmp"]
+        delete caps["kmp_android"]
+      } else {
+        if (("kotlin_jvm" in caps) || ("java_gradle_plugin" in caps)) {
+          caps["jvm"] = 1
+        }
+        if ("kmp" in caps) {
+          # KMP projects do not register standalone non-KMP JVM/Kotlin tasks.
+          delete caps["jvm"]
+          delete caps["kotlin_jvm"]
+        }
+        if (("android_library" in caps) || ("android_app" in caps) || ("android_test" in caps) || ("jvm" in caps) || ("kmp" in caps)) {
+          caps["buildable"] = 1
+        }
+        if (("kmp_jvm" in caps) && !("kmp_android" in caps)) {
+          caps["kmp_jvm_errorprone"] = 1
+        }
+        if (("api_tasks" in caps) && (("android_library" in caps) || ("kmp_android" in caps))) {
+          caps["android_resource_api"] = 1
+        }
+        if (("kmp" in caps) && ("kmp_native" in caps) && ("api_tasks" in caps) && !bcv_disabled) {
+          caps["kmp_native_abi"] = 1
+        }
+        if (("publishable" in caps) && !is_samples) {
+          caps["publishable_non_samples"] = 1
+        }
+        if (("publishable" in caps) && !("kmp" in caps) && !("java_gradle_plugin" in caps) && !("android_app" in caps)) {
+          caps["maven_pom"] = 1
+        }
+      }
+      for (cap in caps) {
+        if (caps[cap]) {
+          print cap
+        }
+      }
+    }
+  ' "$build_file"
+}
+
+# Complete AndroidX Gradle tasks depending on cursor context:
+#   1. No colon yet (`./gradlew ` or `./gradlew st`): base tasks + root tasks.
+#   2. Single leading colon (`./gradlew :` or `./gradlew :st`): root tasks (`:<task>`).
+#   3. `<project>:<task_prefix>` where `<project>` is a complete project in
+#      settings.gradle: project tasks matching the project's build.gradle.
+#
+# Arguments:
+#   $1 (cur): The current argument token being typed.
+#   $2 (settings_file): Path to AndroidX's settings.gradle.
+# Appends matching candidates to Bash's built-in COMPREPLY array.
+_androidx_gradlew_complete_tasks() {
+  local cur="$1"
+  local settings_file="$2"
+
+  if [[ -n "$cur" && ! "$cur" =~ ^[A-Za-z0-9_.:-]+$ ]]; then
+    return 0
+  fi
+
+  local task
+
+  # Case 1: No colon yet — suggest base tasks (including root tasks) with no
+  # leading colon.
+  if [[ "$cur" != *:* ]]; then
+    while IFS= read -r task; do
+      if [[ "$task" == "$cur"* ]]; then
+        COMPREPLY+=("$task")
+      fi
+    done < <(
+      printf '%s\n' "${_ANDROIDX_GRADLEW_ROOT_TASKS[@]}" "${_ANDROIDX_GRADLEW_BASE_TASKS[@]}" |
+        LC_ALL=C command sort -u
+    )
+    return 0
+  fi
+
+  # Case 2: Leading colon with no second colon (e.g. `:` or `:bO`) — suggest
+  # root project tasks prefixed with `:`.
+  if [[ "$cur" == :* && "${cur#:}" != *:* ]]; then
+    local root_prefix="${cur#:}"
+    while IFS= read -r task; do
+      if [[ "$task" == "$root_prefix"* ]]; then
+        COMPREPLY+=(":$task")
+      fi
+    done < <(
+      printf '%s\n' "${_ANDROIDX_GRADLEW_ROOT_TASKS[@]}" | LC_ALL=C command sort -u
+    )
+    return 0
+  fi
+
+  # Case 3: `<project>:<task_prefix>` — only suggest tasks if `<project>` is a
+  # complete registered project in settings.gradle.
+  local task_prefix="${cur##*:}"
+  local raw_project="${cur%:"$task_prefix"}"
+  local lookup_project="$raw_project"
+  if [[ "$lookup_project" != :* ]]; then
+    lookup_project=":$lookup_project"
+  fi
+
+  local build_file=""
+  if ! build_file="$(_androidx_gradlew_resolve_project_build_file "$lookup_project" "$settings_file")"; then
+    return 0
+  fi
+
+  local cap
+  while IFS= read -r task; do
+    if [[ "$task" == "$task_prefix"* ]]; then
+      COMPREPLY+=("${raw_project}:${task}")
+    fi
+  done < <(
+    while IFS= read -r cap; do
+      _androidx_gradlew_tasks_for_capability "$cap"
+    done < <(_androidx_gradlew_detect_project_capabilities "$build_file") |
+      LC_ALL=C command sort -u
   )
 }
 
@@ -715,9 +1438,39 @@ _androidx_gradlew_complete_core() {
     return 0
   fi
 
-  # shellcheck disable=SC2034
-  _androidx_gradlew_nospace=1
-  _androidx_gradlew_complete_projects "$cur" "$settings_file"
+  # When the user has typed just `./gradlew ` (empty token, no colon), only
+  # suggest base tasks rather than listing all top-level projects.
+  if [[ -n "$cur" ]]; then
+    _androidx_gradlew_complete_projects "$cur" "$settings_file"
+  fi
+  local project_count="${#COMPREPLY[@]}"
+
+  _androidx_gradlew_complete_tasks "$cur" "$settings_file"
+  local total_count="${#COMPREPLY[@]}"
+  local task_count=$((total_count - project_count))
+
+  # Merge and deduplicate when both projects and tasks produced candidates
+  # (e.g. a project that has both a `:test` subproject and a `test` task).
+  if [[ "$project_count" -gt 0 && "$task_count" -gt 0 ]]; then
+    local -a deduped
+    deduped=()
+    local item
+    while IFS= read -r item; do
+      deduped+=("$item")
+    done < <(printf '%s\n' "${COMPREPLY[@]}" | LC_ALL=C command sort -u)
+    COMPREPLY=("${deduped[@]}")
+  fi
+
+  if [[ "$project_count" -eq 0 && "$task_count" -gt 0 ]]; then
+    # Only task matches: allow a trailing space after a complete task match.
+    # shellcheck disable=SC2034
+    _androidx_gradlew_nospace=0
+  else
+    # Project path or mixed project/task matches: suppress trailing space so
+    # the user can keep drilling into `:subprojects` or append `:taskName`.
+    # shellcheck disable=SC2034
+    _androidx_gradlew_nospace=1
+  fi
 }
 
 # Main Bash programmable completion entrypoint registered via `complete -F`.

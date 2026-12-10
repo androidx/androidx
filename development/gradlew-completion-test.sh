@@ -69,6 +69,14 @@ setup_fixture() {
 
   mkdir -p \
     "${root}/home" \
+    "${support_dir}/benchmark/macrobenchmark-test" \
+    "${support_dir}/core/core/integration-tests/testapp" \
+    "${support_dir}/docs-tip-of-tree" \
+    "${support_dir}/gradle-plugin/plugin" \
+    "${support_dir}/jvm/jvm-lib" \
+    "${support_dir}/kmp/kmp-jvm-only" \
+    "${support_dir}/kmp/kmp-lib" \
+    "${support_dir}/samples/MySamples" \
     "${support_dir}/xr/scenecore/scenecore/src/test/kotlin/androidx/xr/scenecore/sub" \
     "${support_dir}/xr/compose/compose/samples/src/androidTest/kotlin/androidx/xr/compose/samples" \
     "${support_dir}/playground-projects/activity-playground/app/subdir" \
@@ -79,13 +87,129 @@ setup_fixture() {
 
   cat > "${support_dir}/settings.gradle" <<'EOF'
 rootProject.name = "androidx"
+File samplesRoot = new File(rootDir, "samples")
+includeProject(":benchmark:macrobenchmark-test", [BuildType.MAIN])
+includeProject(":compose:ui", [BuildType.COMPOSE])
+includeProject(":compose:ui:ui", [BuildType.COMPOSE])
 includeProject(":core:core", [BuildType.MAIN])
 includeProject(":core:core-ktx", [BuildType.MAIN])
 includeProject(":core:core:integration-tests:testapp", [BuildType.MAIN])
-includeProject(":compose:ui:ui", [BuildType.COMPOSE])
+includeProject(":docs-tip-of-tree", [BuildType.DOCS])
+includeProject(":gradle-plugin:plugin", [BuildType.MAIN])
+includeProject(":jvm:jvm-lib", [BuildType.MAIN])
+includeProject(":kmp:kmp-jvm-only", [BuildType.MAIN])
+includeProject(":kmp:kmp-lib", [BuildType.MAIN])
+includeProject(":samples:my-samples", new File(samplesRoot, "MySamples"), [BuildType.MAIN])
 includeProject(":xr:compose:compose:compose-samples", "xr/compose/compose/samples", [BuildType.XR])
 includeProject(":xr:scenecore:scenecore", [BuildType.MAIN])
 includeProject(":xr:scenecore:scenecore-testing", [BuildType.MAIN])
+EOF
+
+  cat > "${support_dir}/docs-tip-of-tree/build.gradle" <<'EOF'
+plugins {
+    id("AndroidXDocsPlugin")
+    id("com.android.kotlin.multiplatform.library")
+}
+androidXMultiplatform {
+    androidLibrary {}
+}
+EOF
+
+  cat > "${support_dir}/core/core/build.gradle" <<'EOF'
+plugins {
+    id("AndroidXPlugin")
+    id("com.android.library")
+}
+androidx {
+    type = SoftwareType.PUBLISHED_LIBRARY
+}
+EOF
+
+  cat > "${support_dir}/core/core/integration-tests/testapp/build.gradle" <<'EOF'
+plugins {
+    id("AndroidXPlugin")
+    id("com.android.application")
+}
+EOF
+
+  cat > "${support_dir}/benchmark/macrobenchmark-test/build.gradle" <<'EOF'
+plugins {
+    id("AndroidXPlugin")
+    id("com.android.test")
+}
+EOF
+
+  cat > "${support_dir}/jvm/jvm-lib/build.gradle.kts" <<'EOF'
+plugins {
+    id("AndroidXPlugin")
+    id("kotlin")
+}
+androidx {
+    type.set(SoftwareType.PUBLISHED_LIBRARY)
+}
+EOF
+
+  cat > "${support_dir}/gradle-plugin/plugin/build.gradle" <<'EOF'
+plugins {
+    id("AndroidXPlugin")
+    id("java-gradle-plugin")
+}
+androidx {
+    type = SoftwareType.GRADLE_PLUGIN
+}
+EOF
+
+  cat > "${support_dir}/kmp/kmp-lib/build.gradle" <<'EOF'
+plugins {
+    id("AndroidXPlugin")
+    // id("com.android.application")
+    /* id("AndroidXDocsPlugin") */
+}
+androidXMultiplatform {
+    androidLibrary {}
+    jvm()
+    desktop()
+    linux()
+    linuxX64Stubs()
+    mingwX64()
+    iosArm64()
+    macosArm64()
+
+    sourceSets {
+        commonMain {
+            dependencies {
+                // Keep nested blocks isolated from target detection.
+            }
+        }
+    }
+}
+androidx {
+    type = SoftwareType.PUBLISHED_LIBRARY
+}
+EOF
+
+  cat > "${support_dir}/kmp/kmp-jvm-only/build.gradle" <<'EOF'
+plugins {
+    id("AndroidXPlugin")
+}
+androidXMultiplatform {
+    jvm()
+    linuxX64()
+    enableBinaryCompatibilityValidator = false
+}
+androidx {
+    type = SoftwareType.PUBLISHED_LIBRARY
+}
+EOF
+
+  cat > "${support_dir}/samples/MySamples/build.gradle" <<'EOF'
+plugins {
+    id("AndroidXPlugin")
+    id("com.android.library")
+}
+androidx {
+    type = SoftwareType.SAMPLES
+}
 EOF
 
   touch \
@@ -382,7 +506,83 @@ run_bash_suite() {
   reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
   assert_eq "bash --tests honors custom settings.gradle path and androidTest fallback" "androidx.xr.compose.samples.SampleUiTest" "$reply"
 
-  # 13. COMP_WORDBREAKS still untouched after all completion runs
+  # 13. Task completion: unqualified base & root tasks, and `:task` root tasks
+  output="$(run_bash_complete "$support_dir" "./gradlew doc")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash unqualified base task doc" "docs|docs-tip-of-tree" "$reply"
+  assert_eq "bash single unqualified task restores space" "-o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :bO")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash root :bO tasks" "bOS" "$reply"
+  assert_eq "bash multiple root tasks keep nospace" "+o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :buildO")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash single root task restores space" "buildOnServer" "$reply"
+  assert_eq "bash single root task compopt" "+o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :doc")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash :doc matches project :docs-tip-of-tree and not base task :docs" "docs-tip-of-tree" "$reply"
+
+  # 14. Task completion across project skeleton types
+  output="$(run_bash_complete "$support_dir" "./gradlew :docs-tip-of-tree:")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash docs project tasks exclude KMP/Android tasks" "bOS|buildOnServer|clean|dependencies|docs|help|projects|tasks" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:integration-tests:testapp:")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash android_app project tasks" "assemble|assembleAndroidTest|assembleDebug|assembleRelease|bOS|build|buildOnServer|check|clean|compileDebugAndroidTestSources|compileReleaseSources|connectedAndroidTest|connectedCheck|connectedDebugAndroidTest|dependencies|ftlmediumphoneapi37debugAndroidTest|help|installDebug|installDebugAndroidTest|javaFormat|ktCheck|ktFormat|lint|lintDebug|lintRelease|projects|runErrorProneRelease|tasks|test|testDebugUnitTest" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash android_library published project mixes subprojects and tasks" "assemble|assembleAndroidTest|assembleRelease|bOS|build|buildOnServer|bundleReleaseAar|check|checkApi|checkResourceApi|clean|compileReleaseAndroidTestSources|compileReleaseSources|connectedAndroidTest|connectedCheck|connectedReleaseAndroidTest|dependencies|ftlmediumphoneapi35releaseAndroidTest|ftlmediumphoneapi37releaseAndroidTest|generateApi|generatePomFileForMavenPublication|help|integration-tests:|javaFormat|ktCheck|ktFormat|lint|lintRelease|projects|publish|publishToMavenLocal|runErrorProneRelease|tasks|test|testReleaseUnitTest|updateApi|updateApiLintBaseline|verifyDependencyVersions" "$reply"
+  assert_eq "bash mixed subprojects and tasks keep nospace" "-o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew core:core:bundleR")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash single project task without leading colon" "bundleReleaseAar" "$reply"
+  assert_eq "bash single project task restores space" "+o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :benchmark:macrobenchmark-test:")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash android_test project tasks" "assemble|assembleDebug|assembleRelease|bOS|build|buildOnServer|check|clean|compileReleaseSources|connectedAndroidTest|connectedCheck|connectedDebugAndroidTest|connectedReleaseAndroidTest|dependencies|help|installDebug|javaFormat|ktCheck|ktFormat|lint|lintDebug|lintRelease|projects|runErrorProneRelease|tasks" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :jvm:jvm-lib:")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash kotlin_jvm build.gradle.kts project tasks" "assemble|bOS|build|buildOnServer|check|checkApi|clean|compileKotlin|dependencies|generateApi|generatePomFileForMavenPublication|help|jar|javaFormat|ktCheck|ktFormat|lint|lintJvm|projects|publish|publishToMavenLocal|runErrorProne|tasks|test|testClasses|updateApi|updateApiLintBaseline|verifyDependencyVersions" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :gradle-plugin:plugin:")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash java_gradle_plugin project tasks omit maven_pom and api_tasks" "assemble|bOS|build|buildOnServer|check|clean|dependencies|help|jar|javaFormat|ktCheck|ktFormat|lint|lintJvm|projects|publish|publishToMavenLocal|runErrorProne|tasks|test|testClasses|verifyDependencyVersions" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :kmp:kmp-lib:")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash kmp multi-target project tasks" "assemble|bOS|build|buildOnServer|check|checkAbiNative|checkAbiRelease|checkApi|checkResourceApi|clean|compileAndroidDeviceTestSources|compileAndroidHostTestSources|compileCommonMainKotlinMetadata|compileKotlinIosArm64|compileKotlinLinuxArm64|compileKotlinLinuxX64|compileKotlinLinuxx64Stubs|compileKotlinMacosArm64|compileKotlinMingwX64|compileTestKotlinLinuxX64|compileTestKotlinLinuxx64Stubs|connectedAndroidDeviceTest|connectedCheck|dependencies|desktopTest|ftlmediumphoneapi35androidDeviceTest|generateApi|help|installAndroidDeviceTest|javaFormat|jvmTest|ktCheck|ktFormat|lint|lintAndroidMain|lintJvm|projects|publish|publishToMavenLocal|tasks|testAndroidHostTest|updateAbiNative|updateApi|updateApiLintBaseline|verifyDependencyVersions" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :kmp:kmp-jvm-only:")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash kmp jvm-only with disabled BCV includes runErrorProne and omits ABI tasks" "assemble|bOS|build|buildOnServer|check|checkApi|clean|compileCommonMainKotlinMetadata|compileKotlinLinuxX64|compileTestKotlinLinuxX64|dependencies|generateApi|help|javaFormat|jvmTest|ktCheck|ktFormat|lint|lintJvm|projects|publish|publishToMavenLocal|runErrorProne|tasks|updateApi|updateApiLintBaseline|verifyDependencyVersions" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :samples:my-samples:")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash samples project resolves new File path and excludes API/verifyDependencyVersions" "assemble|assembleAndroidTest|assembleRelease|bOS|build|buildOnServer|bundleReleaseAar|check|clean|compileReleaseAndroidTestSources|compileReleaseSources|connectedAndroidTest|connectedCheck|connectedReleaseAndroidTest|dependencies|ftlmediumphoneapi35releaseAndroidTest|ftlmediumphoneapi37releaseAndroidTest|generatePomFileForMavenPublication|help|javaFormat|ktCheck|ktFormat|lint|lintRelease|projects|publish|publishToMavenLocal|runErrorProneRelease|tasks|test|testReleaseUnitTest" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :compose:ui:")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash container project without build.gradle emits gradle_project tasks and subprojects" "help|projects|tasks|ui" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core:integration-tests:")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash unregistered intermediate group emits subproject only, no tasks" "testapp" "$reply"
+
+  # 15. COMP_WORDBREAKS still untouched after all completion runs
   assert_eq "COMP_WORDBREAKS unchanged after completions" "$original_wordbreaks" "$COMP_WORDBREAKS"
 
   unset -f compopt
@@ -584,6 +784,39 @@ run_zsh_suite() {
   output="$(run_zsh_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:test --tests AlphaTest#alphaO")"
   compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
   assert_eq "zsh --tests simple class #method completion uses space suffix" " :AlphaTest#alphaOne" "$compadd_val"
+
+  # 9. Zsh task completion across project skeleton types and suffixes
+  output="$(run_zsh_complete "$support_dir" "./gradlew doc")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh unqualified base task doc uses space suffix" ":docs|:docs-tip-of-tree" "$compadd_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :bO")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh root :bO tasks use space suffix" " ::bOS" "$compadd_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :docs-tip-of-tree:")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh docs project tasks" " ::docs-tip-of-tree:bOS| ::docs-tip-of-tree:buildOnServer| ::docs-tip-of-tree:clean| ::docs-tip-of-tree:dependencies| ::docs-tip-of-tree:docs| ::docs-tip-of-tree:help| ::docs-tip-of-tree:projects| ::docs-tip-of-tree:tasks" "$compadd_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :core:core:integration-tests:testapp:installD")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh android_app installD tasks" " ::core:core:integration-tests:testapp:installDebug| ::core:core:integration-tests:testapp:installDebugAndroidTest" "$compadd_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :core:core:")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh mixed subprojects and tasks use empty suffix" "::core:core:assemble|::core:core:assembleAndroidTest|::core:core:assembleRelease|::core:core:bOS|::core:core:build|::core:core:buildOnServer|::core:core:bundleReleaseAar|::core:core:check|::core:core:checkApi|::core:core:checkResourceApi|::core:core:clean|::core:core:compileReleaseAndroidTestSources|::core:core:compileReleaseSources|::core:core:connectedAndroidTest|::core:core:connectedCheck|::core:core:connectedReleaseAndroidTest|::core:core:dependencies|::core:core:ftlmediumphoneapi35releaseAndroidTest|::core:core:ftlmediumphoneapi37releaseAndroidTest|::core:core:generateApi|::core:core:generatePomFileForMavenPublication|::core:core:help|::core:core:integration-tests:|::core:core:javaFormat|::core:core:ktCheck|::core:core:ktFormat|::core:core:lint|::core:core:lintRelease|::core:core:projects|::core:core:publish|::core:core:publishToMavenLocal|::core:core:runErrorProneRelease|::core:core:tasks|::core:core:test|::core:core:testReleaseUnitTest|::core:core:updateApi|::core:core:updateApiLintBaseline|::core:core:verifyDependencyVersions" "$compadd_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :kmp:kmp-lib:checkA")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh kmp checkA tasks" " ::kmp:kmp-lib:checkAbiNative| ::kmp:kmp-lib:checkAbiRelease| ::kmp:kmp-lib:checkApi" "$compadd_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :compose:ui:")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh container project without build.gradle mixes tasks and subproject with empty suffix" "::compose:ui:help|::compose:ui:projects|::compose:ui:tasks|::compose:ui:ui" "$compadd_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :compose:ui:h")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh container project single task uses space suffix" " ::compose:ui:help" "$compadd_val"
 
   export HOME="$saved_home"
 }
