@@ -82,8 +82,8 @@ class BenchmarkStatisticsTest {
 
         // THEN the interval should not contain zero
         // With simple symmetric data, BCa can be close to percentile, which is fine.
-        assertThat(ci.lower).isWithin(0.01).of(16.76)
-        assertThat(ci.upper).isWithin(0.01).of(22.0)
+        assertThat(ci.lower).isWithin(0.01).of(17.0)
+        assertThat(ci.upper).isWithin(0.01).of(23.0)
         assertThat(ci.lower).isGreaterThan(0.0)
     }
 
@@ -98,25 +98,24 @@ class BenchmarkStatisticsTest {
         val ci = calculateBCaCIMedianDifference(data1, data2, observedMedianDiff)
 
         // THEN the interval should contain zero
-        assertThat(ci.lower).isWithin(0.01).of(-2.24)
-        assertThat(ci.upper).isWithin(0.01).of(3.0)
+        assertThat(ci.lower).isWithin(0.01).of(-2.0)
+        assertThat(ci.upper).isWithin(0.01).of(4.0)
         assertThat(ci.lower).isLessThan(0.0)
         assertThat(ci.upper).isGreaterThan(0.0)
     }
 
     @Test
     fun calculateBCaCIMedianDifference_fallsBackToBootstrapCI_whenBiasIsUndefined() {
-        // GIVEN two datasets where all elements are identical within each set.
-        // This creates a scenario where all bootstrap replicates of the median difference
-        // are identical to the observed median difference.
-        val data1 = doubleArrayOf(10.0, 10.0, 10.0, 10.0, 10.0) // Median: 10.0
-        val data2 = doubleArrayOf(20.0, 20.0, 20.0, 20.0, 20.0) // Median: 20.0
-        val observedMedianDiff = 10.0
+        // GIVEN two constant datasets (true median diff = 10.0) and a deliberately mismatched
+        // observedMedianDiff = 5.0 to force proportionBelow == 0.0 (undefined z₀) and exercise
+        // the fallback path.
+        val data1 = doubleArrayOf(10.0, 10.0, 10.0, 10.0, 10.0)
+        val data2 = doubleArrayOf(20.0, 20.0, 20.0, 20.0, 20.0)
+        val observedMedianDiff = 5.0
 
-        // In this case, every bootstrap median difference will be exactly 10.0.
-        // This makes the proportion of bootstrap replicates less than the observed median diff
-        // (10.0)
-        // equal to 0. The bias-correction factor (z₀) becomes infinite, and the BCa method
+        // In this case, every bootstrap median difference (10.0) is strictly greater than
+        // observedMedianDiff (5.0), so proportionBelow == 0.0.
+        // The bias-correction factor (z₀) becomes infinite, and the BCa method
         // must fall back to the standard percentile bootstrap method.
 
         // and GIVEN the standard output is redirected to capture the warning
@@ -147,6 +146,54 @@ class BenchmarkStatisticsTest {
 
         // FINALLY, restore the original standard output
         System.setOut(originalOut)
+    }
+
+    @Test
+    fun calculateBCaCIMedianDifference_withConstantData_returnsPointInterval() {
+        val data1 = doubleArrayOf(10.0, 10.0, 10.0, 10.0, 10.0)
+        val data2 = doubleArrayOf(20.0, 20.0, 20.0, 20.0, 20.0)
+
+        val ci = calculateBCaCIMedianDifference(data1, data2, observedMedianDiff = 10.0)
+
+        assertThat(ci.lower).isWithin(tolerance).of(10.0)
+        assertThat(ci.upper).isWithin(tolerance).of(10.0)
+    }
+
+    @Test
+    fun calculateBCaCIMedianDifference_withHeavilyTiedData_containsZero() {
+        // GIVEN two nearly identical discrete/tied datasets (like allocationCount)
+        // where most bootstrap replicates tie at observedMedianDiff.
+        val data1 =
+            doubleArrayOf(
+                136.25,
+                136.25,
+                136.25,
+                136.25,
+                136.25,
+                136.25,
+                136.25,
+                136.25,
+                136.2502,
+                136.2498,
+            )
+        val data2 =
+            doubleArrayOf(
+                136.25,
+                136.25,
+                136.25,
+                136.25,
+                136.25,
+                136.25,
+                136.25,
+                136.25,
+                136.2498,
+                136.2501,
+            )
+
+        val ci = calculateBCaCIMedianDifference(data1, data2, observedMedianDiff = 0.0)
+
+        assertThat(ci.lower).isAtMost(0.0)
+        assertThat(ci.upper).isAtLeast(0.0)
     }
 
     @Test

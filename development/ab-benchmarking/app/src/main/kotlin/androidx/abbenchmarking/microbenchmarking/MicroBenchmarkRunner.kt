@@ -71,6 +71,7 @@ fun main(args: Array<String>) {
                 module = benchmarkArgs.module,
                 benchmarkTest = benchmarkArgs.benchmarkTest,
                 iterationCount = benchmarkArgs.iterationCount ?: 50,
+                cpuEvents = benchmarkArgs.cpuEvents,
                 targetDeviceId = targetDeviceId,
                 buildVariant = BuildVariant.RELEASE_ANDROID_TEST,
                 discoverDeviceDirectory = ::discoverDeviceDirectory,
@@ -87,6 +88,7 @@ fun main(args: Array<String>) {
                 module = benchmarkArgs.module,
                 benchmarkTest = benchmarkArgs.benchmarkTest,
                 iterationCount = benchmarkArgs.iterationCount ?: 50,
+                cpuEvents = benchmarkArgs.cpuEvents,
                 targetDeviceId = targetDeviceId,
                 buildVariant = BuildVariant.RELEASE_ANDROID_TEST,
                 discoverDeviceDirectory = ::discoverDeviceDirectory,
@@ -130,13 +132,12 @@ fun main(args: Array<String>) {
     // Calculate and print statistics
     benchmarkRevA.forEach { (benchmarkName, benchmarkData) ->
         val dataA = benchmarkData
-        val dataB = benchmarkRevB[benchmarkName] ?: doubleArrayOf()
+        val dataB = benchmarkRevB[benchmarkName] ?: emptyMap()
         if (dataA.isNotEmpty() && dataB.isNotEmpty()) {
-            val stats = calculateStatistics(dataA, dataB)
+            val stats = calculateAllMetricsStatistics(dataA, dataB)
             printSummary(benchmarkName, stats)
             printCsvOutput(benchmarkName, stats)
-            println("\n--- Graphical Plot ---")
-            createHistogramPlot(benchmarkName, dataA, dataB, outputPath, "timing")
+            createAllMetricsHistogramPlots(benchmarkName, dataA, dataB, outputPath)
         } else {
             println(
                 "\nSkipping comparison for '$benchmarkName': data is missing or empty in one of the revisions."

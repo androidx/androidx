@@ -66,11 +66,11 @@ To isolate the performance of a specific method within a benchmark class, use th
 
 ## Interpreting the Output
 
-The tool produces four forms of output: a human-readable summary, a machine-readable CSV line, a metadata JSON file, and a histogram plot.
+The tool produces four forms of output: a human-readable summary, machine-readable CSV output, a metadata JSON file, and histogram plots.
 
 ### Statistical Summary
 
-The summary provides descriptive statistics for the benchmark timings (in nanoseconds) from both datasets (revisions) and an analysis of their difference.
+The summary provides descriptive statistics for each captured metric (e.g., `frameCount`, `timeToInitialDisplayMs`, `frameDurationCpuMs`, `frameOverrunMs`) from both datasets (revisions) and an analysis of their difference.
 
 ```
 ================================================================================
@@ -167,7 +167,7 @@ The confidence interval contains zero, suggesting no statistically significant d
 -------------------------------------------------------
 ```
 
-*   **Descriptive Statistics**: `Count`, `Min`, `Mean`, `Max` `Median`, and `Std. Dev.` provide a basic overview of the timing distributions for each revision. Additional percentiles (`P90`, `P95`, `P99`) are shown only for specific metrics like `frameDurationCpuMs` and `frameOverrunMs`.
+*   **Descriptive Statistics**: `Count`, `Min`, `Mean`, `Max` `Median`, and `Std. Dev.` provide a basic overview of the metric distributions for each revision. Additional percentiles (`P90`, `P95`, `P99`) are shown only for specific metrics like `frameDurationCpuMs` and `frameOverrunMs`.
 *   **Median Difference**: Shows the absolute and percentage change between the median of Rev B and Rev A. A negative value indicates a performance improvement (Rev B is faster).
 *   **95% CI of Diff (BCa Bootstrap)**: The 95% Bias-Corrected and Accelerated (BCa) bootstrap confidence interval for the difference between the medians.
     *   If this interval **does not** contain zero, there is strong evidence that a real performance difference exists.
@@ -178,7 +178,7 @@ The confidence interval contains zero, suggesting no statistically significant d
 
 ### Machine-Readable CSV
 
-A single CSV line is printed for easy parsing by other scripts or for logging results.
+One CSV line per metric is printed for easy parsing by other scripts or for logging results.
 
 ```
 --- Machine-Readable CSV for Benchmark: startup ---
@@ -192,16 +192,16 @@ startup,frameOverrunMs,104,93.51,89.69,-3.82,-4.08%,622.78,526.67,-96.11,-15.43%
 *   `benchmarkName`: The name of the benchmark test method.
 *   `metricName`: The name of the metric.
 *   `count`: The number of measurements taken for each revision.
-*   `min1`: The minimum timing value for revision A.
-*   `min2`: The minimum timing value for revision B.
+*   `min1`: The minimum metric value for revision A.
+*   `min2`: The minimum metric value for revision B.
 *   `min_diff`: The absolute difference in minimums (min2 - min1).
 *   `min_diff_%`: The percentage difference in minimums.
-*   `max1`: The maximum timing value for revision A.
-*   `max2`: The maximum timing value for revision B.
-*   `max_diff`: The absolute difference in maximums (min2 - min1).
+*   `max1`: The maximum metric value for revision A.
+*   `max2`: The maximum metric value for revision B.
+*   `max_diff`: The absolute difference in maximums (max2 - max1).
 *   `max_diff_%`: The percentage difference in maximums.
-*   `mean1`: The mean (average) timing for revision A.
-*   `mean2`: The mean (average) timing for revision B.
+*   `mean1`: The mean (average) value for revision A.
+*   `mean2`: The mean (average) value for revision B.
 *   `mean_diff_%`: The percentage difference in means.
 *   `median1`: Median of the baseline revision (A).
 *   `median2`: Median of the comparison revision (B).
@@ -230,7 +230,7 @@ A JSON file named `metadata.json` is created in the output directory. It contain
 ### Histogram Plot
 
 A PNG image file named `<benchmark_name>_<metric_name>_histogram.png` is created in the output directory, where benchmark_name is the name of the benchmark test method.
-This plot visualizes the distribution of the benchmark timings for both revisions, making it easier to spot differences in performance.
+This plot visualizes the distribution of each metric for both revisions, making it easier to spot differences in performance.
 **Note**: The `<path_to_output_dir>` is the value passed to the `--output_path` parameter.
 If this parameter is not specified, it defaults to `~/androidx-main/frameworks/support/development/ab-benchmarking/app/build/benchmark-results/`.
 ```

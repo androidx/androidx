@@ -80,6 +80,7 @@ internal fun createMetadataFile(
         )
 
     benchmarkArgs.iterationCount?.let { inputParameters["iteration_count"] = it.toString() }
+    benchmarkArgs.cpuEvents?.takeIf { it.isNotBlank() }?.let { inputParameters["cpu_events"] = it }
     val deviceDir = discoverDeviceDirectory(benchmarkArgs.module, buildVariant)
     val deviceInfo =
         if (deviceDir != null) {

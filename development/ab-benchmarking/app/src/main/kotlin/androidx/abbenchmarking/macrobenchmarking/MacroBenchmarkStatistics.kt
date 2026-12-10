@@ -16,6 +16,7 @@
 
 package androidx.abbenchmarking.macrobenchmarking
 
+import androidx.abbenchmarking.common.CONFIDENCE_INTERVAL_EPSILON
 import androidx.abbenchmarking.common.ConfidenceInterval
 import androidx.abbenchmarking.common.calculateBCaCIMedianDifference
 import androidx.abbenchmarking.common.createHistogramPlot
@@ -282,8 +283,11 @@ internal fun printSingleMetricSummary(metricName: String, stats: StatisticsResul
         "${"P-value (Mann-Whitney U):".padEnd(labelColumnWidth)} | ${"%.4f".format(stats.pValue)}"
     )
 
-    // Check if the interval contains zero.
-    if (stats.medianDiffCI.lower <= 0 && stats.medianDiffCI.upper >= 0) {
+    // Check if the interval contains zero within epsilon.
+    if (
+        stats.medianDiffCI.lower <= CONFIDENCE_INTERVAL_EPSILON &&
+            stats.medianDiffCI.upper >= -CONFIDENCE_INTERVAL_EPSILON
+    ) {
         println(
             "\nThe confidence interval contains zero, suggesting no statistically significant difference between the medians."
         )

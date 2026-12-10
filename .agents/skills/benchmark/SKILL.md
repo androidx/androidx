@@ -92,7 +92,7 @@ Run from the `frameworks/support` repository root using `-p development/ab-bench
 - **Microbenchmarks:**
   ```bash
   ./gradlew -p development/ab-benchmarking :app:runMicrobenchmark \
-    --args="<rev_a> <rev_b> <module> <benchmark_test> [--run_count <N>] [--iteration_count <M>] [--serial <id>] [--output_path <dir>]"
+    --args="<rev_a> <rev_b> <module> <benchmark_test> [--run_count <N>] [--iteration_count <M>] [--cpu_events <events>] [--serial <id>] [--output_path <dir>]"
   ```
   - **Example:**
     ```bash
@@ -115,6 +115,7 @@ Run from the `frameworks/support` repository root using `-p development/ab-bench
 - **`<benchmark_test>` format:** Passed to `-Pandroid.testInstrumentationRunnerArguments.class` (does **not** use `tests_regex`). Specify the fully qualified class name or `ClassName#methodName` (including parameterized suffixes such as `ClassName#method[param]`, without spaces).
 - **`--run_count` (default `1`):** Number of interleaved suite executions per revision (`rev_a` then `rev_b`, repeated `N` times).
 - **`--iteration_count` (microbenchmarks only, default `50`):** Passed to `androidx.benchmark.iterations` per test run (`total measurements = run_count * iteration_count`).
+- **`--cpu_events` (microbenchmarks only, optional):** Comma-separated list with no spaces (since `build.gradle.kts` splits `--args` on spaces) that overrides `androidx.benchmark.cpuEventCounter.events` on rooted devices (valid values: `Instructions`, `CpuCycles`, `L1DReferences`, `L1DMisses`, `BranchInstructions`, `BranchMisses`, `L1IReferences`, `L1IMisses`). By default, AndroidX measures `Instructions,L1DMisses,BranchMisses`.
 
 ### Interpreting Results & Outputs
 - **Statistical Summary & CSV:** Printed to stdout. Negative median/mean differences indicate `rev_b` is faster than `rev_a`.

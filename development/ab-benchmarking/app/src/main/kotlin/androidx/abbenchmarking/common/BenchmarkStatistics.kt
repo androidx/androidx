@@ -31,6 +31,12 @@ import org.jetbrains.letsPlot.letsPlot
 import org.jetbrains.letsPlot.pos.positionIdentity
 
 /**
+ * Threshold below which a confidence interval bound is treated as negligible (effectively zero),
+ * covering sub-0.01 differences (e.g., averaged metrics like allocationCount) that format as 0.00.
+ */
+internal const val CONFIDENCE_INTERVAL_EPSILON = 0.005
+
+/**
  * Represents the lower and upper bounds of a confidence interval.
  *
  * @property lower The lower bound of the confidence interval.
@@ -149,8 +155,11 @@ internal fun calculateBCaCIMedianDifference(
 
     // --- Step 2: Calculate the bias-correction factor (z₀) ---
     // This measures the median bias of the bootstrap distribution.
+    // Use mid-p (0.5 weight for ties) so discrete or heavily-tied metrics
+    // (e.g., allocationCount) do not introduce artificial downward bias.
     val numBelow = bootstrapReplicates.count { it < observedMedianDiff }
-    val proportionBelow = numBelow.toDouble() / numBootstrapSamples
+    val numEqual = bootstrapReplicates.count { it == observedMedianDiff }
+    val proportionBelow = (numBelow + 0.5 * numEqual) / numBootstrapSamples
 
     // Robustness: If the original statistic is an extremum of the bootstrap distribution,
     // z₀ would be infinite. In this case, BCa is not well-defined, so we fall back to the

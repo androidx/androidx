@@ -102,9 +102,33 @@ class MicroBenchmarkStatisticsTest {
     }
 
     @Test
-    fun printSummary_formatsOutputCorrectly_withSignificantDifference() {
-        // GIVEN a StatisticsResult object with known values indicating a significant difference
-        val stats =
+    fun calculateAllMetricsStatistics_skipsAllZeroCounters_andKeepsZeroAllocations() {
+        val metricsA =
+            mapOf(
+                "timeNs" to doubleArrayOf(100.0, 101.0, 99.0, 102.0, 98.0),
+                "instructions" to doubleArrayOf(0.0, 0.0, 0.0, 0.0, 0.0),
+                "l1DMisses" to doubleArrayOf(5316.0, 5320.0, 5312.0, 5318.0, 5314.0),
+                "allocationCount" to doubleArrayOf(0.0, 0.0, 0.0, 0.0, 0.0),
+            )
+        val metricsB =
+            mapOf(
+                "timeNs" to doubleArrayOf(110.0, 111.0, 109.0, 112.0, 108.0),
+                "instructions" to doubleArrayOf(0.0, 0.0, 0.0, 0.0, 0.0),
+                "l1DMisses" to doubleArrayOf(5216.0, 5220.0, 5212.0, 5218.0, 5214.0),
+                "allocationCount" to doubleArrayOf(0.0, 0.0, 0.0, 0.0, 0.0),
+            )
+
+        val allStats = calculateAllMetricsStatistics(metricsA, metricsB)
+
+        assertThat(allStats.keys).containsExactly("timeNs", "l1DMisses", "allocationCount")
+        assertThat(allStats).doesNotContainKey("instructions")
+        assertThat(allStats.getValue("allocationCount").medianDiffCI)
+            .isEqualTo(ConfidenceInterval(0.0, 0.0))
+    }
+
+    @Test
+    fun printSummary_formatsOutputCorrectly_withMultipleMetrics() {
+        val timeStats =
             StatisticsResult(
                 count1 = 10,
                 min1 = 95.5,
@@ -126,50 +150,93 @@ class MicroBenchmarkStatisticsTest {
                 medianDiffCI = ConfidenceInterval(8.1, 12.2),
                 medianDiffCIPercent = ConfidenceInterval(8.18, 12.32),
             )
+        val allocationStats =
+            StatisticsResult(
+                count1 = 5,
+                min1 = 743.0,
+                mean1 = 743.0,
+                median1 = 743.0,
+                std1 = 0.0,
+                count2 = 5,
+                min2 = 743.0,
+                mean2 = 743.0,
+                median2 = 743.0,
+                std2 = 0.0,
+                minDiff = 0.0,
+                minDiffPercent = 0.0,
+                meanDiff = 0.0,
+                meanDiffPercent = 0.0,
+                medianDiff = 0.0,
+                medianDiffPercent = 0.0,
+                pValue = 1.0,
+                medianDiffCI = ConfidenceInterval(0.0, 0.0),
+                medianDiffCIPercent = ConfidenceInterval(0.0, 0.0),
+            )
         val benchmarkName = "MyBenchmarkTest"
+        val allStats = mapOf("timeNs" to timeStats, "allocationCount" to allocationStats)
 
-        // and GIVEN the standard output is redirected to capture the result
         val originalOut = System.out
         val outContent = ByteArrayOutputStream()
         System.setOut(PrintStream(outContent))
 
-        // WHEN the printSummary function is called
-        printSummary(benchmarkName, stats)
+        try {
+            printSummary(benchmarkName, allStats)
+        } finally {
+            System.setOut(originalOut)
+        }
 
-        // THEN the output should be a correctly formatted multi-line string
         val expectedOutput =
             """
---- Comparison for: MyBenchmarkTest ---
-                             Dataset 1 (Branch A)   | Dataset 2 (Branch B)
---------------------------------------------------------------------------
-Count                        | 10                   | 10
-Min (ns)                     | 95.50                | 105.50
-Mean (ns)                    | 100.00               | 110.00
-Median (ns)                  | 99.00                | 109.00
-Std. Dev. (ns)               | 5.00                 | 6.00
-Min Difference:              | 10.00 ns (10.47%)
-Mean Difference:             | 10.00 ns (10.00%)
-Median Difference:           | 10.00 ns (10.10%)
-95% CI of Diff:              | [8.10, 12.20] ns ([8.18%, 12.32%])
-P-value (Mann-Whitney U):    | 0.0400
+            ================================================================================
+                      Statistical Summary for Benchmark: MyBenchmarkTest
+            ================================================================================
 
-The confidence interval does not contain zero, suggesting a statistically significant difference exists between the medians.
+            --- Comparison for: timeNs ---
+                                      | Dataset 1 (Branch A) | Dataset 2 (Branch B)
+            ----------------------------------------------------------------
+            Count                     | 10                   | 10
+            Min (ns)                  | 95.50                | 105.50
+            Mean (ns)                 | 100.00               | 110.00
+            Median (ns)               | 99.00                | 109.00
+            Std. Dev. (ns)            | 5.00                 | 6.00
+            Min Difference:           | 10.00 ns (10.47%)
+            Mean Difference:          | 10.00 ns (10.00%)
+            Median Difference:        | 10.00 ns (10.10%)
+            95% CI of Diff:           | [8.10, 12.20] ns ([8.18%, 12.32%])
+            P-value (Mann-Whitney U): | 0.0400
 
--------------------------------------------------------
+            The confidence interval does not contain zero, suggesting a statistically significant difference exists between the medians.
 
-"""
+            -------------------------------------------------------
 
-        val actualOutput = outContent.toString()
-        assertThat(actualOutput).isEqualTo(expectedOutput)
 
-        // FINALLY, restore the original standard output
-        System.setOut(originalOut)
+            --- Comparison for: allocationCount ---
+                                      | Dataset 1 (Branch A) | Dataset 2 (Branch B)
+            ----------------------------------------------------------------
+            Count                     | 5                    | 5
+            Min                       | 743.00               | 743.00
+            Mean                      | 743.00               | 743.00
+            Median                    | 743.00               | 743.00
+            Std. Dev.                 | 0.00                 | 0.00
+            Min Difference:           | 0.00 (0.00%)
+            Mean Difference:          | 0.00 (0.00%)
+            Median Difference:        | 0.00 (0.00%)
+            95% CI of Diff:           | [0.00, 0.00] ([0.00%, 0.00%])
+            P-value (Mann-Whitney U): | 1.0000
+
+            The confidence interval contains zero, suggesting no statistically significant difference between the medians.
+
+            -------------------------------------------------------
+            """
+                .trimIndent()
+
+        val actualOutput = outContent.toString().replace("\r\n", "\n")
+        assertThat(actualOutput.trim()).isEqualTo(expectedOutput.trim())
     }
 
     @Test
     fun printCsvOutput_formatsOutputCorrectly() {
-        // GIVEN a StatisticsResult object with known values
-        val stats =
+        val timeStats =
             StatisticsResult(
                 count1 = 10,
                 min1 = 95.5,
@@ -191,29 +258,94 @@ The confidence interval does not contain zero, suggesting a statistically signif
                 medianDiffCI = ConfidenceInterval(8.1, 12.2),
                 medianDiffCIPercent = ConfidenceInterval(8.18, 12.32),
             )
+        val allocationStats =
+            StatisticsResult(
+                count1 = 5,
+                min1 = 743.0,
+                mean1 = 743.0,
+                median1 = 743.0,
+                std1 = 0.0,
+                count2 = 5,
+                min2 = 720.0,
+                mean2 = 720.0,
+                median2 = 720.0,
+                std2 = 0.0,
+                minDiff = -23.0,
+                minDiffPercent = -3.10,
+                meanDiff = -23.0,
+                meanDiffPercent = -3.10,
+                medianDiff = -23.0,
+                medianDiffPercent = -3.10,
+                pValue = 0.0090,
+                medianDiffCI = ConfidenceInterval(-23.0, -23.0),
+                medianDiffCIPercent = ConfidenceInterval(-3.10, -3.10),
+            )
         val benchmarkName = "MyBenchmarkTest"
+        val allStats = mapOf("timeNs" to timeStats, "allocationCount" to allocationStats)
 
-        // and GIVEN the standard output is redirected to capture the result
         val originalOut = System.out
         val outContent = ByteArrayOutputStream()
         System.setOut(PrintStream(outContent))
 
-        // WHEN the printCsvOutput function is called
-        printCsvOutput(benchmarkName, stats)
+        try {
+            printCsvOutput(benchmarkName, allStats)
+        } finally {
+            System.setOut(originalOut)
+        }
 
-        // THEN the output should be a correctly formatted multi-line CSV string
         val expectedOutput =
             """
-        --- Machine-Readable CSV ---
-        benchmarkName,count,min1,min2,min_diff,min_diff_%,mean1,mean2,mean_diff_%,median1,median2,p-value,median_diff_%,median_diff,median_diff_ci_lower,median_diff_ci_upper,median_diff_ci_lower_%,median_diff_ci_upper_%
-        MyBenchmarkTest,10,95.50,105.50,10.00,10.47%,100.00,110.00,10.00%,99.00,109.00,0.0457,10.10%,10.00,8.10,12.20,8.18%,12.32%
-    """
-                .trimIndent() + System.lineSeparator() // printCsvOutput adds a final newline
+            --- Machine-Readable CSV for Benchmark: MyBenchmarkTest ---
+            benchmark_name,metric_name,count,min1,min2,min_diff,min_diff_%,mean1,mean2,mean_diff_%,median1,median2,p-value,median_diff_%,median_diff,median_diff_ci_lower,median_diff_ci_upper,median_diff_ci_lower_%,median_diff_ci_upper_%
+            MyBenchmarkTest,timeNs,10,95.50,105.50,10.00,10.47%,100.00,110.00,10.00%,99.00,109.00,0.0457,10.10%,10.00,8.10,12.20,8.18%,12.32%
+            MyBenchmarkTest,allocationCount,5,743.00,720.00,-23.00,-3.10%,743.00,720.00,-3.10%,743.00,720.00,0.0090,-3.10%,-23.00,-23.00,-23.00,-3.10%,-3.10%
+            -------------------------------------------------------
+            """
+                .trimIndent()
 
-        val actualOutput = outContent.toString()
-        assertThat(actualOutput).isEqualTo(expectedOutput)
+        val actualOutput = outContent.toString().replace("\r\n", "\n")
+        assertThat(actualOutput.trim()).isEqualTo(expectedOutput.trim())
+    }
 
-        // FINALLY, restore the original standard output
-        System.setOut(originalOut)
+    @Test
+    fun printSingleMetricSummary_treatsNegligibleCIAsContainingZero() {
+        val stats =
+            StatisticsResult(
+                count1 = 5,
+                min1 = 743.00204,
+                mean1 = 743.00204,
+                median1 = 743.00204,
+                std1 = 0.0,
+                count2 = 5,
+                min2 = 743.00209,
+                mean2 = 743.00271,
+                median2 = 743.00209,
+                std2 = 0.0014,
+                minDiff = 0.00005,
+                minDiffPercent = 0.000006,
+                meanDiff = 0.00067,
+                meanDiffPercent = 0.00009,
+                medianDiff = 0.00005,
+                medianDiffPercent = 0.000006,
+                pValue = 0.0090,
+                medianDiffCI = ConfidenceInterval(0.00005, 0.00005),
+                medianDiffCIPercent = ConfidenceInterval(0.000006, 0.000006),
+            )
+
+        val originalOut = System.out
+        val outContent = ByteArrayOutputStream()
+        System.setOut(PrintStream(outContent))
+        try {
+            printSingleMetricSummary("allocationCount", stats)
+        } finally {
+            System.setOut(originalOut)
+        }
+
+        val output = outContent.toString()
+        assertThat(output).contains("95% CI of Diff:           | [0.00, 0.00] ([0.00%, 0.00%])")
+        assertThat(output)
+            .contains(
+                "The confidence interval contains zero, suggesting no statistically significant difference between the medians."
+            )
     }
 }
