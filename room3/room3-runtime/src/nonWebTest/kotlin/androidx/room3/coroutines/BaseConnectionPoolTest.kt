@@ -662,6 +662,59 @@ abstract class BaseConnectionPoolTest {
     }
 
     @Test
+    fun cancelCoroutineOpeningConnection() = runTest {
+        class CloseAwareConnection(val actual: SQLiteConnection) : SQLiteConnection by actual {
+            var isClosed = false
+
+            override fun close() {
+                isClosed = true
+                actual.close()
+            }
+        }
+        val actualDriver = setupDriver()
+        val openedConnections = mutableListOf<CloseAwareConnection>()
+        val openStartedLatch = CompletableDeferred<Unit>()
+        val openContinueLatch = CompletableDeferred<Unit>()
+        val shouldBlockOpen = AtomicBoolean(true)
+        val driver =
+            object : SQLiteDriver by actualDriver {
+                override fun open(fileName: String): SQLiteConnection {
+                    if (shouldBlockOpen.get()) {
+                        openStartedLatch.complete(Unit)
+                        runBlocking { openContinueLatch.await() }
+                    }
+                    return CloseAwareConnection(actualDriver.open(fileName)).also {
+                        openedConnections.add(it)
+                    }
+                }
+            }
+        val pool = newSingleConnectionPool(driver = driver, fileName = fileName)
+
+        val job = launch(Dispatchers.IO) { pool.useReaderConnection {} }
+        openStartedLatch.await()
+        job.cancel()
+        openContinueLatch.complete(Unit)
+        job.join()
+
+        assertThat(openedConnections).hasSize(1)
+        assertThat(openedConnections[0].isClosed).isTrue()
+
+        // Verify the pool is still usable and no semaphore permit or slot was leaked.
+        shouldBlockOpen.compareAndSet(true, false)
+        pool.useReaderConnection { connection ->
+            connection.usePrepared("SELECT COUNT(*) FROM Pet") { stmt ->
+                assertThat(stmt.step()).isTrue()
+                assertThat(stmt.getLong(0)).isEqualTo(20)
+            }
+        }
+        assertThat(openedConnections).hasSize(2)
+        assertThat(openedConnections[1].isClosed).isFalse()
+
+        pool.close()
+        assertThat(openedConnections.all { it.isClosed }).isTrue()
+    }
+
+    @Test
     fun cancelCoroutineDuringTransaction() = runTest {
         val multiThreadContext = newFixedThreadPoolContext(2, "Test-Threads")
         val driver = setupDriver()

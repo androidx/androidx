@@ -17,24 +17,32 @@
 package androidx.room3.integration.multiplatformtestapp.test
 
 import androidx.room3.Room
+import androidx.room3.RoomDatabase
+import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
+import kotlinx.cinterop.ExperimentalForeignApi
+import platform.posix.F_OK
+import platform.posix.access
 import platform.posix.remove
 
-class CoroutineTest : BaseCoroutineTest() {
+@OptIn(ExperimentalForeignApi::class)
+class CoroutineTest : BaseNonWebCoroutineTest() {
 
     private val filename = "/tmp/test-${Random.nextInt()}.db"
 
-    override fun getRoomDatabase(): SampleDatabase {
+    override val databasePath: String
+        get() = filename
+
+    override fun getRoomDatabaseBuilder(): RoomDatabase.Builder<SampleDatabase> {
         return Room.databaseBuilder<SampleDatabase>(name = filename)
-            .setDriver(BundledSQLiteDriver())
-            .setQueryCoroutineContext(Dispatchers.IO)
-            .build()
     }
+
+    override fun getDriver(): SQLiteDriver = BundledSQLiteDriver()
+
+    override fun fileExists(path: String): Boolean = access(path, F_OK) == 0
 
     @BeforeTest
     override fun before() {

@@ -18,37 +18,42 @@ package androidx.room3.integration.multiplatformtestapp.test
 
 import androidx.kruth.assertThat
 import androidx.room3.Room
+import androidx.room3.RoomDatabase
 import androidx.room3.integration.multiplatformtestapp.test.util.UseDriver
+import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
-import kotlinx.coroutines.Dispatchers
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import org.junit.runners.Parameterized.Parameters
 
 @RunWith(Parameterized::class)
-class CoroutineTest(private val driver: UseDriver) : BaseCoroutineTest() {
+class CoroutineTest(private val driver: UseDriver) : BaseNonWebCoroutineTest() {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val file = instrumentation.targetContext.getDatabasePath("test.db")
 
-    override fun getRoomDatabase(): SampleDatabase {
+    override val databasePath: String
+        get() = file.path
+
+    override fun getRoomDatabaseBuilder(): RoomDatabase.Builder<SampleDatabase> {
         return Room.databaseBuilder<SampleDatabase>(
-                context = instrumentation.targetContext,
-                name = file.path,
-            )
-            .setDriver(
-                when (driver) {
-                    UseDriver.BUNDLED -> BundledSQLiteDriver()
-                    UseDriver.ANDROID -> AndroidSQLiteDriver()
-                }
-            )
-            .setQueryCoroutineContext(Dispatchers.IO)
-            .build()
+            context = instrumentation.targetContext,
+            name = file.path,
+        )
     }
+
+    override fun getDriver(): SQLiteDriver =
+        when (driver) {
+            UseDriver.BUNDLED -> BundledSQLiteDriver()
+            UseDriver.ANDROID -> AndroidSQLiteDriver()
+        }
+
+    override fun fileExists(path: String): Boolean = File(path).exists()
 
     @BeforeTest
     override fun before() {

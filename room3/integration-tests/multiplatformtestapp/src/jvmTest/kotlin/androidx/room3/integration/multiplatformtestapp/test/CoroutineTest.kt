@@ -17,19 +17,25 @@
 package androidx.room3.integration.multiplatformtestapp.test
 
 import androidx.room3.Room
+import androidx.room3.RoomDatabase
+import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import java.io.File
 import kotlin.io.path.createTempFile
 import kotlin.io.path.pathString
-import kotlinx.coroutines.Dispatchers
 
-class CoroutineTest : BaseCoroutineTest() {
+class CoroutineTest : BaseNonWebCoroutineTest() {
 
     private val tempFilePath = createTempFile("test.db").also { it.toFile().deleteOnExit() }
 
-    override fun getRoomDatabase(): SampleDatabase {
+    override val databasePath: String
+        get() = tempFilePath.pathString
+
+    override fun getRoomDatabaseBuilder(): RoomDatabase.Builder<SampleDatabase> {
         return Room.databaseBuilder<SampleDatabase>(name = tempFilePath.pathString)
-            .setDriver(BundledSQLiteDriver())
-            .setQueryCoroutineContext(Dispatchers.IO)
-            .build()
     }
+
+    override fun getDriver(): SQLiteDriver = BundledSQLiteDriver()
+
+    override fun fileExists(path: String): Boolean = File(path).exists()
 }

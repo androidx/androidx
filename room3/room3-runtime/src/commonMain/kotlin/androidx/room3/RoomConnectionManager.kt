@@ -76,60 +76,79 @@ public abstract class BaseRoomConnectionManager {
         if (!isConfigured && resolvedFileName != ":memory:") {
             ensureParentDirectoryExists(resolvedFileName)
         }
-        return ExclusiveMutex(
-                filename = resolvedFileName,
-                useFileLock = !isConfigured && !isInitializing && resolvedFileName != ":memory:",
-            )
-            .withLock(
-                onLocked = {
-                    check(!isInitializing) {
-                        "Recursive database initialization detected. Did you try to use the " +
-                            "database instance during initialization? Maybe in one of the " +
-                            "callbacks?"
-                    }
+        return openLockedExclusively(resolvedFileName) {
+            check(!isInitializing) {
+                "Recursive database initialization detected. Did you try to use the " +
+                    "database instance during initialization? Maybe in one of the " +
+                    "callbacks?"
+            }
 
-                    return@withLock if (!isConfigured) {
-                        // Perform initial connection open and configuration
+            if (!isConfigured) {
+                // Perform initial connection open and configuration
+                try {
+                    isInitializing = true
+                    retryOnOpenFailure {
+                        val connection = tryOpenInitialConnection(delegate, resolvedFileName)
                         try {
-                            isInitializing = true
-                            retryOnOpenFailure {
-                                val connection =
-                                    tryOpenInitialConnection(delegate, resolvedFileName)
-                                try {
-                                    configureDatabase(connection)
-                                } catch (th: Throwable) {
-                                    // Close connection if anything goes wrong during configuration,
-                                    // avoids leak
-                                    connection.close()
-                                    throw th
-                                }
-                                connection
-                            }
-                        } finally {
-                            isInitializing = false
-                        }
-                    } else {
-                        // Perform other non-initial connection open and configuration
-                        val connection = delegate.open(resolvedFileName)
-                        try {
-                            configurationConnection(connection)
+                            configureDatabase(connection)
                         } catch (th: Throwable) {
-                            // Close connection if anything goes wrong during configuration, avoids
-                            // leak
+                            // Close connection immediately if initial configuration fails or is
+                            // cancelled, before handling or retrying open failure.
                             connection.close()
                             throw th
                         }
                         connection
                     }
-                },
-                onLockError = { error ->
-                    throw IllegalStateException(
-                        "Unable to open database '$resolvedFileName'. " +
-                            "Was a proper path / name used in Room's database builder?",
-                        error,
-                    )
-                },
-            )
+                } finally {
+                    isInitializing = false
+                }
+            } else {
+                // Perform other non-initial connection open and configuration
+                val connection = delegate.open(resolvedFileName)
+                try {
+                    configurationConnection(connection)
+                } catch (th: Throwable) {
+                    // Close connection if anything goes wrong during configuration
+                    connection.close()
+                    throw th
+                }
+                connection
+            }
+        }
+    }
+
+    private suspend fun openLockedExclusively(
+        resolvedFileName: String,
+        openLocked: suspend () -> SQLiteConnection,
+    ): SQLiteConnection {
+        var connection: SQLiteConnection? = null
+        try {
+            ExclusiveMutex(
+                    filename = resolvedFileName,
+                    useFileLock =
+                        !isConfigured && !isInitializing && resolvedFileName != ":memory:",
+                )
+                .withLock(
+                    onLocked = { connection = openLocked() },
+                    onLockError = { error ->
+                        throw IllegalStateException(
+                            "Unable to open database '$resolvedFileName'. " +
+                                "Was a proper path / name used in Room's database builder?",
+                            error,
+                        )
+                    },
+                )
+        } catch (th: Throwable) {
+            // Close connection if openLocked() returned one but ExclusiveMutex (which uses
+            // withContext) threw on exit due to cancellation.
+            try {
+                connection?.close()
+            } catch (closeEx: Throwable) {
+                th.addSuppressed(closeEx)
+            }
+            throw th
+        }
+        return checkNotNull(connection)
     }
 
     /* Opens a connection, invoking the open failure handler and retrying once on recovery. */
