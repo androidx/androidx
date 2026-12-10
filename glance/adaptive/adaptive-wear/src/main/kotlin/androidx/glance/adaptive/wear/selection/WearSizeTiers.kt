@@ -32,9 +32,13 @@ public object WearSizeTiers {
 
     /** Resolves the [WidthTier] for a given [widthDp] dimension and [surface]. */
     public fun resolveWidthTier(widthDp: Float, surface: WearWidgetSurface): WidthTier {
-        return when {
-            widthDp < 140f -> WidthTier.W1
-            else -> WidthTier.W2
+        // TODO(b/583630439): Revisit width breakpoints when narrower Wear surfaces (e.g.
+        //  complications) are added.
+        return when (surface.containerType) {
+            ContainerInfo.CONTAINER_TYPE_SMALL,
+            ContainerInfo.CONTAINER_TYPE_LARGE,
+            ContainerInfo.CONTAINER_TYPE_TILE_COMPAT -> WidthTier.W2
+            else -> if (widthDp < 140f) WidthTier.W1 else WidthTier.W2
         }
     }
 
@@ -44,13 +48,12 @@ public object WearSizeTiers {
 
     /** Resolves the [HeightTier] for a given [heightDp] dimension and [surface]. */
     public fun resolveHeightTier(heightDp: Float, surface: WearWidgetSurface): HeightTier {
-        // TODO(b/583630439): Sort out size tier mapping once UX is finalized.
+        // TODO(b/583630439): Sort out full size tier mapping once all Wear surfaces are finalized.
         return when (surface.containerType) {
-            ContainerInfo.CONTAINER_TYPE_SMALL,
+            ContainerInfo.CONTAINER_TYPE_SMALL -> HeightTier.H1
             ContainerInfo.CONTAINER_TYPE_LARGE,
-            ContainerInfo.CONTAINER_TYPE_TILE_COMPAT ->
-                if (heightDp < 140f) HeightTier.H1 else HeightTier.H2
-            else -> if (heightDp < 140f) HeightTier.H1 else HeightTier.H2
+            ContainerInfo.CONTAINER_TYPE_TILE_COMPAT -> HeightTier.H2
+            else -> if (heightDp < 100f) HeightTier.H1 else HeightTier.H2
         }
     }
 

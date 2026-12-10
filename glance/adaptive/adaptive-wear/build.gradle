@@ -25,19 +25,36 @@ import androidx.build.SoftwareType
 plugins {
     id("AndroidXPlugin")
     id("com.android.library")
+    id("AndroidXComposePlugin")
 }
 
 dependencies {
     api(project(":glance:adaptive:adaptive-core"))
+    api(project(":glance:wear:wear"))
     api(project(":glance:wear:wear-core"))
+    api(project(":compose:remote:remote-creation-compose"))
+    api("androidx.annotation:annotation:1.9.1")
+    api("androidx.compose.runtime:runtime:1.12.0")
+    implementation(project(":wear:compose:remote:remote-material3"))
+    implementation("androidx.collection:collection:1.6.0")
+    implementation("androidx.core:core-ktx:1.17.0")
+    implementation(libs.kotlinCoroutinesCore)
 
+    testImplementation(files("../../../wear/wear_sdk/wear-sdk.jar"))
     testImplementation(libs.testCore)
+    testImplementation(libs.testRules)
     testImplementation(libs.testRunner)
     testImplementation(libs.truth)
+    testImplementation(libs.kotlinCoroutinesTest)
+    testImplementation(libs.mockitoCore)
+    testImplementation(libs.mockitoKotlin)
 }
 
 android {
     compileSdk { version = release(37) }
+    defaultConfig {
+        minSdk { version = release(29) }
+    }
     resourcePrefix = "glance_adaptive_wear_"
     namespace = "androidx.glance.adaptive.wear"
 }
@@ -47,4 +64,5 @@ androidx {
     type = SoftwareType.PUBLISHED_LIBRARY_ONLY_USED_BY_KOTLIN_CONSUMERS
     inceptionYear = "2026"
     description = "Enable adaptive glanceable widgets for Wear OS"
+    enableRobolectric()
 }
