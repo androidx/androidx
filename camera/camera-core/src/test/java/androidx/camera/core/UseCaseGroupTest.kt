@@ -16,12 +16,14 @@
 
 package androidx.camera.core
 
+import androidx.camera.core.CameraEffect.IMAGE_CAPTURE
 import androidx.camera.core.CameraEffect.PREVIEW
 import androidx.camera.core.CameraEffect.VIDEO_CAPTURE
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.testing.impl.fakes.FakeSurfaceEffect
 import androidx.camera.testing.impl.fakes.FakeSurfaceProcessorInternal
 import androidx.camera.testing.impl.fakes.FakeUseCase
+import androidx.camera.testing.impl.fakes.GrayscaleImageEffect
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Before
@@ -83,6 +85,67 @@ class UseCaseGroupTest {
 
         // Assert.
         assertThat(errorMessage).isEqualTo("More than one effects has targets PREVIEW.")
+    }
+
+    @Test
+    fun setPreviewImageCaptureEffect_effectSet() {
+        // Arrange.
+        val previewImageEffect = FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, processor)
+        val videoEffect = FakeSurfaceEffect(VIDEO_CAPTURE, processor)
+
+        // Act.
+        val useCaseGroup =
+            UseCaseGroup.Builder()
+                .addUseCase(FakeUseCase())
+                .addEffect(previewImageEffect)
+                .addEffect(videoEffect)
+                .build()
+
+        // Assert.
+        assertThat(useCaseGroup.effects).containsExactly(previewImageEffect, videoEffect)
+    }
+
+    @Test
+    fun setConflictingPreviewImageAndPreviewEffects_throwsException() {
+        // Arrange.
+        val previewEffect = FakeSurfaceEffect(PREVIEW, processor)
+        val previewImageEffect = FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, processor)
+
+        // Act.
+        val errorMessage =
+            buildAndGetErrorMessage(
+                UseCaseGroup.Builder()
+                    .addUseCase(FakeUseCase())
+                    .addEffect(previewEffect)
+                    .addEffect(previewImageEffect)
+            )
+
+        // Assert.
+        assertThat(errorMessage).isEqualTo("More than one effects has targets PREVIEW.")
+    }
+
+    @Test
+    fun setConflictingPreviewImageAndImageEffects_throwsException() {
+        // Arrange.
+        val imageEffect = GrayscaleImageEffect()
+        val previewImageEffect = FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, processor)
+
+        // Act.
+        val errorMessage =
+            buildAndGetErrorMessage(
+                UseCaseGroup.Builder()
+                    .addUseCase(FakeUseCase())
+                    .addEffect(imageEffect)
+                    .addEffect(previewImageEffect)
+            )
+
+        // Assert.
+        assertThat(errorMessage).isEqualTo("More than one effects has targets IMAGE_CAPTURE.")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun createVideoAndImageCaptureEffect_throwsException() {
+        FakeSurfaceEffect(VIDEO_CAPTURE or IMAGE_CAPTURE, processor)
     }
 
     private fun buildAndGetErrorMessage(builder: UseCaseGroup.Builder): String? {

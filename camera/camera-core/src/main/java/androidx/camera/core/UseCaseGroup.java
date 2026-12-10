@@ -85,6 +85,7 @@ public final class UseCaseGroup {
                 VIDEO_CAPTURE,
                 IMAGE_CAPTURE,
                 PREVIEW | VIDEO_CAPTURE,
+                PREVIEW | IMAGE_CAPTURE,
                 PREVIEW | VIDEO_CAPTURE | IMAGE_CAPTURE);
 
         private ViewPort mViewPort;
@@ -114,6 +115,7 @@ public final class UseCaseGroup {
          * <li>{@link CameraEffect#VIDEO_CAPTURE}
          * <li>{@link CameraEffect#IMAGE_CAPTURE}
          * <li>{@link CameraEffect#VIDEO_CAPTURE} | {@link CameraEffect#PREVIEW}
+         * <li>{@link CameraEffect#PREVIEW} | {@link CameraEffect#IMAGE_CAPTURE}
          * <li>{@link CameraEffect#VIDEO_CAPTURE} | {@link CameraEffect#PREVIEW} |
          * {@link CameraEffect#IMAGE_CAPTURE}
          * </ul>
@@ -123,6 +125,13 @@ public final class UseCaseGroup {
          * one {@link CameraEffect} with target {@link CameraEffect#PREVIEW} and another
          * {@link CameraEffect} with target {@link CameraEffect#PREVIEW} |
          * {@link CameraEffect#VIDEO_CAPTURE}, since they both target {@link Preview}.
+         *
+         * <p>For {@link SurfaceProcessor}-based effects targeting
+         * {@link CameraEffect#IMAGE_CAPTURE} ({@code PREVIEW | IMAGE_CAPTURE} or
+         * {@code PREVIEW | VIDEO_CAPTURE | IMAGE_CAPTURE}), {@link ImageCapture} captures a
+         * processed snapshot when bound with another targeted {@link UseCase} (such as
+         * {@link Preview}); binding {@link ImageCapture} alone does not apply a
+         * {@link SurfaceProcessor} effect.
          *
          * <p>Once added, CameraX will use the {@link CameraEffect}s to process the outputs of
          * the {@link UseCase}s.

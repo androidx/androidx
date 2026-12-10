@@ -114,6 +114,17 @@ class LowLightBoostEffectTest {
         assertThat(effect.status).isEqualTo(STATUS_OFF)
         assertThat(effect.error).isNull()
 
+        val effectWithPreviewAndImage =
+            LowLightBoostEffect(context, CameraEffect.PREVIEW or CameraEffect.IMAGE_CAPTURE)
+        assertThat(effectWithPreviewAndImage.targets)
+            .isEqualTo(CameraEffect.PREVIEW or CameraEffect.IMAGE_CAPTURE)
+        assertThat(effectWithPreviewAndImage.outputOption)
+            .isEqualTo(CameraEffect.OUTPUT_OPTION_ONE_FOR_EACH_TARGET)
+        assertThat(effectWithPreviewAndImage.transformation)
+            .isEqualTo(CameraEffect.TRANSFORMATION_ARBITRARY)
+        assertThat(effectWithPreviewAndImage.status).isEqualTo(STATUS_OFF)
+        assertThat(effectWithPreviewAndImage.error).isNull()
+
         val effectWithAllTargets =
             LowLightBoostEffect(
                 context,
@@ -127,6 +138,14 @@ class LowLightBoostEffectTest {
         assertThrows(IllegalArgumentException::class.java) {
             LowLightBoostEffect(context, CameraEffect.IMAGE_CAPTURE)
         }
+        val invalidComboError =
+            assertThrows(IllegalArgumentException::class.java) {
+                LowLightBoostEffect(
+                    context,
+                    CameraEffect.VIDEO_CAPTURE or CameraEffect.IMAGE_CAPTURE,
+                )
+            }
+        assertThat(invalidComboError).hasMessageThat().contains("PREVIEW | IMAGE_CAPTURE")
     }
 
     @Test
@@ -222,6 +241,75 @@ class LowLightBoostEffectTest {
             localSessionManager.destroySessionInternal()
             surfaceRequest.deferrableSurface.close()
             shadowOf(getMainLooper()).idle()
+            jpegSurface.release()
+            jpegTexture.release()
+        }
+    }
+
+    @Test
+    fun createSurfaceProcessorInternal_previewAndImage_outputsPreviewAndSnapshot() {
+        val writtenJpegs = mutableListOf<Pair<Surface, ByteArray>>()
+        val fakeRenderer = FakeGlRenderer()
+        val localSessionManager =
+            LowLightBoostSessionManager(
+                CameraXExecutors.directExecutor(),
+                Handler(getMainLooper()),
+                rendererFactory = { fakeRenderer },
+                jpegWriter = { surface, bytes ->
+                    writtenJpegs.add(surface to bytes)
+                    true
+                },
+            )
+        val localProcessor =
+            PlayServicesLowLightBoostSurfaceProcessor(context, { client }, localSessionManager)
+        val localEffect =
+            LowLightBoostEffect(
+                CameraEffect.PREVIEW or CameraEffect.IMAGE_CAPTURE,
+                localProcessor,
+            )
+        localEffect.isLowLightBoostEnabled = false
+        shadowOf(getMainLooper()).idle()
+
+        val previewTexture = SurfaceTexture(199)
+        val previewSurface = Surface(previewTexture)
+        val previewOutput =
+            FakeSurfaceOutput(
+                previewSurface,
+                targets = CameraEffect.PREVIEW,
+                format = ImageFormat.PRIVATE,
+            )
+        val jpegTexture = SurfaceTexture(201)
+        val jpegSurface = Surface(jpegTexture)
+        val jpegOutput =
+            FakeSurfaceOutput(
+                jpegSurface,
+                targets = CameraEffect.IMAGE_CAPTURE,
+                format = ImageFormat.JPEG,
+            )
+        val surfaceRequest =
+            SurfaceRequest(Size(1920, 1080), FakeCamera("0"), DynamicRange.SDR, Range(30, 30)) {}
+        val identity = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
+        try {
+            val processorInternal = localEffect.createSurfaceProcessorInternal()
+            processorInternal.onInputSurface(surfaceRequest)
+            processorInternal.onOutputSurface(previewOutput)
+            processorInternal.onOutputSurface(jpegOutput)
+
+            val snapshotFuture = processorInternal.snapshot(95, 90)
+            localSessionManager.onInputBridgeFrameAvailable(2_000L, identity)
+            shadowOf(getMainLooper()).idle()
+
+            snapshotFuture.get()
+            assertThat(fakeRenderer.snapshotCalls).hasSize(1)
+            assertThat(fakeRenderer.snapshotCalls[0].first).isEqualTo(Size(1080, 1920))
+            assertThat(writtenJpegs).hasSize(1)
+            assertThat(writtenJpegs[0].first).isSameInstanceAs(jpegSurface)
+        } finally {
+            localSessionManager.destroySessionInternal()
+            surfaceRequest.deferrableSurface.close()
+            shadowOf(getMainLooper()).idle()
+            previewSurface.release()
+            previewTexture.release()
             jpegSurface.release()
             jpegTexture.release()
         }

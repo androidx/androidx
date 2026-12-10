@@ -461,9 +461,10 @@ class LowLightBoostEffectDeviceTest {
 
     /**
      * Verifies per-target outputs under [LowLightBoostEffect] (`OUTPUT_OPTION_ONE_FOR_EACH_TARGET`)
-     * for `Preview + ImageCapture` (both LLB enabled and disabled) and `Preview + VideoCapture +
-     * ImageCapture` across Back and Front cameras: captured JPEGs decode with display dimensions
-     * matching `ImageCapture.resolutionInfo` and recorded videos decode cleanly with valid frames.
+     * for `PREVIEW | IMAGE_CAPTURE` (both LLB enabled and disabled, and alongside `VideoCapture`)
+     * and `PREVIEW | VIDEO_CAPTURE | IMAGE_CAPTURE` across Back and Front cameras: captured JPEGs
+     * decode with display dimensions matching `ImageCapture.resolutionInfo` and recorded videos
+     * decode cleanly with valid frames.
      */
     @Test
     fun testPerTargetOutputs_ImageCaptureAndVideoRecording_Succeeds() {
@@ -480,9 +481,21 @@ class LowLightBoostEffectDeviceTest {
                     verifyPerTargetCaptureAndRecording(
                         cameraProvider = cameraProvider,
                         cameraSelector = selector,
+                        targets = CameraEffect.PREVIEW or CameraEffect.IMAGE_CAPTURE,
                         llbEnabled = llbEnabled,
                         includeVideoCapture = false,
-                        label = "$lensLabel PREVIEW+IMAGE llb=$llbEnabled",
+                        label = "$lensLabel PREVIEW|IMAGE_CAPTURE llb=$llbEnabled",
+                    )
+                    verifyPerTargetCaptureAndRecording(
+                        cameraProvider = cameraProvider,
+                        cameraSelector = selector,
+                        targets =
+                            CameraEffect.PREVIEW or
+                                CameraEffect.VIDEO_CAPTURE or
+                                CameraEffect.IMAGE_CAPTURE,
+                        llbEnabled = llbEnabled,
+                        includeVideoCapture = false,
+                        label = "$lensLabel ALL_TARGETS(PREV+IMG) llb=$llbEnabled",
                     )
                 }
                 val hasSdrVideoQuality =
@@ -493,6 +506,18 @@ class LowLightBoostEffectDeviceTest {
                     verifyPerTargetCaptureAndRecording(
                         cameraProvider = cameraProvider,
                         cameraSelector = selector,
+                        targets = CameraEffect.PREVIEW or CameraEffect.IMAGE_CAPTURE,
+                        llbEnabled = true,
+                        includeVideoCapture = true,
+                        label = "$lensLabel PREVIEW|IMAGE_CAPTURE + VIDEO llb=true",
+                    )
+                    verifyPerTargetCaptureAndRecording(
+                        cameraProvider = cameraProvider,
+                        cameraSelector = selector,
+                        targets =
+                            CameraEffect.PREVIEW or
+                                CameraEffect.VIDEO_CAPTURE or
+                                CameraEffect.IMAGE_CAPTURE,
                         llbEnabled = true,
                         includeVideoCapture = true,
                         label = "$lensLabel ALL llb=true",
@@ -505,6 +530,7 @@ class LowLightBoostEffectDeviceTest {
     private fun verifyPerTargetCaptureAndRecording(
         cameraProvider: ProcessCameraProvider,
         cameraSelector: CameraSelector,
+        targets: Int,
         llbEnabled: Boolean,
         includeVideoCapture: Boolean,
         label: String,
@@ -521,8 +547,6 @@ class LowLightBoostEffectDeviceTest {
                             .get(5, TimeUnit.SECONDS)
                     }
                     .getOrDefault(false)
-        val targets =
-            CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE or CameraEffect.IMAGE_CAPTURE
         val effect =
             LowLightBoostEffect(context, targets).apply { isLowLightBoostEnabled = llbEnabled }
         val llbSettledLatch = CountDownLatch(1)
@@ -1030,6 +1054,36 @@ class LowLightBoostEffectDeviceTest {
     }
 
     /**
+     * Verifies `Target: PREV|IMAGE` (`StreamSharing`: `Preview + ImageCapture`) in
+     * [LowLightBoostEffectActivity] across `PERFORMANCE` & `COMPATIBLE` modes and all 4 display
+     * rotations (`0°`, `90°`, `180°`, `270°`), plus Front camera check at `0°` and `90°`.
+     */
+    @Test
+    fun testTargetPreviewImage_AllRotations_Activity_ComposeViewfinder() {
+        verifyTargetRotations(
+            isActivity = true,
+            frameCountProvider = { LowLightBoostEffectActivity.captureResultCount },
+            targetExtra = "PREV_IMAGE",
+            targetLabel = "PREV|IMAGE",
+        )
+    }
+
+    /**
+     * Verifies `Target: PREV|IMAGE` (`StreamSharing`: `Preview + ImageCapture`) in
+     * [LowLightBoostEffectFragment] across `PERFORMANCE` & `COMPATIBLE` modes and all 4 display
+     * rotations (`0°`, `90°`, `180°`, `270°`), plus Front camera check at `0°` and `90°`.
+     */
+    @Test
+    fun testTargetPreviewImage_AllRotations_Fragment_PreviewView() {
+        verifyTargetRotations(
+            isActivity = false,
+            frameCountProvider = { LowLightBoostEffectFragment.captureResultCount },
+            targetExtra = "PREV_IMAGE",
+            targetLabel = "PREV|IMAGE",
+        )
+    }
+
+    /**
      * Verifies that [LowLightBoostEffectActivity] with `Target: ALL` (`Preview + VideoCapture +
      * ImageCapture` via `StreamSharing`) dynamically updates rotation across all 4 display
      * rotations (`0°`, `90°`, `180°`, `270°`) in both `PERFORMANCE` and `COMPATIBLE` modes on the
@@ -1037,9 +1091,11 @@ class LowLightBoostEffectDeviceTest {
      */
     @Test
     fun testTargetAll_DynamicRotation_Activity_ComposeViewfinder() {
-        verifyTargetAllRotations(
+        verifyTargetRotations(
             isActivity = true,
             frameCountProvider = { LowLightBoostEffectActivity.captureResultCount },
+            targetExtra = "ALL",
+            targetLabel = "ALL",
         )
     }
 
@@ -1051,9 +1107,11 @@ class LowLightBoostEffectDeviceTest {
      */
     @Test
     fun testTargetAll_AllRotations_Fragment_PreviewView() {
-        verifyTargetAllRotations(
+        verifyTargetRotations(
             isActivity = false,
             frameCountProvider = { LowLightBoostEffectFragment.captureResultCount },
+            targetExtra = "ALL",
+            targetLabel = "ALL",
         )
     }
 
@@ -1224,26 +1282,31 @@ class LowLightBoostEffectDeviceTest {
         return intent
     }
 
-    private fun verifyTargetAllRotations(isActivity: Boolean, frameCountProvider: () -> Long) {
+    private fun verifyTargetRotations(
+        isActivity: Boolean,
+        frameCountProvider: () -> Long,
+        targetExtra: String,
+        targetLabel: String,
+    ) {
         val label = if (isActivity) "Activity" else "Fragment"
         launchLlbHost(
             isActivity = isActivity,
-            target = "ALL",
+            target = targetExtra,
             frameCountProvider = frameCountProvider,
         )
-        assertWithMessage("$label status should report Target: ALL")
-            .that(waitForStatusContains(isActivity, "Target: ALL"))
+        assertWithMessage("$label status should report Target: $targetLabel")
+            .that(waitForStatusContains(isActivity, "Target: $targetLabel"))
             .isTrue()
 
         verifyRotationMatrixForConfig(
             isActivity = isActivity,
             frameCountProvider = frameCountProvider,
-            contextDesc = "Target: ALL",
+            contextDesc = "Target: $targetLabel",
         )
 
         if (CameraUtil.hasCameraWithLensFacing(CameraSelector.LENS_FACING_FRONT)) {
             clickView(isActivity, R.id.flip_camera_button)
-            assertWithMessage("$label did not switch to Front camera with Target: ALL")
+            assertWithMessage("$label did not switch to Front camera with Target: $targetLabel")
                 .that(waitForStatusContains(isActivity, "Facing: Front"))
                 .isTrue()
             val frontRotations =
@@ -1257,7 +1320,7 @@ class LowLightBoostEffectDeviceTest {
                 modes = listOf(R.id.radio_mode_compatible to "Mode: COMPATIBLE"),
                 rotations = frontRotations,
                 minDistinctNonZeroRotations = 1,
-                contextDesc = "Target: ALL Front camera",
+                contextDesc = "Target: $targetLabel Front camera",
             )
         }
     }
@@ -1548,7 +1611,24 @@ class LowLightBoostEffectDeviceTest {
         )
         assertViewfinderUpdating(isActivity, "$label after switching to PREV|VIDEO target")
 
-        // 4. Switch target setting to All (Preview + Video + ImageCapture)
+        // 4. Switch target setting to Preview + ImageCapture
+        clickRadioButton(isActivity, R.id.radio_target_preview_image)
+        assertWithMessage("$label status did not update to PREV|IMAGE target")
+            .that(waitForStatusContains(isActivity, "Target: PREV|IMAGE"))
+            .isTrue()
+        beforeCount = frameCountProvider()
+        assertWithMessage("$label preview failed to stream after switching to PREV|IMAGE target")
+            .that(waitForFrames(frameCountProvider, beforeCount, delta = 10L, timeoutMs = 15000L))
+            .isTrue()
+        assertLlbStateAfterSwitch(isActivity, "$label after switching to PREV|IMAGE target")
+        assertPreviewOrientationAndGeometry(
+            isActivity = isActivity,
+            expectedRotation = Surface.ROTATION_0,
+            message = "$label after switching to PREV|IMAGE target",
+        )
+        assertViewfinderUpdating(isActivity, "$label after switching to PREV|IMAGE target")
+
+        // 5. Switch target setting to All (Preview + Video + ImageCapture)
         clickRadioButton(isActivity, R.id.radio_target_all)
         assertWithMessage("$label status did not update to ALL target")
             .that(waitForStatusContains(isActivity, "Target: ALL"))

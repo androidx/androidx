@@ -294,12 +294,51 @@ class CameraUseCaseAdapterTest {
         // Act: bind use cases that force StreamSharing across Preview1, Preview2, and VideoCapture.
         adapter.addUseCases(setOf(preview, preview2, video, image))
 
-        // Assert: StreamSharing declines the PREVIEW-only effect so VideoCapture is not affected
-        // (sharing a Preview-only effect across multiple Previews under forced video sharing is
-        // outside 1-level StreamSharing scope).
+        // Assert: StreamSharing accepts previewEffect via sub-group sharing so Preview children
+        // share the effect while VideoCapture stays unaffected.
         val streamSharing = adapter.getStreamSharing()
         assertThat(streamSharing.children).containsExactly(preview, preview2, video)
         assertThat(streamSharing.effect).isNull()
+        assertThat(streamSharing.subSharingEffect).isEqualTo(previewEffect)
+        assertThat(preview.effect).isNull()
+        assertThat(preview2.effect).isNull()
+        assertThat(video.effect).isNull()
+    }
+
+    @Test
+    fun previewEffectWithMultiplePreviewsAndVideoSharing_withVideoEffect_videoGetsOwnEffect() {
+        val preview2 = Preview.Builder().build()
+        adapter.effects = listOf(previewEffect, videoEffect)
+
+        adapter.addUseCases(setOf(preview, preview2, video, image))
+
+        val streamSharing = adapter.getStreamSharing()
+        assertThat(streamSharing.children).containsExactly(preview, preview2, video)
+        assertThat(streamSharing.effect).isNull()
+        assertThat(streamSharing.subSharingEffect).isEqualTo(previewEffect)
+        assertThat(preview.effect).isNull()
+        assertThat(preview2.effect).isNull()
+        assertThat(video.effect).isEqualTo(videoEffect)
+    }
+
+    @Test
+    fun previewEffectWithMultiplePreviewsAndVideoSharing_underExtensions_usesSubSharing() {
+        val preview2 = Preview.Builder().build()
+        val adapter =
+            createCameraUseCaseAdapter(
+                fakeCamera,
+                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+            )
+        adapter.effects = listOf(previewEffect)
+
+        adapter.addUseCases(setOf(preview, preview2, video))
+
+        val streamSharing = adapter.getStreamSharing()
+        assertThat(streamSharing.children).containsExactly(preview, preview2, video)
+        assertThat(streamSharing.effect).isNull()
+        assertThat(streamSharing.subSharingEffect).isEqualTo(previewEffect)
+        assertThat(preview.effect).isNull()
+        assertThat(preview2.effect).isNull()
         assertThat(video.effect).isNull()
     }
 
@@ -1432,6 +1471,387 @@ class CameraUseCaseAdapterTest {
     }
 
     @Test
+    fun hasPreviewImageEffect_enableStreamSharingForPreviewAndImageOnly() {
+        // Arrange: add PREVIEW | IMAGE_CAPTURE effect and VIDEO_CAPTURE effect.
+        val previewImageEffect =
+            FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, surfaceProcessorInternal)
+        adapter.effects = listOf(previewImageEffect, videoEffect)
+
+        // Act: bind preview, image, video (surface manager allows [StreamSharing, VideoCapture]).
+        adapter.addUseCases(listOf(preview, image, video))
+
+        // Assert: StreamSharing wraps only preview and image; video stays separate with
+        // videoEffect.
+        val streamSharing = adapter.getStreamSharing()
+        assertThat(streamSharing.children).containsExactly(preview, image)
+        assertThat(streamSharing.effect).isEqualTo(previewImageEffect)
+        assertThat(preview.effect).isNull()
+        assertThat(image.effect).isNull()
+        assertThat(video.effect).isEqualTo(videoEffect)
+        adapter.cameraUseCases.hasExactTypes(StreamSharing::class.java, FakeUseCase::class.java)
+    }
+
+    @Test
+    fun hasPreviewImageEffectWithoutVideoEffect_videoHasNoEffect() {
+        // Arrange: add only PREVIEW | IMAGE_CAPTURE effect.
+        val previewImageEffect =
+            FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, surfaceProcessorInternal)
+        adapter.effects = listOf(previewImageEffect)
+
+        // Act: bind preview, image, video.
+        adapter.addUseCases(listOf(preview, image, video))
+
+        // Assert: StreamSharing wraps only preview and image; video keeps no effect.
+        val streamSharing = adapter.getStreamSharing()
+        assertThat(streamSharing.children).containsExactly(preview, image)
+        assertThat(streamSharing.effect).isEqualTo(previewImageEffect)
+        assertThat(video.effect).isNull()
+    }
+
+    @Test
+    fun hasPreviewImageEffect_boundPreviewAndImage_streamSharingEnabled() {
+        // Arrange: bind preview and image with PREVIEW | IMAGE_CAPTURE effect.
+        val previewImageEffect =
+            FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, surfaceProcessorInternal)
+        adapter.effects = listOf(previewImageEffect)
+
+        // Act.
+        adapter.addUseCases(listOf(preview, image))
+
+        // Assert: StreamSharing wraps preview and image with the effect.
+        val streamSharing = adapter.getStreamSharing()
+        adapter.cameraUseCases.hasExactTypes(StreamSharing::class.java)
+        assertThat(streamSharing.children).containsExactly(preview, image)
+        assertThat(streamSharing.effect).isEqualTo(previewImageEffect)
+        assertThat(preview.effect).isNull()
+        assertThat(image.effect).isNull()
+    }
+
+    @Test
+    fun hasPreviewImageEffect_boundOnlyPreview_effectAppliedToPreview() {
+        val previewImageEffect =
+            FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, surfaceProcessorInternal)
+        adapter.effects = listOf(previewImageEffect)
+
+        // Act.
+        adapter.addUseCases(listOf(preview))
+
+        // Assert: no StreamSharing and Preview gets the effect.
+        assertThat(adapter.cameraUseCases.filterIsInstance<StreamSharing>()).isEmpty()
+        assertThat(preview.effect).isEqualTo(previewImageEffect)
+    }
+
+    @Test
+    fun hasPreviewImageEffect_boundOnlyImageCapture_noStreamSharing() {
+        val previewImageEffect =
+            FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, surfaceProcessorInternal)
+        adapter.effects = listOf(previewImageEffect)
+
+        // Act: bind ImageCapture alone (ImagePipeline skips SurfaceProcessor-only effects).
+        adapter.addUseCases(listOf(image))
+
+        // Assert: no StreamSharing and ImageCapture receives the effect reference without crashing.
+        assertThat(adapter.cameraUseCases.filterIsInstance<StreamSharing>()).isEmpty()
+        assertThat(image.effect).isEqualTo(previewImageEffect)
+    }
+
+    @Test
+    fun hasPreviewImageEffect_twoPreviewsAndImage_streamSharingEnabled() {
+        val preview2 = Preview.Builder().build()
+        val previewImageEffect =
+            FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, surfaceProcessorInternal)
+        adapter.effects = listOf(previewImageEffect)
+
+        // Act.
+        adapter.addUseCases(listOf(preview, preview2, image))
+
+        // Assert: single StreamSharing wraps both Previews and ImageCapture.
+        val streamSharing = adapter.getStreamSharing()
+        adapter.cameraUseCases.hasExactTypes(StreamSharing::class.java)
+        assertThat(streamSharing.children).containsExactly(preview, preview2, image)
+        assertThat(streamSharing.effect).isEqualTo(previewImageEffect)
+    }
+
+    @Test
+    fun hasPreviewImageEffect_withImageAnalysis_analysisStaysSeparate() {
+        val previewImageEffect =
+            FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, surfaceProcessorInternal)
+        adapter.effects = listOf(previewImageEffect)
+
+        // Act.
+        adapter.addUseCases(listOf(preview, image, analysis))
+
+        // Assert: StreamSharing wraps preview and image; ImageAnalysis stays outside without
+        // effect.
+        val streamSharing = adapter.getStreamSharing()
+        adapter.cameraUseCases.hasExactTypes(StreamSharing::class.java, ImageAnalysis::class.java)
+        assertThat(streamSharing.children).containsExactly(preview, image)
+        assertThat(streamSharing.effect).isEqualTo(previewImageEffect)
+        assertThat(analysis.effect).isNull()
+    }
+
+    @Test
+    fun hasPreviewImageEffect_forcedStreamSharing_effectNotAppliedToVideo() {
+        val previewImageEffect =
+            FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, surfaceProcessorInternal)
+        adapter.effects = listOf(previewImageEffect)
+
+        // Act: binding all 4 use cases on default LEGACY surface manager forces StreamSharing
+        // across Preview, ImageCapture, and VideoCapture.
+        adapter.addUseCases(listOf(preview, image, video, analysis))
+
+        // Assert: StreamSharing applies PREVIEW | IMAGE_CAPTURE to {preview, image} via sub-group
+        // sharing so VideoCapture stays unaffected while still enabling processed snapshots.
+        val streamSharing = adapter.getStreamSharing()
+        adapter.cameraUseCases.hasExactTypes(StreamSharing::class.java, ImageAnalysis::class.java)
+        assertThat(streamSharing.children).containsExactly(preview, image, video)
+        assertThat(streamSharing.effect).isNull()
+        assertThat(streamSharing.subSharingEffect).isEqualTo(previewImageEffect)
+        assertThat(preview.effect).isNull()
+        assertThat(image.effect).isNull()
+        assertThat(video.effect).isNull()
+        assertThat(analysis.effect).isNull()
+    }
+
+    @Test
+    fun hasPreviewImageEffectAndVideoEffect_forcedStreamSharing_eachChildGetsOwnEffect() {
+        val previewImageEffect =
+            FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, surfaceProcessorInternal)
+        adapter.effects = listOf(previewImageEffect, videoEffect)
+
+        // Act: binding all 4 use cases forces StreamSharing across Preview, ImageCapture, and
+        // Video.
+        adapter.addUseCases(listOf(preview, image, video, analysis))
+
+        // Assert: StreamSharing runs PREVIEW | IMAGE_CAPTURE as sub-group sharing and VideoCapture
+        // keeps its own VIDEO_CAPTURE effect.
+        val streamSharing = adapter.getStreamSharing()
+        adapter.cameraUseCases.hasExactTypes(StreamSharing::class.java, ImageAnalysis::class.java)
+        assertThat(streamSharing.children).containsExactly(preview, image, video)
+        assertThat(streamSharing.effect).isNull()
+        assertThat(streamSharing.subSharingEffect).isEqualTo(previewImageEffect)
+        assertThat(preview.effect).isNull()
+        assertThat(image.effect).isNull()
+        assertThat(video.effect).isEqualTo(videoEffect)
+        assertThat(analysis.effect).isNull()
+    }
+
+    @Test
+    fun hasPreviewImageEffect_forcedSharing_twoPreviews_usesSubSharingForAll() {
+        val preview2 = Preview.Builder().build()
+        val previewImageEffect =
+            FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, surfaceProcessorInternal)
+        adapter.effects = listOf(previewImageEffect)
+
+        adapter.addUseCases(listOf(preview, preview2, image, video, analysis))
+
+        val streamSharing = adapter.getStreamSharing()
+        assertThat(streamSharing.children).containsExactly(preview, preview2, image, video)
+        assertThat(streamSharing.effect).isNull()
+        assertThat(streamSharing.subSharingEffect).isEqualTo(previewImageEffect)
+        assertThat(preview.effect).isNull()
+        assertThat(preview2.effect).isNull()
+        assertThat(image.effect).isNull()
+        assertThat(video.effect).isNull()
+        assertThat(analysis.effect).isNull()
+    }
+
+    @Test
+    fun hasPreviewImageEffect_forcedStreamSharing_validatorAppliedToPreviewAndImageOnly() {
+        val validator = androidx.core.util.Predicate<Size> { true }
+        val previewImageEffectWithValidator =
+            object : FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, surfaceProcessorInternal) {
+                override fun getResolutionValidator() = validator
+            }
+        adapter.effects = listOf(previewImageEffectWithValidator)
+
+        adapter.addUseCases(listOf(preview, image, video, analysis))
+
+        val streamSharing = adapter.getStreamSharing()
+        assertThat(streamSharing.subSharingEffect).isEqualTo(previewImageEffectWithValidator)
+        assertThat(streamSharing.hasSameChildrenEffectResolutionValidators(emptyList())).isFalse()
+        assertThat(
+                streamSharing.hasSameChildrenEffectResolutionValidators(
+                    listOf(previewImageEffectWithValidator)
+                )
+            )
+            .isTrue()
+        assertThat(video.effect).isNull()
+    }
+
+    @Test
+    fun hasPreviewImageEffect_underExtensionsWithVideo_usesSubSharing() {
+        val previewImageEffect =
+            FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, surfaceProcessorInternal)
+        val extensionAdapter =
+            createCameraUseCaseAdapter(
+                fakeCamera,
+                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+            )
+        extensionAdapter.effects = listOf(previewImageEffect)
+
+        extensionAdapter.addUseCases(listOf(preview, image, video))
+
+        val streamSharing = extensionAdapter.getStreamSharing()
+        assertThat(streamSharing.children).containsExactly(preview, image, video)
+        assertThat(streamSharing.effect).isNull()
+        assertThat(streamSharing.subSharingEffect).isEqualTo(previewImageEffect)
+        assertThat(preview.effect).isNull()
+        assertThat(image.effect).isNull()
+        assertThat(video.effect).isNull()
+        assertThat(extensionAdapter.cameraUseCases.filterIsInstance<ImageCapture>().single().effect)
+            .isNull()
+    }
+
+    @Test
+    fun hasPreviewImageEffect_forcedSharing_imageAndVideoOnly_imageNotShared() {
+        val previewImageEffect =
+            FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, surfaceProcessorInternal)
+        val extensionAdapter =
+            createCameraUseCaseAdapter(
+                fakeCamera,
+                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+            )
+        extensionAdapter.effects = listOf(previewImageEffect)
+
+        extensionAdapter.addUseCases(listOf(image, video))
+
+        val streamSharing = extensionAdapter.getStreamSharing()
+        assertThat(streamSharing.children).containsExactly(video)
+        assertThat(streamSharing.effect).isNull()
+        assertThat(streamSharing.subSharingEffect).isNull()
+        assertThat(extensionAdapter.cameraUseCases).containsExactly(streamSharing, image)
+        assertThat(video.effect).isNull()
+
+        val retryManager = FakeCameraDeviceSurfaceManager()
+        retryManager.setValidSurfaceCombos(setOf(listOf(INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE)))
+        val retryAdapter =
+            CameraUseCaseAdapter(
+                    fakeCamera,
+                    FakeCameraCoordinator(),
+                    StreamSpecsCalculatorImpl(useCaseConfigFactory, retryManager),
+                    useCaseConfigFactory,
+                )
+                .apply { adaptersToDetach.add(this) }
+        retryAdapter.effects = listOf(previewImageEffect)
+        assertThrows<CameraException> { retryAdapter.addUseCases(listOf(image, video)) }
+    }
+
+    @Test
+    fun hasPreviewImageEffect_combinationRetryWithVideo_usesSubSharing() {
+        val previewImageEffect =
+            FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, surfaceProcessorInternal)
+        val retryManager = FakeCameraDeviceSurfaceManager()
+        retryManager.setValidSurfaceCombos(setOf(listOf(INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE)))
+        val retryAdapter =
+            CameraUseCaseAdapter(
+                    fakeCamera,
+                    FakeCameraCoordinator(),
+                    StreamSpecsCalculatorImpl(useCaseConfigFactory, retryManager),
+                    useCaseConfigFactory,
+                )
+                .apply { adaptersToDetach.add(this) }
+        retryAdapter.effects = listOf(previewImageEffect)
+
+        retryAdapter.addUseCases(listOf(preview, image, video))
+
+        val streamSharing = retryAdapter.getStreamSharing()
+        assertThat(streamSharing.children).containsExactly(preview, image, video)
+        assertThat(streamSharing.effect).isNull()
+        assertThat(streamSharing.subSharingEffect).isEqualTo(previewImageEffect)
+        assertThat(preview.effect).isNull()
+        assertThat(image.effect).isNull()
+        assertThat(video.effect).isNull()
+    }
+
+    @Test
+    fun hasPreviewImageEffect_ultraHighResolutionImageCapture_throws() {
+        val fakeCameraInfo =
+            FakeCameraInfoInternal().apply { isUltraHighResolutionSensorSupported = true }
+        val uhrAdapter = createCameraUseCaseAdapter(FakeCamera(null, fakeCameraInfo))
+        val previewImageEffect =
+            FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, surfaceProcessorInternal)
+        uhrAdapter.effects = listOf(previewImageEffect)
+        val uhrImageCapture =
+            ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
+
+        assertThrows<CameraException> { uhrAdapter.addUseCases(listOf(preview, uhrImageCapture)) }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("StreamSharing")
+            }
+    }
+
+    @SdkSuppress(minSdkVersion = 34)
+    @Test
+    fun hasPreviewImageEffect_ultraHdrImageCapture_throws() {
+        val fakeManager = FakeCameraDeviceSurfaceManager()
+        fakeManager.setValidSurfaceCombos(
+            setOf(listOf(INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE, JPEG_R))
+        )
+        val uhrHdrAdapter =
+            CameraUseCaseAdapter(
+                    FakeCamera("fakeCameraId"),
+                    FakeCameraCoordinator(),
+                    StreamSpecsCalculatorImpl(useCaseConfigFactory, fakeManager),
+                    useCaseConfigFactory,
+                )
+                .apply { adaptersToDetach.add(this) }
+        val previewImageEffect =
+            FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, surfaceProcessorInternal)
+        uhrHdrAdapter.effects = listOf(previewImageEffect)
+        val ultraHdrImage =
+            ImageCapture.Builder()
+                .setOutputFormat(ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR)
+                .build()
+
+        assertThrows<CameraException> { uhrHdrAdapter.addUseCases(listOf(preview, ultraHdrImage)) }
+            .hasCauseThat()
+            .hasMessageThat()
+            .contains("Ultra HDR")
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun hasPreviewImageEffect_displayP3ColorSpace_checksEffectSupport() {
+        val colorAdapter = createCameraUseCaseAdapter(fakeCamera)
+        val customEffect = FakeSurfaceEffect(PREVIEW or IMAGE_CAPTURE, surfaceProcessorInternal)
+        val p3CapableEffect =
+            object :
+                CameraEffect(
+                    PREVIEW or IMAGE_CAPTURE,
+                    mainThreadExecutor(),
+                    surfaceProcessorInternal,
+                    {},
+                ) {
+                override fun isColorSpaceSupported(
+                    colorSpace: androidx.camera.core.ColorSpace
+                ): Boolean =
+                    colorSpace == androidx.camera.core.ColorSpace.UNSPECIFIED ||
+                        colorSpace == androidx.camera.core.ColorSpace.SRGB ||
+                        colorSpace == androidx.camera.core.ColorSpace.DISPLAY_P3
+            }
+
+        colorAdapter.effects = listOf(customEffect)
+        colorAdapter.colorSpace = androidx.camera.core.ColorSpace.DISPLAY_P3
+        assertThrows<CameraException> { colorAdapter.addUseCases(listOf(preview, image)) }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("does not support color space")
+            }
+
+        colorAdapter.effects = listOf(p3CapableEffect)
+        colorAdapter.addUseCases(listOf(preview, image))
+        val streamSharing = colorAdapter.getStreamSharing()
+        assertThat(streamSharing.effect).isEqualTo(p3CapableEffect)
+        assertThat(requireNotNull(streamSharing.attachedStreamSpec).colorSpace)
+            .isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+        colorAdapter.removeUseCases(listOf(preview, image))
+    }
+
+    @Test
     fun updateEffects_effectsAddedAndRemoved() {
         // Arrange.
         val useCases = listOf(preview, video, image)
@@ -1562,6 +1982,112 @@ class CameraUseCaseAdapterTest {
         assertThat(updatedStreamSharing.effect).isNull()
         assertThat(preview.effect).isEqualTo(previewEffectWithValidator)
         assertThat(video.effect).isNull()
+    }
+
+    @Test
+    fun subSharingEffectChangedWithoutValidator_streamSharingRecreated() {
+        val preview2 = Preview.Builder().build()
+        adapter.addUseCases(setOf(preview, preview2, video, image))
+        val initialStreamSharing = adapter.getStreamSharing()
+        assertThat(initialStreamSharing.subSharingEffect).isNull()
+
+        adapter.effects = listOf(previewEffect)
+        adapter.addUseCases(setOf(analysis))
+        val addedStreamSharing = adapter.getStreamSharing()
+        assertThat(addedStreamSharing).isNotSameInstanceAs(initialStreamSharing)
+        assertThat(addedStreamSharing.subSharingEffect).isEqualTo(previewEffect)
+        assertThat(preview.effect).isNull()
+        assertThat(preview2.effect).isNull()
+
+        val otherPreviewEffect = FakeSurfaceEffect(PREVIEW, surfaceProcessorInternal)
+        adapter.effects = listOf(otherPreviewEffect)
+        adapter.removeUseCases(setOf(analysis))
+        val swappedStreamSharing = adapter.getStreamSharing()
+        assertThat(swappedStreamSharing).isNotSameInstanceAs(addedStreamSharing)
+        assertThat(swappedStreamSharing.subSharingEffect).isEqualTo(otherPreviewEffect)
+
+        adapter.effects = emptyList()
+        adapter.addUseCases(setOf(analysis))
+        val removedStreamSharing = adapter.getStreamSharing()
+        assertThat(removedStreamSharing).isNotSameInstanceAs(swappedStreamSharing)
+        assertThat(removedStreamSharing.subSharingEffect).isNull()
+    }
+
+    @Test
+    fun subSharingEffectWithValidator_validatorAppliedToMatchedChildrenOnly() {
+        val preview2 = Preview.Builder().build()
+        val previewValidator = androidx.core.util.Predicate<Size> { true }
+        val previewEffectWithValidator =
+            object : FakeSurfaceEffect(PREVIEW, surfaceProcessorInternal) {
+                override fun getResolutionValidator() = previewValidator
+            }
+        adapter.effects = listOf(previewEffectWithValidator)
+
+        adapter.addUseCases(setOf(preview, preview2, video, image))
+
+        val streamSharing = adapter.getStreamSharing()
+        assertThat(streamSharing.subSharingEffect).isEqualTo(previewEffectWithValidator)
+        assertThat(streamSharing.hasSameChildrenEffectResolutionValidators(emptyList())).isFalse()
+        assertThat(
+                streamSharing.hasSameChildrenEffectResolutionValidators(
+                    listOf(previewEffectWithValidator)
+                )
+            )
+            .isTrue()
+        assertThat(video.effect).isNull()
+    }
+
+    @Test
+    fun hasImageEffect_underExtensionsPreviewVideo_placeholderDoesNotGetEffect() {
+        val extensionAdapter =
+            createCameraUseCaseAdapter(
+                fakeCamera,
+                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+            )
+        extensionAdapter.effects = listOf(imageEffect)
+
+        extensionAdapter.addUseCases(listOf(preview, video))
+
+        val streamSharing = extensionAdapter.getStreamSharing()
+        assertThat(streamSharing.children).containsExactly(preview, video)
+        assertThat(extensionAdapter.cameraUseCases.filterIsInstance<ImageCapture>().single().effect)
+            .isNull()
+        assertThat(preview.effect).isNull()
+        assertThat(video.effect).isNull()
+    }
+
+    @Test
+    fun hasPreviewEffect_underExtensionsImageOnly_placeholderDoesNotStealEffect() {
+        val extensionAdapter =
+            createCameraUseCaseAdapter(
+                fakeCamera,
+                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+            )
+        extensionAdapter.effects = listOf(previewEffect)
+
+        extensionAdapter.addUseCases(listOf(image))
+
+        assertThat(extensionAdapter.cameraUseCases.filterIsInstance<Preview>().single().effect)
+            .isNull()
+        assertThat(image.effect).isNull()
+    }
+
+    @Test
+    fun resolveEffects_streamSharingSubEffect_excludedFromChildrenWhileUnmatchedChildGetsOtherEffect() {
+        val preview2 = Preview.Builder().build()
+        adapter.effects = listOf(previewEffect, videoEffect)
+        adapter.addUseCases(setOf(preview, preview2, video, image))
+        val streamSharing = adapter.getStreamSharing()
+        assertThat(streamSharing.subSharingEffect).isEqualTo(previewEffect)
+
+        val resolvedEffects =
+            CameraUseCaseAdapter.resolveEffects(
+                listOf(previewEffect, videoEffect),
+                listOf(streamSharing),
+                setOf(preview, preview2, video, image),
+            )
+
+        assertThat(resolvedEffects).containsExactly(video, videoEffect)
     }
 
     @Test

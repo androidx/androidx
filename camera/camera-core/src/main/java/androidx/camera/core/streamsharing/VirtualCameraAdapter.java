@@ -79,6 +79,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -299,8 +300,21 @@ class VirtualCameraAdapter implements UseCase.StateChangeCallback {
             @NonNull SurfaceEdge sharingInputEdge,
             @ImageOutputConfig.RotationValue int parentTargetRotation, boolean isViewportSet,
             boolean skipMirroring) {
+        return getChildrenOutConfigs(sharingInputEdge, mChildren, parentTargetRotation,
+                isViewportSet, skipMirroring);
+    }
+
+    /**
+     * Gets {@link OutConfig} for the given subset of children {@link UseCase}s based on the input
+     * edge.
+     */
+    @NonNull Map<UseCase, OutConfig> getChildrenOutConfigs(
+            @NonNull SurfaceEdge sharingInputEdge,
+            @NonNull Collection<UseCase> children,
+            @ImageOutputConfig.RotationValue int parentTargetRotation, boolean isViewportSet,
+            boolean skipMirroring) {
         Map<UseCase, OutConfig> outConfigs = new HashMap<>();
-        for (UseCase useCase : mChildren) {
+        for (UseCase useCase : children) {
             OutConfig outConfig = calculateOutConfig(useCase, mResolutionsMerger,
                     mParentCamera, sharingInputEdge, parentTargetRotation, isViewportSet,
                     skipMirroring);
@@ -323,8 +337,17 @@ class VirtualCameraAdapter implements UseCase.StateChangeCallback {
      */
     @NonNull Map<UseCase, Size> getSelectedChildSizes(@NonNull SurfaceEdge sharingInputEdge,
             boolean isViewportSet) {
+        return getSelectedChildSizes(sharingInputEdge, mChildren, isViewportSet);
+    }
+
+    /**
+     * Gets original selected size for the given subset of children {@link UseCase}s based on the
+     * input edge.
+     */
+    @NonNull Map<UseCase, Size> getSelectedChildSizes(@NonNull SurfaceEdge sharingInputEdge,
+            @NonNull Collection<UseCase> children, boolean isViewportSet) {
         Map<UseCase, Size> selectedChildSizes = new HashMap<>();
-        for (UseCase useCase : mChildren) {
+        for (UseCase useCase : children) {
             PreferredChildSize preferredChildSize = mResolutionsMerger
                     .getPreferredChildSize(
                             requireNonNull(mChildrenBindConfigsMap.get(useCase)),
@@ -337,6 +360,19 @@ class VirtualCameraAdapter implements UseCase.StateChangeCallback {
                             + ", useCase: " + useCase);
         }
         return selectedChildSizes;
+    }
+
+    /**
+     * Returns whether a sub-group stage input should be downscaled to satisfy {@code validator}.
+     */
+    boolean shouldDownscaleSubGroupForValidator(
+            @NonNull Collection<UseCase> children,
+            @NonNull Predicate<Size> validator) {
+        List<UseCaseConfig<?>> childConfigs = new ArrayList<>(children.size());
+        for (UseCase child : children) {
+            childConfigs.add(requireNonNull(mChildrenBindConfigsMap.get(child)));
+        }
+        return mResolutionsMerger.shouldDownscaleForEffectValidator(childConfigs, validator);
     }
 
     @Nullable
@@ -372,8 +408,18 @@ class VirtualCameraAdapter implements UseCase.StateChangeCallback {
             @NonNull SurfaceEdge secondaryInputEdge,
             @ImageOutputConfig.RotationValue int parentTargetRotation,
             boolean isViewportSet) {
+        return getChildrenOutConfigs(primaryInputEdge, secondaryInputEdge, mChildren,
+                parentTargetRotation, isViewportSet);
+    }
+
+    @NonNull Map<UseCase, DualOutConfig> getChildrenOutConfigs(
+            @NonNull SurfaceEdge primaryInputEdge,
+            @NonNull SurfaceEdge secondaryInputEdge,
+            @NonNull Collection<UseCase> children,
+            @ImageOutputConfig.RotationValue int parentTargetRotation,
+            boolean isViewportSet) {
         Map<UseCase, DualOutConfig> outConfigs = new HashMap<>();
-        for (UseCase useCase : mChildren) {
+        for (UseCase useCase : children) {
             // primary
             OutConfig primaryOutConfig = calculateOutConfig(
                     useCase, mResolutionsMerger,

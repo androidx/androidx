@@ -46,6 +46,7 @@ import androidx.camera.core.impl.MutableConfig;
 import androidx.camera.core.impl.UseCaseConfig;
 import androidx.camera.core.impl.utils.CompareSizesByArea;
 import androidx.camera.core.internal.SupportedOutputSizesSorter;
+import androidx.camera.core.resolutionselector.ResolutionFilter;
 import androidx.camera.core.resolutionselector.ResolutionSelector;
 import androidx.core.util.Predicate;
 
@@ -170,6 +171,28 @@ public class ResolutionsMerger {
                         && !mParentEffectResolutionValidator.test(childSizes.get(0))) {
                     return false;
                 }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Returns whether sub-group stage input should be downscaled to satisfy {@code validator}.
+     *
+     * <p>Checks every sub-group child config (including strict resolution strategies and
+     * {@code QualitySelector} choices, unlike {@link #shouldPrioritizeParentEffectResolutions()})
+     * and returns {@code false} if any child's highest-priority supported size already fails
+     * {@code validator} (for example, due to a strict {@link ResolutionSelector} or
+     * {@link ResolutionFilter}), so the child still receives its preferred unsupported resolution
+     * and the effect can report it.
+     */
+    boolean shouldDownscaleForEffectValidator(
+            @NonNull Collection<UseCaseConfig<?>> childConfigs,
+            @NonNull Predicate<Size> validator) {
+        for (UseCaseConfig<?> childConfig : childConfigs) {
+            List<Size> childSizes = getSortedChildSizes(childConfig);
+            if (!childSizes.isEmpty() && !validator.test(childSizes.get(0))) {
+                return false;
             }
         }
         return true;
