@@ -17,6 +17,7 @@
 package androidx.navigation3.ui.samples
 
 import androidx.annotation.Sampled
+import androidx.compose.animation.MutableContentTransform
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -120,6 +121,49 @@ fun SceneOverrideEntryTransitionsSample() {
                             put(NavDisplay.TransitionKey) { slideVertical }
                             put(NavDisplay.PopTransitionKey) { slideVertical }
                             put(NavDisplay.PredictivePopTransitionKey, { _: Int -> slideVertical })
+                        }
+                ) {
+                    RedBox("B")
+                }
+            },
+    )
+}
+
+@Sampled
+@Composable
+fun ScenePredictivePopTransformSample() {
+    val backStack = rememberNavBackStack(A)
+    NavDisplay(
+        backStack = backStack,
+        onBack = { backStack.removeLastOrNull() },
+        predictivePopTransformSpec = { backEvent ->
+            MutableContentTransform {
+                initialContentTransform { fullSize ->
+                    val progress = backEvent().progress
+                    scale = 1f - 0.1f * progress
+                    offset = IntOffset(x = (fullSize.width * 0.2f * progress).toInt(), y = 0)
+                }
+            }
+        },
+        entryProvider =
+            entryProvider {
+                entry<A> { BlueBox("A") { backStack.add(B) } }
+                entry<B>(
+                    metadata =
+                        metadata {
+                            put(NavDisplay.PredictivePopTransformKey) { backEvent ->
+                                MutableContentTransform {
+                                    initialContentTransform { fullSize ->
+                                        offset =
+                                            IntOffset(
+                                                x = 0,
+                                                y =
+                                                    (fullSize.height * backEvent().progress)
+                                                        .toInt(),
+                                            )
+                                    }
+                                }
+                            }
                         }
                 ) {
                     RedBox("B")
