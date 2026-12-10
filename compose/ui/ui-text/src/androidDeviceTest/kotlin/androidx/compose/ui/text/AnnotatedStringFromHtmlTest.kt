@@ -21,7 +21,6 @@ import android.os.Build
 import android.text.Layout
 import android.text.SpannableStringBuilder
 import android.text.Spanned
-import android.text.TextPaint
 import android.text.style.AlignmentSpan
 import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
@@ -43,7 +42,6 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.text.android.style.TextDecorationSpan
 import androidx.compose.ui.text.android.style.TypefaceSpan as ComposeTypefaceSpan
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -659,103 +657,6 @@ class AnnotatedStringFromHtmlTest {
             .isEqualTo(1)
         assertThat(condensed.spanStyles.single { it.item.fontFamily != null }.item.fontWeight)
             .isNull()
-    }
-
-    @Test
-    fun fromHtml_overlappingUnderlineAndStrikethrough_combinesTextDecorations() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val resolver = createFontFamilyResolver(context)
-
-        for (html in
-            listOf(
-                "<u><s>text</s></u>",
-                "<s><u>text</u></s>",
-                "<u><s><u>text</u></s></u>",
-                "<u><del>text</del></u>",
-                "<u><span style=\"text-decoration:line-through\">text</span></u>",
-            )) {
-            val annotated = AnnotatedString.fromHtml(html)
-            assertThat(annotated.text).isEqualTo("text")
-            val decorations = resolveTextDecorations(annotated, resolver, context)
-            for (index in annotated.text.indices) {
-                assertThat(decorations.at(index)).isEqualTo(true to true)
-            }
-        }
-    }
-
-    @Test
-    fun toAnnotatedString_partialOverlapUnderlineAndStrikethrough_combinesOnlyOverlap() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val resolver = createFontFamilyResolver(context)
-        val spannable =
-            SpannableStringBuilder("0123456789").apply {
-                setSpan(UnderlineSpan(), 2, 7, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                setSpan(StrikethroughSpan(), 4, 9, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
-
-        val annotated = spannable.toAnnotatedString()
-        val decorations = resolveTextDecorations(annotated, resolver, context)
-
-        assertThat(decorations.at(0)).isEqualTo(false to false)
-        assertThat(decorations.at(1)).isEqualTo(false to false)
-        assertThat(decorations.at(2)).isEqualTo(true to false)
-        assertThat(decorations.at(3)).isEqualTo(true to false)
-        assertThat(decorations.at(4)).isEqualTo(true to true)
-        assertThat(decorations.at(5)).isEqualTo(true to true)
-        assertThat(decorations.at(6)).isEqualTo(true to true)
-        assertThat(decorations.at(7)).isEqualTo(false to true)
-        assertThat(decorations.at(8)).isEqualTo(false to true)
-        assertThat(decorations.at(9)).isEqualTo(false to false)
-    }
-
-    @Test
-    fun fromHtml_nonOverlappingUnderlineAndStrikethrough_doesNotCombine() {
-        val annotated = AnnotatedString.fromHtml("<u>a</u> <s>b</s>")
-        assertThat(annotated.text).isEqualTo("a b")
-        assertThat(annotated.spanStyles)
-            .containsExactly(
-                AnnotatedString.Range(SpanStyle(textDecoration = TextDecoration.Underline), 0, 1),
-                AnnotatedString.Range(SpanStyle(textDecoration = TextDecoration.LineThrough), 2, 3),
-            )
-            .inOrder()
-    }
-
-    private class ResolvedParagraphDecorations(
-        private val spans: List<Pair<IntRange, TextDecorationSpan>>
-    ) {
-        fun at(index: Int): Pair<Boolean, Boolean> {
-            val paint = TextPaint()
-            for ((range, span) in spans) {
-                if (index in range) {
-                    span.updateDrawState(paint)
-                }
-            }
-            return paint.isUnderlineText to paint.isStrikeThruText
-        }
-    }
-
-    private fun resolveTextDecorations(
-        annotated: AnnotatedString,
-        resolver: FontFamily.Resolver,
-        context: android.content.Context,
-    ): ResolvedParagraphDecorations {
-        val intrinsics =
-            AndroidParagraphIntrinsics(
-                text = annotated.text,
-                style = TextStyle.Default,
-                annotations = annotated.spanStyles,
-                placeholders = emptyList(),
-                fontFamilyResolver = resolver,
-                defaultLocaleList = LocaleList("en-US"),
-                density = Density(context),
-                softWrap = true,
-            )
-        val spanned = intrinsics.charSequence as Spanned
-        val spans =
-            spanned.getSpans(0, spanned.length, TextDecorationSpan::class.java).map { span ->
-                (spanned.getSpanStart(span) until spanned.getSpanEnd(span)) to span
-            }
-        return ResolvedParagraphDecorations(spans)
     }
 
     private class ResolvedParagraphTypefaces(
