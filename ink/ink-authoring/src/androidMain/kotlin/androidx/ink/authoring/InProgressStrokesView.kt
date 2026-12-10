@@ -31,7 +31,6 @@ import androidx.ink.brush.Brush
 import androidx.ink.brush.ExperimentalInkAnimationApi
 import androidx.ink.brush.TextureBitmapStore
 import androidx.ink.nativeloader.InkInternalOnlyApi
-import androidx.ink.rendering.android.view.StrokePaintAnimator
 import androidx.ink.strokes.ImmutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.ink.strokes.StrokeInput
@@ -170,7 +169,6 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      *
      * See [setStrokePaintAnimationClock].
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
     @ExperimentalInkAnimationApi
     public fun getStrokePaintAnimationClock(): StrokePaintAnimationClock =
         inProgressShapesView.getStrokePaintAnimationClock()
@@ -193,31 +191,9 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      * @throws IllegalStateException if this view has already initialized via [startStroke] or
      *   [eagerInit]
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
     @ExperimentalInkAnimationApi
     public fun setStrokePaintAnimationClock(strokePaintAnimationClock: StrokePaintAnimationClock) {
         inProgressShapesView.setStrokePaintAnimationClock(strokePaintAnimationClock)
-    }
-
-    /**
-     * Sets the [StrokePaintAnimator] that drives paint animations for strokes in this view.
-     *
-     * By default, this view uses [androidx.ink.strokes.StrokePaintAnimationClock.STOPPED_CLOCK], so
-     * animated paint textures do not advance while this view renders strokes. Pass the same
-     * [StrokePaintAnimator] to your dry-stroke renderer (for example,
-     * [androidx.ink.rendering.android.view.ViewStrokeRenderer] or
-     * [androidx.ink.rendering.android.canvas.CanvasStrokeRenderer]) to keep animations synchronized
-     * across handoff.
-     *
-     * Call this before the first call to [startStroke] or [eagerInit].
-     *
-     * @param strokePaintAnimator animator providing the clock state for animated brush paints
-     * @throws IllegalStateException if this view has already initialized via [startStroke] or
-     *   [eagerInit]
-     */
-    @ExperimentalInkAnimationApi
-    public fun setPaintAnimator(strokePaintAnimator: StrokePaintAnimator) {
-        inProgressShapesView.setStrokePaintAnimationClock(strokePaintAnimator)
     }
 
     /**
