@@ -45,6 +45,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.util.fastForEach
+import androidx.compose.ui.util.packInts
+import androidx.compose.ui.util.unpackInt1
+import androidx.compose.ui.util.unpackInt2
 import androidx.core.text.HtmlCompat
 import org.xml.sax.Attributes
 import org.xml.sax.ContentHandler
@@ -113,19 +116,19 @@ private fun AnnotatedString.Builder.addSpans(
     linkInteractionListener: LinkInteractionListener?,
 ) {
     val spans = spanned.getSpans(0, length, Any::class.java)
-    var hasUnderline = false
-    var hasStrikethrough = false
+    var underlineCount = 0
+    var strikethroughCount = 0
     for (span in spans) {
         val start = spanned.getSpanStart(span)
         val end = spanned.getSpanEnd(span)
         when (span) {
-            is UnderlineSpan -> hasUnderline = true
-            is StrikethroughSpan -> hasStrikethrough = true
+            is UnderlineSpan -> underlineCount++
+            is StrikethroughSpan -> strikethroughCount++
         }
         addSpan(span, start, end, linkStyles, linkInteractionListener)
     }
-    if (hasUnderline && hasStrikethrough) {
-        combineOverlappingTextDecorations(spanned, spans)
+    if (underlineCount > 0 && strikethroughCount > 0) {
+        combineOverlappingTextDecorations(spanned, spans, underlineCount, strikethroughCount)
     }
 }
 
@@ -196,24 +199,95 @@ private val UnderlineAndLineThroughSpanStyle =
 /**
  * Combines overlapping [UnderlineSpan]s and [StrikethroughSpan]s into a single combined
  * [TextDecoration] so the later span does not overwrite the earlier decoration.
+ *
+ * Merges intervals of each type before intersecting in a linear two-pointer sweep to avoid
+ * quadratic `addStyle` blowup on crafted HTML with many overlapping decoration spans.
  */
 private fun AnnotatedString.Builder.combineOverlappingTextDecorations(
     spanned: Spanned,
     spans: Array<Any>,
+    underlineCount: Int,
+    strikethroughCount: Int,
 ) {
+    val underlines = LongArray(underlineCount)
+    val strikethroughs = LongArray(strikethroughCount)
+    var underlineSize = 0
+    var strikethroughSize = 0
     for (i in spans.indices) {
-        val underlineSpan = spans[i] as? UnderlineSpan ?: continue
-        val underlineStart = spanned.getSpanStart(underlineSpan)
-        val underlineEnd = spanned.getSpanEnd(underlineSpan)
-        for (j in spans.indices) {
-            val strikethroughSpan = spans[j] as? StrikethroughSpan ?: continue
-            val overlapStart = maxOf(underlineStart, spanned.getSpanStart(strikethroughSpan))
-            val overlapEnd = minOf(underlineEnd, spanned.getSpanEnd(strikethroughSpan))
-            if (overlapStart < overlapEnd) {
-                addStyle(UnderlineAndLineThroughSpanStyle, overlapStart, overlapEnd)
+        when (val span = spans[i]) {
+            is UnderlineSpan -> {
+                val start = spanned.getSpanStart(span)
+                val end = spanned.getSpanEnd(span)
+                if (start >= 0 && start < end) {
+                    underlines[underlineSize++] = packInts(start, end)
+                }
+            }
+            is StrikethroughSpan -> {
+                val start = spanned.getSpanStart(span)
+                val end = spanned.getSpanEnd(span)
+                if (start >= 0 && start < end) {
+                    strikethroughs[strikethroughSize++] = packInts(start, end)
+                }
             }
         }
     }
+    if (underlineSize == 0 || strikethroughSize == 0) return
+
+    val mergedUnderlineCount = mergeIntervals(underlines, underlineSize)
+    val mergedStrikethroughCount = mergeIntervals(strikethroughs, strikethroughSize)
+
+    var u = 0
+    var s = 0
+    while (u < mergedUnderlineCount && s < mergedStrikethroughCount) {
+        val uInterval = underlines[u]
+        val sInterval = strikethroughs[s]
+        val uStart = unpackInt1(uInterval)
+        val uEnd = unpackInt2(uInterval)
+        val sStart = unpackInt1(sInterval)
+        val sEnd = unpackInt2(sInterval)
+        val overlapStart = maxOf(uStart, sStart)
+        val overlapEnd = minOf(uEnd, sEnd)
+        if (overlapStart < overlapEnd) {
+            addStyle(UnderlineAndLineThroughSpanStyle, overlapStart, overlapEnd)
+        }
+        when {
+            uEnd < sEnd -> u++
+            sEnd < uEnd -> s++
+            else -> {
+                u++
+                s++
+            }
+        }
+    }
+}
+
+/**
+ * Sorts [intervals] (packed via [packInts] as `(start, end)` with `0 <= start < end`) in-place and
+ * merges overlapping or adjacent intervals, returning the merged count. Because both `start` and
+ * `end` are non-negative `Int`s, signed [Long] ordering matches `(start, end)` lexicographic order.
+ */
+private fun mergeIntervals(intervals: LongArray, count: Int): Int {
+    if (count <= 1) return count
+    intervals.sort(0, count)
+    var writeIndex = 0
+    var currentStart = unpackInt1(intervals[0])
+    var currentEnd = unpackInt2(intervals[0])
+    for (i in 1 until count) {
+        val packed = intervals[i]
+        val start = unpackInt1(packed)
+        val end = unpackInt2(packed)
+        if (start <= currentEnd) {
+            if (end > currentEnd) {
+                currentEnd = end
+            }
+        } else {
+            intervals[writeIndex++] = packInts(currentStart, currentEnd)
+            currentStart = start
+            currentEnd = end
+        }
+    }
+    intervals[writeIndex++] = packInts(currentStart, currentEnd)
+    return writeIndex
 }
 
 private fun AlignmentSpan.toParagraphStyle(): ParagraphStyle {

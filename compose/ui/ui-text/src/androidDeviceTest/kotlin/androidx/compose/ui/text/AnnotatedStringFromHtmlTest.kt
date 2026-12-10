@@ -571,6 +571,65 @@ class AnnotatedStringFromHtmlTest {
             .inOrder()
     }
 
+    @Test
+    fun toAnnotatedString_manyOverlappingUnderlineAndStrikethrough_mergesToLinearSpanCount() {
+        val spannable =
+            SpannableStringBuilder("text").apply {
+                repeat(1_000) {
+                    setSpan(UnderlineSpan(), 0, 4, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(StrikethroughSpan(), 0, 4, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
+
+        val annotated = spannable.toAnnotatedString()
+        val combinedDecoration = TextDecoration.Underline + TextDecoration.LineThrough
+        val combinedSpans =
+            annotated.spanStyles.filter { it.item.textDecoration == combinedDecoration }
+
+        assertThat(combinedSpans)
+            .containsExactly(
+                AnnotatedString.Range(SpanStyle(textDecoration = combinedDecoration), 0, 4)
+            )
+        assertThat(annotated.spanStyles).hasSize(2_001)
+    }
+
+    @Test
+    fun toAnnotatedString_multipleDisjointAndUnsortedOverlaps_combinesExactRanges() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val resolver = createFontFamilyResolver(context)
+        val spannable =
+            SpannableStringBuilder("0123456789").apply {
+                setSpan(UnderlineSpan(), 7, 10, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(UnderlineSpan(), 2, 5, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(UnderlineSpan(), 0, 3, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(StrikethroughSpan(), 9, 10, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(StrikethroughSpan(), 4, 8, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(StrikethroughSpan(), 1, 4, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+
+        val annotated = spannable.toAnnotatedString()
+        val combinedDecoration = TextDecoration.Underline + TextDecoration.LineThrough
+        assertThat(annotated.spanStyles.filter { it.item.textDecoration == combinedDecoration })
+            .containsExactly(
+                AnnotatedString.Range(SpanStyle(textDecoration = combinedDecoration), 1, 5),
+                AnnotatedString.Range(SpanStyle(textDecoration = combinedDecoration), 7, 8),
+                AnnotatedString.Range(SpanStyle(textDecoration = combinedDecoration), 9, 10),
+            )
+            .inOrder()
+
+        val decorations = resolveTextDecorations(annotated, resolver, context)
+        assertThat(decorations.at(0)).isEqualTo(true to false)
+        assertThat(decorations.at(1)).isEqualTo(true to true)
+        assertThat(decorations.at(2)).isEqualTo(true to true)
+        assertThat(decorations.at(3)).isEqualTo(true to true)
+        assertThat(decorations.at(4)).isEqualTo(true to true)
+        assertThat(decorations.at(5)).isEqualTo(false to true)
+        assertThat(decorations.at(6)).isEqualTo(false to true)
+        assertThat(decorations.at(7)).isEqualTo(true to true)
+        assertThat(decorations.at(8)).isEqualTo(true to false)
+        assertThat(decorations.at(9)).isEqualTo(true to true)
+    }
+
     private class ResolvedParagraphDecorations(
         private val spans: List<Pair<IntRange, TextDecorationSpan>>
     ) {
