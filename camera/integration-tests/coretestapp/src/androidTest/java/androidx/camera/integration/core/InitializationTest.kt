@@ -19,6 +19,7 @@ package androidx.camera.integration.core
 import android.content.Context
 import android.content.Intent
 import androidx.camera.camera2.Camera2Config
+import androidx.camera.core.CameraSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.testing.impl.CameraUtil
 import androidx.camera.testing.impl.CoreAppTestUtil
@@ -45,21 +46,29 @@ import org.junit.runners.Parameterized
 @RunWith(Parameterized::class)
 class InitializationTest(private val config: TestConfig) {
 
-    @get:Rule
+    @get:Rule(order = 0)
+    val postTestCameraAvailability =
+        CameraUtil.PostTestCameraAvailability(
+            listOf(CameraSelector.LENS_FACING_BACK, CameraSelector.LENS_FACING_FRONT)
+        )
+
+    @get:Rule(order = 1)
     val requireForegroundRule = RequireForegroundRule {
         Assume.assumeTrue(CameraUtil.deviceHasCamera())
         CoreAppTestUtil.assumeCompatibleDevice()
     }
 
-    @get:Rule
+    @get:Rule(order = 2)
     val useCamera =
         CameraUtil.grantCameraPermissionAndPreTestAndPostTest(
-            CameraUtil.PreTestCameraIdList(Camera2Config.defaultConfig())
+            CameraUtil.PreTestCamera(),
+            CameraUtil.PreTestCameraIdList(Camera2Config.defaultConfig()),
+            /* postTestCameraAvailability= */ null,
         )
-    @get:Rule
+    @get:Rule(order = 3)
     val storagePermissionRule: GrantPermissionRule =
         GrantPermissionRule.grant(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-    @get:Rule
+    @get:Rule(order = 4)
     val recordAudioRule: GrantPermissionRule =
         GrantPermissionRule.grant(android.Manifest.permission.RECORD_AUDIO)
 

@@ -86,6 +86,7 @@ import java.util.concurrent.Executor
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import org.junit.After
 import org.junit.Assume
 import org.junit.Before
 import org.junit.Rule
@@ -98,11 +99,21 @@ import org.junit.runners.Parameterized
 @RunWith(Parameterized::class)
 class PreviewViewDeviceTest(private val implName: String, private val cameraConfig: CameraXConfig) {
 
-    @get:Rule val requireForegroundRule = RequireForegroundRule()
+    @get:Rule(order = 0)
+    val postTestCameraAvailability =
+        CameraUtil.PostTestCameraAvailability(
+            listOf(CameraSelector.LENS_FACING_BACK, CameraSelector.LENS_FACING_FRONT)
+        )
 
-    @get:Rule
+    @get:Rule(order = 1) val requireForegroundRule = RequireForegroundRule()
+
+    @get:Rule(order = 2)
     val useCamera =
-        CameraUtil.grantCameraPermissionAndPreTestAndPostTest(PreTestCameraIdList(cameraConfig))
+        CameraUtil.grantCameraPermissionAndPreTestAndPostTest(
+            CameraUtil.PreTestCamera(),
+            PreTestCameraIdList(cameraConfig),
+            /* postTestCameraAvailability= */ null,
+        )
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private var activityScenario: ActivityScenario<FakeActivity>? = null
@@ -123,13 +134,22 @@ class PreviewViewDeviceTest(private val implName: String, private val cameraConf
                 // Ensure all successful requests have their returned future finish.
                 surfaceRequest.deferrableSurface.close()
             }
-            activityScenario?.close()
             if (cameraProvider != null) {
                 cameraProvider!!.shutdownAsync()[10000, TimeUnit.MILLISECONDS]
             }
         }
 
         activityScenario = ActivityScenario.launch(FakeActivity::class.java)
+    }
+
+    @After
+    fun tearDown() {
+        try {
+            instrumentation.runOnMainSync { cameraProvider?.unbindAll() }
+        } finally {
+            activityScenario?.close()
+            activityScenario = null
+        }
     }
 
     @Test

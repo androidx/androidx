@@ -55,21 +55,32 @@ class PreviewViewFragmentTest(
     private val implName: String,
     private val cameraConfig: CameraXConfig,
 ) {
-    @get:Rule
+    @get:Rule(order = 0)
+    val postTestCameraAvailability =
+        CameraUtil.PostTestCameraAvailability(
+            listOf(CameraSelector.LENS_FACING_BACK, CameraSelector.LENS_FACING_FRONT)
+        )
+
+    @get:Rule(order = 1)
     val requireForegroundRule = RequireForegroundRule {
         Assume.assumeTrue(CameraUtil.deviceHasCamera())
         CoreAppTestUtil.assumeCompatibleDevice()
     }
 
-    @get:Rule
+    @get:Rule(order = 2)
     var useCamera =
-        CameraUtil.grantCameraPermissionAndPreTestAndPostTest(PreTestCameraIdList(cameraConfig))
+        CameraUtil.grantCameraPermissionAndPreTestAndPostTest(
+            CameraUtil.PreTestCamera(),
+            PreTestCameraIdList(cameraConfig),
+            /* postTestCameraAvailability= */ null,
+        )
 
-    @get:Rule
+    @get:Rule(order = 3)
     var storagePermissionRule =
         GrantPermissionRule.grant(Manifest.permission.WRITE_EXTERNAL_STORAGE)
 
-    @get:Rule var audioPermissionRule = GrantPermissionRule.grant(Manifest.permission.RECORD_AUDIO)
+    @get:Rule(order = 4)
+    var audioPermissionRule = GrantPermissionRule.grant(Manifest.permission.RECORD_AUDIO)
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private var scenario: FragmentScenario<PreviewViewFragment>? = null
     private val context: Context = ApplicationProvider.getApplicationContext()
