@@ -30,6 +30,7 @@ import androidx.camera.core.Logger;
 import androidx.camera.core.SessionConfig;
 import androidx.camera.core.UseCase;
 import androidx.camera.core.impl.utils.Threads;
+import androidx.camera.core.impl.utils.futures.Futures;
 import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.lifecycle.LifecycleOwner;
 
@@ -155,13 +156,12 @@ public final class LifecycleCameraController extends CameraController {
         }
     }
 
-    /**
-     */
+    /** Shuts down the camera provider for tests. */
     @VisibleForTesting
-    @SuppressWarnings("FutureReturnValueIgnored")
-    void shutDownForTests() {
+    @NonNull ListenableFuture<Void> shutDownForTests() {
         if (mCameraProvider != null) {
-            mCameraProvider.shutdownAsync();
+            return mCameraProvider.shutdownAsync();
         }
+        return Futures.immediateFuture(null);
     }
 }
