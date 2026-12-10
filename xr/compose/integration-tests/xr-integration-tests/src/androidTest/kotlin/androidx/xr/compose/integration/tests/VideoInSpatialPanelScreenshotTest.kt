@@ -18,7 +18,6 @@ package androidx.xr.compose.integration.tests
 
 import android.content.Context
 import android.view.Surface
-import androidx.activity.ComponentActivity
 import androidx.compose.foundation.AndroidExternalSurface
 import androidx.compose.foundation.AndroidExternalSurfaceScope
 import androidx.compose.foundation.background
@@ -39,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.ComposeTestRule
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -80,7 +78,7 @@ import org.junit.runner.RunWith
 /**
  * Automated instrumentation test for the **[Compose] Video in Spatial Panel** CUJ.
  *
- * Uses [createAndroidComposeRule] and [setXrScreenshotContent], starts a 2D video
+ * Uses [createXrComposeRule] and [setXrScreenshotContent], starts a 2D video
  * (`videos/sample_video.mp4`) inside a [SpatialPanel] via a button, pauses playback once the first
  * video frame is rendered, seeks deterministically to the first frame (`0ms`), captures the settled
  * 3D compositor viewport via [captureToBitmap], asserts against golden images with
@@ -91,9 +89,8 @@ import org.junit.runner.RunWith
 @XrDeviceTest
 class VideoInSpatialPanelScreenshotTest {
 
-    @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
-
-    @get:Rule val screenshotRule = XrScreenshotTestRule(GOLDEN_PATH)
+    @get:Rule
+    val composeTestRule = createXrComposeRule(screenshotRule = XrScreenshotTestRule(GOLDEN_PATH))
 
     @Test
     fun videoInSpatialPanel_startPauseOnFirstFrameVerifyScreenshotAndStop() {
@@ -186,7 +183,7 @@ class VideoInSpatialPanelScreenshotTest {
         composeTestRule
             .captureToBitmap()
             .assertAgainstGolden(
-                screenshotRule,
+                composeTestRule.screenshotRule,
                 "compose_video_in_spatial_panel_first_frame",
             )
 

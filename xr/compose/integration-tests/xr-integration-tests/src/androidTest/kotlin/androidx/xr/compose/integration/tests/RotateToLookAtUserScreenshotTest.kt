@@ -83,15 +83,19 @@ import org.junit.runner.RunWith
 @XrDeviceTest
 class RotateToLookAtUserScreenshotTest {
 
-    @get:Rule(order = 0) val headTrackingRule = FakeHeadTrackingRule()
+    @get:Rule
+    val composeTestRule =
+        createXrComposeRule(
+            fakeHeadTrackingRule = FakeHeadTrackingRule(),
+            permissionRule =
+                GrantPermissionRule.grant(
+                    *filterSupportedPermissions("android.permission.HEAD_TRACKING")
+                ),
+            screenshotRule = XrScreenshotTestRule(GOLDEN_PATH),
+        )
 
-    @get:Rule(order = 1)
-    val permissionRule: GrantPermissionRule =
-        GrantPermissionRule.grant(*filterSupportedPermissions("android.permission.HEAD_TRACKING"))
-
-    @get:Rule(order = 2) val composeTestRule = createXrComposeRule()
-
-    @get:Rule(order = 3) val screenshotRule = XrScreenshotTestRule(GOLDEN_PATH)
+    private val headTrackingRule: FakeHeadTrackingRule
+        get() = composeTestRule.fakeHeadTrackingRule
 
     @Before
     fun setUp() {
@@ -183,7 +187,7 @@ class RotateToLookAtUserScreenshotTest {
         composeTestRule.sessionRule
             .captureToBitmap(padding = 16, autoCrop = true)
             .assertAgainstGolden(
-                screenshotRule,
+                composeTestRule.screenshotRule,
                 "compose_rotate_to_look_at_user_standard_and_billboard",
             )
     }
@@ -225,7 +229,7 @@ class RotateToLookAtUserScreenshotTest {
         composeTestRule.sessionRule
             .captureToBitmap(padding = 16, autoCrop = true)
             .assertAgainstGolden(
-                screenshotRule,
+                composeTestRule.screenshotRule,
                 "compose_rotate_to_look_at_user_under_rolled_parent",
             )
     }

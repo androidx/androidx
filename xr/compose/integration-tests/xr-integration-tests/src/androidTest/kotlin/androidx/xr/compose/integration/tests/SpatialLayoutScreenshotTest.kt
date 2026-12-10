@@ -16,7 +16,6 @@
 
 package androidx.xr.compose.integration.tests
 
-import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,18 +53,17 @@ import org.junit.runner.RunWith
 /**
  * Reference visual screenshot tests for 3D Compose for XR `Subspace` spatial layouts.
  *
- * Uses standard [createAndroidComposeRule] and [setXrScreenshotContent], captures the settled 3D
- * compositor viewport via [captureToBitmap], and asserts against golden images with
- * [assertAgainstGolden] and [XrScreenshotTestRule].
+ * Uses [createXrComposeRule] and [setXrScreenshotContent], captures the settled 3D compositor
+ * viewport via [captureToBitmap], and asserts against golden images with [assertAgainstGolden] and
+ * [XrScreenshotTestRule].
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
 @XrDeviceTest
 class SpatialLayoutScreenshotTest {
 
-    @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
-
-    @get:Rule val screenshotRule = XrScreenshotTestRule(GOLDEN_PATH)
+    @get:Rule
+    val composeTestRule = createXrComposeRule(screenshotRule = XrScreenshotTestRule(GOLDEN_PATH))
 
     @Test
     fun spatialRowAndColumn_multiPanelLayout_rendersInFullSpace() {
@@ -116,7 +113,7 @@ class SpatialLayoutScreenshotTest {
         composeTestRule
             .captureToBitmap()
             .assertAgainstGolden(
-                screenshotRule,
+                composeTestRule.screenshotRule,
                 "compose_spatial_row_and_column_multi_panel_layout",
             )
     }
@@ -168,7 +165,7 @@ class SpatialLayoutScreenshotTest {
         composeTestRule
             .captureToBitmap()
             .assertAgainstGolden(
-                screenshotRule,
+                composeTestRule.screenshotRule,
                 "compose_spatial_box_depth_aligned_panels",
             )
     }

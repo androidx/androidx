@@ -21,7 +21,6 @@ import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -44,14 +43,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.xr.compose.platform.SpatialConfiguration
 import androidx.xr.compose.spatial.SpatialDialog
 import androidx.xr.compose.subspace.SpatialActivityPanel
 import androidx.xr.compose.subspace.SpatialPanel
@@ -82,8 +79,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.seconds
 import org.junit.After
-import org.junit.Assume
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -101,18 +96,8 @@ import org.junit.runner.RunWith
 @XrDeviceTest
 class BackHandlingSpatialPanelsScreenshotTest {
 
-    @get:Rule(order = 0) val screenshotRule = XrScreenshotTestRule(GOLDEN_PATH)
-
-    @get:Rule(order = 1) val composeTestRule = createAndroidComposeRule<ComponentActivity>()
-
-    @Before
-    fun setUp() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        Assume.assumeTrue(
-            "XR spatial environment is not supported on this device/emulator",
-            SpatialConfiguration.hasXrSpatialFeature(context),
-        )
-    }
+    @get:Rule
+    val composeTestRule = createXrComposeRule(screenshotRule = XrScreenshotTestRule(GOLDEN_PATH))
 
     @After
     fun tearDown() {
@@ -201,7 +186,10 @@ class BackHandlingSpatialPanelsScreenshotTest {
         awaitVisiblePanels(expectedCount = 3)
 
         captureSceneToBitmap(padding = 16, autoCrop = true)
-            .assertAgainstGolden(screenshotRule, "compose_back_handling_spatial_dialog_open")
+            .assertAgainstGolden(
+                composeTestRule.screenshotRule,
+                "compose_back_handling_spatial_dialog_open",
+            )
 
         sendGNavBack()
 
@@ -217,7 +205,10 @@ class BackHandlingSpatialPanelsScreenshotTest {
 
         composeTestRule
             .captureToBitmap(padding = 16)
-            .assertAgainstGolden(screenshotRule, "compose_back_handling_spatial_dialog_dismissed")
+            .assertAgainstGolden(
+                composeTestRule.screenshotRule,
+                "compose_back_handling_spatial_dialog_dismissed",
+            )
     }
 
     @Test
@@ -296,7 +287,10 @@ class BackHandlingSpatialPanelsScreenshotTest {
 
         composeTestRule
             .captureToBitmap(padding = 16)
-            .assertAgainstGolden(screenshotRule, "compose_back_handling_moved_panel_before_back")
+            .assertAgainstGolden(
+                composeTestRule.screenshotRule,
+                "compose_back_handling_moved_panel_before_back",
+            )
 
         sendGNavBack()
 
@@ -315,7 +309,10 @@ class BackHandlingSpatialPanelsScreenshotTest {
 
         composeTestRule
             .captureToBitmap(padding = 16)
-            .assertAgainstGolden(screenshotRule, "compose_back_handling_moved_panel_closed")
+            .assertAgainstGolden(
+                composeTestRule.screenshotRule,
+                "compose_back_handling_moved_panel_closed",
+            )
     }
 
     @Test
@@ -404,7 +401,10 @@ class BackHandlingSpatialPanelsScreenshotTest {
                     ?: panels.maxByOrNull { it.position.x }!!
 
             captureSceneToBitmap(padding = 16, autoCrop = true)
-                .assertAgainstGolden(screenshotRule, "compose_back_handling_activity_panel_visible")
+                .assertAgainstGolden(
+                    composeTestRule.screenshotRule,
+                    "compose_back_handling_activity_panel_visible",
+                )
 
             // Click the embedded Activity panel to move window focus to EmbeddedPanelTestActivity.
             performInteraction(activityPanelNode) {
@@ -434,7 +434,10 @@ class BackHandlingSpatialPanelsScreenshotTest {
 
             composeTestRule
                 .captureToBitmap(padding = 16)
-                .assertAgainstGolden(screenshotRule, "compose_back_handling_activity_panel_closed")
+                .assertAgainstGolden(
+                    composeTestRule.screenshotRule,
+                    "compose_back_handling_activity_panel_closed",
+                )
         } finally {
             application.unregisterActivityLifecycleCallbacks(lifecycleCallbacks)
         }

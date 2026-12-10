@@ -66,16 +66,19 @@ diff (`xr_session_rule.md`, `xr_arcore_testing.md`, `xr_compose_testing.md`,
         `FakeHeadTrackingRule`** in `xr/arcore/.../build.gradle` (b/575892124).
         Keep `src/main/.../e2e/*ScenarioActivity.kt` in `xr/scenecore` intact
         (`b/578615105`).
-    *   **Explicit `order` & class-wide `Timeout`**: flag missing `order` when >
-        1 `@get:Rule` exists (`Rule.DEFAULT_ORDER = -1` trap puts `Timeout`
-        outermost!), flag `XrScreenshotTestRule` placed after `XrSessionRule` /
-        `composeTestRule` (must be outermost so `Assume` skips and
-        `TOAST_WINDOW` suppression run before activity launch), flag repeated
-        `@Test(timeout = ...)` methods instead of innermost
-        `Timeout.seconds(30)`, and in Compose flag a separate `XrSessionRule`
-        field hand-chained into `AndroidComposeTestRule` (use
-        `createXrComposeRule()`) or omitting `DeviceTrackingMode.SPATIAL` in
-        `@Before` before `setContent`.
+    *   **Explicit `order`, `XrTestRuleSet`, & class-wide `Timeout`**: in
+        `xr/compose`, expect a single `createXrComposeRule(...)` /
+        `createAndroidXrComposeRule<T>(...)` backed by `XrTestRuleSet` and flag
+        separate `XrSessionRule`, `XrScreenshotTestRule`, `FakeHeadTrackingRule`,
+        `GrantPermissionRule`, or duplicate `Timeout` `@get:Rule` fields (and
+        flag omitting `DeviceTrackingMode.SPATIAL` in `@Before` before
+        `setContent`). In `xr/scenecore` and `xr/arcore` (until migrated to
+        `XrTestRuleSet`), flag missing `order` when > 1 `@get:Rule` exists
+        (`Rule.DEFAULT_ORDER = -1` trap puts `Timeout` outermost!), flag
+        `XrScreenshotTestRule` placed after `XrSessionRule` (must be outermost
+        so `Assume` skips and `TOAST_WINDOW` suppression run before activity
+        launch), and flag repeated `@Test(timeout = ...)` methods instead of
+        innermost `Timeout.seconds(30)`.
     *   **Hoist `requestFullSpace()` into `@Before`** for multi-test pure-FSM
         suites (except Compose `*ScreenshotTest.kt`, where
         `setXrScreenshotContent` enters FSM).
