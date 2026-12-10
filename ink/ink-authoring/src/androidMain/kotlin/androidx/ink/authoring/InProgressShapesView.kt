@@ -220,7 +220,6 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      *
      * See [setStrokePaintAnimationClock].
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
     @ExperimentalInkAnimationApi
     public fun getStrokePaintAnimationClock(): StrokePaintAnimationClock = strokePaintAnimationClock
 
@@ -241,34 +240,12 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      * @throws IllegalStateException if this view has already initialized via [startShape] or
      *   [eagerInit]
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
     @ExperimentalInkAnimationApi
     public fun setStrokePaintAnimationClock(strokePaintAnimationClock: StrokePaintAnimationClock) {
         check(initializedState == null) {
             "Cannot set strokePaintAnimationClock after initialization."
         }
         this.strokePaintAnimationClock = strokePaintAnimationClock
-    }
-
-    /**
-     * Sets the [StrokePaintAnimator] that drives animations for completed shapes in this view.
-     *
-     * Passes [StrokePaintAnimator.getClockStateMillis] as `animatorClockStateMillis` to
-     * [CompletedShapeRenderer.draw] while this view renders completed shapes before
-     * [removeCompletedShapes]. By default, this view passes `0L`. To keep animations synchronized
-     * across handoff, pass the same [StrokePaintAnimator] to your [ShapeWorkflow] and dry-layer
-     * renderer.
-     *
-     * Call this before the first call to [startShape] or [eagerInit].
-     *
-     * @param strokePaintAnimator animator providing the clock state for
-     *   [CompletedShapeRenderer.draw]
-     * @throws IllegalStateException if this view has already initialized via [startShape] or
-     *   [eagerInit]
-     */
-    @ExperimentalInkAnimationApi
-    public fun setPaintAnimator(strokePaintAnimator: StrokePaintAnimator) {
-        setStrokePaintAnimationClock(strokePaintAnimator)
     }
 
     internal fun canSynchronouslyWaitForFlush(): Boolean =
