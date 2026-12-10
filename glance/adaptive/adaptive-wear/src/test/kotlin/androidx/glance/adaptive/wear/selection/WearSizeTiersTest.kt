@@ -26,44 +26,53 @@ import org.junit.Test
 class WearSizeTiersTest {
 
     @Test
-    fun widthTier_fromDp_widgetBreakpoints() {
-        val surface = WearWidgetSurface.SMALL
-        assertThat(WearSizeTiers.resolveWidthTier(100, surface)).isEqualTo(WidthTier.W1)
-        assertThat(WearSizeTiers.resolveWidthTier(139, surface)).isEqualTo(WidthTier.W1)
-        assertThat(WearSizeTiers.resolveWidthTier(140, surface)).isEqualTo(WidthTier.W2)
-        assertThat(WearSizeTiers.resolveWidthTier(160, surface)).isEqualTo(WidthTier.W2)
+    fun widthTier_widgetContainers_resolveToW2() {
+        assertThat(WearSizeTiers.resolveWidthTier(100, WearWidgetSurface.SMALL))
+            .isEqualTo(WidthTier.W2)
+        assertThat(WearSizeTiers.resolveWidthTier(212, WearWidgetSurface.SMALL))
+            .isEqualTo(WidthTier.W2)
+        assertThat(WearSizeTiers.resolveWidthTier(168, WearWidgetSurface.LARGE))
+            .isEqualTo(WidthTier.W2)
+        assertThat(WearSizeTiers.resolveWidthTier(215, WearWidgetSurface.TILE_COMPAT))
+            .isEqualTo(WidthTier.W2)
     }
 
     @Test
-    fun heightTier_fromDp_widgetBreakpoints() {
-        assertThat(WearSizeTiers.resolveHeightTier(100, WearWidgetSurface.SMALL))
+    fun heightTier_widgetContainers_resolveByContainerType() {
+        assertThat(WearSizeTiers.resolveHeightTier(64, WearWidgetSurface.SMALL))
             .isEqualTo(HeightTier.H1)
-        assertThat(WearSizeTiers.resolveHeightTier(139, WearWidgetSurface.SMALL))
+        assertThat(WearSizeTiers.resolveHeightTier(80, WearWidgetSurface.SMALL))
             .isEqualTo(HeightTier.H1)
-        assertThat(WearSizeTiers.resolveHeightTier(140, WearWidgetSurface.SMALL))
+        assertThat(WearSizeTiers.resolveHeightTier(96, WearWidgetSurface.LARGE))
             .isEqualTo(HeightTier.H2)
-        assertThat(WearSizeTiers.resolveHeightTier(160, WearWidgetSurface.SMALL))
+        assertThat(WearSizeTiers.resolveHeightTier(124, WearWidgetSurface.LARGE))
+            .isEqualTo(HeightTier.H2)
+        assertThat(WearSizeTiers.resolveHeightTier(192, WearWidgetSurface.TILE_COMPAT))
             .isEqualTo(HeightTier.H2)
     }
 
     @Test
     fun sizeTiers_from_matchesExpectedTiersAndDestructuring() {
-        val (w, h) = WearSizeTiers.from(135, 160, WearWidgetSurface.SMALL)
-        assertThat(w).isEqualTo(WidthTier.W1)
-        assertThat(h).isEqualTo(HeightTier.H2)
+        val (smallW, smallH) = WearSizeTiers.from(212, 64, WearWidgetSurface.SMALL)
+        assertThat(smallW).isEqualTo(WidthTier.W2)
+        assertThat(smallH).isEqualTo(HeightTier.H1)
 
-        val sizeTiers = WearSizeTiers.from(Dimensions(135, 160), WearWidgetSurface.SMALL)
-        assertThat(sizeTiers.width).isEqualTo(WidthTier.W1)
-        assertThat(sizeTiers.height).isEqualTo(HeightTier.H2)
+        val largeTiers = WearSizeTiers.from(Dimensions(195, 160), WearWidgetSurface.LARGE)
+        assertThat(largeTiers.width).isEqualTo(WidthTier.W2)
+        assertThat(largeTiers.height).isEqualTo(HeightTier.H2)
 
-        val sizeTiersExt = SizeTiers.from(Dimensions(135, 160), WearWidgetSurface.SMALL)
-        assertThat(sizeTiersExt).isEqualTo(sizeTiers)
+        val largeTiersExt = SizeTiers.from(Dimensions(195, 160), WearWidgetSurface.LARGE)
+        assertThat(largeTiersExt).isEqualTo(largeTiers)
 
-        // Wear runs its own, tighter scale, so the same container resolves differently against the
-        // baseline: 135dp is W2 on mobile but still W1 on Wear, and 160dp is H3 on mobile but H2
-        // on Wear.
-        val baselineTiers = SizeTiers.from(Dimensions(135, 160))
-        assertThat(baselineTiers.width).isEqualTo(WidthTier.W2)
-        assertThat(baselineTiers.height).isEqualTo(HeightTier.H3)
+        // Wear maps container types directly to Wear tiers, diverging from the mobile baseline:
+        // 212x64dp is H0 on mobile but W2 x H1 on Wear Small, and 195x160dp is H3 on mobile but
+        // W2 x H2 on Wear Large.
+        val smallBaseline = SizeTiers.from(Dimensions(212, 64))
+        assertThat(smallBaseline.width).isEqualTo(WidthTier.W2)
+        assertThat(smallBaseline.height).isEqualTo(HeightTier.H0)
+
+        val largeBaseline = SizeTiers.from(Dimensions(195, 160))
+        assertThat(largeBaseline.width).isEqualTo(WidthTier.W2)
+        assertThat(largeBaseline.height).isEqualTo(HeightTier.H3)
     }
 }
