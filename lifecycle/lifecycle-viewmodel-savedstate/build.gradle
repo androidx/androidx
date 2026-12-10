@@ -52,7 +52,7 @@ androidXMultiplatform {
     sourceSets {
         commonMain.dependencies {
             api("androidx.annotation:annotation:1.9.1")
-            api(project(":savedstate:savedstate"))
+            api("androidx.savedstate:savedstate:1.6.0-rc01")
             api(project(":lifecycle:lifecycle-viewmodel"))
             implementation(project(":lifecycle:lifecycle-common"))
             implementation("androidx.collection:collection:1.5.0")
