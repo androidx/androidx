@@ -38,10 +38,20 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
  *
  * Instead of calling [ComposeContentTestRule.setContent] or [ComposeUiTest.setContent] directly,
  * call [setContent] on this tester.
+ *
+ * Functions whose names start with `setUp` configure [setContent] when it is called with only a
+ * composable. Once any `setUp` function has been called, calling the parameterized [setContent]
+ * overload throws [IllegalStateException] instead of ignoring the configuration.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class RemoteContentTester
 internal constructor(internal val baseTester: RemoteBaseContentTester) {
+
+    private var displayInfo: RemoteCreationDisplayInfo? = null
+
+    init {
+        baseTester.setDefaultPlayer(DefaultContentPlayer)
+    }
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public constructor(
@@ -50,7 +60,50 @@ internal constructor(internal val baseTester: RemoteBaseContentTester) {
 
     public constructor(composeTest: ComposeUiTest) : this(RemoteBaseContentTester(composeTest))
 
-    /** Captures and plays [composable] as the content of the test host. */
+    /**
+     * Sets the display info that [setContent] uses to capture the content and size the player when
+     * it is called with only a composable.
+     *
+     * @param remoteCreationDisplayInfo display info used to capture the content and whose width and
+     *   height become the player size
+     * @throws IllegalStateException if content has already been set
+     */
+    public fun setUpDisplayInfo(remoteCreationDisplayInfo: RemoteCreationDisplayInfo) {
+        baseTester.checkContentNotSet("setUpDisplayInfo")
+        displayInfo = remoteCreationDisplayInfo
+        baseTester.setUpSize(
+            Size(
+                remoteCreationDisplayInfo.width.toFloat(),
+                remoteCreationDisplayInfo.height.toFloat(),
+            )
+        )
+    }
+
+    /**
+     * Captures and plays [composable] as the content of the test host, using the display info set
+     * with [setUpDisplayInfo]. See [RemoteBaseContentTester.setContent].
+     */
+    public fun setContent(composable: @RemoteComposable @Composable () -> Unit) {
+        val configuredDisplayInfo =
+            checkNotNull(displayInfo) {
+                "setUpDisplayInfo must be called before setContent(composable)."
+            }
+        baseTester.setDefaultCreation(
+            DefaultContentCreation(
+                remoteCreationDisplayInfo = configuredDisplayInfo,
+                profile = RcPlatformProfiles.ANDROIDX,
+                writerEvents = RemoteWriterEvents(),
+                clock = RemoteClock.SYSTEM,
+            )
+        )
+        baseTester.setContent(composable)
+    }
+
+    /**
+     * Captures and plays [composable] as the content of the test host.
+     *
+     * @throws IllegalStateException if any `setUp` function has been called
+     */
     public fun setContent(
         remoteCreationDisplayInfo: RemoteCreationDisplayInfo,
         profile: Profile = RcPlatformProfiles.ANDROIDX,

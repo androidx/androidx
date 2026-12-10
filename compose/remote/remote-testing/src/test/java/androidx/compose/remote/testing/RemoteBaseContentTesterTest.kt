@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertFailsWith
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,6 +67,121 @@ class RemoteBaseContentTesterTest {
         assertThat(bitmap.width).isEqualTo(100)
         assertThat(bitmap.height).isEqualTo(60)
         assertThat(bitmap.getPixel(50, 30)).isEqualTo(Color.Cyan.toArgb())
+    }
+
+    @Test
+    fun setContent_withConfiguredSizeCreationAndPlayer_rendersAndCaptures() {
+        val baseTester = RemoteBaseContentTester(composeTestRule)
+        baseTester.setUpSize(SIZE)
+        baseTester.setUpCreation(defaultCreation())
+        baseTester.setUpPlayer(DefaultContentPlayer)
+
+        baseTester.setContent {
+            RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Cyan.rc))
+        }
+
+        val bitmap = baseTester.captureRootToImage().asAndroidBitmap()
+        assertThat(bitmap.width).isEqualTo(100)
+        assertThat(bitmap.height).isEqualTo(60)
+        assertThat(bitmap.getPixel(50, 30)).isEqualTo(Color.Cyan.toArgb())
+    }
+
+    @Test
+    fun setContent_withoutSize_throwsIllegalStateException() {
+        val baseTester = RemoteBaseContentTester(composeTestRule)
+
+        val exception =
+            assertFailsWith<IllegalStateException> {
+                baseTester.setContent {
+                    RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Cyan.rc))
+                }
+            }
+
+        assertThat(exception).hasMessageThat().contains("setUpSize")
+    }
+
+    @Test
+    fun setContent_withoutCreation_throwsIllegalStateException() {
+        val baseTester = RemoteBaseContentTester(composeTestRule)
+        baseTester.setUpSize(SIZE)
+
+        val exception =
+            assertFailsWith<IllegalStateException> {
+                baseTester.setContent {
+                    RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Cyan.rc))
+                }
+            }
+
+        assertThat(exception).hasMessageThat().contains("setUpCreation")
+    }
+
+    @Test
+    fun setContent_withoutPlayer_throwsIllegalStateException() {
+        val baseTester = RemoteBaseContentTester(composeTestRule)
+        baseTester.setUpSize(SIZE)
+        baseTester.setUpCreation(defaultCreation())
+
+        val exception =
+            assertFailsWith<IllegalStateException> {
+                baseTester.setContent {
+                    RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Cyan.rc))
+                }
+            }
+
+        assertThat(exception).hasMessageThat().contains("setUpPlayer")
+    }
+
+    @Test
+    fun setContent_parameterizedAfterSetUpSize_throwsIllegalStateException() {
+        val baseTester = RemoteBaseContentTester(composeTestRule)
+        baseTester.setUpSize(SIZE)
+
+        val exception =
+            assertFailsWith<IllegalStateException> {
+                baseTester.setContent(
+                    creation = defaultCreation(),
+                    player = DefaultContentPlayer,
+                    size = SIZE,
+                ) {
+                    RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Cyan.rc))
+                }
+            }
+
+        assertThat(exception).hasMessageThat().contains("cannot be combined")
+    }
+
+    @Test
+    fun setUpSize_calledDuringSetContent_throwsIllegalStateException() {
+        val baseTester = RemoteBaseContentTester(composeTestRule)
+        var callbackException: IllegalStateException? = null
+
+        baseTester.setContent(
+            creation = defaultCreation(),
+            onCoreDocumentCreated = {
+                callbackException = assertFailsWith { baseTester.setUpSize(SIZE) }
+            },
+            player = DefaultContentPlayer,
+            size = SIZE,
+        ) {
+            RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Cyan.rc))
+        }
+        baseTester.captureRootToImage()
+
+        assertThat(callbackException).hasMessageThat().contains("setUpSize")
+    }
+
+    private fun defaultCreation(): DefaultContentCreation =
+        DefaultContentCreation(
+            remoteCreationDisplayInfo = DISPLAY_INFO,
+            profile = RcPlatformProfiles.ANDROIDX,
+            writerEvents = RemoteWriterEvents(),
+            clock = RemoteClock.SYSTEM,
+        )
+
+    companion object {
+        private val DISPLAY_INFO =
+            RemoteCreationDisplayInfo(width = 100, height = 60, densityDpi = 160)
+        private val SIZE = Size(100f, 60f)
     }
 }
 

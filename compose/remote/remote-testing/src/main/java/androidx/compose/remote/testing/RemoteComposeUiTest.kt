@@ -39,13 +39,57 @@ import kotlinx.coroutines.test.TestResult
  *
  * Call [setContent] with a [RemoteCreationDisplayInfo] instead of instantiating
  * [RemoteContentTester] manually.
+ *
+ * To avoid repeating the display info in every [setContent] call, configure the scope with
+ * [setUpDisplayInfo] (for example from a helper that the tests share), then call the [setContent]
+ * overload that takes only a composable:
+ * ```
+ * runRemoteComposeUiTest {
+ *     setUpDisplayInfo(RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160))
+ *     setContent { RemoteBox(modifier = RemoteModifier.fillMaxSize()) }
+ * }
+ * ```
+ *
+ * The two ways of setting content cannot be combined: once [setUpDisplayInfo] has been called, the
+ * [setContent] overload that takes a [RemoteCreationDisplayInfo] throws instead of ignoring the
+ * configured display info.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public open class RemoteComposeUiTest internal constructor(composeTest: ComposeUiTest) {
 
     internal val tester: RemoteContentTester = RemoteContentTester(composeTest)
 
-    /** Captures and plays [composable] as the content of the test host. */
+    /**
+     * Sets the display info that [setContent] uses when it is called with only a composable.
+     *
+     * @param remoteCreationDisplayInfo display info used to capture the content and to size the
+     *   player
+     * @throws IllegalStateException if content has already been set
+     */
+    public fun setUpDisplayInfo(remoteCreationDisplayInfo: RemoteCreationDisplayInfo) {
+        tester.setUpDisplayInfo(remoteCreationDisplayInfo)
+    }
+
+    /**
+     * Captures and plays [composable] as the content of the test host, using the display info set
+     * with [setUpDisplayInfo].
+     *
+     * @param composable Remote Compose content to capture and play
+     * @throws IllegalStateException if [setUpDisplayInfo] has not been called
+     */
+    public fun setContent(composable: @RemoteComposable @Composable () -> Unit) {
+        tester.setContent(composable)
+    }
+
+    /**
+     * Captures and plays [composable] as the content of the test host, using only the given
+     * arguments.
+     *
+     * This overload cannot be combined with [setUpDisplayInfo], because it would ignore the
+     * configured display info.
+     *
+     * @throws IllegalStateException if [setUpDisplayInfo] has been called
+     */
     public fun setContent(
         remoteCreationDisplayInfo: RemoteCreationDisplayInfo,
         profile: Profile = RcPlatformProfiles.ANDROIDX,
