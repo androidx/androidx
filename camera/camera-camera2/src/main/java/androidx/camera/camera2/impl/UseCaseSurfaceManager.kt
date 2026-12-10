@@ -33,12 +33,12 @@ import androidx.camera.core.impl.utils.futures.Futures
 import androidx.concurrent.futures.await
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeoutException
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -69,12 +69,19 @@ constructor(
 
     @GuardedBy("lock") private var isConfiguringSurfaces = false
 
-    /** Async set up the Surfaces to the [CameraGraph] */
+    /**
+     * Async set up the Surfaces to the [CameraGraph].
+     *
+     * @param onTimeout invoked when the Surfaces are not provided within [timeoutMillis], in which
+     *   case the setup gives up and the returned [Deferred] completes with `false`. It is not
+     *   invoked when the setup is stopped or fails for any other reason.
+     */
     public fun setupAsync(
         graph: CameraGraph,
         sessionConfigAdapter: SessionConfigAdapter,
         surfaceToStreamMap: Map<DeferrableSurface, StreamId>,
         timeoutMillis: Long = TIMEOUT_GET_SURFACE_IN_MS,
+        onTimeout: (TimeoutException) -> Unit = {},
     ): Deferred<Boolean> =
         synchronized(lock) {
             check(setupDeferred == null) { "Surfaces should only be set up once!" }
@@ -102,6 +109,7 @@ constructor(
                                 deferrableSurfaces = deferrableSurfaces,
                                 sessionConfigAdapter = sessionConfigAdapter,
                                 timeoutMillis = timeoutMillis,
+                                onTimeout = onTimeout,
                             ) ?: return@async false
 
                         configureSurfaces(
@@ -204,6 +212,7 @@ constructor(
         deferrableSurfaces: List<DeferrableSurface>,
         sessionConfigAdapter: SessionConfigAdapter,
         timeoutMillis: Long,
+        onTimeout: (TimeoutException) -> Unit,
     ): List<Surface>? {
         val surfaceFutures = deferrableSurfaces.map { it.surface }
         val surfaces =
@@ -213,10 +222,15 @@ constructor(
                 Camera2Logger.warn(e) { "Failed to get Surfaces: Surfaces closed" }
                 sessionConfigAdapter.reportSurfaceInvalid(e.deferrableSurface)
                 return null
-            } catch (e: TimeoutCancellationException) {
-                Camera2Logger.warn { "Failed to get Surfaces within $timeoutMillis ms" }
-                return null
             }
+        if (surfaces == null) {
+            // Only report the timeout if the setup was not stopped in the meantime.
+            if (canContinueSetup()) {
+                Camera2Logger.warn { "Failed to get Surfaces within $timeoutMillis ms" }
+                onTimeout(TimeoutException("Surfaces are not ready within $timeoutMillis ms"))
+            }
+            return null
+        }
         if (!isActive || surfaces.isEmpty()) {
             Camera2Logger.info { "Failed to get Surfaces: isActive=$isActive, surfaces=$surfaces" }
             return null
@@ -340,17 +354,15 @@ constructor(
         }
     }
 
+    /** Returns the Surfaces, or `null` if they are not all completed within [timeoutMillis]. */
     private suspend fun getSurfaces(
         surfaceFutures: List<ListenableFuture<Surface>>,
         timeoutMillis: Long,
-    ): List<Surface?> {
+    ): List<Surface?>? {
         return withTimeoutOrNull(timeMillis = timeoutMillis) {
-                Futures.successfulAsList(
-                        surfaceFutures.map { Futures.nonCancellationPropagating(it) }
-                    )
-                    .await()
-            }
-            .orEmpty()
+            Futures.successfulAsList(surfaceFutures.map { Futures.nonCancellationPropagating(it) })
+                .await()
+        }
     }
 
     private fun ListenableFuture<Surface>.isSurfaceUnavailable(): Boolean =

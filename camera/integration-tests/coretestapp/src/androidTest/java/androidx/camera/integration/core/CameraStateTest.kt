@@ -24,6 +24,7 @@ import androidx.camera.core.CameraState
 import androidx.camera.core.CameraXConfig
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.Preview
+import androidx.camera.core.SurfaceRequest
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
 import androidx.camera.testing.impl.CameraUtil
@@ -33,12 +34,14 @@ import androidx.camera.testing.impl.SurfaceTextureProvider
 import androidx.camera.testing.impl.WakelockEmptyActivityRule
 import androidx.camera.testing.impl.fakes.FakeLifecycleOwner
 import androidx.core.util.Consumer
+import androidx.lifecycle.Observer
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.LargeTest
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -170,6 +173,82 @@ class CameraStateTest(
         val currentCameraState = camera.cameraInfo.cameraState.value
         assertThat(currentCameraState?.type).isEqualTo(CameraState.Type.OPEN)
         assertThat(currentCameraState?.error).isNull()
+    }
+
+    @Test
+    fun cameraReportsStreamConfigError_whenPreviewSurfaceIsNotProvided(): Unit = runBlocking {
+        // Arrange: A SurfaceProvider that initially does not provide a Surface, e.g. a
+        // PreviewView that is not attached or visible.
+        val pendingRequests = mutableListOf<SurfaceRequest>()
+        val autoDrainingProvider = SurfaceTextureProvider.createAutoDrainingSurfaceTextureProvider()
+        var provideSurface = false
+        val surfaceProvider = Preview.SurfaceProvider { request ->
+            if (provideSurface) {
+                autoDrainingProvider.onSurfaceRequested(request)
+            } else {
+                pendingRequests.add(request)
+            }
+        }
+        val errorState = CompletableDeferred<CameraState>()
+        val errorObserver =
+            Observer<CameraState> { state ->
+                if (state.error?.code == CameraState.ERROR_STREAM_CONFIG) {
+                    errorState.complete(state)
+                }
+            }
+        val preview =
+            withContext(Dispatchers.Main) {
+                Preview.Builder().build().apply { this.surfaceProvider = surfaceProvider }
+            }
+        var camera: Camera? = null
+
+        try {
+            // Act
+            camera =
+                withContext(Dispatchers.Main) {
+                    cameraProvider.bindToLifecycle(lifecycleOwner, cameraSelector, preview).also {
+                        it.cameraInfo.cameraState.observeForever(errorObserver)
+                    }
+                }
+
+            // Assert: The Surface timeout is reported as ERROR_STREAM_CONFIG while opening.
+            val state = withTimeout(10.seconds) { errorState.await() }
+            assertThat(state.type).isEqualTo(CameraState.Type.OPENING)
+            assertThat(requireNotNull(state.error).cause).isInstanceOf(TimeoutException::class.java)
+
+            // Act: Recover by setting the same SurfaceProvider again once it can provide a Surface.
+            val recoveryStates = mutableListOf<CameraState>()
+            val recoveryObserver = Observer<CameraState> { recoveryStates.add(it) }
+            withContext(Dispatchers.Main) {
+                camera.cameraInfo.cameraState.observeForever(recoveryObserver)
+                // Discard the initial sticky delivery of OPENING(ERROR_STREAM_CONFIG).
+                recoveryStates.clear()
+                pendingRequests.forEach { it.willNotProvideSurface() }
+                pendingRequests.clear()
+                provideSurface = true
+                preview.surfaceProvider = surfaceProvider
+            }
+
+            // Assert: The camera opens cleanly without spurious PENDING_OPEN or duplicate errors.
+            try {
+                camera.assertCameraState(CameraState.Type.OPEN)
+                withContext(Dispatchers.Main) {
+                    assertThat(recoveryStates.map { it.type })
+                        .doesNotContain(CameraState.Type.PENDING_OPEN)
+                    assertThat(recoveryStates.mapNotNull { it.error }).isEmpty()
+                }
+                assertThat(camera.cameraInfo.cameraState.value?.error).isNull()
+            } finally {
+                withContext(Dispatchers.Main) {
+                    camera.cameraInfo.cameraState.removeObserver(recoveryObserver)
+                }
+            }
+        } finally {
+            withContext(Dispatchers.Main) {
+                camera?.cameraInfo?.cameraState?.removeObserver(errorObserver)
+                pendingRequests.forEach { it.willNotProvideSurface() }
+            }
+        }
     }
 
     private suspend fun Camera.assertCameraState(expectedType: CameraState.Type): Unit {

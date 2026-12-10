@@ -162,7 +162,13 @@ public abstract class CameraState {
      */
     public static final int ERROR_OTHER_RECOVERABLE_ERROR = 3;
 
-    /** An error indicating that configuring the camera has failed. */
+    /**
+     * An error indicating that configuring the camera has failed.
+     *
+     * <p>This error may occur, for example, when the camera cannot configure the requested stream
+     * combination or when the {@link android.view.Surface Surfaces} of the bound
+     * {@linkplain UseCase use cases} are not provided in time.
+     */
     public static final int ERROR_STREAM_CONFIG = 4;
 
     /**
@@ -415,10 +421,12 @@ public abstract class CameraState {
      *     <th>How to handle it</th>
      * </tr>
      * <tr>
-     *     <td>{@link Type#OPEN}</td>
+     *     <td>{@link Type#OPENING}, {@link Type#OPEN}, or {@link Type#CLOSING}</td>
      *     <td>{@linkplain #ERROR_STREAM_CONFIG ERROR_STREAM_CONFIG}</td>
      *     <td>No</td>
-     *     <td>Make sure you set up your {@linkplain UseCase use cases} correctly.</td>
+     *     <td>Make sure you set up your {@linkplain UseCase use cases} correctly, including
+     *     providing their {@link android.view.Surface Surfaces}, and reconfigure or rebind them
+     *     if needed.</td>
      * </tr>
      * <tr>
      *     <td>{@link Type#OPENING}</td>

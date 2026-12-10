@@ -134,7 +134,7 @@ class UseCaseCameraRealtimeLatencyTest {
                 extensionMode = extensionMode,
             )
         val surfaceManager = mock(UseCaseSurfaceManager::class.java)
-        `when`(surfaceManager.setupAsync(any(), any(), any(), any()))
+        `when`(surfaceManager.setupAsync(any(), any(), any(), any(), any()))
             .thenReturn(CompletableDeferred(true))
         `when`(surfaceManager.stopAsync()).thenReturn(CompletableDeferred(Unit))
 
@@ -226,7 +226,7 @@ class UseCaseCameraRealtimeLatencyTest {
                 extensionMode = CameraExtensionMode.BOKEH,
             )
         val surfaceManager = mock(UseCaseSurfaceManager::class.java)
-        `when`(surfaceManager.setupAsync(any(), any(), any(), any()))
+        `when`(surfaceManager.setupAsync(any(), any(), any(), any(), any()))
             .thenReturn(CompletableDeferred(true))
         `when`(surfaceManager.stopAsync()).thenReturn(CompletableDeferred(Unit))
 

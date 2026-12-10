@@ -46,6 +46,7 @@ import androidx.camera.core.impl.DeferrableSurface
 import dagger.Module
 import dagger.Provides
 import dagger.Subcomponent
+import java.util.concurrent.TimeoutException
 import javax.inject.Provider
 import javax.inject.Scope
 import kotlinx.coroutines.CancellationException
@@ -339,8 +340,10 @@ public class UseCaseCameraContext(
         _cameraGraphProvider = null
         if (_graph.isInitialized()) {
             val initializedGraph = graph
-            initializedGraph.close()
+            // Notify CameraStateAdapter before closing so GraphStateStopping emitted during close
+            // is treated as an intentional close rather than an active-graph error -> PENDING_OPEN.
             cameraStateAdapter.onGraphClosed(initializedGraph)
+            initializedGraph.close()
         }
     }
 
@@ -357,6 +360,13 @@ public class UseCaseCameraContext(
     public fun configureCameraStateListener() {
         graphStateToCameraStateAdapter.cameraGraph = graph
         cameraStateAdapter.onGraphUpdated(graph, extensionMode)
+    }
+
+    /** Reports that the Surfaces of [graph] were not provided in time to configure it. */
+    public fun onSurfaceSetupTimeout(cause: TimeoutException) {
+        if (!isGraphClosed && _graph.isInitialized()) {
+            cameraStateAdapter.onSurfaceSetupTimeout(graph, cause)
+        }
     }
 
     public suspend fun acquireSession(): CameraGraph.Session {
