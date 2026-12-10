@@ -22,35 +22,45 @@ import androidx.people.Criterion
  * Collects the matches reported for a query result, merging the criteria of records reported more
  * than once.
  *
+ * A record is identified by its directory package and its own lookup key, such as the
+ * [Criterion.PersonLookupKey] of a person.
+ *
  * @param R the type of the record, such as [androidx.people.Person].
  * @param criteriaFor returns the criteria the query addresses to a directory package.
- * @param idOf returns the identifier of a record, such as [androidx.people.Person.id].
  * @param directoryPackageOf returns the package of the People Directory application of a record.
+ * @param ownKeyOf returns the lookup key that identifies a record.
  */
 internal class MatchCollector<R : Any>(
     private val criteriaFor: (String) -> Set<Criterion>,
-    private val idOf: (R) -> Any,
     private val directoryPackageOf: (R) -> String,
+    private val ownKeyOf: (R) -> Criterion,
 ) {
     private class Entry<R>(val record: R) {
         val criteria = linkedSetOf<Criterion>()
     }
 
-    private val entries = LinkedHashMap<Any, Entry<R>>()
+    private val entries = LinkedHashMap<Pair<String, Criterion>, Entry<R>>()
 
     /**
      * Reports that [record] matched [criteria].
      *
-     * @throws IllegalArgumentException if [criteria] is empty or not addressed to the directory of
-     *   [record], or if a different record with the same identifier was already reported.
+     * @throws IllegalArgumentException if [criteria] is empty, not addressed to the directory of
+     *   [record], or contains the lookup key of another record, or if a different record with the
+     *   same identity was already reported.
      */
     fun add(record: R, criteria: Iterable<Criterion>) {
         val added = criteria.toList()
+        val directoryPackage = directoryPackageOf(record)
+        val ownKey = ownKeyOf(record)
         require(added.isNotEmpty()) { "A match needs at least one criterion." }
-        requireAddressed(criteriaFor, directoryPackageOf(record), added)
-        val entry = entries.getOrPut(idOf(record)) { Entry(record) }
+        requireAddressed(criteriaFor, directoryPackage, added)
+        // A People Provider never reports a record as matching another record's lookup key.
+        val otherKeys = added.filter { it::class == ownKey::class && it != ownKey }
+        require(otherKeys.isEmpty()) { "$otherKeys identify a record other than $ownKey" }
+        val entry = entries.getOrPut(directoryPackage to ownKey) { Entry(record) }
         require(entry.record == record) {
-            "Two different records were reported for ${idOf(record)}: ${entry.record} and $record"
+            "Two different records were reported for $ownKey in $directoryPackage: " +
+                "${entry.record} and $record"
         }
         entry.criteria += added
     }
@@ -66,11 +76,15 @@ internal class MatchCollector<R : Any>(
     ): Set<M> =
         entries.values.mapTo(LinkedHashSet()) { entry ->
             val directoryPackage = directoryPackageOf(entry.record)
-            val overlap = entry.criteria.filter { it in unhandled[directoryPackage].orEmpty() }
-            require(overlap.isEmpty()) {
-                "$overlap were reported as both matched and unhandled in $directoryPackage"
+            val unhandledHere = unhandled[directoryPackage]
+            if (unhandledHere != null) {
+                val overlap = entry.criteria.filter { it in unhandledHere }
+                require(overlap.isEmpty()) {
+                    "$overlap were reported as both matched and unhandled in $directoryPackage"
+                }
             }
-            toMatch(entry.record, entry.criteria)
+            // A copy, so that the built result cannot change if the scope is used again.
+            toMatch(entry.record, entry.criteria.toSet())
         }
 }
 

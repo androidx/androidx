@@ -17,7 +17,6 @@
 package androidx.people.testing
 
 import android.app.PendingIntent
-import androidx.annotation.RestrictTo
 import androidx.people.DirectoryInfo
 import androidx.people.GroupQuery
 import androidx.people.GroupQueryResult
@@ -32,15 +31,13 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 
-// TODO(b/562550480): Unhide the androidx.people.testing API once it has been reviewed.
-
 /**
  * A [PeopleDirectoryClient] that serves People Directory data configured by the test, for unit
  * testing code that reads people and groups without a People Provider on the device.
  *
  * Inject it wherever the code under test expects a [PeopleDirectoryClient]. Configure what it
  * serves in the constructor, and change it during the test with [update]:
- * ```
+ * ```kotlin
  * val alicePhone = Criterion.Phone("+16505550100")
  * val alice = person(PersonId("com.example.voip", "alice")) { displayName = "Alice" }
  * val client = FakePeopleDirectoryClient {
@@ -72,39 +69,41 @@ import kotlinx.coroutines.flow.onStart
  * @param block configures what the client serves. By default the People Directory is available and
  *   has no directories.
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class FakePeopleDirectoryClient(block: FakePeopleDirectoryClientScope.() -> Unit = {}) :
     PeopleDirectoryClient {
 
-    private val lock = Any()
-    private val state = MutableStateFlow(FakePeopleState())
+    private val updateLock = Any()
+    private val historyLock = Any()
+    private val state =
+        MutableStateFlow(FakePeopleDirectoryClientScope(FakePeopleState()).apply(block).build())
     private var isUpdating = false
 
     private val recordedPersonQueries = mutableListOf<PersonQuery>()
     private val recordedGroupQueries = mutableListOf<GroupQuery>()
     private val recordedInteractionRequests = mutableListOf<PeopleInteraction>()
 
-    init {
-        update(block)
-    }
-
     /**
      * Every person query this client received, in order, from both [queryPersons] and
-     * [observePersons]. A flow counts once each time it is collected.
+     * [observePersons]. A flow counts once each time it is collected. Queries are recorded even
+     * when [FakePeopleDirectoryClientScope.isAvailable] is `false` or
+     * [FakePeopleDirectoryClientScope.queryFailure] makes them throw.
      */
     public val personQueries: List<PersonQuery>
-        get() = synchronized(lock) { recordedPersonQueries.toList() }
+        get() = synchronized(historyLock) { recordedPersonQueries.toList() }
 
     /**
      * Every group query this client received, in order, from both [queryGroups] and
-     * [observeGroups]. A flow counts once each time it is collected.
+     * [observeGroups], recorded like [personQueries].
      */
     public val groupQueries: List<GroupQuery>
-        get() = synchronized(lock) { recordedGroupQueries.toList() }
+        get() = synchronized(historyLock) { recordedGroupQueries.toList() }
 
-    /** Every interaction passed to [createInteractionRequest], in order. */
+    /**
+     * Every interaction passed to [createInteractionRequest], in order, including the ones it
+     * declines.
+     */
     public val interactionRequests: List<PeopleInteraction>
-        get() = synchronized(lock) { recordedInteractionRequests.toList() }
+        get() = synchronized(historyLock) { recordedInteractionRequests.toList() }
 
     /**
      * Changes what this client serves.
@@ -112,23 +111,28 @@ public class FakePeopleDirectoryClient(block: FakePeopleDirectoryClientScope.() 
      * The changes made in [block] are applied together once it returns, so collectors of the
      * `observe*` flows see at most one new result. If [block] throws, nothing is changed.
      *
+     * @param block changes what this client serves.
      * @throws IllegalStateException if called from within the block of another [update].
      */
     public fun update(block: FakePeopleDirectoryClientScope.() -> Unit) {
-        synchronized(lock) {
+        synchronized(updateLock) {
             check(!isUpdating) { "update must not be called from within an update block" }
             isUpdating = true
-            try {
-                state.value = FakePeopleDirectoryClientScope(state.value).apply(block).build()
-            } finally {
-                isUpdating = false
-            }
+            val newState =
+                try {
+                    FakePeopleDirectoryClientScope(state.value).apply(block).build()
+                } finally {
+                    isUpdating = false
+                }
+            // Published after the block has finished, so that a collector resumed by this
+            // assignment may itself call update.
+            state.value = newState
         }
     }
 
     /** Clears [personQueries], [groupQueries], and [interactionRequests]. */
     public fun clearHistory() {
-        synchronized(lock) {
+        synchronized(historyLock) {
             recordedPersonQueries.clear()
             recordedGroupQueries.clear()
             recordedInteractionRequests.clear()
@@ -170,6 +174,6 @@ public class FakePeopleDirectoryClient(block: FakePeopleDirectoryClientScope.() 
     }
 
     private fun <T> record(history: MutableList<T>, value: T) {
-        synchronized(lock) { history += value }
+        synchronized(historyLock) { history += value }
     }
 }

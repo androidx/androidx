@@ -737,6 +737,232 @@ class FakePeopleDirectoryClientTest {
         assertThat(client.interactionRequests).isEmpty()
     }
 
+    // Validation and additional coverage
+
+    @Test
+    fun putDirectory_emptyAuthority_throws() {
+        assertThrows(IllegalArgumentException::class.java) {
+            FakePeopleDirectoryClient { putDirectory(VOIP, "") }
+        }
+    }
+
+    @Test
+    fun putPerson_keepsTheAuthorityOfItsRegisteredDirectory() = runTest {
+        val client = FakePeopleDirectoryClient {
+            putDirectory(VOIP, VOIP_AUTHORITY)
+            putPerson(alice)
+        }
+
+        assertThat(client.queryDirectories()).containsExactly(DirectoryInfo(VOIP, VOIP_AUTHORITY))
+    }
+
+    @Test
+    fun putPerson_iterable_matchesTheCriteria() = runTest {
+        val client = FakePeopleDirectoryClient { putPerson(alice, listOf(phone)) }
+
+        assertThat(client.queryPersons(PHONE_QUERY).matches)
+            .containsExactly(PersonMatch(alice, setOf(phone)))
+    }
+
+    @Test
+    fun putPerson_iterable_readsTheCriteriaOnce() = runTest {
+        val singlePass = sequenceOf(phone).constrainOnce().asIterable()
+        val client = FakePeopleDirectoryClient { putPerson(alice, singlePass) }
+
+        assertThat(client.queryPersons(PHONE_QUERY).matches)
+            .containsExactly(PersonMatch(alice, setOf(phone)))
+    }
+
+    @Test
+    fun putPerson_withItsOwnLookupKey_isAccepted() = runTest {
+        val ownKey = Criterion.PersonLookupKey("alice")
+        val client = FakePeopleDirectoryClient { putPerson(alice, ownKey) }
+
+        assertThat(client.queryPersons(personQuery(VOIP) { addLookupKeys("alice") }).matches)
+            .containsExactly(PersonMatch(alice, setOf(ownKey)))
+    }
+
+    @Test
+    fun putPerson_emptyDirectoryPackage_throws() {
+        assertThrows(IllegalArgumentException::class.java) {
+            FakePeopleDirectoryClient { putPerson(person(PersonId("", "alice"))) }
+        }
+    }
+
+    @Test
+    fun putPerson_severalPersonsWithTheSameCriterion_matchesEach() = runTest {
+        val client = FakePeopleDirectoryClient {
+            putPerson(alice, phone)
+            putPerson(bob, phone)
+        }
+
+        assertThat(client.queryPersons(PHONE_QUERY).matches)
+            .containsExactly(PersonMatch(alice, setOf(phone)), PersonMatch(bob, setOf(phone)))
+    }
+
+    @Test
+    fun putPerson_inSeveralDirectories_matchesInEach() = runTest {
+        val chatAlice = person(PersonId(CHAT, "alice"))
+        val client = FakePeopleDirectoryClient {
+            putPerson(alice, phone)
+            putPerson(chatAlice, phone)
+        }
+        val query = personQuery(listOf(VOIP, CHAT)) { addPhones(PHONE) }
+
+        assertThat(client.queryPersons(query).matches)
+            .containsExactly(PersonMatch(alice, setOf(phone)), PersonMatch(chatAlice, setOf(phone)))
+    }
+
+    @Test
+    fun putGroup_sameGroupAgain_replacesTheGroup() = runTest {
+        val renamed = family.copy { displayName = "Relatives" }
+        val client = FakePeopleDirectoryClient {
+            putGroup(family)
+            putGroup(renamed)
+        }
+
+        assertThat(client.queryGroups(FAMILY_QUERY).matches)
+            .containsExactly(GroupMatch(renamed, setOf(familyKey)))
+    }
+
+    @Test
+    fun removeDirectory_keepsOtherDirectories() = runTest {
+        val chatAlice = person(PersonId(CHAT, "alice"))
+        val query = personQuery(listOf(VOIP, CHAT)) { addPhones(PHONE) }
+        val client = FakePeopleDirectoryClient {
+            putPerson(alice, phone)
+            putPerson(chatAlice, phone)
+            markUnhandled(VOIP)
+        }
+
+        client.update { removeDirectory(CHAT) }
+
+        assertThat(client.queryPersons(query))
+            .isEqualTo(personQueryResult(query) { addUnhandled(VOIP) })
+    }
+
+    @Test
+    fun removeDirectory_clearsItsUnhandledQueryMarks() = runTest {
+        val client = FakePeopleDirectoryClient { markUnhandled(PHONE_QUERY) }
+
+        client.update { removeDirectory(VOIP) }
+
+        assertThat(client.queryPersons(PHONE_QUERY).unhandledQuery.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun markUnhandledDirectory_emptyPackage_throws() {
+        assertThrows(IllegalArgumentException::class.java) {
+            FakePeopleDirectoryClient { markUnhandled("") }
+        }
+    }
+
+    @Test
+    fun isAvailable_setBackToTrue_servesTheRecordsAgain() = runTest {
+        val client = FakePeopleDirectoryClient {
+            putPerson(alice, phone)
+            isAvailable = false
+        }
+
+        client.update { isAvailable = true }
+
+        assertThat(client.queryPersons(PHONE_QUERY).matches)
+            .containsExactly(PersonMatch(alice, setOf(phone)))
+    }
+
+    @Test
+    fun queryFailure_cleared_answersReadsAgain() = runTest {
+        val client = FakePeopleDirectoryClient { queryFailure = FAILURE }
+
+        client.update { queryFailure = null }
+
+        assertThat(client.queryPersons(PHONE_QUERY)).isEqualTo(personQueryResult(PHONE_QUERY))
+    }
+
+    @Test
+    fun queryFailure_doesNotAffectCreateInteractionRequest() = runTest {
+        var handled = false
+        val client = FakePeopleDirectoryClient {
+            queryFailure = FAILURE
+            interactionHandler = {
+                handled = true
+                null
+            }
+        }
+
+        client.createInteractionRequest(INTERACTION)
+
+        assertThat(handled).isTrue()
+    }
+
+    @Test
+    fun queryPersons_emptyQuery_isAnsweredDespiteQueryFailure() = runTest {
+        val emptyQuery = personQueryResult(PHONE_QUERY).unhandledQuery
+        val client = FakePeopleDirectoryClient { queryFailure = FAILURE }
+
+        val result = client.queryPersons(emptyQuery)
+
+        assertThat(result.matches).isEmpty()
+        assertThat(result.handledQuery.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun queryGroups_emptyQuery_isAnsweredDespiteQueryFailure() = runTest {
+        val emptyQuery = groupQueryResult(FAMILY_QUERY).unhandledQuery
+        val client = FakePeopleDirectoryClient { queryFailure = FAILURE }
+
+        assertThat(client.queryGroups(emptyQuery).matches).isEmpty()
+    }
+
+    @Test
+    fun update_fromACollectorOfAnEarlierUpdate_appliesTheChange() = runTest {
+        val client = FakePeopleDirectoryClient()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            client.observeDirectories().collect { directories ->
+                // Runs inside the next update's state assignment.
+                if (directories.isNotEmpty()) client.update { putPerson(alice, phone) }
+            }
+        }
+
+        client.update { putDirectory(VOIP) }
+
+        assertThat(client.queryPersons(PHONE_QUERY).matches)
+            .containsExactly(PersonMatch(alice, setOf(phone)))
+    }
+
+    @Test
+    fun personQueries_recordsEachCollectionOfAFlow() = runTest {
+        val client = FakePeopleDirectoryClient()
+        val flow = client.observePersons(PHONE_QUERY)
+
+        flow.first()
+        flow.first()
+
+        assertThat(client.personQueries).containsExactly(PHONE_QUERY, PHONE_QUERY)
+    }
+
+    @Test
+    fun personQueries_recordsQueriesThatThrow() = runTest {
+        val client = FakePeopleDirectoryClient { queryFailure = FAILURE }
+
+        runCatching { client.queryPersons(PHONE_QUERY) }
+
+        assertThat(client.personQueries).containsExactly(PHONE_QUERY)
+    }
+
+    @Test
+    fun personQueries_returnsASnapshot() = runTest {
+        val client = FakePeopleDirectoryClient()
+        client.queryPersons(PHONE_QUERY)
+        val snapshot = client.personQueries
+
+        client.clearHistory()
+        client.queryPersons(PHONE_QUERY)
+        client.queryPersons(PHONE_QUERY)
+
+        assertThat(snapshot).containsExactly(PHONE_QUERY)
+    }
+
     /** Collects [flow] in the background and returns the live list of the values it emitted. */
     private fun <T> TestScope.collectAll(flow: Flow<T>): List<T> {
         val values = mutableListOf<T>()

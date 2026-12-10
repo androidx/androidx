@@ -65,37 +65,33 @@ internal class FakePeopleState(
     }
 
     fun queryPersons(query: PersonQuery): PersonQueryResult {
-        if (!isAvailable) return failedPersonQueryResultOf(query)
+        // Nothing is read for an empty query, like the real backends, or without a provider.
+        if (query.isEmpty() || !isAvailable) return failedPersonQueryResultOf(query)
         queryFailure?.let { throw it }
         val unhandled =
             unhandledIn(query.directoryPackages, query::criteriaFor, unhandledPersonCriteria)
+        val handled = handledIn(query.directoryPackages, query::criteriaFor, unhandled)
         val matches =
             persons.values.mapNotNullTo(LinkedHashSet()) { stored ->
-                val directoryPackage = stored.person.id.directoryPackage
-                matchedCriteria(
-                        query.criteriaFor(directoryPackage),
-                        unhandled[directoryPackage],
-                        stored.criteria,
-                    )
-                    ?.let { PersonMatch(stored.person, it) }
+                val queried = handled[stored.person.id.directoryPackage].orEmpty()
+                val matched = queried.filterTo(LinkedHashSet()) { it in stored.criteria }
+                if (matched.isEmpty()) null else PersonMatch(stored.person, matched)
             }
         return personQueryResultOf(query, matches, personQueryOf(unhandled))
     }
 
     fun queryGroups(query: GroupQuery): GroupQueryResult {
-        if (!isAvailable) return failedGroupQueryResultOf(query)
+        if (query.isEmpty() || !isAvailable) return failedGroupQueryResultOf(query)
         queryFailure?.let { throw it }
         val unhandled =
             unhandledIn(query.directoryPackages, query::criteriaFor, unhandledGroupCriteria)
+        val handled = handledIn(query.directoryPackages, query::criteriaFor, unhandled)
+        // A group matches only its own lookup key, so look each one up directly.
         val matches =
-            groups.values.mapNotNullTo(LinkedHashSet()) { group ->
-                val directoryPackage = group.id.directoryPackage
-                matchedCriteria(
-                        query.criteriaFor(directoryPackage),
-                        unhandled[directoryPackage],
-                        setOf(Criterion.GroupLookupKey(group.id.lookupKey)),
-                    )
-                    ?.let { GroupMatch(group, it) }
+            handled.flatMapTo(LinkedHashSet()) { (directoryPackage, criteria) ->
+                criteria.filterIsInstance<Criterion.GroupLookupKey>().mapNotNull { key ->
+                    groups[GroupId(directoryPackage, key.key)]?.let { GroupMatch(it, setOf(key)) }
+                }
             }
         return groupQueryResultOf(query, matches, groupQueryOf(unhandled))
     }
@@ -112,25 +108,24 @@ internal class FakePeopleState(
         criteriaFor: (String) -> Set<Criterion>,
         markedCriteria: Map<String, Set<Criterion>>,
     ): Map<String, Set<Criterion>> = directoryPackages.associateWith { directoryPackage ->
-        val criteria = criteriaFor(directoryPackage)
-        if (directoryPackage in unhandledDirectories) {
-            criteria
-        } else {
-            val marked = markedCriteria[directoryPackage].orEmpty()
-            criteria.filterTo(LinkedHashSet()) { it in marked }
+        val marked = markedCriteria[directoryPackage]
+        when {
+            directoryPackage in unhandledDirectories -> criteriaFor(directoryPackage)
+            marked.isNullOrEmpty() -> emptySet()
+            else -> criteriaFor(directoryPackage).filterTo(LinkedHashSet()) { it in marked }
         }
     }
 
     /**
-     * Returns the criteria of [queried] that a record matching [recordCriteria] matches and that
-     * are not [unhandled], in query order, or `null` if there are none.
+     * Returns the criteria of a query that are not [unhandled], in query order, keyed by directory
+     * package. Directories with no handled criterion are omitted.
      */
-    private fun matchedCriteria(
-        queried: Set<Criterion>,
-        unhandled: Set<Criterion>?,
-        recordCriteria: Set<Criterion>,
-    ): Set<Criterion>? =
-        queried
-            .filterTo(LinkedHashSet()) { it in recordCriteria && it !in unhandled.orEmpty() }
-            .ifEmpty { null }
+    private fun handledIn(
+        directoryPackages: Set<String>,
+        criteriaFor: (String) -> Set<Criterion>,
+        unhandled: Map<String, Set<Criterion>>,
+    ): Map<String, Set<Criterion>> =
+        directoryPackages
+            .associateWith { criteriaFor(it) - unhandled[it].orEmpty() }
+            .filterValues { it.isNotEmpty() }
 }
