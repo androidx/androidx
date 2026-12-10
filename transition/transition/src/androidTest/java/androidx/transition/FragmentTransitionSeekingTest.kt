@@ -18,6 +18,7 @@ package androidx.transition
 
 import android.os.Build
 import android.view.View
+import android.view.ViewGroup
 import android.window.BackEvent
 import androidx.activity.BackEventCompat
 import androidx.lifecycle.Lifecycle
@@ -1077,6 +1078,69 @@ class FragmentTransitionSeekingTest {
             assertThat(fragment1.view).isNull()
             // Make sure fragment2 is still in the container
             assertThat(fragment2.requireView().parent).isNotNull()
+        }
+    }
+
+    @Test
+    fun gestureBackWithNonSeekableSharedElementAndReenterTransitionCancelled() {
+        withUse(ActivityScenario.launch(FragmentTransitionTestActivity::class.java)) {
+            val fm1 = withActivity { supportFragmentManager }
+
+            val exitEndLatch = CountDownLatch(1)
+            val fragment1 = StrictViewFragment(R.layout.scene1)
+            fragment1.exitTransition =
+                Fade().apply {
+                    duration = 50
+                    addListener(
+                        object : TransitionListenerAdapter() {
+                            override fun onTransitionEnd(transition: Transition) {
+                                exitEndLatch.countDown()
+                            }
+                        }
+                    )
+                }
+            fragment1.reenterTransition = Fade().apply { duration = 50 }
+
+            fm1.beginTransaction()
+                .replace(R.id.fragmentContainer, fragment1, "1")
+                .setReorderingAllowed(true)
+                .addToBackStack(null)
+                .commit()
+            waitForExecution()
+
+            val fragment2 = StrictViewFragment(R.layout.scene6)
+            fragment2.sharedElementEnterTransition = ChangeBounds().apply { duration = 50 }
+            fragment2.sharedElementReturnTransition = ChangeBounds().apply { duration = 50 }
+
+            val greenSquare = fragment1.requireView().findViewById<View>(R.id.greenSquare)
+
+            fm1.beginTransaction()
+                .replace(R.id.fragmentContainer, fragment2, "2")
+                .addSharedElement(greenSquare, "green")
+                .setReorderingAllowed(true)
+                .addToBackStack(null)
+                .commit()
+            waitForExecution()
+
+            assertThat(exitEndLatch.await(1000, TimeUnit.MILLISECONDS)).isTrue()
+
+            val dispatcher = withActivity { onBackPressedDispatcher }
+            withActivity {
+                dispatcher.dispatchOnBackStarted(
+                    BackEventCompat(0.1F, 0.1F, 0.1F, BackEvent.EDGE_LEFT)
+                )
+            }
+
+            withActivity { dispatcher.dispatchOnBackCancelled() }
+            executePendingTransactions()
+
+            assertThat(fragment1.isAdded).isFalse()
+            assertThat(fragment1.view).isNull()
+            assertThat(fm1.findFragmentByTag("2")).isEqualTo(fragment2)
+            assertThat(fragment2.requireView().parent).isNotNull()
+
+            val container = withActivity { findViewById<ViewGroup>(R.id.fragmentContainer) }
+            assertThat(container.childCount).isEqualTo(1)
         }
     }
 
