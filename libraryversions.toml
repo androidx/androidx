@@ -53,7 +53,7 @@ CAR_APP = "1.9.0-alpha03"
 
 COLLECTION = "1.8.0-alpha01"
 
-COMPOSE = "1.14.0-alpha03"
+COMPOSE = "1.14.0-beta01"
 
 COMPOSE_MARKUPTEXT = "1.0.0-alpha01"
 
@@ -67,7 +67,7 @@ COMPOSE_MATERIAL3_XR = "1.0.0-alpha18"
 
 COMPOSE_REMOTE_FOUNDATION = "1.0.0-alpha09"
 
-COMPOSE_RUNTIME = "1.14.0-alpha03"
+COMPOSE_RUNTIME = "1.14.0-beta01"
 
 CONCURRENT = "1.4.0-beta01"
 
