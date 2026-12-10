@@ -294,6 +294,154 @@ class BufferedAudioStreamTest {
         }
     }
 
+    @Test
+    fun readError_throwsAfterCollectedData() {
+        // Arrange: the underlying audio stream fails from the third read.
+        bufferedAudioStream.release()
+        baseAudioStream =
+            FakeAudioStream(
+                createAudioDataProvider(),
+                readFailureProvider = { index -> index >= 2 },
+            )
+        bufferedAudioStream = BufferedAudioStream(baseAudioStream, audioSettings)
+        val destination = ByteBuffer.allocate(SOURCE_BYTE_BUFFER_CAPACITY)
+
+        // Act.
+        bufferedAudioStream.start()
+
+        // Assert: the collected data is read first, then the error is thrown for every read.
+        bufferedAudioStream.readAndVerify(destination)
+        bufferedAudioStream.readAndVerify(destination)
+        assertThrows(AudioStream.AudioStreamException::class.java) {
+            bufferedAudioStream.read(destination)
+        }
+        assertThrows(AudioStream.AudioStreamException::class.java) {
+            bufferedAudioStream.read(destination)
+        }
+    }
+
+    @Test
+    fun readError_stopsReadingUnderlyingAudioStream() {
+        // Arrange.
+        bufferedAudioStream.release()
+        baseAudioStream = FakeAudioStream(createAudioDataProvider(), readFailureProvider = { true })
+        bufferedAudioStream = BufferedAudioStream(baseAudioStream, audioSettings)
+
+        // Act.
+        bufferedAudioStream.start()
+        assertThrows(AudioStream.AudioStreamException::class.java) {
+            bufferedAudioStream.read(byteBuffer)
+        }
+        assertThrows(AudioStream.AudioStreamException::class.java) {
+            bufferedAudioStream.read(byteBuffer)
+        }
+
+        // Assert: the underlying audio stream isn't read again after the failed read. The audio
+        // data collection is stopped before the failure is thrown, so no read can follow it.
+        baseAudioStream.verifyReadCall(CallTimes(1))
+    }
+
+    @Test
+    fun unexpectedExceptionFromRead_throwsAudioStreamException() {
+        // Arrange: the underlying audio stream throws an unexpected exception from read().
+        bufferedAudioStream.release()
+        val exception = IllegalStateException("Unexpected exception on purpose.")
+        baseAudioStream =
+            FakeAudioStream(createAudioDataProvider(), readRuntimeExceptionProvider = { exception })
+        bufferedAudioStream = BufferedAudioStream(baseAudioStream, audioSettings)
+
+        // Act.
+        bufferedAudioStream.start()
+
+        // Assert: the read fails instead of waiting for audio data forever.
+        val readFailure =
+            assertThrows(AudioStream.AudioStreamException::class.java) {
+                bufferedAudioStream.read(byteBuffer)
+            }
+        assertThat(readFailure).hasCauseThat().isSameInstanceAs(exception)
+    }
+
+    @Test
+    fun readPacketSizeMismatch_throwsAudioStreamException() {
+        // Arrange: the underlying audio stream reports a packet size that doesn't match the data
+        // written to the buffer.
+        bufferedAudioStream.release()
+        baseAudioStream = FakeAudioStream(createAudioDataProvider())
+        val mismatchedAudioStream =
+            object : AudioStream by baseAudioStream {
+                override fun read(byteBuffer: ByteBuffer): AudioStream.PacketInfo {
+                    val packetInfo = baseAudioStream.read(byteBuffer)
+                    return AudioStream.PacketInfo.of(
+                        packetInfo.sizeInBytes + 1,
+                        packetInfo.timestampNs,
+                    )
+                }
+            }
+        bufferedAudioStream = BufferedAudioStream(mismatchedAudioStream, audioSettings)
+
+        // Act.
+        bufferedAudioStream.start()
+
+        // Assert: the read fails instead of waiting for audio data forever.
+        assertThrows(AudioStream.AudioStreamException::class.java) {
+            bufferedAudioStream.read(byteBuffer)
+        }
+    }
+
+    @Test
+    fun consecutiveEmptyReads_throwAudioStreamException() {
+        // Arrange: the underlying audio stream never provides data.
+        bufferedAudioStream.release()
+        baseAudioStream =
+            FakeAudioStream(
+                { index -> FakeAudioStream.AudioData(ByteBuffer.allocate(0), index.toLong()) },
+                // Avoid busy reading until the empty read duration limit is reached.
+                readDelayMs = 10,
+            )
+        bufferedAudioStream = BufferedAudioStream(baseAudioStream, audioSettings)
+
+        // Act.
+        bufferedAudioStream.start()
+
+        // Assert: the read fails instead of reading the audio stream forever.
+        assertThrows(AudioStream.AudioStreamException::class.java) {
+            bufferedAudioStream.read(byteBuffer)
+        }
+    }
+
+    @Test
+    fun readWithBufferSmallerThanFrame_keepsReadingAudioStream() {
+        // Arrange: a destination that can't hold a frame.
+        bufferedAudioStream.start()
+        bufferedAudioStream.read(ByteBuffer.allocate(0))
+
+        // Assert: the audio data is still collected with the previous buffer size.
+        bufferedAudioStream.verifyMultipleReads(10, byteBuffer)
+    }
+
+    @Test
+    fun restartAfterReadError_canReadAudioStream() {
+        // Arrange: the underlying audio stream fails only on the first read.
+        bufferedAudioStream.release()
+        baseAudioStream =
+            FakeAudioStream(
+                createAudioDataProvider(),
+                readFailureProvider = { index -> index == 0 },
+            )
+        bufferedAudioStream = BufferedAudioStream(baseAudioStream, audioSettings)
+        bufferedAudioStream.start()
+        assertThrows(AudioStream.AudioStreamException::class.java) {
+            bufferedAudioStream.read(byteBuffer)
+        }
+
+        // Act.
+        bufferedAudioStream.stop()
+        bufferedAudioStream.start()
+
+        // Assert.
+        bufferedAudioStream.verifyMultipleReads(10, byteBuffer)
+    }
+
     private fun AudioStream.readAndVerify(byteBuffer: ByteBuffer) {
         val packetInfo = this.read(byteBuffer)
 

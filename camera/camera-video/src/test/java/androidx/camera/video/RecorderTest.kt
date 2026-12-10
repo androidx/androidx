@@ -116,6 +116,7 @@ import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 import org.junit.After
@@ -2150,6 +2151,69 @@ class RecorderTest {
     }
 
     @Test
+    fun audioStreamReadErrorAfterMuxerStarted_recordingProceedsWithoutAudioAndFinalizes() {
+        // Arrange: start the muxer with an audio track.
+        val failRead = AtomicBoolean(false)
+        val audioStream = createFakeAudioStream(readFailureProvider = { failRead.get() })
+        val recorder = createRecorder(audioStreamFactory = { _, _ -> audioStream })
+        val recording = createRecording(recorder, withAudio = true).startAndVerify().sendFrames()
+        assertThat(recorder.mAudioTrackIndex).isNotNull()
+
+        // Act: the audio stream fails to read, e.g. when the AudioRecord becomes invalid and
+        // can't be restored.
+        failRead.set(true)
+        waitForAudioState(recorder, AudioState.ERROR_SOURCE)
+
+        // Assert: the error is reported, the audio data still produced by the audio encoder isn't
+        // written, and the recording can still be stopped.
+        assertThat(recorder.mAudioState).isEqualTo(AudioState.ERROR_SOURCE)
+        val recordingAudioBytes = recorder.mRecordingAudioBytes
+        checkNotNull(latestAudioEncoder).sendEncodedData(size = 512, isKeyFrame = false)
+        idle(recorder)
+        assertThat(recorder.mRecordingAudioBytes).isEqualTo(recordingAudioBytes)
+        recording.sendFrames().stopAndVerify()
+    }
+
+    @Test
+    fun audioStreamReadErrorBeforeMuxerStarted_recordingProceedsWithoutAudioAndFinalizes() {
+        // Arrange: cache audio data before the muxer is started, since no video frame is sent.
+        val failRead = AtomicBoolean(false)
+        val audioStream = createFakeAudioStream(readFailureProvider = { failRead.get() })
+        val recorder = createRecorder(audioStreamFactory = { _, _ -> audioStream })
+        val recording = createRecording(recorder, withAudio = true).startAndVerify()
+        val audioEncoder = checkNotNull(latestAudioEncoder)
+        audioEncoder.sendEncodedData(size = 512, isKeyFrame = false)
+        idle(recorder)
+        assertThat(recorder.mPendingAudioRingBuffer.isEmpty).isFalse()
+
+        // Act: the audio stream fails to read.
+        failRead.set(true)
+        waitForAudioState(recorder, AudioState.ERROR_SOURCE)
+
+        // Assert: the cached audio data is dropped, and so is the audio data still produced by
+        // the audio encoder.
+        assertThat(recorder.mAudioState).isEqualTo(AudioState.ERROR_SOURCE)
+        assertThat(recorder.mPendingAudioRingBuffer.isEmpty).isTrue()
+        audioEncoder.sendEncodedData(size = 512, isKeyFrame = false)
+        idle(recorder)
+        assertThat(recorder.mPendingAudioRingBuffer.isEmpty).isTrue()
+
+        // Assert: the muxer is started without an audio track and the recording can be stopped.
+        recording.sendFrames()
+        assertThat(recorder.mAudioTrackIndex).isNull()
+        recording.stopAndVerify()
+    }
+
+    private fun waitForAudioState(recorder: Recorder, audioState: AudioState) {
+        // Use TimeSource.Monotonic rather than SystemClock.uptimeMillis(), which does not advance
+        // in Robolectric's paused looper mode while draining idle(recorder).
+        val deadline = TimeSource.Monotonic.markNow() + VERIFY_AUDIO_STREAM_TIMEOUT_MS.milliseconds
+        while (recorder.mAudioState != audioState && !deadline.hasPassedNow()) {
+            idle(recorder)
+        }
+    }
+
+    @Test
     fun persistentRecording_stopAfterSourceInactive_finalizes() {
         val recorder = createRecorder()
         val recording =
@@ -3034,13 +3098,16 @@ class RecorderTest {
         return this
     }
 
-    private fun createFakeAudioStream(): FakeAudioStream =
+    private fun createFakeAudioStream(
+        readFailureProvider: (index: Int) -> Boolean = { false }
+    ): FakeAudioStream =
         FakeAudioStream(
             audioDataProvider = { index ->
                 val byteBuffer = ByteBuffer.allocate(1024).put(0, 10.toByte())
                 FakeAudioStream.AudioData(byteBuffer, index * 10_000_000L)
             },
             readDelayMs = 1,
+            readFailureProvider = readFailureProvider,
         )
 
     private class NoOpAudioProcessor : PassthroughAudioProcessor() {

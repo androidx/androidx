@@ -415,6 +415,16 @@ class AudioStreamImplTest {
         assertThat(getCurrentAudioRecord()).isNotNull()
     }
 
+    @Test
+    fun readFailureOfAudioRecord_throwsAudioStreamException() {
+        audioStream.start()
+        shadowAudioRecord(getCurrentAudioRecord()).readResult = AudioRecord.ERROR_DEAD_OBJECT
+
+        assertThrows(AudioStream.AudioStreamException::class.java) {
+            audioStream.read(byteBuffer)
+        }
+    }
+
     private fun createAudioStream(
         quirks: Quirks,
         attributionContext: Context? = null,
@@ -467,6 +477,16 @@ class AudioStreamImplTest {
 
         /** The attribution context passed via [AudioRecord.Builder.setContext]. */
         var attributionContext: Context? = null
+
+        /**
+         * The result returned by [AudioRecord.read], or null to return the requested size, capped
+         * by the buffer capacity. The buffer content isn't written.
+         */
+        var readResult: Int? = null
+
+        @Implementation
+        fun read(audioBuffer: ByteBuffer, sizeInBytes: Int): Int =
+            readResult ?: minOf(sizeInBytes, audioBuffer.capacity())
 
         /** Optional hook invoked during [AudioRecord.startRecording]. */
         var onStartRecording: (() -> Unit)? = null

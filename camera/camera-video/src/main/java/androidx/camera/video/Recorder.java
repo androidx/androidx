@@ -2382,6 +2382,10 @@ public final class Recorder implements VideoOutput {
                                     setAudioState(AudioState.ERROR_SOURCE);
                                 }
                                 mAudioErrorCause = throwable;
+                                // The recording continues without an audio track, so drop the
+                                // audio data cached before the muxer is started. Otherwise, it
+                                // would be written to the muxer without an audio track.
+                                clearPendingAudioRingBuffer();
                                 updateInProgressStatusEvent(/*printLog=*/true);
                                 completer.set(null);
                             }
@@ -2443,6 +2447,14 @@ public final class Recorder implements VideoOutput {
                                     encodedData.close();
                                     throw new AssertionError("Audio is not enabled but audio "
                                             + "encoded data is being produced.");
+                                }
+
+                                // The recording proceeds without audio after an audio error, so
+                                // drop the audio data still produced by the audio encoder.
+                                if (mAudioState == AudioState.ERROR_SOURCE
+                                        || mAudioState == AudioState.ERROR_ENCODER) {
+                                    encodedData.close();
+                                    return;
                                 }
 
                                 if (!recordingToStart.getPauseResumeDataProcessor()
@@ -2630,6 +2642,14 @@ public final class Recorder implements VideoOutput {
         // incorrectly stop a recording that should be kept. See b/480772922.
         if (mAudioEncoder == null) {
             Logger.d(TAG, "Ignore the audio data since the audio encoder has been released.");
+            return;
+        }
+
+        // The muxer may be started without an audio track, e.g. when the audio source or encoder
+        // encountered an error before the muxer is started. Audio data encoded after the error
+        // can't be written in that case.
+        if (mAudioTrackIndex == null) {
+            Logger.d(TAG, "Ignore the audio data since the muxer has no audio track.");
             return;
         }
 
