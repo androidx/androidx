@@ -42,23 +42,18 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.text.android.style.TypefaceSpan as ComposeTypefaceSpan
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.createFontFamilyResolver
-import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextIndent
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.util.fastFilter
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.filters.SmallTest
-import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -509,190 +504,6 @@ class AnnotatedStringFromHtmlTest {
         assertThat(link.styles?.hoveredStyle).isEqualTo(SpanStyle(color = Color.Blue))
         assertThat(link.styles?.pressedStyle).isEqualTo(SpanStyle(color = Color.Gray))
         assertThat(link.linkInteractionListener).isNotNull()
-    }
-
-    @Test
-    fun fromHtml_condensed_appliesFontFamilyAndBoldItalic() {
-        val html =
-            AnnotatedString.fromHtml(
-                "<font face=\"sans-serif-condensed\">plain <b>bold</b> <i>italic</i></font>"
-            )
-        val fontFamilies = html.spanStyles.mapNotNull { it.item.fontFamily }.distinct()
-        assertThat(fontFamilies)
-            .containsExactly(FontFamily(Typeface.create("sans-serif-condensed", Typeface.NORMAL)))
-        assertThat(html.spanStyles.mapNotNull { it.item.fontWeight }).contains(FontWeight.Bold)
-        assertThat(html.spanStyles.mapNotNull { it.item.fontStyle }).contains(FontStyle.Italic)
-    }
-
-    @Test
-    @SdkSuppress(minSdkVersion = 28)
-    fun fromHtml_medium_resolves500PlainAndItalic_and700Bold_inBothNestingOrders() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val resolver = createFontFamilyResolver(context)
-
-        val innerBold =
-            AnnotatedString.fromHtml(
-                "<font face=\"sans-serif-medium\"><b>bold</b> plain <i>italic</i></font>"
-            )
-        val outerBold =
-            AnnotatedString.fromHtml("<b>plain <font face=\"sans-serif-medium\">bold</font></b>")
-
-        val innerSpans = resolveSpanTypefaces(innerBold, TextStyle.Default, resolver, context)
-        val outerSpans = resolveSpanTypefaces(outerBold, TextStyle.Default, resolver, context)
-
-        assertThat(innerSpans.typefaceAt(0).weight).isEqualTo(700)
-        assertThat(innerSpans.typefaceAt(5).weight).isEqualTo(500)
-        val italicTf = innerSpans.typefaceAt(11)
-        assertThat(italicTf.weight).isEqualTo(500)
-        assertThat(italicTf.isItalic).isTrue()
-
-        assertThat(outerSpans.typefaceAt(6).weight).isEqualTo(700)
-    }
-
-    @Test
-    fun fromHtml_unknownFontFace_emitsNoFontFamily() {
-        val html = AnnotatedString.fromHtml("<font face=\"unknown-nonexistent-font\">a</font>")
-        assertThat(html.text).isEqualTo("a")
-        assertThat(html.spanStyles.mapNotNull { it.item.fontFamily }).isEmpty()
-    }
-
-    @Test
-    fun fromHtml_captionSerifAndCondensed_resolvesBoldAndItalic() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val captionSerif = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
-        val html =
-            "1. Caption Serif: Normal <b>Bold</b> <i>Italic</i> <b><i>Both</i></b><br>" +
-                "<font face=\"unknown\">2. face=\"unknown\": Normal <b>Bold</b> <i>Italic</i> <b><i>Both</i></b></font><br>" +
-                "<font face=\"sans-serif-condensed\">3. condensed: Normal <b>Bold</b> <i>Italic</i> <b><i>Both</i></b></font>"
-        val annotated = AnnotatedString.fromHtml(html)
-        val composeStyle = TextStyle(fontFamily = FontFamily(captionSerif))
-        val resolver = createFontFamilyResolver(context)
-
-        val resolvedSpans = resolveSpanTypefaces(annotated, composeStyle, resolver, context)
-        for (token in listOf("Normal", "Bold", "Italic", "Both")) {
-            var pos = annotated.text.indexOf(token)
-            var seen = 0
-            while (pos >= 0) {
-                seen++
-                val tf = resolvedSpans.typefaceAt(pos)
-                val expectBold = token == "Bold" || token == "Both"
-                val expectItalic = token == "Italic" || token == "Both"
-                if (Build.VERSION.SDK_INT >= 28) {
-                    val expectWeight = if (expectBold) 700 else 400
-                    assertThat(tf.weight).isEqualTo(expectWeight)
-                } else {
-                    assertThat(tf.isBold).isEqualTo(expectBold)
-                }
-                assertThat(tf.isItalic).isEqualTo(expectItalic)
-                pos = annotated.text.indexOf(token, pos + token.length)
-            }
-            assertThat(seen).isEqualTo(3)
-        }
-        val condensedTf = Typeface.create("sans-serif-condensed", Typeface.NORMAL)
-        val resolvedCondensed = resolvedSpans.typefaceAt(annotated.text.lastIndexOf("Normal"))
-        assertThat(resolvedCondensed.isBold).isFalse()
-        assertThat(resolvedCondensed.isItalic).isFalse()
-        if (Build.VERSION.SDK_INT >= 28) {
-            assertThat(resolvedCondensed).isEqualTo(condensedTf)
-        }
-    }
-
-    @Test
-    @SdkSuppress(minSdkVersion = 28)
-    fun fromHtml_light_resolves300And700_inBothNestingOrders() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val resolver = createFontFamilyResolver(context)
-
-        val innerBold =
-            AnnotatedString.fromHtml("<font face=\"sans-serif-light\">light <b>bold</b></font>")
-        val outerBold =
-            AnnotatedString.fromHtml("<b>plain <font face=\"sans-serif-light\">bold</font></b>")
-
-        val innerSpans = resolveSpanTypefaces(innerBold, TextStyle.Default, resolver, context)
-        val outerSpans = resolveSpanTypefaces(outerBold, TextStyle.Default, resolver, context)
-
-        assertThat(innerSpans.typefaceAt(0).weight).isEqualTo(300)
-        assertThat(innerSpans.typefaceAt(6).weight).isEqualTo(700)
-        assertThat(outerSpans.typefaceAt(6).weight).isEqualTo(700)
-    }
-
-    @Test
-    fun fromHtml_weightedFontFace_andNestedUnderlineBold_setsExpectedWeights() {
-        val medium = AnnotatedString.fromHtml("<font face=\"sans-serif-medium\">medium</font>")
-        assertThat(medium.spanStyles.mapNotNull { it.item.fontWeight })
-            .containsExactly(FontWeight.Medium)
-
-        val light = AnnotatedString.fromHtml("<font face=\"sans-serif-light\">light</font>")
-        assertThat(light.spanStyles.mapNotNull { it.item.fontWeight })
-            .containsExactly(FontWeight.Light)
-
-        val nestedUnderlineBold =
-            AnnotatedString.fromHtml("<u><b><font face=\"sans-serif-medium\">bold</font></b></u>")
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val resolver = createFontFamilyResolver(context)
-        val resolved =
-            resolveSpanTypefaces(nestedUnderlineBold, TextStyle.Default, resolver, context)
-        val tf = resolved.typefaceAt(0)
-        assertThat(tf.isBold).isTrue()
-        if (Build.VERSION.SDK_INT >= 28) {
-            assertThat(tf.weight).isEqualTo(700)
-        }
-    }
-
-    @Test
-    fun fromHtml_nonOverlappingStyleSpanAndTypefaceSpan_preservesSpanOrder() {
-        val annotated = AnnotatedString.fromHtml("<b>a</b> <font face=\"serif\">b</font>")
-        assertThat(annotated.spanStyles.map { it.start to it.end })
-            .containsExactly(0 to 1, 2 to 3)
-            .inOrder()
-        assertThat(annotated.spanStyles[0].item.fontWeight).isEqualTo(FontWeight.Bold)
-        assertThat(annotated.spanStyles[1].item.fontFamily).isEqualTo(FontFamily.Serif)
-    }
-
-    @Test
-    fun fromHtml_unweightedTypefaceWithBold_doesNotReapplyStyleSpan() {
-        val condensed =
-            AnnotatedString.fromHtml("<font face=\"sans-serif-condensed\"><b>bold</b></font>")
-        assertThat(condensed.spanStyles.count { it.item.fontWeight == FontWeight.Bold })
-            .isEqualTo(1)
-        assertThat(condensed.spanStyles.single { it.item.fontFamily != null }.item.fontWeight)
-            .isNull()
-    }
-
-    private class ResolvedParagraphTypefaces(
-        private val baseTypeface: Typeface,
-        private val spans: List<Pair<IntRange, Typeface>>,
-    ) {
-        fun typefaceAt(index: Int): Typeface {
-            return spans.lastOrNull { index in it.first }?.second ?: baseTypeface
-        }
-    }
-
-    private fun resolveSpanTypefaces(
-        annotated: AnnotatedString,
-        baseStyle: TextStyle,
-        resolver: FontFamily.Resolver,
-        context: android.content.Context,
-    ): ResolvedParagraphTypefaces {
-        val intrinsics =
-            AndroidParagraphIntrinsics(
-                text = annotated.text,
-                style = baseStyle,
-                annotations = annotated.spanStyles,
-                placeholders = emptyList(),
-                fontFamilyResolver = resolver,
-                defaultLocaleList = LocaleList("en-US"),
-                density = Density(context),
-                softWrap = true,
-            )
-        val spanned = intrinsics.charSequence as Spanned
-        assertThat(intrinsics.textPaint.isFakeBoldText).isFalse()
-        assertThat(intrinsics.textPaint.textSkewX).isEqualTo(0f)
-        val spans =
-            spanned.getSpans(0, spanned.length, ComposeTypefaceSpan::class.java).map { span ->
-                (spanned.getSpanStart(span) until spanned.getSpanEnd(span)) to span.typeface
-            }
-        return ResolvedParagraphTypefaces(intrinsics.textPaint.typeface ?: Typeface.DEFAULT, spans)
     }
 
     private fun buildSpannableString(span: Any) =

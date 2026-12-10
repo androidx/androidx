@@ -17,7 +17,6 @@
 package androidx.compose.ui.text.font
 
 import android.graphics.Typeface
-import android.os.Build
 import androidx.compose.ui.text.FontTestData
 import androidx.compose.ui.text.matchers.assertThat
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -204,128 +203,6 @@ class PlatformFontFamilyTypefaceAdapterTest {
 
         assertThat(result).isNull()
         trackingFun.assertNeverCalled()
-    }
-
-    @Suppress("DEPRECATION")
-    @Test
-    fun canResolveLoadedFontFamily_typefaceWrapper_acrossLoaders() {
-        val loadedSerif = FontFamily(Typeface(Typeface.SERIF))
-        val noopResourceLoader =
-            object : Font.ResourceLoader {
-                @Deprecated("Deprecated in Java", ReplaceWith("Typeface.DEFAULT"))
-                override fun load(font: Font): Any = Typeface.DEFAULT
-            }
-        val loaders =
-            listOf(
-                fontLoader,
-                DelegatingFontLoaderForBridgeUsage(noopResourceLoader, context),
-                DelegatingFontLoaderForDeprecatedUsage(noopResourceLoader),
-            )
-        for (loader in loaders) {
-            val subject =
-                if (loader is DelegatingFontLoaderForDeprecatedUsage) {
-                    PlatformFontFamilyTypefaceAdapter()
-                } else {
-                    PlatformFontFamilyTypefaceAdapter(context)
-                }
-            val bold =
-                (subject.resolve(
-                        typefaceRequest =
-                            TypefaceRequest(
-                                loadedSerif,
-                                FontWeight.Bold,
-                                FontStyle.Normal,
-                                FontSynthesis.None,
-                                null,
-                            ),
-                        platformFontLoader = loader,
-                        onAsyncCompletion = {},
-                        createDefaultTypeface = { Typeface.DEFAULT },
-                    ) as TypefaceResult.Immutable)
-                    .value as Typeface
-            assertThat(bold).hasWeightAndStyle(FontWeight.Bold, FontStyle.Normal)
-
-            val italic =
-                (subject.resolve(
-                        typefaceRequest =
-                            TypefaceRequest(
-                                loadedSerif,
-                                FontWeight.Normal,
-                                FontStyle.Italic,
-                                FontSynthesis.None,
-                                null,
-                            ),
-                        platformFontLoader = loader,
-                        onAsyncCompletion = {},
-                        createDefaultTypeface = { Typeface.DEFAULT },
-                    ) as TypefaceResult.Immutable)
-                    .value as Typeface
-            assertThat(italic).hasWeightAndStyle(FontWeight.Normal, FontStyle.Italic)
-
-            if (Build.VERSION.SDK_INT >= 28 && loader !is DelegatingFontLoaderForDeprecatedUsage) {
-                val light =
-                    (subject.resolve(
-                            typefaceRequest =
-                                TypefaceRequest(
-                                    loadedSerif,
-                                    FontWeight.W300,
-                                    FontStyle.Normal,
-                                    FontSynthesis.None,
-                                    null,
-                                ),
-                            platformFontLoader = loader,
-                            onAsyncCompletion = {},
-                            createDefaultTypeface = { Typeface.DEFAULT },
-                        ) as TypefaceResult.Immutable)
-                        .value as Typeface
-                assertThat(light.weight).isEqualTo(300)
-            }
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    @Test
-    fun loadedFontFamily_barePlatformFontLoader_fallsBackToThreeArgGetNativeTypeface() {
-        val expected = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD_ITALIC)
-        var threeArgCalls = 0
-        val customAndroidTypeface =
-            object : androidx.compose.ui.text.platform.AndroidTypeface {
-                override val fontFamily: FontFamily? = null
-
-                override fun getNativeTypeface(
-                    fontWeight: FontWeight,
-                    fontStyle: FontStyle,
-                    synthesis: FontSynthesis,
-                ): Typeface {
-                    threeArgCalls++
-                    return expected
-                }
-            }
-        val bareLoader =
-            object : PlatformFontLoader {
-                override fun loadBlocking(font: Font): Any? = null
-
-                override suspend fun awaitLoad(font: Font): Any? = null
-
-                override val cacheKey: Any? = null
-            }
-        val subject = PlatformFontFamilyTypefaceAdapter()
-        val result =
-            subject.resolve(
-                typefaceRequest =
-                    TypefaceRequest(
-                        FontFamily(customAndroidTypeface),
-                        FontWeight.Bold,
-                        FontStyle.Italic,
-                        FontSynthesis.All,
-                        null,
-                    ),
-                platformFontLoader = bareLoader,
-                onAsyncCompletion = {},
-                createDefaultTypeface = { Typeface.DEFAULT },
-            )
-        assertThat((result as TypefaceResult.Immutable).value).isSameInstanceAs(expected)
-        assertThat(threeArgCalls).isEqualTo(1)
     }
 
     private fun assertLoadForAllWeightsAndStyles(fontFamily: FontFamily?) {

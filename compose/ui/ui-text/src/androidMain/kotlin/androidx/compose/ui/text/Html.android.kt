@@ -17,7 +17,6 @@
 package androidx.compose.ui.text
 
 import android.graphics.Typeface
-import android.os.Build
 import android.text.Editable
 import android.text.Html.TagHandler
 import android.text.Layout
@@ -41,7 +40,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.TypefaceHelperMethodsApi28
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -114,23 +112,9 @@ private fun AnnotatedString.Builder.addSpans(
     linkStyles: TextLinkStyles?,
     linkInteractionListener: LinkInteractionListener?,
 ) {
-    val spans = spanned.getSpans(0, length, Any::class.java)
-    var hasStyleSpan = false
-    var hasTypefaceSpan = false
-    for (span in spans) {
-        val start = spanned.getSpanStart(span)
-        val end = spanned.getSpanEnd(span)
-        if (span is StyleSpan) hasStyleSpan = true
-        if (span is TypefaceSpan) hasTypefaceSpan = true
-        addSpan(span, start, end, linkStyles, linkInteractionListener)
-    }
-    @OptIn(ExperimentalTextApi::class)
-    if (
-        hasStyleSpan &&
-            hasTypefaceSpan &&
-            AndroidComposeUiTextFlags.isFontFamilyTypefaceResolutionEnabled
-    ) {
-        reapplyStyleSpansOverWeightedTypefaces(spanned, spans)
+    spanned.getSpans(0, length, Any::class.java).forEach { span ->
+        val range = TextRange(spanned.getSpanStart(span), spanned.getSpanEnd(span))
+        addSpan(span, range.start, range.end, linkStyles, linkInteractionListener)
     }
 }
 
@@ -181,7 +165,7 @@ private fun AnnotatedString.Builder.addSpan(
             addStyle(SpanStyle(baselineShift = BaselineShift.Superscript), start, end)
         }
         is TypefaceSpan -> {
-            span.toSpanStyle()?.let { addStyle(it, start, end) }
+            addStyle(span.toSpanStyle(), start, end)
         }
         is UnderlineSpan -> {
             addStyle(SpanStyle(textDecoration = TextDecoration.Underline), start, end)
@@ -190,59 +174,6 @@ private fun AnnotatedString.Builder.addSpan(
             span.url?.let { url ->
                 val link = LinkAnnotation.Url(url, linkStyles, linkInteractionListener)
                 addLink(link, start, end)
-            }
-        }
-    }
-}
-
-/**
- * Re-applies [StyleSpan]s (`<b>`/`<i>`) that appear before an overlapping weighted or italic
- * [TypefaceSpan] (such as `sans-serif-medium`) so the typeface alias's intrinsic weight/style does
- * not overwrite a nested `<b>`/`<i>` tag (which closes before `<font>` in
- * [android.text.SpannableStringBuilder.getSpans] order on API 24+).
- */
-private fun AnnotatedString.Builder.reapplyStyleSpansOverWeightedTypefaces(
-    spanned: Spanned,
-    spans: Array<Any>,
-) {
-    for (j in spans.indices) {
-        val typefaceSpan = spans[j] as? TypefaceSpan ?: continue
-        val family = typefaceSpan.family
-        if (
-            family.isNullOrEmpty() ||
-                family == FontFamily.Cursive.name ||
-                family == FontFamily.Monospace.name ||
-                family == FontFamily.SansSerif.name ||
-                family == FontFamily.Serif.name
-        ) {
-            continue
-        }
-        val typefaceStart = spanned.getSpanStart(typefaceSpan)
-        val typefaceEnd = spanned.getSpanEnd(typefaceSpan)
-        var resolvedTypefaceStyle = false
-        var typefaceHasWeight = false
-        var typefaceHasItalic = false
-        for (i in 0 until j) {
-            val styleSpan = spans[i] as? StyleSpan ?: continue
-            val style = styleSpan.style
-            val styleHasBold = style == Typeface.BOLD || style == Typeface.BOLD_ITALIC
-            val styleHasItalic = style == Typeface.ITALIC || style == Typeface.BOLD_ITALIC
-            if (!styleHasBold && !styleHasItalic) continue
-            val overlapStart = maxOf(typefaceStart, spanned.getSpanStart(styleSpan))
-            val overlapEnd = minOf(typefaceEnd, spanned.getSpanEnd(styleSpan))
-            if (overlapStart >= overlapEnd) continue
-            if (!resolvedTypefaceStyle) {
-                resolvedTypefaceStyle = true
-                val typefaceStyle = optionalSpanStyleFromName(family) ?: break
-                typefaceHasWeight = typefaceStyle.fontWeight != null
-                typefaceHasItalic = typefaceStyle.fontStyle != null
-                if (!typefaceHasWeight && !typefaceHasItalic) break
-            }
-            if ((styleHasBold && typefaceHasWeight) || (styleHasItalic && typefaceHasItalic)) {
-                val spanStyle = styleSpan.toSpanStyle()
-                if (spanStyle != null) {
-                    addStyle(spanStyle, overlapStart, overlapEnd)
-                }
             }
         }
     }
@@ -279,7 +210,7 @@ private fun StyleSpan.toSpanStyle(): SpanStyle? {
     }
 }
 
-private fun TypefaceSpan.toSpanStyle(): SpanStyle? {
+private fun TypefaceSpan.toSpanStyle(): SpanStyle {
     val fontFamily =
         when (family) {
             FontFamily.Cursive.name -> FontFamily.Cursive
@@ -287,65 +218,25 @@ private fun TypefaceSpan.toSpanStyle(): SpanStyle? {
             FontFamily.SansSerif.name -> FontFamily.SansSerif
             FontFamily.Serif.name -> FontFamily.Serif
             else -> {
-                return optionalSpanStyleFromName(family)
+                optionalFontFamilyFromName(family)
             }
         }
     return SpanStyle(fontFamily = fontFamily)
 }
 
 /**
- * Mirrors [androidx.compose.ui.text.font.PlatformTypefaces.optionalOnDeviceFontFamilyByName] while
- * preserving non-normal intrinsic weights/italics (such as sans-serif-medium) as explicit
- * [SpanStyle] attributes.
+ * Mirrors [androidx.compose.ui.text.font.PlatformTypefaces.optionalOnDeviceFontFamilyByName]
+ * behavior with both font weight and font style being Normal in this case
  */
-private fun optionalSpanStyleFromName(familyName: String?): SpanStyle? {
+private fun optionalFontFamilyFromName(familyName: String?): FontFamily? {
     if (familyName.isNullOrEmpty()) return null
     val typeface = Typeface.create(familyName, Typeface.NORMAL)
-    if (
-        typeface == Typeface.DEFAULT ||
-            typeface == Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-    ) {
-        return null
-    }
-    @OptIn(ExperimentalTextApi::class)
-    if (!AndroidComposeUiTextFlags.isFontFamilyTypefaceResolutionEnabled) {
-        return SpanStyle(fontFamily = FontFamily(typeface))
-    }
-    val fontWeight =
-        if (Build.VERSION.SDK_INT >= 28) {
-            val weight = TypefaceHelperMethodsApi28.getWeight(typeface)
-            if (weight in 1..1000 && weight != FontWeight.Normal.weight) {
-                FontWeight(weight)
-            } else {
-                null
-            }
-        } else {
-            systemFontFamilyWeight(familyName, typeface)
+    return typeface
+        .takeIf {
+            typeface != Typeface.DEFAULT &&
+                typeface != Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
         }
-    val fontStyle = if (typeface.isItalic) FontStyle.Italic else null
-    return SpanStyle(
-        fontFamily = FontFamily(typeface),
-        fontWeight = fontWeight,
-        fontStyle = fontStyle,
-    )
-}
-
-private fun systemFontFamilyWeight(familyName: String, typeface: Typeface): FontWeight? {
-    return when {
-        familyName.endsWith("-thin", ignoreCase = true) -> FontWeight.Thin
-        familyName.endsWith("-extralight", ignoreCase = true) ||
-            familyName.endsWith("-ultralight", ignoreCase = true) -> FontWeight.ExtraLight
-        familyName.endsWith("-light", ignoreCase = true) -> FontWeight.Light
-        familyName.endsWith("-medium", ignoreCase = true) -> FontWeight.Medium
-        familyName.endsWith("-semibold", ignoreCase = true) ||
-            familyName.endsWith("-demibold", ignoreCase = true) -> FontWeight.SemiBold
-        familyName.endsWith("-extrabold", ignoreCase = true) ||
-            familyName.endsWith("-ultrabold", ignoreCase = true) -> FontWeight.ExtraBold
-        familyName.endsWith("-black", ignoreCase = true) ||
-            familyName.endsWith("-heavy", ignoreCase = true) -> FontWeight.Black
-        typeface.isBold -> FontWeight.Bold
-        else -> null
-    }
+        ?.let { FontFamily(it) }
 }
 
 private val TagHandler =
