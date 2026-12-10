@@ -19,7 +19,6 @@ package androidx.room3.autoclose
 import android.os.SystemClock
 import androidx.annotation.GuardedBy
 import androidx.room3.concurrent.AtomicInt
-import androidx.room3.concurrent.AtomicLong
 import androidx.sqlite.SQLiteConnection
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -42,11 +41,18 @@ internal class AutoCloser(
 ) {
     private val lock = ReentrantLock()
     @GuardedBy("lock") private val connections = mutableSetOf<AutoClosingSQLiteConnection>()
-    private val referenceCount = AtomicInt(0)
-    private val lastReferenceTimestamp = AtomicLong(0)
-    private var autoCloseJob: Job? = null
 
-    @Volatile private var explicitlyClose = false
+    /**
+     * Active reference count (`>= 0`), or [CLOSED] if explicitly closed.
+     *
+     * Transition between using or not references, `0` to `1` and `1` to `0` will require using
+     * [lock] for auto-close synchronization. For other reference count transitions, no lock is
+     * required, keeping ref counting operations lock-free.
+     */
+    private val referenceCount = AtomicInt(0)
+    @GuardedBy("lock") private var lastReferenceTimestamp = 0L
+    @GuardedBy("lock") private var autoCloseJob: Job? = null
+    @GuardedBy("lock") private var autoCloseGeneration = 0L
 
     private lateinit var coroutineScope: CoroutineScope
 
@@ -67,10 +73,21 @@ internal class AutoCloser(
 
     /** Increments the usage count. An increment should be followed by a decrement. */
     fun incrementCount() {
-        autoCloseJob?.cancel()
-        autoCloseJob = null
-        check(!explicitlyClose) { "Attempting to use an already closed database." }
-        referenceCount.incrementAndGet()
+        // Fast path: increment lock-free while active (count > 0).
+        val previous = referenceCount.getAndUpdate { count -> if (count > 0) count + 1 else count }
+        check(previous != CLOSED) { "Attempting to use an already closed database." }
+        if (previous > 0) {
+            return
+        }
+        // Slow path: transitioning 0 -> 1 requires lock to synchronize with auto-close.
+        lock.withLock {
+            val lockedPrevious = referenceCount.getAndUpdate { count ->
+                if (count >= 0) count + 1 else count
+            }
+            check(lockedPrevious != CLOSED) { "Attempting to use an already closed database." }
+            autoCloseJob?.cancel()
+            autoCloseJob = null
+        }
     }
 
     /**
@@ -78,13 +95,29 @@ internal class AutoCloser(
      * otherwise this functions throw due to unbalanced invocations.
      */
     fun decrementCount() {
-        val newCount = referenceCount.decrementAndGet()
-        check(newCount >= 0) { "Unbalanced reference count." }
-        lastReferenceTimestamp.set(watch.getMillis())
-        if (newCount == 0) {
-            autoCloseJob = coroutineScope.launch {
-                delay(config.timeoutInMs)
-                autoCloseConnections()
+        // Fast path: decrement lock-free while at least one reference remains (count > 1).
+        val previous = referenceCount.getAndUpdate { count -> if (count > 1) count - 1 else count }
+        if (previous == CLOSED || previous > 1) {
+            return
+        }
+        check(previous > 0) { "Unbalanced reference count." }
+        // Slow path: transitioning 1 -> 0 requires lock to schedule auto-close safely.
+        lock.withLock {
+            val lockedPrevious = referenceCount.getAndUpdate { count ->
+                if (count > 0) count - 1 else count
+            }
+            if (lockedPrevious == CLOSED) {
+                return
+            }
+            check(lockedPrevious > 0) { "Unbalanced reference count." }
+            if (lockedPrevious == 1) {
+                lastReferenceTimestamp = watch.getMillis()
+                val generation = ++autoCloseGeneration
+                autoCloseJob?.cancel()
+                autoCloseJob = coroutineScope.launch {
+                    delay(config.timeoutInMs)
+                    autoCloseConnections(generation)
+                }
             }
         }
     }
@@ -122,7 +155,10 @@ internal class AutoCloser(
         lock.withLock { connections.remove(connection) }
     }
 
-    /** Sets a callback to be invoked when the database has been auto-closed. */
+    /**
+     * Sets a callback to be invoked when the database has been auto-closed. This callback needs to
+     * be lightweight since it is run while holding a lock.
+     */
     fun setAutoCloseCallback(callback: () -> Unit) {
         onAutoCloseCallback = callback
     }
@@ -136,37 +172,45 @@ internal class AutoCloser(
     }
 
     fun close() {
-        if (!explicitlyClose) {
-            explicitlyClose = true
+        lock.withLock {
+            if (referenceCount.getAndSet(CLOSED) == CLOSED) {
+                return
+            }
             autoCloseJob?.cancel()
             autoCloseJob = null
-            lock.withLock {
-                // Copy connections since explicitly closing them will cause them to unregister,
-                // removing them from the original list.
-                val connectionsToClose = connections.toList()
-                connectionsToClose.forEach { it.close() }
-                check(connections.isEmpty())
-            }
+            // Copy connections since explicitly closing them will cause them to unregister,
+            // removing them from the original list.
+            val connectionsToClose = connections.toList()
+            connectionsToClose.forEach { it.close() }
+            check(connections.isEmpty())
         }
     }
 
-    private fun autoCloseConnections() {
-        if (watch.getMillis() - lastReferenceTimestamp.get() < config.timeoutInMs) {
-            // An increment + decrement beat us to closing the database. We will not close the
-            // database, and there should be at least one more auto-close job launched.
-            return
-        }
+    private fun autoCloseConnections(generation: Long) {
         if (referenceCount.get() != 0) {
-            // An increment beat us to closing the database. We will not close the database, and
-            // another auto-close job will be launched once the ref count is decremented.
             return
         }
-        lock.withLock { connections.forEach { it.autoClose() } }
-        onAutoCloseCallback.invoke()
+        lock.withLock {
+            if (referenceCount.get() != 0 || generation != autoCloseGeneration) {
+                return
+            }
+            if (watch.getMillis() - lastReferenceTimestamp < config.timeoutInMs) {
+                // An increment + decrement beat us to closing the database. We will not close the
+                // database, and there should be at least one more auto-close job launched.
+                return
+            }
+            autoCloseJob = null
+            connections.forEach { it.autoClose() }
+            onAutoCloseCallback.invoke()
+        }
     }
 
     /** Represents a counting time tracker function. */
     fun interface Watch {
         fun getMillis(): Long
+    }
+
+    private companion object {
+        private const val CLOSED = -1
     }
 }
