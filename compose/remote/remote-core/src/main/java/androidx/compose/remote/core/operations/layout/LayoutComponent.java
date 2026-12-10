@@ -95,6 +95,7 @@ public class LayoutComponent extends Component {
 
     protected boolean mChildrenHaveZIndex = false;
     private CanvasOperations mDrawContentOperations;
+    private boolean mInflated = false;
 
     /** Get the horizontal scroll delegate */
     public @Nullable ScrollDelegate getHorizontalScrollDelegate() {
@@ -330,6 +331,9 @@ public class LayoutComponent extends Component {
     /** Set canvas operations op on this component */
     public void setCanvasOperations(@Nullable CanvasOperations operations) {
         mDrawContentOperations = operations;
+        if (mInflated && operations != null) {
+            attachPropertyBundleOperations(operations.getList());
+        }
     }
 
     /** Returns the canvas operations for draw content if defined */
@@ -586,6 +590,13 @@ public class LayoutComponent extends Component {
                 mPropertyBundle = (PropertyBundleModifierOperation) op;
             }
         }
+        // Attach property bundle listeners after mPropertyBundle is resolved
+        // from mComponentModifiers so listeners register on the declared bundle if present.
+        attachPropertyBundleOperations(mList);
+        if (mDrawContentOperations != null) {
+            attachPropertyBundleOperations(mDrawContentOperations.getList());
+        }
+        mInflated = true;
         if (mWidthModifier == null) {
             mWidthModifier = new WidthModifierOperation(DimensionModifierOperation.Type.WRAP);
         }

@@ -1976,6 +1976,49 @@
       "restrictToLibraryGroup": true
     },
     {
+      "id": 98,
+      "name": "PropertyBundleListenerOperation",
+      "opCodeName": "PROPERTY_BUNDLE_LISTENER",
+      "category": "Logic & Expressions Operations",
+      "description": "Listen to one or more properties of a component's PropertyBundleModifierOperation and run nested actions when any of those properties change.",
+      "addedVersion": 7,
+      "profiles": [
+        "androidx",
+        "experimental"
+      ],
+      "isContainer": true,
+      "closedBy": "ContainerEnd",
+      "fields": [
+        {
+          "name": "flags",
+          "type": "short",
+          "description": "Operation flags (bit 0 = wire format version: 0 for original version, 1 for new version)",
+          "unpackBits": false,
+          "bits": [
+            {
+              "name": "version",
+              "range": "0",
+              "enum": {
+                "VERSION_ORIGINAL": 0,
+                "VERSION_NEW": 1
+              },
+              "description": "Wire format version (0 = original version, 1 = new version)"
+            }
+          ]
+        },
+        {
+          "name": "values",
+          "type": "int[]",
+          "lengthType": "int",
+          "minLength": 2,
+          "maxLength": 257,
+          "javaLimit": "Limits.MAX_PROPERTY_BUNDLE_ENTRIES + 1",
+          "description": "Length-prefixed integer parameters: element 0 is componentId (-1 for the current component), followed by one or more propertyKeys to listen to"
+        }
+      ],
+      "restrictToLibraryGroup": true
+    },
+    {
       "id": 100,
       "name": "EventHandlerModifierOperation",
       "opCodeName": "MODIFIER_EVENT_HANDLER",

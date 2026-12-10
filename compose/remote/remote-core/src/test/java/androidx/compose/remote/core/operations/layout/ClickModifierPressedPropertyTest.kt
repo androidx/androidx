@@ -199,6 +199,22 @@ class ClickModifierPressedPropertyTest {
         assertThat(action.count).isEqualTo(0)
     }
 
+    @Test
+    fun `pressing and releasing notifies property listeners right away`() {
+        // Arrange
+        val changes = mutableListOf<Int>()
+        box.getOrCreatePropertyBundle().addListener(PROPERTY_PRESSED) { _, _, value ->
+            changes.add(value)
+        }
+
+        // Act
+        route(POINTER_SUBTYPE_DOWN, x = 50f, y = 25f)
+        route(POINTER_SUBTYPE_UP, x = 50f, y = 25f)
+
+        // Assert
+        assertThat(changes).containsExactly(1, 0).inOrder()
+    }
+
     private fun route(subtype: Int, x: Float, y: Float) {
         router.routeEvent(context, document, pointerEvent(subtype, x, y))
     }

@@ -35,6 +35,7 @@ import androidx.compose.remote.core.RemoteContext.FLOAT_MAGNETIC_Z
 import androidx.compose.remote.core.RemoteContext.FLOAT_OFFSET_TO_UTC
 import androidx.compose.remote.core.operations.DrawMesh2D
 import androidx.compose.remote.core.operations.Utils
+import androidx.compose.remote.core.operations.layout.PropertyBundleListenerOperation
 import androidx.compose.remote.core.operations.layout.managers.Custom
 import androidx.compose.remote.core.operations.layout.managers.TextInputLayout
 import androidx.compose.remote.core.operations.utilities.Mesh2DGenerator
@@ -866,6 +867,24 @@ internal open class RcScopeImpl(internal val writer: RemoteComposeWriter) : RcSc
 
     override fun remoteLong(value: Long): RcInteger =
         RcInteger(writer.addLong(value).toLong(), writer)
+
+    override fun propertyListener(
+        vararg propertyKeys: Int,
+        component: RcComponentId?,
+        onChange: RcActionScope.() -> Unit,
+    ) {
+        require(propertyKeys.isNotEmpty()) {
+            "PropertyBundleListenerOperation requires at least one property key"
+        }
+        val scope = RcActionScopeImpl()
+        scope.onChange()
+        val actions = scope.build(writer).toTypedArray()
+        writer.addPropertyBundleListener(
+            component?.id ?: PropertyBundleListenerOperation.SELF_COMPONENT_ID,
+            propertyKeys,
+            *actions,
+        )
+    }
 
     override fun remoteBoolean(value: Boolean): RcBool = RcBool(writer.addBoolean(value).toLong())
 

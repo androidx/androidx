@@ -23,6 +23,7 @@ import androidx.compose.remote.core.Operations
 import androidx.compose.remote.core.RcProfiles
 import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.WireBuffer
+import androidx.compose.remote.core.operations.PointerInputTestContext
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
 import androidx.compose.remote.core.operations.utilities.StringSerializer
@@ -62,10 +63,11 @@ class PropertyBundleModifierOperationTest {
 
     @Test
     fun `setValue adds a property and replaces the value of an existing one`() {
+        val context = PointerInputTestContext()
         val op = PropertyBundleModifierOperation(0, 0, intArrayOf(15), intArrayOf(1))
 
-        op.setValue(15, 7)
-        op.setValue(20, 8)
+        op.setValue(context, 15, 7)
+        op.setValue(context, 20, 8)
 
         assertThat(op.getValue(15)).isEqualTo(7)
         assertThat(op.getValue(20)).isEqualTo(8)
@@ -73,11 +75,12 @@ class PropertyBundleModifierOperationTest {
 
     @Test
     fun `setValue ignores a new property past the limit but still replaces a value`() {
+        val context = PointerInputTestContext()
         val ids = IntArray(Limits.MAX_PROPERTY_BUNDLE_ENTRIES) { it }
         val op = PropertyBundleModifierOperation(0, 0, ids, IntArray(ids.size))
 
-        val replaced = op.setValue(0, 7)
-        val added = op.setValue(Limits.MAX_PROPERTY_BUNDLE_ENTRIES, 1)
+        val replaced = op.setValue(context, 0, 7)
+        val added = op.setValue(context, Limits.MAX_PROPERTY_BUNDLE_ENTRIES, 1)
 
         assertThat(replaced).isTrue()
         assertThat(op.getValue(0)).isEqualTo(7)
@@ -527,6 +530,201 @@ class PropertyBundleModifierOperationTest {
             .contains(
                 "PROPERTY_BUNDLE_MODIFIER bundleId=11 parentBundleId=10 properties={15=1, 20=2}"
             )
+    }
+
+    @Test
+    fun `listener is notified when a property changes`() {
+        val context = PointerInputTestContext()
+        val bundle = PropertyBundleModifierOperation(0, 0, intArrayOf(), intArrayOf())
+        val changes = mutableListOf<Pair<Int, Int>>()
+        bundle.addListener(7) { _, key, value -> changes.add(key to value) }
+
+        bundle.setValue(context, 7, 3)
+
+        assertThat(changes).containsExactly(7 to 3)
+    }
+
+    @Test
+    fun `listener is notified the first time a property is set even to zero`() {
+        val context = PointerInputTestContext()
+        val bundle = PropertyBundleModifierOperation(0, 0, intArrayOf(), intArrayOf())
+        val changes = mutableListOf<Pair<Int, Int>>()
+        bundle.addListener(7) { _, key, value -> changes.add(key to value) }
+
+        bundle.setValue(context, 7, 0)
+
+        assertThat(changes).containsExactly(7 to 0)
+    }
+
+    @Test
+    fun `listener is not notified when property is set to the value it already has`() {
+        val context = PointerInputTestContext()
+        val bundle = PropertyBundleModifierOperation(0, 0, intArrayOf(7), intArrayOf(3))
+        val changes = mutableListOf<Pair<Int, Int>>()
+        bundle.addListener(7) { _, key, value -> changes.add(key to value) }
+
+        bundle.setValue(context, 7, 3)
+
+        assertThat(changes).isEmpty()
+    }
+
+    @Test
+    fun `listener is not notified for another property`() {
+        val context = PointerInputTestContext()
+        val bundle = PropertyBundleModifierOperation(0, 0, intArrayOf(), intArrayOf())
+        val changes = mutableListOf<Pair<Int, Int>>()
+        bundle.addListener(7) { _, key, value -> changes.add(key to value) }
+
+        bundle.setValue(context, 8, 3)
+
+        assertThat(changes).isEmpty()
+    }
+
+    @Test
+    fun `listener added twice is notified once`() {
+        val context = PointerInputTestContext()
+        val bundle = PropertyBundleModifierOperation(0, 0, intArrayOf(), intArrayOf())
+        val changes = mutableListOf<Pair<Int, Int>>()
+        val listener = PropertyListener { _, key, value -> changes.add(key to value) }
+        bundle.addListener(7, listener)
+        bundle.addListener(7, listener)
+
+        bundle.setValue(context, 7, 1)
+
+        assertThat(changes).containsExactly(7 to 1)
+    }
+
+    @Test
+    fun `removed listener is no longer notified`() {
+        val context = PointerInputTestContext()
+        val bundle = PropertyBundleModifierOperation(0, 0, intArrayOf(), intArrayOf())
+        val changes = mutableListOf<Pair<Int, Int>>()
+        val listener = PropertyListener { _, key, value -> changes.add(key to value) }
+        bundle.addListener(7, listener)
+        bundle.removeListener(7, listener)
+
+        bundle.setValue(context, 7, 3)
+
+        assertThat(changes).isEmpty()
+    }
+
+    @Test
+    fun `listener is not notified when bundle is full and rejects a new property`() {
+        val context = PointerInputTestContext()
+        val ids = IntArray(Limits.MAX_PROPERTY_BUNDLE_ENTRIES) { it }
+        val bundle = PropertyBundleModifierOperation(0, 0, ids, IntArray(ids.size))
+        val changes = mutableListOf<Pair<Int, Int>>()
+        val newKey = Limits.MAX_PROPERTY_BUNDLE_ENTRIES
+        bundle.addListener(newKey) { _, key, value -> changes.add(key to value) }
+
+        val saved = bundle.setValue(context, newKey, 1)
+
+        assertThat(saved).isFalse()
+        assertThat(changes).isEmpty()
+    }
+
+    @Test
+    fun `re-entrant setValue on same property does not notify sibling with stale value`() {
+        val context = PointerInputTestContext()
+        val bundle = PropertyBundleModifierOperation(0, 0, intArrayOf(), intArrayOf())
+        val firstSeen = mutableListOf<Int>()
+        val secondSeen = mutableListOf<Int>()
+        bundle.addListener(7) { ctx, _, value ->
+            firstSeen.add(value)
+            if (value == 1) {
+                bundle.setValue(ctx, 7, 2)
+            }
+        }
+        bundle.addListener(7) { _, _, value -> secondSeen.add(value) }
+
+        bundle.setValue(context, 7, 1)
+
+        assertThat(bundle.getValue(7)).isEqualTo(2)
+        assertThat(firstSeen).containsExactly(1, 2).inOrder()
+        assertThat(secondSeen).containsExactly(2)
+    }
+
+    @Test
+    fun `re-entrant setValue on a different property still notifies sibling listeners`() {
+        val context = PointerInputTestContext()
+        val bundle = PropertyBundleModifierOperation(0, 0, intArrayOf(), intArrayOf())
+        val key7SiblingSeen = mutableListOf<Int>()
+        val key8Seen = mutableListOf<Int>()
+        bundle.addListener(7) { ctx, _, value -> bundle.setValue(ctx, 8, value * 10) }
+        bundle.addListener(7) { _, _, value -> key7SiblingSeen.add(value) }
+        bundle.addListener(8) { _, _, value -> key8Seen.add(value) }
+
+        bundle.setValue(context, 7, 3)
+
+        assertThat(key8Seen).containsExactly(30)
+        assertThat(key7SiblingSeen).containsExactly(3)
+    }
+
+    @Test
+    fun `re-entrant listener removal during dispatch still notifies subsequent listeners`() {
+        val context = PointerInputTestContext()
+        val bundle = PropertyBundleModifierOperation(0, 0, intArrayOf(), intArrayOf())
+        val firstSeen = mutableListOf<Int>()
+        val secondSeen = mutableListOf<Int>()
+        lateinit var first: PropertyListener
+        first = PropertyListener { _, _, value ->
+            firstSeen.add(value)
+            bundle.removeListener(7, first)
+        }
+        bundle.addListener(7, first)
+        bundle.addListener(7) { _, _, value -> secondSeen.add(value) }
+
+        bundle.setValue(context, 7, 1)
+        bundle.setValue(context, 7, 2)
+
+        assertThat(firstSeen).containsExactly(1)
+        assertThat(secondSeen).containsExactly(1, 2).inOrder()
+    }
+
+    @Test
+    fun `re-entrant removal of subsequent sibling listener skips the removed listener`() {
+        val context = PointerInputTestContext()
+        val bundle = PropertyBundleModifierOperation(0, 0, intArrayOf(), intArrayOf())
+        val firstSeen = mutableListOf<Int>()
+        val secondSeen = mutableListOf<Int>()
+        val thirdSeen = mutableListOf<Int>()
+        val second = PropertyListener { _, _, value -> secondSeen.add(value) }
+        bundle.addListener(7) { _, _, value ->
+            firstSeen.add(value)
+            bundle.removeListener(7, second)
+        }
+        bundle.addListener(7, second)
+        bundle.addListener(7) { _, _, value -> thirdSeen.add(value) }
+
+        bundle.setValue(context, 7, 1)
+
+        assertThat(firstSeen).containsExactly(1)
+        assertThat(secondSeen).isEmpty()
+        assertThat(thirdSeen).containsExactly(1)
+    }
+
+    @Test
+    fun `layout content and canvas content delegate property bundle to enclosing layout`() {
+        val content = LayoutComponentContent(2)
+        val canvas = CanvasContent(3)
+        val box =
+            BoxLayout(null, 1, -1, 0f, 0f, 100f, 50f, 0, 0).apply {
+                mList.add(content)
+                mList.add(canvas)
+            }
+        content.setParent(box)
+        canvas.setParent(box)
+        content.inflate()
+        canvas.inflate()
+        box.inflate()
+
+        val fromContent = content.getOrCreatePropertyBundle()
+        val fromCanvas = canvas.getOrCreatePropertyBundle()
+
+        assertThat(fromContent).isSameInstanceAs(box.propertyBundle)
+        assertThat(fromCanvas).isSameInstanceAs(box.propertyBundle)
+        assertThat(content.propertyBundle).isSameInstanceAs(box.propertyBundle)
+        assertThat(canvas.propertyBundle).isSameInstanceAs(box.propertyBundle)
     }
 
     private fun RemoteComposeBuffer.useExperimental(): RemoteComposeBuffer = apply {

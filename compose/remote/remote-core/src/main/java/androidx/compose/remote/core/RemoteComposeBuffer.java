@@ -125,6 +125,7 @@ import androidx.compose.remote.core.operations.layout.ImpulseProcess;
 import androidx.compose.remote.core.operations.layout.LayoutComponentContent;
 import androidx.compose.remote.core.operations.layout.LoopOperation;
 import androidx.compose.remote.core.operations.layout.MultiClickModifier;
+import androidx.compose.remote.core.operations.layout.PropertyBundleListenerOperation;
 import androidx.compose.remote.core.operations.layout.PropertyBundleLookupOperation;
 import androidx.compose.remote.core.operations.layout.PropertyBundleModifierOperation;
 import androidx.compose.remote.core.operations.layout.RootLayoutComponent;
@@ -3062,6 +3063,55 @@ public class RemoteComposeBuffer {
                 PropertyBundleLookupOperation.SELF_COMPONENT_ID,
                 propertyId,
                 defaultValue);
+    }
+
+    /**
+     * Adds a {@link PropertyBundleListenerOperation} to the buffer. Nested action operations follow
+     * this operation and the block must be terminated with {@link #addContainerEnd()}.
+     *
+     * @param componentId the ID of the component to listen to, or {@code -1} for the current
+     *     component
+     * @param propertyKeys the keys of the properties to listen to
+     */
+    public void addPropertyBundleListenerOperation(int componentId, int @NonNull [] propertyKeys) {
+        PropertyBundleListenerOperation.apply(mBuffer, componentId, propertyKeys);
+    }
+
+    /**
+     * Adds a {@link PropertyBundleListenerOperation} targeting the current component to the buffer.
+     * Nested action operations follow this operation and the block must be terminated with {@link
+     * #addContainerEnd()}.
+     *
+     * @param propertyKeys the keys of the properties to listen to
+     */
+    public void addPropertyBundleListenerOperation(int @NonNull [] propertyKeys) {
+        PropertyBundleListenerOperation.apply(
+                mBuffer, PropertyBundleListenerOperation.SELF_COMPONENT_ID, propertyKeys);
+    }
+
+    /**
+     * Adds a {@link PropertyBundleListenerOperation} for a single property of {@code componentId}
+     * to the buffer. Nested action operations follow this operation and the block must be
+     * terminated with {@link #addContainerEnd()}.
+     *
+     * @param componentId the ID of the component to listen to, or {@code -1} for the current
+     *     component
+     * @param propertyKey the key of the property to listen to
+     */
+    public void addPropertyBundleListenerOperation(int componentId, int propertyKey) {
+        PropertyBundleListenerOperation.apply(mBuffer, componentId, propertyKey);
+    }
+
+    /**
+     * Adds a {@link PropertyBundleListenerOperation} for a single property of the current component
+     * to the buffer. Nested action operations follow this operation and the block must be
+     * terminated with {@link #addContainerEnd()}.
+     *
+     * @param propertyKey the key of the property to listen to
+     */
+    public void addPropertyBundleListenerOperation(int propertyKey) {
+        PropertyBundleListenerOperation.apply(
+                mBuffer, PropertyBundleListenerOperation.SELF_COMPONENT_ID, propertyKey);
     }
 
     /**
