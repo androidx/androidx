@@ -17,10 +17,13 @@
 
 import androidx.build.KotlinTarget
 import androidx.build.SoftwareType
+import com.google.devtools.ksp.gradle.KspAATask
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     id("AndroidXPlugin")
     id("com.android.library")
+    id("com.google.devtools.ksp")
 }
 
 dependencies {
@@ -30,11 +33,13 @@ dependencies {
     implementation(libs.kotlinCoroutinesCore)
     implementation(libs.kotlinSerializationJson)
 
+    testImplementation(project(":appfunctions:appfunctions-testing"))
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinCoroutinesTest)
     testImplementation(libs.testRunner)
+    kspTest(project(":appfunctions:appfunctions-compiler"))
 }
 
 android {
@@ -49,4 +54,18 @@ androidx {
     description = "AppFunctions Evaluation Framework."
     kotlinTarget = KotlinTarget.KOTLIN_2_3
     enableRobolectric()
+}
+
+// TODO(b/456071824): Remove this workaround
+// Incremental Kotlin and KSP compilation is off because it can miss the classes that the
+// AppFunction compiler generates; the build then fails with "Unable to find KSClassDeclaration".
+// Setting `ext["kotlin.incremental"] = "false"` is required in addition to `configureEach` because
+// AGP's built-in Kotlin registers `KotlinCompile` tasks during variant creation and configures
+// `task.incremental` from `kotlin.incremental` after `configureEach` actions run.
+ext["kotlin.incremental"] = "false"
+tasks.withType(KotlinCompile).configureEach {
+    incremental = false
+}
+tasks.withType(KspAATask).configureEach {
+    it.kspConfig.incremental.set(false)
 }

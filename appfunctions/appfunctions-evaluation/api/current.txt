@@ -23,6 +23,44 @@ package androidx.appfunctions.evaluation.agent {
     ctor public AgentInteractionResult.MaxStepsReached(java.util.List<? extends androidx.appfunctions.evaluation.model.LlmTurn> turns);
   }
 
+  public final class AppFunctionAgent {
+    method @InaccessibleFromKotlin public androidx.appfunctions.AppFunctionManager getAppFunctionManager();
+    method @InaccessibleFromKotlin public androidx.appfunctions.AppFunctionSearchSpec getAppFunctionSearchSpec();
+    method @InaccessibleFromKotlin @IntRange(from=1L) public int getMaxSteps();
+    method @InaccessibleFromKotlin public androidx.appfunctions.evaluation.model.LlmModel getModel();
+    method public suspend Object? interact(String prompt, kotlin.coroutines.Continuation<? super androidx.appfunctions.evaluation.agent.AgentInteractionResult>);
+    property public androidx.appfunctions.AppFunctionManager appFunctionManager;
+    property public androidx.appfunctions.AppFunctionSearchSpec appFunctionSearchSpec;
+    property @IntRange(from=1L) public int maxSteps;
+    property public androidx.appfunctions.evaluation.model.LlmModel model;
+  }
+
+  public static final class AppFunctionAgent.Builder {
+    ctor public AppFunctionAgent.Builder(androidx.appfunctions.evaluation.model.LlmModel model, androidx.appfunctions.AppFunctionManager appFunctionManager);
+    method public androidx.appfunctions.evaluation.agent.AppFunctionAgent build();
+    method public androidx.appfunctions.evaluation.agent.AppFunctionAgent.Builder setAppFunctionSearchSpec(androidx.appfunctions.AppFunctionSearchSpec appFunctionSearchSpec);
+    method public androidx.appfunctions.evaluation.agent.AppFunctionAgent.Builder setMaxSteps(@IntRange(from=1L) int maxSteps);
+  }
+
+}
+
+package androidx.appfunctions.evaluation.metric {
+
+  @kotlin.jvm.JvmInline public final value class AppFunctionCallMatchMode {
+    method @BytecodeOnly public static androidx.appfunctions.evaluation.metric.AppFunctionCallMatchMode! box-impl(int);
+    method @BytecodeOnly public int unbox-impl();
+    field public static final androidx.appfunctions.evaluation.metric.AppFunctionCallMatchMode.Companion Companion;
+  }
+
+  public static final class AppFunctionCallMatchMode.Companion {
+    method @BytecodeOnly public int getAnyOrder-SmzkY9g();
+    method @BytecodeOnly public int getExact-SmzkY9g();
+    method @BytecodeOnly public int getInOrder-SmzkY9g();
+    property public androidx.appfunctions.evaluation.metric.AppFunctionCallMatchMode AnyOrder;
+    property public androidx.appfunctions.evaluation.metric.AppFunctionCallMatchMode Exact;
+    property public androidx.appfunctions.evaluation.metric.AppFunctionCallMatchMode InOrder;
+  }
+
 }
 
 package androidx.appfunctions.evaluation.model {
