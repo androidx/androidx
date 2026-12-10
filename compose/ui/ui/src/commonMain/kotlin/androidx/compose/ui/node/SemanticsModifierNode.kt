@@ -144,7 +144,7 @@ internal fun Modifier.Node.effectiveBoundsInRoot(
     }
 
     return requireCoordinator(Nodes.Semantics)
-        .touchBoundsInRoot(clipToParentIfLargerThanMinTouchTarget)
+        .touchBoundsInRoot(clipToParentIfLargerThanMinTouchTarget, clipBounds)
 }
 
 /** The boundaries of this layout inside the root. */
