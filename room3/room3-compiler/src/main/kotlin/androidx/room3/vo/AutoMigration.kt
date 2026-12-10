@@ -20,6 +20,7 @@ import androidx.room3.compiler.codegen.XClassName
 import androidx.room3.compiler.processing.XTypeElement
 import androidx.room3.migration.bundle.BaseEntityBundle
 import androidx.room3.migration.bundle.FieldBundle
+import androidx.room3.migration.bundle.IndexBundle
 import androidx.room3.util.SchemaDiffResult
 
 /** Stores the changes detected in a database schema between the old and new versions. */
@@ -62,8 +63,14 @@ data class AutoMigration(
     data class AddedTable(val entityBundle: BaseEntityBundle)
 
     /**
-     * Stores the table that contains a change in the primary key, foreign key(s) or index(es) in a
-     * newer version, as well as any complex changes and renames on the column-level.
+     * Stores the table name and the relevant index bundle of an index that was added to a database
+     * in a newer version.
+     */
+    data class AddedIndex(val tableName: String, val indexBundle: IndexBundle)
+
+    /**
+     * Stores the table that contains a change in the primary key, foreign key(s) or removed/changed
+     * index(es) in a newer version, as well as any complex changes and renames on the column-level.
      *
      * As it is possible to have a table with only simple (non-complex) changes, which will be
      * categorized as "AddedColumn" or "DeletedColumn" changes, all other changes at the table level
