@@ -112,9 +112,20 @@ private fun AnnotatedString.Builder.addSpans(
     linkStyles: TextLinkStyles?,
     linkInteractionListener: LinkInteractionListener?,
 ) {
-    spanned.getSpans(0, length, Any::class.java).forEach { span ->
-        val range = TextRange(spanned.getSpanStart(span), spanned.getSpanEnd(span))
-        addSpan(span, range.start, range.end, linkStyles, linkInteractionListener)
+    val spans = spanned.getSpans(0, length, Any::class.java)
+    var hasUnderline = false
+    var hasStrikethrough = false
+    for (span in spans) {
+        val start = spanned.getSpanStart(span)
+        val end = spanned.getSpanEnd(span)
+        when (span) {
+            is UnderlineSpan -> hasUnderline = true
+            is StrikethroughSpan -> hasStrikethrough = true
+        }
+        addSpan(span, start, end, linkStyles, linkInteractionListener)
+    }
+    if (hasUnderline && hasStrikethrough) {
+        combineOverlappingTextDecorations(spanned, spans)
     }
 }
 
@@ -174,6 +185,32 @@ private fun AnnotatedString.Builder.addSpan(
             span.url?.let { url ->
                 val link = LinkAnnotation.Url(url, linkStyles, linkInteractionListener)
                 addLink(link, start, end)
+            }
+        }
+    }
+}
+
+private val UnderlineAndLineThroughSpanStyle =
+    SpanStyle(textDecoration = TextDecoration.Underline + TextDecoration.LineThrough)
+
+/**
+ * Combines overlapping [UnderlineSpan]s and [StrikethroughSpan]s into a single combined
+ * [TextDecoration] so the later span does not overwrite the earlier decoration.
+ */
+private fun AnnotatedString.Builder.combineOverlappingTextDecorations(
+    spanned: Spanned,
+    spans: Array<Any>,
+) {
+    for (i in spans.indices) {
+        val underlineSpan = spans[i] as? UnderlineSpan ?: continue
+        val underlineStart = spanned.getSpanStart(underlineSpan)
+        val underlineEnd = spanned.getSpanEnd(underlineSpan)
+        for (j in spans.indices) {
+            val strikethroughSpan = spans[j] as? StrikethroughSpan ?: continue
+            val overlapStart = maxOf(underlineStart, spanned.getSpanStart(strikethroughSpan))
+            val overlapEnd = minOf(underlineEnd, spanned.getSpanEnd(strikethroughSpan))
+            if (overlapStart < overlapEnd) {
+                addStyle(UnderlineAndLineThroughSpanStyle, overlapStart, overlapEnd)
             }
         }
     }
