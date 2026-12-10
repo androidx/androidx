@@ -928,6 +928,8 @@ public class CompositionalMeasurePolicy implements MeasurePolicy {
                             ? out.mPreMaxH
                             : (!layout.mFirstLayout ? layout.getLayoutHeight() : out.mPreMinH);
             layout.updateComponentValues(context, preW, preH);
+        } else {
+            layout.flushDirtyVariableOperations(rc);
         }
         out.mInnerSize.setWidth(0f);
         out.mInnerSize.setHeight(0f);
