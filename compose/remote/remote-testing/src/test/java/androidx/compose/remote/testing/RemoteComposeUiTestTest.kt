@@ -24,6 +24,9 @@ import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
@@ -201,9 +204,86 @@ class RemoteComposeUiTestTest {
             assertThat(exception).hasMessageThat().contains("setUpDisplayInfo")
         }
 
+    @Test
+    fun setContent_withConfiguredPlayer_playsInsideThePlayerWrapper() = runRemoteComposeUiTest {
+        var wrapperSeenByPlayer: String? = null
+        setUpDisplayInfo(DISPLAY_INFO)
+        setUpPlayer(
+            player = RecordingPlayer { wrapperSeenByPlayer = LocalWrapperName.current },
+            composableWrapper = { content ->
+                CompositionLocalProvider(LocalWrapperName provides "player") { content() }
+            },
+        )
+
+        setContent { GreenBox() }
+        captureRootToImage()
+
+        assertThat(wrapperSeenByPlayer).isEqualTo("player")
+    }
+
+    @Test
+    fun setUpPlayer_calledAgain_replacesPreviousPlayerAndResetsOmittedParameters() =
+        runRemoteComposeUiTest {
+            var isFirstPlayerUsed = false
+            var wrapperSeenBySecondPlayer: String? = null
+            setUpDisplayInfo(DISPLAY_INFO)
+            setUpPlayer(
+                player = RecordingPlayer { isFirstPlayerUsed = true },
+                composableWrapper = { content ->
+                    CompositionLocalProvider(LocalWrapperName provides "first") { content() }
+                },
+            )
+            setUpPlayer(
+                player = RecordingPlayer { wrapperSeenBySecondPlayer = LocalWrapperName.current }
+            )
+
+            setContent { GreenBox() }
+            captureRootToImage()
+
+            assertThat(isFirstPlayerUsed).isFalse()
+            assertThat(wrapperSeenBySecondPlayer).isEqualTo(NO_WRAPPER)
+        }
+
+    @Test
+    fun setUpPlayer_calledAgainWithoutPlayer_revertsToDefaultPlayer() = runRemoteComposeUiTest {
+        var isCustomPlayerUsed = false
+        setUpDisplayInfo(DISPLAY_INFO)
+        setUpPlayer(player = RecordingPlayer { isCustomPlayerUsed = true })
+        setUpPlayer()
+
+        setContent { GreenBox() }
+
+        val bitmap = captureRootToImage().asAndroidBitmap()
+        assertThat(isCustomPlayerUsed).isFalse()
+        assertThat(bitmap.getPixel(60, 40)).isEqualTo(Color.Green.toArgb())
+    }
+
+    @Test
+    fun setUpPlayer_afterSetContent_throwsIllegalStateException() = runRemoteComposeUiTest {
+        setUpDisplayInfo(DISPLAY_INFO)
+        setContent { GreenBox() }
+
+        val exception = assertFailsWith<IllegalStateException> { setUpPlayer() }
+
+        assertThat(exception).hasMessageThat().contains("setUpPlayer")
+    }
+
+    @Test
+    fun setContent_withDisplayInfoArgumentAfterSetUpPlayer_throwsIllegalStateException() =
+        runRemoteComposeUiTest {
+            setUpPlayer()
+
+            val exception =
+                assertFailsWith<IllegalStateException> { setContent(DISPLAY_INFO) { GreenBox() } }
+
+            assertThat(exception).hasMessageThat().contains("cannot be combined")
+        }
+
     companion object {
+        private const val NO_WRAPPER = "none"
         private val DISPLAY_INFO =
             RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
+        private val LocalWrapperName = compositionLocalOf { NO_WRAPPER }
     }
 }
 
@@ -211,4 +291,14 @@ class RemoteComposeUiTestTest {
 @Composable
 private fun GreenBox() {
     RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Green.rc))
+}
+
+/** Plays like the default player and calls [onPlay] with every played document. */
+private class RecordingPlayer(private val onPlay: @Composable (RecordedDocument) -> Unit) :
+    RemoteBaseContentTester.Player {
+    @Composable
+    override fun Play(document: RecordedDocument, size: Size) {
+        onPlay(document)
+        DefaultContentPlayer.Play(document = document, size = size)
+    }
 }

@@ -113,6 +113,21 @@ class RemoteContentTesterTest {
     }
 
     @Test
+    fun setContent_parameterizedAfterSetUpPlayer_throwsIllegalStateException() {
+        val displayInfo = RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
+        contentTester.setUpPlayer()
+
+        val exception =
+            assertFailsWith<IllegalStateException> {
+                contentTester.setContent(displayInfo) {
+                    RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
+                }
+            }
+
+        assertThat(exception).hasMessageThat().contains("cannot be combined")
+    }
+
+    @Test
     fun setUpDisplayInfo_calledDuringSetContent_throwsIllegalStateException() {
         val displayInfo = RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
         var callbackException: IllegalStateException? = null

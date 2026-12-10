@@ -80,8 +80,19 @@ internal constructor(internal val baseTester: RemoteBaseContentTester) {
     }
 
     /**
-     * Captures and plays [composable] as the content of the test host, using the display info set
-     * with [setUpDisplayInfo]. See [RemoteBaseContentTester.setContent].
+     * Configures how [setContent] plays the content when it is called with only a composable. See
+     * [RemoteBaseContentTester.setUpPlayer].
+     */
+    public fun setUpPlayer(
+        player: RemoteBaseContentTester.Player = DefaultContentPlayer,
+        composableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = { it() },
+    ) {
+        baseTester.setUpPlayer(player = player, composableWrapper = composableWrapper)
+    }
+
+    /**
+     * Captures and plays [composable] as the content of the test host, using the configuration set
+     * with [setUpDisplayInfo] and [setUpPlayer]. See [RemoteBaseContentTester.setContent].
      */
     public fun setContent(composable: @RemoteComposable @Composable () -> Unit) {
         val configuredDisplayInfo =

@@ -50,7 +50,7 @@ private constructor(
     private var hasExplicitSetUp = false
     private var size: Size? = null
     private var creation: Creation? = null
-    private var player: Player? = null
+    private var playerSetup: PlayerSetup? = null
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public constructor(
@@ -90,14 +90,27 @@ private constructor(
         this.creation = creation
     }
 
-    internal fun setUpPlayer(player: Player) {
+    /**
+     * Configures how [setContent] plays the content when it is called with only a composable.
+     *
+     * Each call replaces the whole player configuration, so a parameter that is left out goes back
+     * to its default.
+     *
+     * @param player [Player] used to render the captured document
+     * @param composableWrapper wrapper composable invoked around the player content
+     * @throws IllegalStateException if content has already been set
+     */
+    public fun setUpPlayer(
+        player: Player,
+        composableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = { it() },
+    ) {
         checkContentNotSet("setUpPlayer")
-        this.player = player
+        playerSetup = PlayerSetup(player = player, composableWrapper = composableWrapper)
         hasExplicitSetUp = true
     }
 
     internal fun setDefaultPlayer(player: Player) {
-        this.player = player
+        playerSetup = PlayerSetup(player = player, composableWrapper = { it() })
     }
 
     /**
@@ -111,12 +124,15 @@ private constructor(
         val size = checkNotNull(size) { "setUpSize must be called before setContent(composable)." }
         val creation =
             checkNotNull(creation) { "setUpCreation must be called before setContent(composable)." }
-        val player =
-            checkNotNull(player) { "setUpPlayer must be called before setContent(composable)." }
+        val playerSetup =
+            checkNotNull(playerSetup) {
+                "setUpPlayer must be called before setContent(composable)."
+            }
         setContentInternal(
             creation = creation,
-            player = player,
+            player = playerSetup.player,
             size = size,
+            playComposableWrapper = playerSetup.composableWrapper,
             composable = composable,
         )
     }
@@ -202,6 +218,12 @@ private constructor(
         check(!isContentSet) { "$functionName must be called before setContent." }
     }
 }
+
+/** Player configuration that [RemoteBaseContentTester.setUpPlayer] stores for `setContent`. */
+private class PlayerSetup(
+    val player: RemoteBaseContentTester.Player,
+    val composableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit),
+)
 
 /**
  * Captures the visual content of the root Compose node as an [ImageBitmap].
