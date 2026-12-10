@@ -17,9 +17,13 @@
 package androidx.compose.foundation.text.selection
 
 import androidx.collection.LongObjectMap
+import androidx.collection.MutableLongLongMap
 import androidx.collection.emptyLongObjectMap
+import androidx.collection.mutableLongLongMapOf
 import androidx.collection.mutableLongObjectMapOf
 import androidx.compose.foundation.AtomicLong
+import androidx.compose.foundation.ComposeFoundationFlags
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.internal.requirePrecondition
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +49,14 @@ internal class SelectionRegistrarImpl private constructor(initialIncrementId: Lo
 
     /** A flag to check if the [Selectable]s have already been sorted. */
     internal var sorted: Boolean = false
+
+    /**
+     * Scratch maps reused across [sort] calls to precompute each selectable's top-left and
+     * bottom-right container coordinates once per sort without boxing [Offset]. Lazily allocated so
+     * idle containers that never sort pay no memory overhead.
+     */
+    private var cachedTopLefts: MutableLongLongMap? = null
+    private var cachedBottomRights: MutableLongLongMap? = null
 
     /**
      * This is essentially the list of registered components that want to handle text selection that
@@ -135,8 +147,17 @@ internal class SelectionRegistrarImpl private constructor(initialIncrementId: Lo
      * Sort the list of registered [Selectable]s in [SelectionRegistrar]. Currently, the order of
      * selectables is geometric-based.
      */
+    @OptIn(ExperimentalFoundationApi::class)
     fun sort(containerLayoutCoordinates: LayoutCoordinates): List<Selectable> {
         if (!sorted) {
+            if (
+                ComposeFoundationFlags.isSelectionPositionChangeOptimizationEnabled &&
+                    _selectables.size <= 1
+            ) {
+                sorted = true
+                return selectables
+            }
+
             // Trying to sort selectables when some of them have no LayoutCoordinates is a mistake,
             // as the order will necessarily be wrong. Unfortunately, there are too many flows where
             // this can potentially happen to be sure that this actually does not happen. So this
@@ -152,64 +173,120 @@ internal class SelectionRegistrarImpl private constructor(initialIncrementId: Lo
 
             // Sort selectables by y-coordinate first, and then x-coordinate, to match English
             // hand-writing habit.
-            _selectables.sortWith { a: Selectable, b: Selectable ->
-                val layoutCoordinatesA = a.getLayoutCoordinates()
-                val layoutCoordinatesB = b.getLayoutCoordinates()
+            if (ComposeFoundationFlags.isSelectionPositionChangeOptimizationEnabled) {
+                val topLefts = cachedTopLefts ?: mutableLongLongMapOf().also { cachedTopLefts = it }
+                val bottomRights =
+                    cachedBottomRights ?: mutableLongLongMapOf().also { cachedBottomRights = it }
+                topLefts.clear()
+                bottomRights.clear()
 
-                val positionATopLeft: Offset
-                val positionBTopLeft: Offset
-                val positionABottomRight: Offset
-                val positionBBottomRight: Offset
-
-                if (layoutCoordinatesA != null) {
-                    positionATopLeft =
-                        containerLayoutCoordinates.localPositionOf(layoutCoordinatesA, Offset.Zero)
-                    positionABottomRight =
-                        Offset(
-                            positionATopLeft.x + layoutCoordinatesA.size.width,
-                            positionATopLeft.y + layoutCoordinatesA.size.height,
-                        )
-                } else {
-                    positionATopLeft = Offset.Zero
-                    positionABottomRight = Offset.Zero
+                _selectables.fastForEach { selectable ->
+                    val coords = selectable.getLayoutCoordinates()
+                    if (coords != null) {
+                        val topLeft =
+                            containerLayoutCoordinates.localPositionOf(coords, Offset.Zero)
+                        val bottomRight =
+                            Offset(topLeft.x + coords.size.width, topLeft.y + coords.size.height)
+                        topLefts[selectable.selectableId] = topLeft.packedValue
+                        bottomRights[selectable.selectableId] = bottomRight.packedValue
+                    } else {
+                        topLefts[selectable.selectableId] = Offset.Zero.packedValue
+                        bottomRights[selectable.selectableId] = Offset.Zero.packedValue
+                    }
                 }
 
-                if (layoutCoordinatesB != null) {
-                    positionBTopLeft =
-                        containerLayoutCoordinates.localPositionOf(layoutCoordinatesB, Offset.Zero)
-                    positionBBottomRight =
-                        Offset(
-                            positionBTopLeft.x + layoutCoordinatesB.size.width,
-                            positionBTopLeft.y + layoutCoordinatesB.size.height,
+                _selectables.sortWith { a: Selectable, b: Selectable ->
+                    val positionATopLeft = Offset(topLefts[a.selectableId])
+                    val positionABottomRight = Offset(bottomRights[a.selectableId])
+                    val positionBTopLeft = Offset(topLefts[b.selectableId])
+                    val positionBBottomRight = Offset(bottomRights[b.selectableId])
+
+                    val areTextLayoutsInARow =
+                        inARow(
+                            boxATopLeft = positionATopLeft,
+                            boxABottomRight = positionABottomRight,
+                            boxBTopLeft = positionBTopLeft,
+                            boxBBottomRight = positionBBottomRight,
                         )
-                } else {
-                    positionBTopLeft = Offset.Zero
-                    positionBBottomRight = Offset.Zero
+                    if (areTextLayoutsInARow) {
+                        positionATopLeft.x.compareTo(positionBTopLeft.x)
+                    } else {
+                        positionATopLeft.y.compareTo(positionBTopLeft.y)
+                    }
                 }
 
-                // Regression fix for b/439758956
-                // A moving handle can be on an "in-between" slot while a real handle can only be
-                // anchored to a "real" slot. However, there are two sources of truth when it comes
-                // to determining whether handles are crossed;
-                //   1) Including moving handle and its slot
-                //   2) Only looking at anchor locations.
-                //
-                // The problem that causes a crash is that we use the former information to check
-                // the latter case. The difficulty in solving this problem is that this information
-                // is so ingrained in the Selection system, changing it causes some other parts to
-                // start failing. Therefore we introduce this inARow heuristic to circumvent the
-                // crash while improving the selection order behavior.
-                val areTextLayoutsInARow =
-                    inARow(
-                        boxATopLeft = positionATopLeft,
-                        boxABottomRight = positionABottomRight,
-                        boxBTopLeft = positionBTopLeft,
-                        boxBBottomRight = positionBBottomRight,
-                    )
-                if (areTextLayoutsInARow) {
-                    compareValues(positionATopLeft.x, positionBTopLeft.x)
-                } else {
-                    compareValues(positionATopLeft.y, positionBTopLeft.y)
+                topLefts.clear()
+                bottomRights.clear()
+                if (topLefts.capacity > 64 && topLefts.capacity > _selectables.size * 4) {
+                    topLefts.trim()
+                    bottomRights.trim()
+                }
+            } else {
+                _selectables.sortWith { a: Selectable, b: Selectable ->
+                    val layoutCoordinatesA = a.getLayoutCoordinates()
+                    val layoutCoordinatesB = b.getLayoutCoordinates()
+
+                    val positionATopLeft: Offset
+                    val positionBTopLeft: Offset
+                    val positionABottomRight: Offset
+                    val positionBBottomRight: Offset
+
+                    if (layoutCoordinatesA != null) {
+                        positionATopLeft =
+                            containerLayoutCoordinates.localPositionOf(
+                                layoutCoordinatesA,
+                                Offset.Zero,
+                            )
+                        positionABottomRight =
+                            Offset(
+                                positionATopLeft.x + layoutCoordinatesA.size.width,
+                                positionATopLeft.y + layoutCoordinatesA.size.height,
+                            )
+                    } else {
+                        positionATopLeft = Offset.Zero
+                        positionABottomRight = Offset.Zero
+                    }
+
+                    if (layoutCoordinatesB != null) {
+                        positionBTopLeft =
+                            containerLayoutCoordinates.localPositionOf(
+                                layoutCoordinatesB,
+                                Offset.Zero,
+                            )
+                        positionBBottomRight =
+                            Offset(
+                                positionBTopLeft.x + layoutCoordinatesB.size.width,
+                                positionBTopLeft.y + layoutCoordinatesB.size.height,
+                            )
+                    } else {
+                        positionBTopLeft = Offset.Zero
+                        positionBBottomRight = Offset.Zero
+                    }
+
+                    // Regression fix for b/439758956
+                    // A moving handle can be on an "in-between" slot while a real handle can only
+                    // be anchored to a "real" slot. However, there are two sources of truth when it
+                    // comes to determining whether handles are crossed;
+                    //   1) Including moving handle and its slot
+                    //   2) Only looking at anchor locations.
+                    //
+                    // The problem that causes a crash is that we use the former information to
+                    // check the latter case. The difficulty in solving this problem is that this
+                    // information is so ingrained in the Selection system, changing it causes some
+                    // other parts to start failing. Therefore we introduce this inARow heuristic to
+                    // circumvent the crash while improving the selection order behavior.
+                    val areTextLayoutsInARow =
+                        inARow(
+                            boxATopLeft = positionATopLeft,
+                            boxABottomRight = positionABottomRight,
+                            boxBTopLeft = positionBTopLeft,
+                            boxBBottomRight = positionBBottomRight,
+                        )
+                    if (areTextLayoutsInARow) {
+                        compareValues(positionATopLeft.x, positionBTopLeft.x)
+                    } else {
+                        compareValues(positionATopLeft.y, positionBTopLeft.y)
+                    }
                 }
             }
             sorted = true

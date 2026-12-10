@@ -215,6 +215,7 @@ package androidx.compose.foundation {
     property public boolean isReverseLayoutNestedScrollConnectionInPagerFixEnabled;
     property public boolean isRoundedRectangleBorderRenderingFixEnabled;
     property public boolean isSelectionAutoScrollEnabled;
+    property public boolean isSelectionPositionChangeOptimizationEnabled;
     property public boolean isSmartSelectionEnabled;
     property public boolean isTextContextMenuToolbarDismissAnimationFixEnabled;
     property public boolean isTextFieldScrollerOrientationRestoreFixEnabled;
@@ -256,6 +257,7 @@ package androidx.compose.foundation {
     field public static boolean isReverseLayoutNestedScrollConnectionInPagerFixEnabled;
     field public static boolean isRoundedRectangleBorderRenderingFixEnabled;
     field public static boolean isSelectionAutoScrollEnabled;
+    field public static boolean isSelectionPositionChangeOptimizationEnabled;
     field public static boolean isSmartSelectionEnabled;
     field public static boolean isTextContextMenuToolbarDismissAnimationFixEnabled;
     field public static boolean isTextFieldScrollerOrientationRestoreFixEnabled;
