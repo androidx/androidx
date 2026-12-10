@@ -45,6 +45,7 @@ import android.util.ArraySet;
 import android.util.Log;
 import android.util.SparseArray;
 
+import androidx.annotation.MainThread;
 import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.os.BundleCompat;
@@ -84,11 +85,12 @@ class MediaRoute2Provider extends MediaRouteProvider
     final MediaRouter2.TransferCallback mTransferCallback = new TransferCallback();
     private final MediaRouter2.ControllerCallback mControllerCallback = new ControllerCallback();
     private final Handler mHandler;
-    private final Executor mHandlerExecutor;
+    @VisibleForTesting final Executor mHandlerExecutor;
     private boolean mMediaTransferRestrictedToSelfProviders;
     private List<MediaRoute2Info> mRoutes = new ArrayList<>();
     private final Map<String, String> mRouteIdToOriginalRouteIdMap = new ArrayMap<>();
     @Nullable private String mPendingTransferRouteId;
+    private boolean mReleased;
 
     @SuppressWarnings({"SyntheticAccessor"})
     MediaRoute2Provider(@NonNull Context context, @NonNull Callback callback) {
@@ -97,7 +99,14 @@ class MediaRoute2Provider extends MediaRouteProvider
         mCallback = callback;
 
         mHandler = new Handler(Looper.getMainLooper());
-        mHandlerExecutor = mHandler::post;
+        mHandlerExecutor =
+                runnable ->
+                        mHandler.post(
+                                () -> {
+                                    if (!mReleased) {
+                                        runnable.run();
+                                    }
+                                });
 
         if (Build.VERSION.SDK_INT >= 34) {
             mRouteCallback = new RouteCallbackUpsideDownCake();
@@ -108,6 +117,9 @@ class MediaRoute2Provider extends MediaRouteProvider
 
     @Override
     public void onDiscoveryRequestChanged(@Nullable MediaRouteDiscoveryRequest request) {
+        if (mReleased) {
+            return;
+        }
         if (MediaRouter.getGlobalCallbackCount() > 0) {
             request = updateDiscoveryRequest(request, MediaRouter.isTransferToLocalEnabled());
 
@@ -116,10 +128,26 @@ class MediaRoute2Provider extends MediaRouteProvider
             mMediaRouter2.registerTransferCallback(mHandlerExecutor, mTransferCallback);
             mMediaRouter2.registerControllerCallback(mHandlerExecutor, mControllerCallback);
         } else {
-            mMediaRouter2.unregisterRouteCallback(mRouteCallback);
-            mMediaRouter2.unregisterTransferCallback(mTransferCallback);
-            mMediaRouter2.unregisterControllerCallback(mControllerCallback);
+            unregisterCallbacks();
         }
+    }
+
+    /**
+     * Synchronously detaches this provider from {@link MediaRouter2} and discards any queued
+     * callbacks. Once released, the provider ignores subsequent discovery request updates.
+     */
+    @MainThread
+    /* package */ void release() {
+        mReleased = true;
+        unregisterCallbacks();
+        mHandler.removeCallbacksAndMessages(null);
+        mControllerMap.clear();
+    }
+
+    private void unregisterCallbacks() {
+        mMediaRouter2.unregisterRouteCallback(mRouteCallback);
+        mMediaRouter2.unregisterTransferCallback(mTransferCallback);
+        mMediaRouter2.unregisterControllerCallback(mControllerCallback);
     }
 
     @Override

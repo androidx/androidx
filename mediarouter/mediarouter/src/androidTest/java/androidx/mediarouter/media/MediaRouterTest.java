@@ -34,6 +34,7 @@ import android.os.Bundle;
 import android.support.v4.media.session.MediaControllerCompat;
 import android.support.v4.media.session.MediaSessionCompat;
 
+import androidx.annotation.RequiresApi;
 import androidx.mediarouter.media.MediaRouter.RouteInfo;
 import androidx.mediarouter.testing.MediaRouterTestHelper;
 import androidx.test.annotation.UiThreadTest;
@@ -53,6 +54,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Test {@link MediaRouter}.
@@ -403,6 +405,45 @@ public class MediaRouterTest {
         assertNotNull(mr2Provider.getDiscoveryRequest());
         assertEquals(selector, mr2Provider.getDiscoveryRequest().getSelector());
         assertTrue(mr2Provider.getDiscoveryRequest().isActiveScan());
+    }
+
+    @Test
+    @SmallTest
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
+    public void resetMediaRouter_purgesQueuedMr2ProviderCallbacks() {
+        assertTeardownPurgesQueuedMr2Callback(MediaRouterTestHelper::resetMediaRouter);
+    }
+
+    @Test
+    @SmallTest
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
+    public void setRouterParams_disablingMediaTransfer_purgesQueuedMr2ProviderCallbacks() {
+        assertTeardownPurgesQueuedMr2Callback(
+                () -> {
+                    mRouter.addCallback(MediaRouteSelector.EMPTY, new MediaRouterCallbackImpl());
+                    mRouter.setRouterParams(
+                            new MediaRouterParams.Builder()
+                                    .setMediaTransferReceiverEnabled(false)
+                                    .build());
+                });
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    private void assertTeardownPurgesQueuedMr2Callback(Runnable teardownAction) {
+        AtomicBoolean queuedCallbackRan = new AtomicBoolean(false);
+        getInstrumentation()
+                .runOnMainSync(
+                        () -> {
+                            MediaRoute2Provider provider =
+                                    MediaRouter.getGlobalRouter()
+                                            .getMediaRoute2ProviderForTesting();
+                            assertNotNull(provider);
+                            provider.mHandlerExecutor.execute(() -> queuedCallbackRan.set(true));
+                            teardownAction.run();
+                        });
+
+        getInstrumentation().runOnMainSync(() -> {});
+        assertFalse(queuedCallbackRan.get());
     }
 
     @Test
