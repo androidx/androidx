@@ -36,7 +36,7 @@
           x: 0.0
           y: 0.0
           width: 100.0
-          height: 100.0
+          height: 400.0
           visibility: VISIBLE
           list:
           - type: ComponentModifiers
@@ -64,7 +64,7 @@
           x: 100.0
           y: 0.0
           width: 100.0
-          height: 800.0
+          height: 500.0
           visibility: VISIBLE
           list:
           - type: ComponentModifiers
@@ -79,7 +79,7 @@
               constraints: REQUIRED_VERTICAL
               min: {type: Value, value: 400.0}
               max: {type: Value, value: 500.0}
-            - {type: BackgroundModifierOperation, x: 0.0, y: 0.0, width: 100.0, height: 400.0,
+            - {type: BackgroundModifierOperation, x: 0.0, y: 0.0, width: 100.0, height: 500.0,
               color: '0xff00ff00', shapeType: RECTANGLE}
           paddingLeft: 0.0
           paddingRight: 0.0
@@ -132,7 +132,7 @@
           x: 0.0
           y: 0.0
           width: 100.0
-          height: 100.0
+          height: 400.0
           visibility: VISIBLE
           list:
           - type: ComponentModifiers
@@ -160,7 +160,7 @@
           x: 100.0
           y: 0.0
           width: 100.0
-          height: 800.0
+          height: 500.0
           visibility: VISIBLE
           list:
           - type: ComponentModifiers
@@ -175,7 +175,7 @@
               constraints: REQUIRED_VERTICAL
               min: {type: Value, value: 400.0}
               max: {type: Value, value: 500.0}
-            - {type: BackgroundModifierOperation, x: 0.0, y: 0.0, width: 100.0, height: 400.0,
+            - {type: BackgroundModifierOperation, x: 0.0, y: 0.0, width: 100.0, height: 500.0,
               color: '0xff00ff00', shapeType: RECTANGLE}
           paddingLeft: 0.0
           paddingRight: 0.0

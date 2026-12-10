@@ -517,7 +517,7 @@ class RemoteComposeWriterTest {
         val defaultHeader = Header.readDirect(ByteArrayInputStream(defaultApi8.encodeToByteArray()))
         assertThat(defaultHeader.get(Header.FEATURE_MEASURE_VERSION)).isNull()
         assertThat(parseDocument(defaultApi8).measureVersion)
-            .isEqualTo(LayoutManager.COMPOSITIONAL_MEASURE)
+            .isEqualTo(LayoutManager.ENFORCE_CONSTRAINTS)
 
         val explicitLegacy =
             RemoteComposeWriter(
@@ -537,8 +537,7 @@ class RemoteComposeWriterTest {
         val api7 = RemoteComposeWriter(createProfile(7))
         val api7Header = Header.readDirect(ByteArrayInputStream(api7.encodeToByteArray()))
         assertThat(api7Header.get(Header.FEATURE_MEASURE_VERSION)).isNull()
-        assertThat(parseDocument(api7).measureVersion)
-            .isEqualTo(LayoutManager.COMPOSITIONAL_MEASURE)
+        assertThat(parseDocument(api7).measureVersion).isEqualTo(LayoutManager.ENFORCE_CONSTRAINTS)
 
         val api7Legacy =
             RemoteComposeWriter(

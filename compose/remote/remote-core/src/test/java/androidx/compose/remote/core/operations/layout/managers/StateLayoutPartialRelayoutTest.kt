@@ -140,6 +140,7 @@ class StateLayoutPartialRelayoutTest {
         val parsed = RemoteComposeBuffer.fromInputStream(ByteArrayInputStream(bytes))
         val doc = CoreDocument()
         doc.initFromBuffer(parsed)
+        doc.setMeasureVersion(LayoutManager.COMPOSITIONAL_MEASURE)
 
         val ctx = HeadlessRemoteContext()
         ctx.mWidth = 200f
@@ -221,6 +222,7 @@ class StateLayoutPartialRelayoutTest {
         val parsed = RemoteComposeBuffer.fromInputStream(ByteArrayInputStream(bytes))
         val doc = CoreDocument()
         doc.initFromBuffer(parsed)
+        doc.setMeasureVersion(LayoutManager.COMPOSITIONAL_MEASURE)
 
         val ctx = HeadlessRemoteContext()
         ctx.mWidth = 200f

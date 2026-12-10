@@ -12,12 +12,17 @@ replacePaint
 drawRect(0.0, 0.0, 400.0, 400.0)
 restorePaint
 translate (8.0, 8.0)
+translate (-8.0, -8.0)
+translate (8.0, 8.0)
 matrixSave()
 translate (142.0, 0.0)
 savePaint
 replacePaint
 drawRect(0.0, 0.0, 100.0, 100.0)
 restorePaint
+translate (-0.0, -0.0)
+translate (0.0, 0.0)
+translate (-0.0, -0.0)
 translate (0.0, 0.0)
 translate (-0.0, -0.0)
 matrixRestore()
@@ -27,6 +32,7 @@ savePaint
 replacePaint
 drawRect(0.0, 0.0, 50.0, 50.0)
 restorePaint
+translate (-0.0, -0.0)
 translate (0.0, 0.0)
 translate (-0.0, -0.0)
 matrixRestore()

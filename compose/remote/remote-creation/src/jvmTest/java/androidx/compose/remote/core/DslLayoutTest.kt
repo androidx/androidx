@@ -309,13 +309,13 @@ class DslLayoutTest : BaseLayoutTest() {
             arrayListOf<TestOperation>(
                 CaptureComponentTree(),
                 validateBounds(10, 0f, 0f, 300f, 300f), // FitBox parent
-                // Child A (400x400) too large: marked GONE (not placed by FitBox)
-                validateBounds(11, 0f, 0f, 400f, 400f),
+                // Child A (400x400) too large: marked GONE, but layout coordinates still computed
+                // at (0, -50, 400, 400)
+                validateBounds(11, 0f, -50f, 400f, 400f),
                 // Child B (200x200) fits: marked VISIBLE, centered vertically -> y = 50px
                 validateBounds(12, 0f, 50f, 200f, 200f),
                 // Child C (100x100) fits but bypassed (first fitting was selected): marked GONE
-                // (not placed by FitBox)
-                validateBounds(13, 0f, 0f, 100f, 100f),
+                validateBounds(13, 0f, 100f, 100f, 100f),
                 validateChildCount(10, 1), // Only exactly 1 child is visible (Child 12)
             )
 
@@ -547,17 +547,14 @@ class DslLayoutTest : BaseLayoutTest() {
                     100f,
                     100f,
                 ), // Child 1: normal width(200f) -> clamped to parent max width (100f)
-                validateBackgroundFrame(11, 0f, 0f, 100f, 100f),
                 validateBounds(
                     12,
                     0f,
                     0f,
-                    100f,
-                    100f,
-                ), // Child 2: parent-visible size coerced to parent max (100x100) per Compose
-                // Placeable semantics, while inner content/background measures at required 200x200
-                // centered via apparentToRealOffset (-50, -50).
-                validateBackgroundFrame(12, -50f, -50f, 200f, 200f),
+                    200f,
+                    200f,
+                ), // Child 2: requiredWidthIn(200f) & requiredHeightIn(200f) -> bypasses parent and
+                // is exactly 200x200!
             )
 
         checkDslLayout(100, 100, ops = ops) {

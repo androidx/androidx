@@ -19,7 +19,7 @@
         y: 0.0
         width: 1000.0
         height: 1000.0
-        visibility: VISIBLE
+        visibility: OVERRIDE_VISIBLE
         list:
         - type: ComponentModifiers
           modifiers:
@@ -111,7 +111,7 @@
         y: 0.0
         width: 1000.0
         height: 1000.0
-        visibility: VISIBLE
+        visibility: OVERRIDE_VISIBLE
         list:
         - type: ComponentModifiers
           modifiers:
@@ -203,7 +203,7 @@
         y: 0.0
         width: 1000.0
         height: 150.0
-        visibility: VISIBLE
+        visibility: OVERRIDE_VISIBLE
         list:
         - type: ComponentModifiers
           modifiers:
@@ -246,7 +246,7 @@
         - type: BOX
           id: -6
           x: 0.0
-          y: 884.0
+          y: 134.0
           width: 100.0
           height: 100.0
           visibility: OVERRIDE_GONE
@@ -295,7 +295,7 @@
         y: 0.0
         width: 1000.0
         height: 1200.0
-        visibility: VISIBLE
+        visibility: OVERRIDE_VISIBLE
         list:
         - type: ComponentModifiers
           modifiers:
