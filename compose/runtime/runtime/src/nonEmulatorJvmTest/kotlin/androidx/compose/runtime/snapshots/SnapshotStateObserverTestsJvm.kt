@@ -23,6 +23,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,70 +34,78 @@ class SnapshotStateObserverTestsJvm {
 
     @Test // regression test for 192677711
     fun tryToReproduceRaceCondition() {
-        var running = true
+        val running = AtomicBoolean(true)
         var threadException: Exception? = null
-        try {
-            val _ = thread {
-                try {
-                    while (running) {
-                        Snapshot.sendApplyNotifications()
-                    }
-                } catch (e: Exception) {
-                    threadException = e
+        val sendThread = thread {
+            try {
+                while (running.get()) {
+                    Snapshot.sendApplyNotifications()
                 }
+            } catch (e: Exception) {
+                threadException = e
             }
-
+        }
+        try {
             for (i in 1..1000) {
                 val state1 by mutableStateOf(0)
                 var state2 by mutableStateOf(true)
                 val observer = SnapshotStateObserver({}).apply { start() }
-                repeat(1000) {
-                    observer.observeReads(Unit, {}) {
-                        @Suppress("UNUSED_EXPRESSION") state1
-                        if (state2) {
-                            state2 = false
+                try {
+                    repeat(1000) {
+                        observer.observeReads(Unit, {}) {
+                            @Suppress("UNUSED_EXPRESSION") state1
+                            if (state2) {
+                                state2 = false
+                            }
                         }
                     }
+                } finally {
+                    observer.stop()
                 }
                 assertNull(threadException)
             }
         } finally {
-            running = false
+            running.set(false)
+            sendThread.join()
         }
         assertNull(threadException)
     }
 
     @Test // regression test for 192677711, second case
     fun tryToReproduceSecondRaceCondtion() {
-        var running = true
+        val running = AtomicBoolean(true)
         var threadException: Exception? = null
-        try {
-            val _ = thread {
-                try {
-                    while (running) {
-                        Snapshot.sendApplyNotifications()
-                    }
-                } catch (e: Exception) {
-                    threadException = e
+        val sendThread = thread {
+            try {
+                while (running.get()) {
+                    Snapshot.sendApplyNotifications()
                 }
+            } catch (e: Exception) {
+                threadException = e
             }
-
+        }
+        try {
             for (i in 1..1000) {
                 val state1 by mutableStateOf(0)
                 var state2 by mutableStateOf(true)
                 val observer = SnapshotStateObserver({}).apply { start() }
-                observer.observeReads(Unit, {}) {
-                    repeat(1000) {
-                        @Suppress("UNUSED_EXPRESSION") state1
-                        if (state2) {
-                            state2 = false
+                try {
+                    observer.observeReads(Unit, {}) {
+                        repeat(1000) {
+                            @Suppress("UNUSED_EXPRESSION") state1
+                            if (state2) {
+                                state2 = false
+                            }
                         }
                     }
+                } finally {
+                    observer.stop()
                 }
                 assertNull(threadException)
             }
         } finally {
-            running = false
+            running.set(false)
+            sendThread.join()
         }
         assertNull(threadException)
     }
