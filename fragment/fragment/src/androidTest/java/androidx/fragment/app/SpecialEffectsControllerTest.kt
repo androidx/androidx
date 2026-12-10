@@ -462,6 +462,107 @@ class SpecialEffectsControllerTest {
             assertThat(fragment.lifecycle.currentState).isEqualTo(Lifecycle.State.STARTED)
         }
     }
+
+    @MediumTest
+    @Test
+    fun completeBackSkipsCancelledOperations() {
+        withUse(ActivityScenario.launch(EmptyFragmentTestActivity::class.java)) {
+            val container = withActivity { findViewById<ViewGroup>(android.R.id.content) }
+            val fm = withActivity { supportFragmentManager }
+            var effectCommitCount = 0
+            fm.specialEffectsControllerFactory = SpecialEffectsControllerFactory {
+                object : SpecialEffectsController(it) {
+                    override fun collectEffects(operations: List<Operation>, isPop: Boolean) {
+                        operations.forEach { operation ->
+                            if (operation.lifecycleImpact == Operation.LifecycleImpact.ADDING) {
+                                operation.addEffect(
+                                    object : Effect() {
+                                        override val isSeekingSupported = true
+
+                                        override fun onCommit(container: ViewGroup) {
+                                            effectCommitCount++
+                                        }
+
+                                        // Intentionally leave the effect incomplete on cancel to
+                                        // simulate a cancelled operation still in
+                                        // runningOperations.
+                                        override fun onCancel(container: ViewGroup) {}
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            val fragment = StrictViewFragment()
+            val fragmentStore = FragmentStore()
+            fragmentStore.nonConfig = FragmentManagerViewModel(true)
+            val fragmentStateManager =
+                FragmentStateManager(fm.lifecycleCallbacksDispatcher, fragmentStore, fragment)
+            fragment.mFragmentManager = fm
+            fragment.mAdded = true
+            fragment.mContainerId = android.R.id.content
+            fragment.mTransitioning = true
+            fragmentStateManager.setFragmentManagerState(Fragment.STARTED)
+            val controller = SpecialEffectsController.getOrCreateController(container, fm)
+
+            onActivity {
+                fragmentStateManager.moveToExpectedState()
+                controller.executePendingOperations()
+                // Cancel the running operation while leaving it in runningOperations.
+                controller.forceCompleteAllOperations()
+                // Move the fragment to CREATED so its view is destroyed while the cancelled
+                // operation is still tracked in runningOperations.
+                fragment.mTransitioning = false
+                fragment.mAdded = false
+                fragmentStateManager.setFragmentManagerState(Fragment.CREATED)
+                fragmentStateManager.moveToExpectedState()
+                controller.executePendingOperations()
+                assertThat(fragment.view).isNull()
+                // completeBack() must skip cancelled operations rather than calling onStart()
+                // on a fragment whose view has already been destroyed.
+                controller.completeBack()
+            }
+
+            assertThat(effectCommitCount).isEqualTo(0)
+        }
+    }
+
+    @MediumTest
+    @Test
+    fun forceCompleteAllOperationsCompletesNonSeekableTransition() {
+        withUse(ActivityScenario.launch(EmptyFragmentTestActivity::class.java)) {
+            val container = withActivity { findViewById<ViewGroup>(android.R.id.content) }
+            val fm = withActivity { supportFragmentManager }
+            val fragment = StrictViewFragment()
+            // Framework Fade is handled by FragmentTransitionCompat21, which is non-seekable,
+            // leaving TransitionEffect unstarted until completeBack().
+            fragment.enterTransition = android.transition.Fade()
+            val fragmentStore = FragmentStore()
+            fragmentStore.nonConfig = FragmentManagerViewModel(true)
+            val fragmentStateManager =
+                FragmentStateManager(fm.lifecycleCallbacksDispatcher, fragmentStore, fragment)
+            fragment.mFragmentManager = fm
+            fragment.mAdded = true
+            fragment.mContainerId = android.R.id.content
+            fragment.mTransitioning = true
+            fragmentStateManager.setFragmentManagerState(Fragment.STARTED)
+            val controller = SpecialEffectsController.getOrCreateController(container, fm)
+
+            onActivity {
+                fragmentStateManager.moveToExpectedState()
+                controller.executePendingOperations()
+                assertThat(controller.getAwaitingCompletionLifecycleImpact(fragmentStateManager))
+                    .isEqualTo(SpecialEffectsController.Operation.LifecycleImpact.ADDING)
+                controller.forceCompleteAllOperations()
+            }
+
+            assertThat(fragment.mTransitioning).isFalse()
+            assertThat(controller.getAwaitingCompletionLifecycleImpact(fragmentStateManager))
+                .isNull()
+            assertThat(fragment.lifecycle.currentState).isEqualTo(Lifecycle.State.STARTED)
+        }
+    }
 }
 
 internal class TestSpecialEffectsController(container: ViewGroup) :

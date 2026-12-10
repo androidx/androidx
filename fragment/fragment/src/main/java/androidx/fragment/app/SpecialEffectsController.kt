@@ -34,7 +34,6 @@ import androidx.fragment.app.SpecialEffectsController.Operation.State.Companion.
 internal abstract class SpecialEffectsController(val container: ViewGroup) {
     private val pendingOperations = mutableListOf<Operation>()
     private val runningOperations = mutableListOf<Operation>()
-    private var runningNonSeekableTransition = false
     private var operationDirectionIsPop = false
     private var isContainerPostponed = false
 
@@ -218,41 +217,19 @@ internal abstract class SpecialEffectsController(val container: ViewGroup) {
                     pendingOperations.isNotEmpty() && operation.fragment.mTransitioning
             }
             for (operation in currentlyRunningOperations) {
-                // Another operation is about to run while we already have operations running
-                // There are 2 cases that need to be handled:
-                // 1. The previous running operations were transitioning, but not seeking. Here
-                // we were holding the animation until we the gesture was committed so we never
-                // started the effects and need to complete immediately.
-                // 2. The previous running operations were either transitioning and seeking, or
-                // not transitioning at all. In this case we are guaranteed to have starting the
-                // effect so we can just call cancel, passing in the transitioning status.
-                if (runningNonSeekableTransition) {
-                    if (FragmentManager.isLoggingEnabled(Log.VERBOSE)) {
-                        Log.v(
-                            FragmentManager.TAG,
-                            "SpecialEffectsController: Completing non-seekable " +
-                                "operation $operation",
-                        )
-                    }
-                    operation.complete()
-                } else {
-                    if (FragmentManager.isLoggingEnabled(Log.VERBOSE)) {
-                        Log.v(
-                            FragmentManager.TAG,
-                            "SpecialEffectsController: Cancelling operation $operation",
-                        )
-                    }
-                    operation.cancel(container)
+                if (FragmentManager.isLoggingEnabled(Log.VERBOSE)) {
+                    Log.v(
+                        FragmentManager.TAG,
+                        "SpecialEffectsController: Cancelling operation $operation",
+                    )
                 }
+                operation.cancel(container)
                 if (!operation.isComplete) {
                     // Re-add any animations that didn't synchronously call complete()
                     // to continue to track them as running operations
                     runningOperations.add(operation)
                 }
             }
-            // Reset after processing all running operations so every operation in a
-            // non-seekable transition completes rather than only the first one.
-            runningNonSeekableTransition = false
             if (pendingOperations.isNotEmpty()) {
                 updateFinalState()
                 val newPendingOperations = pendingOperations.toMutableList()
@@ -270,7 +247,6 @@ internal abstract class SpecialEffectsController(val container: ViewGroup) {
                 collectEffects(newPendingOperations, operationDirectionIsPop)
                 val seekable = isOperationSeekable(newPendingOperations)
                 val transitioning = isOperationTransitioning(newPendingOperations)
-                runningNonSeekableTransition = transitioning && !seekable
 
                 if (FragmentManager.isLoggingEnabled(Log.VERBOSE)) {
                     Log.v(
@@ -479,9 +455,11 @@ internal abstract class SpecialEffectsController(val container: ViewGroup) {
         if (FragmentManager.isLoggingEnabled(Log.DEBUG)) {
             Log.d(FragmentManager.TAG, "SpecialEffectsController: Completing Back ")
         }
-        runningNonSeekableTransition = false
-        processStart(runningOperations)
-        commitEffects(runningOperations)
+        // Skip any cancelled operations still winding down in runningOperations so we do not
+        // restart or commit them after their fragment views may have been destroyed.
+        val activeOperations = runningOperations.filter { !it.isCanceled }
+        processStart(activeOperations)
+        commitEffects(activeOperations)
     }
 
     /**
@@ -751,7 +729,8 @@ internal abstract class SpecialEffectsController(val container: ViewGroup) {
             super.onStart()
             if (lifecycleImpact == LifecycleImpact.ADDING) {
                 val fragment = fragmentStateManager.fragment
-                val focusedView = fragment.mView.findFocus()
+                val view = this.fragment.requireView()
+                val focusedView = view.findFocus()
                 if (focusedView != null) {
                     fragment.focusedView = focusedView
                     if (FragmentManager.isLoggingEnabled(Log.VERBOSE)) {
@@ -761,7 +740,6 @@ internal abstract class SpecialEffectsController(val container: ViewGroup) {
                         )
                     }
                 }
-                val view = this.fragment.requireView()
                 // We need to ensure that the fragment's view is re-added
                 // for ADDING operations to properly handle cases where the
                 // exit animation was interrupted.
