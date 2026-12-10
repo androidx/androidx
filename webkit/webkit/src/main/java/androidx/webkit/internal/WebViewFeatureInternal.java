@@ -1261,6 +1261,16 @@ public class WebViewFeatureInternal {
                     WebViewFeature.PAGE_GET_CANONICAL_URL,
                     Features.PAGE_GET_CANONICAL_URL);
 
+    /**
+     * Feature for {@link WebViewFeature#isFeatureSupported(String)}.
+     * This feature covers
+     * {@link WebViewCompat#serializeState(WebView, int, boolean)} and
+     * {@link WebViewCompat#restoreState(WebView, byte[])}.
+     */
+    public static final ApiFeature.NoFramework SERIALIZE_STATE =
+            new ApiFeature.NoFramework(WebViewFeature.SERIALIZE_STATE,
+                    Features.SERIALIZE_STATE);
+
     // --- Add new feature constants above this line ---
 
     private WebViewFeatureInternal() {

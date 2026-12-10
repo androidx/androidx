@@ -1927,6 +1927,85 @@ public class WebViewCompat {
     }
 
     /**
+     * Serializes the navigation state of the provided WebView into a byte array that can be
+     * written to persistent storage.
+     *
+     * <p>Use this instead of {@link #saveState(WebView, Bundle, int, boolean)} when the state has
+     * to be persisted to disk.
+     *
+     * <p>Restore the state with {@link #restoreState(WebView, byte[])}.
+     *
+     * @param webView             the {@link WebView} whose state is to be serialized.
+     * @param maxSizeBytes        the maximum size (in bytes) that the returned state can be. If the
+     *                            WebView contains more state, history entries further back will
+     *                            not be saved.
+     * @param includeForwardState whether to include entries that can only be reached through going
+     *                            forward in history (such as through {@link WebView#goForward()}).
+     *                            Some apps don't give the user a way to go forward, so won't need
+     *                            to save the forward history.
+     * @return the serialized state, or {@code null} if there is nothing to save (the WebView hasn't
+     *     committed a navigation yet) or the state doesn't fit in {@code maxSizeBytes}.
+     * @throws IllegalArgumentException if {@code maxSizeBytes} is less than 1.
+     * @throws UnsupportedOperationException if the
+     *     {@link WebViewFeature#SERIALIZE_STATE} feature is not supported.
+     *     This should be checked before use with {@link WebViewFeature#isFeatureSupported}.
+     * @see #restoreState(WebView, byte[])
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    @RequiresFeature(name = WebViewFeature.SERIALIZE_STATE,
+            enforcement = "androidx.webkit.WebViewFeature#isFeatureSupported")
+    @UiThread
+    public static byte @Nullable [] serializeState(@NonNull WebView webView,
+            @IntRange(from = 1) int maxSizeBytes,
+            boolean includeForwardState) {
+        if (maxSizeBytes < 1) {
+            throw new IllegalArgumentException(
+                    "maxSizeBytes must be at least 1, but was " + maxSizeBytes + ".");
+        }
+        ApiFeature.NoFramework feature = WebViewFeatureInternal.SERIALIZE_STATE;
+        if (feature.isSupportedByWebView()) {
+            checkThread(webView);
+            return getProvider(webView).serializeState(maxSizeBytes, includeForwardState);
+        } else {
+            throw WebViewFeatureInternal.getUnsupportedOperationException();
+        }
+    }
+
+    /**
+     * Restores the navigation state of the provided WebView from a byte array returned by
+     * {@link #serializeState(WebView, int, boolean)}.
+     *
+     * <p>As with {@link WebView#restoreState(Bundle)}, this must be called before the WebView has
+     * loaded anything.
+     *
+     * <p>A state returned by {@link #serializeState(WebView, int, boolean)} can be restored by the
+     * same or a later version of WebView. If the state can't be restored, for example because it
+     * was produced by a newer version of WebView, this returns {@code false} and leaves the
+     * WebView unchanged.
+     *
+     * @param webView the {@link WebView} to restore the state into.
+     * @param state   a state returned by {@link #serializeState(WebView, int, boolean)}.
+     * @return {@code true} if the state was restored, {@code false} otherwise.
+     * @throws UnsupportedOperationException if the
+     *     {@link WebViewFeature#SERIALIZE_STATE} feature is not supported.
+     *     This should be checked before use with {@link WebViewFeature#isFeatureSupported}.
+     * @see #serializeState(WebView, int, boolean)
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    @RequiresFeature(name = WebViewFeature.SERIALIZE_STATE,
+            enforcement = "androidx.webkit.WebViewFeature#isFeatureSupported")
+    @UiThread
+    public static boolean restoreState(@NonNull WebView webView, byte @NonNull [] state) {
+        ApiFeature.NoFramework feature = WebViewFeatureInternal.SERIALIZE_STATE;
+        if (feature.isSupportedByWebView()) {
+            checkThread(webView);
+            return getProvider(webView).restoreState(state);
+        } else {
+            throw WebViewFeatureInternal.getUnsupportedOperationException();
+        }
+    }
+
+    /**
      * Adds a {@link NavigationListener} to the given {@link WebView}.
      *
      * <p>A listener can only be added to a WebView once. Attempting to add the same listener to the

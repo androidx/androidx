@@ -322,6 +322,22 @@ public class WebViewProviderAdapter {
     }
 
     /**
+     * Adapter method for {@link WebViewCompat#serializeState(WebView, int, boolean)}.
+     */
+    @UiThread
+    public byte @Nullable [] serializeState(int maxSizeBytes, boolean includeForwardState) {
+        return mImpl.serializeState(maxSizeBytes, includeForwardState);
+    }
+
+    /**
+     * Adapter method for {@link WebViewCompat#restoreState(WebView, byte[])}.
+     */
+    @UiThread
+    public boolean restoreState(byte @NonNull [] state) {
+        return mImpl.restoreState(state);
+    }
+
+    /**
      * Adapter method for
      * {@link WebViewCompat#addNavigationListener(WebView, Executor, NavigationListener)}.
      */
