@@ -22,32 +22,32 @@ import androidx.annotation.UiThread;
 import org.jspecify.annotations.NonNull;
 
 /**
- * A handle for a {@link HeaderInterceptor} registration returned by
+ * A handle for an added {@link HeaderInterceptor} returned by
  * {@link Profile#addHeaderInterceptor(RequestMatcher, HeaderInterceptor)} or
  * {@link WebViewCompat#addHeaderInterceptor(android.webkit.WebView, RequestMatcher, HeaderInterceptor)}
- * that can be used to unregister the {@link HeaderInterceptor}.
+ * that can be used to remove the {@link HeaderInterceptor}.
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+@WebViewCompat.ExperimentalHeaderInterceptor
 public final class HeaderInterceptorHandle {
-    private final @NonNull Runnable mUnregisterRunnable;
+    private final @NonNull Runnable mRemoveRunnable;
 
     /**
-     * Wraps a {@link Runnable} from the support library glue layer that unregisters the associated
+     * Wraps a {@link Runnable} from the support library glue layer that removes the associated
      * {@link HeaderInterceptor}.
      */
     @RestrictTo(RestrictTo.Scope.LIBRARY)
-    public HeaderInterceptorHandle(@NonNull Runnable unregisterRunnable) {
-        mUnregisterRunnable = unregisterRunnable;
+    public HeaderInterceptorHandle(@NonNull Runnable removeRunnable) {
+        mRemoveRunnable = removeRunnable;
     }
 
     /**
-     * Unregisters the {@link HeaderInterceptor} associated with this handle.
+     * Removes the {@link HeaderInterceptor} associated with this handle.
      *
-     * <p>See {@link HeaderInterceptor} for details on when registration and unregistration changes
-     * take effect. Calling this method more than once has no effect.
+     * <p>See {@link HeaderInterceptor} for details on when adding and removing interceptors take
+     * effect. Calling this method more than once has no effect.
      */
     @UiThread
-    public void unregister() {
-        mUnregisterRunnable.run();
+    public void remove() {
+        mRemoveRunnable.run();
     }
 }

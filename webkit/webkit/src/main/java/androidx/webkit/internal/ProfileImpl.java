@@ -36,6 +36,7 @@ import androidx.webkit.Profile;
 import androidx.webkit.RequestMatcher;
 import androidx.webkit.SpeculativeLoadingConfig;
 import androidx.webkit.SpeculativeLoadingParameters;
+import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewOutcomeReceiver;
 
 import org.chromium.support_lib_boundary.HttpCacheBoundaryInterface;
@@ -451,14 +452,15 @@ public class ProfileImpl implements Profile {
     }
 
     @Override
+    @WebViewCompat.ExperimentalHeaderInterceptor
     @UiThread
     public @NonNull HeaderInterceptorHandle addHeaderInterceptor(
             @NonNull RequestMatcher matcher, @NonNull HeaderInterceptor interceptor) {
         ApiFeature.NoFramework feature = WebViewFeatureInternal.HEADER_INTERCEPTOR;
         if (feature.isSupportedByWebView()) {
-            Runnable unregisterRunnable = mProfileImpl.addHeaderInterceptor(
+            Runnable removeRunnable = mProfileImpl.addHeaderInterceptor(
                     matcher::serializeToBoundaryLayer, new HeaderInterceptorAdapter(interceptor));
-            return new HeaderInterceptorHandle(unregisterRunnable);
+            return new HeaderInterceptorHandle(removeRunnable);
         } else {
             throw WebViewFeatureInternal.getUnsupportedOperationException();
         }

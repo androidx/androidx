@@ -935,7 +935,7 @@ public interface Profile {
      *
      * @param matcher     The {@link RequestMatcher} defining which requests should be intercepted.
      * @param interceptor The {@link HeaderInterceptor} to invoke for matching requests.
-     * @return A {@link HeaderInterceptorHandle} that can be used to unregister this interceptor.
+     * @return A {@link HeaderInterceptorHandle} that can be used to remove this interceptor.
      * @throws IllegalArgumentException      if one or more URL patterns in {@code matcher} cannot
      *                                       be parsed.
      * @throws UnsupportedOperationException if the {@link WebViewFeature#HEADER_INTERCEPTOR}
@@ -943,9 +943,9 @@ public interface Profile {
      *                                       use with {@link WebViewFeature#isFeatureSupported}.
      * @see HeaderInterceptor
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @RequiresFeature(name = WebViewFeature.HEADER_INTERCEPTOR,
             enforcement = "androidx.webkit.WebViewFeature#isFeatureSupported")
+    @WebViewCompat.ExperimentalHeaderInterceptor
     @UiThread
     default @NonNull HeaderInterceptorHandle addHeaderInterceptor(
             @NonNull RequestMatcher matcher, @NonNull HeaderInterceptor interceptor) {

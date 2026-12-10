@@ -25,6 +25,7 @@ import android.widget.EditText
 import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
+import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
 import androidx.webkit.HeaderInterceptor
 import androidx.webkit.HeaderInterceptorHandle
@@ -40,6 +41,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * Demonstration of how to use [Profile.addHeaderInterceptor] and
  * [WebViewCompat.addHeaderInterceptor] to dynamically set or remove HTTP request headers.
  */
+@OptIn(WebViewCompat.ExperimentalHeaderInterceptor::class)
 class HeaderInterceptorActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
@@ -189,7 +191,7 @@ class HeaderInterceptorActivity : AppCompatActivity() {
 
     private fun unregisterAllInterceptors() {
         for (handle in activeHandles) {
-            handle.unregister()
+            handle.remove()
         }
         activeHandles.clear()
     }

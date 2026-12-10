@@ -20,6 +20,7 @@ import android.webkit.WebResourceRequest;
 
 import androidx.webkit.HeaderInterceptor;
 import androidx.webkit.HeaderUpdates;
+import androidx.webkit.WebViewCompat;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -31,6 +32,7 @@ import java.util.function.Function;
 /**
  * Adapter between {@link HeaderInterceptor} and the support library boundary function.
  */
+@WebViewCompat.ExperimentalHeaderInterceptor
 public class HeaderInterceptorAdapter
         implements Function<
                 @NonNull WebResourceRequest, @NonNull Map<@NonNull String, @Nullable String>> {

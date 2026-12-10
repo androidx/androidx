@@ -162,6 +162,19 @@ public class WebViewCompat {
     public @interface ExperimentalDownloadHandler {}
 
     /**
+     * Denotes that the HeaderInterceptor API surface is experimental. This covers
+     * {@link #addHeaderInterceptor(WebView, RequestMatcher, HeaderInterceptor)},
+     * {@link Profile#addHeaderInterceptor(RequestMatcher, HeaderInterceptor)},
+     * {@link HeaderInterceptor}, {@link HeaderUpdates}, {@link HeaderInterceptorHandle},
+     * {@link RequestMatcher}, and {@link WebViewFeature#HEADER_INTERCEPTOR}.
+     * It may change or be removed without warning.
+     */
+    @Retention(RetentionPolicy.CLASS)
+    @Target({ElementType.METHOD, ElementType.TYPE, ElementType.FIELD})
+    @RequiresOptIn(level = RequiresOptIn.Level.ERROR)
+    public @interface ExperimentalHeaderInterceptor {}
+
+    /**
      * This listener receives messages sent on the JavaScript object which was injected by {@link
      * #addWebMessageListener(WebView, String, Set, WebMessageListener)}.
      */
@@ -2201,7 +2214,7 @@ public class WebViewCompat {
      * @param webView     The {@link WebView} instance to register the interceptor on.
      * @param matcher     The {@link RequestMatcher} defining which requests should be intercepted.
      * @param interceptor The {@link HeaderInterceptor} to invoke for matching requests.
-     * @return A {@link HeaderInterceptorHandle} that can be used to unregister this interceptor.
+     * @return A {@link HeaderInterceptorHandle} that can be used to remove this interceptor.
      * @throws IllegalArgumentException      if one or more URL patterns in {@code matcher} cannot
      *                                       be parsed.
      * @throws UnsupportedOperationException if the {@link WebViewFeature#HEADER_INTERCEPTOR}
@@ -2209,10 +2222,10 @@ public class WebViewCompat {
      *                                       use with {@link WebViewFeature#isFeatureSupported}.
      * @see HeaderInterceptor
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @RequiresFeature(
             name = WebViewFeature.HEADER_INTERCEPTOR,
             enforcement = "androidx.webkit.WebViewFeature#isFeatureSupported")
+    @ExperimentalHeaderInterceptor
     @UiThread
     public static @NonNull HeaderInterceptorHandle addHeaderInterceptor(
             @NonNull WebView webView,

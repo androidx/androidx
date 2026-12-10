@@ -18,7 +18,6 @@ package androidx.webkit;
 
 import android.webkit.WebResourceRequest;
 
-import androidx.annotation.RestrictTo;
 import androidx.annotation.WorkerThread;
 
 import org.jspecify.annotations.NonNull;
@@ -52,11 +51,11 @@ import org.jspecify.annotations.Nullable;
  * requests across all {@link android.webkit.WebView} instances using that {@link Profile}, as well
  * as {@link Profile}-scoped requests not tied to a specific {@link android.webkit.WebView} (such as
  * Service Worker network requests and application-initiated prefetch requests via
- * {@link Profile#getPrefetchCache()}).</li>
+ * {@link PrefetchCache}).</li>
  * <li><b>{@link android.webkit.WebView}-level ({@link WebViewCompat#addHeaderInterceptor}):</b>
  * Invoked only for matching requests originating from that specific {@link android.webkit.WebView}
  * instance. Requests not tied to a {@link android.webkit.WebView} (such as Service Worker requests
- * and {@link Profile#getPrefetchCache()} requests) are not intercepted.</li>
+ * and {@link PrefetchCache} requests) are not intercepted.</li>
  * </ul>
  *
  * <h3>Threading</h3>
@@ -150,16 +149,16 @@ import org.jspecify.annotations.Nullable;
  *
  * <h3>Caveats</h3>
  * <ul>
- * <li><b>When registration and unregistration take effect:</b> Registering a
- * {@link HeaderInterceptor} or unregistering one via {@link HeaderInterceptorHandle#unregister()}
+ * <li><b>When adding and removing interceptors take effect:</b> Adding a
+ * {@link HeaderInterceptor} or removing one via {@link HeaderInterceptorHandle#remove()}
  * takes effect on document load. For document-initiated requests (such as subresources,
  * {@code fetch()}, and {@code XMLHttpRequest}), changes only apply to documents that begin loading
  * after the method is called; they do not affect requests initiated by documents that are already
- * loaded. Similarly, for requests sent from Service Workers (when registered on a {@link Profile}),
+ * loaded. Similarly, for requests sent from Service Workers (when added on a {@link Profile}),
  * changes only apply to Service Workers that are started after the method is called; they do not
  * affect requests sent from Service Workers that are already running. In particular, this means a
  * {@link HeaderInterceptor} may continue to be called for requests from already-loaded documents
- * (or already-running Service Workers) even after {@link HeaderInterceptorHandle#unregister()} has
+ * (or already-running Service Workers) even after {@link HeaderInterceptorHandle#remove()} has
  * been called.</li>
  * <li><b>Shared HTTP cache across a {@link Profile}:</b> HTTP caching is shared across all
  * {@link android.webkit.WebView} instances belonging to the same {@link Profile}. If a
@@ -170,7 +169,7 @@ import org.jspecify.annotations.Nullable;
  * {@code Cache-Control}) or other mechanisms that clear or invalidate the cache.</li>
  * <li><b>Service Workers and {@link Profile} prefetching:</b> Interceptors registered via
  * {@link WebViewCompat#addHeaderInterceptor} are not called for Service Worker requests or
- * application-initiated prefetch requests via {@link Profile#getPrefetchCache()}, because those
+ * application-initiated prefetch requests via {@link PrefetchCache}, because those
  * requests are not bound to any {@link android.webkit.WebView}.</li>
  * <li><b>Request latency:</b> Because matching requests wait for {@link #interceptRequest} to
  * complete before cache lookup and network transmission, expensive work or overly broad
@@ -186,14 +185,13 @@ import org.jspecify.annotations.Nullable;
  * <li><b>Prefer {@link Profile#addHeaderInterceptor} over
  * {@link WebViewCompat#addHeaderInterceptor}:</b> Registering interceptors on {@link Profile}
  * ensures consistent behavior across HTTP caching, Service Workers, and
- * {@link Profile#getPrefetchCache()}. Only use {@link WebViewCompat#addHeaderInterceptor} when
+ * {@link PrefetchCache}. Only use {@link WebViewCompat#addHeaderInterceptor} when
  * multiple {@link android.webkit.WebView} instances must share a single {@link Profile} while
  * sending different dynamic headers, and the shared HTTP cache caveats do not apply to your use
  * case.</li>
- * <li><b>Register on initialization and avoid unregistering:</b> Due to the caveat of when
- * registration and unregistration take effect, prefer registering {@link HeaderInterceptor}s when
- * the {@link Profile} or {@link android.webkit.WebView} is initialized and avoid unregistering
- * them.</li>
+ * <li><b>Add on initialization and avoid removing:</b> Due to the caveat of when adding and
+ * removing interceptors take effect, prefer adding {@link HeaderInterceptor}s when the
+ * {@link Profile} or {@link android.webkit.WebView} is initialized and avoid removing them.</li>
  * <li><b>Keep {@link RequestMatcher} patterns specific:</b> Scope interceptors to the narrowest
  * URL patterns needed via {@link RequestMatcher#forUrlPatterns(java.util.Set)} rather than
  * {@link RequestMatcher#forAnyUrl()}.</li>
@@ -204,7 +202,7 @@ import org.jspecify.annotations.Nullable;
  *         android.webkit.WebView, RequestMatcher, HeaderInterceptor)
  * @see Profile#addCustomHeader(CustomHeader)
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+@WebViewCompat.ExperimentalHeaderInterceptor
 public interface HeaderInterceptor {
     /**
      * Intercepts the provided {@link WebResourceRequest} and returns header modifications to apply.
