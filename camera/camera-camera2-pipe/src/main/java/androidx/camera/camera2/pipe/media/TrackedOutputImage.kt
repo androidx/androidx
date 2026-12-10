@@ -61,6 +61,7 @@ internal class TrackedOutputImage(
     override val streamId: StreamId,
     override val outputId: OutputId,
     private val memoryEstimator: MemoryEstimator,
+    private val enforceMemoryLimits: Boolean = true,
 ) : ImageWrapper by image, OutputImage {
     val bytesPerImage =
         StreamFormat.bytesPerImage(StreamFormat(image.format), image.width, image.height)
@@ -75,8 +76,10 @@ internal class TrackedOutputImage(
 
     init {
         if (bytesPerImage > 0) {
-            // A newly created image with 0 external uses and not closed is evictable.
-            memoryEstimator.incrementUsage(bytesPerImage, evictable = true)
+            // A newly created image with 0 external uses and not closed is evictable unless global
+            // memory limits are disabled for this stream (in which case it still counts toward
+            // memoryUsage without being counted as globally evictable).
+            memoryEstimator.incrementUsage(bytesPerImage, evictable = enforceMemoryLimits)
         }
     }
 
@@ -124,12 +127,12 @@ internal class TrackedOutputImage(
     private fun onNonEvictableStateChanged(isNonEvictable: Boolean) {
         if (isNonEvictable) {
             imageReaderImageSource.incrementNonEvictableImages()
-            if (bytesPerImage > 0) {
+            if (enforceMemoryLimits && bytesPerImage > 0) {
                 memoryEstimator.markNonEvictable(bytesPerImage)
             }
         } else {
             imageReaderImageSource.decrementNonEvictableImages()
-            if (bytesPerImage > 0) {
+            if (enforceMemoryLimits && bytesPerImage > 0) {
                 memoryEstimator.markEvictable(bytesPerImage)
             }
         }
@@ -161,7 +164,7 @@ internal class TrackedOutputImage(
                 memoryEstimator.decrementUsage(bytesPerImage)
             }
         } else if (bytesPerImage > 0) {
-            memoryEstimator.decrementUsage(bytesPerImage, evictable = true)
+            memoryEstimator.decrementUsage(bytesPerImage, evictable = enforceMemoryLimits)
         }
     }
 

@@ -32,6 +32,7 @@ import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -508,6 +509,129 @@ class StreamGraphCapacityEstimationTest {
             tightGraph.close()
             tightSimulator.close()
         }
+
+    @Test
+    fun streamGraphCapacityIgnoresMemoryLimitsWhenEnforcementDisabled() = testScope.runTest {
+        val unlimitedStreamConfig =
+            CameraStream.Config.create(
+                Size(1280, 720),
+                StreamFormat.YUV_420_888,
+                imageSourceConfig =
+                    ImageSourceConfig(capacity = 5).apply { enforceMemoryLimits = false },
+            )
+        val customGraphConfig =
+            CameraGraph.Config(
+                camera = metadata.camera,
+                streams = listOf(unlimitedStreamConfig),
+            )
+
+        // Memory budget is completely exhausted (0 bytes).
+        val exhaustedEstimator = MemoryEstimator.create(0L)
+        val customSimulator = createSimulator(exhaustedEstimator)
+        val customGraph = customSimulator.createFrameGraph(FrameGraph.Config(customGraphConfig))
+        customGraph.start()
+        customGraph.initializeSurfaces()
+        customGraph.simulateCameraStarted()
+        advanceUntilIdle()
+
+        val streamId = customGraph.streams[unlimitedStreamConfig]!!.id
+
+        // Even with 0 available memory, capacity is bounded only by ImageReader maxImages (5).
+        assertThat(customGraph.streams.estimateAvailableFrames(setOf(streamId))).isEqualTo(5)
+        assertThat(customGraph.streams.estimateAvailableFramesFlow(setOf(streamId)).first())
+            .isEqualTo(5)
+
+        val frameBuffer = customGraph.captureWith(setOf(streamId), capacity = 5)
+        val frame = customGraph.simulateNextFrame()
+        frame.simulateImage(streamId)
+        advanceUntilIdle()
+
+        // Internally buffered image is still evictable at the ImageReader slot level.
+        assertThat(customGraph.streams.estimateAvailableFrames(setOf(streamId))).isEqualTo(5)
+        assertThat(exhaustedEstimator.memoryUsage.value).isEqualTo(largeImageSize)
+        assertThat(exhaustedEstimator.evictableMemory.value).isEqualTo(0L)
+
+        // External acquisition consumes 1 physical ImageReader slot.
+        val acquiredFrame = frameBuffer.peekFirstReference()?.tryAcquire()
+        advanceUntilIdle()
+        assertThat(acquiredFrame).isNotNull()
+        assertThat(customGraph.streams.estimateAvailableFrames(setOf(streamId))).isEqualTo(4)
+        assertThat(customGraph.streams.estimateAvailableFramesFlow(setOf(streamId)).first())
+            .isEqualTo(4)
+
+        acquiredFrame!!.close()
+        advanceUntilIdle()
+        assertThat(customGraph.streams.estimateAvailableFrames(setOf(streamId))).isEqualTo(5)
+
+        frameBuffer.close()
+        customGraph.close()
+        customSimulator.checkImagesClosed()
+        customSimulator.close()
+    }
+
+    @Test
+    fun streamGraphCapacityMixedMemoryLimitedAndUnlimitedStreams() = testScope.runTest {
+        val unlimitedStreamConfig =
+            CameraStream.Config.create(
+                Size(1280, 720),
+                StreamFormat.YUV_420_888,
+                imageSourceConfig =
+                    ImageSourceConfig(capacity = 5).apply { enforceMemoryLimits = false },
+            )
+        val customGraphConfig =
+            CameraGraph.Config(
+                camera = metadata.camera,
+                streams = listOf(streamConfigLarge, unlimitedStreamConfig),
+            )
+
+        // Memory budget fits exactly 2 large images.
+        val tightEstimator = MemoryEstimator.create(largeImageSize * 2)
+        val customSimulator = createSimulator(tightEstimator)
+        val customGraph = customSimulator.createFrameGraph(FrameGraph.Config(customGraphConfig))
+        customGraph.start()
+        customGraph.initializeSurfaces()
+        customGraph.simulateCameraStarted()
+        advanceUntilIdle()
+
+        val normalStreamId = customGraph.streams[streamConfigLarge]!!.id
+        val unlimitedStreamId = customGraph.streams[unlimitedStreamConfig]!!.id
+
+        // Stream with enforceMemoryLimits = false is bounded only by ImageReader slots (5);
+        // normal stream is bounded by memory (2).
+        // Combined query requires only normalStreamId's bytes per frame, so budget still allows 2.
+        assertThat(customGraph.streams.estimateAvailableFrames(setOf(unlimitedStreamId)))
+            .isEqualTo(5)
+        assertThat(customGraph.streams.estimateAvailableFrames(setOf(normalStreamId))).isEqualTo(2)
+        assertThat(
+                customGraph.streams.estimateAvailableFrames(
+                    setOf(normalStreamId, unlimitedStreamId)
+                )
+            )
+            .isEqualTo(2)
+
+        // Holding 1 image on unlimitedStreamId charges memoryUsage without adding evictableMemory,
+        // leaving 1 large image of available memory for normalStreamId while unlimitedStreamId
+        // stays 5.
+        val unlimitedBuffer = customGraph.captureWith(setOf(unlimitedStreamId), capacity = 5)
+        val frame = customGraph.simulateNextFrame()
+        frame.simulateImage(unlimitedStreamId)
+        advanceUntilIdle()
+
+        assertThat(customGraph.streams.estimateAvailableFrames(setOf(unlimitedStreamId)))
+            .isEqualTo(5)
+        assertThat(customGraph.streams.estimateAvailableFrames(setOf(normalStreamId))).isEqualTo(1)
+        assertThat(
+                customGraph.streams.estimateAvailableFrames(
+                    setOf(normalStreamId, unlimitedStreamId)
+                )
+            )
+            .isEqualTo(1)
+
+        unlimitedBuffer.close()
+        customGraph.close()
+        customSimulator.checkImagesClosed()
+        customSimulator.close()
+    }
 
     private fun createSimulator(memoryEstimator: MemoryEstimator): CameraPipeSimulator {
         return CameraPipeSimulator.create(

@@ -85,6 +85,7 @@ private constructor(
             usageFlags: Long?,
             fakeImageReaders: FakeImageReaders,
             memoryEstimator: MemoryEstimator,
+            enforceMemoryLimits: Boolean = true,
         ): FakeImageSource {
             // ImageReaderImageSource maintains a margin to avoid acquiring too many images. We need
             // to bump up the capacity to keep effective capacity same.
@@ -98,7 +99,7 @@ private constructor(
                 )
 
             val imageReaderImageSource =
-                ImageReaderImageSource.create(fakeImageReader, memoryEstimator)
+                ImageReaderImageSource.create(fakeImageReader, memoryEstimator, enforceMemoryLimits)
             return FakeImageSource(fakeImageReader, imageReaderImageSource)
         }
     }

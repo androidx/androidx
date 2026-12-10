@@ -631,6 +631,62 @@ class MemoryEstimationTest {
         assertThat(estimator.evictableMemory.value).isEqualTo(0L)
     }
 
+    @Test
+    fun streamWithEnforceMemoryLimitsFalseTracksUsageWithoutEvictableMemory() = testScope.runTest {
+        val unlimitedStreamConfig =
+            CameraStream.Config.create(
+                Size(1280, 720),
+                StreamFormat.YUV_420_888,
+                imageSourceConfig =
+                    ImageSourceConfig(capacity = 5).apply { enforceMemoryLimits = false },
+            )
+        val customGraphConfig =
+            CameraGraph.Config(camera = metadata.camera, streams = listOf(unlimitedStreamConfig))
+        val zeroEstimator = MemoryEstimator.create(0L)
+        val customSimulator = createSimulator(zeroEstimator)
+        val customGraph = customSimulator.createFrameGraph(FrameGraph.Config(customGraphConfig))
+        customGraph.start()
+        customGraph.initializeSurfaces()
+        customGraph.simulateCameraStarted()
+        advanceUntilIdle()
+
+        val streamId = customGraph.streams[unlimitedStreamConfig]!!.id
+        val frameBuffer = customGraph.captureWith(setOf(streamId), capacity = 5)
+
+        repeat(2) {
+            val frame = customGraph.simulateNextFrame()
+            frame.simulateImage(streamId)
+        }
+        advanceUntilIdle()
+
+        assertThat(frameBuffer.size.value).isEqualTo(2)
+        assertThat(zeroEstimator.memoryUsage.value).isEqualTo(largeImageSize * 2)
+        assertThat(zeroEstimator.evictableMemory.value).isEqualTo(0L)
+
+        // Acquiring and closing an external frame keeps evictableMemory at 0 and decrements usage.
+        val acquiredFrame = frameBuffer.removeFirst()
+        assertThat(acquiredFrame).isNotNull()
+        val acquiredImage = acquiredFrame!!.getImage(streamId)
+        assertThat(acquiredImage).isNotNull()
+        acquiredImage!!.close()
+        assertThat(zeroEstimator.memoryUsage.value).isEqualTo(largeImageSize * 2)
+        assertThat(zeroEstimator.evictableMemory.value).isEqualTo(0L)
+
+        acquiredFrame.close()
+        advanceUntilIdle()
+        assertThat(zeroEstimator.memoryUsage.value).isEqualTo(largeImageSize)
+        assertThat(zeroEstimator.evictableMemory.value).isEqualTo(0L)
+
+        frameBuffer.close()
+        advanceUntilIdle()
+        assertThat(zeroEstimator.memoryUsage.value).isEqualTo(0L)
+        assertThat(zeroEstimator.evictableMemory.value).isEqualTo(0L)
+
+        customGraph.close()
+        customSimulator.checkImagesClosed()
+        customSimulator.close()
+    }
+
     private fun createSimulator(memoryEstimator: MemoryEstimator): CameraPipeSimulator {
         return CameraPipeSimulator.create(
             testScope = testScope,

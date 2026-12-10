@@ -62,6 +62,7 @@ public class FakeImageSources(
                 imageSourceConfig.usageFlags,
                 fakeImageReaders,
                 memoryEstimator,
+                imageSourceConfig.enforceMemoryLimits,
             )
         synchronized(lock) { fakeImageSources.add(fakeImageSource) }
         return fakeImageSource

@@ -292,7 +292,15 @@ constructor(
     }
 
     override fun trim(): Boolean {
-        return trimNextRoundRobin(globalTrimCounter) { buffer -> buffer.trimFirst() }
+        return trimNextRoundRobin(globalTrimCounter) { buffer ->
+            isEligibleForMemoryTrim(buffer) && buffer.trimFirst()
+        }
+    }
+
+    private fun isEligibleForMemoryTrim(buffer: FrameBufferImpl): Boolean {
+        return buffer.streams.any { streamId ->
+            imageReaderSources[streamId]?.enforceMemoryLimits == true
+        }
     }
 
     override fun invalidate() {

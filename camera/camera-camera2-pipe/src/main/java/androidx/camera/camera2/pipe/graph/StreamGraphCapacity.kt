@@ -97,9 +97,10 @@ internal class StreamGraphCapacity(
 
         val trackMemory =
             memoryEstimator.maxCapacity != Long.MAX_VALUE &&
-                validStreamIds.any { streamId ->
-                    streamId in variableSizeStreamIds ||
-                        checkNotNull(defaultOutputBytesPerStream[streamId]) > 0L
+                validStreamIds.indices.any { i ->
+                    sources[i].enforceMemoryLimits &&
+                        (validStreamIds[i] in variableSizeStreamIds ||
+                            checkNotNull(defaultOutputBytesPerStream[validStreamIds[i]]) > 0L)
                 }
 
         val flows =
@@ -109,7 +110,10 @@ internal class StreamGraphCapacity(
                 }
                 if (trackMemory) {
                     for (i in validStreamIds.indices) {
-                        if (validStreamIds[i] in variableSizeStreamIds) {
+                        if (
+                            sources[i].enforceMemoryLimits &&
+                                validStreamIds[i] in variableSizeStreamIds
+                        ) {
                             add(sources[i].primaryOutputIdFlow)
                         }
                     }
@@ -169,6 +173,9 @@ internal class StreamGraphCapacity(
 
         var totalBytesRequired = 0L
         for (i in streamIds.indices) {
+            if (!imageSources[i].enforceMemoryLimits) {
+                continue
+            }
             val outputId = imageSources[i].primaryOutputIdFlow.value
             totalBytesRequired +=
                 if (outputId == null) {

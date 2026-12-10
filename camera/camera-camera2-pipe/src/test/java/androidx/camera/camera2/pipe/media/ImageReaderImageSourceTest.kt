@@ -17,6 +17,8 @@
 package androidx.camera.camera2.pipe.media
 
 import android.hardware.HardwareBuffer
+import android.os.Handler
+import android.os.Looper
 import android.util.Size
 import androidx.camera.camera2.pipe.CameraStream
 import androidx.camera.camera2.pipe.ImageSourceConfig
@@ -421,6 +423,154 @@ class ImageSourceTest {
         assertThat(testListener.onImageEvents.last().image).isNull()
 
         heldImages.forEach { it.close() }
+    }
+
+    @Test
+    fun imagesAreDeliveredWhenMemoryIsLowAndEnforceMemoryLimitsIsFalse() {
+        val expectedBytes =
+            StreamFormat.bytesPerImage(fakeImageFormat, fakeImageSize.width, fakeImageSize.height)
+        val estimator = MemoryEstimator.create(0L)
+        val source =
+            ImageReaderImageSource(
+                fakeImageReader,
+                fakeImageReader.capacity - 2,
+                memoryEstimator = estimator,
+                enforceMemoryLimits = false,
+            )
+        val testListener = TestImageListener()
+        source.imageListener = testListener
+
+        val fakeImage =
+            FakeImage(fakeImageSize.width, fakeImageSize.height, fakeImageFormat.value, 12345)
+        fakeImageReader.simulateImage(fakeImage, outputId)
+
+        assertThat(testListener.onImageEvents.size).isEqualTo(1)
+        val deliveredImage = testListener.onImageEvents[0].image
+        assertThat(deliveredImage).isNotNull()
+        assertThat(fakeImage.isClosed).isFalse()
+        assertThat(estimator.memoryUsage.value).isEqualTo(expectedBytes)
+        assertThat(estimator.evictableMemory.value).isEqualTo(0L)
+
+        deliveredImage!!.close()
+        assertThat(fakeImage.isClosed).isTrue()
+        assertThat(estimator.memoryUsage.value).isEqualTo(0L)
+        assertThat(estimator.evictableMemory.value).isEqualTo(0L)
+    }
+
+    @Test
+    fun enforceMemoryLimitsFalseStillEnforcesMaxImagesCapacity() {
+        val expectedBytes =
+            StreamFormat.bytesPerImage(fakeImageFormat, fakeImageSize.width, fakeImageSize.height)
+        val estimator = MemoryEstimator.create(0L)
+        val source =
+            ImageReaderImageSource.create(
+                fakeImageReader,
+                memoryEstimator = estimator,
+                enforceMemoryLimits = false,
+            )
+        val testListener = TestImageListener()
+        source.imageListener = testListener
+        val maxImages =
+            fakeImageReader.capacity - ImageReaderImageSource.IMAGE_SOURCE_CAPACITY_MARGIN
+
+        // Deliver up to maxImages despite 0 memory capacity.
+        for (i in 0 until maxImages) {
+            fakeImageReader.simulateImage(1000L + i)
+            assertThat(testListener.onImageEvents[i].image).isNotNull()
+        }
+        assertThat(estimator.memoryUsage.value).isEqualTo(expectedBytes * maxImages)
+        assertThat(estimator.evictableMemory.value).isEqualTo(0L)
+
+        // The next image exceeds maxImages and must still be dropped.
+        val overflowImage =
+            FakeImage(fakeImageSize.width, fakeImageSize.height, fakeImageFormat.value, 9999L)
+        fakeImageReader.simulateImage(overflowImage, outputId)
+        assertThat(testListener.onImageEvents.last().image).isNull()
+        assertThat(overflowImage.isClosed).isTrue()
+        assertThat(estimator.memoryUsage.value).isEqualTo(expectedBytes * maxImages)
+
+        // Closing all open images releases all memory usage without drifting negative.
+        testListener.onImageEvents.forEach { it.image?.close() }
+        assertThat(estimator.memoryUsage.value).isEqualTo(0L)
+        assertThat(estimator.evictableMemory.value).isEqualTo(0L)
+        source.close()
+    }
+
+    @Test
+    fun enforceMemoryLimitsFalseStillDropsImagesWhenSourceIsClosing() {
+        val estimator = MemoryEstimator.create(0L)
+        val source =
+            ImageReaderImageSource.create(
+                fakeImageReader,
+                memoryEstimator = estimator,
+                enforceMemoryLimits = false,
+            )
+        val testListener = TestImageListener()
+        source.imageListener = testListener
+
+        fakeImageReader.simulateImage(1000L)
+        assertThat(testListener.onImageEvents[0].image).isNotNull()
+
+        source.close()
+        assertThat(fakeImageReader.isClosed).isFalse()
+
+        val imageAfterClose =
+            FakeImage(fakeImageSize.width, fakeImageSize.height, fakeImageFormat.value, 2000L)
+        fakeImageReader.simulateImage(imageAfterClose, outputId)
+        assertThat(imageAfterClose.isClosed).isTrue()
+        assertThat(testListener.onImageEvents[1].image).isNull()
+
+        testListener.onImageEvents[0].image!!.close()
+        assertThat(estimator.memoryUsage.value).isEqualTo(0L)
+        assertThat(fakeImageReader.isClosed).isTrue()
+    }
+
+    @Test
+    fun imageReaderImageSources_forwardsEnforceMemoryLimitsForSingleOutputStream() {
+        val output =
+            StreamGraphImpl.OutputStreamImpl(
+                id = outputId,
+                size = fakeImageSize,
+                format = fakeImageFormat,
+                camera = CameraId("0"),
+            )
+        val cameraStream = CameraStream(streamId, listOf(output))
+        val imageSources =
+            ImageReaderImageSources(
+                threads = FakeThreads.fromTestScope(TestScope()),
+                cameraMetadata = FakeCameraMetadata(),
+                memoryEstimator = MemoryEstimator.create(),
+            )
+        val defaultConfig =
+            ImageSourceConfig(capacity = 4).apply {
+                @Suppress("DEPRECATION")
+                handler = Handler(Looper.getMainLooper())
+            }
+        val disabledMemoryLimitsConfig =
+            ImageSourceConfig(capacity = 4).apply {
+                enforceMemoryLimits = false
+                @Suppress("DEPRECATION")
+                handler = Handler(Looper.getMainLooper())
+            }
+
+        val defaultSource = imageSources.createImageSource(cameraStream, defaultConfig)
+        val disabledMemoryLimitsSource =
+            imageSources.createImageSource(cameraStream, disabledMemoryLimitsConfig)
+        try {
+            assertThat(
+                    defaultSource.unwrapAs(ImageReaderImageSource::class.java)?.enforceMemoryLimits
+                )
+                .isTrue()
+            assertThat(
+                    disabledMemoryLimitsSource
+                        .unwrapAs(ImageReaderImageSource::class.java)
+                        ?.enforceMemoryLimits
+                )
+                .isFalse()
+        } finally {
+            defaultSource.close()
+            disabledMemoryLimitsSource.close()
+        }
     }
 
     private class TestImageListener : ImageListener {

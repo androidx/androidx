@@ -75,6 +75,7 @@ constructor(
             imageSourceConfig.enableConcurrentOutputs,
             @Suppress("DEPRECATION") imageSourceConfig.handler,
             @Suppress("DEPRECATION") imageSourceConfig.executor,
+            imageSourceConfig.enforceMemoryLimits,
         )
     }
 
@@ -87,6 +88,7 @@ constructor(
         enableConcurrentOutputs: Boolean,
         handler: Handler? = null,
         executor: Executor? = null,
+        enforceMemoryLimits: Boolean = true,
     ): ImageSource {
         require(cameraStream.outputs.isNotEmpty()) { "$cameraStream must have outputs." }
         require(capacity > 0) { "Capacity ($capacity) must be > 0" }
@@ -128,7 +130,7 @@ constructor(
                     output.id,
                     handlerProvider(),
                 )
-            return ImageReaderImageSource.create(imageReader, memoryEstimator)
+            return ImageReaderImageSource.create(imageReader, memoryEstimator, enforceMemoryLimits)
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -161,7 +163,7 @@ constructor(
                     usageFlags,
                     enableConcurrentOutputs,
                 )
-            return ImageReaderImageSource.create(imageReader, memoryEstimator)
+            return ImageReaderImageSource.create(imageReader, memoryEstimator, enforceMemoryLimits)
         }
 
         // If we reach this point, it's likely the user asked for MultiResolutionImageReader,
@@ -192,6 +194,7 @@ public class ImageReaderImageSource(
     internal val maxImages: Int,
     internal val usageFlags: Long? = imageReader.usageFlags,
     private val memoryEstimator: MemoryEstimator,
+    internal val enforceMemoryLimits: Boolean = true,
 ) : ImageSource {
     public companion object {
         public const val BUFFER_QUEUE_MAX_CAPACITY: Int = 64
@@ -201,12 +204,18 @@ public class ImageReaderImageSource(
         public fun create(
             imageReader: ImageReaderWrapper,
             memoryEstimator: MemoryEstimator,
+            enforceMemoryLimits: Boolean = true,
         ): ImageSource {
             // Reduce the maxImages of the ImageSource relative to the ImageReader to ensure there
             // is enough headroom to avoid acquiring too many images that could otherwise stall the
             // camera or trigger IllegalStateExceptions from the underlying ImageReader.
             val maxImages = imageReader.capacity - IMAGE_SOURCE_CAPACITY_MARGIN
-            return ImageReaderImageSource(imageReader, maxImages, memoryEstimator = memoryEstimator)
+            return ImageReaderImageSource(
+                imageReader,
+                maxImages,
+                memoryEstimator = memoryEstimator,
+                enforceMemoryLimits = enforceMemoryLimits,
+            )
         }
     }
 
@@ -313,7 +322,8 @@ public class ImageReaderImageSource(
         }
 
         val isInactive = state.value != State.ACTIVE
-        val isLowMemory = !memoryEstimator.canAllocateNow(image.estimatedBytes)
+        val isLowMemory =
+            enforceMemoryLimits && !memoryEstimator.canAllocateNow(image.estimatedBytes)
         var isOverCapacity = currentImageCount > maxImages
         if (isOverCapacity && !isInactive && !isLowMemory) {
             val evict = onOverCapacity
@@ -361,7 +371,14 @@ public class ImageReaderImageSource(
             streamId,
             outputId,
             image.timestamp,
-            TrackedOutputImage(this, image, streamId, outputId, memoryEstimator),
+            TrackedOutputImage(
+                this,
+                image,
+                streamId,
+                outputId,
+                memoryEstimator,
+                enforceMemoryLimits = enforceMemoryLimits,
+            ),
         )
     }
 
