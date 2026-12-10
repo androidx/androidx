@@ -1412,12 +1412,15 @@ private constructor(
          * A [ColorFunction] that shifts the color hue by a specified offset, while maintaining the
          * same level of perceived lightness.
          */
-        @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
         @ExperimentalInkCustomBrushApi
         public class HueOffset internal constructor(nativeAlloc: () -> Long) :
             ColorFunction(nativeAlloc) {
 
-            /** Constructs a color function that applies the specified hue offset. */
+            /**
+             * Constructs a color function that applies the specified hue offset.
+             *
+             * @param offsetDegrees The hue offset to apply, in degrees.
+             */
             public constructor(
                 @AngleDegreesFloat offsetDegrees: Float
             ) : this({ ColorFunctionNative.createHueOffset(offsetDegrees) })
@@ -1443,7 +1446,6 @@ private constructor(
         }
 
         /** A [ColorFunction] that scales the color chroma by a specified multiplier. */
-        @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
         @ExperimentalInkCustomBrushApi
         public class ChromaMultiplier internal constructor(nativeAlloc: () -> Long) :
             ColorFunction(nativeAlloc) {
@@ -1452,6 +1454,8 @@ private constructor(
              * Constructs a color function that applies the specified chroma multiplier. A value
              * greater than 1 makes the color more saturated, a value less than 1 makes the color
              * less saturated, and a value of 0 makes the color grayscale.
+             *
+             * @param multiplier The chroma multiplier to apply.
              */
             public constructor(
                 @FloatRange(from = 0.0) multiplier: Float
@@ -1478,12 +1482,15 @@ private constructor(
         }
 
         /** A [ColorFunction] that shifts the color perceived lightness by a specified offset. */
-        @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
         @ExperimentalInkCustomBrushApi
         public class LightnessOffset internal constructor(nativeAlloc: () -> Long) :
             ColorFunction(nativeAlloc) {
 
-            /** Constructs a color function that applies the specified lightness offset. */
+            /**
+             * Constructs a color function that applies the specified lightness offset.
+             *
+             * @param offset The lightness offset to apply.
+             */
             public constructor(
                 offset: Float
             ) : this({ ColorFunctionNative.createLightnessOffset(offset) })
