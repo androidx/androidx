@@ -39,7 +39,6 @@ public fun createFontFamilyResolver(context: Context): FontFamily.Resolver {
     return FontFamilyResolverImpl(
         AndroidFontLoader(context),
         AndroidFontResolveInterceptor(context),
-        platformFamilyTypefaceAdapter = PlatformFontFamilyTypefaceAdapter(context),
     )
 }
 
@@ -75,7 +74,6 @@ public fun createFontFamilyResolver(
         AndroidFontResolveInterceptor(context),
         GlobalTypefaceRequestCache,
         FontListFontFamilyTypefaceAdapter(GlobalAsyncTypefaceCache, coroutineContext),
-        PlatformFontFamilyTypefaceAdapter(context),
     )
 }
 
@@ -93,7 +91,6 @@ public fun emptyCacheFontFamilyResolver(context: Context): FontFamily.Resolver {
         AndroidFontResolveInterceptor(context),
         typefaceRequestCache = TypefaceRequestCache(),
         fontListFontFamilyTypefaceAdapter = FontListFontFamilyTypefaceAdapter(AsyncTypefaceCache()),
-        platformFamilyTypefaceAdapter = PlatformFontFamilyTypefaceAdapter(context),
     )
 }
 

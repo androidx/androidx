@@ -21,12 +21,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.PlatformTypefaces
 
-/**
- * [AndroidTypeface] that treats an Android [Typeface] as a family handle and resolves requested
- * weights and italic styles from its underlying platform font collection.
- */
+/** [AndroidTypeface] that wraps Android [Typeface]. */
 internal class AndroidTypefaceWrapper(val typeface: Typeface) : AndroidTypeface {
 
     override val fontFamily: FontFamily? = null
@@ -35,15 +31,7 @@ internal class AndroidTypefaceWrapper(val typeface: Typeface) : AndroidTypeface 
         fontWeight: FontWeight,
         fontStyle: FontStyle,
         synthesis: FontSynthesis,
-    ): Typeface = PlatformTypefaces().createFromTypeface(typeface, fontWeight, fontStyle)
-
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is AndroidTypefaceWrapper) return false
-        return typeface == other.typeface
+    ): Typeface {
+        return typeface
     }
-
-    override fun hashCode(): Int = typeface.hashCode()
-
-    override fun toString(): String = "AndroidTypefaceWrapper(typeface=$typeface)"
 }

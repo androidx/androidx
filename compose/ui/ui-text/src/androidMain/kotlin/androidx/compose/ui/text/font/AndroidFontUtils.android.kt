@@ -68,6 +68,4 @@ internal object TypefaceHelperMethodsApi28 {
     @RequiresApi(28)
     fun create(typeface: Typeface, finalFontWeight: Int, finalFontStyle: Boolean) =
         Typeface.create(typeface, finalFontWeight, finalFontStyle)
-
-    @RequiresApi(28) fun getWeight(typeface: Typeface): Int = typeface.weight
 }

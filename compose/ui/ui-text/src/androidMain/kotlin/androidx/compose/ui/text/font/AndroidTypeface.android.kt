@@ -62,11 +62,6 @@ public fun Typeface(
 /**
  * Returns a Compose [androidx.compose.ui.text.font.Typeface] from Android [Typeface].
  *
- * The provided [typeface] is treated as a font family handle when resolving styles, so pre-styled
- * instances such as [Typeface.DEFAULT_BOLD] resolve to [FontWeight.Normal] unless an explicit
- * [FontWeight] or [FontStyle] is set on [androidx.compose.ui.text.TextStyle] or
- * [androidx.compose.ui.text.SpanStyle].
- *
  * @param typeface Android Typeface instance
  */
 public fun Typeface(typeface: Typeface): androidx.compose.ui.text.font.Typeface {
@@ -75,11 +70,6 @@ public fun Typeface(typeface: Typeface): androidx.compose.ui.text.font.Typeface 
 
 /**
  * Creates a [FontFamily] from Android [Typeface].
- *
- * The provided [typeface] is treated as a font family handle when resolving styles, so pre-styled
- * instances such as [Typeface.DEFAULT_BOLD] resolve to [FontWeight.Normal] unless an explicit
- * [FontWeight] or [FontStyle] is set on [androidx.compose.ui.text.TextStyle] or
- * [androidx.compose.ui.text.SpanStyle].
  *
  * @param typeface Android Typeface instance
  */

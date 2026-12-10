@@ -22,9 +22,7 @@ import android.graphics.Typeface
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
-import androidx.compose.ui.text.AndroidComposeUiTextFlags
 import androidx.compose.ui.text.ExperimentalTextApi
-import androidx.core.graphics.TypefaceCompat
 
 /** Primary internal interface for resolving typefaces from Android platform */
 internal interface PlatformTypefaces {
@@ -46,15 +44,6 @@ internal interface PlatformTypefaces {
     fun createNamed(name: GenericFontFamily, fontWeight: FontWeight, fontStyle: FontStyle): Typeface
 
     /**
-     * Resolve a requested [fontWeight] and [fontStyle] from a preloaded platform [typeface] family.
-     */
-    fun createFromTypeface(
-        typeface: Typeface,
-        fontWeight: FontWeight,
-        fontStyle: FontStyle,
-    ): Typeface
-
-    /**
      * Find a font by name that does not match Typeface.DEFAULT.
      *
      * This is used to figure out if the platform has fonts like "comic-sans" preloaded.
@@ -74,16 +63,16 @@ internal interface PlatformTypefaces {
     ): Typeface?
 }
 
-internal fun PlatformTypefaces(context: Context? = null): PlatformTypefaces {
+internal fun PlatformTypefaces(): PlatformTypefaces {
     return if (Build.VERSION.SDK_INT >= 28) {
         PlatformTypefacesApi28()
     } else {
-        PlatformTypefacesApi(context?.let { it.applicationContext ?: it })
+        PlatformTypefacesApi()
     }
 }
 
 @VisibleForTesting
-private class PlatformTypefacesApi(private val context: Context? = null) : PlatformTypefaces {
+private class PlatformTypefacesApi : PlatformTypefaces {
     override fun createDefault(fontWeight: FontWeight, fontStyle: FontStyle) =
         createAndroidTypefaceUsingTypefaceStyle(null, fontWeight, fontStyle)
 
@@ -97,48 +86,6 @@ private class PlatformTypefacesApi(private val context: Context? = null) : Platf
             fontWeight,
             fontStyle,
         ) ?: createAndroidTypefaceUsingTypefaceStyle(name.name, fontWeight, fontStyle)
-    }
-
-    override fun createFromTypeface(
-        typeface: Typeface,
-        fontWeight: FontWeight,
-        fontStyle: FontStyle,
-    ): Typeface {
-        @OptIn(ExperimentalTextApi::class)
-        if (!AndroidComposeUiTextFlags.isFontFamilyTypefaceResolutionEnabled) {
-            return typeface
-        }
-        val isItalic = fontStyle == FontStyle.Italic
-        // On API < 28, TypefaceCompat (WeightTypefaceApi21) clears Typeface.BOLD only when italic
-        // also changes; strip BOLD upfront when resolving lighter weights so isBold doesn't stick.
-        val baseTypeface =
-            if (typeface.isBold && fontWeight.weight < FontWeight.AndroidBold.weight) {
-                Typeface.create(typeface, if (isItalic) Typeface.ITALIC else Typeface.NORMAL)
-            } else {
-                typeface
-            }
-        // Only fast-path standard 400/700 system constants on API < 28: weighted aliases like
-        // sans-serif-medium report Typeface.NORMAL despite non-400 intrinsic weights.
-        if (
-            fontWeight == FontWeight.Normal &&
-                !isItalic &&
-                (typeface == Typeface.DEFAULT ||
-                    typeface == Typeface.DEFAULT_BOLD ||
-                    typeface == Typeface.SANS_SERIF ||
-                    typeface == Typeface.SERIF ||
-                    typeface == Typeface.MONOSPACE)
-        ) {
-            return baseTypeface
-        }
-        if (fontWeight == FontWeight.Bold && !isItalic && typeface == Typeface.DEFAULT_BOLD) {
-            return typeface
-        }
-        // WeightTypefaceApi21 leaves Java Typeface.isBold() as false on API < 26; fall back to
-        // Typeface.create when Context is absent or for exact Bold (700) on API < 26.
-        if (context == null || (Build.VERSION.SDK_INT < 26 && fontWeight == FontWeight.Bold)) {
-            return Typeface.create(baseTypeface, getAndroidTypefaceStyle(fontWeight, fontStyle))
-        }
-        return TypefaceCompat.create(context, baseTypeface, fontWeight.weight, isItalic)
     }
 
     @OptIn(ExperimentalTextApi::class)
@@ -234,27 +181,6 @@ private class PlatformTypefacesApi28 : PlatformTypefaces {
         fontWeight: FontWeight,
         fontStyle: FontStyle,
     ): Typeface = createAndroidTypefaceApi28(name.name, fontWeight, fontStyle)
-
-    override fun createFromTypeface(
-        typeface: Typeface,
-        fontWeight: FontWeight,
-        fontStyle: FontStyle,
-    ): Typeface {
-        @OptIn(ExperimentalTextApi::class)
-        if (!AndroidComposeUiTextFlags.isFontFamilyTypefaceResolutionEnabled) {
-            return typeface
-        }
-        val isItalic = fontStyle == FontStyle.Italic
-        val targetWeight = fontWeight.weight
-        return if (
-            TypefaceHelperMethodsApi28.getWeight(typeface) == targetWeight &&
-                typeface.isItalic == isItalic
-        ) {
-            typeface
-        } else {
-            TypefaceHelperMethodsApi28.create(typeface, targetWeight, isItalic)
-        }
-    }
 
     private fun loadNamedFromTypefaceCacheOrNull(
         familyName: String,

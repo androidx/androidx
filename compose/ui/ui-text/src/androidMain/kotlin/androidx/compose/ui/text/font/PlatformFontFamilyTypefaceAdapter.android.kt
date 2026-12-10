@@ -16,22 +16,12 @@
 
 package androidx.compose.ui.text.font
 
-import android.content.Context
 import android.graphics.Typeface
 import androidx.compose.ui.text.platform.AndroidTypeface
-import androidx.compose.ui.text.platform.AndroidTypefaceWrapper
 
 internal actual class PlatformFontFamilyTypefaceAdapter : FontFamilyTypefaceAdapter {
 
-    private val platformTypefaceResolver: PlatformTypefaces
-
-    actual constructor() {
-        platformTypefaceResolver = PlatformTypefaces()
-    }
-
-    internal constructor(context: Context) {
-        platformTypefaceResolver = PlatformTypefaces(context)
-    }
+    private val platformTypefaceResolver = PlatformTypefaces()
 
     actual override fun resolve(
         typefaceRequest: TypefaceRequest,
@@ -53,21 +43,13 @@ internal actual class PlatformFontFamilyTypefaceAdapter : FontFamilyTypefaceAdap
                         typefaceRequest.fontWeight,
                         typefaceRequest.fontStyle,
                     )
-                is LoadedFontFamily ->
-                    when (val wrapped = typefaceRequest.fontFamily.typeface) {
-                        is AndroidTypefaceWrapper ->
-                            platformTypefaceResolver.createFromTypeface(
-                                wrapped.typeface,
-                                typefaceRequest.fontWeight,
-                                typefaceRequest.fontStyle,
-                            )
-                        else ->
-                            (wrapped as AndroidTypeface).getNativeTypeface(
-                                typefaceRequest.fontWeight,
-                                typefaceRequest.fontStyle,
-                                typefaceRequest.fontSynthesis,
-                            )
-                    }
+                is LoadedFontFamily -> {
+                    (typefaceRequest.fontFamily.typeface as AndroidTypeface).getNativeTypeface(
+                        typefaceRequest.fontWeight,
+                        typefaceRequest.fontStyle,
+                        typefaceRequest.fontSynthesis,
+                    )
+                }
                 else -> return null // exit to make result non-null
             }
         return TypefaceResult.Immutable(result)

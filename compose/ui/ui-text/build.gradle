@@ -61,7 +61,7 @@ androidXMultiplatform {
         androidMain.dependencies {
             api("androidx.annotation:annotation:1.8.1")
             api("androidx.annotation:annotation-experimental:1.4.1")
-            implementation("androidx.core:core:1.9.0")
+            implementation("androidx.core:core:1.7.0")
             implementation("androidx.emoji2:emoji2:1.7.0")
         }
 
@@ -108,7 +108,6 @@ androidx {
     inceptionYear = "2019"
     description = "Compose Text primitives and utilities"
     samples(project(":compose:ui:ui-text:ui-text-samples"))
-    enableRobolectric()
 }
 
 // b/484004578

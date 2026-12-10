@@ -144,13 +144,7 @@ fun MultiParagraph.bitmap(
 }
 
 internal fun UncachedFontFamilyResolver(context: Context): FontFamily.Resolver =
-    FontFamilyResolverImpl(
-        AndroidFontLoader(context),
-        AndroidFontResolveInterceptor(context),
-        TypefaceRequestCache(),
-        FontListFontFamilyTypefaceAdapter(AsyncTypefaceCache()),
-        PlatformFontFamilyTypefaceAdapter(context),
-    )
+    UncachedFontFamilyResolver(AndroidFontLoader(context), AndroidFontResolveInterceptor(context))
 
 internal fun UncachedFontFamilyResolver(
     platformFontLoader: PlatformFontLoader,
