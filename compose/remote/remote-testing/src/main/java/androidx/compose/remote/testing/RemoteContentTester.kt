@@ -17,20 +17,28 @@
 package androidx.compose.remote.testing
 
 import androidx.annotation.RestrictTo
+import androidx.compose.foundation.layout.size
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.RemoteClock
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.RemoteWriterEvents
+import androidx.compose.remote.creation.compose.capture.heightDp
+import androidx.compose.remote.creation.compose.capture.widthDp
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
+import androidx.compose.remote.player.compose.ExperimentalRemotePlayerApi
+import androidx.compose.remote.player.compose.RemoteComposePlayerFlags
 import androidx.compose.remote.player.compose.RemoteDocumentPlayer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /**
  * Tests Remote Compose content creation and playback in [ComposeContentTestRule] or
@@ -66,7 +74,7 @@ internal constructor(internal val baseTester: RemoteBaseContentTester) {
      * it is called with only a composable.
      *
      * @param remoteCreationDisplayInfo display info used to capture the content and whose width and
-     *   height become the player size
+     *   height in dp become the player size
      * @throws IllegalStateException if content has already been set
      */
     public fun setUpDisplayInfo(remoteCreationDisplayInfo: RemoteCreationDisplayInfo) {
@@ -74,8 +82,8 @@ internal constructor(internal val baseTester: RemoteBaseContentTester) {
         displayInfo = remoteCreationDisplayInfo
         baseTester.setUpSize(
             Size(
-                remoteCreationDisplayInfo.width.toFloat(),
-                remoteCreationDisplayInfo.height.toFloat(),
+                remoteCreationDisplayInfo.widthDp.value,
+                remoteCreationDisplayInfo.heightDp.value,
             )
         )
     }
@@ -181,8 +189,8 @@ internal constructor(internal val baseTester: RemoteBaseContentTester) {
             player = player,
             size =
                 Size(
-                    remoteCreationDisplayInfo.width.toFloat(),
-                    remoteCreationDisplayInfo.height.toFloat(),
+                    remoteCreationDisplayInfo.widthDp.value,
+                    remoteCreationDisplayInfo.heightDp.value,
                 ),
             playComposableWrapper = playComposableWrapper,
             composable = composable,
@@ -219,12 +227,19 @@ internal class DefaultContentCreation(
 }
 
 internal object DefaultContentPlayer : RemoteBaseContentTester.Player {
+    @OptIn(ExperimentalRemotePlayerApi::class)
     @Composable
     override fun Play(document: RecordedDocument, size: Size) {
         RemoteDocumentPlayer(
             document = document.coreDocument,
-            documentWidth = size.width.toInt(),
-            documentHeight = size.height.toInt(),
+            documentWidth = size.width.roundToInt(),
+            documentHeight = size.height.roundToInt(),
+            modifier =
+                if (RemoteComposePlayerFlags.shouldPlayerWrapContentSize) {
+                    Modifier
+                } else {
+                    Modifier.size(size.width.dp, size.height.dp)
+                },
         )
     }
 }

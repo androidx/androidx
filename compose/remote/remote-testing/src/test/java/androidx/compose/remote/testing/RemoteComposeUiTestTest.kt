@@ -16,8 +16,15 @@
 
 package androidx.compose.remote.testing
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.remote.core.CoreDocument
+import androidx.compose.remote.core.RcProfiles
 import androidx.compose.remote.core.RemoteClock
+import androidx.compose.remote.core.operations.Header
+import androidx.compose.remote.creation.RemoteComposeWriter
+import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.compose.action.lambdaAction
 import androidx.compose.remote.creation.compose.capture.LocalRemoteLayoutDirection
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
@@ -30,10 +37,15 @@ import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.clickable
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.state.rc
+import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
+import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
+import androidx.compose.remote.player.compose.ExperimentalRemotePlayerApi
+import androidx.compose.remote.player.compose.RemoteComposePlayerFlags
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -42,6 +54,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.IdlingResource
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.google.common.truth.Truth.assertThat
 import kotlin.coroutines.coroutineContext
 import kotlin.test.assertFailsWith
@@ -153,6 +166,130 @@ class RemoteComposeUiTestTest {
         assertThat(bitmap.height).isEqualTo(80)
         assertThat(bitmap.getPixel(60, 40)).isEqualTo(Color.Green.toArgb())
     }
+
+    @Test
+    @Config(qualifiers = "420dpi")
+    fun setContent_withHighDensityDisplayInfo_playsAtLogicalDpSize() = runRemoteComposeUiTest {
+        setUpDisplayInfo(RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 420))
+
+        setContent { GreenBox() }
+
+        val bitmap = captureRootToImage().asAndroidBitmap()
+        assertThat(bitmap.width).isEqualTo(120)
+        assertThat(bitmap.height).isEqualTo(80)
+        assertThat(bitmap.getPixel(60, 40)).isEqualTo(Color.Green.toArgb())
+    }
+
+    @Test
+    fun setContent_withHighDensityDisplayInfoAndCustomPlayer_passesSizeInDp() =
+        runRemoteComposeUiTest {
+            var playedSize: Size? = null
+            setUpDisplayInfo(RemoteCreationDisplayInfo(width = 220, height = 150, densityDpi = 320))
+            setUpPlayer(
+                player =
+                    object : RemoteBaseContentTester.Player {
+                        @Composable
+                        override fun Play(document: RecordedDocument, size: Size) {
+                            playedSize = size
+                            DefaultContentPlayer.Play(document = document, size = size)
+                        }
+                    }
+            )
+
+            setContent { GreenBox() }
+            captureRootToImage()
+
+            assertThat(playedSize).isEqualTo(Size(110f, 75f))
+        }
+
+    @Test
+    fun setContent_withSmallerPlayerWrapper_constrainsPlayerToWrapperSize() =
+        runRemoteComposeUiTest {
+            setUpDisplayInfo(DISPLAY_INFO)
+            setUpPlayer { content -> Box(modifier = Modifier.size(60.dp, 40.dp)) { content() } }
+
+            setContent { GreenBox() }
+
+            val bitmap = captureRootToImage().asAndroidBitmap()
+            assertThat(bitmap.width).isEqualTo(60)
+            assertThat(bitmap.height).isEqualTo(40)
+            assertThat(bitmap.getPixel(30, 20)).isEqualTo(Color.Green.toArgb())
+        }
+
+    @Test
+    fun setContent_withLargerPlayerWrapper_keepsPlayerAtDisplayInfoSize() = runRemoteComposeUiTest {
+        setUpDisplayInfo(DISPLAY_INFO)
+        setUpPlayer { content ->
+            Box(modifier = Modifier.size(200.dp, 150.dp).background(Color.Blue)) { content() }
+        }
+
+        setContent { GreenBox() }
+
+        val bitmap = captureRootToImage().asAndroidBitmap()
+        assertThat(bitmap.width).isEqualTo(200)
+        assertThat(bitmap.height).isEqualTo(150)
+        assertThat(bitmap.getPixel(60, 40)).isEqualTo(Color.Green.toArgb())
+        assertThat(bitmap.getPixel(180, 130)).isEqualTo(Color.Blue.toArgb())
+    }
+
+    @Test
+    fun setContent_withLargerPlayerWrapperPropagatingMinConstraints_expandsPlayer() =
+        runRemoteComposeUiTest {
+            setUpDisplayInfo(DISPLAY_INFO)
+            setUpPlayer { content ->
+                Box(
+                    modifier = Modifier.size(200.dp, 150.dp).background(Color.Blue),
+                    propagateMinConstraints = true,
+                ) {
+                    content()
+                }
+            }
+
+            setContent { GreenBox() }
+
+            val bitmap = captureRootToImage().asAndroidBitmap()
+            assertThat(bitmap.width).isEqualTo(200)
+            assertThat(bitmap.height).isEqualTo(150)
+            assertThat(bitmap.getPixel(60, 40)).isEqualTo(Color.Green.toArgb())
+            assertThat(bitmap.getPixel(180, 130)).isEqualTo(Color.Green.toArgb())
+        }
+
+    @OptIn(ExperimentalRemotePlayerApi::class)
+    @Test
+    fun setContent_withWrapContentFlagEnabled_doesNotForceDisplayInfoSize() =
+        runRemoteComposeUiTest {
+            val previousFlag = RemoteComposePlayerFlags.shouldPlayerWrapContentSize
+            RemoteComposePlayerFlags.shouldPlayerWrapContentSize = true
+            try {
+                val profile =
+                    Profile(
+                        CoreDocument.DOCUMENT_API_LEVEL,
+                        RcProfiles.PROFILE_ANDROIDX,
+                        AndroidxRcPlatformServices(),
+                    ) { _, p, _ ->
+                        RemoteComposeWriterAndroid(
+                            p,
+                            RemoteComposeWriter.hTag(Header.FEATURE_PAINT_MEASURE, 0),
+                        )
+                    }
+                setUpDisplayInfo(DISPLAY_INFO)
+                setUpCreation(profile = profile)
+                setUpPlayer { content ->
+                    Box(modifier = Modifier.size(200.dp, 150.dp).background(Color.Blue)) {
+                        content()
+                    }
+                }
+
+                setContent { GreenBox() }
+
+                val bitmap = captureRootToImage().asAndroidBitmap()
+                assertThat(bitmap.width).isEqualTo(200)
+                assertThat(bitmap.height).isEqualTo(150)
+                assertThat(bitmap.getPixel(180, 130)).isEqualTo(Color.Green.toArgb())
+            } finally {
+                RemoteComposePlayerFlags.shouldPlayerWrapContentSize = previousFlag
+            }
+        }
 
     @Test
     fun setContent_withoutDisplayInfo_throwsIllegalStateException() = runRemoteComposeUiTest {

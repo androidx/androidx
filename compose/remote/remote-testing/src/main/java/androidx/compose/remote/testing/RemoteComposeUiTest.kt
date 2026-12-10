@@ -57,8 +57,8 @@ public open class RemoteComposeUiTest internal constructor(composeTest: ComposeU
     /**
      * Sets the display info that [setContent] uses to capture the content and size the player.
      *
-     * @param remoteCreationDisplayInfo display info used to capture the content and to size the
-     *   player
+     * @param remoteCreationDisplayInfo display info used to capture the content and whose width and
+     *   height in dp become the player size
      * @throws IllegalStateException if content has already been set
      */
     public fun setUpDisplayInfo(remoteCreationDisplayInfo: RemoteCreationDisplayInfo) {
@@ -100,7 +100,8 @@ public open class RemoteComposeUiTest internal constructor(composeTest: ComposeU
      * Each call replaces the whole player configuration, so a parameter that is left out goes back
      * to its default.
      *
-     * @param player [RemoteBaseContentTester.Player] used to render the captured document
+     * @param player [RemoteBaseContentTester.Player] used to render the captured document; receives
+     *   the width and height in dp of the display info set with [setUpDisplayInfo]
      * @param composableWrapper wrapper composable invoked around the player content
      * @throws IllegalStateException if content has already been set
      */

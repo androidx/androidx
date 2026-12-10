@@ -159,6 +159,21 @@ class RemoteContentTesterTest {
 
         assertThat(callbackException).hasMessageThat().contains("setUpDisplayInfo")
     }
+
+    @Test
+    @Config(qualifiers = "420dpi")
+    fun setContent_withHighDensityDisplayInfo_playsAtLogicalDpSize() {
+        contentTester.setContent(
+            RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 420)
+        ) {
+            RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
+        }
+
+        val bitmap = contentTester.captureRootToImage().asAndroidBitmap()
+        assertThat(bitmap.width).isEqualTo(120)
+        assertThat(bitmap.height).isEqualTo(80)
+        assertThat(bitmap.getPixel(60, 40)).isEqualTo(Color.Red.toArgb())
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)
