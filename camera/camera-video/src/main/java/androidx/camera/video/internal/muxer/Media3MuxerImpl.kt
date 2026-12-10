@@ -122,7 +122,7 @@ public class Media3MuxerImpl : Muxer {
         if (state == State.RELEASED) {
             return
         }
-        runCatching { mediaMuxerCompat?.release() }
+        val _ = runCatching { mediaMuxerCompat?.release() }
         mediaMuxerCompat = null
         state = State.RELEASED
     }

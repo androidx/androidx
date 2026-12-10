@@ -107,7 +107,7 @@ internal constructor(
 
     public fun verifyStart() {
         try {
-            listener.verifyEvent(Start::class.java).single()
+            val _ = listener.verifyEvent(Start::class.java).single()
         } catch (t: Throwable) {
             throw AssertionError("Failed on #verifyStart", t)
         }
@@ -211,7 +211,7 @@ internal constructor(
 
     public fun verifyPause() {
         try {
-            listener.verifyEvent(Pause::class.java).single()
+            val _ = listener.verifyEvent(Pause::class.java).single()
         } catch (t: Throwable) {
             throw AssertionError("Failed on #verifyPaused", t)
         }
@@ -232,7 +232,7 @@ internal constructor(
 
     public fun verifyResume() {
         try {
-            listener.verifyEvent(Resume::class.java).single()
+            val _ = listener.verifyEvent(Resume::class.java).single()
         } catch (t: Throwable) {
             throw AssertionError("Failed on #verifyResume", t)
         }

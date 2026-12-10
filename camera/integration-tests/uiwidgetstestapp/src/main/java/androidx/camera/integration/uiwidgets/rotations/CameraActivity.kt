@@ -295,7 +295,7 @@ open class CameraActivity : AppCompatActivity() {
                         Log.d(TAG, "MediaStore image capture successful")
                     } catch (e: Exception) {
                         if (savedUri != null) {
-                            runCatching { contentResolver.delete(savedUri, null, null) }
+                            val _ = runCatching { contentResolver.delete(savedUri, null, null) }
                         }
                         mCaptureError =
                             ImageCaptureException(
