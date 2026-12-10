@@ -16,19 +16,27 @@
 
 package androidx.camera.testing.impl
 
+import android.app.AlertDialog
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.view.Display
 import android.view.Surface
 import androidx.camera.testing.impl.activity.EmptyActivity
+import androidx.camera.testing.impl.activity.ForegroundTestActivity
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.UiDevice
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assume.assumeTrue
+import org.junit.AssumptionViolatedException
 import org.junit.Test
 import org.junit.runner.Description
 import org.junit.runner.RunWith
@@ -167,5 +175,70 @@ class RequireForegroundRuleDeviceTest {
         }
 
         assertThat(rotationDuringTest).isEqualTo(Surface.ROTATION_0)
+    }
+
+    @Test
+    fun apply_recoversWhenFirstForegroundLaunchBlockedByTransientOverlay() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val lifecycleMonitor = ActivityLifecycleMonitorRegistry.getInstance()
+        val foregroundLaunchCount = AtomicInteger(0)
+        val blockingDialogRef = AtomicReference<AlertDialog?>(null)
+        val lifecycleCallback = ActivityLifecycleCallback { activity, stage ->
+            if (activity !is ForegroundTestActivity) {
+                return@ActivityLifecycleCallback
+            }
+            if (stage == Stage.CREATED && foregroundLaunchCount.incrementAndGet() == 1) {
+                // Show a focusable dialog before the activity window attaches to simulate a
+                // transient first-launch overlay stealing focus from ForegroundTestActivity.
+                val dialog =
+                    AlertDialog.Builder(activity)
+                        .setMessage("Simulated transient focus-stealing overlay")
+                        .create()
+                dialog.show()
+                blockingDialogRef.set(dialog)
+            } else if (stage == Stage.DESTROYED) {
+                blockingDialogRef.getAndSet(null)?.let { dialog ->
+                    if (dialog.isShowing) {
+                        dialog.dismiss()
+                    }
+                }
+            }
+        }
+
+        val rule = RequireForegroundRule()
+        val description =
+            Description.createTestDescription(
+                RequireForegroundRuleDeviceTest::class.java,
+                "apply_recoversWhenFirstForegroundLaunchBlockedByTransientOverlay",
+            )
+        var statementExecuted = false
+        val statement =
+            object : Statement() {
+                override fun evaluate() {
+                    statementExecuted = true
+                }
+            }
+
+        lifecycleMonitor.addLifecycleCallback(lifecycleCallback)
+        try {
+            rule.apply(statement, description).evaluate()
+        } catch (e: AssumptionViolatedException) {
+            throw AssertionError(
+                "Expected RequireForegroundRule to recover from transient overlay on retry",
+                e,
+            )
+        } finally {
+            lifecycleMonitor.removeLifecycleCallback(lifecycleCallback)
+            blockingDialogRef.getAndSet(null)?.let { dialog ->
+                instrumentation.runOnMainSync {
+                    if (dialog.isShowing) {
+                        dialog.dismiss()
+                    }
+                }
+            }
+        }
+
+        assertThat(statementExecuted).isTrue()
+        assertThat(foregroundLaunchCount.get()).isEqualTo(2)
     }
 }
