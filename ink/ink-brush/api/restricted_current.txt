@@ -589,6 +589,7 @@ package androidx.ink.brush {
     field public static final androidx.ink.brush.Version MAX_SUPPORTED;
     field public static final androidx.ink.brush.Version V0;
     field public static final androidx.ink.brush.Version V1;
+    field public static final androidx.ink.brush.Version V2;
     field public final int value;
   }
 
@@ -597,6 +598,7 @@ package androidx.ink.brush {
     property public androidx.ink.brush.Version MAX_SUPPORTED;
     property public androidx.ink.brush.Version V0;
     property public androidx.ink.brush.Version V1;
+    property public androidx.ink.brush.Version V2;
   }
 
 }

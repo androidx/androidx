@@ -19,7 +19,6 @@ package androidx.ink.brush
 import androidx.kruth.assertThat
 import kotlin.test.Test
 
-@OptIn(ExperimentalInkCustomBrushApi::class)
 class VersionTest {
 
     @Test
