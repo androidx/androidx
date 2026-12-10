@@ -36,7 +36,12 @@ import kotlin.reflect.KClass
  * `@UsesReflectionToConstruct()` is a convenience for `@UsesReflectionToAccessMethod(methodName =
  * "<init>")`
  *
+ * Instantiate a subclass of a known type:
+ *
  * @sample androidx.annotation.keep.samples.usesReflectionToConstructSample_default
+ *
+ * Instantiate a class by name with constructor parameters:
+ *
  * @sample androidx.annotation.keep.samples.usesReflectionToConstructSample_parameters
  * @see UsesReflectionToAccessMethod
  * @see UsesReflectionToAccessField

@@ -33,6 +33,13 @@ import kotlin.reflect.KClass
  * This annotation indicates to optimizers or shrinkers that the target field should be preserved if
  * the annotated code is reachable in the final application build.
  *
+ * Read a static field on a subclass of a known type:
+ *
+ * @sample androidx.annotation.keep.samples.usesReflectionToAccessFieldSample_classConstant
+ *
+ * Read a Kotlin `object`'s `INSTANCE` field by class name:
+ *
+ * @sample androidx.annotation.keep.samples.usesReflectionToAccessFieldSample_className
  * @see UsesReflectionToConstruct
  * @see UsesReflectionToAccessMethod
  */

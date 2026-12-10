@@ -36,6 +36,13 @@ package androidx.annotation.keep
  * `@UsesReflection***` annotations, as they will keep conditionally, rather than unconditionally as
  * this annotation does.
  *
+ * Keep a class and backing field read from native code via JNI:
+ *
+ * @sample androidx.annotation.keep.samples.unconditionallyKeepSample_jniClassAndField
+ *
+ * Keep a constructor and callback method invoked from native code via JNI:
+ *
+ * @sample androidx.annotation.keep.samples.unconditionallyKeepSample_jniConstructorAndMethod
  * @see UsesReflectionToConstruct
  * @see UsesReflectionToAccessMethod
  * @see UsesReflectionToAccessField

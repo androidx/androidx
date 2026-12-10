@@ -19,6 +19,8 @@ package androidx.annotation.keep.samples
 import androidx.annotation.Sampled
 import androidx.annotation.keep.UsesReflectionToConstruct
 
+interface StartupTask
+
 open class PaymentProcessor
 
 class TransactionAccess
@@ -26,13 +28,14 @@ class TransactionAccess
 @Sampled
 fun usesReflectionToConstructSample_default() {
     @UsesReflectionToConstruct(
-        className = "com.example.PaymentProcessorImpl",
-        parameterTypes = [], // default constructor, no parameters
+        classConstant = StartupTask::class,
+        parameterTypes = [], // Empty array keeps only the no-arg constructor; omit to keep all.
     )
-    fun constructMyType() {
-        // impl class isn't always present, instantiate with reflection to attempt to discover
-        Class.forName("com.example.PaymentProcessorImpl").getDeclaredConstructor().newInstance()
-            as PaymentProcessor
+    fun createTask(className: String): StartupTask {
+        return Class.forName(className)
+            .asSubclass(StartupTask::class.java)
+            .getConstructor()
+            .newInstance()
     }
 }
 
@@ -42,10 +45,13 @@ fun usesReflectionToConstructSample_parameters() {
         className = "com.example.PaymentProcessorImpl",
         parameterTypes = [TransactionAccess::class, Long::class],
     )
-    fun constructMyType(transactionAccess: TransactionAccess, timeout: Long) {
-        // impl class isn't always present, instantiate with reflection to attempt to discover
-        Class.forName("com.example.PaymentProcessorImpl")
-            .getDeclaredConstructor(TransactionAccess::class.java, Long::class.java)
-            .newInstance() as PaymentProcessor
+    fun createPaymentProcessor(
+        transactionAccess: TransactionAccess,
+        timeoutMs: Long,
+    ): PaymentProcessor {
+        return Class.forName("com.example.PaymentProcessorImpl")
+            .asSubclass(PaymentProcessor::class.java)
+            .getConstructor(TransactionAccess::class.java, Long::class.java)
+            .newInstance(transactionAccess, timeoutMs)
     }
 }
