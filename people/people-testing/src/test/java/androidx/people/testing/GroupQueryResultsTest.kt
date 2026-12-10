@@ -120,6 +120,89 @@ class GroupQueryResultsTest {
         assertThat(result.unhandledQuery).isEqualTo(query)
     }
 
+    @Test
+    fun groupQueryResult_emptyQuery_isEmpty() {
+        val emptyQuery = groupQueryResult(query).unhandledQuery
+
+        val result = groupQueryResult(emptyQuery)
+
+        assertThat(result.matches).isEmpty()
+        assertThat(result.handledQuery.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun addMatch_sameGroupTwice_reportsItOnce() {
+        val result =
+            groupQueryResult(query) {
+                addMatch(family, familyKey)
+                addMatch(family, familyKey)
+            }
+
+        assertThat(result.matches).containsExactly(GroupMatch(family, setOf(familyKey)))
+    }
+
+    @Test
+    fun addMatchIterable_reportsTheMatch() {
+        val result = groupQueryResult(query) { addMatch(family, listOf(familyKey)) }
+
+        assertThat(result.matches).containsExactly(GroupMatch(family, setOf(familyKey)))
+    }
+
+    @Test
+    fun addMatch_anotherGroupsLookupKey_throws() {
+        assertThrows(IllegalArgumentException::class.java) {
+            groupQueryResult(query) { addMatch(family, workKey) }
+        }
+    }
+
+    @Test
+    fun addMatch_groupFromAnotherDirectory_throws() {
+        val voipFamily = group(GroupId(VOIP, FAMILY))
+
+        assertThrows(IllegalArgumentException::class.java) {
+            groupQueryResult(query) { addMatch(voipFamily, familyKey) }
+        }
+    }
+
+    @Test
+    fun addMatchesIterable_reportsEveryMatch() {
+        val work = group(GroupId(CHAT, WORK))
+        val reported =
+            listOf(GroupMatch(family, setOf(familyKey)), GroupMatch(work, setOf(workKey)))
+
+        val result = groupQueryResult(query) { addMatches(reported) }
+
+        assertThat(result.matches).containsExactlyElementsIn(reported)
+    }
+
+    @Test
+    fun addUnhandledIterable_reportsThemAsUnhandled() {
+        val result = groupQueryResult(query) { addUnhandled(CHAT, listOf(workKey)) }
+
+        assertThat(result.unhandledQuery).isEqualTo(groupQuery(CHAT) { addLookupKeys(WORK) })
+    }
+
+    @Test
+    fun addUnhandledQuery_criterionNotInTheQuery_throws() {
+        assertThrows(IllegalArgumentException::class.java) {
+            groupQueryResult(query) { addUnhandled(groupQuery(VOIP) { addLookupKeys(FAMILY) }) }
+        }
+    }
+
+    @Test
+    fun addUnhandledDirectory_reportsItsCriteriaAsUnhandled() {
+        val result = groupQueryResult(query) { addUnhandled(CHAT) }
+
+        assertThat(result.unhandledQuery).isEqualTo(query)
+    }
+
+    @Test
+    fun addUnhandledDirectory_notInTheQuery_throws() {
+        assertThrows(IllegalArgumentException::class.java) {
+            groupQueryResult(query) { addUnhandled(VOIP) }
+        }
+    }
+
     private companion object {
         const val CHAT = "com.example.chat"
         const val VOIP = "com.example.voip"

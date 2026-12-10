@@ -1,2 +1,87 @@
 // Signature format: 5.0
 // - surface=public
+package androidx.people.testing {
+
+  public final class FakePeopleDirectoryClient implements androidx.people.client.PeopleDirectoryClient {
+    ctor public FakePeopleDirectoryClient();
+    ctor @BytecodeOnly public FakePeopleDirectoryClient(kotlin.jvm.functions.Function1!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor public FakePeopleDirectoryClient(optional kotlin.jvm.functions.Function1<? super androidx.people.testing.FakePeopleDirectoryClientScope,kotlin.Unit> block);
+    method public void clearHistory();
+    method public suspend Object? createInteractionRequest(androidx.people.PeopleInteraction interaction, kotlin.coroutines.Continuation<? super android.app.PendingIntent?>);
+    method @InaccessibleFromKotlin public java.util.List<androidx.people.GroupQuery> getGroupQueries();
+    method @InaccessibleFromKotlin public java.util.List<androidx.people.PeopleInteraction> getInteractionRequests();
+    method @InaccessibleFromKotlin public java.util.List<androidx.people.PersonQuery> getPersonQueries();
+    method public suspend Object? isAvailable(kotlin.coroutines.Continuation<? super java.lang.Boolean>);
+    method public kotlinx.coroutines.flow.Flow<java.util.List<androidx.people.DirectoryInfo>> observeDirectories();
+    method public kotlinx.coroutines.flow.Flow<androidx.people.GroupQueryResult> observeGroups(androidx.people.GroupQuery query);
+    method public kotlinx.coroutines.flow.Flow<androidx.people.PersonQueryResult> observePersons(androidx.people.PersonQuery query);
+    method public suspend Object? queryDirectories(kotlin.coroutines.Continuation<? super java.util.List<androidx.people.DirectoryInfo>>);
+    method public suspend Object? queryGroups(androidx.people.GroupQuery query, kotlin.coroutines.Continuation<? super androidx.people.GroupQueryResult>);
+    method public suspend Object? queryPersons(androidx.people.PersonQuery query, kotlin.coroutines.Continuation<? super androidx.people.PersonQueryResult>);
+    method public void update(kotlin.jvm.functions.Function1<? super androidx.people.testing.FakePeopleDirectoryClientScope,kotlin.Unit> block);
+    property public java.util.List<androidx.people.GroupQuery> groupQueries;
+    property public java.util.List<androidx.people.PeopleInteraction> interactionRequests;
+    property public java.util.List<androidx.people.PersonQuery> personQueries;
+  }
+
+  @androidx.people.PeopleQueryDsl public final class FakePeopleDirectoryClientScope {
+    method public void clearUnhandled();
+    method public void clearUnhandled(androidx.people.GroupQuery query);
+    method public void clearUnhandled(androidx.people.PersonQuery query);
+    method public void clearUnhandled(String directoryPackage);
+    method @InaccessibleFromKotlin public kotlin.jvm.functions.Function1<androidx.people.PeopleInteraction,android.app.PendingIntent?> getInteractionHandler();
+    method @InaccessibleFromKotlin public Exception? getQueryFailure();
+    method @InaccessibleFromKotlin public boolean isAvailable();
+    method public void markUnhandled(androidx.people.GroupQuery query);
+    method public void markUnhandled(androidx.people.PersonQuery query);
+    method public void markUnhandled(String directoryPackage);
+    method public void putDirectory(String packageName, optional String providerAuthority);
+    method @BytecodeOnly public static void putDirectory$default(androidx.people.testing.FakePeopleDirectoryClientScope!, String!, String!, int, Object!);
+    method public void putGroup(androidx.people.Group group);
+    method public void putPerson(androidx.people.Person person, androidx.people.Criterion... criteria);
+    method public void putPerson(androidx.people.Person person, Iterable<? extends androidx.people.Criterion> criteria);
+    method public void removeDirectory(String packageName);
+    method public void removeGroup(androidx.people.GroupId id);
+    method public void removePerson(androidx.people.PersonId id);
+    method @InaccessibleFromKotlin public void setAvailable(boolean);
+    method @InaccessibleFromKotlin public void setInteractionHandler(kotlin.jvm.functions.Function1<? super androidx.people.PeopleInteraction,android.app.PendingIntent?>);
+    method @InaccessibleFromKotlin public void setQueryFailure(Exception?);
+    property public kotlin.jvm.functions.Function1<androidx.people.PeopleInteraction,android.app.PendingIntent?> interactionHandler;
+    property public boolean isAvailable;
+    property public Exception? queryFailure;
+  }
+
+  @androidx.people.PeopleQueryDsl public final class GroupQueryResultScope {
+    method public void addMatch(androidx.people.Group group, androidx.people.Criterion criterion, androidx.people.Criterion... moreCriteria);
+    method public void addMatch(androidx.people.Group group, Iterable<? extends androidx.people.Criterion> criteria);
+    method public void addMatches(androidx.people.GroupMatch... matches);
+    method public void addMatches(Iterable<androidx.people.GroupMatch> matches);
+    method public void addUnhandled(androidx.people.GroupQuery query);
+    method public void addUnhandled(String directoryPackage);
+    method public void addUnhandled(String directoryPackage, androidx.people.Criterion criterion, androidx.people.Criterion... moreCriteria);
+    method public void addUnhandled(String directoryPackage, Iterable<? extends androidx.people.Criterion> criteria);
+  }
+
+  public final class GroupQueryResults {
+    method public static androidx.people.GroupQueryResult groupQueryResult(androidx.people.GroupQuery query, optional kotlin.jvm.functions.Function1<? super androidx.people.testing.GroupQueryResultScope,kotlin.Unit> block);
+    method @BytecodeOnly public static androidx.people.GroupQueryResult! groupQueryResult$default(androidx.people.GroupQuery!, kotlin.jvm.functions.Function1!, int, Object!);
+  }
+
+  @androidx.people.PeopleQueryDsl public final class PersonQueryResultScope {
+    method public void addMatch(androidx.people.Person person, androidx.people.Criterion criterion, androidx.people.Criterion... moreCriteria);
+    method public void addMatch(androidx.people.Person person, Iterable<? extends androidx.people.Criterion> criteria);
+    method public void addMatches(androidx.people.PersonMatch... matches);
+    method public void addMatches(Iterable<androidx.people.PersonMatch> matches);
+    method public void addUnhandled(androidx.people.PersonQuery query);
+    method public void addUnhandled(String directoryPackage);
+    method public void addUnhandled(String directoryPackage, androidx.people.Criterion criterion, androidx.people.Criterion... moreCriteria);
+    method public void addUnhandled(String directoryPackage, Iterable<? extends androidx.people.Criterion> criteria);
+  }
+
+  public final class PersonQueryResults {
+    method public static androidx.people.PersonQueryResult personQueryResult(androidx.people.PersonQuery query, optional kotlin.jvm.functions.Function1<? super androidx.people.testing.PersonQueryResultScope,kotlin.Unit> block);
+    method @BytecodeOnly public static androidx.people.PersonQueryResult! personQueryResult$default(androidx.people.PersonQuery!, kotlin.jvm.functions.Function1!, int, Object!);
+  }
+
+}
+

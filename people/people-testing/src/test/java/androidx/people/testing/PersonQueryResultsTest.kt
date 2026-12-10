@@ -197,6 +197,104 @@ class PersonQueryResultsTest {
         }
     }
 
+    @Test
+    fun personQueryResult_emptyQuery_isEmpty() {
+        val emptyQuery = personQueryResult(query).unhandledQuery
+
+        val result = personQueryResult(emptyQuery)
+
+        assertThat(result.matches).isEmpty()
+        assertThat(result.handledQuery.isEmpty()).isTrue()
+        assertThat(result.unhandledQuery.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun personQueryResult_scopeUsedAfterBuilding_doesNotChangeTheResult() {
+        lateinit var escapedScope: PersonQueryResultScope
+        val result =
+            personQueryResult(query) {
+                escapedScope = this
+                addMatch(alice, phone)
+            }
+
+        escapedScope.addMatch(alice, email)
+
+        assertThat(result.matches).containsExactly(PersonMatch(alice, setOf(phone)))
+    }
+
+    @Test
+    fun addMatchIterable_reportsTheMatch() {
+        val result = personQueryResult(query) { addMatch(alice, listOf(phone, email)) }
+
+        assertThat(result.matches).containsExactly(PersonMatch(alice, setOf(phone, email)))
+    }
+
+    @Test
+    fun addMatch_anotherPersonsLookupKey_throws() {
+        val withLookupKeys = personQuery(VOIP) { addLookupKeys("alice", "bob") }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            personQueryResult(withLookupKeys) { addMatch(alice, Criterion.PersonLookupKey("bob")) }
+        }
+    }
+
+    @Test
+    fun addMatch_itsOwnLookupKey_reportsTheMatch() {
+        val ownKey = Criterion.PersonLookupKey("alice")
+        val withLookupKey = personQuery(VOIP) { addLookupKeys("alice") }
+
+        val result = personQueryResult(withLookupKey) { addMatch(alice, ownKey) }
+
+        assertThat(result.matches).containsExactly(PersonMatch(alice, setOf(ownKey)))
+    }
+
+    @Test
+    fun addMatchesIterable_reportsEveryMatch() {
+        val bob = person(PersonId(VOIP, "bob"))
+        val reported = listOf(PersonMatch(alice, setOf(phone)), PersonMatch(bob, setOf(email)))
+
+        val result = personQueryResult(query) { addMatches(reported) }
+
+        assertThat(result.matches).containsExactlyElementsIn(reported)
+    }
+
+    @Test
+    fun addMatches_samePersonTwice_mergesTheCriteria() {
+        val result =
+            personQueryResult(query) {
+                addMatches(PersonMatch(alice, setOf(phone)), PersonMatch(alice, setOf(email)))
+            }
+
+        assertThat(result.matches).containsExactly(PersonMatch(alice, setOf(phone, email)))
+    }
+
+    @Test
+    fun addUnhandledIterable_reportsThemAsUnhandled() {
+        val result = personQueryResult(query) { addUnhandled(CHAT, listOf(phone)) }
+
+        assertThat(result.unhandledQuery).isEqualTo(personQuery(CHAT) { addPhones(PHONE) })
+    }
+
+    @Test
+    fun addUnhandledDirectory_reportsItsCriteriaAsUnhandled() {
+        val result = personQueryResult(query) { addUnhandled(VOIP) }
+
+        assertThat(result.unhandledQuery)
+            .isEqualTo(
+                personQuery(VOIP) {
+                    addPhones(PHONE, OTHER_PHONE)
+                    addEmails(EMAIL)
+                }
+            )
+    }
+
+    @Test
+    fun addUnhandledDirectory_notInTheQuery_throws() {
+        assertThrows(IllegalArgumentException::class.java) {
+            personQueryResult(query) { addUnhandled(SMS) }
+        }
+    }
+
     private companion object {
         const val VOIP = "com.example.voip"
         const val CHAT = "com.example.chat"

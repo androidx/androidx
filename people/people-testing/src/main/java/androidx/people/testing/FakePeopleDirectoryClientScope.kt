@@ -17,7 +17,6 @@
 package androidx.people.testing
 
 import android.app.PendingIntent
-import androidx.annotation.RestrictTo
 import androidx.people.Criterion
 import androidx.people.DirectoryInfo
 import androidx.people.Group
@@ -33,8 +32,6 @@ import androidx.people.client.PeopleDirectoryClient
 import androidx.people.testing.internal.FakePeopleState
 import androidx.people.testing.internal.StoredPerson
 
-// TODO(b/562550480): Unhide the androidx.people.testing API once it has been reviewed.
-
 /**
  * Receiver scope for configuring what a [FakePeopleDirectoryClient] serves, used by its constructor
  * and by [FakePeopleDirectoryClient.update].
@@ -48,7 +45,6 @@ import androidx.people.testing.internal.StoredPerson
  * Changes made in one block are applied together, so collectors of the client's flows see at most
  * one new result for them.
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @PeopleQueryDsl
 public class FakePeopleDirectoryClientScope internal constructor(state: FakePeopleState) {
 
@@ -68,7 +64,10 @@ public class FakePeopleDirectoryClientScope internal constructor(state: FakePeop
      *
      * Applies to the `query*` functions, and terminates the flows of the `observe*` functions, for
      * example to simulate a missing `READ_CONTACTS` grant with a [SecurityException]. Ignored while
-     * [isAvailable] is `false`, since no People Provider is read then.
+     * [isAvailable] is `false`, since no People Provider is read then, and for empty queries, which
+     * are answered without reading it. Does not affect
+     * [PeopleDirectoryClient.createInteractionRequest]; to make that fail, throw from
+     * [interactionHandler].
      */
     public var queryFailure: Exception? = state.queryFailure
 
@@ -96,19 +95,22 @@ public class FakePeopleDirectoryClientScope internal constructor(state: FakePeop
      * @param packageName the package name of the People Directory application.
      * @param providerAuthority the authority reported in [DirectoryInfo.providerAuthority],
      *   `<packageName>.people` by default.
-     * @throws IllegalArgumentException if [packageName] is empty.
+     * @throws IllegalArgumentException if [packageName] or [providerAuthority] is empty.
      */
     public fun putDirectory(
         packageName: String,
         providerAuthority: String = "$packageName.people",
     ) {
         require(packageName.isNotEmpty()) { "A directory package must not be empty." }
+        require(providerAuthority.isNotEmpty()) { "A provider authority must not be empty." }
         directories[packageName] = DirectoryInfo(packageName, providerAuthority)
     }
 
     /**
      * Unregisters the People Directory application [packageName], together with its persons,
      * groups, and unhandled state.
+     *
+     * @param packageName the package name of the People Directory application.
      */
     public fun removeDirectory(packageName: String) {
         directories.remove(packageName)
@@ -126,8 +128,10 @@ public class FakePeopleDirectoryClientScope internal constructor(state: FakePeop
      * [Criterion.GroupLookupKey] of each group it belongs to. Criteria are matched by exact value,
      * as supplied.
      *
+     * @param person the person to store.
+     * @param criteria the criteria that match [person], besides its own lookup key.
      * @throws IllegalArgumentException if [criteria] contain a [Criterion.PersonLookupKey] other
-     *   than the person's own.
+     *   than the person's own, or if the directory package of [person] is empty.
      */
     public fun putPerson(person: Person, vararg criteria: Criterion) {
         putPerson(person, criteria.asList())
@@ -142,18 +146,30 @@ public class FakePeopleDirectoryClientScope internal constructor(state: FakePeop
      * [Criterion.GroupLookupKey] of each group it belongs to. Criteria are matched by exact value,
      * as supplied.
      *
+     * @param person the person to store.
+     * @param criteria the criteria that match [person], besides its own lookup key.
      * @throws IllegalArgumentException if [criteria] contain a [Criterion.PersonLookupKey] other
-     *   than the person's own.
+     *   than the person's own, or if the directory package of [person] is empty.
      */
     public fun putPerson(person: Person, criteria: Iterable<Criterion>) {
         val ownKey = Criterion.PersonLookupKey(person.id.lookupKey)
-        val otherKeys = criteria.filter { it is Criterion.PersonLookupKey && it != ownKey }
-        require(otherKeys.isEmpty()) { "$otherKeys are not the lookup key of ${person.id}" }
+        // Reads criteria once, so that single-pass iterables work.
+        val storedCriteria = linkedSetOf<Criterion>(ownKey)
+        for (criterion in criteria) {
+            require(criterion !is Criterion.PersonLookupKey || criterion == ownKey) {
+                "$criterion is not the lookup key of ${person.id}"
+            }
+            storedCriteria += criterion
+        }
         registerDirectoryOf(person.id.directoryPackage)
-        persons[person.id] = StoredPerson(person, linkedSetOf<Criterion>(ownKey) + criteria)
+        persons[person.id] = StoredPerson(person, storedCriteria)
     }
 
-    /** Removes the person identified by [id], if any. */
+    /**
+     * Removes the person identified by [id], if any.
+     *
+     * @param id the identifier of the person to remove.
+     */
     public fun removePerson(id: PersonId) {
         persons.remove(id)
     }
@@ -164,13 +180,20 @@ public class FakePeopleDirectoryClientScope internal constructor(state: FakePeop
      *
      * The group matches its own [Criterion.GroupLookupKey]. To add a member, pass that key to
      * [putPerson].
+     *
+     * @param group the group to store.
+     * @throws IllegalArgumentException if the directory package of [group] is empty.
      */
     public fun putGroup(group: Group) {
         registerDirectoryOf(group.id.directoryPackage)
         groups[group.id] = group
     }
 
-    /** Removes the group identified by [id], if any. */
+    /**
+     * Removes the group identified by [id], if any.
+     *
+     * @param id the identifier of the group to remove.
+     */
     public fun removeGroup(id: GroupId) {
         groups.remove(id)
     }
@@ -178,17 +201,29 @@ public class FakePeopleDirectoryClientScope internal constructor(state: FakePeop
     /**
      * Marks every criterion addressed to the People Directory application [directoryPackage] as
      * unhandled, for example to simulate a directory that has not synced yet or timed out.
+     *
+     * @param directoryPackage the package of the People Directory application.
+     * @throws IllegalArgumentException if [directoryPackage] is empty.
      */
     public fun markUnhandled(directoryPackage: String) {
+        require(directoryPackage.isNotEmpty()) { "A directory package must not be empty." }
         unhandledDirectories += directoryPackage
     }
 
-    /** Marks every person criterion of [query] as unhandled. */
+    /**
+     * Marks every person criterion of [query] as unhandled.
+     *
+     * @param query the criteria to mark, keyed by directory.
+     */
     public fun markUnhandled(query: PersonQuery) {
         unhandledPersonCriteria.addAll(query.directoryPackages, query::criteriaFor)
     }
 
-    /** Marks every group criterion of [query] as unhandled. */
+    /**
+     * Marks every group criterion of [query] as unhandled.
+     *
+     * @param query the criteria to mark, keyed by directory.
+     */
     public fun markUnhandled(query: GroupQuery) {
         unhandledGroupCriteria.addAll(query.directoryPackages, query::criteriaFor)
     }
@@ -196,6 +231,8 @@ public class FakePeopleDirectoryClientScope internal constructor(state: FakePeop
     /**
      * Clears all unhandled state of the People Directory application [directoryPackage], so that
      * every criterion addressed to it is handled.
+     *
+     * @param directoryPackage the package of the People Directory application.
      */
     public fun clearUnhandled(directoryPackage: String) {
         unhandledDirectories -= directoryPackage
@@ -205,7 +242,9 @@ public class FakePeopleDirectoryClientScope internal constructor(state: FakePeop
 
     /**
      * Clears the unhandled marks of the person criteria of [query]. Criteria addressed to a
-     * directory marked with `markUnhandled(directoryPackage)` remain unhandled.
+     * directory marked unhandled with [markUnhandled] remain unhandled.
+     *
+     * @param query the criteria to clear, keyed by directory.
      */
     public fun clearUnhandled(query: PersonQuery) {
         unhandledPersonCriteria.removeAll(query.directoryPackages, query::criteriaFor)
@@ -213,7 +252,9 @@ public class FakePeopleDirectoryClientScope internal constructor(state: FakePeop
 
     /**
      * Clears the unhandled marks of the group criteria of [query]. Criteria addressed to a
-     * directory marked with `markUnhandled(directoryPackage)` remain unhandled.
+     * directory marked unhandled with [markUnhandled] remain unhandled.
+     *
+     * @param query the criteria to clear, keyed by directory.
      */
     public fun clearUnhandled(query: GroupQuery) {
         unhandledGroupCriteria.removeAll(query.directoryPackages, query::criteriaFor)
