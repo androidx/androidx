@@ -18,7 +18,6 @@ package androidx.glance.adaptive.appwidget
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
-import android.os.Bundle
 import androidx.glance.adaptive.appwidget.BaseWidgetDelegateTestRule.OtherReceiver
 import androidx.glance.adaptive.appwidget.BaseWidgetDelegateTestRule.TestReceiver
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
@@ -55,24 +54,6 @@ class BaseWidgetDelegateActiveInstancesTest {
         rule.registerReceiverInManifest(TestReceiver::class.java.name)
 
         assertThat(rule.delegate().getActiveInstances("test_widget")).isEmpty()
-    }
-
-    @Test
-    fun getActiveInstances_removesWidgetIdKeyFromReturnedOptions() = runTest {
-        rule.setupBoundWidget(
-            851,
-            TestReceiver::class.java.name,
-            widgetId = "widget_a",
-            extraOptions = Bundle().apply { putString("config_key", "config_value") },
-        )
-        rule.registerReceiverInManifest(TestReceiver::class.java.name)
-
-        val instance = rule.delegate().getActiveInstances("test_widget").single()
-
-        assertThat(instance.widgetId).isEqualTo("widget_a")
-        assertThat(instance.options.containsKey(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID))
-            .isFalse()
-        assertThat(instance.options.getString("config_key")).isEqualTo("config_value")
     }
 
     @Test
@@ -177,29 +158,6 @@ class BaseWidgetDelegateActiveInstancesTest {
         val instances = rule.delegate().getActiveInstances("test_widget")
 
         assertThat(instances.map { it.widgetId }).containsExactly("mine")
-    }
-
-    @Test
-    fun getActiveInstances_withWidgetIdPlacedTwice_retainsLowestAppWidgetIdOptions() = runTest {
-        // Registered highest-first so that a correct result cannot come from insertion order.
-        rule.setupBoundWidget(
-            652,
-            TestReceiver::class.java.name,
-            widgetId = "shared",
-            extraOptions = Bundle().apply { putString("config_key", "from_652") },
-        )
-        rule.setupBoundWidget(
-            651,
-            TestReceiver::class.java.name,
-            widgetId = "shared",
-            extraOptions = Bundle().apply { putString("config_key", "from_651") },
-        )
-        rule.registerReceiverInManifest(TestReceiver::class.java.name)
-
-        val instances = rule.delegate().getActiveInstances("test_widget")
-
-        assertThat(instances).hasSize(1)
-        assertThat(instances.single().options.getString("config_key")).isEqualTo("from_651")
     }
 
     @Test

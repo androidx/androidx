@@ -18,7 +18,6 @@ package androidx.glance.adaptive.appwidget
 
 import android.app.Activity
 import android.content.Context
-import android.os.Bundle
 import android.widget.RemoteViews
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
@@ -72,14 +71,12 @@ class GlanceAdaptiveAppWidgetManagerTest {
         val widgetName: String,
         val widgetId: String?,
         val initialData: GlanceAdaptiveTemplate?,
-        val options: Bundle,
     )
 
     /** Arguments of one [GlanceAdaptiveAppWidgetDelegate.setConfigurationResult] call. */
     private data class SetConfigurationResultCall(
         val activity: Activity,
         val widgetId: String?,
-        val options: Bundle,
     )
 
     /** AppWidget delegate that records the previews, pin requests, and configuration results. */
@@ -105,18 +102,13 @@ class GlanceAdaptiveAppWidgetManagerTest {
             widgetName: String,
             widgetId: String?,
             initialData: GlanceAdaptiveTemplate?,
-            options: Bundle,
         ): Boolean {
-            requestPinCalls += RequestPinCall(widgetName, widgetId, initialData, options)
+            requestPinCalls += RequestPinCall(widgetName, widgetId, initialData)
             return true
         }
 
-        override fun setConfigurationResult(
-            activity: Activity,
-            widgetId: String?,
-            options: Bundle,
-        ) {
-            setConfigurationResultCalls += SetConfigurationResultCall(activity, widgetId, options)
+        override fun setConfigurationResult(activity: Activity, widgetId: String?) {
+            setConfigurationResultCalls += SetConfigurationResultCall(activity, widgetId)
         }
     }
 
@@ -169,19 +161,17 @@ class GlanceAdaptiveAppWidgetManagerTest {
         val delegate = FakeAppWidgetDelegate()
         val manager = GlanceAdaptiveWidgetManager(delegate)
         val initialData = TestTemplate()
-        val options = Bundle().apply { putString("config_key", "config_value") }
 
         val result =
             manager.requestPin(
                 widgetName = "test_widget",
                 widgetId = "instance_1",
                 initialData = initialData,
-                options = options,
             )
 
         assertThat(result).isTrue()
         assertThat(delegate.requestPinCalls)
-            .containsExactly(RequestPinCall("test_widget", "instance_1", initialData, options))
+            .containsExactly(RequestPinCall("test_widget", "instance_1", initialData))
     }
 
     @Test
@@ -193,12 +183,7 @@ class GlanceAdaptiveAppWidgetManagerTest {
 
         assertThat(delegate.requestPinCalls)
             .containsExactly(
-                RequestPinCall(
-                    widgetName = "test_widget",
-                    widgetId = null,
-                    initialData = null,
-                    options = Bundle.EMPTY,
-                )
+                RequestPinCall(widgetName = "test_widget", widgetId = null, initialData = null)
             )
     }
 
@@ -218,16 +203,11 @@ class GlanceAdaptiveAppWidgetManagerTest {
         val delegate = FakeAppWidgetDelegate()
         val manager = GlanceAdaptiveWidgetManager(delegate)
         val activity = Robolectric.buildActivity(Activity::class.java).get()
-        val options = Bundle().apply { putString("meal_window", "lunch") }
 
-        manager.setConfigurationResult(
-            activity = activity,
-            widgetId = "window_lunch",
-            options = options,
-        )
+        manager.setConfigurationResult(activity = activity, widgetId = "window_lunch")
 
         assertThat(delegate.setConfigurationResultCalls)
-            .containsExactly(SetConfigurationResultCall(activity, "window_lunch", options))
+            .containsExactly(SetConfigurationResultCall(activity, "window_lunch"))
     }
 
     @Test
@@ -239,13 +219,7 @@ class GlanceAdaptiveAppWidgetManagerTest {
         manager.setConfigurationResult(activity = activity)
 
         assertThat(delegate.setConfigurationResultCalls)
-            .containsExactly(
-                SetConfigurationResultCall(
-                    activity = activity,
-                    widgetId = null,
-                    options = Bundle.EMPTY,
-                )
-            )
+            .containsExactly(SetConfigurationResultCall(activity = activity, widgetId = null))
     }
 
     @Test
