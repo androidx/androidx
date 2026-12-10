@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 
 /** Device hardware capabilities. */
 public class XrDevice
-private constructor(
+internal constructor(
     /**
      * The [Context] associated with this device.
      *
@@ -114,7 +114,7 @@ private constructor(
         /** Name of the virtual display that the system creates for a Projected device. */
         internal const val PROJECTED_DISPLAY_NAME = "ProjectionDisplay"
 
-        private val CAPABILITY_FACTORY_PROVIDERS =
+        internal val CAPABILITY_FACTORY_PROVIDERS =
             listOf(
                 "androidx.xr.runtime.openxr.OpenXrDeviceCapabilityProviderFactory",
                 "androidx.xr.projected.ProjectedDeviceCapabilityProviderFactory",
