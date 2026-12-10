@@ -57,9 +57,9 @@ class RemoteComposeUiTestTest {
 
     @Test
     fun runRemoteComposeUiTest_rendersAndCaptures() = runRemoteComposeUiTest {
-        setContent(RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)) {
-            RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Green.rc))
-        }
+        setUpDisplayInfo(RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160))
+
+        setContent { RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Green.rc)) }
 
         val bitmap = captureRootToImage().asAndroidBitmap()
         assertThat(bitmap.width).isEqualTo(120)
@@ -71,7 +71,9 @@ class RemoteComposeUiTestTest {
     fun runRemoteComposeUiTest_withConfig_forwardsConfigAndCaptures() =
         runRemoteComposeUiTest(ComposeUiTestConfig(runTestContext = CoroutineName("custom"))) {
             assertThat(coroutineContext[CoroutineName]?.name).isEqualTo("custom")
-            setContent(RemoteCreationDisplayInfo(width = 100, height = 60, densityDpi = 160)) {
+            setUpDisplayInfo(RemoteCreationDisplayInfo(width = 100, height = 60, densityDpi = 160))
+
+            setContent {
                 RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Blue.rc))
             }
 
@@ -85,7 +87,9 @@ class RemoteComposeUiTestTest {
     fun runAndroidRemoteComposeUiTest_reified_launchesCustomActivityAndCaptures() =
         runAndroidRemoteComposeUiTest<CustomTestActivity> {
             assertThat(activity).isInstanceOf(CustomTestActivity::class.java)
-            setContent(RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)) {
+            setUpDisplayInfo(RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160))
+
+            setContent {
                 RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
             }
 
@@ -103,7 +107,9 @@ class RemoteComposeUiTestTest {
         ) {
             assertThat(coroutineContext[CoroutineName]?.name).isEqualTo("custom-android")
             assertThat(activity).isInstanceOf(CustomTestActivity::class.java)
-            setContent(RemoteCreationDisplayInfo(width = 90, height = 60, densityDpi = 160)) {
+            setUpDisplayInfo(RemoteCreationDisplayInfo(width = 90, height = 60, densityDpi = 160))
+
+            setContent {
                 RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Yellow.rc))
             }
 
@@ -126,7 +132,8 @@ class RemoteComposeUiTestTest {
                         }
                 }
             registerIdlingResource(resource)
-            setContent(RemoteCreationDisplayInfo(width = 40, height = 40, densityDpi = 160)) {
+            setUpDisplayInfo(RemoteCreationDisplayInfo(width = 40, height = 40, densityDpi = 160))
+            setContent {
                 RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Green.rc))
             }
             captureRootToImage()
@@ -135,7 +142,8 @@ class RemoteComposeUiTestTest {
         }
 
     @Test
-    fun setContent_withConfiguredDisplayInfo_rendersAndCaptures() = runRemoteComposeUiTest {
+    fun setUpDisplayInfo_calledAgain_replacesPreviousDisplayInfo() = runRemoteComposeUiTest {
+        setUpDisplayInfo(RemoteCreationDisplayInfo(width = 40, height = 40, densityDpi = 160))
         setUpDisplayInfo(RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160))
 
         setContent { GreenBox() }
@@ -166,34 +174,6 @@ class RemoteComposeUiTestTest {
         }
 
     @Test
-    fun setContent_withDisplayInfoArgumentAfterSetUpDisplayInfo_throwsIllegalStateException() =
-        runRemoteComposeUiTest {
-            setUpDisplayInfo(DISPLAY_INFO)
-
-            val exception =
-                assertFailsWith<IllegalStateException> { setContent(DISPLAY_INFO) { GreenBox() } }
-
-            assertThat(exception).hasMessageThat().contains("cannot be combined")
-        }
-
-    @Test
-    fun setContent_afterRejectedDisplayInfoArgument_usesDisplayInfoSetAfterwards() =
-        runRemoteComposeUiTest {
-            setUpDisplayInfo(RemoteCreationDisplayInfo(width = 40, height = 40, densityDpi = 160))
-            assertFailsWith<IllegalStateException> {
-                setContent(RemoteCreationDisplayInfo(width = 60, height = 60, densityDpi = 160)) {
-                    GreenBox()
-                }
-            }
-            setUpDisplayInfo(RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160))
-
-            setContent { GreenBox() }
-
-            val bitmap = captureRootToImage().asAndroidBitmap()
-            assertThat(bitmap.width).isEqualTo(120)
-        }
-
-    @Test
     fun setUpDisplayInfo_afterSetContent_throwsIllegalStateException() = runRemoteComposeUiTest {
         setUpDisplayInfo(DISPLAY_INFO)
         setContent { GreenBox() }
@@ -202,17 +182,6 @@ class RemoteComposeUiTestTest {
 
         assertThat(exception).hasMessageThat().contains("setUpDisplayInfo")
     }
-
-    @Test
-    fun setUpDisplayInfo_afterSetContentWithDisplayInfoArgument_throwsIllegalStateException() =
-        runRemoteComposeUiTest {
-            setContent(DISPLAY_INFO) { GreenBox() }
-
-            val exception =
-                assertFailsWith<IllegalStateException> { setUpDisplayInfo(DISPLAY_INFO) }
-
-            assertThat(exception).hasMessageThat().contains("setUpDisplayInfo")
-        }
 
     @Test
     fun setContent_withConfiguredPlayer_playsInsideThePlayerWrapper() = runRemoteComposeUiTest {
@@ -277,17 +246,6 @@ class RemoteComposeUiTestTest {
 
         assertThat(exception).hasMessageThat().contains("setUpPlayer")
     }
-
-    @Test
-    fun setContent_withDisplayInfoArgumentAfterSetUpPlayer_throwsIllegalStateException() =
-        runRemoteComposeUiTest {
-            setUpPlayer()
-
-            val exception =
-                assertFailsWith<IllegalStateException> { setContent(DISPLAY_INFO) { GreenBox() } }
-
-            assertThat(exception).hasMessageThat().contains("cannot be combined")
-        }
 
     @Test
     fun setContent_withConfiguredCreation_usesProfileWriterEventsClockAndCallback() =
@@ -366,17 +324,6 @@ class RemoteComposeUiTestTest {
 
         assertThat(exception).hasMessageThat().contains("setUpCreation")
     }
-
-    @Test
-    fun setContent_withDisplayInfoArgumentAfterSetUpCreation_throwsIllegalStateException() =
-        runRemoteComposeUiTest {
-            setUpCreation()
-
-            val exception =
-                assertFailsWith<IllegalStateException> { setContent(DISPLAY_INFO) { GreenBox() } }
-
-            assertThat(exception).hasMessageThat().contains("cannot be combined")
-        }
 
     companion object {
         private const val NO_WRAPPER = "none"

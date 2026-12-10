@@ -37,12 +37,9 @@ import kotlinx.coroutines.test.TestResult
 /**
  * Provides a scope with Remote Compose content playback helpers.
  *
- * Call [setContent] with a [RemoteCreationDisplayInfo] instead of instantiating
- * [RemoteContentTester] manually.
- *
- * To avoid repeating the same arguments in every [setContent] call, configure the scope with
- * [setUpDisplayInfo], [setUpCreation] and [setUpPlayer] (for example from a helper that the tests
- * share), then call the [setContent] overload that takes only a composable:
+ * Call [setUpDisplayInfo] (and optionally [setUpCreation] and [setUpPlayer]) to configure the
+ * scope, then call [setContent] with a composable instead of instantiating [RemoteContentTester]
+ * manually:
  * ```
  * runRemoteComposeUiTest {
  *     setUpDisplayInfo(RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160))
@@ -51,10 +48,6 @@ import kotlinx.coroutines.test.TestResult
  *     setContent { RemoteBox(modifier = RemoteModifier.fillMaxSize()) }
  * }
  * ```
- *
- * The two ways of setting content cannot be combined: once [setUpDisplayInfo], [setUpCreation] or
- * [setUpPlayer] has been called, the [setContent] overload that takes a [RemoteCreationDisplayInfo]
- * throws instead of ignoring the configuration.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public open class RemoteComposeUiTest internal constructor(composeTest: ComposeUiTest) {
@@ -62,7 +55,7 @@ public open class RemoteComposeUiTest internal constructor(composeTest: ComposeU
     internal val tester: RemoteContentTester = RemoteContentTester(composeTest)
 
     /**
-     * Sets the display info that [setContent] uses when it is called with only a composable.
+     * Sets the display info that [setContent] uses to capture the content and size the player.
      *
      * @param remoteCreationDisplayInfo display info used to capture the content and to size the
      *   player
@@ -73,7 +66,7 @@ public open class RemoteComposeUiTest internal constructor(composeTest: ComposeU
     }
 
     /**
-     * Configures how [setContent] captures the content when it is called with only a composable.
+     * Configures how [setContent] captures the content.
      *
      * Each call replaces the whole creation configuration, so a parameter that is left out goes
      * back to its default.
@@ -102,7 +95,7 @@ public open class RemoteComposeUiTest internal constructor(composeTest: ComposeU
     }
 
     /**
-     * Configures how [setContent] plays the content when it is called with only a composable.
+     * Configures how [setContent] plays the content.
      *
      * Each call replaces the whole player configuration, so a parameter that is left out goes back
      * to its default.
@@ -127,44 +120,6 @@ public open class RemoteComposeUiTest internal constructor(composeTest: ComposeU
      */
     public fun setContent(composable: @RemoteComposable @Composable () -> Unit) {
         tester.setContent(composable)
-    }
-
-    /**
-     * Captures and plays [composable] as the content of the test host, using only the given
-     * arguments.
-     *
-     * This overload cannot be combined with [setUpDisplayInfo], [setUpCreation] or [setUpPlayer],
-     * because it would ignore their configuration.
-     *
-     * @throws IllegalStateException if [setUpDisplayInfo], [setUpCreation] or [setUpPlayer] has
-     *   been called
-     */
-    public fun setContent(
-        remoteCreationDisplayInfo: RemoteCreationDisplayInfo,
-        profile: Profile = RcPlatformProfiles.ANDROIDX,
-        writerEvents: RemoteWriterEvents = RemoteWriterEvents(),
-        clock: RemoteClock = RemoteClock.SYSTEM,
-        creationComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
-            it()
-        },
-        onCoreDocumentCreated: ((CoreDocument) -> Unit)? = null,
-        player: RemoteBaseContentTester.Player = DefaultContentPlayer,
-        playComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
-            it()
-        },
-        composable: @RemoteComposable @Composable () -> Unit,
-    ) {
-        tester.setContent(
-            remoteCreationDisplayInfo = remoteCreationDisplayInfo,
-            profile = profile,
-            writerEvents = writerEvents,
-            clock = clock,
-            creationComposableWrapper = creationComposableWrapper,
-            onCoreDocumentCreated = onCoreDocumentCreated,
-            player = player,
-            playComposableWrapper = playComposableWrapper,
-            composable = composable,
-        )
     }
 }
 

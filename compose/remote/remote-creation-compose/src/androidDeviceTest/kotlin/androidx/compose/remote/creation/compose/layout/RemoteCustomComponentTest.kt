@@ -564,10 +564,9 @@ class RemoteCustomComponentTest {
         val profile = TestProfiles.androidXExperimental
 
         var capturedDoc: CoreDocument? = null
-        setContent(
-            remoteCreationDisplayInfo = creationDisplayInfo,
-            profile = profile,
-            onCoreDocumentCreated = { capturedDoc = it },
+        setUpDisplayInfo(creationDisplayInfo)
+        setUpCreation(profile = profile, onCoreDocumentCreated = { capturedDoc = it })
+        setUpPlayer(
             player =
                 object : RemoteBaseContentTester.Player {
                     @Composable
@@ -579,9 +578,9 @@ class RemoteCustomComponentTest {
                             customSupport = customSupport,
                         )
                     }
-                },
-            composable = content,
+                }
         )
+        setContent(composable = content)
         assertThat(capturedDoc).isNotNull()
         return capturedDoc!!
     }

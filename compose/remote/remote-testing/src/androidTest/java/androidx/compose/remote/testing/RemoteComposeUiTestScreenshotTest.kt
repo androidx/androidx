@@ -53,7 +53,8 @@ class RemoteComposeUiTestScreenshotTest {
     @Test
     fun textValueChange() = runRemoteComposeUiTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        setContent(createRemoteCreationDisplayInfo(context)) {
+        setUpDisplayInfo(createRemoteCreationDisplayInfo(context))
+        setContent {
             val text = remember { MutableRemoteString("Initial") }
             RemoteBox(
                 modifier =
