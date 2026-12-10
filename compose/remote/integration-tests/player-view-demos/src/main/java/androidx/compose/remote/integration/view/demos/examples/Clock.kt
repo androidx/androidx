@@ -113,15 +113,8 @@ fun RcSimpleClock1(
     timeContinuousSec: RemoteFloat = RemoteFloat(FLOAT_CONTINUOUS_SEC),
     timeSeconds: RemoteFloat = RemoteFloat(FLOAT_TIME_IN_SEC),
 ) {
-    var duration: Float = 1.0f
-    var topBezel = "android.colorAccent"
-    var bottomBezel = "android.colorControlNormal"
-    var textColor = "android.textColor"
-    var backgroundColor = "android.colorPrimary"
-    var gmtHandColor = "android.colorError"
-    var tickColor = "android.colorButtonNormal"
     // TODO implement Color theme
-    var days = arrayOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
+    val days = arrayOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
 
     RemoteRow(
         modifier = RemoteModifier.fillMaxSize(),
@@ -141,7 +134,6 @@ fun RcSimpleClock1(
             val bezel2 = Color(0xFF5E1A1A)
 
             val textColor = Color(0xFFAAAAAA)
-            val backgroundColor = Color(0xFF323288)
             val tickColor = Color(0xFF7A7B7B)
             val bezelMarkColor = tickColor
             val hourHandColor = textColor
@@ -265,7 +257,6 @@ fun RcSimpleClock1(
             // =========== DATE Complication ===========
             val dateLeft = centerX + rad - bezel_thick - 115f
             val dateTop = centerY - 30f
-            val dateRight = w - 140f
             val dateBottom = centerY + 30f
             val cx = dateLeft + 40f
             drawRect(
@@ -318,7 +309,6 @@ fun RcSimpleClock1(
                 )
             }
 
-            val edge = 12f
             val gmtColor = Color(0xFFFF0000)
 
             val gmtPath = remotePath {

@@ -63,8 +63,8 @@ public fun RcScope.ganttChart(
     val ends = FloatArray(tasks.size) { tasks[it].end.toFloat() }
     val colors = IntArray(tasks.size) { theme.seriesColor(it) }
     Canvas(modifier = modifier) {
-        var lo = starts.minOrNull() ?: 0f
-        var hi = ends.maxOrNull() ?: 1f
+        val lo = starts.minOrNull() ?: 0f
+        val hi = ends.maxOrNull() ?: 1f
         val yNice = niceAxis(lo, hi, includeZero = false)
         val yLabels = yNice.ticks.map { NumberFormat.auto(yNice.step).format(it) }
         val cart =

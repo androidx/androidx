@@ -276,10 +276,6 @@ class Plot(val data: RcFloat) : PlotBase {
 
     private fun RemoteComposeContextAndroid.plotFill(path: Int, params: PlotParams) {
 
-        val rLeft = params.insertLeft
-        val rTop = params.insertTop
-        val rRight = params.right - params.insertRight
-        val rBottom = params.bottom - params.insertBottom
         //        configPlotFill(painter, params).commit()
         drawPath(path)
         painter.setShader(0).commit()

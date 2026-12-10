@@ -92,7 +92,6 @@ fun fontList(): RemoteComposeWriter {
 
 @Suppress("RestrictedApiAndroidX")
 private fun RemoteComposeContext.getScroll(max: Float): RFloat {
-    val h = ComponentHeight() - max
     val touch =
         addTouch(
             0f,

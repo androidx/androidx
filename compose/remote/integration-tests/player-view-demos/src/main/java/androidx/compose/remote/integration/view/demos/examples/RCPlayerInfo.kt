@@ -38,7 +38,7 @@ fun info(): RemoteComposeWriter {
             RemoteComposeWriter.hTag(Header.DOC_PROFILES, RcProfiles.PROFILE_ANDROIDX),
         ) {
             root {
-                var density = rf(Rc.System.DENSITY) // DENSITY = 1 here
+                val density = rf(Rc.System.DENSITY) // DENSITY = 1 here
                 addDebugMessage("  density = ", density.toFloat())
 
                 // 2.6*18
@@ -53,7 +53,7 @@ fun info(): RemoteComposeWriter {
 
                         val centerX = windowWidth() / 2f + 100f
                         val cx = centerX.toFloat()
-                        var line = rf(Rc.System.DENSITY) * 18f // DENSITY = 3 here
+                        val line = rf(Rc.System.DENSITY) * 18f // DENSITY = 3 here
 
                         // var density = rf(Rc.System.DENSITY)
                         val font_size = rf(Rc.System.FONT_SIZE)
@@ -207,7 +207,7 @@ fun info(): RemoteComposeWriter {
                             (line * (lineNo++)).toFloat(),
                             cx,
                         )
-                        printVar("LIGHT : ", Rc.Sensor.LIGHT, (line * (lineNo++)).toFloat(), cx)
+                        printVar("LIGHT : ", Rc.Sensor.LIGHT, (line * lineNo).toFloat(), cx)
                     }
                 }
             }

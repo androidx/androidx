@@ -162,9 +162,9 @@ fun RcCanvasComponents3(): RemoteComposeContext {
                     var current = 0
                     for (font in fonts) {
                         text(
-                            "${font.file?.name}",
+                            font.file?.name.orEmpty(),
                             fontSize = 64f,
-                            fontFamily = "${font.file?.name}",
+                            fontFamily = font.file?.name,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         current++

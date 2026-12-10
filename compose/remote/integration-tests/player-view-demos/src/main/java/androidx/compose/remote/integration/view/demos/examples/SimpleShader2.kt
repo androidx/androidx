@@ -103,17 +103,16 @@ fun createShaderDoc3(personImage: Bitmap): RemoteComposeContext {
         }
         """
             .trimIndent()
-    val shader =
-        """
-        //        uniform shader myImage;
-                 uniform float2 iResolution;
-                 uniform float iTime;
-                 half4 main(vec2 fragcoord) {
-                   vec3 color = vec3(0.5, 0.2, 0.4);
-                   return vec4(color , 1.0);
-                 }
-        """
-            .trimIndent()
+    """
+    //        uniform shader myImage;
+             uniform float2 iResolution;
+             uniform float iTime;
+             half4 main(vec2 fragcoord) {
+               vec3 color = vec3(0.5, 0.2, 0.4);
+               return vec4(color , 1.0);
+             }
+    """
+        .trimIndent()
 
     return RemoteComposeContextAndroid(
         800,
@@ -131,12 +130,11 @@ fun createShaderDoc3(personImage: Bitmap): RemoteComposeContext {
                     val bId = addBitmap(personImage)
                     painter.setColor(Color.Green.toArgb()).commit()
 
-                    val id =
-                        createShader(COLOR_SHADER_SRC)
-                            .setFloatUniform("iTime", RemoteContext.FLOAT_CONTINUOUS_SEC)
-                            .setFloatUniform("iResolution", 500f, 500f)
-                            .setBitmapUniform("myImage", bId)
-                            .commit()
+                    createShader(COLOR_SHADER_SRC)
+                        .setFloatUniform("iTime", RemoteContext.FLOAT_CONTINUOUS_SEC)
+                        .setFloatUniform("iResolution", 500f, 500f)
+                        .setBitmapUniform("myImage", bId)
+                        .commit()
                     val id2 =
                         createShader(COLOR_SHADER_SRC)
                             .setFloatUniform("iTime", RemoteContext.FLOAT_CONTINUOUS_SEC)

@@ -132,8 +132,6 @@ public fun dnaHelix3D(mode: RcMeshMode): ByteArray =
         Box(Modifier.fillMaxSize()) {
             Canvas(Modifier.fillMaxSize().background(0xFF06161A.toInt())) {
                 paint { color(0xFFFFFFFF.toInt()) }
-                val view = verticalSpinAngle()
-                val tilt = verticalTiltAngle()
                 val spin = continuousSeconds() * 0.5f
                 val rungColors = Palettes.NEON
                 scene3D {
@@ -277,8 +275,6 @@ public fun galaxy3D(mode: RcMeshMode): ByteArray =
         Box(Modifier.fillMaxSize()) {
             Canvas(Modifier.fillMaxSize().background(0xFF05060E.toInt())) {
                 paint { color(0xFFFFFFFF.toInt()) }
-                val view = verticalSpinAngle()
-                val tilt = verticalTiltAngle()
                 val spin = continuousSeconds() * 0.12f
                 scene3D {
                     val star = primitiveSphere(1, 1f, segments = 8f)

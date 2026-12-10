@@ -27,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import java.io.ByteArrayOutputStream
 import java.io.File
 
@@ -55,7 +54,6 @@ fun RemoteComposeDumper(
     onFinished: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
-    val density = LocalDensity.current
 
     val stream = remember { ReusableByteArrayStream(1024 * 1024) }
     var isCaptureFinished by remember { mutableStateOf(false) }
@@ -66,7 +64,6 @@ fun RemoteComposeDumper(
         remember(sample, width, height, densityDpi, fontScale) {
             RemoteCreationDisplayInfo(width, height, densityDpi, fontScale)
         }
-    val virtualDisplay = rememberVirtualDisplay(creationDisplayInfo)
 
     when (sample) {
         is DumperSample.ComposableSample -> {

@@ -677,9 +677,8 @@ fun demoEmbeddedSwitchChild(): RemoteComposeWriter =
 @Suppress("RestrictedApiAndroidX")
 fun demoEmbeddedThreeLevels(): RemoteComposeWriter =
     newDoc(1000, 1300, "Parent -> child -> grandchild") {
-        var master = 0f
         parentPage {
-            master = slider(42f, 200, TRACK_PARENT, FILL_PARENT, 72f)
+            val master = slider(42f, 200, TRACK_PARENT, FILL_PARENT, 72f)
             childrenFrame {
                 childSlot(URL_CHAIN_LEVEL_1) { id ->
                     mapRcDocVariables(id, RemoteComposeWriter.MAP_FORWARD, master, "value")
@@ -706,9 +705,8 @@ fun demoEmbeddedInlineDocuments(): RemoteComposeWriter =
         val sliderDoc = addEmbeddedDocument(buildChildSliderDoc().encodeToByteArray())
         val numberDoc = addEmbeddedDocument(buildChildNumberDoc().encodeToByteArray())
         val numberUrl = addText(RcDocLayout.EMBEDDED_URL_PREFIX + numberDoc)
-        var master = 0f
         parentPage {
-            master = slider(30f, 200, TRACK_PARENT, FILL_PARENT, 72f)
+            val master = slider(30f, 200, TRACK_PARENT, FILL_PARENT, 72f)
             childrenFrame {
                 box(Modifier.fillMaxWidth().verticalWeight(1f)) {
                     val id = rcDoc(sliderDoc, Modifier.fillMaxSize())

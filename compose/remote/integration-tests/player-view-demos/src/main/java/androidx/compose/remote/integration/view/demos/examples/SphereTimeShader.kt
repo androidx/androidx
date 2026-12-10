@@ -169,8 +169,6 @@ val SPHERE_TIME_SHADER_SRC =
 
 @Suppress("RestrictedApiAndroidX")
 fun sphereTimeShader(): RemoteComposeContext {
-    val tw = 800f
-    val th = 800f
     return RemoteComposeContextAndroid(
         800,
         800,

@@ -36,7 +36,6 @@ fun dslJetpackDroid(): ByteArray {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = componentWidth()
                 val h = componentHeight()
-                val t = continuousSeconds()
 
                 // Register Paths
                 val flameOrange =

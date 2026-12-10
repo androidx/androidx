@@ -156,7 +156,6 @@ fun demoPieChart(): RemoteComposeContextAndroid {
 @Suppress("RestrictedApiAndroidX")
 fun demoPieChart_good(): RemoteComposeContextAndroid {
     val data = floatArrayOf(30f, 20f, 15f, 25f, 10f)
-    val names = arrayOf("Android", "iOS", "Web", "Desktop", "Other")
     val rc =
         RemoteComposeContextAndroid(
             platform = AndroidxRcPlatformServices(),
@@ -179,7 +178,6 @@ fun demoPieChart_good(): RemoteComposeContextAndroid {
                         val radius = min(w, h) * 0.4f
 
                         val values = rf(addFloatArray(data))
-                        val names = addStringList(*names)
                         val len = arrayLength(values)
                         val total = arraySum(values)
 
@@ -188,7 +186,6 @@ fun demoPieChart_good(): RemoteComposeContextAndroid {
                             loop(0, 1, len) { i ->
                                 val value = values.get(i)
 
-                                val name = textLookup(names, i.toFloat())
                                 val sweepAngle = (value / total) * 360f
 
                                 val colorId =

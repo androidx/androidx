@@ -264,10 +264,6 @@ fun colorList(): RemoteComposeWriter {
             val computedHeight: Float = addFloatConstant(103f)
             val scrollSize: Float =
                 floatExpression(computedHeight, len.toFloat(), AnimatedFloatExpression.MUL)
-            val visFloat: Float = addFloatConstant(1f)
-            val vis = Utils.idFromNan(visFloat)
-            val notVisFloat: Float = addFloatConstant(0f)
-            val notVis = Utils.idFromNan(notVisFloat)
             val scrollPosition: Float =
                 floatExpression(
                     touchPosition,
@@ -335,10 +331,6 @@ fun colorTable(): RemoteComposeWriter {
             val computedHeight: Float = addFloatConstant(103f)
             val scrollSize: Float =
                 floatExpression(computedHeight, len.toFloat(), AnimatedFloatExpression.MUL)
-            val visFloat: Float = addFloatConstant(1f)
-            val vis = Utils.idFromNan(visFloat)
-            val notVisFloat: Float = addFloatConstant(0f)
-            val notVis = Utils.idFromNan(notVisFloat)
             val scrollPosition: Float =
                 floatExpression(
                     touchPosition,
@@ -466,7 +458,6 @@ private fun RemoteComposeContextAndroid.makeColorList(list: Array<String>): IntA
 @Suppress("RestrictedApiAndroidX")
 private fun RemoteComposeContextAndroid.makeColorSet(list: Array<String>): List<ColorSet> {
     val retList = ArrayList<ColorSet>()
-    val values = IntArray(list.size)
     val n = list.size / 2
     for (i in 0 until n) {
         val ri = n - i
@@ -521,9 +512,7 @@ private fun RemoteComposeContextAndroid.ScrollColumn(content: RemoteComposeWrite
     val computedHeight: Float = addFloatConstant(1080f)
     val scrollSize: Float = floatExpression(computedHeight, 6f, AnimatedFloatExpression.MUL)
     val visFloat: Float = addFloatConstant(1f)
-    val vis = Utils.idFromNan(visFloat)
     val notVisFloat: Float = addFloatConstant(0f)
-    val notVis = Utils.idFromNan(notVisFloat)
     val scrollPosition: Float =
         floatExpression(
             touchPosition,

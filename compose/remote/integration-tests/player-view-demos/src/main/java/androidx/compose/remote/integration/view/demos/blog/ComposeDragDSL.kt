@@ -112,8 +112,6 @@ fun dslDragCirclesDsl_old2(): ByteArray {
                     hostAction(32, this@createRcBuffer.remoteText(" move"))
                 }
         ) {
-            val cw = componentWidth()
-            val ch = componentHeight()
             for (objIndex in objX.indices) {
                 val px = objX[objIndex]
                 val py = objY[objIndex]

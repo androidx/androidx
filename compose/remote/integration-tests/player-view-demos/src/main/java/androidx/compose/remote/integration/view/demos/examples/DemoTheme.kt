@@ -32,8 +32,6 @@ fun theme1(): RemoteComposeWriter {
             profiles = RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL,
             platform = AndroidxRcPlatformServices(),
         ) {
-            val s = Seconds()
-
             val color1 =
                 writer.addThemedColor(
                     "color.system_neutral1_10",
@@ -69,8 +67,6 @@ fun theme2(): RemoteComposeWriter {
             profiles = RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL,
             platform = AndroidxRcPlatformServices(),
         ) {
-            val s = Seconds()
-
             val color1 =
                 writer.addThemedColor(
                     "color.system_neutral1_10",

@@ -76,7 +76,6 @@ fun ball(): RemoteComposeWriter {
 
         val cx = w / 2f
         val cy = h / 2f
-        val variables: Array<RFloat> = Array<RFloat>(5, { RFloat(rc, 0f) })
         with(rc) {
             painter.setColor(Color(0xFF59584C).toArgb()).setAlpha(1f).setShader(0).commit()
             drawCircle((cy).toFloat(), (cx).toFloat(), 40f)
@@ -95,12 +94,10 @@ fun ball(): RemoteComposeWriter {
             drawCircle((cx + ax1 * 10f).toFloat(), (cy + ay1 * 10f).toFloat(), 32f)
 
             val pCount = 1
-            val skip = 20f
             painter.setColor(Color(0xFF002AFF).toArgb()).setAlpha(1f).setShader(0).commit()
             val event = ContinuousSec().toFloat()
             impulse(2000f, event) {
                 val variables: Array<RFloat> = Array<RFloat>(4, { RFloat(this, 0f) })
-                val pi = (Math.PI).toFloat()
                 val ps = createParticles(variables, arrayOf(cx, cy, 0f, 0f), pCount)
                 val (px, py, dx, dy) = variables
 
@@ -207,7 +204,6 @@ fun maze(): RemoteComposeWriter {
                 .commit()
             impulse(20000f, 0f) {
                 val variables: Array<RFloat> = Array<RFloat>(6, { RFloat(this, 0f) })
-                val pi = (Math.PI).toFloat()
                 val ps =
                     createParticles(
                         variables,
@@ -330,7 +326,7 @@ fun hWallRepel(
     h: RFloat,
 ): RFloat {
 
-    val (left, right, top, bottom) = mazeWalls
+    val (left, right, _, _) = mazeWalls
 
     val lWall = rc.lookup(left, x1, y1, gap, (mDim - 1f)) * w / 1000f
     val rWall = rc.lookup(right, x1, y1, gap, (mDim - 1f)) * w / 1000f
@@ -349,7 +345,7 @@ fun vWallRepel(
     h: RFloat,
 ): RFloat {
 
-    val (left, right, top, bottom) = mazeWalls
+    val (_, _, top, bottom) = mazeWalls
 
     val tWall = rc.lookup(top, x1, y1, gap, (mDim - 1f)) * h / 1000f
     val bWall = rc.lookup(bottom, x1, y1, gap, (mDim - 1f)) * h / 1000f
@@ -436,7 +432,6 @@ fun psMaze2(
     brownian: Float = 3f,
 ): RemoteComposeWriter {
     val rc = ExampleUtils.getWriter(7)
-    val timeId = rc.createTextFromFloat(Rc.Time.ANIMATION_TIME, 3, 1, Rc.TextFromFloat.PAD_PRE_ZERO)
 
     rc.root {
         rc.startColumn(RecordingModifier().fillMaxWidth().fillMaxHeight(), 1, 1)

@@ -34,8 +34,6 @@ fun bugSim(): RemoteComposeWriter {
             profiles = RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL,
             platform = AndroidxRcPlatformServices(),
         ) {
-            val s = Seconds()
-
             val backgroundColor =
                 writer.addThemedColor(
                     "color.system_accent2_50-",
@@ -97,8 +95,6 @@ fun bugSim_og(): RemoteComposeWriter {
             profiles = RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL,
             platform = AndroidxRcPlatformServices(),
         ) {
-            val s = Seconds()
-
             val backgroundColor =
                 writer.addThemedColor(
                     "color.system_accent2_50-",
@@ -113,7 +109,6 @@ fun bugSim_og(): RemoteComposeWriter {
                     "color.system_accent2_80-0",
                     0xff00FF00.toInt(),
                 )
-            val number = createTextFromFloat(2f, 1, 0, Rc.TextFromFloat.PAD_PRE_NONE)
             root {
                 column(Modifier.fillMaxSize().backgroundId(backgroundColor)) {
                     text(

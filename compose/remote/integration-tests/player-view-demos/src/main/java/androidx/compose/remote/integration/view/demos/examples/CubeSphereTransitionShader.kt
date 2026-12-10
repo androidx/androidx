@@ -212,9 +212,6 @@ val CUBESPHERE_SHADER_SRC =
 
 @Suppress("RestrictedApiAndroidX")
 fun createCubeSphereTransitionShader(): RemoteComposeContext {
-    val tw = 800f
-    val th = 800f
-
     return RemoteComposeContextAndroid(
         800,
         800,

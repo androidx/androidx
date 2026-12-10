@@ -143,7 +143,6 @@ fun plot1(): RemoteComposeWriter {
                             .commit()
 
                         drawLine(mx, my, cx, cy)
-                        val width = textAttribute(value, Rc.TextAttribute.MEASURE_WIDTH)
                         drawRoundRect(cx - 64 * 2, cy - 32f, cx + 64 * 2, cy + 32f, 10f, 10)
                         painter.setColorId(titleId.toInt()).setPathEffect(null).commit()
 

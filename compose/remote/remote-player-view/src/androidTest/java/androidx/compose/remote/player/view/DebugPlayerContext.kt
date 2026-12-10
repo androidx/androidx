@@ -99,7 +99,7 @@ class DebugPlayerContext : RemoteContext() {
     }
 
     override fun setNamedLong(name: String, value: Long) {
-        var lc = varNamesMap[name]?.let { mObjectMap.get(it) } as LongConstant
+        val lc = varNamesMap[name]?.let { mObjectMap.get(it) } as LongConstant
         lc.setValue(value)
         stringBuilder.append("setNamedLong([$name])= " + value + "\n")
     }

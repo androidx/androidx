@@ -116,41 +116,35 @@ fun plotWave(): RemoteComposeWriter {
                             .setStyle(Paint.Style.STROKE)
                             .setStrokeWidth(12f)
                             .commit()
-                        if (true) {
-                            val x = rf(VAR1)
-                            val equations =
-                                arrayOf(
-                                    rFun { x -> sin(x) },
-                                    rFun { x -> cos(x) },
-                                    rFun { x -> sin(x) * sin(x) },
-                                    rFun { x -> ifElse(x, rf(0.1f), rf(0.9f)) },
-                                )
-                            val title =
-                                arrayOf(
-                                    "sin(x)",
-                                    "cos(x)",
-                                    "sin(x) * sin(x)",
-                                    "ifElse( x, rf(0.1f), rf(0.9f))",
-                                )
+                        rf(VAR1)
+                        val equations =
+                            arrayOf(
+                                rFun { x -> sin(x) },
+                                rFun { x -> cos(x) },
+                                rFun { x -> sin(x) * sin(x) },
+                                rFun { x -> ifElse(x, rf(0.1f), rf(0.9f)) },
+                            )
+                        val title =
+                            arrayOf(
+                                "sin(x)",
+                                "cos(x)",
+                                "sin(x) * sin(x)",
+                                "ifElse( x, rf(0.1f), rf(0.9f))",
+                            )
 
-                            for ((i, equation) in equations.withIndex()) {
-                                val color =
-                                    addColorExpression(i / (1.5f * equations.size), 0.9f, 0.9f)
-                                painter
-                                    .setColorId(color.toInt())
-                                    .setStyle(Paint.Style.FILL)
-                                    .commit()
-                                drawTextAnchored(
-                                    title[i],
-                                    (w - insertX + 10f).toFloat(),
-                                    (h * 0.75f).toFloat(),
-                                    1f,
-                                    4 - i * 2f,
-                                    0,
-                                )
-                                painter.setStyle(Paint.Style.STROKE).commit()
-                                plot(this, equation, scaleX, offsetX, scaleY, offsetY, minX, maxX)
-                            }
+                        for ((i, equation) in equations.withIndex()) {
+                            val color = addColorExpression(i / (1.5f * equations.size), 0.9f, 0.9f)
+                            painter.setColorId(color.toInt()).setStyle(Paint.Style.FILL).commit()
+                            drawTextAnchored(
+                                title[i],
+                                (w - insertX + 10f).toFloat(),
+                                (h * 0.75f).toFloat(),
+                                1f,
+                                4 - i * 2f,
+                                0,
+                            )
+                            painter.setStyle(Paint.Style.STROKE).commit()
+                            plot(this, equation, scaleX, offsetX, scaleY, offsetY, minX, maxX)
                         }
                     }
                 }

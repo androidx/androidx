@@ -91,7 +91,7 @@ fun SimpleExprTest(): RemoteComposeContext {
                         .setStyle(Paint.Style.FILL)
                         .commit()
 
-                    var id = textCreateId(" This is a test for now.")
+                    val id = textCreateId(" This is a test for now.")
 
                     drawTextAnchored(id, centerX.flush(), centerY.flush(), sweep, 0f, 2)
                 }

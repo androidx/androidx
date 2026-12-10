@@ -1099,10 +1099,10 @@ fun DisplayControls(fileReady: Boolean, name: String, func: RemoteComposeFunc, c
     if (fileReady) {
         var playbackTheme by remember { mutableIntStateOf(Theme.UNSPECIFIED) }
         var debugMode by remember { mutableIntStateOf(0) }
-        var documentWidth = remember { mutableIntStateOf(300) }
-        var documentHeight = remember { mutableIntStateOf(600) }
-        var offsetX = remember { mutableIntStateOf(0) }
-        var offsetY = remember { mutableIntStateOf(0) }
+        val documentWidth = remember { mutableIntStateOf(300) }
+        val documentHeight = remember { mutableIntStateOf(600) }
+        val offsetX = remember { mutableIntStateOf(0) }
+        val offsetY = remember { mutableIntStateOf(0) }
         val currentDocument = func.getDoc()
 
         if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
@@ -1486,8 +1486,6 @@ fun DisplayMain(
         var metadata by remember { mutableStateOf("empty") }
         var playbackTheme by remember { mutableIntStateOf(Theme.UNSPECIFIED) }
         var debugMode by remember { mutableIntStateOf(0) }
-        var documentWidth by remember { mutableIntStateOf(300) }
-        var documentHeight by remember { mutableIntStateOf(300) }
         var unifiedPointerInput by remember { mutableStateOf(true) }
 
         Row(
@@ -1668,7 +1666,7 @@ fun RemoteComposableMenu(
         LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 170.dp)) {
             items(map.size) { i ->
                 val item = map[i]
-                var c = ButtonDefaults.buttonColors() // backgroundColor = map[i].getColor())
+                val c = ButtonDefaults.buttonColors() // backgroundColor = map[i].getColor())
                 Button(
                     modifier = Modifier.padding(2.dp),
                     colors = c,
@@ -1704,7 +1702,7 @@ fun RemoteComposableMenu(
                 if (imageUri != null) {
                     Log.v("main", "Selected image: $imageUri")
 
-                    var fis = resolver.openInputStream(imageUri)
+                    val fis = resolver.openInputStream(imageUri)
                     val size = fis?.available()
                     val data = ByteArray(size!!)
                     fis?.read(data)
