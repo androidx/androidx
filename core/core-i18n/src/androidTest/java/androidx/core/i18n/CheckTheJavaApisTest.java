@@ -19,6 +19,7 @@ package androidx.core.i18n;
 import static org.junit.Assert.assertEquals;
 
 import android.content.Context;
+import android.icu.util.VersionInfo;
 import android.os.Build;
 
 import androidx.core.i18n.DateTimeFormatterSkeletonOptions.Day;
@@ -101,7 +102,10 @@ public class CheckTheJavaApisTest {
 
         DateTimeFormatterSkeletonOptions dateTimeFormatterOptions = builder.build();
         String expected;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        if (VersionInfo.ICU_VERSION.getMajor() == 79) {
+            // CLDR 49 / ICU 79 regression in de.xml GyMMMMEd ("d MMMM Y G, E").
+            expected = "23 August 2021 n. Chr., Mo. um 19:53:47,123 MEZ";
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             expected = "Mo., 23. August 2021 n. Chr. um 19:53:47,123 MEZ";
         } else {
             expected = "Mo., 23. August 2021 n. Chr., 19:53:47,123 MEZ";
