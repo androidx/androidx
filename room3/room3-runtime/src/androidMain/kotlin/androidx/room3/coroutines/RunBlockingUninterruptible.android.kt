@@ -16,16 +16,11 @@
 
 package androidx.room3.coroutines
 
-import kotlin.coroutines.ContinuationInterceptor
-import kotlinx.coroutines.CompletableDeferred
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.completeWith
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 /**
  * An alternative version of [runBlocking] that is not interruptible. Used to bridge between Room's
@@ -37,30 +32,26 @@ import kotlinx.coroutines.runBlocking
  *
  * See also b/400584611 and https://github.com/Kotlin/kotlinx.coroutines/issues/4384
  */
-@OptIn(DelicateCoroutinesApi::class, ExperimentalCoroutinesApi::class)
 internal fun <T> runBlockingUninterruptible(block: suspend CoroutineScope.() -> T): T {
-    // Preemptively clear the interrupt flag if any, otherwise `runBlocking` will throw.
-    Thread.interrupted()
-    // This outer `runBlocking` does not suspend, its body will always be running until completion.
-    return runBlocking outer@{
-        // Get the internal event loop dispatcher created by `runBlocking` so that the global
-        // coroutine launched uses the same thread as the one being blocked avoiding a thread hop
-        // and preserving thread locals.
-        val dispatcher = coroutineContext[ContinuationInterceptor]!!
-        val deferred = CompletableDeferred<T>()
-        GlobalScope.launch(dispatcher, CoroutineStart.UNDISPATCHED) {
-            deferred.completeWith(runCatching { block() })
+    // Preemptively clear the interrupt flag if any, otherwise `runBlocking` will throw,
+    // remembering to restore it once `block` completes.
+    var interrupted = Thread.interrupted()
+    val result = AtomicReference<Result<T>>()
+    // Repeatedly call `runBlocking` catching interruptions in case the coroutine is cancelled
+    // before `withContext(NonCancellable)` starts (e.g., when nested in an outer `runBlocking`
+    // with queued events). Once `withContext(NonCancellable)` starts, `runBlocking` waits for
+    // `block` to finish even if the thread is interrupted.
+    while (result.get() == null) {
+        try {
+            runBlocking { withContext(NonCancellable) { result.set(runCatching { block() }) } }
+        } catch (_: InterruptedException) {
+            // We got interrupted; track it so we can restore the interrupt flag before returning.
+            interrupted = true
         }
-        // Repeatedly run blockly a coroutine that awaits for the `deferred` catching and
-        // ignoring interruptions until the global coroutine finishes running the `block`.
-        while (!deferred.isCompleted) {
-            try {
-                return@outer runBlocking(dispatcher) { deferred.await() }
-            } catch (_: InterruptedException) {
-                // We got interrupted or `await()` completed with an `InterruptedException`
-            }
-        }
-        // The `deferred` has completed (probably with an InterruptedException), return the result.
-        deferred.getCompleted()
     }
+    if (interrupted) {
+        Thread.currentThread().interrupt()
+    }
+    // `block` has completed (possibly with an explicit InterruptedException), return the result.
+    return result.get().getOrThrow()
 }

@@ -23,6 +23,7 @@ import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.runTest
@@ -39,6 +40,7 @@ class RunBlockingUninterruptibleTest {
         val exitLatch = Mutex(locked = true)
 
         var result: String? = null
+        var interruptedAfter = false
         val t =
             thread(start = true) {
                 result = runBlockingUninterruptible {
@@ -47,6 +49,7 @@ class RunBlockingUninterruptibleTest {
                     exitLatch.lock()
                     "Tom"
                 }
+                interruptedAfter = Thread.currentThread().isInterrupted
             }
 
         // interrupt thread, no InterruptedException should be thrown
@@ -59,6 +62,7 @@ class RunBlockingUninterruptibleTest {
 
         assertThat(result).isEqualTo("Tom")
         assertThat(blockExecutionCount.get()).isEqualTo(1)
+        assertThat(interruptedAfter).isTrue()
     }
 
     @Test
@@ -70,6 +74,39 @@ class RunBlockingUninterruptibleTest {
             yield()
             "Tom"
         }
+        assertThat(result).isEqualTo("Tom")
+        assertThat(blockExecutionCount.get()).isEqualTo(1)
+        // Assert and clear the restored interrupt flag so subsequent tests on this thread are
+        // clean.
+        assertThat(Thread.interrupted()).isTrue()
+    }
+
+    @Test
+    fun nestedRunBlockingInterrupted() {
+        val blockExecutionCount = AtomicInt(0)
+        var result: String? = null
+        var unexpectedFailure: Throwable? = null
+        val t =
+            thread(start = true) {
+                try {
+                    runBlocking {
+                        // Queue an interrupt ahead of `runBlockingUninterruptible` on the shared
+                        // event loop so `runBlocking` observes it before `NonCancellable` starts.
+                        launch { Thread.currentThread().interrupt() }
+                        result = runBlockingUninterruptible {
+                            blockExecutionCount.incrementAndGet()
+                            yield()
+                            "Tom"
+                        }
+                    }
+                } catch (_: InterruptedException) {
+                    // Expected from outer runBlocking after inner restores interrupt flag.
+                } catch (t: Throwable) {
+                    unexpectedFailure = t
+                }
+            }
+        t.join()
+        assertThat(unexpectedFailure).isNull()
         assertThat(result).isEqualTo("Tom")
         assertThat(blockExecutionCount.get()).isEqualTo(1)
     }
