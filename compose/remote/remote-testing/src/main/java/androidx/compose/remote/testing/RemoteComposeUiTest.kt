@@ -41,19 +41,20 @@ import kotlinx.coroutines.test.TestResult
  * [RemoteContentTester] manually.
  *
  * To avoid repeating the same arguments in every [setContent] call, configure the scope with
- * [setUpDisplayInfo] and [setUpPlayer] (for example from a helper that the tests share), then call
- * the [setContent] overload that takes only a composable:
+ * [setUpDisplayInfo], [setUpCreation] and [setUpPlayer] (for example from a helper that the tests
+ * share), then call the [setContent] overload that takes only a composable:
  * ```
  * runRemoteComposeUiTest {
  *     setUpDisplayInfo(RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160))
+ *     setUpCreation(profile = profile)
  *     setUpPlayer(player = player)
  *     setContent { RemoteBox(modifier = RemoteModifier.fillMaxSize()) }
  * }
  * ```
  *
- * The two ways of setting content cannot be combined: once [setUpDisplayInfo] or [setUpPlayer] has
- * been called, the [setContent] overload that takes a [RemoteCreationDisplayInfo] throws instead of
- * ignoring the configuration.
+ * The two ways of setting content cannot be combined: once [setUpDisplayInfo], [setUpCreation] or
+ * [setUpPlayer] has been called, the [setContent] overload that takes a [RemoteCreationDisplayInfo]
+ * throws instead of ignoring the configuration.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public open class RemoteComposeUiTest internal constructor(composeTest: ComposeUiTest) {
@@ -69,6 +70,35 @@ public open class RemoteComposeUiTest internal constructor(composeTest: ComposeU
      */
     public fun setUpDisplayInfo(remoteCreationDisplayInfo: RemoteCreationDisplayInfo) {
         tester.setUpDisplayInfo(remoteCreationDisplayInfo)
+    }
+
+    /**
+     * Configures how [setContent] captures the content when it is called with only a composable.
+     *
+     * Each call replaces the whole creation configuration, so a parameter that is left out goes
+     * back to its default.
+     *
+     * @param profile [Profile] used to capture the content
+     * @param writerEvents [RemoteWriterEvents] used to capture the content
+     * @param clock [RemoteClock] used to capture the content
+     * @param onCoreDocumentCreated callback invoked with the captured [CoreDocument]
+     * @param composableWrapper wrapper composable invoked around the capture of the content
+     * @throws IllegalStateException if content has already been set
+     */
+    public fun setUpCreation(
+        profile: Profile = RcPlatformProfiles.ANDROIDX,
+        writerEvents: RemoteWriterEvents = RemoteWriterEvents(),
+        clock: RemoteClock = RemoteClock.SYSTEM,
+        onCoreDocumentCreated: ((CoreDocument) -> Unit)? = null,
+        composableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = { it() },
+    ) {
+        tester.setUpCreation(
+            profile = profile,
+            writerEvents = writerEvents,
+            clock = clock,
+            onCoreDocumentCreated = onCoreDocumentCreated,
+            composableWrapper = composableWrapper,
+        )
     }
 
     /**
@@ -90,7 +120,7 @@ public open class RemoteComposeUiTest internal constructor(composeTest: ComposeU
 
     /**
      * Captures and plays [composable] as the content of the test host, using the configuration set
-     * with [setUpDisplayInfo] and [setUpPlayer].
+     * with [setUpDisplayInfo], [setUpCreation] and [setUpPlayer].
      *
      * @param composable Remote Compose content to capture and play
      * @throws IllegalStateException if [setUpDisplayInfo] has not been called
@@ -103,10 +133,11 @@ public open class RemoteComposeUiTest internal constructor(composeTest: ComposeU
      * Captures and plays [composable] as the content of the test host, using only the given
      * arguments.
      *
-     * This overload cannot be combined with [setUpDisplayInfo] or [setUpPlayer], because it would
-     * ignore their configuration.
+     * This overload cannot be combined with [setUpDisplayInfo], [setUpCreation] or [setUpPlayer],
+     * because it would ignore their configuration.
      *
-     * @throws IllegalStateException if [setUpDisplayInfo] or [setUpPlayer] has been called
+     * @throws IllegalStateException if [setUpDisplayInfo], [setUpCreation] or [setUpPlayer] has
+     *   been called
      */
     public fun setContent(
         remoteCreationDisplayInfo: RemoteCreationDisplayInfo,

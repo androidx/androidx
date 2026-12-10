@@ -49,7 +49,7 @@ private constructor(
     @Volatile private var isContentSet = false
     private var hasExplicitSetUp = false
     private var size: Size? = null
-    private var creation: Creation? = null
+    private var creationSetup: CreationSetup? = null
     private var playerSetup: PlayerSetup? = null
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
@@ -80,14 +80,43 @@ private constructor(
         hasExplicitSetUp = true
     }
 
-    internal fun setUpCreation(creation: Creation) {
+    /**
+     * Configures how [setContent] captures the content when it is called with only a composable.
+     *
+     * Each call replaces the whole creation configuration, so a parameter that is left out goes
+     * back to its default.
+     *
+     * @param creation [Creation] used to capture the content
+     * @param onCoreDocumentCreated callback invoked with the captured [CoreDocument]
+     * @param composableWrapper wrapper composable invoked around the capture of the content
+     * @throws IllegalStateException if content has already been set
+     */
+    public fun setUpCreation(
+        creation: Creation,
+        onCoreDocumentCreated: ((CoreDocument) -> Unit)? = null,
+        composableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = { it() },
+    ) {
         checkContentNotSet("setUpCreation")
-        this.creation = creation
+        creationSetup =
+            CreationSetup(
+                creation = creation,
+                onCoreDocumentCreated = onCoreDocumentCreated,
+                composableWrapper = composableWrapper,
+            )
         hasExplicitSetUp = true
     }
 
-    internal fun setDefaultCreation(creation: Creation) {
-        this.creation = creation
+    internal fun setDefaultCreation(
+        creation: Creation,
+        onCoreDocumentCreated: ((CoreDocument) -> Unit)? = null,
+        composableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = { it() },
+    ) {
+        creationSetup =
+            CreationSetup(
+                creation = creation,
+                onCoreDocumentCreated = onCoreDocumentCreated,
+                composableWrapper = composableWrapper,
+            )
     }
 
     /**
@@ -122,14 +151,18 @@ private constructor(
      */
     public fun setContent(composable: @RemoteComposable @Composable () -> Unit) {
         val size = checkNotNull(size) { "setUpSize must be called before setContent(composable)." }
-        val creation =
-            checkNotNull(creation) { "setUpCreation must be called before setContent(composable)." }
+        val creationSetup =
+            checkNotNull(creationSetup) {
+                "setUpCreation must be called before setContent(composable)."
+            }
         val playerSetup =
             checkNotNull(playerSetup) {
                 "setUpPlayer must be called before setContent(composable)."
             }
         setContentInternal(
-            creation = creation,
+            creation = creationSetup.creation,
+            creationComposableWrapper = creationSetup.composableWrapper,
+            onCoreDocumentCreated = creationSetup.onCoreDocumentCreated,
             player = playerSetup.player,
             size = size,
             playComposableWrapper = playerSetup.composableWrapper,
@@ -217,7 +250,18 @@ private constructor(
     internal fun checkContentNotSet(functionName: String) {
         check(!isContentSet) { "$functionName must be called before setContent." }
     }
+
+    internal fun markExplicitSetUp() {
+        hasExplicitSetUp = true
+    }
 }
+
+/** Creation configuration that [RemoteBaseContentTester.setUpCreation] stores for `setContent`. */
+private class CreationSetup(
+    val creation: RemoteBaseContentTester.Creation,
+    val onCoreDocumentCreated: ((CoreDocument) -> Unit)?,
+    val composableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit),
+)
 
 /** Player configuration that [RemoteBaseContentTester.setUpPlayer] stores for `setContent`. */
 private class PlayerSetup(

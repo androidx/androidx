@@ -48,6 +48,7 @@ public class RemoteContentTester
 internal constructor(internal val baseTester: RemoteBaseContentTester) {
 
     private var displayInfo: RemoteCreationDisplayInfo? = null
+    private var creationConfig: CreationConfig = CreationConfig()
 
     init {
         baseTester.setDefaultPlayer(DefaultContentPlayer)
@@ -80,6 +81,38 @@ internal constructor(internal val baseTester: RemoteBaseContentTester) {
     }
 
     /**
+     * Configures how [setContent] captures the content when it is called with only a composable.
+     *
+     * Each call replaces the whole creation configuration, so a parameter that is left out goes
+     * back to its default.
+     *
+     * @param profile [Profile] used to capture the content
+     * @param writerEvents [RemoteWriterEvents] used to capture the content
+     * @param clock [RemoteClock] used to capture the content
+     * @param onCoreDocumentCreated callback invoked with the captured [CoreDocument]
+     * @param composableWrapper wrapper composable invoked around the capture of the content
+     * @throws IllegalStateException if content has already been set
+     */
+    public fun setUpCreation(
+        profile: Profile = RcPlatformProfiles.ANDROIDX,
+        writerEvents: RemoteWriterEvents = RemoteWriterEvents(),
+        clock: RemoteClock = RemoteClock.SYSTEM,
+        onCoreDocumentCreated: ((CoreDocument) -> Unit)? = null,
+        composableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = { it() },
+    ) {
+        baseTester.checkContentNotSet("setUpCreation")
+        creationConfig =
+            CreationConfig(
+                profile = profile,
+                writerEvents = writerEvents,
+                clock = clock,
+                onCoreDocumentCreated = onCoreDocumentCreated,
+                composableWrapper = composableWrapper,
+            )
+        baseTester.markExplicitSetUp()
+    }
+
+    /**
      * Configures how [setContent] plays the content when it is called with only a composable. See
      * [RemoteBaseContentTester.setUpPlayer].
      */
@@ -92,20 +125,25 @@ internal constructor(internal val baseTester: RemoteBaseContentTester) {
 
     /**
      * Captures and plays [composable] as the content of the test host, using the configuration set
-     * with [setUpDisplayInfo] and [setUpPlayer]. See [RemoteBaseContentTester.setContent].
+     * with [setUpDisplayInfo], [setUpCreation] and [setUpPlayer]. See
+     * [RemoteBaseContentTester.setContent].
      */
     public fun setContent(composable: @RemoteComposable @Composable () -> Unit) {
         val configuredDisplayInfo =
             checkNotNull(displayInfo) {
                 "setUpDisplayInfo must be called before setContent(composable)."
             }
+        val config = creationConfig
         baseTester.setDefaultCreation(
-            DefaultContentCreation(
-                remoteCreationDisplayInfo = configuredDisplayInfo,
-                profile = RcPlatformProfiles.ANDROIDX,
-                writerEvents = RemoteWriterEvents(),
-                clock = RemoteClock.SYSTEM,
-            )
+            creation =
+                DefaultContentCreation(
+                    remoteCreationDisplayInfo = configuredDisplayInfo,
+                    profile = config.profile,
+                    writerEvents = config.writerEvents,
+                    clock = config.clock,
+                ),
+            onCoreDocumentCreated = config.onCoreDocumentCreated,
+            composableWrapper = config.composableWrapper,
         )
         baseTester.setContent(composable)
     }
@@ -151,6 +189,15 @@ internal constructor(internal val baseTester: RemoteBaseContentTester) {
         )
     }
 }
+
+/** Creation configuration that [RemoteContentTester.setUpCreation] stores for `setContent`. */
+private class CreationConfig(
+    val profile: Profile = RcPlatformProfiles.ANDROIDX,
+    val writerEvents: RemoteWriterEvents = RemoteWriterEvents(),
+    val clock: RemoteClock = RemoteClock.SYSTEM,
+    val onCoreDocumentCreated: ((CoreDocument) -> Unit)? = null,
+    val composableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = { it() },
+)
 
 internal class DefaultContentCreation(
     private val remoteCreationDisplayInfo: RemoteCreationDisplayInfo,

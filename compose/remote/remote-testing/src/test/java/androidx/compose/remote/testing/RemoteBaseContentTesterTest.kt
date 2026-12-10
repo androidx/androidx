@@ -20,11 +20,16 @@ import androidx.compose.remote.core.RemoteClock
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.RemoteWriterEvents
 import androidx.compose.remote.creation.compose.layout.RemoteBox
+import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -151,6 +156,48 @@ class RemoteBaseContentTesterTest {
     }
 
     @Test
+    fun setContent_withConfiguredCreationWrapper_wrapsCreationOnly() {
+        val baseTester = RemoteBaseContentTester(composeTestRule)
+        var wrapperSeenByCreation: String? = null
+        var wrapperSeenByPlayer: String? = null
+        val defaultCreation = defaultCreation()
+        baseTester.setUpSize(SIZE)
+        baseTester.setUpCreation(
+            creation =
+                object : RemoteBaseContentTester.Creation {
+                    @Composable
+                    override fun rememberRemoteDocument(
+                        composable: @RemoteComposable @Composable () -> Unit
+                    ): MutableState<RecordedDocument?> {
+                        wrapperSeenByCreation = LocalWrapperName.current
+                        return defaultCreation.rememberRemoteDocument(composable)
+                    }
+                },
+            composableWrapper = { content ->
+                CompositionLocalProvider(LocalWrapperName provides "creation") { content() }
+            },
+        )
+        baseTester.setUpPlayer(
+            player =
+                object : RemoteBaseContentTester.Player {
+                    @Composable
+                    override fun Play(document: RecordedDocument, size: Size) {
+                        wrapperSeenByPlayer = LocalWrapperName.current
+                        DefaultContentPlayer.Play(document = document, size = size)
+                    }
+                }
+        )
+
+        baseTester.setContent {
+            RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Cyan.rc))
+        }
+        baseTester.captureRootToImage()
+
+        assertThat(wrapperSeenByCreation).isEqualTo("creation")
+        assertThat(wrapperSeenByPlayer).isEqualTo(NO_WRAPPER)
+    }
+
+    @Test
     fun setUpSize_calledDuringSetContent_throwsIllegalStateException() {
         val baseTester = RemoteBaseContentTester(composeTestRule)
         var callbackException: IllegalStateException? = null
@@ -179,9 +226,11 @@ class RemoteBaseContentTesterTest {
         )
 
     companion object {
+        private const val NO_WRAPPER = "none"
         private val DISPLAY_INFO =
             RemoteCreationDisplayInfo(width = 100, height = 60, densityDpi = 160)
         private val SIZE = Size(100f, 60f)
+        private val LocalWrapperName = compositionLocalOf { NO_WRAPPER }
     }
 }
 

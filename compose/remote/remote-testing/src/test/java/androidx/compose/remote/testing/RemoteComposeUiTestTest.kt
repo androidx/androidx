@@ -16,13 +16,21 @@
 
 package androidx.compose.remote.testing
 
+import androidx.compose.remote.core.CoreDocument
+import androidx.compose.remote.core.RemoteClock
+import androidx.compose.remote.creation.compose.action.lambdaAction
+import androidx.compose.remote.creation.compose.capture.LocalRemoteLayoutDirection
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
+import androidx.compose.remote.creation.compose.capture.RemoteWriterEvents
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
+import androidx.compose.remote.creation.compose.modifier.clickable
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.state.rc
+import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -30,8 +38,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.IdlingResource
+import androidx.compose.ui.unit.LayoutDirection
 import com.google.common.truth.Truth.assertThat
 import kotlin.coroutines.coroutineContext
 import kotlin.test.assertFailsWith
@@ -279,6 +289,95 @@ class RemoteComposeUiTestTest {
             assertThat(exception).hasMessageThat().contains("cannot be combined")
         }
 
+    @Test
+    fun setContent_withConfiguredCreation_usesProfileWriterEventsClockAndCallback() =
+        runRemoteComposeUiTest {
+            val writerEvents = RemoteWriterEvents()
+            val clock = RecordingClock()
+            var createdDocument: CoreDocument? = null
+            var playedDocument: RecordedDocument? = null
+            setUpDisplayInfo(DISPLAY_INFO)
+            setUpCreation(
+                profile = RcPlatformProfiles.ANDROIDX9,
+                writerEvents = writerEvents,
+                clock = clock,
+                onCoreDocumentCreated = { createdDocument = it },
+            )
+            setUpPlayer(player = RecordingPlayer { playedDocument = it })
+
+            setContent {
+                RemoteBox(modifier = RemoteModifier.fillMaxSize().clickable(lambdaAction {}))
+            }
+            captureRootToImage()
+
+            assertThat(playedDocument?.profile).isSameInstanceAs(RcPlatformProfiles.ANDROIDX9)
+            assertThat(writerEvents.lambdas.size).isEqualTo(1)
+            assertThat(clock.isQueried).isTrue()
+            assertThat(createdDocument).isNotNull()
+        }
+
+    @Test
+    fun setContent_withConfiguredCreationWrapper_appliesItToTheCreationOnly() =
+        runRemoteComposeUiTest {
+            var layoutDirectionDuringCreation: RemoteLayoutDirection? = null
+            var layoutDirectionDuringPlay: LayoutDirection? = null
+            setUpDisplayInfo(DISPLAY_INFO)
+            setUpCreation { content ->
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    content()
+                }
+            }
+            setUpPlayer(
+                player =
+                    RecordingPlayer { layoutDirectionDuringPlay = LocalLayoutDirection.current }
+            )
+
+            setContent {
+                layoutDirectionDuringCreation = LocalRemoteLayoutDirection.current
+                GreenBox()
+            }
+            captureRootToImage()
+
+            assertThat(layoutDirectionDuringCreation).isEqualTo(RemoteLayoutDirection.Rtl)
+            assertThat(layoutDirectionDuringPlay).isEqualTo(LayoutDirection.Ltr)
+        }
+
+    @Test
+    fun setUpCreation_calledAgain_resetsParametersThatAreLeftOut() = runRemoteComposeUiTest {
+        val clock = RecordingClock()
+        var isFirstCallbackInvoked = false
+        setUpDisplayInfo(DISPLAY_INFO)
+        setUpCreation(onCoreDocumentCreated = { isFirstCallbackInvoked = true })
+        setUpCreation(clock = clock)
+
+        setContent { GreenBox() }
+        captureRootToImage()
+
+        assertThat(clock.isQueried).isTrue()
+        assertThat(isFirstCallbackInvoked).isFalse()
+    }
+
+    @Test
+    fun setUpCreation_afterSetContent_throwsIllegalStateException() = runRemoteComposeUiTest {
+        setUpDisplayInfo(DISPLAY_INFO)
+        setContent { GreenBox() }
+
+        val exception = assertFailsWith<IllegalStateException> { setUpCreation() }
+
+        assertThat(exception).hasMessageThat().contains("setUpCreation")
+    }
+
+    @Test
+    fun setContent_withDisplayInfoArgumentAfterSetUpCreation_throwsIllegalStateException() =
+        runRemoteComposeUiTest {
+            setUpCreation()
+
+            val exception =
+                assertFailsWith<IllegalStateException> { setContent(DISPLAY_INFO) { GreenBox() } }
+
+            assertThat(exception).hasMessageThat().contains("cannot be combined")
+        }
+
     companion object {
         private const val NO_WRAPPER = "none"
         private val DISPLAY_INFO =
@@ -301,4 +400,17 @@ private class RecordingPlayer(private val onPlay: @Composable (RecordedDocument)
         onPlay(document)
         DefaultContentPlayer.Play(document = document, size = size)
     }
+}
+
+/** A system clock that records whether its time has been read. */
+private class RecordingClock : RemoteClock by RemoteClock.SYSTEM {
+    var isQueried = false
+        private set
+
+    override fun millis(): Long = RemoteClock.SYSTEM.millis().also { isQueried = true }
+
+    override fun nanoTime(): Long = RemoteClock.SYSTEM.nanoTime().also { isQueried = true }
+
+    override fun snapshot(millis: Long?): RemoteClock.TimeSnapshot =
+        RemoteClock.SYSTEM.snapshot(millis).also { isQueried = true }
 }
