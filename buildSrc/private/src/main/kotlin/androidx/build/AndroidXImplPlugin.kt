@@ -252,7 +252,10 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
             }
             if (androidXExtension.shouldPublish.get()) {
                 project.validatePublishedMultiplatformHasDefault()
-                project.addLicensesToPublishedArtifacts(androidXExtension.license)
+                project.addLicensesToPublishedArtifacts(
+                    androidXExtension.license,
+                    androidXExtension.extraLicenses.get(),
+                )
                 project.registerValidateRelocatedDependenciesTask()
             }
             project.registerValidateMultiplatformSourceSetNamingTask()
