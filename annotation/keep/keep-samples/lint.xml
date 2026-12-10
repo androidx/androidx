@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Samples module only demonstrates annotation syntax; it does not ship runtime keep rules. -->
+    <issue id="MissingKeepAnnotationPlugin" severity="ignore" />
+    <!-- Samples intentionally demonstrate reflection without SDK_INT checks. -->
+    <issue id="BanUncheckedReflection" severity="ignore" />
+    <!-- b/595360239: KeepRuleDetector does not yet recognize annotations on Kotlin local functions inside @Sampled wrappers. -->
+    <issue id="ReflectionWithoutKeepAnnotations" severity="ignore" />
+</lint>

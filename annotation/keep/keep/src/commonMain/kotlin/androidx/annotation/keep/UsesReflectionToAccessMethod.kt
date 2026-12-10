@@ -33,6 +33,13 @@ import kotlin.reflect.KClass
  * This annotation indicates to optimizers or shrinkers that the target method should be preserved
  * if the annotated code is reachable in the final application build.
  *
+ * Call a static method on a subclass of a known type:
+ *
+ * @sample androidx.annotation.keep.samples.usesReflectionToAccessMethodSample_classConstant
+ *
+ * Call a static method on a class referenced by name:
+ *
+ * @sample androidx.annotation.keep.samples.usesReflectionToAccessMethodSample_className
  * @see UsesReflectionToConstruct
  * @see UsesReflectionToAccessField
  */
