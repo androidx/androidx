@@ -16,8 +16,6 @@
 
 package androidx.ink.brush
 
-import androidx.annotation.RestrictTo
-
 /**
  * Marks declarations that are an **experimental** part of the Ink brush customization API. These
  * declarations may (or may not) be changed, deprecated, or removed in the near future, or the
@@ -42,5 +40,4 @@ import androidx.annotation.RestrictTo
     AnnotationTarget.TYPEALIAS,
 )
 @RequiresOptIn(level = RequiresOptIn.Level.ERROR)
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
 public annotation class ExperimentalInkCustomBrushApi
