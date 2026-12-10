@@ -67,11 +67,28 @@ class SchemaDifferTest {
     }
 
     @Test
-    fun testComplexChangeInvolvingIndex() {
+    fun testIndexAdded() {
+        val index1 =
+            IndexBundle(
+                "index1",
+                true,
+                listOf("title"),
+                listOf("ASC"),
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index1` ON `$TABLE_NAME_PLACEHOLDER` (`title`)",
+            )
+        val index2 =
+            IndexBundle(
+                "index2",
+                false,
+                listOf("length"),
+                listOf("ASC"),
+                "CREATE INDEX IF NOT EXISTS `index2` ON `$TABLE_NAME_PLACEHOLDER` (`length`)",
+            )
         val diffResult =
             SchemaDiffer(
-                    fromSchemaBundle = from.database,
-                    toSchemaBundle = toIndexAdded.database,
+                    fromSchemaBundle = songDatabase("Song", defaultSongFields, listOf(index1)),
+                    toSchemaBundle =
+                        songDatabase("Song", defaultSongFields, listOf(index1, index2)),
                     className = "MyAutoMigration",
                     renameColumnEntries = listOf(),
                     deleteColumnEntries = listOf(),
@@ -80,7 +97,156 @@ class SchemaDifferTest {
                 )
                 .diffSchemas()
 
-        assertThat(diffResult.complexChangedTables["Song"] != null)
+        assertThat(diffResult.complexChangedTables).isEmpty()
+        val addedIndex = diffResult.addedIndices.single()
+        assertThat(addedIndex.tableName).isEqualTo("Song")
+        assertThat(addedIndex.indexBundle.name).isEqualTo("index2")
+    }
+
+    @Test
+    fun testIndexRemoved() {
+        val diffResult =
+            SchemaDiffer(
+                    fromSchemaBundle = toIndexAdded.database,
+                    toSchemaBundle = from.database,
+                    className = "MyAutoMigration",
+                    renameColumnEntries = listOf(),
+                    deleteColumnEntries = listOf(),
+                    renameTableEntries = listOf(),
+                    deleteTableEntries = listOf(),
+                )
+                .diffSchemas()
+
+        assertThat(diffResult.complexChangedTables.keys).containsExactly("Song")
+        assertThat(diffResult.addedIndices).isEmpty()
+    }
+
+    @Test
+    fun testIndexChanged() {
+        val fromIndex =
+            IndexBundle(
+                "index1",
+                true,
+                listOf("title"),
+                listOf("ASC"),
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index1` ON `$TABLE_NAME_PLACEHOLDER` (`title`)",
+            )
+        val toIndex =
+            IndexBundle(
+                "index1",
+                false,
+                listOf("title"),
+                listOf("ASC"),
+                "CREATE INDEX IF NOT EXISTS `index1` ON `$TABLE_NAME_PLACEHOLDER` (`title`)",
+            )
+        val diffResult =
+            SchemaDiffer(
+                    fromSchemaBundle = songDatabase("Song", defaultSongFields, listOf(fromIndex)),
+                    toSchemaBundle = songDatabase("Song", defaultSongFields, listOf(toIndex)),
+                    className = "MyAutoMigration",
+                    renameColumnEntries = listOf(),
+                    deleteColumnEntries = listOf(),
+                    renameTableEntries = listOf(),
+                    deleteTableEntries = listOf(),
+                )
+                .diffSchemas()
+
+        assertThat(diffResult.complexChangedTables.keys).containsExactly("Song")
+        assertThat(diffResult.addedIndices).isEmpty()
+    }
+
+    @Test
+    fun testIndexAddedWithDeletedColumn() {
+        val index1 =
+            IndexBundle(
+                "index1",
+                true,
+                listOf("title"),
+                listOf("ASC"),
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index1` ON `$TABLE_NAME_PLACEHOLDER` (`title`)",
+            )
+        val diffResult =
+            SchemaDiffer(
+                    fromSchemaBundle = songDatabase("Song", defaultSongFields, emptyList()),
+                    toSchemaBundle =
+                        songDatabase(
+                            "Song",
+                            defaultSongFields.filterNot { it.columnName == "length" },
+                            listOf(index1),
+                        ),
+                    className = "MyAutoMigration",
+                    renameColumnEntries = listOf(),
+                    deleteColumnEntries = listOf(AutoMigration.DeletedColumn("Song", "length")),
+                    renameTableEntries = listOf(),
+                    deleteTableEntries = listOf(),
+                )
+                .diffSchemas()
+
+        assertThat(diffResult.complexChangedTables.keys).containsExactly("Song")
+        assertThat(diffResult.addedIndices).isEmpty()
+    }
+
+    @Test
+    fun testIndexAddedOnRenamedTable() {
+        val index1 =
+            IndexBundle(
+                "index1",
+                true,
+                listOf("title"),
+                listOf("ASC"),
+                "CREATE UNIQUE INDEX IF NOT EXISTS `index1` ON `$TABLE_NAME_PLACEHOLDER` (`title`)",
+            )
+        val diffResult =
+            SchemaDiffer(
+                    fromSchemaBundle = songDatabase("Song", defaultSongFields, emptyList()),
+                    toSchemaBundle = songDatabase("SongTable", defaultSongFields, listOf(index1)),
+                    className = "MyAutoMigration",
+                    renameColumnEntries = listOf(),
+                    deleteColumnEntries = listOf(),
+                    renameTableEntries = listOf(AutoMigration.RenamedTable("Song", "SongTable")),
+                    deleteTableEntries = listOf(),
+                )
+                .diffSchemas()
+
+        assertThat(diffResult.complexChangedTables).isEmpty()
+        assertThat(diffResult.renamedTables).containsExactly("Song" to "SongTable")
+        val addedIndex = diffResult.addedIndices.single()
+        assertThat(addedIndex.tableName).isEqualTo("SongTable")
+        assertThat(addedIndex.indexBundle.name).isEqualTo("index1")
+    }
+
+    @Test
+    fun testTableRenamedWithDefaultNamedIndex() {
+        val fromIndex =
+            IndexBundle(
+                "index_Song_title",
+                false,
+                listOf("title"),
+                listOf("ASC"),
+                "CREATE INDEX IF NOT EXISTS `index_Song_title` ON `$TABLE_NAME_PLACEHOLDER` (`title`)",
+            )
+        val toIndex =
+            IndexBundle(
+                "index_SongTable_title",
+                false,
+                listOf("title"),
+                listOf("ASC"),
+                "CREATE INDEX IF NOT EXISTS `index_SongTable_title` ON `$TABLE_NAME_PLACEHOLDER` (`title`)",
+            )
+        val diffResult =
+            SchemaDiffer(
+                    fromSchemaBundle = songDatabase("Song", defaultSongFields, listOf(fromIndex)),
+                    toSchemaBundle = songDatabase("SongTable", defaultSongFields, listOf(toIndex)),
+                    className = "MyAutoMigration",
+                    renameColumnEntries = listOf(),
+                    deleteColumnEntries = listOf(),
+                    renameTableEntries = listOf(AutoMigration.RenamedTable("Song", "SongTable")),
+                    deleteTableEntries = listOf(),
+                )
+                .diffSchemas()
+
+        assertThat(diffResult.complexChangedTables.keys).containsExactly("Song")
+        assertThat(diffResult.addedIndices).isEmpty()
     }
 
     @Test
@@ -940,4 +1106,34 @@ class SchemaDifferTest {
         )
 
     // endregion
+
+    private val defaultSongFields =
+        listOf(
+            FieldBundle("id", "id", "INTEGER", true, "1"),
+            FieldBundle("title", "title", "TEXT", true, ""),
+            FieldBundle("length", "length", "INTEGER", true, "1"),
+        )
+
+    private fun songDatabase(
+        tableName: String,
+        fields: List<FieldBundle>,
+        indices: List<IndexBundle>,
+    ) =
+        DatabaseBundle(
+            1,
+            "",
+            listOf(
+                EntityBundle(
+                    tableName,
+                    "CREATE TABLE IF NOT EXISTS `$TABLE_NAME_PLACEHOLDER` (`id` INTEGER NOT NULL, " +
+                        "`title` TEXT NOT NULL, `length` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                    fields,
+                    PrimaryKeyBundle(false, listOf("id")),
+                    indices,
+                    emptyList(),
+                )
+            ),
+            emptyList(),
+            emptyList(),
+        )
 }

@@ -43,6 +43,7 @@ class DiffException(val errorMessage: String) : RuntimeException(errorMessage)
 /** Contains the changes detected between the two schema versions provided. */
 data class SchemaDiffResult(
     val addedColumns: List<AutoMigration.AddedColumn>,
+    val addedIndices: List<AutoMigration.AddedIndex>,
     val deletedColumns: List<AutoMigration.DeletedColumn>,
     val addedTables: Set<AutoMigration.AddedTable>,
     val renamedTables: Map<String, String>,
@@ -92,6 +93,7 @@ class SchemaDiffer(
     // Map of columns that have been added in the database, note that the table these columns
     // have been added to will not contain any complex schema changes.
     private val addedColumns = mutableListOf<AutoMigration.AddedColumn>()
+    private val addedIndices = mutableListOf<AutoMigration.AddedIndex>()
     private val deletedColumns = deleteColumnEntries
 
     /**
@@ -129,21 +131,25 @@ class SchemaDiffer(
             }
         }
 
-        // Check going from the new version of the schema to the original version for added
-        // tables/columns. Skip the columns that have been processed already.
-        toSchemaBundle.entitiesByTableName.forEach { toTable ->
-            processAddedTableAndColumns(toTable.value, processedTablesAndColumnsInNewVersion)
-        }
-
         potentiallyDeletedTables.forEach { tableName ->
             diffError(deletedOrRenamedTableFound(className = className, tableName = tableName))
         }
         processDeletedColumns()
 
+        // Check going from the new version of the schema to the original version for added
+        // tables/columns/indices. Skip the columns that have been processed already.
+        toSchemaBundle.entitiesByTableName.forEach { toTable ->
+            processAddedTablesColumnsAndIndices(
+                toTable.value,
+                processedTablesAndColumnsInNewVersion,
+            )
+        }
+
         processContentTables()
 
         return SchemaDiffResult(
             addedColumns = addedColumns,
+            addedIndices = addedIndices,
             deletedColumns = deletedColumns,
             addedTables = addedTables,
             renamedTables = renamedTables,
@@ -365,7 +371,8 @@ class SchemaDiffer(
             if (!isForeignKeyBundlesListEqual(fromTable.foreignKeys, toTable.foreignKeys)) {
                 return true
             }
-            if (!isIndexBundlesListEqual(fromTable.indices, toTable.indices)) {
+            // For indices, only adding operation is considered a non-complex at the moment.
+            if (hasRemovedOrChangedIndex(fromTable.indices, toTable.indices)) {
                 return true
             }
             // Check if any foreign keys are referencing a renamed table.
@@ -419,30 +426,14 @@ class SchemaDiffer(
     }
 
     /**
-     * Takes in two IndexBundle lists, attempts to find potential matches based on the names of the
-     * indexes. Processes these potential matches by checking for schema equality.
-     *
-     * @param fromBundle List of indexes in the old schema version
-     * @param toBundle List of indexes in the new schema version
-     * @return true if the two lists of indexes are equal
+     * Checks if any index from the old version is missing or different in the new version. Matches
+     * by exact index name because renaming a table in SQLite retains existing index names.
      */
-    private fun isIndexBundlesListEqual(
-        fromBundle: List<IndexBundle>,
-        toBundle: List<IndexBundle>,
-    ): Boolean {
-        val set = fromBundle + toBundle
-        val matches = set.groupBy { it.name }.entries
-
-        matches.forEach { bundlesWithSameName ->
-            if (bundlesWithSameName.value.size < 2) {
-                // A bundle was not matched at all, there must be a change between two versions
-                return false
-            } else if (!bundlesWithSameName.value[0].isSchemaEqual(bundlesWithSameName.value[1])) {
-                // A potential match for a bundle was found, but schemas did not match
-                return false
-            }
-        }
-        return true
+    private fun hasRemovedOrChangedIndex(
+        fromIndices: List<IndexBundle>,
+        toIndices: List<IndexBundle>,
+    ) = fromIndices.any { fromIndex ->
+        toIndices.none { it.name == fromIndex.name && it.isSchemaEqual(fromIndex) }
     }
 
     /**
@@ -490,13 +481,13 @@ class SchemaDiffer(
     }
 
     /**
-     * Looks for any new tables and columns that have been added between versions.
+     * Looks for any new tables, columns, and indices that have been added between versions.
      *
      * @param toTable The new version of the table
      * @param processedTablesAndColumnsInNewVersion List of all columns in the new version of the
      *   database that have been already processed
      */
-    private fun processAddedTableAndColumns(
+    private fun processAddedTablesColumnsAndIndices(
         toTable: BaseEntityBundle,
         processedTablesAndColumnsInNewVersion: MutableMap<String, List<String>>,
     ) {
@@ -533,6 +524,12 @@ class SchemaDiffer(
                     addedColumns.add(AutoMigration.AddedColumn(toTable.tableName, toColumn))
                 }
             }
+        }
+        // Indices on a table with complex changes are recreated together with the table.
+        if (!complexChangedTables.containsKey(fromTable.tableName)) {
+            toTable.indices
+                .filter { toIndex -> fromTable.indices.none { it.name == toIndex.name } }
+                .forEach { addedIndices.add(AutoMigration.AddedIndex(toTable.tableName, it)) }
         }
     }
 

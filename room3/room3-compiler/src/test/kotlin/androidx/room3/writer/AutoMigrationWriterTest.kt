@@ -21,7 +21,12 @@ import androidx.room3.compiler.processing.XProcessingEnv
 import androidx.room3.compiler.processing.util.Source
 import androidx.room3.compiler.processing.util.XTestInvocation
 import androidx.room3.compiler.processing.util.runKspTest
+import androidx.room3.migration.bundle.EntityBundle
 import androidx.room3.migration.bundle.FieldBundle
+import androidx.room3.migration.bundle.ForeignKeyBundle
+import androidx.room3.migration.bundle.IndexBundle
+import androidx.room3.migration.bundle.PrimaryKeyBundle
+import androidx.room3.migration.bundle.TABLE_NAME_PLACEHOLDER
 import androidx.room3.util.SchemaDiffResult
 import androidx.room3.vo.AutoMigration
 import loadTestSource
@@ -71,6 +76,7 @@ class AutoMigrationWriterTest() {
                                         FieldBundle("artistId", "artistId", "INTEGER", true, "0"),
                                     )
                                 ),
+                            addedIndices = listOf(),
                             deletedColumns = listOf(),
                             addedTables = setOf(),
                             complexChangedTables = mapOf(),
@@ -138,6 +144,7 @@ class AutoMigrationWriterTest() {
                                         FieldBundle("artistId", "artistId", "INTEGER", false, ""),
                                     )
                                 ),
+                            addedIndices = listOf(),
                             deletedColumns = listOf(),
                             addedTables = setOf(),
                             complexChangedTables = mapOf(),
@@ -209,6 +216,7 @@ class AutoMigrationWriterTest() {
                                         FieldBundle("artistId", "artistId", "INTEGER", false, ""),
                                     )
                                 ),
+                            addedIndices = listOf(),
                             deletedColumns = listOf(),
                             addedTables = setOf(),
                             complexChangedTables = mapOf(),
@@ -275,6 +283,7 @@ class AutoMigrationWriterTest() {
                                         FieldBundle("artistId", "artistId", "INTEGER", true, "0"),
                                     )
                                 ),
+                            addedIndices = listOf(),
                             deletedColumns = listOf(),
                             addedTables = setOf(),
                             complexChangedTables = mapOf(),
@@ -308,6 +317,137 @@ class AutoMigrationWriterTest() {
                     loadTestSource(
                         "autoMigrationWriter/output/$expectedFile",
                         "foo.bar.MyDatabase_AutoMigration_1_2_Impl",
+                    )
+                )
+            }
+        }
+    }
+
+    @Test
+    fun validAutoMigrationWithAddedIndex() {
+        runKspTest(listOf()) { invocation ->
+            val oldSong =
+                EntityBundle(
+                    tableName = "Song",
+                    createSql =
+                        "CREATE TABLE IF NOT EXISTS `$TABLE_NAME_PLACEHOLDER` (`id` INTEGER NOT NULL, " +
+                            "`artistTitle` TEXT NOT NULL, PRIMARY KEY(`id`))",
+                    fields =
+                        listOf(
+                            FieldBundle("id", "id", "INTEGER", true, null),
+                            FieldBundle("artistTitle", "artistTitle", "TEXT", true, null),
+                        ),
+                    primaryKey = PrimaryKeyBundle(false, listOf("id")),
+                    indices = emptyList(),
+                    foreignKeys = emptyList(),
+                )
+            val newSong =
+                EntityBundle(
+                    tableName = "Song",
+                    createSql =
+                        "CREATE TABLE IF NOT EXISTS `$TABLE_NAME_PLACEHOLDER` (`id` INTEGER NOT NULL, " +
+                            "`artistTitle` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`artistTitle`) " +
+                            "REFERENCES `Artist`(`title`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+                    fields =
+                        listOf(
+                            FieldBundle("id", "id", "INTEGER", true, null),
+                            FieldBundle("artistTitle", "artistTitle", "TEXT", true, null),
+                        ),
+                    primaryKey = PrimaryKeyBundle(false, listOf("id")),
+                    indices = emptyList(),
+                    foreignKeys =
+                        listOf(
+                            ForeignKeyBundle(
+                                table = "Artist",
+                                onDelete = "NO ACTION",
+                                onUpdate = "NO ACTION",
+                                columns = listOf("artistTitle"),
+                                referencedColumns = listOf("title"),
+                            )
+                        ),
+                )
+            val addedIndex =
+                IndexBundle(
+                    name = "index_Artist_title",
+                    isUnique = true,
+                    columnNames = listOf("title"),
+                    orders = listOf("ASC"),
+                    createSql =
+                        "CREATE UNIQUE INDEX IF NOT EXISTS `index_Artist_title` ON " +
+                            "`$TABLE_NAME_PLACEHOLDER` (`title`)",
+                )
+            val autoMigration =
+                AutoMigration(
+                    from = 1,
+                    to = 2,
+                    schemaDiff =
+                        SchemaDiffResult(
+                            addedColumns = listOf(),
+                            addedIndices = listOf(AutoMigration.AddedIndex("Artist", addedIndex)),
+                            deletedColumns = listOf(),
+                            addedTables = setOf(),
+                            complexChangedTables =
+                                mapOf(
+                                    "Song" to
+                                        AutoMigration.ComplexChangedTable(
+                                            tableName = "Song",
+                                            tableNameWithNewPrefix = "_new_Song",
+                                            oldVersionEntityBundle = oldSong,
+                                            newVersionEntityBundle = newSong,
+                                            renamedColumnsMap = mutableMapOf(),
+                                        )
+                                ),
+                            renamedTables = mapOf(),
+                            deletedTables = listOf(),
+                            fromViews = emptyList(),
+                            toViews = emptyList(),
+                        ),
+                    specElement = null,
+                    isSpecProvided = false,
+                )
+            AutoMigrationWriter(
+                    autoMigration = autoMigration,
+                    dbElement = invocation.processingEnv.requireTypeElement("foo.bar.MyDatabase"),
+                    writerContext =
+                        TypeWriter.WriterContext(
+                            codeLanguage = CodeLanguage.KOTLIN,
+                            targetPlatforms = setOf(XProcessingEnv.Platform.JVM),
+                            javaLambdaSyntaxAvailable = false,
+                            validateChunkSize = 300,
+                        ),
+                )
+                .write(invocation.processingEnv)
+
+            invocation.assertCompilationResult {
+                generatedSource(
+                    Source.kotlin(
+                        "foo/bar/MyDatabase_AutoMigration_1_2_Impl.kt",
+                        """
+                        package foo.bar
+
+                        import androidx.room3.migration.Migration
+                        import androidx.room3.util.foreignKeyCheck
+                        import androidx.sqlite.SQLiteConnection
+                        import androidx.sqlite.execSQL
+                        import javax.`annotation`.processing.Generated
+                        import kotlin.Suppress
+
+                        @Generated(value = ["androidx.room3.RoomProcessor"])
+                        @Suppress(names = ["UNCHECKED_CAST", "DEPRECATION", "REDUNDANT_PROJECTION", "REMOVAL", "OPT_IN_USAGE_ERROR", "OPT_IN_USAGE", "MemberExtensionConflict", "CAN_BE_VAL"])
+                        internal class MyDatabase_AutoMigration_1_2_Impl : Migration {
+                            public constructor() : super(1, 2)
+
+                            public override suspend fun migrate(connection: SQLiteConnection) {
+                                connection.execSQL("CREATE TABLE IF NOT EXISTS `_new_Song` (`id` INTEGER NOT NULL, `artistTitle` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`artistTitle`) REFERENCES `Artist`(`title`) ON UPDATE NO ACTION ON DELETE NO ACTION )")
+                                connection.execSQL("INSERT INTO `_new_Song` (`id`,`artistTitle`) SELECT `id`,`artistTitle` FROM `Song`")
+                                connection.execSQL("DROP TABLE `Song`")
+                                connection.execSQL("ALTER TABLE `_new_Song` RENAME TO `Song`")
+                                connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_Artist_title` ON `Artist` (`title`)")
+                                foreignKeyCheck(connection, "Song")
+                            }
+                        }
+                        """
+                            .trimIndent(),
                     )
                 )
             }

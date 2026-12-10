@@ -40,6 +40,7 @@ class AutoMigrationWriter(
     writerContext: WriterContext,
 ) : TypeWriter(writerContext) {
     private val addedColumns = autoMigration.schemaDiff.addedColumns
+    private val addedIndices = autoMigration.schemaDiff.addedIndices
     private val addedTables = autoMigration.schemaDiff.addedTables
     private val renamedTables = autoMigration.schemaDiff.renamedTables
     private val complexChangedTables = autoMigration.schemaDiff.complexChangedTables
@@ -197,6 +198,9 @@ class AutoMigrationWriter(
                     }
                 }
             }
+        // Create new indices after table recreations (which may free index names)
+        // and before foreign key checks (which may rely on new unique indices).
+        addNewIndexStatements(migrateBuilder)
         // Add the SQL statements for checking the foreign key constraints.
         tablesToCheckForeignKeys.forEach { tableName ->
             migrateBuilder.addStatement("%M(connection, %S)", DB_UTIL_FOREIGN_KEY_CHECK, tableName)
@@ -437,6 +441,20 @@ class AutoMigrationWriter(
             if (addedTable.entityBundle is EntityBundle) {
                 addStatementsToRecreateIndexes(addedTable.entityBundle, migrateBuilder)
             }
+        }
+    }
+
+    /**
+     * Adds the SQL statements for adding new indices to an existing table.
+     *
+     * @param migrateBuilder Builder for the migrate() function to be generated
+     */
+    private fun addNewIndexStatements(migrateBuilder: XFunSpec.Builder) {
+        addedIndices.forEach {
+            addDatabaseExecuteSqlStatement(
+                migrateBuilder,
+                it.indexBundle.getCreateSql(it.tableName),
+            )
         }
     }
 
