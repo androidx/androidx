@@ -254,7 +254,8 @@ class ContiguousPagedListTest(private val placeholdersEnabled: Boolean) {
         assertFailsWith<IllegalStateException> { pagedListWithPagingSource.dataSource }
 
         @Suppress("DEPRECATION")
-        val pagedListWithDataSource = PagedList.Builder(ItemDataSource(), 10).build()
+        val pagedListWithDataSource =
+            PagedList.Builder(ItemDataSource(), 10).setNotifyDispatcher(mainThread).build()
 
         @Suppress("DEPRECATION") assertTrue(pagedListWithDataSource.dataSource is ItemDataSource)
 

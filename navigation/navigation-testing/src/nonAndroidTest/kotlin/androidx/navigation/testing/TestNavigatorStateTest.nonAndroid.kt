@@ -21,6 +21,8 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
 import androidx.navigation.NavOptions
 import androidx.navigation.Navigator
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 
 @Suppress("EXPECT_ACTUAL_CLASSIFIERS_ARE_IN_BETA_WARNING")
 internal actual class TestNavigator : Navigator<NavDestination>("test") {
@@ -30,7 +32,9 @@ internal actual class TestNavigator : Navigator<NavDestination>("test") {
 @Suppress("EXPECT_ACTUAL_CLASSIFIERS_ARE_IN_BETA_WARNING")
 internal actual class TestTransitionNavigator actual constructor() :
     Navigator<NavDestination>("test") {
-    actual val testLifecycleOwner = TestLifecycleOwner()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    actual val testLifecycleOwner =
+        TestLifecycleOwner(coroutineDispatcher = UnconfinedTestDispatcher())
     actual val testLifecycle = testLifecycleOwner.lifecycle
 
     actual override fun createDestination(): NavDestination = NavDestination(this)

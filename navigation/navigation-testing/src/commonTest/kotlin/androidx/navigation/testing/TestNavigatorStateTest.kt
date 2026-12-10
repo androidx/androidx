@@ -35,12 +35,14 @@ import androidx.navigation.SupportingPane
 import androidx.navigation.navOptions
 import kotlin.test.Test
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 
 @IgnoreAndroidHostTest // Runs on all targets EXCEPT AndroidHost; still runs on AndroidDevice.
 @IgnoreLinuxTest // Runs on all targets EXCEPT Linux.
 internal class TestNavigatorStateTest {
 
-    @OptIn(ExperimentalCoroutinesApi::class) private val state = TestNavigatorState()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val state = TestNavigatorState(UnconfinedTestDispatcher())
 
     @Test
     fun testLifecycle() {

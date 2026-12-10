@@ -16,8 +16,11 @@
 
 package androidx.lifecycle;
 
+import androidx.lifecycle.util.ScopesRule;
+
 import kotlinx.coroutines.flow.Flow;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -25,9 +28,11 @@ import org.junit.runners.JUnit4;
 @RunWith(JUnit4.class)
 public class LiveDataFlowJavaTest {
 
+    @Rule public ScopesRule scopes = new ScopesRule();
+
     /**
-     * A purpose of this function only to show case java interop.
-     * Real tests are in {@link FlowAsLiveDataTest} and {@link LiveDataAsFlowTest}
+     * A purpose of this function only to show case java interop. Real tests are in {@link
+     * FlowAsLiveDataTest} and {@link LiveDataAsFlowTest}
      */
     @Test
     public void noOp() {
