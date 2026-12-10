@@ -32,6 +32,27 @@ package androidx.webkit {
     method public int update(android.net.Uri, android.content.ContentValues?, String?, String![]?);
   }
 
+  @SuppressCompatibility @androidx.webkit.WebViewCompat.ExperimentalHeaderInterceptor public interface HeaderInterceptor {
+    method @WorkerThread public androidx.webkit.HeaderUpdates? interceptRequest(android.webkit.WebResourceRequest);
+  }
+
+  @SuppressCompatibility @androidx.webkit.WebViewCompat.ExperimentalHeaderInterceptor public final class HeaderInterceptorHandle {
+    method @UiThread public void remove();
+  }
+
+  @SuppressCompatibility @AnyThread @androidx.webkit.WebViewCompat.ExperimentalHeaderInterceptor public final class HeaderUpdates {
+    method public String? getHeader(String);
+    method public boolean hasHeader(String);
+    method public boolean isHeaderRemoved(String);
+  }
+
+  @SuppressCompatibility @androidx.webkit.WebViewCompat.ExperimentalHeaderInterceptor public static final class HeaderUpdates.Builder {
+    ctor public HeaderUpdates.Builder();
+    method public androidx.webkit.HeaderUpdates build();
+    method public androidx.webkit.HeaderUpdates.Builder setHeader(String, String);
+    method public androidx.webkit.HeaderUpdates.Builder setHeaderRemoved(String);
+  }
+
   public final class HttpCache {
     method @IntRange(from=0) @UiThread public long getDefaultQuotaBytes();
     method @IntRange(from=0) @UiThread public long getQuotaBytes();
@@ -257,6 +278,7 @@ package androidx.webkit {
 
   public interface Profile {
     method @RequiresFeature(name=androidx.webkit.WebViewFeature.CUSTOM_REQUEST_HEADERS, enforcement="androidx.webkit.WebViewFeature#isFeatureSupported") @UiThread public default void addCustomHeader(androidx.webkit.CustomHeader);
+    method @SuppressCompatibility @RequiresFeature(name=androidx.webkit.WebViewFeature.HEADER_INTERCEPTOR, enforcement="androidx.webkit.WebViewFeature#isFeatureSupported") @UiThread @androidx.webkit.WebViewCompat.ExperimentalHeaderInterceptor public default androidx.webkit.HeaderInterceptorHandle addHeaderInterceptor(androidx.webkit.RequestMatcher, androidx.webkit.HeaderInterceptor);
     method @Deprecated @SuppressCompatibility @RequiresFeature(name=androidx.webkit.WebViewFeature.ADD_QUIC_HINTS_V1, enforcement="androidx.webkit.WebViewFeature#isFeatureSupported") @UiThread @androidx.webkit.Profile.ExperimentalAddQuicHints public default void addQuicHints(java.util.Set<java.lang.String>);
     method @SuppressCompatibility @RequiresFeature(name=androidx.webkit.WebViewFeature.PROFILE_SELECTED_SITE_ISOLATION_EXPERIMENTAL_V1, enforcement="androidx.webkit.WebViewFeature#isFeatureSupported") @UiThread @androidx.webkit.Profile.ExperimentalSelectedSiteIsolation public default boolean canConfigureIsolatedSites();
     method @RequiresFeature(name=androidx.webkit.WebViewFeature.CUSTOM_REQUEST_HEADERS, enforcement="androidx.webkit.WebViewFeature#isFeatureSupported") @UiThread public default void clearAllCustomHeaders();
@@ -343,6 +365,11 @@ package androidx.webkit {
     method public abstract void clearProxyOverride(java.util.concurrent.Executor, Runnable);
     method @RequiresFeature(name=androidx.webkit.WebViewFeature.PROXY_OVERRIDE, enforcement="androidx.webkit.WebViewFeature#isFeatureSupported") public static androidx.webkit.ProxyController getInstance();
     method public abstract void setProxyOverride(androidx.webkit.ProxyConfig, java.util.concurrent.Executor, Runnable);
+  }
+
+  @SuppressCompatibility @AnyThread @androidx.webkit.WebViewCompat.ExperimentalHeaderInterceptor public final class RequestMatcher {
+    method public static androidx.webkit.RequestMatcher forAnyUrl();
+    method public static androidx.webkit.RequestMatcher forUrlPatterns(java.util.Set<java.lang.String>);
   }
 
   @SuppressCompatibility @androidx.webkit.WebViewBuilder.Experimental public final class RestrictionAllowlist {
@@ -716,6 +743,7 @@ package androidx.webkit {
 
   public class WebViewCompat {
     method @RequiresFeature(name=androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT, enforcement="androidx.webkit.WebViewFeature#isFeatureSupported") @UiThread public static androidx.webkit.ScriptHandler addDocumentStartJavaScript(android.webkit.WebView, String, java.util.Set<java.lang.String!>);
+    method @SuppressCompatibility @RequiresFeature(name=androidx.webkit.WebViewFeature.HEADER_INTERCEPTOR, enforcement="androidx.webkit.WebViewFeature#isFeatureSupported") @UiThread @androidx.webkit.WebViewCompat.ExperimentalHeaderInterceptor public static androidx.webkit.HeaderInterceptorHandle addHeaderInterceptor(android.webkit.WebView, androidx.webkit.RequestMatcher, androidx.webkit.HeaderInterceptor);
     method @RequiresFeature(name=androidx.webkit.WebViewFeature.JS_INJECTION_IN_FRAME_AND_WORLD, enforcement="androidx.webkit.WebViewFeature#isFeatureSupported") @UiThread public static androidx.webkit.ScriptHandler addJavaScriptOnEvent(android.webkit.WebView, String, int, java.util.Set<java.lang.String!>, androidx.webkit.JavaScriptExecutionWorld);
     method @RequiresFeature(name=androidx.webkit.WebViewFeature.NAVIGATION_LISTENER, enforcement="androidx.webkit.WebViewFeature#isFeatureSupported") @UiThread public static void addNavigationListener(android.webkit.WebView, androidx.webkit.NavigationListener);
     method @RequiresFeature(name=androidx.webkit.WebViewFeature.NAVIGATION_LISTENER, enforcement="androidx.webkit.WebViewFeature#isFeatureSupported") @UiThread public static void addNavigationListener(android.webkit.WebView, java.util.concurrent.Executor, androidx.webkit.NavigationListener);
@@ -759,6 +787,9 @@ package androidx.webkit {
   }
 
   @SuppressCompatibility @RequiresOptIn(level=androidx.annotation.RequiresOptIn.Level.ERROR) @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.CLASS) @java.lang.annotation.Target({java.lang.annotation.ElementType.METHOD, java.lang.annotation.ElementType.TYPE, java.lang.annotation.ElementType.FIELD}) public static @interface WebViewCompat.ExperimentalAsyncStartUp {
+  }
+
+  @SuppressCompatibility @RequiresOptIn(level=androidx.annotation.RequiresOptIn.Level.ERROR) @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.CLASS) @java.lang.annotation.Target({java.lang.annotation.ElementType.METHOD, java.lang.annotation.ElementType.TYPE, java.lang.annotation.ElementType.FIELD}) public static @interface WebViewCompat.ExperimentalHeaderInterceptor {
   }
 
   @SuppressCompatibility @RequiresOptIn(level=androidx.annotation.RequiresOptIn.Level.ERROR) @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.CLASS) @java.lang.annotation.Target({java.lang.annotation.ElementType.METHOD, java.lang.annotation.ElementType.TYPE, java.lang.annotation.ElementType.FIELD}) public static @interface WebViewCompat.ExperimentalNavigate {
@@ -805,6 +836,7 @@ package androidx.webkit {
     field public static final String GET_WEB_CHROME_CLIENT = "GET_WEB_CHROME_CLIENT";
     field public static final String GET_WEB_VIEW_CLIENT = "GET_WEB_VIEW_CLIENT";
     field public static final String GET_WEB_VIEW_RENDERER = "GET_WEB_VIEW_RENDERER";
+    field @SuppressCompatibility @androidx.webkit.WebViewCompat.ExperimentalHeaderInterceptor public static final String HEADER_INTERCEPTOR = "HEADER_INTERCEPTOR";
     field public static final String HTTP_CACHE_MANAGER = "HTTP_CACHE_MANAGER";
     field public static final String HYPERLINK_CONTEXT_MENU_ITEMS = "HYPERLINK_CONTEXT_MENU_ITEMS";
     field public static final String JS_INJECTION_IN_FRAME_AND_WORLD = "JS_INJECTION_IN_FRAME_AND_WORLD";

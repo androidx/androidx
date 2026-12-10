@@ -20,6 +20,7 @@ import android.os.Looper
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import androidx.annotation.OptIn
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.webkit.test.common.WebViewOnUiThread
@@ -53,6 +54,7 @@ import org.junit.runner.RunWith
  */
 @MediumTest
 @RunWith(AndroidJUnit4::class)
+@OptIn(WebViewCompat.ExperimentalHeaderInterceptor::class)
 class HeaderInterceptorTest {
 
     private lateinit var webViewOnUiThread: WebViewOnUiThread
@@ -79,7 +81,7 @@ class HeaderInterceptorTest {
     fun tearDown() {
         WebkitUtils.onMainThreadSync {
             for (handle in registeredHandles) {
-                handle.unregister()
+                handle.remove()
             }
         }
         registeredHandles.clear()
@@ -212,7 +214,7 @@ class HeaderInterceptorTest {
     }
 
     @Test
-    fun profileAddHeaderInterceptor_unregisterStopsInterception() {
+    fun profileAddHeaderInterceptor_removeStopsInterception() {
         val invocationCount = AtomicInteger(0)
         val testUrl = server.url(TEST_PATH).toString()
         val matcher = RequestMatcher.forUrlPatterns(setOf(testUrl))
@@ -224,7 +226,7 @@ class HeaderInterceptorTest {
             }
         webViewOnUiThread.loadUrlAndWaitForCompletion(testUrl)
         val firstRequest = takeRequestForPath(server, TEST_PATH)
-        WebkitUtils.onMainThreadSync { handle.unregister() }
+        WebkitUtils.onMainThreadSync { handle.remove() }
         webViewOnUiThread.loadUrlAndWaitForCompletion(testUrl)
         val secondRequest = takeRequestForPath(server, TEST_PATH)
 
@@ -254,7 +256,7 @@ class HeaderInterceptorTest {
     }
 
     @Test
-    fun webViewAddHeaderInterceptor_unregisterStopsInterception() {
+    fun webViewAddHeaderInterceptor_removeStopsInterception() {
         val invocationCount = AtomicInteger(0)
         val targetUrl = server.url("/target").toString()
         val matcher = RequestMatcher.forUrlPatterns(setOf(targetUrl))
@@ -266,7 +268,7 @@ class HeaderInterceptorTest {
             }
         webViewOnUiThread.loadUrlAndWaitForCompletion(targetUrl)
         val firstRequest = takeRequestForPath(server, "/target")
-        WebkitUtils.onMainThreadSync { handle.unregister() }
+        WebkitUtils.onMainThreadSync { handle.remove() }
         webViewOnUiThread.loadUrlAndWaitForCompletion(targetUrl)
         val secondRequest = takeRequestForPath(server, "/target")
 
@@ -276,16 +278,16 @@ class HeaderInterceptorTest {
     }
 
     @Test
-    fun addHeaderInterceptor_unregisterIsIdempotent() {
+    fun addHeaderInterceptor_removeIsIdempotent() {
         val matcher = RequestMatcher.forAnyUrl()
         val profileHandle = registerProfileInterceptor(matcher) { null }
         val webViewHandle = registerWebViewInterceptor(webViewOnUiThread, matcher) { null }
 
         WebkitUtils.onMainThreadSync {
-            profileHandle.unregister()
-            profileHandle.unregister()
-            webViewHandle.unregister()
-            webViewHandle.unregister()
+            profileHandle.remove()
+            profileHandle.remove()
+            webViewHandle.remove()
+            webViewHandle.remove()
         }
     }
 
@@ -463,7 +465,7 @@ class HeaderInterceptorTest {
                 )
             }
         } finally {
-            WebkitUtils.onMainThreadSync { handle.unregister() }
+            WebkitUtils.onMainThreadSync { handle.remove() }
             registeredHandles.remove(handle)
         }
     }

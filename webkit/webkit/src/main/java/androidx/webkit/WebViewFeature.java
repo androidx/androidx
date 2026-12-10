@@ -1125,7 +1125,7 @@ public class WebViewFeature {
      * {@link Profile#addHeaderInterceptor(RequestMatcher, HeaderInterceptor)} and
      * {@link WebViewCompat#addHeaderInterceptor(WebView, RequestMatcher, HeaderInterceptor)}.
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    @WebViewCompat.ExperimentalHeaderInterceptor
     public static final String HEADER_INTERCEPTOR = "HEADER_INTERCEPTOR";
 
     /**

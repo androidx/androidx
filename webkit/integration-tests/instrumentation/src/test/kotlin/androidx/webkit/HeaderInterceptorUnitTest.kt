@@ -18,6 +18,7 @@ package androidx.webkit
 
 import android.net.Uri
 import android.webkit.WebResourceRequest
+import androidx.annotation.OptIn
 import androidx.webkit.internal.HeaderInterceptorAdapter
 import com.google.common.truth.Truth.assertThat
 import org.chromium.support_lib_boundary.RequestMatcherConfig
@@ -28,6 +29,7 @@ import org.junit.runners.JUnit4
 
 /** Unit tests for [RequestMatcher], [HeaderUpdates], [HeaderInterceptorHandle], and adapter. */
 @RunWith(JUnit4::class)
+@OptIn(WebViewCompat.ExperimentalHeaderInterceptor::class)
 class HeaderInterceptorUnitTest {
 
     @Test
@@ -110,13 +112,13 @@ class HeaderInterceptorUnitTest {
     }
 
     @Test
-    fun headerInterceptorHandle_unregisterInvokesRunnable() {
-        var unregisterCount = 0
-        val handle = HeaderInterceptorHandle { unregisterCount++ }
+    fun headerInterceptorHandle_removeInvokesRunnable() {
+        var removeCount = 0
+        val handle = HeaderInterceptorHandle { removeCount++ }
 
-        handle.unregister()
+        handle.remove()
 
-        assertThat(unregisterCount).isEqualTo(1)
+        assertThat(removeCount).isEqualTo(1)
     }
 
     @Test

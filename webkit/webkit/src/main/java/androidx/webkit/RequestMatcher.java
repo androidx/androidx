@@ -40,7 +40,7 @@ import java.util.function.BiConsumer;
  * @see #forAnyUrl()
  */
 @AnyThread
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+@WebViewCompat.ExperimentalHeaderInterceptor
 public final class RequestMatcher {
     private static final String ANY_URL_PATTERN = "*://*:*";
 

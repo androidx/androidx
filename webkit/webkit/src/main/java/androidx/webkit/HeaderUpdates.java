@@ -31,7 +31,7 @@ import java.util.TreeMap;
  * {@link HeaderInterceptor}.
  */
 @AnyThread
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+@WebViewCompat.ExperimentalHeaderInterceptor
 public final class HeaderUpdates {
     private final @NonNull Map<@NonNull String, @Nullable String> mHeaderUpdates;
 
@@ -99,8 +99,6 @@ public final class HeaderUpdates {
     /**
      * Builder for {@link HeaderUpdates}.
      */
-    @AnyThread
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public static final class Builder {
         private final @NonNull Map<@NonNull String, @Nullable String> mHeaderUpdates =
                 new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
@@ -118,6 +116,10 @@ public final class HeaderUpdates {
          * {@link #setHeaderRemoved} is called multiple times for the same header name, only the
          * last call will take effect.
          *
+         * <p>Invalid HTTP header names or values, as well as forbidden request headers, are not
+         * rejected here and will be ignored by WebView. See the <em>Allowed Header
+         * Modifications</em> section of {@link HeaderInterceptor} for details.
+         *
          * @param name  The HTTP header name to set.
          * @param value The HTTP header value to set.
          * @return This {@link Builder} instance for method chaining.
@@ -134,9 +136,15 @@ public final class HeaderUpdates {
          * {@link #setHeaderRemoved} is called multiple times for the same header name, only the
          * last call will take effect.
          *
+         * <p>Invalid HTTP header names, as well as forbidden request headers, are not rejected
+         * here and will be ignored by WebView. See the <em>Allowed Header Modifications</em>
+         * section of {@link HeaderInterceptor} for details.
+         *
          * @param name The HTTP header name to remove from the request.
          * @return This {@link Builder} instance for method chaining.
          */
+        // The corresponding keyed getter is HeaderUpdates#isHeaderRemoved(String).
+        @SuppressWarnings("MissingGetterMatchingBuilder")
         public @NonNull Builder setHeaderRemoved(@NonNull String name) {
             putHeaderUpdate(name, null);
             return this;
