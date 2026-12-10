@@ -19,7 +19,6 @@
 package androidx.xr.compose.integration.tests
 
 import android.net.Uri
-import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -85,9 +83,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class SpatialGltfModelScreenshotTest {
 
-    @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
-
-    @get:Rule val screenshotRule = XrScreenshotTestRule(GOLDEN_PATH)
+    @get:Rule
+    val composeTestRule = createXrComposeRule(screenshotRule = XrScreenshotTestRule(GOLDEN_PATH))
 
     companion object {
         private const val TIMEOUT_MILLIS = 10_000L
@@ -112,7 +109,7 @@ class SpatialGltfModelScreenshotTest {
         composeTestRule
             .captureToBitmap()
             .assertAgainstGolden(
-                screenshotRule,
+                composeTestRule.screenshotRule,
                 "compose_spatial_gltf_model_dragon_from_path",
             )
     }
@@ -139,7 +136,7 @@ class SpatialGltfModelScreenshotTest {
         composeTestRule
             .captureToBitmap()
             .assertAgainstGolden(
-                screenshotRule,
+                composeTestRule.screenshotRule,
                 "compose_spatial_gltf_model_arrows_from_uri",
             )
     }
@@ -193,7 +190,7 @@ class SpatialGltfModelScreenshotTest {
         composeTestRule
             .captureToBitmap()
             .assertAgainstGolden(
-                screenshotRule,
+                composeTestRule.screenshotRule,
                 "compose_spatial_gltf_model_node_transform_modified",
             )
     }
@@ -237,7 +234,7 @@ class SpatialGltfModelScreenshotTest {
         composeTestRule
             .captureToBitmap()
             .assertAgainstGolden(
-                screenshotRule,
+                composeTestRule.screenshotRule,
                 "compose_spatial_gltf_model_material_override",
             )
     }
@@ -274,7 +271,7 @@ class SpatialGltfModelScreenshotTest {
         composeTestRule
             .captureToBitmap()
             .assertAgainstGolden(
-                screenshotRule,
+                composeTestRule.screenshotRule,
                 "compose_spatial_gltf_model_with_child_panel",
             )
     }
@@ -321,7 +318,7 @@ class SpatialGltfModelScreenshotTest {
         composeTestRule
             .captureToBitmap(padding = 16)
             .assertAgainstGolden(
-                screenshotRule,
+                composeTestRule.screenshotRule,
                 "compose_spatial_gltf_model_in_spatial_row",
             )
     }

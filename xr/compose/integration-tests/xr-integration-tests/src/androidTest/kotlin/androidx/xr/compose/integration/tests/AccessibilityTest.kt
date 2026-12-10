@@ -25,7 +25,6 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.UiAutomation
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -38,7 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
@@ -79,7 +77,6 @@ import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 
 /**
@@ -93,19 +90,18 @@ import org.junit.runner.RunWith
 @XrDeviceTest
 class AccessibilityTest {
 
-    @get:Rule(order = 0)
-    val permissionRule: GrantPermissionRule =
-        GrantPermissionRule.grant(
-            *filterSupportedPermissions(
-                "android.permission.SCENE_UNDERSTANDING_COARSE",
-                "android.permission.HAND_TRACKING",
-                "android.permission.HEAD_TRACKING",
-            )
+    @get:Rule
+    val composeTestRule =
+        createXrComposeRule(
+            permissionRule =
+                GrantPermissionRule.grant(
+                    *filterSupportedPermissions(
+                        "android.permission.SCENE_UNDERSTANDING_COARSE",
+                        "android.permission.HAND_TRACKING",
+                        "android.permission.HEAD_TRACKING",
+                    )
+                )
         )
-
-    @get:Rule(order = 1) val composeTestRule = createAndroidComposeRule<ComponentActivity>()
-
-    @get:Rule(order = 2) val timeout: Timeout = Timeout.seconds(60)
 
     private var uiAutomation: UiAutomation? = null
 

@@ -177,14 +177,17 @@ Read the [XrSessionRule guide](references/xr_session_rule.md) first:
     *   **`:xr:testutils` portability**: keep `:xr:testutils` strictly
         `:xr:runtime:runtime`-only (zero SceneCore/Compose/ARCore references).
 3.  **Explicit rule `order` & class-wide `Timeout` (`Rule.DEFAULT_ORDER = -1`
-    trap)**: whenever a class has `> 1` `@get:Rule`, **every** lifecycle rule
-    must declare explicit `order = ...` (omitting defaults to `-1`, wrapping
-    outside `0`), with
-    `@get:Rule(order = ...) val timeout: Timeout = Timeout.seconds(30)`
+    trap)**: in `xr/compose`, prefer a single `createXrComposeRule(...)` /
+    `createAndroidXrComposeRule<T>(...)` backed by `XrTestRuleSet` (see Step
+    3.5; no manual `order` values or duplicate `Timeout`). In `xr/scenecore` and
+    `xr/arcore` (until migrated to `XrTestRuleSet` under b/586642859), whenever
+    a class has `> 1` `@get:Rule`, **every** lifecycle rule must declare
+    explicit `order = ...` (omitting defaults to `-1`, wrapping outside `0`),
+    with `@get:Rule(order = ...) val timeout: Timeout = Timeout.seconds(30)`
     **largest / innermost** (`XrScreenshotTestRule` / `FakeHeadTrackingRule` `0`
-    → `GrantPermissionRule` `1` → `XrSessionRule` / `AndroidComposeTestRule` `2`
-    → `XrResourceLeakRule` (dedicated leak tests only, aosp/4439501) `3` →
-    `Timeout` `4`; increase to `60`–`120` s for heavy sweeps/assets).
+    → `GrantPermissionRule` `1` → `XrSessionRule` `2` → `XrResourceLeakRule`
+    (dedicated leak tests only, aosp/4439501) `3` → `Timeout` `4`; increase to
+    `60`–`120` s for heavy sweeps/assets).
 4.  **Unified 3-Bucket Threading (`xr/scenecore`, `xr/arcore`)**: block-bodied
     `@Test` methods run on the instrumentation thread:
     *   **Bucket 1 (Main-Thread-Only → `onMainThread { ... }`, `Major` if
@@ -223,14 +226,16 @@ Read the [XrSessionRule guide](references/xr_session_rule.md) first:
         `ScenePose.hitTest`, `Anchor.persist()`, `Geospatial.*` → call in
         `@Test` body via `runBlocking { withTimeout(...) }`.
 5.  **`xr/compose`** ([XR Compose guide](references/xr_compose_testing.md)):
-    *   Declare `@get:Rule(order = 0) val composeTestRule =
-        createAndroidComposeRule<ComponentActivity>()` and `order = 1` `Timeout`
-        — or `createXrComposeRule()` (no separate `XrSessionRule` field) only
-        when the test body needs the session outside composition
-        (`session.configure` before `setContent`, `ArDevice`, `onMainThread`) or
-        `composeTestRule.sessionRule.captureToBitmap()` (chain
-        `.trimUniformBackground(padding = ...)` when trimming uniform black-void
-        margins).
+    *   Declare a single `@get:Rule val composeTestRule =
+        createXrComposeRule(...)` (or `createAndroidXrComposeRule<T>(...)` for a
+        custom `ComponentActivity` subclass), passing optional
+        `fakeHeadTrackingRule`, `permissionRule`, `screenshotRule`, and
+        `timeoutRule` (defaults to 60 s innermost) instead of stacking separate
+        `@get:Rule(order = ...)` fields or a second `Timeout`. Reach wrapped
+        rules via `composeTestRule.sessionRule` (`.session`, `.onMainThread`,
+        `.captureToBitmap()`, optionally chained with
+        `.trimUniformBackground(padding = ...)`), `.fakeHeadTrackingRule`, and
+        `.screenshotRule`.
     *   Configure `DeviceTrackingMode.SPATIAL` in `@Before` **before**
         `setContent` for `rotateToLookAtUser` / `FollowTarget`. Enter FSM via
         `setXrScreenshotContent` (`*ScreenshotTest.kt`) or

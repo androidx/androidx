@@ -23,12 +23,16 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.v2.AndroidComposeTestRule as createV2AndroidComposeTestRule
 import androidx.test.ext.junit.rules.ActivityScenarioRule
+import androidx.test.rule.GrantPermissionRule
 import androidx.xr.compose.platform.SpaceRequestResult
 import androidx.xr.compose.platform.requestFullSpace as requestActivityFullSpace
 import androidx.xr.compose.platform.requestHomeSpace as requestActivityHomeSpace
+import androidx.xr.testutils.FakeHeadTrackingRule
 import androidx.xr.testutils.SnapshotXrSpace
+import androidx.xr.testutils.XrScreenshotTestRule
 import androidx.xr.testutils.XrSessionRule
-import androidx.xr.testutils.createXrSessionRule
+import androidx.xr.testutils.XrTestRuleSet
+import androidx.xr.testutils.createAndroidXrSessionRule
 import androidx.xr.testutils.performSpatialInteraction
 import kotlin.math.roundToInt
 import kotlin.time.Duration
@@ -36,56 +40,119 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.rules.Timeout
 
 /** Timeout applied when waiting for a space mode transition to complete. */
 internal val SPACE_MODE_TIMEOUT = 5.seconds
 
 /**
- * [AndroidComposeTestRule] whose activity and [androidx.xr.runtime.Session] come from an
- * [XrSessionRule], created via [createXrComposeRule].
+ * [AndroidComposeTestRule] backed by an [XrTestRuleSet] for Compose XR integration tests.
  *
- * Use it only when the test body needs the session outside composition, for example to:
- * * call `Session.configure` before `setContent` (such as enabling `DeviceTrackingMode.SPATIAL` for
- *   `rotateToLookAtUser`), read `ArDevice` state, or run SceneCore APIs via
- *   [XrSessionRule.onMainThread];
- * * capture with [XrSessionRule.captureToBitmap], which first waits for the host activity's spatial
- *   task to settle.
+ * Created via [createXrComposeRule] or [createAndroidXrComposeRule]. Passing [XrTestRuleSet] as
+ * `activityRule` keeps this type a `typealias` for [AndroidComposeTestRule] so existing Compose
+ * test extensions work without wrapper boilerplate, with the tradeoff that
+ * `AndroidComposeUiTestEnvironment.runTest` runs outside [XrTestRuleSet] and `timeoutRule` also
+ * wraps Compose's disposal statement.
  *
- * Otherwise use `createAndroidComposeRule<ComponentActivity>()`: composables can read the session
- * via `LocalSession.current`, [requestFullSpace] works on any [AndroidComposeTestRule], and
- * screenshots can use [androidx.xr.testutils.captureSceneToBitmap] or the Subspace
- * `captureToBitmap` helpers.
+ * @param T type of the [ComponentActivity] launched for each test
  */
-internal typealias XrComposeTestRule =
-    AndroidComposeTestRule<
-        XrSessionRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>,
-        ComponentActivity,
-    >
+internal typealias XrComposeTestRule<T> =
+    AndroidComposeTestRule<XrTestRuleSet<ActivityScenarioRule<T>, T>, T>
 
 /**
- * Creates an [XrComposeTestRule] that launches a [ComponentActivity] through an internal
- * [XrSessionRule], so Compose UI and the XR [androidx.xr.runtime.Session] share one activity
- * lifecycle.
+ * Creates an [XrComposeTestRule] launching a default [ComponentActivity] inside an [XrTestRuleSet].
  *
- * Register only the returned rule with `@get:Rule`, and reach the session via [sessionRule].
+ * Nests the provided rules in [XrTestRuleSet]'s canonical order so Compose UI and the XR
+ * [androidx.xr.runtime.Session] share one activity lifecycle. Register only the returned rule with
+ * `@get:Rule`, and reach wrapped rules via [sessionRule], [fakeHeadTrackingRule], and
+ * [screenshotRule]. Use [createAndroidXrComposeRule] to launch a custom [ComponentActivity]
+ * subclass.
+ *
+ * @param fakeHeadTrackingRule optional rule for simulated 6DoF head pose control, or `null`
+ * @param permissionRule optional rule that grants runtime permissions before launch, or `null`
+ * @param screenshotRule optional screenshot rule for golden assertions, or `null`
+ * @param timeoutRule optional innermost per-test timeout (defaults to
+ *   [XrTestRuleSet.DEFAULT_TIMEOUT_SECONDS] seconds; pass `null` to disable)
  */
-internal fun createXrComposeRule(): XrComposeTestRule =
+internal fun createXrComposeRule(
+    fakeHeadTrackingRule: FakeHeadTrackingRule? = null,
+    permissionRule: GrantPermissionRule? = null,
+    screenshotRule: XrScreenshotTestRule? = null,
+    timeoutRule: Timeout? = Timeout.seconds(XrTestRuleSet.DEFAULT_TIMEOUT_SECONDS),
+): XrComposeTestRule<ComponentActivity> =
+    createAndroidXrComposeRule(
+        fakeHeadTrackingRule,
+        permissionRule,
+        screenshotRule,
+        timeoutRule,
+    )
+
+/**
+ * Creates an [XrComposeTestRule] launching activity [T] inside an [XrTestRuleSet].
+ *
+ * Nests the provided rules in [XrTestRuleSet]'s canonical order so Compose UI and the XR
+ * [androidx.xr.runtime.Session] share one activity lifecycle. Register only the returned rule with
+ * `@get:Rule`, and reach wrapped rules via [sessionRule], [fakeHeadTrackingRule], and
+ * [screenshotRule]. Use [createXrComposeRule] when a default [ComponentActivity] is sufficient.
+ *
+ * @param T type of the [ComponentActivity] subclass to launch
+ * @param fakeHeadTrackingRule optional rule for simulated 6DoF head pose control, or `null`
+ * @param permissionRule optional rule that grants runtime permissions before launch, or `null`
+ * @param screenshotRule optional screenshot rule for golden assertions, or `null`
+ * @param timeoutRule optional innermost per-test timeout (defaults to
+ *   [XrTestRuleSet.DEFAULT_TIMEOUT_SECONDS] seconds; pass `null` to disable)
+ */
+internal inline fun <reified T : ComponentActivity> createAndroidXrComposeRule(
+    fakeHeadTrackingRule: FakeHeadTrackingRule? = null,
+    permissionRule: GrantPermissionRule? = null,
+    screenshotRule: XrScreenshotTestRule? = null,
+    timeoutRule: Timeout? = Timeout.seconds(XrTestRuleSet.DEFAULT_TIMEOUT_SECONDS),
+): XrComposeTestRule<T> =
     createV2AndroidComposeTestRule(
-        activityRule = createXrSessionRule(),
+        activityRule =
+            XrTestRuleSet(
+                sessionRule = createAndroidXrSessionRule<T>(),
+                fakeHeadTrackingRule = fakeHeadTrackingRule,
+                permissionRule = permissionRule,
+                screenshotRule = screenshotRule,
+                timeoutRule = timeoutRule,
+            ),
         activityProvider = { it.activity },
     )
 
 /**
- * [XrSessionRule] backing this rule, for [XrSessionRule.session] and [XrSessionRule.onMainThread].
+ * Returns the [FakeHeadTrackingRule] configured on this rule for
+ * [FakeHeadTrackingRule.performHeadMovement].
+ *
+ * @throws IllegalStateException if no [FakeHeadTrackingRule] was provided
  */
-internal val XrComposeTestRule.sessionRule:
-    XrSessionRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>
-    get() = activityRule
+internal val <T : ComponentActivity> XrComposeTestRule<T>.fakeHeadTrackingRule: FakeHeadTrackingRule
+    get() = checkNotNull(activityRule.fakeHeadTrackingRule) { "FakeHeadTrackingRule not provided" }
+
+/**
+ * Returns the [XrScreenshotTestRule] configured on this rule for golden assertions.
+ *
+ * Pass this rule to [androidx.xr.testutils.assertAgainstGolden] or call
+ * [XrScreenshotTestRule.assertBitmapAgainstGolden].
+ *
+ * @throws IllegalStateException if no [XrScreenshotTestRule] was provided
+ */
+internal val <T : ComponentActivity> XrComposeTestRule<T>.screenshotRule: XrScreenshotTestRule
+    get() = checkNotNull(activityRule.screenshotRule) { "XrScreenshotTestRule not provided" }
+
+/**
+ * Returns the [XrSessionRule] backing this rule for [XrSessionRule.session] and
+ * [XrSessionRule.onMainThread].
+ */
+internal val <T : ComponentActivity> XrComposeTestRule<T>.sessionRule:
+    XrSessionRule<ActivityScenarioRule<T>, T>
+    get() = activityRule.sessionRule
 
 /**
  * Requests Full Space Mode from the instrumentation thread, asserts [SpaceRequestResult.Success]
  * within [timeout], and calls [AndroidComposeTestRule.waitForIdle].
  *
+ * @param timeout maximum duration to wait for the space mode transition
  * @throws AssertionError if the request does not succeed within [timeout]
  */
 internal fun AndroidComposeTestRule<*, out ComponentActivity>.requestFullSpace(
@@ -98,6 +165,7 @@ internal fun AndroidComposeTestRule<*, out ComponentActivity>.requestFullSpace(
  * Requests Home Space Mode from the instrumentation thread, asserts [SpaceRequestResult.Success]
  * within [timeout], and calls [AndroidComposeTestRule.waitForIdle].
  *
+ * @param timeout maximum duration to wait for the space mode transition
  * @throws AssertionError if the request does not succeed within [timeout]
  */
 internal fun AndroidComposeTestRule<*, out ComponentActivity>.requestHomeSpace(
@@ -136,8 +204,11 @@ private fun AndroidComposeTestRule<*, out ComponentActivity>.requestSpaceMode(
  * spatial click (`select()`), and calls [AndroidComposeTestRule.waitForIdle].
  *
  * Unlike 2D `SemanticsNodeInteraction.performClick()`, this routes through the XR compositor input
- * pipeline so window focus transfers to [panelNode]. Call `resetSpatialInteraction()` in `@After`.
+ * pipeline so window focus transfers to [panelNode]. Call
+ * [androidx.xr.testutils.resetSpatialInteraction] in `@After`.
  *
+ * @param node 2D Compose semantics node to click
+ * @param panelNode spatial panel node hosting [node]
  * @throws IllegalStateException if called on the main thread
  */
 internal fun AndroidComposeTestRule<*, out ComponentActivity>.performSpatialClickOn2dNode(

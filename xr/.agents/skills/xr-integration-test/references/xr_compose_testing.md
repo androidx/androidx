@@ -8,31 +8,36 @@ unit-test sources).
 
 ## 1. Rule Setup, Chaining `XrSessionRule` & Full Space Entry
 
-*   **Standard Compose rule stack (explicit `order` on every `@get:Rule`)**:
-    omitting `order` defaults to `Rule.DEFAULT_ORDER = -1`, placing `Timeout`
-    outside `composeTestRule`. Declare `@get:Rule(order = 0) val
-    composeTestRule = createAndroidComposeRule<ComponentActivity>()` and
-    `@get:Rule(order = 1) val timeout: Timeout = Timeout.seconds(30)`.
-*   **Pairing `XrSessionRule` with Compose via `createXrComposeRule()`
-    (`XrComposeTestRuleExtensions.kt`)**: only when the test body needs the
-    session outside composition (`session.configure` before `setContent`, e.g.
-    `DeviceTrackingMode.SPATIAL` for head-tracking tests; `ArDevice`;
-    `onMainThread`) or task-settled `sessionRule.captureToBitmap()`; otherwise
-    keep `createAndroidComposeRule<ComponentActivity>()` and read
-    `LocalSession.current` in composition. Declare
-    `@get:Rule val composeTestRule = createXrComposeRule()` and reach the
-    session via `composeTestRule.sessionRule` (`.session`, `.onMainThread { }`,
-    `.captureToBitmap()`, optionally chained with `.trimUniformBackground()`).
-    Never declare a separate `XrSessionRule` field alongside it (annotating both
-    launches two Activities):
+*   **Single Compose XR rule via `createXrComposeRule(...)` or
+    `createAndroidXrComposeRule<T>(...)` (`XrComposeTestRuleExtensions.kt`)**:
+    use one `@get:Rule` backed by `XrTestRuleSet` so `screenshotRule`,
+    `fakeHeadTrackingRule`, `permissionRule`, `sessionRule`, and `timeoutRule`
+    (default 60 s, innermost) nest in order without manual
+    `@get:Rule(order = ...)` annotations. Pass a custom `ComponentActivity`
+    subclass with `createAndroidXrComposeRule<MyActivity>(...)`, and override
+    `timeoutRule` (for example `Timeout.seconds(90)` or `null`) directly on the
+    factory call rather than declaring a second `Timeout` rule. Reach wrapped
+    rules through `composeTestRule.sessionRule` (`.session`,
+    `.onMainThread { }`, `.captureToBitmap()`, optionally chained with
+    `.trimUniformBackground()`), `composeTestRule.fakeHeadTrackingRule`, and
+    `composeTestRule.screenshotRule`. Never declare separate `@get:Rule` fields
+    for those rules alongside `composeTestRule`. Existing single-rule
+    `createAndroidComposeRule<ComponentActivity>()` suites in
+    `xr-integration-tests` will migrate to `createXrComposeRule()` in a
+    follow-up under b/586642859; new Compose XR tests should use
+    `createXrComposeRule(...)` or `createAndroidXrComposeRule<T>(...)`:
 
     ```kotlin
-    @get:Rule(order = 0) val headTrackingRule = FakeHeadTrackingRule()
-    @get:Rule(order = 1)
-    val permissionRule =
-        GrantPermissionRule.grant(*filterSupportedPermissions("android.permission.HEAD_TRACKING"))
-    @get:Rule(order = 2) val composeTestRule = createXrComposeRule()
-    @get:Rule(order = 3) val timeout: Timeout = Timeout.seconds(30)
+    @get:Rule
+    val composeTestRule =
+        createXrComposeRule(
+            fakeHeadTrackingRule = FakeHeadTrackingRule(),
+            permissionRule =
+                GrantPermissionRule.grant(
+                    *filterSupportedPermissions("android.permission.HEAD_TRACKING")
+                ),
+            screenshotRule = XrScreenshotTestRule(GOLDEN_PATH),
+        )
     ```
 
 *   **Configure `DeviceTrackingMode.SPATIAL` BEFORE `setContent`**:
@@ -69,7 +74,7 @@ unit-test sources).
 
 | Helper / API | Behavior & Constraints |
 | :--- | :--- |
-| `createXrComposeRule()`, `composeTestRule.sessionRule` | One `@get:Rule` that launches the activity through an internal `XrSessionRule`; use `sessionRule` for `session`, `onMainThread`, and uncropped `captureToBitmap()` (chain `.crop(...)` or `.trimUniformBackground(...)` when needed). |
+| `createXrComposeRule(...)`, `createAndroidXrComposeRule<T>(...)`, `composeTestRule.sessionRule` / `.fakeHeadTrackingRule` / `.screenshotRule` | Single `@get:Rule` backed by `XrTestRuleSet` (default 60 s innermost timeout); launches the activity through an internal `XrSessionRule` and exposes wrapped rules via extension properties. Use `sessionRule` for `session`, `onMainThread`, and uncropped `captureToBitmap()` (chain `.crop(...)` or `.trimUniformBackground(...)` when needed). |
 | `composeTestRule.requestFullSpace()` / `requestHomeSpace()` | Instrumentation-thread space-mode request with a 5 s timeout; fails on non-`Success` results and calls `waitForIdle()`. |
 | `composeTestRule.performSpatialClickOn2dNode(node, panelNode)` | Must run on the instrumentation thread (`aosp/4447937`): aims a 3D pointer at a 2D node's `boundsInWindow` inside `panelNode` and calls `select()` via `performSpatialInteraction` (auto-resets on close) to transfer panel focus. |
 | `composeTestRule.setXrScreenshotContent(passthroughOpacity = 0f, preferredEnvironment = null, defaultIblAssetPath = STUDIO_LIGHTING_IBL_ASSET_PATH) { ... }` | Transitions to FSM, sets passthrough opacity, loads `skyboxes/studio_lighting_ibl.zip` with `geometry = null` (even 360° PBR lighting on a black void; pass `defaultIblAssetPath = null` when IBL is unwanted), hides `mainPanelEntity` via top-level `Subspace`, and restores/closes in `DisposableEffect`. |
@@ -159,13 +164,16 @@ unit-test sources).
 @XrDeviceTest // Defaults to SPATIAL_API_V2+.
 class LookAtHeadTest {
 
-    @get:Rule(order = 0) val headTrackingRule = FakeHeadTrackingRule()
-    @get:Rule(order = 1)
-    val permissionRule =
-        GrantPermissionRule.grant(*filterSupportedPermissions("android.permission.HEAD_TRACKING"))
-    // Single rule: launches the activity through an internal XrSessionRule.
-    @get:Rule(order = 2) val composeTestRule = createXrComposeRule()
-    @get:Rule(order = 3) val timeout: Timeout = Timeout.seconds(30)
+    // Single rule backed by XrTestRuleSet (includes default 60 s innermost Timeout).
+    @get:Rule
+    val composeTestRule =
+        createXrComposeRule(
+            fakeHeadTrackingRule = FakeHeadTrackingRule(),
+            permissionRule =
+                GrantPermissionRule.grant(
+                    *filterSupportedPermissions("android.permission.HEAD_TRACKING")
+                ),
+        )
 
     @Before
     fun setUp() {
@@ -196,7 +204,9 @@ class LookAtHeadTest {
     fun rotateToLookAtUser_whenHeadMoves_rotatesPanelTowardUser() {
         composeTestRule.setContent { LookAtPanelContent() }
 
-        headTrackingRule.performHeadMovement { moveHeadTo(HEAD_TARGET_POSITION) }
+        composeTestRule.fakeHeadTrackingRule.performHeadMovement {
+            moveHeadTo(HEAD_TARGET_POSITION)
+        }
 
         composeTestRule.waitUntil(
             conditionDescription = "panel faces updated head pose",
@@ -234,10 +244,11 @@ class LookAtHeadTest {
 
 ## 7. Review Checklist
 
-1.  Explicit `order` on all `@get:Rule`s with `Timeout` innermost;
-    `createXrComposeRule()` instead of a separate `XrSessionRule` field plus
-    hand-chained `AndroidComposeTestRule`; `DeviceTrackingMode.SPATIAL` and FSM
-    enabled in `@Before` before `setContent` for head-following tests.
+1.  Single `@get:Rule` via `createXrComposeRule(...)` or
+    `createAndroidXrComposeRule<T>(...)` (backed by `XrTestRuleSet`, no separate
+    `@get:Rule` fields, manual `order` values, or duplicate `Timeout` rule);
+    `DeviceTrackingMode.SPATIAL` and FSM enabled in `@Before` before
+    `setContent` for head-following tests.
 2.  FSM entered via `composeTestRule.requestFullSpace()` (flag inline
     `runBlocking { activity.requestFullSpace() }`, ignored `SpaceRequestResult`,
     or `Assume` on `Unsupported`); 2D focus clicks via

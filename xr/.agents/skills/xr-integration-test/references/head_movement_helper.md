@@ -83,9 +83,11 @@ both (walk up to a panel, then select it).
 
 ## 4. Template (`XrSessionRule` + `ArDevice`)
 
-*(Intended for modules applying `xr-device-tests.gradle`, such as `xr/scenecore`
-or `xr/compose` with `createXrComposeRule()`, or dedicated fake-head-tracking
-targets; see §1 for `xr/arcore` b/575892124 constraints.)*
+*(Intended for `xr/scenecore` and other `XrSessionRule` modules applying
+`xr-device-tests.gradle`. In `xr/compose`, pass `fakeHeadTrackingRule =
+FakeHeadTrackingRule()` and `permissionRule` into `createXrComposeRule(...)`
+instead of stacking separate ordered `@get:Rule`s; see `xr_compose_testing.md`
+§6. See §1 for `xr/arcore` b/575892124 constraints.)*
 
 ```kotlin
 @RunWith(AndroidJUnit4::class)
@@ -136,8 +138,10 @@ class HeadMovementTest {
     **flag adding `xr-device-tests.gradle` to
     `xr/arcore/integration-tests/xr-integration-tests/build.gradle`**
     (b/575892124).
-2.  Explicit `order` on all `@get:Rule`s (`FakeHeadTrackingRule` at `order = 0`,
-    `Timeout` innermost) and no manual `@After` head reset.
+2.  In `xr/compose`, pass `fakeHeadTrackingRule` into `createXrComposeRule(...)`
+    instead of declaring separate ordered `@get:Rule`s; in `xr/scenecore`, use
+    explicit `order` on all `@get:Rule`s (`FakeHeadTrackingRule` at `order = 0`,
+    `Timeout` innermost); in both, no manual `@After` head reset.
 3.  `performHeadMovement` / `resetHeadMovement` run on the instrumentation
     thread, never inside `onMainThread`.
 4.  Outcomes are polled through `ArDevice`, Compose semantics, or screenshots

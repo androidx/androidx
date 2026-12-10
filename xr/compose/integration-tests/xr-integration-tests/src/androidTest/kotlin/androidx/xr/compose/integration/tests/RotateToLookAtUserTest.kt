@@ -95,11 +95,14 @@ import org.junit.runner.RunWith
 @LargeTest
 class RotateToLookAtUserTest {
 
-    @get:Rule(order = 0)
-    val permissionRule: GrantPermissionRule =
-        GrantPermissionRule.grant(*filterSupportedPermissions("android.permission.HEAD_TRACKING"))
-
-    @get:Rule(order = 1) val composeTestRule = createXrComposeRule()
+    @get:Rule
+    val composeTestRule =
+        createXrComposeRule(
+            permissionRule =
+                GrantPermissionRule.grant(
+                    *filterSupportedPermissions("android.permission.HEAD_TRACKING")
+                )
+        )
 
     @Before
     fun setUp() {
