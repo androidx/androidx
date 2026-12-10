@@ -29,7 +29,8 @@ description: >-
 >    `Skill: CameraX Agent Guidelines & Experience Capture`)* -> Read
 >    `camera/.agents/skills/camerax-guidelines-governance/SKILL.md`
 >    ([`camerax-guidelines-governance`][skill-gov]; plus
->    [`COMMIT_AND_AMEND.md`][commit-ref] when branching/committing, and
+>    [`COMMIT_AND_AMEND.md`][commit-ref] when branching/committing,
+>    [`PROMPT_GOVERNANCE.md`][prompt-gov-ref] when updating docs, and
 >    `camerax-testing/SKILL.md` Section 1 when modifying code or fixing bugs).
 > 3. **Writing/Running Unit (Robolectric) or Device (`androidTest`) Tests, Test
 >    Strategy Questions, Debugging Leaks, or Migrating Tests Across the Test
@@ -39,7 +40,7 @@ description: >-
 >    ([`camerax-testing`][skill-test]).
 > 4. **Bug Triage, Behavioral/HAL Inquiries, Device-Specific Failures, `Quirk`
 >    Scoping, or Hardware Capability Abstraction** *(`Skill: CameraX
->    Troubleshooting & Code Verification` Sections 5, 6 (`6.A`-`6.G`), 7, & 8)*
+>    Troubleshooting & Code Verification` Sections 5, 6 (`6.A`-`6.H`), 7, & 8)*
 >    -> Read `camera/.agents/skills/camerax-triage-and-quirks/SKILL.md`
 >    ([`camerax-triage-and-quirks`][skill-triage]).
 >
@@ -281,9 +282,8 @@ invariants:
 > **Cross-File Refresh & Size Restriction Guardrail**:
 > Whenever you update `camera/AGENTS.md` or any
 > `camera/.agents/skills/*/SKILL.md` file (or capture lessons from a coding
-> session), you **MUST** read [`camerax-guidelines-governance`][skill-gov]
-> (`Skill: CameraX Agent Guidelines & Experience Capture`) and enforce in
-> priority order:
+> session), you **MUST** read [`PROMPT_GOVERNANCE.md`][prompt-gov-ref] via
+> [`camerax-guidelines-governance`][skill-gov] and enforce in priority order:
 > 0. **Prioritize Checked-In Project `.md` & `SKILL.md` Files Over Local
 >    Workstation Rules (Last Resort Only)**: Always land workflow, triage, and
 >    governance updates in checked-in project `.md` and `SKILL.md` files
@@ -307,12 +307,13 @@ invariants:
 > 3. **Prompt Update Precedence — 3rd: CameraX Project Prompt Governance**:
 >    Apply **The 3-Tier Signal Filter**, **The 1-Year Litmus Test**, and the
 >    **All-Stage `.md`, `SKILL.md` & Tool/Script Update Checklist** (split/move
->    to a sibling `SKILL.md` with headroom instead of deleting knowledge; design
->    scripts for multi-env fallbacks and unit tests; wrap prose at
->    **`<= 80` characters** with 100% public purity), keep `camera/AGENTS.md`
->    under **`24,000 bytes`** (no `@`-prefixed `[label](path)` inline includes),
->    keep every `SKILL.md` file under **`45,000 bytes` and `780 lines`**, and
->    refresh all 5 files (`camera/AGENTS.md` + 4 `SKILL.md` files, plus
+>    to a sibling `SKILL.md` or `references/` with headroom instead of deleting
+>    knowledge; design scripts for multi-env fallbacks and unit tests; wrap
+>    prose at **`<= 80` characters** with 100% public purity), keep
+>    `camera/AGENTS.md` under **`24,000 bytes`** (no `@`-prefixed
+>    `[label](path)` inline includes), keep every `SKILL.md` file under
+>    **`45,000 bytes` and `780 lines`**, and refresh all 5 files
+>    (`camera/AGENTS.md` + 4 `SKILL.md` files, plus
 >    `$CAMERAX_INTERNAL_TOOLS_DIR/AGENTS_INTERNAL.md` when available) together.
 
 ## Git Commit Messages & Amend (CameraX Overrides)
@@ -376,3 +377,4 @@ committing:
 [skill-test]: .agents/skills/camerax-testing/SKILL.md
 [skill-triage]: .agents/skills/camerax-triage-and-quirks/SKILL.md
 [commit-ref]: .agents/skills/camerax-guidelines-governance/references/COMMIT_AND_AMEND.md
+[prompt-gov-ref]: .agents/skills/camerax-guidelines-governance/references/PROMPT_GOVERNANCE.md
