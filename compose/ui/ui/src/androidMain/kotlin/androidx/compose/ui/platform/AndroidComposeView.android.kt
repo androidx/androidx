@@ -154,6 +154,7 @@ import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.InputModeManagerImpl
 import androidx.compose.ui.input.indirect.IndirectPointerEvent
 import androidx.compose.ui.input.indirect.IndirectPointerEventPrimaryDirectionalMotionAxis
+import androidx.compose.ui.input.indirect.isPrimaryDirectionalMotionAxisApiAvailable
 import androidx.compose.ui.input.indirect.nativeEvent
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType.Companion.KeyDown
@@ -483,7 +484,8 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
             val scope = _uiMediaScope
             if (scope != null) return scope
 
-            val inputManager = context.getSystemService(Context.INPUT_SERVICE) as InputManager
+            val inputManager =
+                checkNotNull(composeViewContext.inputManager) { "InputManager not available" }
             // Query initial IME visibility state
             val initialImeVisibility = ViewCompat.getRootWindowInsets(this)?.isImeVisible ?: false
             val newScope = UiMediaScopeImpl(context, inputManager, windowInfo, initialImeVisibility)
@@ -2875,8 +2877,18 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
                 if (motionEvent.isFromSource(SOURCE_TOUCH_NAVIGATION)) {
                     val indirectPointerEvent =
                         motionEventAdapter.convertToIndirectPointerEvent(
-                            motionEvent,
-                            primaryDirectionalMotionAxisOverride,
+                            motionEvent = motionEvent,
+                            inputManager =
+                                if (
+                                    primaryDirectionalMotionAxisOverride == null &&
+                                        isPrimaryDirectionalMotionAxisApiAvailable()
+                                ) {
+                                    composeViewContext.inputManager
+                                } else {
+                                    null
+                                },
+                            primaryDirectionalMotionAxisOverride =
+                                primaryDirectionalMotionAxisOverride,
                         )
                     if (indirectPointerEvent != null) {
                         if (handleIndirectPointerEvent(indirectPointerEvent)) {

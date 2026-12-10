@@ -16,6 +16,7 @@
 
 package androidx.compose.ui.input
 
+import android.hardware.input.InputManager
 import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.compose.ui.input.indirect.IndirectPointerEventPrimaryDirectionalMotionAxis
@@ -25,6 +26,7 @@ import kotlin.test.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import org.mockito.junit.MockitoJUnitRunner
 
@@ -39,6 +41,8 @@ class IndirectPointerEventWithInputDeviceMockTest {
 
     // We'll also mock MotionEvent to control what its getDevice() method returns
     @Mock lateinit var mockMotionEvent: MotionEvent
+
+    @Mock lateinit var mockInputManager: InputManager
 
     private fun mockMotionEventWithSourceTouchNavigationAndMaxMotionRanges(
         xRange: Float?,
@@ -264,6 +268,24 @@ class IndirectPointerEventWithInputDeviceMockTest {
                 )
             )
         assertEquals(IndirectPointerEventPrimaryDirectionalMotionAxis.Y, indirectScrollAxis)
+        mockMotionEvent.recycle()
+    }
+
+    @Test
+    fun indirectScrollAxis_olderApiWithInputManager_usesMotionRangeFallback() {
+        // Host JVM tests run with Build.VERSION.SDK_INT == 0 (< API 37.2), so InputManager should
+        // not be queried and resolution should fall back to MotionRange heuristics.
+        val indirectScrollAxis =
+            indirectPrimaryDirectionalScrollAxis(
+                mockMotionEventWithSourceTouchNavigationAndMaxMotionRanges(
+                    xRange = 6000f,
+                    yRange = 1000f,
+                ),
+                mockInputManager,
+            )
+
+        assertEquals(IndirectPointerEventPrimaryDirectionalMotionAxis.X, indirectScrollAxis)
+        verifyNoInteractions(mockInputManager)
         mockMotionEvent.recycle()
     }
 }

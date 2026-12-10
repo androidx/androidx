@@ -16,6 +16,7 @@
 
 package androidx.compose.ui.input.pointer
 
+import android.hardware.input.InputManager
 import android.os.Build
 import android.util.SparseBooleanArray
 import android.util.SparseLongArray
@@ -67,6 +68,12 @@ internal class MotionEventAdapter {
 
     private val previousIndirectPointerEventData: LongSparseArray<IndirectPointerEventData> =
         LongSparseArray()
+
+    private var cachedIndirectPrimaryDirectionalMotionAxis:
+        IndirectPointerEventPrimaryDirectionalMotionAxis =
+        IndirectPointerEventPrimaryDirectionalMotionAxis.None
+    private var cachedIndirectPrimaryDirectionalMotionAxisDeviceId = Int.MIN_VALUE
+    private var hasCachedIndirectPrimaryDirectionalMotionAxis = false
 
     @JvmInline
     private value class IndirectPointerEventData(val packedValue: Long) {
@@ -387,19 +394,23 @@ internal class MotionEventAdapter {
         )
     }
 
-    /*
+    /**
      * Converts a single [MotionEvent] from an Android event stream into an
      * [AndroidIndirectPointerEvent].
+     *
      * @param motionEvent The MotionEvent to process.
+     * @param inputManager The [InputManager] used to query device [InputDevice.ViewBehavior]
+     *   primary directional motion axis information on API 37.2+, or null if unavailable.
      * @param primaryDirectionalMotionAxisOverride The primary directional motion axis override. The
-     * primaryDirectionalMotionAxisOverride is used for testing, because there is no way to
-     * override the primary directional motion axis from the MotionEvent's device properly with
-     * mockito (MotionEvent and Mockito don't work together). The override allows tests to inject a
-     * custom value (null means use the actual MotionEvent device's value).
+     *   primaryDirectionalMotionAxisOverride is used for testing, because there is no way to
+     *   override the primary directional motion axis from the MotionEvent's device properly with
+     *   mockito (MotionEvent and Mockito don't work together). The override allows tests to inject
+     *   a custom value (null means use the actual MotionEvent device's value).
      * @return The AndroidIndirectPointerEvent or null if the event action was ACTION_CANCEL.
      */
     internal fun convertToIndirectPointerEvent(
         motionEvent: MotionEvent,
+        inputManager: InputManager? = null,
         primaryDirectionalMotionAxisOverride: IndirectPointerEventPrimaryDirectionalMotionAxis? =
             null,
     ): AndroidIndirectPointerEvent? {
@@ -410,6 +421,7 @@ internal class MotionEventAdapter {
         if (action == ACTION_CANCEL) {
             motionEventToComposePointerIdMap.clear()
             activeHoverIds.clear()
+            hasCachedIndirectPrimaryDirectionalMotionAxis = false
             return null
         }
 
@@ -468,8 +480,30 @@ internal class MotionEventAdapter {
         removeStaleIds(motionEvent)
 
         val primaryDirectionalMotionAxis =
-            primaryDirectionalMotionAxisOverride
-                ?: indirectPrimaryDirectionalScrollAxis(motionEvent)
+            if (primaryDirectionalMotionAxisOverride != null) {
+                primaryDirectionalMotionAxisOverride
+            } else {
+                val deviceId = motionEvent.deviceId
+                val axis =
+                    if (
+                        action == ACTION_DOWN ||
+                            !hasCachedIndirectPrimaryDirectionalMotionAxis ||
+                            cachedIndirectPrimaryDirectionalMotionAxisDeviceId != deviceId
+                    ) {
+                        val resolved =
+                            indirectPrimaryDirectionalScrollAxis(motionEvent, inputManager)
+                        cachedIndirectPrimaryDirectionalMotionAxis = resolved
+                        cachedIndirectPrimaryDirectionalMotionAxisDeviceId = deviceId
+                        hasCachedIndirectPrimaryDirectionalMotionAxis = true
+                        resolved
+                    } else {
+                        cachedIndirectPrimaryDirectionalMotionAxis
+                    }
+                if (action == ACTION_UP) {
+                    hasCachedIndirectPrimaryDirectionalMotionAxis = false
+                }
+                axis
+            }
 
         return AndroidIndirectPointerEvent(
             changes = changes,
@@ -602,6 +636,7 @@ internal class MotionEventAdapter {
             motionEventToComposePointerIdMap.clear()
             resetFakeFingerGesture()
             lastHoverRawOffset = null
+            hasCachedIndirectPrimaryDirectionalMotionAxis = false
         }
     }
 

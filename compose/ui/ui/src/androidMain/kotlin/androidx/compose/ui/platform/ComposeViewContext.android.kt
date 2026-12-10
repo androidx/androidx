@@ -21,8 +21,10 @@ package androidx.compose.ui.platform
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK
 import android.content.ComponentCallbacks2
+import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.hardware.input.InputManager
 import android.os.Build
 import android.os.Handler
 import android.util.Log
@@ -207,6 +209,21 @@ private constructor(
         } else {
             AndroidAccessibilityManager(view.context)
         }
+
+    private var _inputManager: InputManager? =
+        if (matchesContext) {
+            composeViewContext!!._inputManager
+        } else {
+            null
+        }
+
+    /** Lazily cached [InputManager] shared across views using this [ComposeViewContext]. */
+    internal val inputManager: InputManager?
+        get() =
+            _inputManager
+                ?: (view.context.getSystemService(Context.INPUT_SERVICE) as? InputManager)?.also {
+                    _inputManager = it
+                }
 
     private var _isAccessibilityEnabled: Boolean = false
     internal val isAccessibilityEnabled: Boolean

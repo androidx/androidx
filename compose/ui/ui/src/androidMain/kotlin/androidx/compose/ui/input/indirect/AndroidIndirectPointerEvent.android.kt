@@ -16,6 +16,8 @@
 
 package androidx.compose.ui.input.indirect
 
+import android.hardware.input.InputManager
+import android.os.Build
 import android.view.InputDevice.SOURCE_TOUCH_NAVIGATION
 import android.view.MotionEvent
 import android.view.MotionEvent.ACTION_DOWN
@@ -23,6 +25,9 @@ import android.view.MotionEvent.ACTION_MOVE
 import android.view.MotionEvent.ACTION_POINTER_DOWN
 import android.view.MotionEvent.ACTION_POINTER_UP
 import android.view.MotionEvent.ACTION_UP
+import androidx.annotation.ChecksSdkIntAtLeast
+import androidx.annotation.DoNotInline
+import androidx.annotation.RequiresApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.HistoricalChange
 import androidx.compose.ui.input.pointer.PointerId
@@ -148,11 +153,34 @@ internal fun createIndirectPointerInputChangesFromMotionEvents(
     }
 }
 
+@ChecksSdkIntAtLeast(api = Build.VERSION_CODES_FULL.CINNAMON_BUN_2)
+internal fun isPrimaryDirectionalMotionAxisApiAvailable(): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
+        Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_2
+
 internal fun indirectPrimaryDirectionalScrollAxis(
-    motionEvent: MotionEvent
+    motionEvent: MotionEvent,
+    inputManager: InputManager? = null,
 ): IndirectPointerEventPrimaryDirectionalMotionAxis {
     require(motionEvent.isFromSource(SOURCE_TOUCH_NAVIGATION)) {
         "MotionEvent must be a touch navigation source"
+    }
+
+    if (inputManager != null && isPrimaryDirectionalMotionAxisApiAvailable()) {
+        val platformAxis =
+            IndirectPrimaryDirectionalMotionAxisApi37_2Impl.getPrimaryDirectionalMotionAxis(
+                inputManager,
+                motionEvent.deviceId,
+            )
+        if (platformAxis != UNSPECIFIED_PRIMARY_DIRECTIONAL_MOTION_AXIS) {
+            return when (platformAxis) {
+                MotionEvent.AXIS_X -> IndirectPointerEventPrimaryDirectionalMotionAxis.X
+                MotionEvent.AXIS_Y -> IndirectPointerEventPrimaryDirectionalMotionAxis.Y
+                // Intentionally return None without falling back to the motion-range heuristic when
+                // the platform explicitly reports an axis other than AXIS_X or AXIS_Y.
+                else -> IndirectPointerEventPrimaryDirectionalMotionAxis.None
+            }
+        }
     }
 
     motionEvent.device?.let { inputDevice ->
@@ -177,6 +205,22 @@ internal fun indirectPrimaryDirectionalScrollAxis(
     return IndirectPointerEventPrimaryDirectionalMotionAxis.None
 }
 
+private const val UNSPECIFIED_PRIMARY_DIRECTIONAL_MOTION_AXIS = -1
+
+@RequiresApi(Build.VERSION_CODES_FULL.CINNAMON_BUN_2)
+private object IndirectPrimaryDirectionalMotionAxisApi37_2Impl {
+    @JvmStatic
+    @DoNotInline
+    fun getPrimaryDirectionalMotionAxis(inputManager: InputManager, deviceId: Int): Int {
+        val viewBehavior = inputManager.getInputDeviceViewBehavior(deviceId)
+        return if (viewBehavior != null && viewBehavior.hasPrimaryDirectionalMotionAxis()) {
+            viewBehavior.primaryDirectionalMotionAxis
+        } else {
+            UNSPECIFIED_PRIMARY_DIRECTIONAL_MOTION_AXIS
+        }
+    }
+}
+
 // Keep in sync with the [AndroidInputDispatcher.android.kt] version.
 internal fun isMotionEventPressed(action: Int): Boolean =
     when (action) {
@@ -189,7 +233,8 @@ internal fun isMotionEventPressed(action: Int): Boolean =
         else -> false
     }
 
-// TODO: Remove once platform supports device specifying preferred axis for scrolling.
+// Fallback aspect-ratio threshold used when the platform API is unavailable or the input device
+// does not specify a primary directional motion axis via ViewBehavior.
 private const val RATIO_CUTOFF = 5f
 
 /**
