@@ -17,7 +17,7 @@
         id: -3
         x: 0.0
         y: 0.0
-        width: 600.0
+        width: 1000.0
         height: 66.0
         visibility: VISIBLE
         list:
@@ -26,14 +26,14 @@
           - type: WidthModifierOperation
             width: {type: Value, value: 600.0}
             dimensionModifierType: EXACT
-          - {type: BackgroundModifierOperation, x: 0.0, y: 0.0, width: 600.0, height: 66.0,
+          - {type: BackgroundModifierOperation, x: 0.0, y: 0.0, width: 1000.0, height: 66.0,
             color: '0xffffff00', shapeType: RECTANGLE}
           - {type: PaddingModifierOperation, left: 8.0, top: 8.0, right: 8.0, bottom: 8.0}
         - type: BOX
           id: -5
           x: 0.0
           y: 0.0
-          width: 292.0
+          width: 492.0
           height: 50.0
           visibility: VISIBLE
           list:
@@ -45,7 +45,7 @@
             - type: HeightModifierOperation
               height: {type: Value, value: 50.0}
               dimensionModifierType: EXACT
-            - {type: BackgroundModifierOperation, x: 0.0, y: 0.0, width: 292.0, height: 50.0,
+            - {type: BackgroundModifierOperation, x: 0.0, y: 0.0, width: 492.0, height: 50.0,
               color: '0xffff0000', shapeType: RECTANGLE}
           paddingLeft: 0.0
           paddingRight: 0.0
@@ -55,9 +55,9 @@
           horizontalPositioning: CENTER
         - type: BOX
           id: -6
-          x: 292.0
+          x: 492.0
           y: 0.0
-          width: 292.0
+          width: 492.0
           height: 50.0
           visibility: VISIBLE
           list:
@@ -69,7 +69,7 @@
             - type: HeightModifierOperation
               height: {type: Value, value: 50.0}
               dimensionModifierType: EXACT
-            - {type: BackgroundModifierOperation, x: 0.0, y: 0.0, width: 292.0, height: 50.0,
+            - {type: BackgroundModifierOperation, x: 0.0, y: 0.0, width: 492.0, height: 50.0,
               color: '0xff00ff00', shapeType: RECTANGLE}
           paddingLeft: 0.0
           paddingRight: 0.0
@@ -105,7 +105,7 @@
         id: -3
         x: 0.0
         y: 0.0
-        width: 600.0
+        width: 1000.0
         height: 66.0
         visibility: VISIBLE
         list:
@@ -114,14 +114,14 @@
           - type: WidthModifierOperation
             width: {type: Value, value: 600.0}
             dimensionModifierType: EXACT
-          - {type: BackgroundModifierOperation, x: 0.0, y: 0.0, width: 600.0, height: 66.0,
+          - {type: BackgroundModifierOperation, x: 0.0, y: 0.0, width: 1000.0, height: 66.0,
             color: '0xffffff00', shapeType: RECTANGLE}
           - {type: PaddingModifierOperation, left: 8.0, top: 8.0, right: 8.0, bottom: 8.0}
         - type: BOX
           id: -5
           x: 0.0
           y: 0.0
-          width: 292.0
+          width: 492.0
           height: 50.0
           visibility: VISIBLE
           list:
@@ -133,7 +133,7 @@
             - type: HeightModifierOperation
               height: {type: Value, value: 50.0}
               dimensionModifierType: EXACT
-            - {type: BackgroundModifierOperation, x: 0.0, y: 0.0, width: 292.0, height: 50.0,
+            - {type: BackgroundModifierOperation, x: 0.0, y: 0.0, width: 492.0, height: 50.0,
               color: '0xffff0000', shapeType: RECTANGLE}
           paddingLeft: 0.0
           paddingRight: 0.0
@@ -143,9 +143,9 @@
           horizontalPositioning: CENTER
         - type: BOX
           id: -6
-          x: 292.0
+          x: 492.0
           y: 0.0
-          width: 292.0
+          width: 492.0
           height: 50.0
           visibility: VISIBLE
           list:
@@ -157,7 +157,7 @@
             - type: HeightModifierOperation
               height: {type: Value, value: 50.0}
               dimensionModifierType: EXACT
-            - {type: BackgroundModifierOperation, x: 0.0, y: 0.0, width: 292.0, height: 50.0,
+            - {type: BackgroundModifierOperation, x: 0.0, y: 0.0, width: 492.0, height: 50.0,
               color: '0xff00ff00', shapeType: RECTANGLE}
           paddingLeft: 0.0
           paddingRight: 0.0

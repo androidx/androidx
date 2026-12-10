@@ -118,7 +118,7 @@ public abstract class LayoutManager extends LayoutComponent implements Measurabl
     public static final int ENFORCE_CONSTRAINTS = 4;
     public static final int COMPOSITIONAL_MEASURE = 5;
 
-    public static final int DEFAULT_MEASURE_TYPE = COMPOSITIONAL_MEASURE;
+    public static final int DEFAULT_MEASURE_TYPE = ENFORCE_CONSTRAINTS;
 
     /** Returns true if the given measure version uses the compositional layout engine. */
     public static boolean isCompositionalMeasure(int measureVersion) {

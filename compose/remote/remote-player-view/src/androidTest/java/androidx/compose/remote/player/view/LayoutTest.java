@@ -3280,10 +3280,7 @@ public class LayoutTest {
         ops1.add(new TestComponentNeedsMeasure(3, false));
         ops1.add(new TestComponentNeedsMeasure(4, false));
         ops1.add(new TestComponentResizeOperation(3).setSize(180, 160));
-        // Under COMPOSITIONAL_MEASURE, Column [1] is registered as a dynamic relayout boundary on
-        // root (root.needsMeasure() is true via mDirtyBoundaries while root.mNeedsMeasure stays
-        // false until the boundary summary changes during layout).
-        ops1.add(new TestRootNeedsMeasure(1, false));
+        ops1.add(new TestRootNeedsMeasure(1, true));
         ops1.add(new TestComponentNeedsMeasure(1, true));
         ops1.add(new TestComponentNeedsMeasure(2, false));
         ops1.add(new TestComponentNeedsMeasure(3, true));
