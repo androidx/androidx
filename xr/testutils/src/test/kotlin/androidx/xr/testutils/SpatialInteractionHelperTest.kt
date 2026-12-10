@@ -479,12 +479,12 @@ class SpatialInteractionHelperTest {
     }
 
     @Test
-    fun resolveCliPath_prefersBundledTmpAndAssetsOverSystemWhenProbePasses() {
+    fun resolveCliPath_prefersSystemAndPathOverBundledTmpAndAssets() {
         resetResolvedCliPathForTesting()
         try {
             val commands = mutableListOf<String>()
             var assetInstallCalled = false
-            val cachedResolved =
+            val systemResolved =
                 resolveCliPath(
                     shellRunner = { cmd ->
                         commands.add(cmd)
@@ -494,38 +494,69 @@ class SpatialInteractionHelperTest {
                         assetInstallCalled = true
                         true
                     },
-                    cliProber = { path -> path == CLI_TMP_PATH },
+                    cliProber = { path -> path == CLI_SYSTEM_PATH || path == CLI_TMP_PATH },
                 )
 
-            assertEquals(CLI_TMP_PATH, cachedResolved)
+            assertEquals(CLI_SYSTEM_PATH, systemResolved)
             assertFalse(assetInstallCalled)
-            assertEquals(listOf("stat -L -c %A $CLI_TMP_PATH"), commands)
+            assertEquals(listOf("stat -L -c %A $CLI_SYSTEM_PATH"), commands)
 
             resetResolvedCliPathForTesting()
             assetInstallCalled = false
-            val fromAssets =
+            val pathResolved =
                 resolveCliPath(
                     shellRunner = { cmd ->
-                        if (cmd.contains(CLI_SYSTEM_PATH)) "-rwxr-xr-x" else ""
+                        when {
+                            cmd == "which $CLI_BINARY_NAME" -> "/custom/bin/$CLI_BINARY_NAME\n"
+                            cmd.contains("/custom/bin/$CLI_BINARY_NAME") -> "-rwxr-xr-x"
+                            cmd.contains(CLI_TMP_PATH) -> "-rwxr-xr-x"
+                            else -> ""
+                        }
                     },
                     installer = {
                         assetInstallCalled = true
                         true
                     },
-                    cliProber = { path -> path == CLI_TMP_PATH || path == CLI_SYSTEM_PATH },
+                    cliProber = { path ->
+                        path == "/custom/bin/$CLI_BINARY_NAME" || path == CLI_TMP_PATH
+                    },
                 )
-            assertEquals(CLI_TMP_PATH, fromAssets)
-            assertTrue(assetInstallCalled)
+            assertEquals("/custom/bin/$CLI_BINARY_NAME", pathResolved)
+            assertFalse(assetInstallCalled)
         } finally {
             resetResolvedCliPathForTesting()
         }
     }
 
     @Test
-    fun resolveCliPath_fallsBackToSystemAndPathWhenTmpBlockedByProbe() {
+    fun resolveCliPath_fallsBackToAssetsThenCachedTmpWhenSystemUnavailableOrProbeFails() {
         resetResolvedCliPathForTesting()
         try {
-            val systemFallback =
+            val commands = mutableListOf<String>()
+            var assetInstallCalled = false
+            val assetsFallback =
+                resolveCliPath(
+                    shellRunner = { cmd ->
+                        commands.add(cmd)
+                        if (cmd.contains(CLI_TMP_PATH) || cmd.contains(CLI_SYSTEM_PATH)) {
+                            "-rwxr-xr-x"
+                        } else {
+                            ""
+                        }
+                    },
+                    installer = {
+                        assetInstallCalled = true
+                        true
+                    },
+                    cliProber = { path -> path == CLI_TMP_PATH },
+                )
+            assertEquals(CLI_TMP_PATH, assetsFallback)
+            assertTrue(assetInstallCalled)
+            assertFalse(commands.any { cmd -> cmd.contains(CLI_TMP_PATH) })
+
+            resetResolvedCliPathForTesting()
+            assetInstallCalled = false
+            val cachedTmpFallback =
                 resolveCliPath(
                     shellRunner = { cmd ->
                         if (cmd.contains(CLI_TMP_PATH) || cmd.contains(CLI_SYSTEM_PATH)) {
@@ -534,42 +565,70 @@ class SpatialInteractionHelperTest {
                             ""
                         }
                     },
-                    installer = { true },
-                    cliProber = { path -> path != CLI_TMP_PATH },
-                )
-            assertEquals(CLI_SYSTEM_PATH, systemFallback)
-
-            resetResolvedCliPathForTesting()
-            val pathFallback =
-                resolveCliPath(
-                    shellRunner = { cmd ->
-                        when {
-                            cmd == "which $CLI_BINARY_NAME" -> "/custom/bin/$CLI_BINARY_NAME\n"
-                            cmd.contains("/custom/bin/$CLI_BINARY_NAME") -> "-rwxr-xr-x"
-                            else -> ""
-                        }
+                    installer = {
+                        assetInstallCalled = true
+                        false
                     },
-                    installer = { false },
-                    cliProber = { path -> path == "/custom/bin/$CLI_BINARY_NAME" },
+                    cliProber = { path -> path == CLI_TMP_PATH },
                 )
-            assertEquals("/custom/bin/$CLI_BINARY_NAME", pathFallback)
+            assertEquals(CLI_TMP_PATH, cachedTmpFallback)
+            assertTrue(assetInstallCalled)
 
             resetResolvedCliPathForTesting()
+            var tmpProbeCount = 0
             var error: IllegalStateException? = null
             try {
                 resolveCliPath(
                     shellRunner = { "-rwxr-xr-x" },
                     installer = { true },
-                    cliProber = { false },
+                    cliProber = { path ->
+                        if (path == CLI_TMP_PATH) {
+                            tmpProbeCount++
+                        }
+                        false
+                    },
                 )
-            } catch (e: IllegalStateException) {
-                error = e
+            } catch (exception: IllegalStateException) {
+                error = exception
             }
             assertTrue(error != null)
             assertTrue(error!!.message!!.contains("failed execution probe"))
+            assertEquals(1, tmpProbeCount)
         } finally {
             resetResolvedCliPathForTesting()
         }
+    }
+
+    @Test
+    fun cliAssetCandidatePaths_returnsAbiScopedPathsOnlyInPreferenceOrder() {
+        val x86Candidates = cliAssetCandidatePaths(listOf("x86_64"))
+        assertEquals(
+            listOf(
+                "cli/x86_64/$CLI_BINARY_NAME",
+                "x86_64/$CLI_BINARY_NAME",
+                "androidx/xr/cli/x86_64/$CLI_BINARY_NAME",
+            ),
+            x86Candidates,
+        )
+        assertFalse(x86Candidates.contains(CLI_BINARY_NAME))
+        assertFalse(x86Candidates.contains("cli/$CLI_BINARY_NAME"))
+        assertFalse(x86Candidates.any { path -> path.contains("arm64-v8a") })
+
+        val multiAbiCandidates =
+            cliAssetCandidatePaths(listOf(" arm64-v8a ", "", "armeabi-v7a", "arm64-v8a"))
+        assertEquals(
+            listOf(
+                "cli/arm64-v8a/$CLI_BINARY_NAME",
+                "arm64-v8a/$CLI_BINARY_NAME",
+                "androidx/xr/cli/arm64-v8a/$CLI_BINARY_NAME",
+                "cli/armeabi-v7a/$CLI_BINARY_NAME",
+                "armeabi-v7a/$CLI_BINARY_NAME",
+                "androidx/xr/cli/armeabi-v7a/$CLI_BINARY_NAME",
+            ),
+            multiAbiCandidates,
+        )
+
+        assertEquals(emptyList(), cliAssetCandidatePaths(emptyList()))
     }
 
     @Test
