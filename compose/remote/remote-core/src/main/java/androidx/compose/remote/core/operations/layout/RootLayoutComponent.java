@@ -252,7 +252,7 @@ public class RootLayoutComponent extends Component {
                     p.mNeedsMeasure = true;
                     measurePass.get(p).clearCache();
                     if (isTightConstraintBoundary(p)) {
-                        if (!mDirtyBoundaryQueue.contains(p)) {
+                        if (!containsFrom(mDirtyBoundaryQueue, index, p)) {
                             mDirtyBoundaryQueue.add(p);
                         }
                         break;
@@ -271,6 +271,16 @@ public class RootLayoutComponent extends Component {
             mNeedsMeasure = true;
             layout(context);
         }
+    }
+
+    private static boolean containsFrom(
+            @NonNull List<Component> list, int startIndex, @NonNull Component target) {
+        for (int i = startIndex; i < list.size(); i++) {
+            if (list.get(i) == target) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public RootLayoutComponent(

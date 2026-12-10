@@ -35,6 +35,7 @@ import androidx.compose.remote.core.operations.layout.managers.RowLayout
 import androidx.compose.remote.core.operations.layout.managers.StateLayout
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasurePool
 import androidx.compose.remote.core.operations.layout.measure.MeasurePass
+import androidx.compose.remote.core.operations.layout.measure.Size
 import androidx.compose.remote.core.operations.layout.modifiers.BackgroundModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.DecoratorModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionModifierOperation
@@ -1945,5 +1946,299 @@ class CompositionalMeasureAnimationAndRelayoutTest {
         root.layout(env.rc)
         assertThat(dfsCalls).isEqualTo(0)
         assertThat(targetLeaf.layoutWidth).isWithin(0.01f).of(80f)
+    }
+
+    @Test
+    fun dynamicPartialRelayout_nestedBoundaryBelowCachedContainer_isStillMeasured() {
+        val env = TestEnv()
+        var middleMeasures = 0
+        var leafMeasures = 0
+        val trigger = BoxLayout(null, 20, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP)
+        trigger.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 20f))
+        trigger.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 20f))
+        trigger.inflate()
+        val leaf =
+            object : BoxLayout(null, 40, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP) {
+                override fun measureInnerCompositional(
+                    context: PaintContext,
+                    minWidth: Float,
+                    maxWidth: Float,
+                    minHeight: Float,
+                    maxHeight: Float,
+                    measure: MeasurePass,
+                    outSize: Size,
+                ) {
+                    leafMeasures++
+                    super.measureInnerCompositional(
+                        context,
+                        minWidth,
+                        maxWidth,
+                        minHeight,
+                        maxHeight,
+                        measure,
+                        outSize,
+                    )
+                }
+            }
+        leaf.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 40f))
+        leaf.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 20f))
+        leaf.inflate()
+        val inner = BoxLayout(null, 35, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP)
+        inner.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 80f))
+        inner.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 40f))
+        inner.mList.add(leaf)
+        inner.inflate()
+        val middle =
+            object : RowLayout(null, 30, -1, 0f, 0f, 0f, 0f, RowLayout.START, RowLayout.TOP, 0f) {
+                override fun measureInnerCompositional(
+                    context: PaintContext,
+                    minWidth: Float,
+                    maxWidth: Float,
+                    minHeight: Float,
+                    maxHeight: Float,
+                    measure: MeasurePass,
+                    outSize: Size,
+                ) {
+                    middleMeasures++
+                    super.measureInnerCompositional(
+                        context,
+                        minWidth,
+                        maxWidth,
+                        minHeight,
+                        maxHeight,
+                        measure,
+                        outSize,
+                    )
+                }
+            }
+        middle.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 200f))
+        middle.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 40f))
+        middle.mList.add(inner)
+        middle.inflate()
+        val outer =
+            ColumnLayout(null, 10, -1, 0f, 0f, 0f, 0f, ColumnLayout.START, ColumnLayout.TOP, 0f)
+        outer.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 200f))
+        outer.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 200f))
+        outer.mList.add(trigger)
+        outer.mList.add(middle)
+        outer.inflate()
+        val root = RootLayoutComponent(-1)
+        root.setDocument(env.doc)
+        outer.setParent(root)
+        root.mList.add(outer)
+        root.assignIds(-100)
+        root.layout(env.rc)
+        middleMeasures = 0
+        leafMeasures = 0
+
+        trigger.invalidateMeasure()
+        leaf.invalidateMeasure()
+        root.layout(env.rc)
+
+        assertThat(leafMeasures).isEqualTo(1)
+        assertThat(middleMeasures).isEqualTo(0)
+        assertThat(inner.mNeedsMeasure).isFalse()
+        assertThat(leaf.mNeedsMeasure).isFalse()
+    }
+
+    @Test
+    fun dynamicPartialRelayout_nestedBoundarySizeChange_reEscalatesToProcessedTightAncestor() {
+        val env = TestEnv()
+        val trigger = BoxLayout(null, 20, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP)
+        trigger.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 20f))
+        trigger.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 10f))
+        trigger.inflate()
+        val leafHeightMod = HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 20f)
+        val leaf = BoxLayout(null, 40, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP)
+        leaf.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 40f))
+        leaf.mList.add(leafHeightMod)
+        leaf.inflate()
+        val inner = BoxLayout(null, 35, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP)
+        inner.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.WRAP))
+        inner.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.WRAP))
+        inner.mList.add(leaf)
+        inner.inflate()
+        val middle =
+            ColumnLayout(null, 30, -1, 0f, 0f, 0f, 0f, ColumnLayout.START, ColumnLayout.TOP, 0f)
+        middle.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.WRAP))
+        middle.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.WRAP))
+        middle.mList.add(inner)
+        middle.inflate()
+        val below = BoxLayout(null, 50, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP)
+        below.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 20f))
+        below.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 10f))
+        below.inflate()
+        val outer =
+            ColumnLayout(null, 10, -1, 0f, 0f, 0f, 0f, ColumnLayout.START, ColumnLayout.TOP, 0f)
+        outer.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 200f))
+        outer.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 200f))
+        outer.mList.add(trigger)
+        outer.mList.add(middle)
+        outer.mList.add(below)
+        outer.inflate()
+        val root = RootLayoutComponent(-1)
+        root.setDocument(env.doc)
+        outer.setParent(root)
+        root.mList.add(outer)
+        root.assignIds(-100)
+        root.layout(env.rc)
+        assertThat(below.layoutY).isWithin(0.01f).of(30f)
+
+        trigger.invalidateMeasure()
+        leafHeightMod.setValue(60f)
+        leaf.invalidateMeasure()
+        root.layout(env.rc)
+
+        assertThat(leaf.layoutHeight).isWithin(0.01f).of(60f)
+        assertThat(middle.layoutHeight).isWithin(0.01f).of(60f)
+        assertThat(below.layoutY).isWithin(0.01f).of(70f)
+        assertThat(outer.mNeedsMeasure).isFalse()
+    }
+
+    @Test
+    fun dynamicPartialRelayout_nestedBoundaryBecomingVisible_isNotClearedByStaleGoneSlot() {
+        val env = TestEnv()
+        var leafMeasures = 0
+        val trigger = BoxLayout(null, 20, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP)
+        trigger.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 20f))
+        trigger.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 10f))
+        trigger.inflate()
+        val leaf =
+            object : BoxLayout(null, 40, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP) {
+                override fun measureInnerCompositional(
+                    context: PaintContext,
+                    minWidth: Float,
+                    maxWidth: Float,
+                    minHeight: Float,
+                    maxHeight: Float,
+                    measure: MeasurePass,
+                    outSize: Size,
+                ) {
+                    leafMeasures++
+                    super.measureInnerCompositional(
+                        context,
+                        minWidth,
+                        maxWidth,
+                        minHeight,
+                        maxHeight,
+                        measure,
+                        outSize,
+                    )
+                }
+            }
+        leaf.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 40f))
+        leaf.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 20f))
+        leaf.inflate()
+        val inner = BoxLayout(null, 35, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP)
+        inner.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 80f))
+        inner.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 40f))
+        inner.mList.add(leaf)
+        inner.inflate()
+        val middle = BoxLayout(null, 30, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP)
+        middle.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 200f))
+        middle.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 60f))
+        middle.mList.add(inner)
+        middle.inflate()
+        val outer =
+            ColumnLayout(null, 10, -1, 0f, 0f, 0f, 0f, ColumnLayout.START, ColumnLayout.TOP, 0f)
+        outer.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 200f))
+        outer.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 200f))
+        outer.mList.add(trigger)
+        outer.mList.add(middle)
+        outer.inflate()
+        val root = RootLayoutComponent(-1)
+        root.setDocument(env.doc)
+        outer.setParent(root)
+        root.mList.add(outer)
+        root.assignIds(-100)
+        root.layout(env.rc)
+        inner.setVisibility(Component.Visibility.GONE)
+        root.layout(env.rc)
+        assertThat(Component.Visibility.isGone(inner.layoutVis)).isTrue()
+        leafMeasures = 0
+
+        trigger.invalidateMeasure()
+        inner.setScheduledVisibility(Component.Visibility.VISIBLE)
+        leaf.invalidateMeasure()
+        root.layout(env.rc)
+
+        assertThat(leafMeasures).isEqualTo(1)
+        assertThat(inner.layoutVis).isEqualTo(Component.Visibility.VISIBLE)
+        assertThat(inner.mNeedsMeasure).isFalse()
+    }
+
+    @Test
+    fun dynamicPartialRelayout_nestedStateLayoutBelowCachedContainer_clearsNeedsMeasureOnMeasure() {
+        val env = TestEnv()
+        env.ints[77] = 0
+        var paneMeasures = 0
+        val trigger = BoxLayout(null, 20, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP)
+        trigger.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 20f))
+        trigger.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 10f))
+        trigger.inflate()
+        val pane0 =
+            object : BoxLayout(null, 40, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP) {
+                override fun measureInnerCompositional(
+                    context: PaintContext,
+                    minWidth: Float,
+                    maxWidth: Float,
+                    minHeight: Float,
+                    maxHeight: Float,
+                    measure: MeasurePass,
+                    outSize: Size,
+                ) {
+                    paneMeasures++
+                    super.measureInnerCompositional(
+                        context,
+                        minWidth,
+                        maxWidth,
+                        minHeight,
+                        maxHeight,
+                        measure,
+                        outSize,
+                    )
+                }
+            }
+        pane0.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 80f))
+        pane0.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 40f))
+        pane0.inflate()
+        val stateLayout = StateLayout(null, 35, -1, 0f, 0f, 0f, 0f, 77)
+        stateLayout.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 80f))
+        stateLayout.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 40f))
+        stateLayout.mList.add(pane0)
+        stateLayout.inflate()
+        val inner = BoxLayout(null, 32, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP)
+        inner.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 80f))
+        inner.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 40f))
+        inner.mList.add(stateLayout)
+        inner.inflate()
+        val middle = BoxLayout(null, 30, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP)
+        middle.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 200f))
+        middle.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 60f))
+        middle.mList.add(inner)
+        middle.inflate()
+        val outer =
+            ColumnLayout(null, 10, -1, 0f, 0f, 0f, 0f, ColumnLayout.START, ColumnLayout.TOP, 0f)
+        outer.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 200f))
+        outer.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 200f))
+        outer.mList.add(trigger)
+        outer.mList.add(middle)
+        outer.inflate()
+        val root = RootLayoutComponent(-1)
+        root.setDocument(env.doc)
+        outer.setParent(root)
+        root.mList.add(outer)
+        root.assignIds(-100)
+        root.layout(env.rc)
+        assertThat(stateLayout.mNeedsMeasure).isFalse()
+        paneMeasures = 0
+
+        trigger.invalidateMeasure()
+        pane0.invalidateMeasure()
+        root.layout(env.rc)
+
+        assertThat(paneMeasures).isEqualTo(1)
+        assertThat(stateLayout.mNeedsMeasure).isFalse()
+        assertThat(pane0.mNeedsMeasure).isFalse()
     }
 }

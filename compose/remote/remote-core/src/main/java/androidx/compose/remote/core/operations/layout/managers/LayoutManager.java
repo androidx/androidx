@@ -508,6 +508,9 @@ public abstract class LayoutManager extends LayoutComponent implements Measurabl
         float incomingViewportHeight = remoteContext != null ? remoteContext.mViewportHeight : 0f;
 
         policy.measure(this, context, minWidth, maxWidth, minHeight, maxHeight, measure);
+        if (isCompositionalMeasure(context)) {
+            this.mNeedsMeasure = false;
+        }
 
         m.setCachedConstraints(minWidth, maxWidth, minHeight, maxHeight);
         recordLastMeasureConstraints(minWidth, maxWidth, minHeight, maxHeight);
@@ -563,7 +566,9 @@ public abstract class LayoutManager extends LayoutComponent implements Measurabl
             // mLayout*, causing hidden FitBox/Collapsible branches to animate out of (0, 0).
             mComponentModifiers.layout(context, this, getWidth(), getHeight());
             flushDirtyComponentDataSubtree(context);
-            this.mNeedsMeasure = false;
+            if (Visibility.isGone(getMeasureVisibility(context))) {
+                this.mNeedsMeasure = false;
+            }
             return;
         }
 
@@ -578,7 +583,9 @@ public abstract class LayoutManager extends LayoutComponent implements Measurabl
         for (int i = 0; i < mChildrenComponents.size(); i++) {
             mChildrenComponents.get(i).layout(context, measure);
         }
-        this.mNeedsMeasure = false;
+        if (!compositional) {
+            this.mNeedsMeasure = false;
+        }
     }
 
     /** Only layout self, not children */
@@ -587,6 +594,8 @@ public abstract class LayoutManager extends LayoutComponent implements Measurabl
         ComponentMeasure self = measure.get(this);
 
         mComponentModifiers.layout(context, this, self.getW(), self.getH());
-        this.mNeedsMeasure = false;
+        if (!LayoutManager.isCompositionalMeasure(context)) {
+            this.mNeedsMeasure = false;
+        }
     }
 }

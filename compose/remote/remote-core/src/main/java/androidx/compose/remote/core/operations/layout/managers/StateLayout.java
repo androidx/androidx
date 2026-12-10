@@ -635,6 +635,9 @@ public class StateLayout extends LayoutManager {
         if (prevMeasuredLayoutIndex != measuredLayoutIndex) {
             refreshSharedVisibility();
         }
+        if (compositional) {
+            this.mNeedsMeasure = false;
+        }
     }
 
     private void refreshSharedVisibility() {
