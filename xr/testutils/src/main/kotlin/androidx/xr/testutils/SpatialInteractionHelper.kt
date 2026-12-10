@@ -783,11 +783,12 @@ internal fun calculateAlignedPoint(
 /**
  * Resolves the executable path for the raycast injection CLI.
  *
- * Prefers the bundled CLI in `/data/local/tmp/xr_inject_input_cli` (extracting from assets if
- * needed) and probes execution so versioned AndroidX prebuilts are used when allowed. If
- * `/data/local/tmp` execution is blocked (for example by SELinux) or asset extraction is
- * unavailable, falls back to system paths (`/system/bin/xr_inject_input_cli` and standard
- * vendor/product bin directories) and `PATH`.
+ * Prefers a working system binary (`/system/bin/xr_inject_input_cli`, standard vendor/product bin
+ * directories, or `PATH`) so each OS image uses the binary compiled against its own SpaceFlinger
+ * Binder AIDL and `libbinder.so`. When the image does not ship a working system binary (for example
+ * compatible Android 34 emulator images that predate bundling `/system/bin/xr_inject_input_cli`),
+ * extracts the ABI-matched bundled binary from assets into `/data/local/tmp/xr_inject_input_cli`,
+ * falling back to an existing `/data/local/tmp` binary only if asset installation fails.
  *
  * @throws IllegalStateException if no executable CLI passes the execution probe.
  */
@@ -828,18 +829,7 @@ internal fun resolveCliPath(
         return path
     }
 
-    // 1. Prefer an already executable bundled binary in /data/local/tmp that passes probing
-    val tmpCheck = shellRunner("stat -L -c %A $CLI_TMP_PATH")
-    if (isStatModeExecutable(tmpCheck) && cliProber(CLI_TMP_PATH)) {
-        return cacheAndLog(CLI_TMP_PATH, "cached_tmp")
-    }
-
-    // 2. Extract bundled binary from library/test assets to /data/local/tmp and probe execution
-    if (installer() && cliProber(CLI_TMP_PATH)) {
-        return cacheAndLog(CLI_TMP_PATH, "assets")
-    }
-
-    // 3. Fall back to standard executable system locations if /data/local/tmp fails SELinux/probe
+    // 1. Prefer standard executable system locations so the CLI matches the image's Binder ABI
     val candidatePaths =
         listOf(
             CLI_SYSTEM_PATH,
@@ -854,7 +844,7 @@ internal fun resolveCliPath(
         }
     }
 
-    // 4. Fall back to which CLI_BINARY_NAME in PATH
+    // 2. Check which CLI_BINARY_NAME in PATH
     val whichCheck = shellRunner("which $CLI_BINARY_NAME").trim()
     if (
         whichCheck.isNotEmpty() &&
@@ -868,10 +858,25 @@ internal fun resolveCliPath(
         }
     }
 
+    // 3. Extract ABI-matched bundled binary from assets to /data/local/tmp and probe execution
+    // so fallback devices stay in sync with the test APK rather than pinning a stale tmp binary.
+    if (installer()) {
+        if (cliProber(CLI_TMP_PATH)) {
+            return cacheAndLog(CLI_TMP_PATH, "assets")
+        }
+    } else {
+        // 4. Fall back to an already executable binary in /data/local/tmp when asset installation
+        // is unavailable (for example a manually pushed binary or missing bundled asset).
+        val tmpCheck = shellRunner("stat -L -c %A $CLI_TMP_PATH")
+        if (isStatModeExecutable(tmpCheck) && cliProber(CLI_TMP_PATH)) {
+            return cacheAndLog(CLI_TMP_PATH, "cached_tmp")
+        }
+    }
+
     throw IllegalStateException(
-        "XR raycast injection CLI '$CLI_BINARY_NAME' failed execution probe from assets " +
-            "($CLI_TMP_PATH) and was not found as a working executable on the device " +
-            "(checked $candidatePaths, PATH)."
+        "XR raycast injection CLI '$CLI_BINARY_NAME' was not found as a working executable on the " +
+            "device (checked $candidatePaths, PATH) and failed execution probe from bundled " +
+            "assets ($CLI_TMP_PATH)."
     )
 }
 
@@ -1166,60 +1171,52 @@ private fun installCliFromAssets(uiAutomation: UiAutomation): Boolean {
     }
 }
 
-private fun openCliAssetInputStream(instrumentation: Instrumentation): InputStream? {
-    val contexts = listOfNotNull(instrumentation.context, instrumentation.targetContext)
-    val candidatePaths =
-        Build.SUPPORTED_ABIS.flatMap { abi ->
+@VisibleForTesting
+internal fun cliAssetCandidatePaths(
+    supportedAbis: List<String> = Build.SUPPORTED_ABIS.toList()
+): List<String> =
+    supportedAbis
+        .map { abi -> abi.trim() }
+        .filter { abi -> abi.isNotEmpty() }
+        .distinct()
+        .flatMap { abi ->
             listOf(
                 "cli/$abi/$CLI_BINARY_NAME",
                 "$abi/$CLI_BINARY_NAME",
                 "androidx/xr/cli/$abi/$CLI_BINARY_NAME",
             )
-        } + listOf("cli/$CLI_BINARY_NAME", CLI_BINARY_NAME, "androidx/xr/cli/$CLI_BINARY_NAME")
+        }
 
-    for (ctx in contexts) {
-        val assetManager = ctx.assets ?: continue
+private fun openCliAssetInputStream(instrumentation: Instrumentation): InputStream? {
+    val supportedAbis = Build.SUPPORTED_ABIS.toList()
+    val candidatePaths = cliAssetCandidatePaths(supportedAbis)
+    if (candidatePaths.isEmpty()) {
+        Log.w(
+            "SpatialInteractionHelper",
+            "No supported ABIs reported by Build.SUPPORTED_ABIS; cannot locate bundled " +
+                "$CLI_BINARY_NAME asset.",
+        )
+        return null
+    }
+    val contexts = listOfNotNull(instrumentation.context, instrumentation.targetContext)
+    for (context in contexts) {
+        val assetManager = context.assets ?: continue
         for (path in candidatePaths) {
             try {
                 val stream = assetManager.open(path)
                 Log.i(
                     "SpatialInteractionHelper",
-                    "Found CLI asset at: $path in context ${ctx.packageName}",
+                    "Found CLI asset at: $path in context ${context.packageName}",
                 )
                 return stream
             } catch (_: IOException) {}
         }
-
-        fun findInAssetDir(dir: String): InputStream? {
-            val list =
-                try {
-                    assetManager.list(dir) ?: emptyArray()
-                } catch (_: IOException) {
-                    emptyArray()
-                }
-            for (entry in list) {
-                val entryPath = if (dir.isEmpty()) entry else "$dir/$entry"
-                if (entry == CLI_BINARY_NAME) {
-                    try {
-                        val stream = assetManager.open(entryPath)
-                        Log.i(
-                            "SpatialInteractionHelper",
-                            "Found CLI asset via recursive scan at: $entryPath in context " +
-                                ctx.packageName,
-                        )
-                        return stream
-                    } catch (_: IOException) {}
-                }
-                val sub = findInAssetDir(entryPath)
-                if (sub != null) return sub
-            }
-            return null
-        }
-
-        val recursiveStream = findInAssetDir("")
-        if (recursiveStream != null) return recursiveStream
     }
-
+    Log.w(
+        "SpatialInteractionHelper",
+        "No matching $CLI_BINARY_NAME asset found for ABIs ${supportedAbis.joinToString()} " +
+            "(checked $candidatePaths).",
+    )
     return null
 }
 
