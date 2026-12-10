@@ -39,16 +39,18 @@ import kotlin.math.abs
  *   ⎣ 0    0    1 ⎦   ⎣1⎦   ⎣         1         ⎦
  * ```
  *
- * Transformations are composed via multiplication. Multiplication is not commutative (i.e. A*B !=
- * B*A), and the left-hand transformation is composed "after" the right hand transformation. E.g.,
- * if you have:
+ * Transformations are composed via [multiply]. Multiplication is not commutative (i.e. A*B != B*A),
+ * and the left-hand transformation is composed "after" the right-hand transformation. E.g., if you
+ * have:
  * ```
  * val rotate = ImmutableAffineTransform.rotateDegrees(45f)
- * val translate = ImmutableAffineTransform.translate(Vec(10, 0))
+ * val translate = ImmutableAffineTransform.translate(ImmutableVec(10f, 0f))
+ * val combined = MutableAffineTransform()
+ * AffineTransform.multiply(rotate, translate, combined)
  * ```
  *
- * then `rotate * translate` first translates 10 units in the positive x-direction, then rotates 45°
- * about the origin.
+ * then `combined` first translates 10 units in the positive x-direction, then rotates 45° about the
+ * origin.
  *
  * [ImmutableAffineTransform] and [MutableAffineTransform] are the two concrete implementations of
  * this.
@@ -102,7 +104,7 @@ public abstract class AffineTransform internal constructor() {
      * [MutableAffineTransform] instance can be used as the output to avoid additional allocations.
      * Returns [outAffineTransform].
      *
-     * @throws IllegalArgumentException if the [AffineTransform] cannot be inverted. .
+     * @throws IllegalArgumentException if the [AffineTransform] cannot be inverted.
      */
     public fun computeInverse(outAffineTransform: MutableAffineTransform): MutableAffineTransform {
         val determinant = m00 * m11 - m10 * m01

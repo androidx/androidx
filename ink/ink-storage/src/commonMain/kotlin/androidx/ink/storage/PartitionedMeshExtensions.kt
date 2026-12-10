@@ -39,8 +39,8 @@ public fun PartitionedMesh.encode(): ByteArray = encodeUncompressed().compress()
  * @param input [ByteArray] providing gzip-compressed `ink.proto.CodedModeledShape` binary proto
  *   messages, the same as written by [encode].
  * @return The [PartitionedMesh] parsed from the [ByteArray].
- * @throws [IOException] if gzip-format bytes cannot be read from [input].
- * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.CodedModeledShape`
+ * @throws IOException if gzip-format bytes cannot be read from [input].
+ * @throws IllegalArgumentException [input] does not provide a valid `ink.proto.CodedModeledShape`
  *   proto message, or the corresponding [PartitionedMesh] is invalid.
  */
 @Throws(IOException::class)

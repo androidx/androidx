@@ -222,7 +222,7 @@ private constructor(
         }
     }
 
-    // Abstract base class for a texture layer.
+    /** Abstract base class for a texture layer. */
     public abstract class TextureLayer internal constructor(nativeAlloc: () -> Long) {
         internal val nativePointer: Long by NativePointer(nativeAlloc, TextureLayerNative::free)
 
@@ -244,9 +244,9 @@ private constructor(
          * The rule by which the texture layers up to and including this one are combined with the
          * subsequent layer.
          *
-         * I.e. `BrushPaint::texture_layers[index].blend_mode` will be used to combine "src", which
-         * is the result of blending layers [0..index], with "dst", which is the layer at index + 1.
-         * If index refers to the last texture layer, then the layer at "index + 1" is the brush
+         * I.e. `textureLayers[index].blendMode` will be used to combine "src", which is the result
+         * of blending layers `[0..index]`, with "dst", which is the layer at `index + 1`. If
+         * `index` refers to the last texture layer, then the layer at `index + 1` is the brush
          * color layer.
          */
         public val blendMode: BlendMode =
@@ -1269,10 +1269,9 @@ private constructor(
             }
 
             /**
-             * Constructs a [TextureLayer] from this [Builder].
+             * Constructs a [StampingTexture] from this [Builder].
              *
-             * @throws IllegalStateException if `clientTextureId`, `sizeX`, and/or `sizeY` were
-             *   never set
+             * @throws IllegalStateException if `clientTextureId` was never set
              */
             @Suppress("Range") // we check() before passing floats
             public fun build(): StampingTexture {

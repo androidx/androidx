@@ -56,9 +56,11 @@ public constructor(private val strokePaintAnimationClock: StrokePaintAnimationCl
     /**
      * The per-stroke seed value currently being used to seed the brush's noise behaviors, if any.
      *
-     * Updated on each call to [start] (to a random value if not explicitly provided) and reset to
-     * `0` by [prepareToRecycle]. When a custom [InProgressShape] delegates to [InkInProgressShape]
-     * and needs to call [start] multiple times during a single gesture (for example, to rebuild a
+     * Combined with each [androidx.ink.brush.behavior.NoiseNode.seed] in the [Brush] (across all
+     * coats and behaviors) and preserved on the completed [Stroke.inputs]. Updated on each call to
+     * [start] (to a random value if not explicitly provided) and reset to `0` by
+     * [prepareToRecycle]. When a custom [InProgressShape] delegates to [InkInProgressShape] and
+     * needs to call [start] multiple times during a single gesture (for example, to rebuild a
      * straight line or snapped shape with a [Brush] that uses randomized tip effects without those
      * effects flickering between frames), pass this value to [start] to preserve tip effect
      * continuity across restarts.

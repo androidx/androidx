@@ -17,7 +17,7 @@
 package androidx.ink.brush
 
 /**
- * Marks declarations that are are an **experimental** Ink API for animated brush styles. These
+ * Marks declarations that are an **experimental** Ink API for animated brush styles. These
  * declarations may (or may not) be changed, deprecated, or removed in the near future, or the
  * semantics of their behavior may change in some way that may break some code.
  *

@@ -28,7 +28,7 @@ import androidx.annotation.IntRange
  * that a [Triangle] may be degenerate is if two or three of its points are at the same location
  * (coincident).
  *
- * This is a read-only interface that has mutable and immutable implementations. See
+ * This is a read-only abstract class that has mutable and immutable implementations. See
  * [MutableTriangle] and [ImmutableTriangle].
  */
 public abstract class Triangle internal constructor() {

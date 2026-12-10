@@ -145,7 +145,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      * a worthwhile tradeoff compared to the alternative of drawing wet shapes on top of that UI
      * element.
      *
-     * Note that this parameter does not affect the contents of the shapes at all, nor how they
+     * Note that this property does not affect the contents of the shapes at all, nor how they
      * appear when drawn in a separate [View] after
      * [InProgressShapesCompletedListener.onShapesCompleted] is called - just how the shapes appear
      * when they are still in progress in this view.
@@ -860,10 +860,10 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     }
 
     /**
-     * Request that [handoffDebounceTimeMs] be temporarily ignored to hand off rendering to the
-     * client's dry layer via [InProgressShapesCompletedListener.onShapesCompleted]. This will be
-     * done as soon as safely possible, still at a time when a rendering flicker can be avoided.
-     * Afterwards, handoff debouncing will resume as normal.
+     * Request that handoff debouncing be temporarily ignored to hand off rendering to the client's
+     * dry layer via [InProgressShapesCompletedListener.onShapesCompleted]. This will be done as
+     * soon as safely possible, still at a time when a rendering flicker can be avoided. Afterwards,
+     * handoff debouncing will resume as normal.
      *
      * This API is experimental for now, as one approach to address start-of-shape latency for fast
      * subsequent shapes.
@@ -881,11 +881,11 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      * within the provided timeout while waiting on the UI thread. In normal operation, prefer to
      * call [finishShape] or [cancelShape] for each of your in progress shapes and wait for the
      * callback to [InProgressShapesCompletedListener.onShapesCompleted], possibly accelerated by
-     * [requestHandoff] if you have set a non-zero value for [handoffDebounceTimeMs]. This function
-     * is for situations where an immediate shutdown is necessary, such as
-     * [android.app.Activity.onPause]. This must be called on the UI thread, and may block it for up
-     * to the specified timeout. Note that if this is called when the app is still visible on
-     * screen, then the visual behavior is undefined - the shape content may flicker.
+     * [requestHandoff] if handoff debouncing is enabled. This function is for situations where an
+     * immediate shutdown is necessary, such as [android.app.Activity.onPause]. This must be called
+     * on the UI thread, and may block it for up to the specified timeout. Note that if this is
+     * called when the app is still visible on screen, then the visual behavior is undefined - the
+     * shape content may flicker.
      *
      * @param cancelAllInProgress If `true`, treat any unfinished shapes as if you called
      *   [cancelShape] with their [InProgressStrokeId], so they will not be visible and not included
@@ -897,7 +897,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      * @param timeoutUnit The [TimeUnit] for [timeout].
      * @return Whether the flush completed. Flushing is best effort, and finishing in-progress
      *   shapes synchronously is not supported for all Android versions, so this is not guaranteed
-     *   to return `true`. Note that all strokes will be canceled or finished regardless of the
+     *   to return `true`. Note that all shapes will be canceled or finished regardless of the
      *   return value.
      */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
@@ -987,7 +987,8 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
 @OptIn(ExperimentalInkAnimationApi::class)
 @SuppressLint("ViewConstructor") // Not inflated through XML
 @UiThread
-private class FinishedShapesView<CompletedShapeT : Any>(
+@VisibleForTesting
+internal class FinishedShapesView<CompletedShapeT : Any>(
     context: Context,
     private val shapeWorkflow: ShapeWorkflow<*, *, CompletedShapeT>,
     private val strokePaintAnimationClock: StrokePaintAnimationClock,
@@ -1000,6 +1001,15 @@ private class FinishedShapesView<CompletedShapeT : Any>(
     private val finishedStrokes =
         mutableMapOf<InProgressStrokeId, FinishedStroke<CompletedShapeT>>()
 
+    // Track attachment explicitly rather than relying on [isAttachedToWindow], which is still
+    // `true`
+    // during [onDetachedFromWindow].
+    private var isAttached = false
+
+    private var isListeningToAnimator = false
+
+    private val animationListener = StrokePaintAnimator.AnimationListener { invalidate() }
+
     /**
      * Adds strokes to be rendered by this view. The newly-added strokes will be rendered in front
      * of all other strokes that are already rendered by the view.
@@ -1009,19 +1019,57 @@ private class FinishedShapesView<CompletedShapeT : Any>(
      */
     fun addStrokes(strokes: List<FinishedStroke<CompletedShapeT>>) {
         strokes.associateByTo(finishedStrokes) { it.strokeId }
+        updateAnimationListenerRegistration()
         invalidate()
     }
 
     fun removeStrokes(strokeIds: Set<InProgressStrokeId>) {
         for (strokeId in strokeIds) finishedStrokes.remove(strokeId)
+        updateAnimationListenerRegistration()
         invalidate()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        isAttached = true
+        updateAnimationListenerRegistration()
+    }
+
+    override fun onDetachedFromWindow() {
+        isAttached = false
+        updateAnimationListenerRegistration()
+        super.onDetachedFromWindow()
+    }
+
+    private fun updateAnimationListenerRegistration() {
+        val animator = strokePaintAnimationClock as? StrokePaintAnimator ?: return
+        val renderer = shapeWorkflow.completedShapeRenderer
+        val shouldListen =
+            isAttached && finishedStrokes.values.any { renderer.changesWithTime(it.stroke) }
+        if (shouldListen == isListeningToAnimator) return
+        if (shouldListen) {
+            animator.addAnimationListener(animationListener)
+        } else {
+            animator.removeAnimationListener(animationListener)
+        }
+        isListeningToAnimator = shouldListen
     }
 
     override fun onDraw(canvas: Canvas) {
         val animatorClockStateMillis = strokePaintAnimationClock.getClockStateMillis()
         val renderer = shapeWorkflow.completedShapeRenderer
-        var scheduleNextFrameImmediately = false
+        val shouldPollClock =
+            strokePaintAnimationClock !is StrokePaintAnimator &&
+                strokePaintAnimationClock !== StrokePaintAnimationClock.STOPPED_CLOCK
+        var hasTimeVaryingStroke = false
         for ((_, finishedStroke) in finishedStrokes) {
+            if (
+                shouldPollClock &&
+                    !hasTimeVaryingStroke &&
+                    renderer.changesWithTime(finishedStroke.stroke)
+            ) {
+                hasTimeVaryingStroke = true
+            }
             canvas.withMatrix(finishedStroke.strokeToViewTransform) {
                 renderer.draw(
                     canvas = canvas,
@@ -1029,13 +1077,16 @@ private class FinishedShapesView<CompletedShapeT : Any>(
                     strokeToScreenTransform = finishedStroke.strokeToViewTransform,
                     animatorClockStateMillis = animatorClockStateMillis,
                 )
-                if (renderer.changesWithTime(finishedStroke.stroke)) {
-                    scheduleNextFrameImmediately = true
-                }
             }
         }
-        if (scheduleNextFrameImmediately) {
-            postInvalidate()
+        // `StrokePaintAnimator` invalidates on advancing frames via `animationListener`, and
+        // `STOPPED_CLOCK` never advances. For other `StrokePaintAnimationClock` implementations
+        // (such
+        // as Compose's delegating clock), schedule the next animation frame while holding
+        // time-varying
+        // shapes.
+        if (hasTimeVaryingStroke) {
+            postInvalidateOnAnimation()
         }
     }
 }

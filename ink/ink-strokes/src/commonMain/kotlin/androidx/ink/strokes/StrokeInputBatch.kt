@@ -104,9 +104,12 @@ public abstract class StrokeInputBatch internal constructor(nativeAlloc: () -> L
     public fun hasBarrelTwist(): Boolean = StrokeInputBatchNative.hasBarrelTwist(nativePointer)
 
     /**
-     * Returns the seed value that should be used for seeding any noise generators for brush
-     * behaviors when a full stroke is regenerated with this input batch. If no seed value has yet
-     * been set for this input batch, returns the default seed of zero.
+     * Returns the per-stroke seed value that is combined with each
+     * [androidx.ink.brush.behavior.NoiseNode.seed] in the brush to seed noise generators when
+     * generating or regenerating a [Stroke] from this input batch. All brush coats and behaviors in
+     * a stroke share this per-stroke seed, allowing different strokes with the same brush to vary
+     * while still regenerating deterministically. If no seed value has yet been set for this input
+     * batch, returns the default seed of zero.
      */
     public fun getNoiseSeed(): Int = StrokeInputBatchNative.getNoiseSeed(nativePointer)
 
@@ -205,6 +208,10 @@ public class ImmutableStrokeInputBatch private constructor(nativeAlloc: () -> Lo
 )
 public class MutableStrokeInputBatch : StrokeInputBatch(StrokeInputBatchNative::create) {
 
+    /**
+     * Clears all inputs from this batch and resets batch-level metadata, including the noise seed,
+     * to their default values.
+     */
     public fun clear() {
         MutableStrokeInputBatchNative.clear(nativePointer)
     }
@@ -368,6 +375,9 @@ public class MutableStrokeInputBatch : StrokeInputBatch(StrokeInputBatchNative::
     /**
      * Validates and appends an [inputBatch]. Invalid [inputBatch] will result in no change. An
      * exception will be thrown for invalid additions.
+     *
+     * This batch's noise seed is left unchanged, even when appending an [inputBatch] with a
+     * different noise seed.
      */
     public fun add(inputBatch: StrokeInputBatch): MutableStrokeInputBatch {
         val success =
@@ -418,8 +428,12 @@ public class MutableStrokeInputBatch : StrokeInputBatch(StrokeInputBatchNative::
     }
 
     /**
-     * Sets the per-stroke seed value that should be used when regenerating a stroke from this input
-     * batch.
+     * Sets the per-stroke seed value that is combined with each
+     * [androidx.ink.brush.behavior.NoiseNode.seed] when generating or regenerating a [Stroke] from
+     * this input batch.
+     *
+     * Note that [InProgressStroke.enqueueInputs] ignores the noise seed on incoming batches; pass
+     * the per-stroke seed to [InProgressStroke.start] instead.
      */
     public fun setNoiseSeed(seed: Int) {
         MutableStrokeInputBatchNative.setNoiseSeed(nativePointer, seed)

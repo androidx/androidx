@@ -327,6 +327,20 @@ internal class BrushPaintCache(
                             layer.wrapY.toShaderTileMode(),
                         )
                     else -> BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+                }.apply {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        // Explicitly set FILTER_MODE_LINEAR rather than relying on
+                        // FILTER_MODE_DEFAULT +
+                        // Paint.isFilterBitmap. Android's ComposeShader.createNativeInstance passes
+                        // the 0-arg
+                        // getNativeInstance() (filterFromPaint = false) to nativeCreate(), causing
+                        // child
+                        // BitmapShaders at FILTER_MODE_DEFAULT inside a ComposeShader to fall back
+                        // to
+                        // nearest-neighbor filtering and rebuild their native instances on every
+                        // draw.
+                        filterMode = BitmapShader.FILTER_MODE_LINEAR
+                    }
                 }
             }
         val hasShader = bitmapShaders.any { it != null }

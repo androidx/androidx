@@ -19,8 +19,8 @@ package androidx.ink.brush
 import androidx.annotation.RestrictTo
 
 /**
- * Marks declarations that are are an **experimental** part of the Ink brush customization API.
- * These declarations may (or may not) be changed, deprecated, or removed in the near future, or the
+ * Marks declarations that are an **experimental** part of the Ink brush customization API. These
+ * declarations may (or may not) be changed, deprecated, or removed in the near future, or the
  * semantics of their behavior may change in some way that may break some code.
  *
  * You can opt in to using APIs in your code by marking your declaration with `@OptIn` passing the

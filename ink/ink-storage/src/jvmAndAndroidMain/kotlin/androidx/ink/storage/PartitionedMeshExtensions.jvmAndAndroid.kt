@@ -44,8 +44,8 @@ public fun PartitionedMesh.encode(output: OutputStream) {
  * @param input [InputStream] providing gzip-compressed `ink.proto.CodedModeledShape` binary proto
  *   messages, the same as written by [encode].
  * @return The [PartitionedMesh] parsed from the [InputStream].
- * @throws [java.io.IOException] if gzip-format bytes cannot be read from [input].
- * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.CodedModeledShape`
+ * @throws java.io.IOException if gzip-format bytes cannot be read from [input].
+ * @throws IllegalArgumentException [input] does not provide a valid `ink.proto.CodedModeledShape`
  *   proto message, or the corresponding [PartitionedMesh] is invalid.
  */
 @Throws(IOException::class)
@@ -86,8 +86,8 @@ public object PartitionedMeshSerialization {
      * @param input [InputStream] providing gzip-compressed `ink.proto.CodedModeledShape` binary
      *   proto messages, the same as written to [OutputStream] by [encode].
      * @return The [PartitionedMesh] parsed from the [InputStream].
-     * @throws [java.io.IOException] if gzip-format bytes cannot be read from [input].
-     * @throws [IllegalArgumentException] [input] does not provide a valid
+     * @throws java.io.IOException if gzip-format bytes cannot be read from [input].
+     * @throws IllegalArgumentException [input] does not provide a valid
      *   `ink.proto.CodedModeledShape` proto message, or the corresponding [PartitionedMesh] is
      *   invalid.
      */
@@ -103,8 +103,8 @@ public object PartitionedMeshSerialization {
      * @param input [ByteArray] providing gzip-compressed `ink.proto.CodedModeledShape` binary proto
      *   messages, the same as written by [encode].
      * @return The [PartitionedMesh] parsed from the [ByteArray].
-     * @throws [java.io.IOException] if gzip-format bytes cannot be read from [input].
-     * @throws [IllegalArgumentException] [input] does not provide a valid
+     * @throws java.io.IOException if gzip-format bytes cannot be read from [input].
+     * @throws IllegalArgumentException [input] does not provide a valid
      *   `ink.proto.CodedModeledShape` proto message, or the corresponding [PartitionedMesh] is
      *   invalid.
      */

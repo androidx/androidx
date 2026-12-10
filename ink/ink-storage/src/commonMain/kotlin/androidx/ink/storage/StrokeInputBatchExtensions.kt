@@ -27,8 +27,8 @@ import kotlin.jvm.JvmMultifileClass
 import kotlin.jvm.JvmName
 
 /**
- * Write a gzip-compressed `ink.proto.CodedStrokeInputBatch` binary proto message representing the
- * [StrokeInputBatch] to the given [ByteArray].
+ * Returns a gzip-compressed `ink.proto.CodedStrokeInputBatch` binary proto message representing the
+ * [StrokeInputBatch] as a [ByteArray].
  */
 public fun StrokeInputBatch.encode(): ByteArray = encodeUncompressed().compress()
 
@@ -40,8 +40,8 @@ public fun StrokeInputBatch.encode(): ByteArray = encodeUncompressed().compress(
  * @param input [ByteArray] providing gzip-compressed `ink.proto.CodedStrokeInputBatch` binary proto
  *   messages, the same as written by [encode].
  * @return The [ImmutableStrokeInputBatch] parsed from the [ByteArray].
- * @throws [IOException] if gzip-format bytes cannot be read from [input].
- * @throws [IllegalArgumentException] [input] does not provide a valid
+ * @throws IOException if gzip-format bytes cannot be read from [input].
+ * @throws IllegalArgumentException [input] does not provide a valid
  *   `ink.proto.CodedStrokeInputBatch` proto message, or the corresponding [StrokeInputBatch] is
  *   invalid.
  */

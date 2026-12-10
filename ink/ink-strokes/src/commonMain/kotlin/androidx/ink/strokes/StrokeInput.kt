@@ -105,11 +105,11 @@ public class StrokeInput {
      * means the ray from the stylus tip to the end is along positive x and values increase towards
      * the positive y-axis.
      *
-     * When [tiltRadians] is equal to π/2, the value for [orientationRadians] is indeterminant.
+     * When [tiltRadians] is equal to 0, the value for [orientationRadians] is indeterminate.
      *
      * [NO_ORIENTATION] indicates that orientation is not reported, which can be checked with
-     * [hasOrientation]. Note, that this is a separate condition from the orientation being
-     * indeterminant when [tiltRadians] is 0.
+     * [hasOrientation]. Note that this is a separate condition from the orientation being
+     * indeterminate when [tiltRadians] is 0.
      */
     public var orientationRadians: Float = NO_ORIENTATION
         private set

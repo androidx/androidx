@@ -27,7 +27,8 @@ import kotlin.jvm.JvmName
 
 /**
  * A [StrokePaintAnimationClock] implementation that uses [Choreographer] callbacks to update its
- * clock state between frames.
+ * clock state between frames. Newly constructed instances start paused ([isPaused] is `true`); call
+ * [resume] to begin advancing the clock state.
  *
  * This class is mostly not thread-safe, and should in general be accessed only from the UI thread;
  * the one exception is its `getClockStateMillis()` method, which can be safely called from any
@@ -47,7 +48,10 @@ public class StrokePaintAnimator public constructor() : StrokePaintAnimationCloc
     private var prevSpeedMultiplier: Float = 1.0f
 
     // The listeners to call during each `Choreographer` callback, after updating `clockStateNanos`.
-    private var animationListeners: MutableList<AnimationListener> = mutableListOf()
+    // Uses an Array (replaced copy-on-write on add/remove) instead of a List so that the per-frame
+    // `callAnimationListeners()` hot path has guaranteed O(1) indexing, zero iterator allocations,
+    // and snapshot safety against concurrent modification during callbacks.
+    @Suppress("KotlinArray") private var animationListeners: Array<AnimationListener> = emptyArray()
 
     private val choreographerCallback: Choreographer.FrameCallback =
         ChoreographerCallback(WeakReference(this))
@@ -132,13 +136,17 @@ public class StrokePaintAnimator public constructor() : StrokePaintAnimationCloc
     /** Adds a listener to be called once per frame while the [StrokePaintAnimator] is unpaused. */
     @UiThread
     public fun addAnimationListener(listener: AnimationListener) {
-        animationListeners.add(listener)
+        animationListeners += listener
     }
 
     /** Removes a listener previously added with `addAnimationListener()`. */
     @UiThread
     public fun removeAnimationListener(listener: AnimationListener) {
-        animationListeners.remove(listener)
+        val current = animationListeners
+        val index = current.indexOf(listener)
+        if (index == -1) return
+        @Suppress("KotlinArray") // See comment on `animationListeners`.
+        animationListeners = Array(current.size - 1) { i -> current[if (i < index) i else i + 1] }
     }
 
     @UiThread

@@ -25,10 +25,10 @@ import androidx.ink.nativeloader.NativePointer
 import kotlin.jvm.JvmOverloads
 
 /**
- * An immutable** complex shape expressed as a set of triangles. This is used to represent the shape
- * of a stroke or other complex objects. The mesh may be divided into multiple partitions, which
- * enables certain brush effects (e.g. "multi-coat"), and allows ink to create strokes using greater
- * than 2^16 triangles (which must be rendered in multiple passes).
+ * A logically immutable complex shape expressed as a set of triangles. This is used to represent
+ * the shape of a stroke or other complex objects. The mesh may be divided into multiple partitions,
+ * which enables certain brush effects (e.g. "multi-coat"), and allows ink to create strokes using
+ * greater than 2^16 triangles (which must be rendered in multiple passes).
  *
  * A [PartitionedMesh] may optionally have one or more "outlines", which are polylines that traverse
  * some or all of the vertices in the mesh; these are used for path-based rendering of strokes. This
@@ -37,9 +37,9 @@ import kotlin.jvm.JvmOverloads
  * [PartitionedMesh] provides fast intersection and coverage testing by use of an internal spatial
  * index.
  *
- * ** [PartitionedMesh] is technically not immutable, as the spatial index is lazily instantiated;
- * however, from the perspective of a caller, its properties do not change over the course of its
- * lifetime. The entire object is thread-safe.
+ * Note: [PartitionedMesh] is technically not immutable, as the spatial index is lazily
+ * instantiated; however, from the perspective of a caller, its properties do not change over the
+ * course of its lifetime. The entire object is thread-safe.
  */
 @OptIn(InkInternalOnlyApi::class)
 public class PartitionedMesh private constructor(nativeAlloc: () -> Long) {

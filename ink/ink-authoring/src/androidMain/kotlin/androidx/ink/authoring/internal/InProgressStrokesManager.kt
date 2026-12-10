@@ -263,6 +263,13 @@ internal class InProgressStrokesManager<
 
             /** Allocated once and reused multiple times per draw. */
             val scratchRect = MutableBox()
+
+            /**
+             * Allocated once and reused in [handleStartStroke] and [handleFinishStroke] to pass a
+             * single [StrokeInput] to [InProgressShape.enqueueInputs] without allocating a native
+             * batch per stroke.
+             */
+            val scratchSingleInputBatch = MutableStrokeInputBatch()
         }
         @WorkerThread
         get() {
@@ -449,7 +456,7 @@ internal class InProgressStrokesManager<
         val startSystemElapsedTimeMillis =
             getSystemElapsedTimeNanos() / 1_000_000L - input.elapsedTimeMillis
         return startStrokeInternal(
-            input = input,
+            input = threadSharedState.strokeInputPool.obtainCopy(input),
             shapeSpec = shapeSpec,
             startEventTimeMillis = startSystemElapsedTimeMillis,
             startSystemElapsedTimeMillis = startSystemElapsedTimeMillis,
@@ -722,7 +729,7 @@ internal class InProgressStrokesManager<
             "Stroke ID $strokeId was started with a MotionEvent but finished with a StrokeInput"
         }
         finishStrokeInternal(
-            input,
+            threadSharedState.strokeInputPool.obtainCopy(input),
             strokeId,
             endSystemElapsedTimeMillis = getSystemElapsedTimeNanos() / 1_000_000L,
         )
@@ -1101,12 +1108,7 @@ internal class InProgressStrokesManager<
                 startSystemElapsedTimeMillis = action.startSystemElapsedTimeMillis,
             )
         inProgressShape.start(shapeSpec, action.startSystemElapsedTimeMillis)
-        inProgressShape.enqueueInputs(
-            MutableStrokeInputBatch().apply {
-                val _ = runCatching { add(action.strokeInput) }
-            },
-            ImmutableStrokeInputBatch.EMPTY,
-        )
+        enqueueSingleInput(inProgressShape, action.strokeInput)
         threadSharedState.strokeInputPool.recycle(action.strokeInput)
         renderThreadState.toDrawStrokes[action.strokeId] = strokeState
         action.latencyData?.let { renderThreadState.latencyDatas.add(it) }
@@ -1171,12 +1173,7 @@ internal class InProgressStrokesManager<
         val inProgressShape = strokeState.inProgressShape
         check(!inProgressShape.isCanceled()) { "Stroke with ID ${action.strokeId} was canceled." }
         if (action.strokeInput != null) {
-            inProgressShape.enqueueInputs(
-                MutableStrokeInputBatch().apply {
-                    val _ = runCatching { add(action.strokeInput) }
-                },
-                ImmutableStrokeInputBatch.EMPTY,
-            )
+            enqueueSingleInput(inProgressShape, action.strokeInput)
         }
         // InProgressShape contract specifies that `finishInput` is called between the last
         // `enqueueInputs` and before the subsequent `update`. The unified update loop in `onDraw`
@@ -1424,8 +1421,26 @@ internal class InProgressStrokesManager<
     }
 
     @WorkerThread
+    private fun enqueueSingleInput(inProgressShape: InProgressShapeT, strokeInput: StrokeInput) {
+        val batch = renderThreadState.scratchSingleInputBatch
+        batch.clear()
+        val _ = batch.runCatching { add(strokeInput) }
+        try {
+            inProgressShape.enqueueInputs(batch, ImmutableStrokeInputBatch.EMPTY)
+        } finally {
+            batch.clear()
+        }
+    }
+
+    @WorkerThread
     override fun handOffAllLatencyData() {
-        threadSharedState.finishedLatencyDatas.addAll(renderThreadState.latencyDatas)
+        if (renderThreadState.latencyDatas.isEmpty()) return
+        // Iterate by index instead of addAll (which calls elements.iterator()) to avoid allocating
+        // an
+        // iterator on every render frame.
+        for (i in renderThreadState.latencyDatas.indices) {
+            threadSharedState.finishedLatencyDatas.offer(renderThreadState.latencyDatas[i])
+        }
         renderThreadState.latencyDatas.clear()
         postToUiThread(handOffLatencyDataToClientRunnable)
     }

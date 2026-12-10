@@ -90,11 +90,16 @@ internal class CanvasMeshRenderer(
      * the color or scale/rotation of strokes, will still work but will be a little slower.
      *
      * On Android V+, this bug has been fixed, so the same [android.graphics.Mesh] can be reused
-     * with different uniform values even within the same frame. Therefore, the extra data in
-     * [MeshData] is ignored, and it will just contain the values that were first used when
-     * rendering the associated [InkMesh].
+     * with different uniform values even within the same frame. [MeshData] still tracks the most
+     * recently uploaded uniform values so that warm draws with unchanged uniforms skip all uniform
+     * updates, and draws with changed uniforms update only the changed uniforms in place without
+     * recreating the [android.graphics.Mesh] or re-uploading immutable attribute unpacking
+     * parameters.
      */
     private val inkMeshToAndroidMesh = WeakHashMap<InkMesh, MeshData>()
+
+    /** Counts uniform upload operations in [drawFromStroke] for testing cache hit behavior. */
+    private var strokeUniformUpdateCount = 0
 
     /**
      * On Android U, this holds strong references to [android.graphics.Mesh] instances that were
@@ -285,6 +290,7 @@ internal class CanvasMeshRenderer(
                         !cachedMeshData.areUniformsEquivalent(
                             brushColor,
                             objectToCanvasLinearComponentScratch,
+                            textureMappingValue,
                             paintAnimationProgress,
                             numTextureAnimationFrames,
                             numTextureAnimationRows,
@@ -308,11 +314,14 @@ internal class CanvasMeshRenderer(
                     numTextureAnimationColumns,
                     animationRepeatModeInt,
                 )
+                strokeUniformUpdateCount++
                 inkMeshToAndroidMesh[inkMesh] =
                     MeshData.create(
                         newMesh,
+                        shaderMetadata,
                         brushColor,
                         objectToCanvasLinearComponentScratch,
+                        textureMappingValue,
                         paintAnimationProgress,
                         numTextureAnimationFrames,
                         numTextureAnimationRows,
@@ -321,18 +330,26 @@ internal class CanvasMeshRenderer(
                     )
                 newMesh
             } else {
-                if (uniformBugFixed) {
-                    // Update the uniform values unconditionally because it's inexpensive after the
-                    // bug fix.
-                    // Before the bug fix, there's no need to update the uniforms since changed
-                    // uniform values
-                    // could have caused the mesh to be recreated above.
-                    updateAndroidMesh(
-                        cachedMeshData.androidMesh,
-                        obtainShaderMetadata(inkMesh.format, isPacked = true),
+                if (
+                    uniformBugFixed &&
+                        !cachedMeshData.areUniformsEquivalent(
+                            brushColor,
+                            objectToCanvasLinearComponentScratch,
+                            textureMappingValue,
+                            paintAnimationProgress,
+                            numTextureAnimationFrames,
+                            numTextureAnimationRows,
+                            numTextureAnimationColumns,
+                            animationRepeatModeInt,
+                        )
+                ) {
+                    // On Android V+, reuse the cached AndroidMesh in place and only upload uniforms
+                    // that
+                    // actually changed. Unchanged warm draws skip JNI uniform updates completely.
+                    updateChangedUniforms(
+                        cachedMeshData,
                         objectToCanvasLinearComponentScratch,
                         brushColor,
-                        inkMesh.vertexAttributeUnpackingParams,
                         textureMappingValue,
                         paintAnimationProgress,
                         numTextureAnimationFrames,
@@ -340,6 +357,7 @@ internal class CanvasMeshRenderer(
                         numTextureAnimationColumns,
                         animationRepeatModeInt,
                     )
+                    strokeUniformUpdateCount++
                 }
                 cachedMeshData.androidMesh
             }
@@ -461,9 +479,8 @@ internal class CanvasMeshRenderer(
         )
 
     /**
-     * Update [androidMesh] with the information that might have changed since the previous call to
-     * [drawFromStroke] with the [InkMesh]. This is intended to be so low cost that it can be called
-     * on every draw call.
+     * Sets all shader uniforms on [androidMesh]. Used when creating a new [AndroidMesh] for a
+     * [Stroke] or when updating an [InProgressStroke] mesh.
      */
     private fun updateAndroidMesh(
         androidMesh: AndroidMesh,
@@ -545,6 +562,109 @@ internal class CanvasMeshRenderer(
                 forwardDerivativeParams.yOffset,
                 forwardDerivativeParams.yScale,
             )
+        }
+    }
+
+    /**
+     * Updates only the uniforms on [meshData]'s [AndroidMesh] that differ from the values most
+     * recently uploaded to it, and updates [meshData] in place to mirror the new uniform state.
+     * Packed attribute unpacking parameters depend only on the immutable [InkMesh] and are already
+     * uploaded when the mesh is created.
+     */
+    private fun updateChangedUniforms(
+        meshData: MeshData,
+        @Size(4) meshToCanvasLinearComponent: FloatArray,
+        brushColor: ComposeColor,
+        textureMappingValue: Int,
+        paintAnimationProgress: Float,
+        numTextureAnimationFrames: Int,
+        numTextureAnimationRows: Int,
+        numTextureAnimationColumns: Int,
+        animationRepeatModeInt: Int,
+    ) {
+        val androidMesh = meshData.androidMesh
+        val shaderMetadata = meshData.shaderMetadata
+
+        if (!meshToCanvasLinearComponent.contentEquals(meshData.objectToCanvasLinearComponent)) {
+            androidMesh.setFloatUniform(
+                shaderMetadata.objectToCanvasLinearComponentUniformName,
+                meshToCanvasLinearComponent[0],
+                meshToCanvasLinearComponent[1],
+                meshToCanvasLinearComponent[2],
+                meshToCanvasLinearComponent[3],
+            )
+            System.arraycopy(
+                /* src = */ meshToCanvasLinearComponent,
+                /* srcPos = */ 0,
+                /* dest = */ meshData.objectToCanvasLinearComponent,
+                /* destPos = */ 0,
+                /* length = */ 4,
+            )
+        }
+
+        if (brushColor != meshData.brushColor) {
+            // Don't use setColorUniform because it does some color space conversion that we don't
+            // want.
+            // Instead, set the uniform as an array of 4 floats (L, a, b, alpha), representing the
+            // color
+            // in Oklab space.
+            androidMesh.setFloatUniform(
+                shaderMetadata.brushColorOklabUniformName,
+                brushColorScratchArray.also {
+                    brushColor
+                        .convert(ComposeColorSpaces.Oklab)
+                        .fillFloatArray(brushColorScratchArray)
+                },
+            )
+            meshData.brushColor = brushColor
+        }
+
+        if (textureMappingValue != meshData.textureMappingValue) {
+            androidMesh.setIntUniform(shaderMetadata.textureMappingName, textureMappingValue)
+            meshData.textureMappingValue = textureMappingValue
+        }
+
+        if (numTextureAnimationFrames != meshData.numTextureAnimationFrames) {
+            androidMesh.setIntUniform(
+                shaderMetadata.numTextureAnimationFramesName,
+                numTextureAnimationFrames,
+            )
+            meshData.numTextureAnimationFrames = numTextureAnimationFrames
+        }
+
+        if (
+            numTextureAnimationFrames != 1 &&
+                paintAnimationProgress != meshData.textureAnimationProgress
+        ) {
+            androidMesh.setFloatUniform(
+                shaderMetadata.textureAnimationProgressName,
+                paintAnimationProgress,
+            )
+            meshData.textureAnimationProgress = paintAnimationProgress
+        }
+
+        if (numTextureAnimationRows != meshData.numTextureAnimationRows) {
+            androidMesh.setIntUniform(
+                shaderMetadata.numTextureAnimationRowsName,
+                numTextureAnimationRows,
+            )
+            meshData.numTextureAnimationRows = numTextureAnimationRows
+        }
+
+        if (numTextureAnimationColumns != meshData.numTextureAnimationColumns) {
+            androidMesh.setIntUniform(
+                shaderMetadata.numTextureAnimationColumnsName,
+                numTextureAnimationColumns,
+            )
+            meshData.numTextureAnimationColumns = numTextureAnimationColumns
+        }
+
+        if (animationRepeatModeInt != meshData.animationRepeatModeInt) {
+            androidMesh.setIntUniform(
+                shaderMetadata.animationRepeatModeName,
+                animationRepeatModeInt,
+            )
+            meshData.animationRepeatModeInt = animationRepeatModeInt
         }
     }
 
@@ -810,6 +930,16 @@ internal class CanvasMeshRenderer(
         return recentlyDrawnMeshesToLastDrawTimeMillis.size
     }
 
+    @VisibleForTesting
+    internal fun getStrokeUniformUpdateCount(): Int {
+        return strokeUniformUpdateCount
+    }
+
+    @VisibleForTesting
+    internal fun getCachedAndroidMesh(inkMesh: InkMesh): AndroidMesh? {
+        return inkMeshToAndroidMesh[inkMesh]?.androidMesh
+    }
+
     private fun ComposeColor.fillFloatArray(@Size(min = 4) outRgba: FloatArray) {
         outRgba[0] = this.red
         outRgba[1] = this.green
@@ -820,19 +950,22 @@ internal class CanvasMeshRenderer(
     private class MeshData
     private constructor(
         val androidMesh: AndroidMesh,
-        val brushColor: ComposeColor,
-        /** Do not modify! */
+        val shaderMetadata: ShaderMetadata,
+        var brushColor: ComposeColor,
+        /** Mutated in place by [updateChangedUniforms] on Android V+; never exposed externally. */
         @Size(4) val objectToCanvasLinearComponent: FloatArray,
-        val textureAnimationProgress: Float,
-        val numTextureAnimationFrames: Int,
-        val numTextureAnimationRows: Int,
-        val numTextureAnimationColumns: Int,
-        val animationRepeatModeInt: Int,
+        var textureMappingValue: Int,
+        var textureAnimationProgress: Float,
+        var numTextureAnimationFrames: Int,
+        var numTextureAnimationRows: Int,
+        var numTextureAnimationColumns: Int,
+        var animationRepeatModeInt: Int,
     ) {
 
         fun areUniformsEquivalent(
             otherBrushColor: ComposeColor,
             @Size(4) otherObjectToCanvasLinearComponent: FloatArray,
+            otherTextureMappingValue: Int,
             otherTextureAnimationProgress: Float,
             otherNumTextureAnimationFrames: Int,
             otherNumTextureAnimationRows: Int,
@@ -841,6 +974,7 @@ internal class CanvasMeshRenderer(
         ): Boolean {
             return otherBrushColor == brushColor &&
                 otherObjectToCanvasLinearComponent.contentEquals(objectToCanvasLinearComponent) &&
+                otherTextureMappingValue == textureMappingValue &&
                 otherNumTextureAnimationFrames == numTextureAnimationFrames &&
                 otherNumTextureAnimationRows == numTextureAnimationRows &&
                 otherNumTextureAnimationColumns == numTextureAnimationColumns &&
@@ -861,8 +995,10 @@ internal class CanvasMeshRenderer(
         companion object {
             fun create(
                 androidMesh: AndroidMesh,
+                shaderMetadata: ShaderMetadata,
                 brushColor: ComposeColor,
                 @Size(4) objectToCanvasLinearComponent: FloatArray,
+                textureMappingValue: Int,
                 textureAnimationProgress: Float,
                 numTextureAnimationFrames: Int,
                 numTextureAnimationRows: Int,
@@ -879,8 +1015,10 @@ internal class CanvasMeshRenderer(
                 )
                 return MeshData(
                     androidMesh,
+                    shaderMetadata,
                     brushColor,
                     copied,
+                    textureMappingValue,
                     textureAnimationProgress,
                     numTextureAnimationFrames,
                     numTextureAnimationRows,

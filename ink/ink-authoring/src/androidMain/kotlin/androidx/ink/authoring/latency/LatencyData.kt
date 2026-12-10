@@ -124,7 +124,7 @@ public class LatencyData {
         CanvasFrontBufferStrokesRenderHelperData()
 
     /**
-     * Fields specific to [androidx.ink.authoring.internal.CanvasInProgressStrokesRenderHelperV29].
+     * Fields specific to front-buffered [android.graphics.Canvas] rendering of in-progress strokes.
      */
     public class CanvasFrontBufferStrokesRenderHelperData {
         /**
@@ -146,9 +146,7 @@ public class LatencyData {
     public val hwuiInProgressStrokesRenderHelperData: HwuiInProgressStrokesRenderHelperData =
         HwuiInProgressStrokesRenderHelperData()
 
-    /**
-     * Fields specific to [androidx.ink.authoring.internal.CanvasInProgressStrokesRenderHelperV21].
-     */
+    /** Fields specific to [android.view.View]-based (HWUI) rendering of in-progress strokes. */
     public class HwuiInProgressStrokesRenderHelperData {
         /**
          * Nanosecond timestamp of when the render helper finishes draw calls to the

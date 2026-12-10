@@ -93,6 +93,23 @@ internal class StrokeInputPool(preAllocatedInstances: Int = 15) {
     }
 
     /**
+     * Get a [StrokeInput] instance from the pool populated with all fields copied from [input]. The
+     * returned instance is independent of [input] and should be passed to [recycle] when done.
+     */
+    fun obtainCopy(input: StrokeInput): StrokeInput =
+        obtain(
+            x = input.x,
+            y = input.y,
+            elapsedTimeMillis = input.elapsedTimeMillis,
+            toolType = input.toolType,
+            strokeUnitLengthCm = input.strokeUnitLengthCm,
+            pressure = input.pressure,
+            tiltRadians = input.tiltRadians,
+            orientationRadians = input.orientationRadians,
+            barrelTwistRadians = input.getBarrelTwistRadians(),
+        )
+
+    /**
      * Allow the given [StrokeInput] to be reused by a future call to [obtain]. It is illegal to
      * access this instance of [StrokeInput] after this call until it is made available for reuse
      * through [obtain].

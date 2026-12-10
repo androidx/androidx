@@ -34,13 +34,19 @@ import kotlin.jvm.JvmName
  *
  * Example usage:
  * ```
- * fun onStrokeFinished(stroke: Stroke) {
- *    val selectionRegion = stroke.inputs.createClosedShape()
- *    for (stroke in myScene.strokes) {
- *        if (stroke.shape.intersects(selectionRegion)) {
- *            myScene.setSelected(stroke, true)
- *        }
- *    }
+ * fun onStrokeFinished(selectionStroke: Stroke) {
+ *   val selectionRegion = selectionStroke.inputs.createClosedShape()
+ *   for (stroke in myScene.strokes) {
+ *     if (
+ *       stroke.shape.intersects(
+ *         selectionRegion,
+ *         AffineTransform.IDENTITY,
+ *         AffineTransform.IDENTITY,
+ *       )
+ *     ) {
+ *       myScene.setSelected(stroke, true)
+ *     }
+ *   }
  * }
  * ```
  *

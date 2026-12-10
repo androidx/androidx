@@ -50,7 +50,7 @@ public fun interface BrushFamilyDecodeCallback {
 
 /**
  * Write a gzip-compressed `ink.proto.BrushFamily` binary proto message representing the
- * [BrushFamily] to the given [OutputStream]. If `hasFallbacks` is true, then the stored, proto
+ * [BrushFamily] to the given [OutputStream]. If `hasFallbacks` is true, then the stored proto
  * message including fallbacks for this [BrushFamily] will be used instead of recomputing the proto
  * from the [BrushFamily] object.
  *
@@ -104,8 +104,8 @@ public fun List<BrushFamily>.encodeMultiple(
  * @param maxVersion The maximum [Version] to be supported by the deserializer. Proto objects with a
  *   `min_version` of greater than maxVersion will be rejected.
  * @return The [BrushFamily] parsed from the [InputStream].
- * @throws [java.io.IOException] if gzip-format bytes cannot be read from [input].
- * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.BrushFamily` proto
+ * @throws java.io.IOException if gzip-format bytes cannot be read from [input].
+ * @throws IllegalArgumentException [input] does not provide a valid `ink.proto.BrushFamily` proto
  *   message, or the corresponding [BrushFamily] is invalid.
  */
 public fun BrushFamily.Companion.decode(
@@ -128,8 +128,8 @@ public fun BrushFamily.Companion.decode(
  * @param maxVersion The maximum [Version] supported by the deserializer. If any of the serialized
  *   [BrushFamily]s have a `min_version` of greater than maxVersion, deserialization will fail.
  * @return The [List] of [BrushFamily]s parsed from the [InputStream].
- * @throws [java.io.IOException] if gzip-format bytes cannot be read from [input].
- * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.BrushFamily` proto
+ * @throws java.io.IOException if gzip-format bytes cannot be read from [input].
+ * @throws IllegalArgumentException [input] does not provide a valid `ink.proto.BrushFamily` proto
  *   message, or any of the corresponding [BrushFamily]s are invalid.
  */
 public fun BrushFamily.Companion.decodeMultiple(
@@ -162,7 +162,7 @@ public fun BrushFamily.Companion.decode(
 public object AndroidBrushFamilySerialization {
     /**
      * Write a gzip-compressed `ink.proto.BrushFamily` binary proto message representing the
-     * [BrushFamily] to the given [OutputStream]. If `hasFallbacks` is true, then the stored, proto
+     * [BrushFamily] to the given [OutputStream]. If `hasFallbacks` is true, then the stored proto
      * message including fallbacks for this [BrushFamily] will be used instead of recomputing the
      * proto from the [BrushFamily] object.
      *
@@ -200,8 +200,8 @@ public object AndroidBrushFamilySerialization {
      *   inside the serialized [BrushFamily], into a [TextureBitmapStore]. This is called
      *   synchronously as part of this function call on the same thread.
      * @return The [BrushFamily] parsed from the [InputStream].
-     * @throws [java.io.IOException] if gzip-format bytes cannot be read from [input].
-     * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.BrushFamily`
+     * @throws java.io.IOException if gzip-format bytes cannot be read from [input].
+     * @throws IllegalArgumentException [input] does not provide a valid `ink.proto.BrushFamily`
      *   proto message, or the corresponding [BrushFamily] is invalid.
      */
     @JvmStatic
@@ -266,8 +266,8 @@ public object AndroidBrushFamilySerialization {
      *   inside the serialized [BrushFamily]s, into a [TextureBitmapStore]. This is called
      *   synchronously as part of this function call on the same thread.
      * @return The [List] of [BrushFamily]s parsed from the [InputStream].
-     * @throws [java.io.IOException] if gzip-format bytes cannot be read from [input].
-     * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.BrushFamily`
+     * @throws java.io.IOException if gzip-format bytes cannot be read from [input].
+     * @throws IllegalArgumentException [input] does not provide a valid `ink.proto.BrushFamily`
      *   proto message, or any of the corresponding [BrushFamily]s are invalid.
      */
     @SuppressWarnings("ExecutorRegistration")

@@ -29,9 +29,9 @@ public fun interface TextureBitmapStore {
      * should be done on init. The result may be cached by consumers, so this should return a
      * deterministic result for a given input.
      *
-     * Textures can be disabled by having load always return null. null should also be returned when
-     * a texture can not be loaded. If null is returned, the texture layer in question should be
-     * ignored, allowing for graceful fallback. It's recommended that implementations log when a
+     * Textures can be disabled by having [get] always return `null`. `null` should also be returned
+     * when a texture can not be loaded. If `null` is returned, the texture layer in question should
+     * be ignored, allowing for graceful fallback. It's recommended that implementations log when a
      * texture can not be loaded.
      *
      * @return The texture bitmap, if any, associated with the given id.

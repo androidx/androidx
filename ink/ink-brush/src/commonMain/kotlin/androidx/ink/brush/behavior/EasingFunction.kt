@@ -94,29 +94,29 @@ public abstract class EasingFunction private constructor(pointerAlloc: () -> Lon
 
             /**
              * Predefined cubic Bezier function. See
-             * [ease](https://www.w3.org/TR/css-easing-1/#cubic-bezier-easing-functions)
-             * and @see [CubicBezier] about input values outside [0, 1])
+             * [ease](https://www.w3.org/TR/css-easing-1/#cubic-bezier-easing-functions) and
+             * [CubicBezier] for behavior on input values outside `[0, 1]`.
              */
             @JvmField public val EASE: Predefined = Predefined(1, "EASE")
 
             /**
              * Predefined cubic Bezier function. See
-             * [ease-in](https://www.w3.org/TR/css-easing-1/#cubic-bezier-easing-functions)
-             * and @see [CubicBezier] about input values outside [0, 1])
+             * [ease-in](https://www.w3.org/TR/css-easing-1/#cubic-bezier-easing-functions) and
+             * [CubicBezier] for behavior on input values outside `[0, 1]`.
              */
             @JvmField public val EASE_IN: Predefined = Predefined(2, "EASE_IN")
 
             /**
              * Predefined cubic Bezier function. See
-             * [ease-out](https://www.w3.org/TR/css-easing-1/#cubic-bezier-easing-functions)
-             * and @see [CubicBezier] about input values outside [0, 1])
+             * [ease-out](https://www.w3.org/TR/css-easing-1/#cubic-bezier-easing-functions) and
+             * [CubicBezier] for behavior on input values outside `[0, 1]`.
              */
             @JvmField public val EASE_OUT: Predefined = Predefined(3, "EASE_OUT")
 
             /**
              * Predefined cubic Bezier function. See
-             * [ease-in-out](https://www.w3.org/TR/css-easing-1/#cubic-bezier-easing-functions)
-             * and @see [CubicBezier] about input values outside [0, 1])
+             * [ease-in-out](https://www.w3.org/TR/css-easing-1/#cubic-bezier-easing-functions) and
+             * [CubicBezier] for behavior on input values outside `[0, 1]`.
              */
             @JvmField public val EASE_IN_OUT: Predefined = Predefined(4, "EASE_IN_OUT")
 

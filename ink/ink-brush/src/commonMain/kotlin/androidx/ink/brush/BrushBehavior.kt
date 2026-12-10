@@ -29,10 +29,10 @@ import kotlin.jvm.JvmOverloads
  * A behavior describing how stroke input properties should affect the shape and color of the brush
  * tip.
  *
- * The behavior is conceptually a tree made from the various node types defined below. Each edge of
- * the tree graph represents passing a nullable finite floating point value (with "null"
- * representing an undefined value) from a node to its parent, and each node in the tree fits into
- * one of the following categories:
+ * The behavior is conceptually a tree made from the [Node] types in `androidx.ink.brush.behavior`.
+ * Each edge of the tree graph represents passing a nullable finite floating point value (with
+ * "null" representing an undefined value) from a node to its parent, and each node in the tree fits
+ * into one of the following categories:
  * 1. Leaf nodes generate an output value without graph inputs. For example, they can create a value
  *    from properties of stroke input.
  * 2. Filter nodes can conditionally toggle branches of the graph "on" by outputting their input
@@ -44,11 +44,13 @@ import kotlin.jvm.JvmOverloads
  * For each input in a stroke, [BrushTip.behaviors] are applied as follows:
  * 1. The actual target modifier (as calculated above) for each tip property is accumulated from
  *    every [BrushBehavior] present on the current [BrushTip]. Multiple behaviors can affect the
- *    same [Target]. Depending on the [Target], modifiers from multiple behaviors will stack either
- *    additively or multiplicatively, according to the documentation for that [Target]. Regardless,
- *    the order of specified behaviors does not affect the result.
+ *    same target ([androidx.ink.brush.behavior.TargetNode.Target] or
+ *    [androidx.ink.brush.behavior.PolarTargetNode.PolarTarget]). Depending on the target, modifiers
+ *    from multiple behaviors will stack either additively or multiplicatively, according to the
+ *    documentation for that target. Regardless, the order of specified behaviors does not affect
+ *    the result.
  * 2. The modifiers are applied to the shape and color shift values of the tip's state according to
- *    the documentation for each [Target]. The resulting tip property values are then clamped or
+ *    the documentation for each target. The resulting tip property values are then clamped or
  *    normalized to within their valid range of values. E.g. the final value of
  *    [BrushTip.cornerRounding] will be clamped within [0, 1]. Generally: The affected shape values
  *    are those found in [BrushTip] members. The color shift values remain in the range -100% to

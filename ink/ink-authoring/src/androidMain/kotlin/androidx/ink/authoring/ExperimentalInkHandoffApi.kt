@@ -19,13 +19,13 @@ package androidx.ink.authoring
 import androidx.annotation.RestrictTo
 
 /**
- * Marks declarations that are are part of the **experimental** Ink Authoring API that offers
- * advanced control of handoff between rendering of "wet" in-progress strokes and rendering of "dry"
- * finished strokes. (The two take different rendering approaches because the former is willing to
- * trade off some efficiency and consistency to avoid latency between the location of user pointer
- * input and the head of the drawn stroke.) These declarations may (or may not) be changed,
- * deprecated, or removed in the near future, or the semantics of their behavior may change in some
- * way that may break some code.
+ * Marks declarations that are part of the **experimental** Ink Authoring API that offers advanced
+ * control of handoff between rendering of "wet" in-progress strokes and rendering of "dry" finished
+ * strokes. (The two take different rendering approaches because the former is willing to trade off
+ * some efficiency and consistency to avoid latency between the location of user pointer input and
+ * the head of the drawn stroke.) These declarations may (or may not) be changed, deprecated, or
+ * removed in the near future, or the semantics of their behavior may change in some way that may
+ * break some code.
  *
  * You can opt in to using APIs in your code by marking your declaration with `@OptIn` passing the
  * opt-in requirement annotation as its argument: `@OptIn(ExperimentalInkHandoffApi::class)`.

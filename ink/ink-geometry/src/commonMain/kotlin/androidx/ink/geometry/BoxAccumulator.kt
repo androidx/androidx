@@ -46,7 +46,7 @@ public class BoxAccumulator() {
         get() = if (hasBounds) bounds else null
 
     /**
-     * Constructs a [BoxAccumulator], populating the to accumulated bounding box from [box].
+     * Constructs a [BoxAccumulator], populating the accumulated bounding box from [box].
      *
      * @param box The currently accumulated bounding box.
      */
@@ -55,8 +55,8 @@ public class BoxAccumulator() {
     }
 
     /**
-     * Returns true if this [BoxAccumulator] is not empty; this is equivalent to checking if the
-     * [box] property is null.
+     * Returns true if this [BoxAccumulator] is empty; this is equivalent to checking if the [box]
+     * property is null.
      *
      * Note that a zero-area [Box] is not considered empty, as a [Box] contains its boundary; so
      * [isEmpty] will return false even if you have added only a single point to the
@@ -120,7 +120,7 @@ public class BoxAccumulator() {
     }
 
     /**
-     * Expands the accumulated bounding box (if necessary) such that it also contains `Point`.
+     * Expands the accumulated bounding box (if necessary) such that it also contains [point].
      *
      * Returns the modified instance to allow chaining function calls.
      *

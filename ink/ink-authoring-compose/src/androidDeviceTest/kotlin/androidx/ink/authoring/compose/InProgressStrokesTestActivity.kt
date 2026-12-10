@@ -24,6 +24,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -35,6 +36,7 @@ import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastForEach
 import androidx.core.view.WindowCompat
@@ -47,12 +49,22 @@ import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
 import androidx.ink.strokes.StrokePaintAnimationClock
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /** An Activity to support [InProgressStrokesTest] by rendering a simple stroke. */
 class InProgressStrokesTestActivity : ComponentActivity() {
 
     private var _finishedStrokeCohorts = mutableListOf<List<Stroke>>()
     internal val finishedStrokeCohorts: List<List<Stroke>> = _finishedStrokeCohorts
+    internal val finishedStrokeCohortCount = AtomicInteger(0)
+    internal val isContentLaidOut = AtomicBoolean(false)
+    internal val appliedNextBrush = AtomicReference<(() -> Brush?)?>(null)
+    internal val appliedTextureBitmapStore = AtomicReference<TextureBitmapStore?>(null)
+    @OptIn(ExperimentalInkAnimationApi::class)
+    internal val appliedStrokePaintAnimationClock =
+        AtomicReference<StrokePaintAnimationClock?>(null)
 
     internal lateinit var sync: (Long, TimeUnit) -> Unit
         private set
@@ -69,7 +81,10 @@ class InProgressStrokesTestActivity : ComponentActivity() {
     internal var strokePaintAnimationClockState: StrokePaintAnimationClock by
         mutableStateOf(StrokePaintAnimationClock.STOPPED_CLOCK)
     internal var onStrokesFinishedState: (List<Stroke>) -> Unit by
-        mutableStateOf({ finishedStrokes -> _finishedStrokeCohorts.add(finishedStrokes) })
+        mutableStateOf({ finishedStrokes ->
+            _finishedStrokeCohorts.add(finishedStrokes)
+            finishedStrokeCohortCount.incrementAndGet()
+        })
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -117,25 +132,44 @@ class InProgressStrokesTestActivity : ComponentActivity() {
         strokePaintAnimationClock: StrokePaintAnimationClock,
         createCanvasStrokeRenderer: ((TextureBitmapStore) -> CanvasStrokeRenderer)? = null,
     ) {
+        _finishedStrokeCohorts.clear()
+        finishedStrokeCohortCount.set(0)
+        isContentLaidOut.set(false)
+        appliedNextBrush.set(null)
+        appliedTextureBitmapStore.set(null)
+        appliedStrokePaintAnimationClock.set(null)
         nextBrushState = nextBrush
         nextPointerEventToWorldTransformState = nextPointerEventToWorldTransform
         nextStrokeToWorldTransformState = nextStrokeToWorldTransform
         textureBitmapStoreState = textureBitmapStore
         strokePaintAnimationClockState = strokePaintAnimationClock
-        onStrokesFinishedState = { finishedStrokes -> _finishedStrokeCohorts.add(finishedStrokes) }
+        onStrokesFinishedState = { finishedStrokes ->
+            _finishedStrokeCohorts.add(finishedStrokes)
+            finishedStrokeCohortCount.incrementAndGet()
+        }
         setContent {
+            val currentNextBrush = nextBrushState
+            val currentTextureBitmapStore = textureBitmapStoreState
+            val currentStrokePaintAnimationClock = strokePaintAnimationClockState
             Root(
                 consumeMoveTouchEventOfPointerNumber = consumeMoveTouchEventOfPointerNumber,
-                nextBrush = nextBrushState,
+                nextBrush = currentNextBrush,
                 nextPointerEventToWorldTransform = nextPointerEventToWorldTransformState,
                 maskPath = maskPath,
-                textureBitmapStore = textureBitmapStoreState,
-                strokePaintAnimationClock = strokePaintAnimationClockState,
+                textureBitmapStore = currentTextureBitmapStore,
+                strokePaintAnimationClock = currentStrokePaintAnimationClock,
                 createCanvasStrokeRenderer = createCanvasStrokeRenderer,
                 onSyncAvailable = { sync = it },
+                onContentLaidOut = { isContentLaidOut.set(true) },
                 nextStrokeToWorldTransform = nextStrokeToWorldTransformState,
                 onStrokesFinished = onStrokesFinishedState,
             )
+            // Runs in composition order after InProgressStrokesImpl's SideEffect commits.
+            SideEffect {
+                appliedNextBrush.set(currentNextBrush)
+                appliedTextureBitmapStore.set(currentTextureBitmapStore)
+                appliedStrokePaintAnimationClock.set(currentStrokePaintAnimationClock)
+            }
         }
     }
 }
@@ -160,37 +194,44 @@ private fun Root(
     strokePaintAnimationClock: StrokePaintAnimationClock,
     createCanvasStrokeRenderer: ((TextureBitmapStore) -> CanvasStrokeRenderer)?,
     onSyncAvailable: ((Long, TimeUnit) -> Unit) -> Unit,
+    onContentLaidOut: () -> Unit,
     onStrokesFinished: (List<Stroke>) -> Unit,
 ) {
     Box(
         modifier =
-            Modifier.fillMaxSize().pointerInput(Unit) {
-                awaitEachGesture {
-                    var pointerCount = 0
-                    var pointerIdToConsumeMoveEventsOf: PointerId? = null
-                    do {
-                        // The default PointerEventPass.Main would deliver events to this parent
-                        // after the
-                        // InProgressStrokes composable receives it. Listen to the initial pass here
-                        // to have a
-                        // chance to consume the events before they reach InProgressStrokes.
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        event.changes.fastForEach { change ->
-                            if (change.changedToDown()) {
-                                if (pointerCount == consumeMoveTouchEventOfPointerNumber) {
-                                    pointerIdToConsumeMoveEventsOf = change.id
-                                }
-                                pointerCount++
-                            } else if (
-                                change.positionChanged() &&
-                                    change.id == pointerIdToConsumeMoveEventsOf
-                            ) {
-                                change.consume()
-                            }
-                        }
-                    } while (event.changes.fastAny { it.pressed })
+            Modifier.fillMaxSize()
+                .onSizeChanged { size ->
+                    if (size.width > 0 && size.height > 0) {
+                        onContentLaidOut()
+                    }
                 }
-            }
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        var pointerCount = 0
+                        var pointerIdToConsumeMoveEventsOf: PointerId? = null
+                        do {
+                            // The default PointerEventPass.Main would deliver events to this parent
+                            // after the
+                            // InProgressStrokes composable receives it. Listen to the initial pass
+                            // here to have a
+                            // chance to consume the events before they reach InProgressStrokes.
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            event.changes.fastForEach { change ->
+                                if (change.changedToDown()) {
+                                    if (pointerCount == consumeMoveTouchEventOfPointerNumber) {
+                                        pointerIdToConsumeMoveEventsOf = change.id
+                                    }
+                                    pointerCount++
+                                } else if (
+                                    change.positionChanged() &&
+                                        change.id == pointerIdToConsumeMoveEventsOf
+                                ) {
+                                    change.consume()
+                                }
+                            }
+                        } while (event.changes.fastAny { it.pressed })
+                    }
+                }
     ) {
         InProgressStrokesImpl(
             nextBrush = nextBrush,
