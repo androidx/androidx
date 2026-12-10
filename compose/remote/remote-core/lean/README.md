@@ -9,7 +9,7 @@ relayout boundaries).
 
 All library modules compile offline with zero `sorry`, zero `partial def`, zero
 `native_decide`, zero warnings, and standard Lean 4 axioms only (`propext`,
-`Classical.choice`, `Quot.sound`), totaling **90 public machine-checked theorems**:
+`Classical.choice`, `Quot.sound`), totaling **111 public machine-checked theorems**:
 
 - `RemoteLayout/Arith.lean`: Exact rational (`Rat`) clamping, non-negativity, division,
   and linear interpolation (`ratLerp`) lemmas.
@@ -47,12 +47,25 @@ All library modules compile offline with zero `sorry`, zero `partial def`, zero
   rose-tree `IdealTree` (`applyLayoutTree`, `paintVisibleIds`, `tickTree`), arbitrary-depth
   first-mount & ancestor `GONE → VISIBLE` descendant snap, mid-animation relayout
   stability, and top-down `POS_ROOT_X/Y` ancestor propagation.
-- `RemoteLayout/IdealSpec.lean`: Umbrella module re-exporting all 6 submodules under
+- `RemoteLayout/Incremental.lean`: The *incremental* (dynamic partial relayout) protocol of
+  `COMPOSITIONAL_MEASURE`, as opposed to the pure layout function the other modules specify:
+  in-tree `mNeedsMeasure`/cache state, `measureInc` (cache guard), `layoutInc`, `invalidate`
+  (nearest `LayoutManager` ancestor registered as dirty boundary), `partialPass` (queue drain +
+  size-change escalation to the nearest tight ancestor), and the producer/variable-store model
+  of `FloatExpression` ordering. Laws: `layoutInc_dirtyList` (layout never clears
+  `mNeedsMeasure`), `measureInc_sound` (cache-guarded measure is the denotational measure and
+  leaves the subtree clean), `enqueueIfNotInTail_mem` (escalation re-queues processed tight
+  ancestors), `measureOrdered_congr` (producers-first evaluation is a function of its inputs),
+  plus decidable regression witnesses: the pre-aosp/4505173 variants are refuted on the
+  b/594293995 tree (`buggyLayoutClearing_isUnsound`, `buggyContainsWholeQueue_isUnsound`) while
+  the fixed protocol is sound on it (`partialPass_sound_regression`), and children-first
+  expression evaluation is refuted on the b/594295306 shape (`late_firstPass_stale`).
+- `RemoteLayout/IdealSpec.lean`: Umbrella module re-exporting all 7 submodules under
   `RemoteLayout.IdealSpec`.
-- `LeanCompositionalTestGen.lean`: Deterministic generator producing **2,100** exact
+- `LeanCompositionalTestGen.lean`: Deterministic generator producing **2,250** exact
   rational oracle vectors (`../src/test/resources/lean_compositional_oracles.txt`) consumed
   by `CompositionalMeasureLeanOracleTest.kt` and `CompositionalMeasureWireAndBoundaryTest.kt`
-  across **19 categories**:
+  across **20 categories**:
   1. `MOD_CHAIN` (250)
   2. `LINEAR` (250)
   3. `COLLAPSIBLE_FITBOX` (150)
@@ -72,6 +85,10 @@ All library modules compile offline with zero `sorry`, zero `partial def`, zero
   17. `DEEP_COLLAPSIBLE_AND_EASING` (100)
   18. `INTRINSIC` (50)
   19. `FILL_PARENT_MAX` (50)
+  20. `INCREMENTAL_RELAYOUT` (150) — multi-frame edit/invalidate sequences on random nested
+      trees; the generator also asserts that the `Incremental` model's `partialPass` reproduces
+      `layoutFull` on every vector. Consumed by `CompositionalMeasureIncrementalOracleTest.kt`
+      at `OPTIMIZATION_ALL` (partial relayout) and `OPTIMIZATION_NONE` (full relayout control).
 
 ## Building & Running
 
