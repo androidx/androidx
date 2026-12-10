@@ -317,7 +317,6 @@ class BrushFamilyTest {
         assertThat(family.calculateMinimumRequiredVersion()).isEqualTo(Version.V1)
     }
 
-    @OptIn(ExperimentalInkCustomBrushApi::class)
     @Test
     fun calculateMinimumRequiredVersion_withTimeFromInputToStrokeEnd_returnsTwo() {
         val behavior =
@@ -338,7 +337,6 @@ class BrushFamilyTest {
         assertThat(family.calculateMinimumRequiredVersion()).isEqualTo(Version.V2)
     }
 
-    @OptIn(ExperimentalInkCustomBrushApi::class)
     @Test
     fun calculateMinimumRequiredVersion_withColorFunctionsV2_returnsTwo() {
         val hueOffsetFamily =

@@ -923,6 +923,8 @@ final class androidx.ink.brush/Version : kotlin/Comparable<androidx.ink.brush/Ve
             final fun <get-V0>(): androidx.ink.brush/Version // androidx.ink.brush/Version.Companion.V0.<get-V0>|<get-V0>(){}[0]
         final val V1 // androidx.ink.brush/Version.Companion.V1|{}V1[0]
             final fun <get-V1>(): androidx.ink.brush/Version // androidx.ink.brush/Version.Companion.V1.<get-V1>|<get-V1>(){}[0]
+        final val V2 // androidx.ink.brush/Version.Companion.V2|{}V2[0]
+            final fun <get-V2>(): androidx.ink.brush/Version // androidx.ink.brush/Version.Companion.V2.<get-V2>|<get-V2>(){}[0]
     }
 }
 
