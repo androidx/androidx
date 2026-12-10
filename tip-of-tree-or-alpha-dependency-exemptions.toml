@@ -395,12 +395,6 @@ validThroughLibraryVersion = "1.3.0-beta01"
 reason = "b/TODO - <reason>"
 
 [[exemption]]
-library = "androidx.lifecycle:lifecycle-viewmodel-savedstate"
-dependsOn = "androidx.savedstate:savedstate"
-validThroughLibraryVersion = "2.12.0-beta01"
-reason = "b/TODO - <reason>"
-
-[[exemption]]
 library = "androidx.navigation3:navigation3-ui"
 dependsOn = "androidx.compose.animation:animation"
 validThroughLibraryVersion = "1.3.0-beta01"
