@@ -262,11 +262,11 @@ invariants:
   ([`camerax-code-review`][skill-review] & `MULTI_MODEL_HARNESS.md`):
   - Trigger at **Checkpoint 1** (upfront root-cause/design) and
     **Checkpoint 2** (Modes 1-5), routing **Opposite-Family First** with
-    **Zero Author Narrative**, the **Fix-Scope Boundary Rule** (`P0-P2`
-    in-scope vs. `[Optional / Out-of-Scope]` caller notes), **Two-Turn Read
-    Barrier** (Modes 2-5; Turn 2 **Post-Blind Adjudication Turn**), and three
-    critic lenses (Correctness & Lifecycle, Object Job, API Contract &
-    Section 6.A).
+    **Zero Author Narrative**, the **Fix-Scope Boundary Rule** + **5-Field
+    Falsify-Before-Post Gate** (and 1-pass Author's-Advocate falsifier on
+    `>= 3` blockers/stacks), **Two-Turn Read Barrier** (Modes 2-5; Turn 2
+    **Post-Blind Adjudication Turn**), and three critic lenses (Correctness &
+    Lifecycle, Object Job, API Contract & Section 6.A).
   - Seed `convergence_ledger.md` (`OPEN`, `PATCHED_PENDING_REAUDIT`,
     `REVERTED_VERIFICATION_FAILURE`, `DISMISSED_WITH_PROOF`,
     `VERIFIED_RESOLVED`, `ESCALATED`) from CL history so solved bugs never

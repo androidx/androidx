@@ -281,11 +281,17 @@ Authoring* bullet below alongside the fail-closed contract in their brief.
       - `ESCALATED` (unresolved trade-off or stalled defect surfaced to the
         user after reaching the cap or failing progress)
       The ledger exists to prevent context compaction or memory drift across
-      rounds. Every semantic edit applied in Round `n` must be confirmed
-      `VERIFIED_RESOLVED` in Round `n+1` (invalidating prior LGTM sign-offs),
-      and any dismissal in the final round receives the `+1` focused check or
-      is marked `ESCALATED`. Fix in priority order so rounds are never wasted
-      polishing code that is about to be restructured.
+      rounds. Apply fixes in priority order (`P0 Architectural/Lifecycle` ->
+      `P1 Functional/Concurrency` -> `P2 Local Logic` -> `P3 Style`), sweeping
+      the diff/stack and surrounding class for every instance of any fixed
+      anti-pattern so rounds are never wasted polishing code that is about to be
+      restructured. Running parallel verifiers on the same snapshot counts as
+      **1 round** (not sequential rounds). Every semantic edit applied in Round
+      `n` (including Stage 2 compile/ErrorProne/lint/test/rebase fixes;
+      mechanical `ktfmt`/import/typo edits exempt) transitions to
+      `PATCHED_PENDING_REAUDIT`, invalidates prior sign-offs, and must be
+      confirmed `VERIFIED_RESOLVED` in Round `n+1`, and any dismissal in the
+      final round receives the `+1` focused check or is marked `ESCALATED`.
     - **Auto-Extension (Rounds 4–5 While Fixes Are Converging):** If Round 3
       (or Round 4) applies a valid semantic fix (`PATCHED_PENDING_REAUDIT`)
       that actively reduces open defects without oscillating (`progress_made ==
@@ -359,7 +365,22 @@ Authoring* bullet below alongside the fail-closed contract in their brief.
       non-code deliverable **only** when R1 **overturned the core root cause or
       replaced the proposed Checkpoint 1 fix architecture**, or when parallel R1
       verifiers have an **unresolved factual contradiction** on `file:line` /
-      specification behavior.
+      specification behavior. *Pre-Delivery Author's-Advocate Falsification Pass
+      (Read-Only Mode 1 CL Reviews):* Before delivering or posting Mode 1
+      blocking comments on a CL or stack, resolve the stack tip upfront (`git
+      log` or code-review related-changes metadata). For `1–2` drafted blocking
+      items on a standalone CL, verify all 5 fields of the **5-Field
+      Falsify-Before-Post Gate** directly against base/tip files, tests, and
+      specs; whenever a review drafts **`>= 3` blocking items or spans a
+      multi-CL stack**, run **exactly 1 bounded clean-context Author's-Advocate
+      pass** (`1` opposite-family falsifier, or `2` parallel cross-family
+      falsifiers on large stacks) given ONLY the verbatim draft comments and
+      repo/stack refs (zero reviewer rationale) to try to disprove each item
+      (`0` extra cost on clean CLs; **never** iterate multi-round comment-review
+      loops). Drop affirmatively falsified items (or downgrade to `P3` only if
+      factually valid), revise infeasible suggested fixes without dropping real
+      defects, keep `UNVERIFIED` items `OPEN` (never silently approve), and
+      collapse cross-CL duplicates onto one thread at the surviving site.
     - **Post-Review Fix Sign-Off Fast-Path & Cold Newly-Authored R2 Gate:**
       When applying localized code fixes to a CL after a prior cross-family
       clean-context review or Gerrit review (seeding `convergence_ledger.md`
@@ -375,6 +396,48 @@ Authoring* bullet below alongside the fail-closed contract in their brief.
       model so R1 and R2 span distinct model families, and stop once
       cross-family coverage + the Hard Convergence Exit Gate hold (auto-scaling
       through R3–R5 while fixes continue converging).
+
+## Zero-Priming Coordinator Brief Construction & Handoff Rules
+
+Moved verbatim from `camerax-code-review/SKILL.md` Step 6 so read-only leaf
+verifiers preserve single-call read headroom while coordinators load full
+brief-construction mechanics:
+
+*   **Zero Author Narrative in All Verifier Briefs (Modes 1–5)**: In every
+    verifier brief, include: (a) the user's original problem statement or bug
+    symptoms verbatim, (b) the workspace path and target `git diff` / `git show`
+    command or raw evidence/draft file paths, and (c) standing onboarding rules
+    (`camera/AGENTS.md` scope invariants and read-only discipline). **Never**
+    include the author's hypothesis, design pitch, rationale for why the fix is
+    right, defect ledger, or a list of prior review items asking the verifier to
+    "confirm the fix is clean"—let the verifier inspect the raw evidence, commit
+    message, and full updated code cold.
+*   **Evidence-First Blind Diagnosis & Two-Turn Read Barrier in Modes 2–5**: For
+    non-diff audits (investigations, plans, test reports, and trade-offs),
+    instruct the verifier to read the raw failure logs, query outputs, and
+    surrounding source files **first** in its initial tool-call turn and record
+    its own independent diagnosis or numbers *before* reading
+    `<scratch_or_tmp>/draft_deliverable.md` in a subsequent turn.
+*   **Shared Message Board / Channel Isolation**: In multi-agent board or
+    shared-channel environments, explicitly instruct clean-context verifiers
+    **never** to read prior board messages or earlier verifier threads so their
+    audit remains uncontaminated.
+*   **Artifact-Backed Audit Handoff**: For detailed multi-finding audits,
+    instruct verifiers to write the full structured report (complete code
+    snippets and `file:line` proofs) to a scratch/temp file (e.g.,
+    `<scratch_or_tmp>/verifier_<name>_r<N>.md`) and return a concise summary
+    table + file path so communication channels remain high-signal without
+    losing detail.
+*   **Read-Only Verifier, Search Discipline & Watchdog Recovery**: Verifier
+    sub-agents must never edit repository files, run build/Gradle tasks, or run
+    unbounded `find` / recursive `grep` commands across virtual/network
+    filesystems or the repository root (prefer indexed code search, direct file
+    reads, or path-scoped `git status -- camera/` and `git diff
+    aosp/androidx-main...HEAD -- camera/`). Verifiers must terminate any
+    lingering background shell tasks before exiting so parent sessions never
+    hang waiting on child processes, and orchestrators should use a watchdog
+    timeout to recover if a sub-agent stalls on an orphaned background process
+    (see `AGENTS_INTERNAL.md` when configured).
 
 ---
 
