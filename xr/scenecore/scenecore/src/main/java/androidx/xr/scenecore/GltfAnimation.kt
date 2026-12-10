@@ -236,10 +236,11 @@ internal constructor(
      *   [AnimationState].
      */
     public fun addAnimationStateListener(executor: Executor, listener: Consumer<AnimationState>) {
+        // TODO: b/594505888 - Make 0<->1 runtime listener registration atomic across threads.
         if (mAnimationStateListeners.isEmpty()) {
             rtGltfAnimation.addAnimationStateListener(
                 executor = Dispatchers.Main.asExecutor(),
-                listener = this::onAnimationStateUpdated,
+                listener = animationStateListener,
             )
         }
         mAnimationStateListeners[listener] = executor
@@ -262,18 +263,25 @@ internal constructor(
      * @param listener The listener to remove.
      */
     public fun removeAnimationStateListener(listener: Consumer<AnimationState>) {
+        // TODO: b/594505888 - Guard against spurious runtime unregistration and cross-thread 0<->1
+        // races.
         mAnimationStateListeners.remove(listener)
         if (mAnimationStateListeners.isEmpty()) {
-            rtGltfAnimation.removeAnimationStateListener(this::onAnimationStateUpdated)
+            rtGltfAnimation.removeAnimationStateListener(animationStateListener)
         }
     }
 
-    private fun onAnimationStateUpdated(@RtGltfEntity.AnimationStateValue animationState: Int) {
-        val result = mapInternalState(animationState)
-        for ((listener, executor) in mAnimationStateListeners.entries) {
-            executor.execute { listener.accept(result) }
+    // TODO: b/594504521 - Wrap with WeakListener to avoid retaining GltfAnimation when a listener
+    // is not removed.
+    private val animationStateListener: Consumer<Int> =
+        Consumer<Int> { animationState ->
+            val result = mapInternalState(animationState)
+            // TODO: b/594504585 - Avoid live synchronizedMap iteration (use ConcurrentHashMap or
+            // snapshot) to prevent ConcurrentModificationException.
+            for ((listener, executor) in mAnimationStateListeners.entries) {
+                executor.execute { listener.accept(result) }
+            }
         }
-    }
 
     private fun mapInternalState(rtState: Int): AnimationState {
         return when (rtState) {

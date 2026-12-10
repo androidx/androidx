@@ -20,6 +20,7 @@ package androidx.xr.scenecore.integration.tests
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.GltfAnimation
@@ -32,6 +33,8 @@ import com.google.common.truth.Truth.assertThat
 import java.nio.file.Paths
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.function.Consumer
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -434,6 +437,90 @@ class GltfMultiAnimationTest {
             assertThat(anim1.animationState).isEqualTo(GltfAnimation.AnimationState.STOPPED)
             assertThat(anim2.animationState).isEqualTo(GltfAnimation.AnimationState.STOPPED)
         }
+    }
+
+    @Test
+    fun animation_addRemoveReaddStateListener_deliversSingleCallbackWithoutDuplicates() {
+        val staleCallbackCount = AtomicInteger(0)
+        val playingCount = AtomicInteger(0)
+        val stoppedCount = AtomicInteger(0)
+        val removed = AtomicBoolean(false)
+        val stoppedLatch = CountDownLatch(1)
+        val duplicateStoppedLatch = CountDownLatch(2)
+        val postRemovalCallbackLatch = CountDownLatch(1)
+
+        val (walkingAnim, activeListener) =
+            sessionRule.onMainThread {
+                val gltfModel =
+                    GltfModel.create(session, Paths.get("models", "RobotExpressive.glb"))
+                val gltfEntity =
+                    GltfModelEntity.create(
+                        session = session,
+                        model = gltfModel,
+                        parent = session.scene.activitySpace,
+                    )
+                val anim = gltfEntity.requireAnimation(WALKING)
+
+                repeat(5) {
+                    val staleListener =
+                        Consumer<GltfAnimation.AnimationState> {
+                            staleCallbackCount.incrementAndGet()
+                        }
+                    anim.addAnimationStateListener(staleListener)
+                    anim.removeAnimationStateListener(staleListener)
+                }
+
+                val listener =
+                    Consumer<GltfAnimation.AnimationState> { state ->
+                        if (removed.get()) {
+                            postRemovalCallbackLatch.countDown()
+                        }
+                        if (state == GltfAnimation.AnimationState.PLAYING) {
+                            playingCount.incrementAndGet()
+                        } else if (state == GltfAnimation.AnimationState.STOPPED) {
+                            stoppedCount.incrementAndGet()
+                            stoppedLatch.countDown()
+                            duplicateStoppedLatch.countDown()
+                        }
+                    }
+                anim.addAnimationStateListener(listener)
+                anim.loop = false
+                anim.speed = 2.0f
+                anim.start()
+                anim to listener
+            }
+
+        assertThat(stoppedLatch.await(CALLBACK_TIMEOUT.inWholeMilliseconds, TimeUnit.MILLISECONDS))
+            .isTrue()
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        assertThat(
+                duplicateStoppedLatch.await(
+                    SETTLE_WINDOW.inWholeMilliseconds,
+                    TimeUnit.MILLISECONDS,
+                )
+            )
+            .isFalse()
+        assertThat(playingCount.get()).isEqualTo(1)
+        assertThat(stoppedCount.get()).isEqualTo(1)
+        assertThat(staleCallbackCount.get()).isEqualTo(0)
+
+        sessionRule.onMainThread {
+            walkingAnim.removeAnimationStateListener(activeListener)
+            removed.set(true)
+            walkingAnim.start()
+            walkingAnim.stop()
+        }
+        assertThat(
+                postRemovalCallbackLatch.await(
+                    SETTLE_WINDOW.inWholeMilliseconds,
+                    TimeUnit.MILLISECONDS,
+                )
+            )
+            .isFalse()
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+        assertThat(playingCount.get()).isEqualTo(1)
+        assertThat(stoppedCount.get()).isEqualTo(1)
     }
 
     /** Returns the animation channel named [name], failing with a clear message if missing. */
