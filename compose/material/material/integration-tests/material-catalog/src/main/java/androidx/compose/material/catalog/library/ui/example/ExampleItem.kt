@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+@file:Suppress("DEPRECATION")
+
 package androidx.compose.material.catalog.library.ui.example
 
 import androidx.compose.foundation.BorderStroke

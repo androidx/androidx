@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+@file:Suppress("DEPRECATION")
+
 package androidx.compose.material.anchoredDraggable
 
 import androidx.compose.animation.core.FloatSpringSpec
