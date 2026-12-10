@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.ContentScale
@@ -92,6 +93,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
+import java.lang.ref.WeakReference
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertSame
@@ -99,6 +101,8 @@ import org.junit.Assert
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
@@ -1299,6 +1303,188 @@ class VectorTest {
             assertTrue("Vector object was not pruned on configuration change", cacheMiss)
         }
     }
+
+    @Test
+    fun testImageVectorCacheRetainedAcrossGcWhileComposed() {
+        val visible = mutableStateOf(true)
+        val state = mutableIntStateOf(0)
+        val canary = createCanary()
+        var theme: Resources.Theme? = null
+        var vectorCache: ImageVectorCache? = null
+        var weakPainter: WeakReference<Painter>? = null
+        var painterRetainedOnRecomposition = false
+
+        rule.setContent {
+            state.intValue
+            val currentTheme = LocalContext.current.theme
+            val imageVectorCache = LocalImageVectorCache.current
+            theme = currentTheme
+            vectorCache = imageVectorCache
+            Box(Modifier.size(24.dp)) {
+                if (visible.value) {
+                    val painter = painterResource(R.drawable.ic_triangle)
+                    Image(painter = painter, contentDescription = null)
+                    val previousWeakPainter = weakPainter
+                    if (previousWeakPainter == null) {
+                        weakPainter = WeakReference(painter)
+                    } else {
+                        painterRetainedOnRecomposition = previousWeakPainter.get() === painter
+                    }
+                }
+            }
+        }
+
+        lateinit var key: ImageVectorCache.Key
+        var initialGenId = -1
+        rule.runOnIdle {
+            key = ImageVectorCache.Key(theme!!, R.drawable.ic_triangle)
+            val cached = vectorCache!![key]
+            assertNotNull("Vector was not inserted in cache", cached)
+            initialGenId = cached!!.genId
+        }
+
+        // Force GC while still composed and verify the exact same ImageVector stays cached.
+        awaitGc { canary.get() == null }
+
+        rule.runOnIdle {
+            assertEquals(
+                "Vector entry was prematurely evicted by GC while still composed",
+                initialGenId,
+                vectorCache!![key]?.genId,
+            )
+            state.intValue++
+        }
+
+        rule.runOnIdle {
+            assertEquals(
+                "Vector entry changed on recomposition after GC",
+                initialGenId,
+                vectorCache!![key]?.genId,
+            )
+            assertTrue(
+                "VectorPainter was recreated after GC while still composed",
+                painterRetainedOnRecomposition,
+            )
+            visible.value = false
+        }
+
+        rule.waitForIdle()
+        awaitGc { weakPainter!!.get() == null && vectorCache!![key] == null }
+    }
+
+    @Test
+    fun testImageVectorCacheRetainedWhileAnyComposableRemains() {
+        val showFirst = mutableStateOf(true)
+        val showSecond = mutableStateOf(true)
+        val canary = createCanary()
+        var theme: Resources.Theme? = null
+        var vectorCache: ImageVectorCache? = null
+
+        rule.setContent {
+            theme = LocalContext.current.theme
+            vectorCache = LocalImageVectorCache.current
+            Box(Modifier.size(24.dp)) {
+                if (showFirst.value) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_triangle),
+                        contentDescription = null,
+                    )
+                }
+                if (showSecond.value) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_triangle),
+                        contentDescription = null,
+                    )
+                }
+            }
+        }
+
+        lateinit var key: ImageVectorCache.Key
+        var initialGenId = -1
+        rule.runOnIdle {
+            key = ImageVectorCache.Key(theme!!, R.drawable.ic_triangle)
+            val cached = vectorCache!![key]
+            assertNotNull("Vector was not inserted in cache", cached)
+            initialGenId = cached!!.genId
+            showFirst.value = false
+        }
+
+        rule.waitForIdle()
+        awaitGc { canary.get() == null }
+
+        rule.runOnIdle {
+            assertEquals(
+                "Vector entry was evicted while a second composable still referenced it",
+                initialGenId,
+                vectorCache!![key]?.genId,
+            )
+            showSecond.value = false
+        }
+
+        rule.waitForIdle()
+        awaitGc { vectorCache!![key] == null }
+    }
+
+    @Test
+    fun testImageVectorCacheGetAndPruneRemoveClearedAndConfigMismatchedEntries() {
+        val cache = ImageVectorCache()
+        val theme = rule.activity.theme
+
+        fun buildVector(name: String): ImageVector =
+            ImageVector.Builder(
+                    name = name,
+                    defaultWidth = 24.dp,
+                    defaultHeight = 24.dp,
+                    viewportWidth = 24f,
+                    viewportHeight = 24f,
+                )
+                .build()
+
+        val keyClearedOnGet = ImageVectorCache.Key(theme, 1)
+        val keyClearedOnPrune = ImageVectorCache.Key(theme, 2)
+        val keyOrientation = ImageVectorCache.Key(theme, 3)
+        val keyLocale = ImageVectorCache.Key(theme, 4)
+
+        val liveOrientationVector = buildVector("orientation")
+        val liveLocaleVector = buildVector("locale")
+
+        fun putUnreferenced(key: ImageVectorCache.Key, name: String): WeakReference<ImageVector> {
+            val vector = buildVector(name)
+            cache.put(key, vector, 0)
+            return WeakReference(vector)
+        }
+
+        val refClearedOnGet = putUnreferenced(keyClearedOnGet, "clearedOnGet")
+        val refClearedOnPrune = putUnreferenced(keyClearedOnPrune, "clearedOnPrune")
+        cache.put(keyOrientation, liveOrientationVector, ActivityInfo.CONFIG_ORIENTATION)
+        cache.put(keyLocale, liveLocaleVector, ActivityInfo.CONFIG_LOCALE)
+        assertEquals(4, cache.size)
+
+        awaitGc { refClearedOnGet.get() == null && refClearedOnPrune.get() == null }
+
+        // get() lazily removes cleared entries while returning live entries
+        assertNull(cache[keyClearedOnGet])
+        assertSame(liveOrientationVector, cache[keyOrientation])
+        assertEquals(3, cache.size)
+
+        // prune() removes both cleared entries and config-mismatched live entries while keeping
+        // unaffected live entries
+        cache.prune(ActivityInfo.CONFIG_ORIENTATION)
+        assertEquals(1, cache.size)
+        assertNull(cache[keyClearedOnPrune])
+        assertNull(cache[keyOrientation])
+        assertSame(liveLocaleVector, cache[keyLocale])
+    }
+
+    private fun awaitGc(condition: () -> Boolean) {
+        rule.waitUntil(5_000) {
+            Runtime.getRuntime().gc()
+            System.runFinalization()
+            condition()
+        }
+    }
+
+    private fun createCanary(): WeakReference<Any> = WeakReference(Any())
 
     private fun Activity.rotate(rotation: Int): Boolean {
         var rotationCount = 0
