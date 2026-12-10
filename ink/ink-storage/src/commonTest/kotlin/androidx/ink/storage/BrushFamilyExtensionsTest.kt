@@ -20,6 +20,7 @@ import androidx.ink.brush.BrushBehavior
 import androidx.ink.brush.BrushCoat
 import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushPaint.StampingTexture
 import androidx.ink.brush.BrushPaint.TilingTexture
 import androidx.ink.brush.BrushTip
 import androidx.ink.brush.ExperimentalInkCustomBrushApi
@@ -39,15 +40,14 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import okio.Buffer
+import okio.ByteString.Companion.encodeUtf8
 import okio.GzipSink
+import okio.GzipSource
 import okio.IOException
 import okio.buffer
 import okio.use
 
-@OptIn(
-    ExperimentalEncodingApi::class,
-    ExperimentalInkCustomBrushApi::class,
-)
+@OptIn(ExperimentalEncodingApi::class, ExperimentalInkCustomBrushApi::class)
 class BrushFamilyExtensionsTest {
 
     private val notGzippedBytes = byteArrayOf(0)
@@ -695,5 +695,140 @@ class BrushFamilyExtensionsTest {
             .isEqualTo(textureIdToPngBytes["texture_id_1"])
         assertThat(decodedTextureStore["texture_id_2"])
             .isEqualTo(textureIdToPngBytes["texture_id_2"])
+    }
+
+    @Test
+    fun encode_decode_roundTrip_supplementaryUnicodeStrings() {
+        // Supplementary Unicode code points (> U+FFFF) are encoded in UTF-16 as surrogate pairs.
+        // JNI's GetStringUTFChars encodes each surrogate separately as a 3-byte sequence (Modified
+        // UTF-8), which is invalid UTF-8 for protobuf string fields; standard UTF-8 uses a single
+        // 4-byte sequence.
+        val clientBrushFamilyId = "family_id_🖌" // U+1F58C (lower left paintbrush)
+        val familyDeveloperComment = "family_comment_🎨" // U+1F3A8 (artist palette)
+        val behaviorDeveloperComment = "behavior_comment_😀" // U+1F600 (grinning face)
+        val tilingTextureId = "tiling_𝄞" // U+1D11E (musical symbol G clef)
+        val stampingTextureId = "stamping_💧" // U+1F4A7 (droplet)
+        val encodedTilingTextureId = "encoded_tiling_🌈" // U+1F308 (rainbow)
+        val encodedStampingTextureId = "encoded_stamping_🌟" // U+1F31F (glowing star)
+        val tilingBitmap = byteArrayOf(1, 2, 3, 4)
+        val stampingBitmap = byteArrayOf(5, 6, 7, 8)
+        val clientToEncodedTextureId =
+            mapOf(
+                tilingTextureId to encodedTilingTextureId,
+                stampingTextureId to encodedStampingTextureId,
+            )
+        val encodedToClientTextureId =
+            mapOf(
+                encodedTilingTextureId to tilingTextureId,
+                encodedStampingTextureId to stampingTextureId,
+            )
+        val textureIdToPngBytes =
+            mapOf(tilingTextureId to tilingBitmap, stampingTextureId to stampingBitmap)
+
+        val original =
+            BrushFamily(
+                coats =
+                    listOf(
+                        BrushCoat(
+                            tip =
+                                BrushTip(
+                                    behaviors =
+                                        listOf(
+                                            BrushBehavior(
+                                                terminalNode =
+                                                    TargetNode(
+                                                        target = Target.SIZE_MULTIPLIER,
+                                                        targetModifierRangeStart = 0.5f,
+                                                        targetModifierRangeEnd = 1.5f,
+                                                        input =
+                                                            SourceNode(
+                                                                Source.NORMALIZED_PRESSURE,
+                                                                0f,
+                                                                1f,
+                                                            ),
+                                                    ),
+                                                developerComment = behaviorDeveloperComment,
+                                            )
+                                        )
+                                ),
+                            paint =
+                                BrushPaint(
+                                    textureLayers =
+                                        listOf(
+                                            TilingTexture(
+                                                clientTextureId = tilingTextureId,
+                                                sizeX = 1f,
+                                                sizeY = 4f,
+                                            )
+                                        )
+                                ),
+                        ),
+                        BrushCoat(
+                            paint =
+                                BrushPaint(
+                                    textureLayers =
+                                        listOf(StampingTexture(clientTextureId = stampingTextureId))
+                                )
+                        ),
+                    ),
+                developerComment = familyDeveloperComment,
+                clientBrushFamilyId = clientBrushFamilyId,
+            )
+
+        val encoded =
+            original.encode(
+                object : TexturePngBytesLookup {
+                    override fun getTexturePngBytes(clientTextureId: String): ByteArray? =
+                        textureIdToPngBytes[clientTextureId]
+
+                    override fun getEncodedTextureId(clientTextureId: String): String =
+                        clientToEncodedTextureId.getValue(clientTextureId)
+                }
+            )
+
+        // Verify the serialized proto bytes contain standard UTF-8 rather than Modified UTF-8
+        // surrogate pairs (proto2 C++ serialization does not fail on invalid UTF-8).
+        val decompressedProto =
+            Buffer().use { buffer ->
+                buffer.write(encoded)
+                GzipSource(buffer).buffer().use { it.readByteString() }
+            }
+        for (expectedString in
+            listOf(
+                clientBrushFamilyId,
+                familyDeveloperComment,
+                behaviorDeveloperComment,
+                encodedTilingTextureId,
+                encodedStampingTextureId,
+            )) {
+            assertThat(decompressedProto.indexOf(expectedString.encodeUtf8())).isNotEqualTo(-1)
+        }
+
+        val decodedTextureStore = mutableMapOf<String, ByteArray?>()
+        val decodeCallback = OnDecodeTexturePngBytes { id: String, pngBytes: ByteArray? ->
+            decodedTextureStore[id] = pngBytes
+            encodedToClientTextureId.getValue(id)
+        }
+        val decoded = BrushFamily.decode(encoded, onDecodeTexture = decodeCallback)
+
+        assertThat(decoded).isEqualTo(original)
+        assertThat(decoded.clientBrushFamilyId).isEqualTo(clientBrushFamilyId)
+        assertThat(decoded.developerComment).isEqualTo(familyDeveloperComment)
+        assertThat(decoded.coats[0].tip.behaviors[0].developerComment)
+            .isEqualTo(behaviorDeveloperComment)
+        assertThat(
+                (decoded.coats[0].paintPreferences[0].textureLayers[0] as TilingTexture)
+                    .clientTextureId
+            )
+            .isEqualTo(tilingTextureId)
+        assertThat(
+                (decoded.coats[1].paintPreferences[0].textureLayers[0] as StampingTexture)
+                    .clientTextureId
+            )
+            .isEqualTo(stampingTextureId)
+        assertThat(decodedTextureStore.keys)
+            .containsExactly(encodedTilingTextureId, encodedStampingTextureId)
+        assertThat(decodedTextureStore[encodedTilingTextureId]).isEqualTo(tilingBitmap)
+        assertThat(decodedTextureStore[encodedStampingTextureId]).isEqualTo(stampingBitmap)
     }
 }

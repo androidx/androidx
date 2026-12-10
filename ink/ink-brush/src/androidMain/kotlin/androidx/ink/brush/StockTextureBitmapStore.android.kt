@@ -69,7 +69,7 @@ public class StockTextureBitmapStore(private val resources: Resources) : Texture
         }
     }
 
-    /** Whether the store contains a texture with the given client . */
+    /** Whether the store contains a texture with the given client texture ID. */
     public operator fun contains(clientTextureId: String): Boolean =
         idToBitmap[clientTextureId] != null
 

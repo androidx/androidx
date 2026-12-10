@@ -21,9 +21,9 @@ import kotlin.experimental.ExperimentalObjCRefinement
 import kotlin.native.HiddenFromObjC
 
 /**
- * Marks declarations that are are part of the **Ink Internal Only** API. Clients should not use
- * these APIs, and the interfaces annotated with this are excluded from the public documentation.
- * Clients should also not use this annotation itself.
+ * Marks declarations that are part of the **Ink Internal Only** API. Clients should not use these
+ * APIs, and the interfaces annotated with this are excluded from the public documentation. Clients
+ * should also not use this annotation itself.
  *
  * Parts of the code marked with this annotation generally involve interacting with the core Ink
  * native implementation or access to cross-package internals required for performance reasons.

@@ -25,7 +25,6 @@ private constructor(
     nativeAlloc: () -> Long,
     /** The input node that produces the value used to map through the response curve. */
     public val input: ValueNode,
-    /** The response curve to apply to the input value. */
     responseCurve: EasingFunction? = null,
 ) : ValueNode(nativeAlloc, listOf(input)) {
 

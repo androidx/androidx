@@ -17,7 +17,7 @@
 package androidx.ink.strokes
 
 /**
- * Marks declarations that are are an **experimental** Ink API for partially erasing strokes. These
+ * Marks declarations that are an **experimental** Ink API for partially erasing strokes. These
  * declarations may (or may not) be changed, deprecated, or removed in the near future, or the
  * semantics of their behavior may change in some way that may break some code.
  *

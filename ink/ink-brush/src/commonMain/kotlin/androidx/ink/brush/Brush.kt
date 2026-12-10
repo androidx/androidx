@@ -38,18 +38,14 @@ import kotlin.jvm.JvmStatic
  * parameter controlling visual fidelity, called [epsilon].
  */
 @OptIn(InkInternalOnlyApi::class)
-public class Brush
-private constructor(
-    nativeAlloc: () -> Long,
-    /** The [BrushFamily] for this brush. See [StockBrushes] for available [BrushFamily] values. */
-    family: BrushFamily? = null,
-) {
+public class Brush private constructor(nativeAlloc: () -> Long, family: BrushFamily? = null) {
 
     /** A handle to the underlying native [Brush] object. */
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // NonPublicApi
     @InkInternalOnlyApi
     public val nativePointer: Long by NativePointer(nativeAlloc, BrushNative::free)
 
+    /** The [BrushFamily] for this brush. */
     public val family: BrushFamily =
         // If we just constructed this in Kotlin, use the family provided.
         family

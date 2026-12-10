@@ -18,6 +18,7 @@ package androidx.ink.rendering.android.canvas.internal
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color as AndroidColor
 import android.graphics.Matrix
 import android.graphics.Picture
 import android.os.Build
@@ -45,6 +46,7 @@ import androidx.test.filters.SdkSuppress
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import org.junit.Test
@@ -559,7 +561,416 @@ class CanvasMeshRendererTest {
         assertEquals(1, renderer.getRecentlyDrawnAndroidMeshesCount())
     }
 
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    fun drawStroke_whenAndroidVPlus_skipsUniformUpdatesWhenUnchangedAndUpdatesInPlaceWhenChanged() {
+        val canvas = createCanvas()
+        val inkMesh = simpleStroke.shape.renderGroupMeshes(0).single()
+        assertEquals(0, renderer.getStrokeUniformUpdateCount())
+
+        // Initial draw creates the AndroidMesh and uploads uniforms once.
+        renderer.draw(
+            canvas = canvas,
+            stroke = simpleStroke,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = Matrix(),
+            paintAnimationProgress = 0F,
+        )
+        assertEquals(1, renderer.getStrokeUniformUpdateCount())
+        val cachedMesh = assertNotNull(renderer.getCachedAndroidMesh(inkMesh))
+
+        // Warm redraw with identical uniforms skips uniform updates completely.
+        renderer.draw(
+            canvas = canvas,
+            stroke = simpleStroke,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = Matrix(),
+            paintAnimationProgress = 0F,
+        )
+        assertEquals(1, renderer.getStrokeUniformUpdateCount())
+        assertSame(cachedMesh, renderer.getCachedAndroidMesh(inkMesh))
+
+        // Translation-only transform keeps the same 2x2 linear component, so no uniform update
+        // runs.
+        renderer.draw(
+            canvas = canvas,
+            stroke = simpleStroke,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = Matrix().apply { setTranslate(25F, 40F) },
+            paintAnimationProgress = 0F,
+        )
+        assertEquals(1, renderer.getStrokeUniformUpdateCount())
+        assertSame(cachedMesh, renderer.getCachedAndroidMesh(inkMesh))
+
+        // Scale change updates uniforms in place without recreating the AndroidMesh.
+        renderer.draw(
+            canvas = canvas,
+            stroke = simpleStroke,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = Matrix().apply { setScale(3F, 4F) },
+            paintAnimationProgress = 0F,
+        )
+        assertEquals(2, renderer.getStrokeUniformUpdateCount())
+        assertSame(cachedMesh, renderer.getCachedAndroidMesh(inkMesh))
+
+        // Redrawing at the same updated scale hits the cache again.
+        renderer.draw(
+            canvas = canvas,
+            stroke = simpleStroke,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = Matrix().apply { setScale(3F, 4F) },
+            paintAnimationProgress = 0F,
+        )
+        assertEquals(2, renderer.getStrokeUniformUpdateCount())
+        assertSame(cachedMesh, renderer.getCachedAndroidMesh(inkMesh))
+
+        // Returning to the original scale (A -> B -> A) must re-upload the A uniforms in place.
+        renderer.draw(
+            canvas = canvas,
+            stroke = simpleStroke,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = Matrix(),
+            paintAnimationProgress = 0F,
+        )
+        assertEquals(3, renderer.getStrokeUniformUpdateCount())
+        assertSame(cachedMesh, renderer.getCachedAndroidMesh(inkMesh))
+
+        // Color change on the same InkMesh updates uniforms in place without recreating
+        // AndroidMesh.
+        val strokeNewColor =
+            simpleStroke.copy(
+                simpleStroke.brush.copyWithColorIntArgb(colorIntArgb = Color.White.toArgb())
+            )
+        renderer.draw(
+            canvas = canvas,
+            stroke = strokeNewColor,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = Matrix(),
+            paintAnimationProgress = 0F,
+        )
+        assertEquals(4, renderer.getStrokeUniformUpdateCount())
+        assertSame(cachedMesh, renderer.getCachedAndroidMesh(inkMesh))
+
+        // Redrawing with the new color hits the cache again.
+        renderer.draw(
+            canvas = canvas,
+            stroke = strokeNewColor,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = Matrix(),
+            paintAnimationProgress = 0F,
+        )
+        assertEquals(4, renderer.getStrokeUniformUpdateCount())
+
+        // Returning to the original color updates uniforms in place again.
+        renderer.draw(
+            canvas = canvas,
+            stroke = simpleStroke,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = Matrix(),
+            paintAnimationProgress = 0F,
+        )
+        assertEquals(5, renderer.getStrokeUniformUpdateCount())
+        assertSame(cachedMesh, renderer.getCachedAndroidMesh(inkMesh))
+        assertEquals(0, renderer.getRecentlyDrawnAndroidMeshesCount())
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    fun drawStroke_whenAndroidVPlus_withPaintAnimation_updatesUniformsInPlaceOnProgressChange() {
+        val texture =
+            StampingTexture(
+                clientTextureId = "test",
+                animationFrames = 8,
+                animationRows = 3,
+                animationColumns = 3,
+            )
+        val stroke =
+            Stroke(
+                brush =
+                    Brush(
+                        family = BrushFamily(paint = BrushPaint(listOf(texture))),
+                        size = 10f,
+                        epsilon = 0.1f,
+                    ),
+                inputs = simpleInputs,
+            )
+        val inkMesh = stroke.shape.renderGroupMeshes(0).single()
+        val canvas = createCanvas()
+
+        renderer.draw(
+            canvas = canvas,
+            stroke = stroke,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = Matrix(),
+            paintAnimationProgress = 0.1f,
+        )
+        assertEquals(1, renderer.getStrokeUniformUpdateCount())
+        val cachedMesh = assertNotNull(renderer.getCachedAndroidMesh(inkMesh))
+
+        renderer.draw(
+            canvas = canvas,
+            stroke = stroke,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = Matrix(),
+            paintAnimationProgress = 0.2f,
+        )
+        assertEquals(2, renderer.getStrokeUniformUpdateCount())
+        assertSame(cachedMesh, renderer.getCachedAndroidMesh(inkMesh))
+
+        // Repeating the same animation progress skips uniform updates.
+        renderer.draw(
+            canvas = canvas,
+            stroke = stroke,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = Matrix(),
+            paintAnimationProgress = 0.2f,
+        )
+        assertEquals(2, renderer.getStrokeUniformUpdateCount())
+        assertSame(cachedMesh, renderer.getCachedAndroidMesh(inkMesh))
+
+        // Returning to an earlier animation progress updates uniforms in place.
+        renderer.draw(
+            canvas = canvas,
+            stroke = stroke,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = Matrix(),
+            paintAnimationProgress = 0.1f,
+        )
+        assertEquals(3, renderer.getStrokeUniformUpdateCount())
+        assertSame(cachedMesh, renderer.getCachedAndroidMesh(inkMesh))
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    fun drawStroke_whenAndroidVPlus_withoutPaintAnimation_ignoresTextureProgressChanges() {
+        val texture = TilingTexture(clientTextureId = "test", sizeX = 10f, sizeY = 10f)
+        val stroke =
+            Stroke(
+                brush =
+                    Brush(
+                        family = BrushFamily(paint = BrushPaint(listOf(texture))),
+                        size = 10f,
+                        epsilon = 0.1f,
+                    ),
+                inputs = simpleInputs,
+            )
+        val inkMesh = stroke.shape.renderGroupMeshes(0).single()
+        val canvas = createCanvas()
+
+        renderer.draw(
+            canvas = canvas,
+            stroke = stroke,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = Matrix(),
+            paintAnimationProgress = 0.1f,
+        )
+        assertEquals(1, renderer.getStrokeUniformUpdateCount())
+        val cachedMesh = assertNotNull(renderer.getCachedAndroidMesh(inkMesh))
+
+        renderer.draw(
+            canvas = canvas,
+            stroke = stroke,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = Matrix(),
+            paintAnimationProgress = 0.2f,
+        )
+        assertEquals(1, renderer.getStrokeUniformUpdateCount())
+        assertSame(cachedMesh, renderer.getCachedAndroidMesh(inkMesh))
+
+        renderer.draw(
+            canvas = canvas,
+            stroke = stroke,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = Matrix(),
+            paintAnimationProgress = 0.3f,
+        )
+        assertEquals(1, renderer.getStrokeUniformUpdateCount())
+        assertSame(cachedMesh, renderer.getCachedAndroidMesh(inkMesh))
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    fun drawStroke_whenAndroidVPlus_rendersDistinctColorsForSameInkMeshAcrossDrawsAndRoundTrips() {
+        val strokeRed =
+            Stroke(
+                brush =
+                    Brush.createWithColorIntArgb(
+                        family = BrushFamily(paint = simplePaint),
+                        colorIntArgb = AndroidColor.RED,
+                        size = 16f,
+                        epsilon = 0.1f,
+                    ),
+                inputs = simpleInputs,
+            )
+        val strokeBlue =
+            strokeRed.copy(
+                brush = strokeRed.brush.copyWithColorIntArgb(colorIntArgb = AndroidColor.BLUE)
+            )
+        assertSame(
+            strokeRed.shape.renderGroupMeshes(0).single(),
+            strokeBlue.shape.renderGroupMeshes(0).single(),
+        )
+
+        // Frame 1: draw red at (10, 10) and blue at (50, 10) using the same InkMesh in one frame.
+        val frame1 =
+            renderToBitmap(width = 80, height = 30) { canvas ->
+                renderer.draw(
+                    canvas,
+                    strokeRed,
+                    coatIndex = 0,
+                    paintPreferenceIndex = 0,
+                    Matrix(),
+                    0F,
+                )
+                val shiftedTransform = Matrix().apply { setTranslate(40F, 0F) }
+                canvas.save()
+                canvas.concat(shiftedTransform)
+                renderer.draw(
+                    canvas,
+                    strokeBlue,
+                    coatIndex = 0,
+                    paintPreferenceIndex = 0,
+                    shiftedTransform,
+                    0F,
+                )
+                canvas.restore()
+            }
+        assertPixelMostlyRed(frame1.getPixel(10, 10))
+        assertPixelMostlyBlue(frame1.getPixel(50, 10))
+        assertEquals(2, renderer.getStrokeUniformUpdateCount())
+
+        // Frame 2: redraw blue (matches last uploaded uniform) -- cache hit, still renders blue.
+        val frame2 =
+            renderToBitmap(width = 80, height = 30) { canvas ->
+                renderer.draw(
+                    canvas,
+                    strokeBlue,
+                    coatIndex = 0,
+                    paintPreferenceIndex = 0,
+                    Matrix(),
+                    0F,
+                )
+            }
+        assertPixelMostlyBlue(frame2.getPixel(10, 10))
+        assertEquals(2, renderer.getStrokeUniformUpdateCount())
+
+        // Frame 3: round-trip back to red (A -> B -> A) -- re-uploads red uniforms and renders red.
+        val frame3 =
+            renderToBitmap(width = 80, height = 30) { canvas ->
+                renderer.draw(
+                    canvas,
+                    strokeRed,
+                    coatIndex = 0,
+                    paintPreferenceIndex = 0,
+                    Matrix(),
+                    0F,
+                )
+            }
+        assertPixelMostlyRed(frame3.getPixel(10, 10))
+        assertEquals(3, renderer.getStrokeUniformUpdateCount())
+    }
+
+    @Test
+    fun drawStroke_whenTextureMappingChangesForSameInkMesh_updatesUniforms() {
+        val stampingBrush =
+            Brush(
+                family =
+                    BrushFamily(
+                        paint = BrushPaint(listOf(StampingTexture(clientTextureId = "test")))
+                    ),
+                size = 10f,
+                epsilon = 0.1f,
+            )
+        val tilingBrush =
+            Brush(
+                family =
+                    BrushFamily(
+                        paint =
+                            BrushPaint(
+                                listOf(
+                                    TilingTexture(
+                                        clientTextureId = "test",
+                                        sizeX = 10f,
+                                        sizeY = 10f,
+                                    )
+                                )
+                            )
+                    ),
+                size = 10f,
+                epsilon = 0.1f,
+            )
+        val stampingStroke = Stroke(brush = stampingBrush, inputs = simpleInputs)
+        val tilingStrokeSameMesh = Stroke(tilingBrush, simpleInputs, stampingStroke.shape)
+        val inkMesh = stampingStroke.shape.renderGroupMeshes(0).single()
+        val canvas = createCanvas()
+
+        assertTrue(
+            renderer.canDraw(canvas, stampingStroke, coatIndex = 0, paintPreferenceIndex = 0)
+        )
+        assertTrue(
+            renderer.canDraw(canvas, tilingStrokeSameMesh, coatIndex = 0, paintPreferenceIndex = 0)
+        )
+
+        renderer.draw(canvas, stampingStroke, coatIndex = 0, paintPreferenceIndex = 0, Matrix(), 0F)
+        val firstMesh = assertNotNull(renderer.getCachedAndroidMesh(inkMesh))
+        assertEquals(1, renderer.getStrokeUniformUpdateCount())
+
+        renderer.draw(
+            canvas,
+            tilingStrokeSameMesh,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            Matrix(),
+            0F,
+        )
+        assertEquals(2, renderer.getStrokeUniformUpdateCount())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            assertSame(firstMesh, renderer.getCachedAndroidMesh(inkMesh))
+        } else {
+            assertNotSame(firstMesh, renderer.getCachedAndroidMesh(inkMesh))
+        }
+    }
+
     private fun createCanvas() = Picture().beginRecording(100, 100)
+
+    private fun renderToBitmap(width: Int, height: Int, block: (Canvas) -> Unit): Bitmap {
+        val picture = Picture()
+        val canvas = picture.beginRecording(width, height)
+        canvas.drawColor(AndroidColor.TRANSPARENT)
+        block(canvas)
+        picture.endRecording()
+        return Bitmap.createBitmap(picture).copy(Bitmap.Config.ARGB_8888, /* isMutable= */ false)
+    }
+
+    private fun assertPixelMostlyRed(pixel: Int) {
+        val hex = pixel.toUInt().toString(16)
+        assertTrue(AndroidColor.alpha(pixel) > 200, "Expected opaque red pixel, got 0x$hex")
+        assertTrue(AndroidColor.red(pixel) > 200, "Expected high red channel, got 0x$hex")
+        assertTrue(AndroidColor.blue(pixel) < 50, "Expected low blue channel, got 0x$hex")
+    }
+
+    private fun assertPixelMostlyBlue(pixel: Int) {
+        val hex = pixel.toUInt().toString(16)
+        assertTrue(AndroidColor.alpha(pixel) > 200, "Expected opaque blue pixel, got 0x$hex")
+        assertTrue(AndroidColor.blue(pixel) > 200, "Expected high blue channel, got 0x$hex")
+        assertTrue(AndroidColor.red(pixel) < 50, "Expected low red channel, got 0x$hex")
+    }
 
     private class FakeClock(var currentTimeMillis: Long = 1000L)
 }

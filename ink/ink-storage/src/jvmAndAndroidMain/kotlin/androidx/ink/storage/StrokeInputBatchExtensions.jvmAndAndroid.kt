@@ -44,8 +44,8 @@ public fun StrokeInputBatch.encode(output: OutputStream) {
  * @param input [InputStream] providing gzip-compressed `ink.proto.CodedStrokeInputBatch` binary
  *   proto messages, the same as written by [encode].
  * @return The [ImmutableStrokeInputBatch] parsed from the [InputStream].
- * @throws [java.io.IOException] if gzip-format bytes cannot be read from [input].
- * @throws [IllegalArgumentException] [input] does not provide a valid
+ * @throws java.io.IOException if gzip-format bytes cannot be read from [input].
+ * @throws IllegalArgumentException [input] does not provide a valid
  *   `ink.proto.CodedStrokeInputBatch` proto message, or the corresponding [StrokeInputBatch] is
  *   invalid.
  */
@@ -87,8 +87,8 @@ public object StrokeInputBatchSerialization {
      * @param input [InputStream] providing gzip-compressed `ink.proto.CodedStrokeInputBatch` binary
      *   proto messages, the same as written to [OutputStream] by [encode].
      * @return The [ImmutableStrokeInputBatch] parsed from the [InputStream].
-     * @throws [java.io.IOException] if gzip-format bytes cannot be read from [input].
-     * @throws [IllegalArgumentException] [input] does not provide a valid
+     * @throws java.io.IOException if gzip-format bytes cannot be read from [input].
+     * @throws IllegalArgumentException [input] does not provide a valid
      *   `ink.proto.CodedStrokeInputBatch` proto message, or the corresponding [StrokeInputBatch] is
      *   invalid.
      */
@@ -104,9 +104,9 @@ public object StrokeInputBatchSerialization {
      * [StrokeInputBatch.Companion.decode] instead.
      *
      * @param input [ByteArray] providing gzip-compressed `ink.proto.CodedStrokeInputBatch` binary
-     *   proto messages, the same as written to [OutputStream] by [encode].
+     *   proto messages, the same as written by [encode].
      * @return The [ImmutableStrokeInputBatch] parsed from the [ByteArray].
-     * @throws [IllegalArgumentException] [input] does not provide a valid
+     * @throws IllegalArgumentException [input] does not provide a valid
      *   `ink.proto.CodedStrokeInputBatch` proto message, or the corresponding [StrokeInputBatch] is
      *   invalid.
      */

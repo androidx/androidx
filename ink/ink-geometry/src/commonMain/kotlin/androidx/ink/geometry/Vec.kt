@@ -62,7 +62,7 @@ public abstract class Vec internal constructor() {
      * `1`. This is equivalent to (but faster than) calling
      * [ImmutableVec.fromDirectionInDegreesAndMagnitude] with [computeDirectionDegrees] and `1`.
      *
-     * In keeping with the above equivalence, this will return <±1, ±0> for the zero vector,
+     * In keeping with the above equivalence, this will return `<±1, ±0>` for the zero vector,
      * depending on the signs of the zeros.
      *
      * For performance-sensitive code, use [computeUnitVec] with a pre-allocated instance of
@@ -76,7 +76,7 @@ public abstract class Vec internal constructor() {
      * calling [MutableVec.populateFromDirectionInDegreesAndMagnitude] with
      * [computeDirectionDegrees] and `1`.
      *
-     * In keeping with the above equivalence, this will return <±1, ±0> for the zero vector,
+     * In keeping with the above equivalence, this will return `<±1, ±0>` for the zero vector,
      * depending on the signs of the zeros.
      */
     public fun computeUnitVec(outVec: MutableVec): MutableVec {

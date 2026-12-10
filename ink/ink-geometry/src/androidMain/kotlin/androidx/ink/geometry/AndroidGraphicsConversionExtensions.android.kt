@@ -49,13 +49,7 @@ public fun AffineTransform.toMatrix(): Matrix {
     return Matrix().apply { setValues(matrixValuesScratchArray) }
 }
 
-/**
- * Writes the values from this [AffineTransform] to [out].
- *
- * Returns the modified [Matrix] to allow chaining calls.
- *
- * @return [out]
- */
+/** Writes the values from this [AffineTransform] to [out]. */
 public fun AffineTransform.populateMatrix(out: Matrix) {
     getValues(matrixValuesScratchArray)
     matrixValuesScratchArray[Matrix.MPERSP_0] = 0f
@@ -104,7 +98,7 @@ public fun createAffineTransform(matrix: Matrix): ImmutableAffineTransform? =
  * Leaves [matrix] unchanged. Returns this modified instance to allow chaining calls.
  *
  * @return `this`
- * @throws [IllegalArgumentException] if [matrix] is not an affine transform.
+ * @throws IllegalArgumentException if [matrix] is not an affine transform.
  */
 public fun MutableAffineTransform.populateFrom(matrix: Matrix): MutableAffineTransform {
     if (!matrix.isAffine) {
@@ -201,7 +195,7 @@ public fun createBox(rect: RectF): ImmutableBox? = ImmutableBox.from(rect)
 
 /**
  * Expands the accumulated bounding box (if necessary) such that it also contains [rect]. If [rect]
- * is null, this is a no-op.
+ * is empty, this is a no-op.
  *
  * This is functionally equivalent to, but more efficient than: `add(ImmutableBox.from(rect))`
  *

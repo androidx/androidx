@@ -37,4 +37,7 @@ internal class InkCompletedShapeRenderer(private val strokeRenderer: CanvasStrok
             animatorClockStateMillis = animatorClockStateMillis,
         )
     }
+
+    override fun changesWithTime(shape: Stroke): Boolean =
+        shape.brush.family.paintAnimationLoopDurationMillis > 0L
 }

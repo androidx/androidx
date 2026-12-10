@@ -19,12 +19,14 @@ package androidx.ink.brush
 import androidx.kruth.assertThat
 import kotlin.test.Test
 
+@OptIn(ExperimentalInkCustomBrushApi::class)
 class VersionTest {
 
     @Test
     fun constants_areCorrect() {
         assertThat(Version.MAX_SUPPORTED).isGreaterThan(Version.V0)
-        assertThat(Version.MAX_SUPPORTED).isEqualTo(Version.V1)
+        assertThat(Version.MAX_SUPPORTED).isGreaterThan(Version.V1)
+        assertThat(Version.MAX_SUPPORTED).isEqualTo(Version.V2)
         assertThat(Version.DEVELOPMENT).isGreaterThan(Version.MAX_SUPPORTED)
     }
 
@@ -32,17 +34,20 @@ class VersionTest {
     fun compareTo_isCorrect() {
         assertThat(Version.V0).isLessThan(Version.V1)
         assertThat(Version.V1).isGreaterThan(Version.V0)
-        assertThat(Version.V1).isEqualTo(Version.V1)
-        assertThat(Version.V1).isAtLeast(Version.V1)
-        assertThat(Version.V1).isAtLeast(Version.V0)
-        assertThat(Version.V1).isAtMost(Version.V1)
-        assertThat(Version.V1).isAtMost(Version.DEVELOPMENT)
+        assertThat(Version.V1).isLessThan(Version.V2)
+        assertThat(Version.V2).isGreaterThan(Version.V1)
+        assertThat(Version.V2).isEqualTo(Version.V2)
+        assertThat(Version.V2).isAtLeast(Version.V2)
+        assertThat(Version.V2).isAtLeast(Version.V1)
+        assertThat(Version.V2).isAtMost(Version.V2)
+        assertThat(Version.V2).isAtMost(Version.DEVELOPMENT)
     }
 
     @Test
     fun toString_isCorrect() {
         assertThat(Version.V0.toString()).isEqualTo("V0")
         assertThat(Version.V1.toString()).isEqualTo("V1")
+        assertThat(Version.V2.toString()).isEqualTo("V2")
         assertThat(Version.DEVELOPMENT.toString()).isEqualTo("DEVELOPMENT")
     }
 }

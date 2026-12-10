@@ -72,7 +72,7 @@ public fun interface OnDecodeTextureUiImage {
  *   that always returns `null`. Texture IDs are written as returned by
  *   [TextureImageStore.getEncodedTextureId].
  * @receiver The [BrushFamily] object to encode.
- * @throws [IllegalStateException] If a [UIImage] is returned from the [TextureImageStore] but it
+ * @throws IllegalStateException If a [UIImage] is returned from the [TextureImageStore] but it
  *   cannot be encoded to PNG.
  */
 @ExperimentalInkCrossPlatformRenderingApi
@@ -95,7 +95,7 @@ public fun BrushFamily.encode(textureImageStore: TextureImageStore): ByteArray =
  *   that always returns `null`. Texture IDs are written as returned by
  *   [TextureImageStore.getEncodedTextureId].
  * @receiver The [List] of [BrushFamily] objects to encode.
- * @throws [IllegalStateException] If a [UIImage] is returned from the [TextureImageStore] but it
+ * @throws IllegalStateException If a [UIImage] is returned from the [TextureImageStore] but it
  *   cannot be encoded to PNG.
  */
 @ExperimentalInkCrossPlatformRenderingApi
@@ -114,8 +114,8 @@ public fun List<BrushFamily>.encodeMultiple(textureImageStore: TextureImageStore
  * @param maxVersion The maximum [Version] to be supported by the deserializer. Proto objects with a
  *   `min_version` of greater than maxVersion will be rejected.
  * @return The [BrushFamily] parsed from the [ByteArray].
- * @throws [okio.IOException] if gzip-format bytes cannot be read from [input].
- * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.BrushFamily` proto
+ * @throws IOException if gzip-format bytes cannot be read from [input].
+ * @throws IllegalArgumentException [input] does not provide a valid `ink.proto.BrushFamily` proto
  *   message, or the corresponding [BrushFamily] is invalid.
  */
 @ExperimentalInkCrossPlatformRenderingApi
@@ -144,9 +144,9 @@ public fun BrushFamily.Companion.decode(
  *   the serialized [BrushFamily]. This is called synchronously as part of this function call, on
  *   the same thread, once for each texture image.
  * @return The [List] of [BrushFamily]s parsed from the [ByteArray].
- * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.BrushFamily` proto
+ * @throws IllegalArgumentException [input] does not provide a valid `ink.proto.BrushFamily` proto
  *   message, or any of the corresponding [BrushFamily]s are invalid.
- * @throws [IOException] if gzip-format bytes cannot be read from [input].
+ * @throws IOException if gzip-format bytes cannot be read from [input].
  */
 @ExperimentalInkCrossPlatformRenderingApi
 public fun BrushFamily.Companion.decodeMultiple(

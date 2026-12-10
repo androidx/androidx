@@ -213,7 +213,7 @@ public fun ImmutableAffineTransform.Companion.from(matrix: Matrix): ImmutableAff
  * Leaves the input [matrix] unchanged. Returns the modified instance to allow chaining calls.
  *
  * @return `this`
- * @throws [IllegalArgumentException] if [matrix] is not a 2D affine transform.
+ * @throws IllegalArgumentException if [matrix] is not a 2D affine transform.
  */
 public fun MutableAffineTransform.populateFrom(matrix: Matrix): MutableAffineTransform {
     if (!isAffineMatrix(matrix)) {

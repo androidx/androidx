@@ -17,7 +17,7 @@
 package androidx.ink.authoring
 
 /**
- * Marks declarations that are are part of the **experimental** Ink Authoring simplified gesture
+ * Marks declarations that are part of the **experimental** Ink Authoring simplified gesture
  * handling API. These declarations may (or may not) be changed, deprecated, or removed in the near
  * future, or the semantics of their behavior may change in some way that may break some code.
  *

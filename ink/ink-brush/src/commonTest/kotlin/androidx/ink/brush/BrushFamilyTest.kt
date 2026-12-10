@@ -17,6 +17,7 @@
 package androidx.ink.brush
 
 import androidx.ink.brush.BrushFamily.InputModel
+import androidx.ink.brush.BrushPaint.ColorFunction
 import androidx.ink.brush.BrushPaint.StampingTexture
 import androidx.ink.brush.BrushPaint.TextureLayer
 import androidx.ink.brush.BrushPaint.TilingTexture
@@ -314,6 +315,49 @@ class BrushFamilyTest {
             )
         val family = BrushFamily(tip = BrushTip(behaviors = listOf(behavior)))
         assertThat(family.calculateMinimumRequiredVersion()).isEqualTo(Version.V1)
+    }
+
+    @OptIn(ExperimentalInkCustomBrushApi::class)
+    @Test
+    fun calculateMinimumRequiredVersion_withTimeFromInputToStrokeEnd_returnsTwo() {
+        val behavior =
+            BrushBehavior(
+                TargetNode(
+                    target = Target.WIDTH_MULTIPLIER,
+                    targetModifierRangeStart = 1f,
+                    targetModifierRangeEnd = 2f,
+                    input =
+                        SourceNode(
+                            source = Source.TIME_FROM_INPUT_TO_STROKE_END_IN_SECONDS,
+                            sourceValueRangeStart = 0f,
+                            sourceValueRangeEnd = 1f,
+                        ),
+                )
+            )
+        val family = BrushFamily(tip = BrushTip(behaviors = listOf(behavior)))
+        assertThat(family.calculateMinimumRequiredVersion()).isEqualTo(Version.V2)
+    }
+
+    @OptIn(ExperimentalInkCustomBrushApi::class)
+    @Test
+    fun calculateMinimumRequiredVersion_withColorFunctionsV2_returnsTwo() {
+        val hueOffsetFamily =
+            BrushFamily(
+                paint = BrushPaint(colorFunctions = listOf(ColorFunction.HueOffset(180.0f)))
+            )
+        assertThat(hueOffsetFamily.calculateMinimumRequiredVersion()).isEqualTo(Version.V2)
+
+        val chromaFamily =
+            BrushFamily(
+                paint = BrushPaint(colorFunctions = listOf(ColorFunction.ChromaMultiplier(0.5f)))
+            )
+        assertThat(chromaFamily.calculateMinimumRequiredVersion()).isEqualTo(Version.V2)
+
+        val lightnessFamily =
+            BrushFamily(
+                paint = BrushPaint(colorFunctions = listOf(ColorFunction.LightnessOffset(0.5f)))
+            )
+        assertThat(lightnessFamily.calculateMinimumRequiredVersion()).isEqualTo(Version.V2)
     }
 
     @Test

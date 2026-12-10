@@ -97,8 +97,16 @@ public class InProgressStroke private constructor(nativeAlloc: () -> Long) {
     }
 
     /**
-     * Clears and starts a new stroke with the given [brush], using the given per-stroke seed value
-     * to help seed the brush's noise behaviors, if any.
+     * Clears and starts a new stroke with the given [brush].
+     *
+     * The per-stroke [noiseSeed] is combined with each [androidx.ink.brush.behavior.NoiseNode.seed]
+     * in [brush] (across all brush coats and behaviors) to seed noise generators, if any. Because
+     * [noiseSeed] defaults to `0`, callers using [InProgressStroke] directly that want different
+     * strokes drawn with the same brush to vary should pass a different (e.g. random) value for
+     * each stroke (whereas `androidx.ink.authoring.InProgressStrokesView` chooses a random seed
+     * automatically). The [noiseSeed] is stored on the stroke's inputs (returned by [toImmutable]
+     * and copied by [populateInputs]), and is unaffected by the noise seed of batches passed to
+     * [enqueueInputs].
      *
      * This includes clearing or resetting any existing inputs, mesh data, and updated region. This
      * method must be called at least once after construction before making any calls to
@@ -110,9 +118,18 @@ public class InProgressStroke private constructor(nativeAlloc: () -> Long) {
     }
 
     /**
-     * Clears and starts a new stroke with the given [brush], using the given per-stroke seed value
-     * to help seed the brush's noise behaviors, if any, and using the given base paint animation
-     * phase (in `[0, 1)`, wrapped modulo 1 if outside that range) for any animated brush paints.
+     * Clears and starts a new stroke with the given [brush].
+     *
+     * The per-stroke [noiseSeed] is combined with each [androidx.ink.brush.behavior.NoiseNode.seed]
+     * in [brush] (across all brush coats and behaviors) to seed noise generators, if any. Callers
+     * using [InProgressStroke] directly that want different strokes drawn with the same brush to
+     * vary should pass a different (e.g. random) [noiseSeed] for each stroke (whereas
+     * `androidx.ink.authoring.InProgressStrokesView` chooses a random seed automatically). The
+     * [noiseSeed] is stored on the stroke's inputs (returned by [toImmutable] and copied by
+     * [populateInputs]), and is unaffected by the noise seed of batches passed to [enqueueInputs].
+     *
+     * The [basePaintAnimationPhase] (in `[0, 1)`, wrapped modulo 1 if outside that range) sets the
+     * starting phase for any animated brush paints.
      *
      * This includes clearing or resetting any existing inputs, mesh data, and updated region. This
      * method must be called at least once after construction before making any calls to
@@ -153,12 +170,12 @@ public class InProgressStroke private constructor(nativeAlloc: () -> Long) {
      *
      * Either one or both of [realInputs] and [predictedInputs] may be empty.
      *
-     * @throws [IllegalStateException] If [start] has not been called since construction or the last
+     * @throws IllegalStateException If [start] has not been called since construction or the last
      *   call to [finishInput].
-     * @throws [IllegalArgumentException] If the input is not valid. Note that this can be a common
+     * @throws IllegalArgumentException If the input is not valid. Note that this can be a common
      *   occurrence with real user input on certain devices, in particular due to duplicate or
      *   out-of-order inputs. Therefore, users should either catch and handle this exception or
-     *   sanitize the input to avoid ensure validity before passing it to this function.
+     *   sanitize the input to ensure validity before passing it to this function.
      */
     public fun enqueueInputs(realInputs: StrokeInputBatch, predictedInputs: StrokeInputBatch) {
         val success =
@@ -203,9 +220,9 @@ public class InProgressStroke private constructor(nativeAlloc: () -> Long) {
      * [currentElapsedTimeMillis]. Doing so when using brushes with shape animation behaviors will
      * cause the animation to be completed immediately.
      *
-     * @throws [IllegalStateException] If [start] has not been called.
-     * @throws [IllegalArgumentException] If [currentElapsedTimeMillis] is negative or decreased
-     *   from a previous call to this method for the same in-progress stroke.
+     * @throws IllegalStateException If [start] has not been called.
+     * @throws IllegalArgumentException If [currentElapsedTimeMillis] is negative or decreased from
+     *   a previous call to this method for the same in-progress stroke.
      */
     @JvmOverloads
     public fun updateShape(currentElapsedTimeMillis: Long = Long.MAX_VALUE) {
@@ -290,7 +307,8 @@ public class InProgressStroke private constructor(nativeAlloc: () -> Long) {
 
     /**
      * Replace the contents of the [MutableStrokeInputBatch] with the specified range of inputs from
-     * the this [InProgressStroke]. By default, all inputs are copied.
+     * this [InProgressStroke], along with its batch-level metadata such as the noise seed. By
+     * default, all inputs are copied.
      *
      * Returns the passed-in [MutableStrokeInputBatch] to make it easier to chain calls.
      *

@@ -25,7 +25,7 @@ import androidx.ink.strokes.Stroke
 
 /**
  * A utility to simplify usage of [CanvasStrokeRenderer] by automatically calculating the
- * `strokeToCanvasTransform` parameter of [CanvasStrokeRenderer.draw]. Obtain an instance of this
+ * `strokeToScreenTransform` parameter of [CanvasStrokeRenderer.draw]. Obtain an instance of this
  * class using [androidx.ink.rendering.android.view.ViewStrokeRenderer], if using
  * [android.view.View]. Use this scope by calling its [drawStroke] function.
  */

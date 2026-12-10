@@ -31,9 +31,9 @@ import kotlin.jvm.JvmMultifileClass
 import kotlin.jvm.JvmName
 
 /**
- * Write a gzip-compressed `ink.proto.BrushFamily` binary proto message representing the
- * [BrushFamily] to the given [ByteArray] using the provided callback to retrieve texture PNG bytes.
- * If [BrushFamily.hasFallbacks] is true, then the stored proto message including fallbacks for this
+ * Returns a gzip-compressed `ink.proto.BrushFamily` binary proto message representing the
+ * [BrushFamily] as a [ByteArray] using the provided callback to retrieve texture PNG bytes. If
+ * [BrushFamily.hasFallbacks] is true, then the stored proto message including fallbacks for this
  * [BrushFamily] will be used instead of recomputing the proto from the [BrushFamily] object.
  *
  * @param textureIdToPngBytes A callback to retrieve the PNG bytes of the texture bitmap for a given
@@ -73,9 +73,9 @@ internal fun BrushFamily.encodeUncompressed(
  *   the serialized [BrushFamily]. This is called synchronously as part of this function call, on
  *   the same thread, once for each texture image.
  * @return The [BrushFamily] parsed from the [ByteArray].
- * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.BrushFamily` proto
+ * @throws IllegalArgumentException [input] does not provide a valid `ink.proto.BrushFamily` proto
  *   message, or the corresponding [BrushFamily] is invalid.
- * @throws [IOException] if gzip-format bytes cannot be read from [input].
+ * @throws IOException if gzip-format bytes cannot be read from [input].
  */
 @Throws(IOException::class)
 public fun BrushFamily.Companion.decode(
@@ -104,8 +104,8 @@ internal fun BrushFamily.Companion.decodeUncompressed(
 }
 
 /**
- * Write a gzip-compressed serialized `ink.proto.BrushFamily` proto message representing the [List]
- * of [BrushFamily]s to the given [ByteArray].
+ * Returns a gzip-compressed serialized `ink.proto.BrushFamily` proto message representing the
+ * [List] of [BrushFamily]s as a [ByteArray].
  *
  * All [BrushFamily] objects in this [List] are encoded into a single BrushFamily proto object. The
  * order of the [BrushFamily]s in the [List] passed is irrelevant, as they will be sorted by version
@@ -163,9 +163,9 @@ internal fun List<BrushFamily>.encodeMultipleUncompressed(
  *   the same thread, once for each texture image. If null (the default), then any encoded texture
  *   images will be ignored, and the texture IDs will be decoded as-is.
  * @return The [List] of [BrushFamily]s parsed from the [ByteArray].
- * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.BrushFamily` proto
+ * @throws IllegalArgumentException [input] does not provide a valid `ink.proto.BrushFamily` proto
  *   message, or any of the corresponding [BrushFamily]s are invalid.
- * @throws [IOException] if gzip-format bytes cannot be read from [input].
+ * @throws IOException if gzip-format bytes cannot be read from [input].
  */
 @Throws(IOException::class)
 public fun BrushFamily.Companion.decodeMultiple(
@@ -187,7 +187,11 @@ internal fun decodeMultipleUncompressed(
         maxVersion = maxVersion.value,
     )
 
-/** @see [OnDecodeTexturePngBytes.onDecodeTexture] */
+/**
+ * Low-level callback for recording serialized textures when a [BrushFamily] is decoded.
+ *
+ * @see OnDecodeTexturePngBytes.onDecodeTexture
+ */
 public fun interface OnDecodeTexturePngBytes {
     /**
      * Low-level callback for recording serialized textures when a [BrushFamily] is decoded.
@@ -201,7 +205,12 @@ public fun interface OnDecodeTexturePngBytes {
     @UsedByNative public fun onDecodeTexture(clientTextureId: String, pngBytes: ByteArray?): String
 }
 
-/** @see [TexturePngBytesLookup.getTexturePngBytes] */
+/**
+ * Low-level callback for retrieving texture PNG bytes and encoded IDs when serializing a
+ * [BrushFamily].
+ *
+ * @see TexturePngBytesLookup.getTexturePngBytes
+ */
 public fun interface TexturePngBytesLookup {
     /**
      * Low-level callback for retrieving texture PNG bytes to encode into a serialized

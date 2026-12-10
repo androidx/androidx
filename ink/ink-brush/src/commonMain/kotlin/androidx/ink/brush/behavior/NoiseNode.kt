@@ -18,7 +18,14 @@ package androidx.ink.brush.behavior
 
 import androidx.ink.nativeloader.InkInternalOnlyApi
 
-/** A [ValueNode] that produces a smooth random function. */
+/**
+ * A [ValueNode] that produces a smooth random function.
+ *
+ * Each [NoiseNode]'s random number generator is seeded by combining this node's fixed [seed] with
+ * the stroke's per-stroke noise seed (provided to `androidx.ink.strokes.InProgressStroke.start` or
+ * stored on `androidx.ink.strokes.StrokeInputBatch.getNoiseSeed`, and chosen randomly per stroke by
+ * `androidx.ink.authoring.InProgressStrokesView`).
+ */
 @OptIn(InkInternalOnlyApi::class)
 public class NoiseNode private constructor(nativeAlloc: () -> Long) :
     ValueNode(nativeAlloc, emptyList()) {
@@ -34,7 +41,12 @@ public class NoiseNode private constructor(nativeAlloc: () -> Long) :
      * indicate the relationship between stroke units and physical units (e.g. as may be the case
      * for programmatically-generated inputs), then the output value will be null.
      *
-     * @param seed the seed for the random number generator
+     * @param seed the fixed per-node seed combined with the stroke's per-stroke noise seed to seed
+     *   this node's random number generator. Multiple [NoiseNode]s in the same brush with different
+     *   [seed] values produce independent random sequences on the same stroke, while [NoiseNode]s
+     *   with the same [seed] (and the same [varyOver] and [basePeriod]) produce identical sequences
+     *   (for example, to keep effects synchronized across behaviors or
+     *   [androidx.ink.brush.BrushCoat]s).
      * @param varyOver the source of the varying over which the random function is evaluated
      * @param basePeriod the base period of the random function
      */
@@ -48,7 +60,10 @@ public class NoiseNode private constructor(nativeAlloc: () -> Long) :
         internal fun wrapNative(nativeAlloc: () -> Long) = NoiseNode(nativeAlloc)
     }
 
-    /** The seed for the random number generator. */
+    /**
+     * The fixed per-node seed combined with the stroke's per-stroke noise seed to seed this node's
+     * random number generator.
+     */
     public val seed: Int
         get() = NoiseNodeNative.getSeed(nativePointer)
 

@@ -55,8 +55,8 @@ public fun BrushFamily.encode(
  *   the serialized [BrushFamily]. This is called synchronously as part of this function call, on
  *   the same thread, once for each texture image.
  * @return The [BrushFamily] parsed from the [InputStream].
- * @throws [java.io.IOException] if gzip-format bytes cannot be read from [input].
- * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.BrushFamily` proto
+ * @throws java.io.IOException if gzip-format bytes cannot be read from [input].
+ * @throws IllegalArgumentException [input] does not provide a valid `ink.proto.BrushFamily` proto
  *   message, or the corresponding [BrushFamily] is invalid.
  */
 @Throws(IOException::class)
@@ -105,8 +105,8 @@ public fun List<BrushFamily>.encodeMultiple(
  *   the same thread, once for each texture image. If null (the default), then any encoded texture
  *   images will be ignored, and the texture IDs will be decoded as-is.
  * @return The [List] of [BrushFamily]s parsed from the [InputStream].
- * @throws [java.io.IOException] if gzip-format bytes cannot be read from [input].
- * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.BrushFamily` proto
+ * @throws java.io.IOException if gzip-format bytes cannot be read from [input].
+ * @throws IllegalArgumentException [input] does not provide a valid `ink.proto.BrushFamily` proto
  *   message, or any of the corresponding [BrushFamily]s are invalid.
  */
 @Throws(IOException::class)
@@ -168,8 +168,8 @@ public object BrushFamilySerialization {
      *   inside the serialized [BrushFamily]s. This is called synchronously as part of this function
      *   call, on the same thread, once for each texture image.
      * @return The [BrushFamily] parsed from the [InputStream].
-     * @throws [java.io.IOException] if gzip-format bytes cannot be read from [input].
-     * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.BrushFamily`
+     * @throws java.io.IOException if gzip-format bytes cannot be read from [input].
+     * @throws IllegalArgumentException [input] does not provide a valid `ink.proto.BrushFamily`
      *   proto message, or the corresponding [BrushFamily] is invalid.
      */
     @JvmStatic
@@ -200,7 +200,7 @@ public object BrushFamilySerialization {
      *   inside the serialized [BrushFamily]s. This is called synchronously as part of this function
      *   call, on the same thread, once for each texture image.
      * @return The [BrushFamily] parsed from the [ByteArray].
-     * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.BrushFamily`
+     * @throws IllegalArgumentException [input] does not provide a valid `ink.proto.BrushFamily`
      *   proto message, or the corresponding [BrushFamily] is invalid.
      */
     @JvmStatic
@@ -290,8 +290,8 @@ public object BrushFamilySerialization {
      *   call, on the same thread, once for each texture image. If null (the default), then any
      *   encoded texture images will be ignored, and the texture IDs will be decoded as-is.
      * @return The [List] of [BrushFamily]s parsed from the [InputStream].
-     * @throws [java.io.IOException] if gzip-format bytes cannot be read from [input].
-     * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.BrushFamily`
+     * @throws java.io.IOException if gzip-format bytes cannot be read from [input].
+     * @throws IllegalArgumentException [input] does not provide a valid `ink.proto.BrushFamily`
      *   proto message, or any of the corresponding [BrushFamily]s are invalid.
      */
     @JvmStatic
@@ -326,8 +326,8 @@ public object BrushFamilySerialization {
      *   call, on the same thread, once for each texture image. If null (the default), then any
      *   encoded texture images will be ignored, and the texture IDs will be decoded as-is.
      * @return The [List] of [BrushFamily]s parsed from the [ByteArray].
-     * @throws [java.io.IOException] if gzip-format bytes cannot be read from [input].
-     * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.BrushFamily`
+     * @throws java.io.IOException if gzip-format bytes cannot be read from [input].
+     * @throws IllegalArgumentException [input] does not provide a valid `ink.proto.BrushFamily`
      *   proto message, or any of the corresponding [BrushFamily]s are invalid.
      */
     @JvmStatic

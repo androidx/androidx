@@ -24,6 +24,7 @@ import android.graphics.Color
 import android.graphics.ComposeShader
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.os.Build
 import androidx.ink.brush.BrushPaint
 import androidx.ink.brush.BrushPaint.TextureLayer
 import androidx.ink.brush.BrushPaint.TilingTexture
@@ -414,6 +415,89 @@ class BrushPaintCacheTest {
         // so bilinear filtering still yields exact Color.RED.
         assertEquals(Color.RED, output.getPixel(25, 5))
         assertEquals(Color.BLUE, output.getPixel(60, 5))
+    }
+
+    @Test
+    fun obtain_withTexture_setsLinearFilterModeOnApi33Plus() {
+        val cache =
+            BrushPaintCache(TextureBitmapStore { createBitmap(4, 4, Bitmap.Config.ARGB_8888) })
+        val brushPaint = BrushPaint(listOf(TilingTexture("test-texture", sizeX = 16f, sizeY = 16f)))
+
+        val paint =
+            cache.obtain(
+                brushPaint,
+                ComposeColor.White,
+                brushSize = 1f,
+                StrokeInput(),
+                StrokeInput(),
+            )
+
+        val shader = assertIs<BitmapShader>(paint.shader)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            assertEquals(BitmapShader.FILTER_MODE_LINEAR, shader.filterMode)
+        }
+    }
+
+    @Test
+    fun obtain_multipleTextureLayers_usesBilinearFilteringOnApi33Plus() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val backgroundId = "background-texture"
+        val foregroundId = "foreground-texture"
+        val cache =
+            BrushPaintCache(
+                TextureBitmapStore { id ->
+                    when (id) {
+                        backgroundId ->
+                            createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply {
+                                setPixel(0, 0, Color.BLUE)
+                            }
+                        foregroundId ->
+                            createBitmap(4, 1, Bitmap.Config.ARGB_8888).apply {
+                                setPixel(0, 0, Color.RED)
+                                setPixel(1, 0, Color.RED)
+                                setPixel(2, 0, Color.TRANSPARENT)
+                                setPixel(3, 0, Color.TRANSPARENT)
+                            }
+                        else -> null
+                    }
+                }
+            )
+        val brushPaint =
+            BrushPaint(
+                listOf(
+                    TilingTexture(
+                        foregroundId,
+                        sizeX = 40f,
+                        sizeY = 10f,
+                        sizeUnit = TextureLayer.SizeUnit.BRUSH_SIZE,
+                        blendMode = TextureLayer.BlendMode.SRC_OVER,
+                    ),
+                    TilingTexture(
+                        backgroundId,
+                        sizeX = 40f,
+                        sizeY = 10f,
+                        sizeUnit = TextureLayer.SizeUnit.BRUSH_SIZE,
+                    ),
+                )
+            )
+
+        val paint =
+            cache.obtain(
+                brushPaint,
+                ComposeColor.White,
+                brushSize = 1f,
+                StrokeInput(),
+                StrokeInput(),
+            )
+        val output = createBitmap(40, 10, Bitmap.Config.ARGB_8888)
+        Canvas(output).drawRect(0f, 0f, 40f, 10f, paint)
+
+        // Pixel x = 19 (center 19.5) maps to texel x = 1.95, between texel 1 (RED) and texel 2
+        // (TRANSPARENT). Under bilinear filtering, the partial red foreground blends over the blue
+        // background instead of snapping to pure Color.RED as happens under nearest-neighbor.
+        val boundaryPixel = output.getPixel(19, 5)
+        assertTrue(Color.red(boundaryPixel) in 100..180, "Expected blended red: $boundaryPixel")
+        assertTrue(Color.blue(boundaryPixel) in 80..150, "Expected blended blue: $boundaryPixel")
     }
 
     @Test

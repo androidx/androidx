@@ -51,6 +51,15 @@ public class Version private constructor(@JvmField public val value: Int) : Comp
 
         /**
          * Included with
+         * [Jetpack 1.1.0-alpha14](https://developer.android.com/jetpack/androidx/releases/ink#1.1.0-alpha14).
+         */
+        @field:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
+        @ExperimentalInkCustomBrushApi
+        @JvmField
+        public val V2: Version = Version(2)
+
+        /**
+         * Included with
          * [Jetpack 1.1.0-alpha01](https://developer.android.com/jetpack/androidx/releases/ink#1.1.0-alpha01).
          */
         @JvmField public val V1: Version = Version(1)
@@ -62,7 +71,9 @@ public class Version private constructor(@JvmField public val value: Int) : Comp
         @JvmField public val V0: Version = Version(0)
 
         /** The maximum version supported by this library. */
-        @JvmField public val MAX_SUPPORTED: Version = V1
+        @OptIn(ExperimentalInkCustomBrushApi::class)
+        @JvmField
+        public val MAX_SUPPORTED: Version = V2
 
         /**
          * A version that is always rejected by the deserializer by default. This is used for

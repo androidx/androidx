@@ -23,7 +23,7 @@ import kotlin.math.abs
  * Represents an axis-aligned rectangle. See [ImmutableBox] and [MutableBox] for concrete classes
  * implementing [Box].
  *
- * The [Box] interface is the read-only view of the underlying data which may or may not be mutable.
+ * The [Box] class is the read-only view of the underlying data which may or may not be mutable.
  */
 public abstract class Box internal constructor() {
     /** The lower bound in the `X` direction. */
@@ -63,8 +63,8 @@ public abstract class Box internal constructor() {
     }
 
     /**
-     * Returns a list containing the 4 corners of the [Box]. The order of the corners is: (x_min,
-     * y_min), (x_max, y_min), (x_max, y_max), (x_min, y_max).
+     * Returns a list containing the 4 corners of the [Box]. The order of the corners is: ([xMin],
+     * [yMin]), ([xMax], [yMin]), ([xMax], [yMax]), ([xMin], [yMax]).
      */
     public fun computeCorners(): List<ImmutableVec> =
         listOf(
@@ -76,7 +76,7 @@ public abstract class Box internal constructor() {
 
     /**
      * Populates the 4 output points with the corners of the [Box]. The order of the corners is:
-     * (x_min, y_min), (x_max, y_min), (x_max, y_max), (x_min, y_max)
+     * ([xMin], [yMin]), ([xMax], [yMin]), ([xMax], [yMax]), ([xMin], [yMax]).
      */
     public fun computeCorners(
         outVecXMinYMin: MutableVec,

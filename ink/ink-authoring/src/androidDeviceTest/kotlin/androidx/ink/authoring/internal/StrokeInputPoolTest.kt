@@ -112,6 +112,44 @@ class StrokeInputPoolTest {
     }
 
     @Test
+    fun obtainCopy_copiesAllFieldsToIndependentPooledInstance() {
+        val pool = StrokeInputPool(0)
+        val original =
+            StrokeInput.create(
+                x = 1F,
+                y = 2F,
+                elapsedTimeMillis = 3L,
+                toolType = InputToolType.STYLUS,
+                strokeUnitLengthCm = 0.25F,
+                pressure = 0.4F,
+                tiltRadians = 0.5F,
+                orientationRadians = 0.6F,
+                barrelTwistRadians = 0.7F,
+            )
+
+        val copy = pool.obtainCopy(original)
+
+        assertThat(copy).isNotSameInstanceAs(original)
+        assertThat(copy).isEqualTo(original)
+
+        original.update(x = 99F, y = 88F, elapsedTimeMillis = 77L, toolType = InputToolType.TOUCH)
+        assertThat(copy.x).isEqualTo(1F)
+        assertThat(copy.y).isEqualTo(2F)
+        assertThat(copy.elapsedTimeMillis).isEqualTo(3L)
+        assertThat(copy.toolType).isEqualTo(InputToolType.STYLUS)
+        assertThat(copy.strokeUnitLengthCm).isEqualTo(0.25F)
+        assertThat(copy.pressure).isEqualTo(0.4F)
+        assertThat(copy.tiltRadians).isEqualTo(0.5F)
+        assertThat(copy.orientationRadians).isEqualTo(0.6F)
+        assertThat(copy.getBarrelTwistRadians()).isEqualTo(0.7F)
+
+        pool.recycle(copy)
+        val reused = pool.obtain(x = 10F, y = 20F, elapsedTimeMillis = 30L)
+        assertThat(reused).isSameInstanceAs(copy)
+        assertThat(original.x).isEqualTo(99F)
+    }
+
+    @Test
     fun obtainSingleValueForMotionEvent() {
         val pool = StrokeInputPool()
         val motionEventToStrokeCoordinatesTransform =

@@ -93,8 +93,11 @@ message CodedStrokeInputBatch {
   // space and physical space is unknown or ill-defined for this input batch.
   optional float stroke_unit_length_in_centimeters = 8;
 
-  // The seed value that should be used for seeding any noise generators for
-  // brush behaviors when a full stroke is regenerated with this input batch.
+  // The per-stroke seed value that is combined with each
+  // `BrushBehavior.NoiseNode.seed` in the brush to seed noise generators when a
+  // stroke is generated or regenerated from this input batch, allowing
+  // different strokes with the same brush to vary while still regenerating
+  // deterministically. Defaults to zero if unset.
   optional fixed32 noise_seed = 9;
 
   reserved 10;

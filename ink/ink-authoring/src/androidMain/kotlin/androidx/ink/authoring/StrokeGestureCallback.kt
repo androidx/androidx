@@ -37,7 +37,7 @@ import androidx.input.motionprediction.MotionEventPredictor
  * ```
  * fun onTouch(view: View, event: MotionEvent): Boolean {
  *   shapeGestureCallback.shapeSpecForNewShapes = currentShapeSpec
- *   shapeGestureCallback.onTouch(view, event)
+ *   return shapeGestureCallback.onTouch(view, event)
  * }
  * ```
  *
@@ -46,7 +46,7 @@ import androidx.input.motionprediction.MotionEventPredictor
  * ```
  * fun onTouch(view: View, event: MotionEvent): Boolean {
  *   if (event.actionMasked == MotionEvent.ACTION_DOWN && shouldSkipShape(event)) {
- *     return true;
+ *     return true
  *   }
  *   return shapeGestureCallback.onTouch(view, event)
  * }
@@ -181,7 +181,7 @@ public class ShapeGestureCallback<ShapeSpecT : Any>(
  * ```
  * fun onTouch(view: View, event: MotionEvent): Boolean {
  *   strokeGestureCallback.brushForNewStrokes = currentBrush
- *   strokeGestureCallback.onTouch(view, event)
+ *   return strokeGestureCallback.onTouch(view, event)
  * }
  * ```
  *
@@ -190,7 +190,7 @@ public class ShapeGestureCallback<ShapeSpecT : Any>(
  * ```
  * fun onTouch(view: View, event: MotionEvent): Boolean {
  *   if (event.actionMasked == MotionEvent.ACTION_DOWN && shouldSkipStroke(event)) {
- *     return true;
+ *     return true
  *   }
  *   return strokeGestureCallback.onTouch(view, event)
  * }

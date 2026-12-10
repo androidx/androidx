@@ -59,7 +59,7 @@ public constructor(
     /**
      * Component-wise equality operator for [ImmutableAffineTransform].
      *
-     * Due to the propagation floating point precision errors, operations that may be equivalent
+     * Due to the propagation of floating point precision errors, operations that may be equivalent
      * over the real numbers are not always equivalent for floats, and might return false for
      * [equals] in some cases.
      */

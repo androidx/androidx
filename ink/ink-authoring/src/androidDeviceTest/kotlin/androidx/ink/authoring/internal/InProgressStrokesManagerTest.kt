@@ -3080,6 +3080,200 @@ internal class InProgressStrokesManagerTest {
     }
 
     @Test
+    fun startAndFinishStroke_withReusedCallerStrokeInput_copiesBeforeQueueing() {
+        val clock = FakeClock(100_000_000L)
+        val (manager, renderHelper, runUiThreadToEndOfFrame) =
+            makeAsyncManagerAndHelper(LatencyDataRecorder(), clock)
+        val finishedStrokes = mutableListOf<FinishedStroke<ImmutableStrokeInputBatch>>()
+        manager.addListener { strokes -> finishedStrokes.addAll(strokes) }
+
+        val reusableInput =
+            StrokeInput.create(
+                x = 10f,
+                y = 20f,
+                elapsedTimeMillis = 0L,
+                toolType = InputToolType.STYLUS,
+                strokeUnitLengthCm = 0.5f,
+                pressure = 0.4f,
+                tiltRadians = 0.2f,
+                orientationRadians = 1.0f,
+                barrelTwistRadians = 0.3f,
+            )
+        val strokeId = manager.startStroke(reusableInput, FakeShapeSpec(), Matrix())
+
+        // Caller immediately mutates and reuses the same StrokeInput before the render thread runs.
+        reusableInput.update(
+            x = 30f,
+            y = 40f,
+            elapsedTimeMillis = 25L,
+            toolType = InputToolType.STYLUS,
+            strokeUnitLengthCm = 0.5f,
+            pressure = 0.8f,
+            tiltRadians = 0.3f,
+            orientationRadians = 1.5f,
+            barrelTwistRadians = 0.6f,
+        )
+        manager.finishStroke(reusableInput, strokeId)
+
+        // Caller mutates the same instance again after finishStroke.
+        reusableInput.update(
+            x = 999f,
+            y = 888f,
+            elapsedTimeMillis = 123L,
+            toolType = InputToolType.TOUCH,
+        )
+
+        renderHelper.runRenderThreadToIdle()
+        runUiThreadToEndOfFrame()
+
+        assertThat(finishedStrokes).hasSize(1)
+        val completedInputs = finishedStrokes[0].stroke
+        assertThat(completedInputs.size).isEqualTo(2)
+        assertThat(completedInputs[0])
+            .isEqualTo(
+                StrokeInput.create(
+                    x = 10f,
+                    y = 20f,
+                    elapsedTimeMillis = 0L,
+                    toolType = InputToolType.STYLUS,
+                    strokeUnitLengthCm = 0.5f,
+                    pressure = 0.4f,
+                    tiltRadians = 0.2f,
+                    orientationRadians = 1.0f,
+                    barrelTwistRadians = 0.3f,
+                )
+            )
+        assertThat(completedInputs[1])
+            .isEqualTo(
+                StrokeInput.create(
+                    x = 30f,
+                    y = 40f,
+                    elapsedTimeMillis = 25L,
+                    toolType = InputToolType.STYLUS,
+                    strokeUnitLengthCm = 0.5f,
+                    pressure = 0.8f,
+                    tiltRadians = 0.3f,
+                    orientationRadians = 1.5f,
+                    barrelTwistRadians = 0.6f,
+                )
+            )
+    }
+
+    @Test
+    fun startAndFinishStroke_withStrokeInput_doesNotRecycleCallerInstancesIntoPool() {
+        val clock = FakeClock(100_000_000L)
+        val (manager, _) = makeSyncManagerAndHelper(LatencyDataRecorder(), clock)
+
+        val downInput =
+            StrokeInput.create(
+                x = 10f,
+                y = 20f,
+                toolType = InputToolType.TOUCH,
+                elapsedTimeMillis = 0L,
+            )
+        val upInput =
+            StrokeInput.create(
+                x = 30f,
+                y = 40f,
+                toolType = InputToolType.TOUCH,
+                elapsedTimeMillis = 15L,
+            )
+        val strokeId = manager.startStroke(downInput, FakeShapeSpec(), Matrix())
+        manager.finishStroke(upInput, strokeId)
+
+        // Drain past StrokeInputPool's default 15 pre-allocated entries with MotionEvent strokes so
+        // any caller instance accidentally recycled into the pool would be overwritten.
+        for (i in 0 until 20) {
+            val baseTime = 1000L + i * 100L
+            val downEvent =
+                MotionEvent.obtain(
+                    baseTime,
+                    baseTime,
+                    MotionEvent.ACTION_DOWN,
+                    500f + i,
+                    600f + i,
+                    0,
+                )
+            val motionStrokeId =
+                manager.startStroke(
+                    downEvent,
+                    downEvent.getPointerId(0),
+                    Matrix(),
+                    Matrix(),
+                    FakeShapeSpec(),
+                    0f,
+                )
+            val upEvent =
+                MotionEvent.obtain(
+                    baseTime,
+                    baseTime + 10L,
+                    MotionEvent.ACTION_UP,
+                    700f + i,
+                    800f + i,
+                    0,
+                )
+            manager.finishStroke(upEvent, upEvent.getPointerId(0), motionStrokeId)
+            downEvent.recycle()
+            upEvent.recycle()
+        }
+
+        assertThat(downInput)
+            .isEqualTo(
+                StrokeInput.create(
+                    x = 10f,
+                    y = 20f,
+                    toolType = InputToolType.TOUCH,
+                    elapsedTimeMillis = 0L,
+                )
+            )
+        assertThat(upInput)
+            .isEqualTo(
+                StrokeInput.create(
+                    x = 30f,
+                    y = 40f,
+                    toolType = InputToolType.TOUCH,
+                    elapsedTimeMillis = 15L,
+                )
+            )
+    }
+
+    @Test
+    fun handOffAllLatencyData_whenEmpty_doesNotPostToUiThread() {
+        val clock = FakeClock(100_000_000L)
+        val renderHelper = FakeRenderHelper(clock, synchronous = false)
+        var postToUiThreadCount = 0
+        val manager =
+            InProgressStrokesManager(
+                renderHelper,
+                FakeShapeWorkflow(),
+                postOnAnimation = {},
+                postToUiThread = { postToUiThreadCount++ },
+                getSystemElapsedTimeNanos = { clock.getNextTime() },
+            )
+        renderHelper.callback = manager
+
+        val downInput =
+            StrokeInput.create(
+                x = 10f,
+                y = 20f,
+                toolType = InputToolType.TOUCH,
+                elapsedTimeMillis = 0L,
+            )
+        val upInput =
+            StrokeInput.create(
+                x = 30f,
+                y = 40f,
+                toolType = InputToolType.TOUCH,
+                elapsedTimeMillis = 10L,
+            )
+        val strokeId = manager.startStroke(downInput, FakeShapeSpec(), Matrix())
+        manager.finishStroke(upInput, strokeId)
+        renderHelper.runRenderThreadToIdle()
+
+        assertThat(postToUiThreadCount).isEqualTo(0)
+    }
+
+    @Test
     fun fakeRenderHelper_executeOnRenderThread_executesCallbackOnFakeRenderThread() {
         val clock = FakeClock()
         val renderHelper = FakeRenderHelper(clock)

@@ -144,7 +144,7 @@ private constructor(
      * @param coats The [BrushCoat]s that make up this [BrushFamily].
      * @param inputModel The [InputModel] that will be used by a [Brush] in this [BrushFamily].
      * @param developerComment A non-user-facing human-readable description of the brush family.
-     * @param clientBrushFamilyId Optional-provided identifier for this [BrushFamily].
+     * @param clientBrushFamilyId Optional client-provided identifier for this [BrushFamily].
      */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
     @ExperimentalInkCustomBrushApi
@@ -196,7 +196,7 @@ private constructor(
      * @param paint The [BrushPaint] to use in the single [BrushCoat] for this [BrushFamily].
      * @param inputModel The [InputModel] that will be used by a [Brush] in this [BrushFamily].
      * @param developerComment A non-user-facing human-readable description of the brush family.
-     * @param clientBrushFamilyId Optional-provided identifier for this [BrushFamily].
+     * @param clientBrushFamilyId Optional client-provided identifier for this [BrushFamily].
      */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
     @ExperimentalInkCustomBrushApi

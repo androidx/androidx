@@ -222,5 +222,13 @@ class SourceNodeTest {
     fun calculateMinimumRequiredVersion_returnsExpectedValue() {
         assertThat(Source.NORMALIZED_PRESSURE.calculateMinimumRequiredVersion())
             .isEqualTo(Version.V0)
+        assertThat(Source.TIME_SINCE_STROKE_END_IN_SECONDS.calculateMinimumRequiredVersion())
+            .isEqualTo(Version.V1)
+        assertThat(
+                Source.TIME_FROM_INPUT_TO_STROKE_END_IN_SECONDS.calculateMinimumRequiredVersion()
+            )
+            .isEqualTo(Version.V2)
+        assertThat(Source.BARREL_TWIST_IN_RADIANS.calculateMinimumRequiredVersion())
+            .isEqualTo(Version.DEVELOPMENT)
     }
 }

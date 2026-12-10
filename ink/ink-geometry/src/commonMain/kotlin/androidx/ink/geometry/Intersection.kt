@@ -63,8 +63,8 @@ public object Intersection {
     /**
      * Returns true when the point (a [Vec]) intersects with [mesh]. [meshToPoint] transforms the
      * coordinate space of [mesh] to the coordinate space that the intersection should be checked in
-     * (that of the point). All points along the boundary of the [mesh] and the [mesh]s interior are
-     * considered for intersection.
+     * (that of the point). All points along the boundary of the [mesh] and the [mesh]'s interior
+     * are considered for intersection.
      *
      * Performance note: it is expensive to apply a transform to a mesh. To avoid unnecessary
      * calculations, the inverse of [meshToPoint] is used to perform the mathematically equivalent
@@ -368,7 +368,7 @@ public object Intersection {
     }
 
     /**
-     * RReturns true when a [Parallelogram] intersects with a [PartitionedMesh].
+     * Returns true when a [Parallelogram] intersects with a [PartitionedMesh].
      *
      * Note that, because it is expensive to apply a transform to a mesh, this method takes a
      * [meshToParallelogram] transform as an argument. This transform maps from the
