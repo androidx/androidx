@@ -263,6 +263,13 @@ applicable. Prioritize clarity and conciseness.
             `OptionPriority`).
           - *(f) Stack Atomicity*: multi-root-cause bundling or intra-stack
             self-churn.
+          - *(g) Falsify-Before-Post Evidence*: every Mode 1 `P0–P2` blocking
+            finding must pass the 5-Field Falsify-Before-Post Gate in Step 6
+            (*Fix-Scope Boundary Rule*); affirmatively falsified items (Fields
+            1–4 or Field 5 calibration) are dropped (or downgraded to
+            `[Optional / Out-of-Scope]` `P3` only if factually valid), while
+            findings with any `UNVERIFIED` field stay `OPEN` at their graded
+            priority until checked at `file:line`.
           *Anti-Ping-Pong Numeric Floor Guard:* A bare numeric `7.5–8.9/10`
           score for documented unavoidable OEM/HAL quirk surface or inter-model
           spread with **`0` concrete `P0–P2` rubric defects** never blocks
@@ -392,23 +399,14 @@ applicable. Prioritize clarity and conciseness.
         To replicate the bug-finding effectiveness of opening a brand-new AI
         console on the repository, eliminate all author priming and attention
         dilution when dispatching verifiers:
-        - **Zero Author Narrative in All Verifier Briefs (Modes 1–5)**: In every
-          verifier brief, include: (a) the user's original problem statement or
-          bug symptoms verbatim, (b) the workspace path and target `git diff` /
-          `git show` command or raw evidence/draft file paths, and (c) standing
-          onboarding rules (`camera/AGENTS.md` scope invariants and read-only
-          discipline). **Never** include the author's hypothesis, design pitch,
-          rationale for why the fix is right, defect ledger, or a list of prior
-          review items asking the verifier to "confirm the fix is clean"—let
-          the verifier inspect the raw evidence, commit message, and full
-          updated code cold.
-        - **Evidence-First Blind Diagnosis & Two-Turn Read Barrier in Modes
-          2–5**: For non-diff audits (investigations, plans, test reports, and
-          trade-offs), instruct the verifier to read the raw failure logs, query
-          outputs, and surrounding source files **first** in its initial
-          tool-call turn and record its own independent diagnosis or numbers
-          *before* reading `<scratch_or_tmp>/draft_deliverable.md` in a
-          subsequent turn.
+        - **Zero Author Narrative, Two-Turn Read Barrier, Shared-Board Isolation
+          & Artifact-Backed Audit Handoff (`MULTI_MODEL_HARNESS.md`):** Keep
+          every verifier brief zero-primed (original symptoms, workspace/diff or
+          raw evidence/draft paths, and standing rules only; never author
+          narrative or prior ledger), enforce the Modes 2–5 **Two-Turn Read
+          Barrier** (raw evidence first, draft second), isolate shared-board
+          channels, and write multi-finding reports to a scratch/temp artifact
+          file (full coordinator brief rules in `MULTI_MODEL_HARNESS.md`).
         - **Post-Blind Adjudication Turn (Round 2+, Compact Tag Reply — Zero
           Report Rewrites):** Mode 1 Round 1 has no draft or prior ledger and
           runs in **1 single turn / 1 report**. Only *after* the Round 2+
@@ -431,45 +429,77 @@ applicable. Prioritize clarity and conciseness.
           branching), and (3) *Public API Contract, Caller Parity & Section 6.A
           User-Impact Gate* (honoring Javadoc contracts, preserving intentional
           behaviors, and rejecting test-only skips for user-triggerable flows).
-        - **Shared Message Board / Channel Isolation**: In multi-agent board or
-          shared-channel environments, explicitly instruct clean-context
-          verifiers **never** to read prior board messages or earlier verifier
-          threads so their audit remains uncontaminated.
         - **Per-CL Granularity, Cross-CL Stack Pass & Fix-Scope Boundary Rule**:
           - *Per-CL Granularity (No Batch Dilution):* Never bundle a multi-CL
             stack or a large batch of unrelated bug fixes into a single verifier
-            pass. Scope each clean-context verifier worker to **1 logical
-            CL/commit** (or a cohesive unit of related files/issues), spawning
-            parallel per-CL workers when auditing multiple changes, and follow
-            per-CL reviews on a multi-commit stack with **one stack-level
-            integration pass** (`git log -p base..HEAD`) to verify cross-CL
-            contracts and `Multi-Commit Stack Hygiene`.
+            pass. Resolve the stack tip upfront (via `git log` or related-CL
+            metadata), scope each clean-context verifier worker to **1 logical
+            CL/commit** (passing the stack tip revision) or a cohesive unit of
+            related files/issues, spawn parallel per-CL workers for batches, and
+            follow per-CL reviews on a stack with **one stack-level integration
+            pass** (`git log -p base..HEAD`) to verify cross-CL contracts,
+            filter per-CL findings via `git diff <cl>..<tip>`, and enforce
+            `Multi-Commit Stack Hygiene`.
           - *Fix-Scope Boundary Rule (Wide Context Reading vs. Strict Scope
-            Isolation):* Reading surrounding classes and callers widely is
-            mandatory to understand invariants, answer architectural questions,
-            and prevent regressions, while handling scope gracefully (`Strict
-            Scope Isolation`). Verifiers must separate: (i) **In-Scope Defects
-            / Regressions** (bugs, race conditions, resource leaks, incomplete
-            fixes along the modified boundary, or regressions introduced by the
-            change), which are graded `Critical` / `High` / `Medium` (`P0-P2`)
-            and block convergence, from (ii) **Pre-Existing / Out-of-Scope
-            Observations** (pre-existing design trade-offs in untouched callers,
-            follow-up refactoring ideas, or subjective CL-splitting preferences
-            on a cohesive fix), which are still reported as helpful
-            architectural context (for user Q&A or follow-up tracking bugs) and
-            labeled `[Optional / Out-of-Scope]` (`Low / P3`) so they **never**
-            block the `0 OPEN Critical/High/Medium` convergence exit gate or
-            force out-of-scope edits. Non-causal Bucket `(c)` files/hunks
-            *inside the modified diff* (`Hunk-Necessity Gate` in
-            `camerax-guidelines-governance`, including `Self-Inflicted Cascade`
-            and avoidable DI/module churn) are in-scope `P2` (`Elegance <=
-            8/10`), never `[Optional / Out-of-Scope]` `P3`.
-          - *Artifact-Backed Audit Handoff:* For detailed multi-finding audits,
-            instruct verifiers to write the full structured report (complete
-            code snippets and `file:line` proofs) to a scratch/temp file (e.g.,
-            `<scratch_or_tmp>/verifier_<name>_r<N>.md`) and return a concise
-            summary table + file path so communication channels remain
-            high-signal without losing detail.
+            Isolation & 5-Field Falsify-Before-Post Gate):* Reading surrounding
+            classes and callers widely is mandatory to understand invariants,
+            answer architectural questions, and prevent regressions, while
+            handling scope gracefully (`Strict Scope Isolation`). Verifiers must
+            separate: (i) **In-Scope Defects / Regressions** (bugs, race
+            conditions, resource leaks, incomplete fixes along the modified
+            boundary, or regressions introduced by the change), which are graded
+            `Critical` / `High` / `Medium` (`P0-P2`) and block convergence, from
+            (ii) **Pre-Existing / Out-of-Scope Observations** (pre-existing
+            design trade-offs in untouched callers, follow-up refactoring ideas,
+            or subjective CL-splitting preferences on a cohesive fix), which are
+            still reported as helpful architectural context (for user Q&A or
+            follow-up tracking bugs) and labeled `[Optional / Out-of-Scope]`
+            (`Low / P3`) so they **never** block the `0 OPEN
+            Critical/High/Medium` convergence exit gate or force out-of-scope
+            edits. Non-causal Bucket `(c)` files/hunks *inside the modified
+            diff* (`Hunk-Necessity Gate` in `camerax-guidelines-governance`,
+            including `Self-Inflicted Cascade` and avoidable DI/module churn)
+            are in-scope `P2` (`Elegance <= 8/10`), never `[Optional /
+            Out-of-Scope]` `P3`.
+            - *Falsify-Before-Post Gate (Mode 1 — Mandatory 5-Field Evidence
+              Tuple):* Before grading any Mode 1 finding `P0-P2` blocking, try
+              to disprove it across all 5 checks. An affirmatively **falsified**
+              field (Fields 1–4 or Field 5 calibration) drops the blocking
+              finding (or downgrades it to `[Optional / Out-of-Scope]` `P3` only
+              if factually valid); a finding with any unchecked (`UNVERIFIED`)
+              field stays `OPEN` at its graded priority for the Hard Convergence
+              Exit Gate until verified at `file:line`, and inapplicable fields
+              (e.g., spec for an internal race, or prod-caller for Bucket `(c)`
+              dead code) are `N/A`:
+              1. *Introduced-by*: diff `base` vs. target CL (including moved
+                 code from deleted files); unchanged pre-existing behavior is
+                 `P3` unless blast radius or a contract materially worsens, or
+                 it is an incomplete fix of the CL's target defect along the
+                 modified boundary.
+              2. *Reachable (Runtime & Classpath)*: for internal prod defects
+                 confirm `>= 1` live prod caller at stack tip (for public APIs
+                 or test CLs verify the API/test entrypoint; `N/A` for Bucket
+                 `(c)` dead-code hunks and Elegance `(a)-(f)` structural
+                 deficits), trace actual executor serialization and inline vs.
+                 async future completion, and check same-package `src/test/`
+                 shadow overrides (e.g., test-source `DeviceQuirks`) plus
+                 passing `Test:` runs.
+              3. *Survives Stack Tip*: on multi-CL stacks, inspect
+                 `git diff <cl>..<tip>` so transitional code deleted later is
+                 not blocked (unless it breaks the intermediate CL's
+                 build/tests) and cross-CL repeats collapse to one site.
+                 Elegance `(f)` stack-atomicity / intra-stack self-churn
+                 findings stay in-scope (report once at stack level; `N/A` for
+                 Field 3 downgrade).
+              4. *Spec & Norm Grounded*: verify platform-throw claims against
+                 actual Android/Camera2 Javadoc or framework source, and compare
+                 against primary codebase norms.
+              5. *Fix Feasible & Calibrated*: if a suggested fix is infeasible
+                 (missing tip symbols, broken null/fallback or module-dep
+                 contracts), revise the suggestion rather than downgrading a
+                 defect whose Fields 1–4 hold; only calibration misfires (SPI
+                 churn vs. severity, commit-trailer `RelNote:` or JUnit-style
+                 preferences) downgrade to `P3`.
     *   **Independent Verifier Onboarding ("New Engineer Brain"):** Each
         spawned verifier sub-agent (`verifier-r1`, `verifier-r2`, `verifier-r3`,
         up to `verifier-r5` when auto-scaling) must start with a clean context
@@ -518,83 +548,52 @@ applicable. Prioritize clarity and conciseness.
              (never 80–120 line micro-slices).
     *   **Autonomous Multi-Round Convergence Loop (Adaptive 1-Turn Read-Only
         Audit & Code Convergence up to 5 Rounds):**
-        0. *Adaptive Read-Only Depth vs. Multi-Round Code Convergence:*
-           For read-only reviews, triage analyses, architectural plans, or
-           technical Q&A where no repository code edits are made by the agent,
-           exit after **1 cross-family pass** (lightweight) or **2 parallel
-           cross-family verifiers in 1 turn** (non-trivial/architectural; see
-           item 7). Run a focused Round 2 on read-only tasks only under the
-           Fundamental-Pivot Anti-Ping-Pong Guard; iterative multi-round
-           convergence (R2–R5) is reserved for code-change repair loops.
-        1. *Autonomous Multi-Turn Execution:* Execute rounds continuously
-           without pausing between intermediate fix passes (full loop rule in
-           `MULTI_MODEL_HARNESS.md`).
-        2. *Ephemeral Convergence Defect Ledger
-           (`<scratch_or_tmp>/convergence_ledger.md`):* Orchestrators track
-           every finding across rounds in a scratch ledger (never committed or
-           shown in cold Turn 1; full state-machine spec in
-           `MULTI_MODEL_HARNESS.md`): `OPEN (R{n})` -> `PATCHED_PENDING_REAUDIT
-           (v{n+1})` -> `VERIFIED_RESOLVED` / `REGRESSED`,
-           `REVERTED_VERIFICATION_FAILURE` (revert broken fixes to `OPEN`),
-           `DISMISSED_WITH_PROOF` (`file:line` proof adjudicated `UPHELD` or
-           `REJECTED` -> `OPEN`), and `ESCALATED`.
-        3. *Priority-Ordered Repair (`P0 -> P1 -> P2 -> P3`) & Cross-Diff
-           Pattern Sweep:* Apply fixes in order (`P0 Architectural/Lifecycle` ->
-           `P1 Functional/Concurrency` -> `P2 Local Logic` -> `P3 Style`),
-           sweep the entire diff/stack and surrounding class for every instance
-           of any fixed anti-pattern, and run 1 bounded post-fix holistic
-           simplification pass on `base..HEAD` before final upload.
-        4. *Dynamic Multi-Round Scaling & Hard Convergence Exit Gate:*
-           - **Rounds 1 -> 2 (-> 3) & Auto-Extension (Rounds 4–5):** Spawn
-             fresh cross-family verifiers (`verifier-r1` -> fix ->
-             `verifier-r2`, adding `verifier-r3` when R2 finds `P0-P2` issues or
-             semantic edits; auto-extending through `verifier-r4`/`verifier-r5`
-             while `progress_made == true`, or marking stalled items
-             `ESCALATED` per `MULTI_MODEL_HARNESS.md`).
-           - **Hard Convergence Exit Gate:** Convergence requires the latest
-             clean-context round to report **`0` `OPEN`
-             (`Critical` / `High` / `Medium` or factual/architectural) issues,
-             `0` `REGRESSED` issues, `0` `PATCHED_PENDING_REAUDIT` items, AND
-             `0` unadjudicated `DISMISSED_WITH_PROOF` items** (never deliver
-             while `PATCHED_PENDING_REAUDIT` > 0).
-        5. *Recursive Post-Edit Re-Verification Invariant (Parallel !=
-           Sequential; Zero Unverified Semantic Edits):* Parallel verifiers on
-           the same snapshot count as **1 round**. Every semantic edit after a
-           round (or during Stage 2 compile/ErrorProne/lint/test/rebase fixes)
-           transitions to `PATCHED_PENDING_REAUDIT` and requires a fresh
-           clean-context round (mechanical `ktfmt`/import/typo edits exempt).
-        6. *Anti-Sunk-Cost Dismissal, CL-History Seeding & Anti-Oscillation
-           Lock:* Never silently discard `Critical`/`High`/`Medium` findings
-           (fix or `DISMISSED_WITH_PROOF`); seed `convergence_ledger.md` from
-           `git --no-lazy-fetch log -p` / Gerrit patchsets so solved bugs never
+        1. *Autonomous Execution, Defect Ledger & Priority Repair
+           (`MULTI_MODEL_HARNESS.md`):* Run rounds continuously without yielding
+           between fixes, tracking findings in
+           `<scratch_or_tmp>/convergence_ledger.md` (`OPEN`,
+           `PATCHED_PENDING_REAUDIT`, `VERIFIED_RESOLVED`, `REGRESSED`,
+           `REVERTED_VERIFICATION_FAILURE`, `DISMISSED_WITH_PROOF`,
+           `ESCALATED`), repairing in `P0 -> P3` order with a cross-diff pattern
+           sweep and bounded post-fix simplification on `base..HEAD`.
+        2. *Hard Convergence Exit Gate & Recursive Re-Verification
+           (`MULTI_MODEL_HARNESS.md`):* Convergence requires **`0` `OPEN`
+           (`Critical`/`High`/`Medium` or factual/architectural), `0`
+           `REGRESSED`, `0` `PATCHED_PENDING_REAUDIT`, AND `0` unadjudicated
+           `DISMISSED_WITH_PROOF` items** (parallel verifiers on 1 snapshot = 1
+           round; semantic edits re-trigger a fresh round, auto-extending R4–R5
+           while converging; mechanical `ktfmt`/import/typo edits exempt).
+        3. *CL-History Seeding & Anti-Oscillation Lock
+           (`MULTI_MODEL_HARNESS.md`):* Seed `convergence_ledger.md` from `git
+           --no-lazy-fetch log -p` / Gerrit patchsets so solved bugs never
            ping-pong back, reject reverts lacking a concrete failure mode, and
-           lock/surface (`ESCALATED`) any `v1 -> v2 -> v1` oscillation (while
-           holistically re-evaluating author-owned unreviewed CLs with `0`
-           assigned human reviewers and `0` human comments scoring `< 9/10` per
-           `MULTI_MODEL_HARNESS.md`).
-        7. *Flexible Early Exit (Adaptive Depth & Anti-Ping-Pong Guards — Full
+           mark `v1 -> v2 -> v1` oscillations `ESCALATED` (holistically
+           re-evaluating unreviewed author-owned CLs scoring `< 9/10`).
+        4. *Flexible Early Exit (Adaptive Depth & Anti-Ping-Pong Guards — Full
            Coordinator Rules in `MULTI_MODEL_HARNESS.md`):*
            - *Read-Only (`0` Repo Edits):* `1` cross-family blind pass
              (lightweight) or `2` parallel cross-family verifiers in `1` turn
-             (architectural/`DeviceQuirk`/HAL/5-Gate); coordinator-verified R1
-             merges log `VERIFIED_RESOLVED (coordinator-verified)`, spawning R2
-             only under the *Fundamental-Pivot Anti-Ping-Pong Guard*.
+             (non-trivial/architectural/`DeviceQuirk`/HAL/5-Gate);
+             coordinator-verified R1 merges log `VERIFIED_RESOLVED
+             (coordinator-verified)`, spawning R2 only under the
+             *Fundamental-Pivot Anti-Ping-Pong Guard* or **1 bounded
+             Pre-Delivery Author's-Advocate Falsification Pass** when a Mode 1
+             CL review drafts `>= 3` blockers or spans a stack (`1–2` direct;
+             `0` cost on clean CLs; never multi-round comment loops; full rules
+             in `MULTI_MODEL_HARNESS.md`).
            - *Post-Review Fix Sign-Off Fast-Path:* `1` opposite-vendor cold
              full-diff pass + inline Turn 2 adjudication (`100%
              VERIFIED_RESOLVED`, `0` `OPEN` `P0-P2`, `0` `REGRESSED`, `0`
              unadjudicated dismissals).
            - *Cold New Changes:* Cross-family R2 gate + Hard Convergence Exit
              Gate (auto-scaling R3–R5 while converging).
-    *   **Read-Only Verifier, Search Discipline & Watchdog Recovery:**
-        Verifier sub-agents must never edit repository files, run build/Gradle
-        tasks, or run unbounded `find` / recursive `grep` commands across
-        virtual/network filesystems or the repository root (prefer indexed code
-        search, direct file reads, or path-scoped `git status -- camera/` and
-        `git diff aosp/androidx-main...HEAD -- camera/`). Verifiers must
-        terminate any lingering background shell tasks before exiting so parent
-        sessions never hang waiting on child processes, and orchestrators should
-        use a watchdog timeout to recover if a sub-agent stalls on an orphaned
-        background process (see `AGENTS_INTERNAL.md` when configured).
+    *   **Read-Only Verifier, Search Discipline & Watchdog Recovery
+        (`MULTI_MODEL_HARNESS.md`):** Verifiers stay strictly read-only (never
+        edit repo files or run build/Gradle tasks), avoid unbounded
+        `find`/`grep` across virtual/network filesystems or the repository root
+        (prefer indexed search, direct reads, or `-- camera/` diffs), and kill
+        lingering background tasks before exiting (full orchestrator watchdog
+        rules in `MULTI_MODEL_HARNESS.md`).
 7.  **Finalize / Present Deliverable:** Present the verified deliverable (noting
     the verification mode and rounds completed) or proceed to the pre-upload
     quality gate before committing or uploading.
