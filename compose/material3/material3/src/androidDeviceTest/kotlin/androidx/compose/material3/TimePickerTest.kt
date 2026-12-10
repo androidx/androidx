@@ -93,7 +93,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.then
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.intl.LocaleList
@@ -1174,10 +1176,6 @@ class TimePickerTest {
         rule.onNodeWithText("10").performTextReplacement("12")
         rule.waitForIdle()
 
-        // Fire a final hardware keystroke (e.g. '0') to trigger the onKeyEvent logic
-        rule.onAllNodesWithText("12").onFirst().performKeyInput { pressKey(Key.Zero) }
-        rule.waitForIdle()
-
         // Verify focus behavior
         assertThat(state.selection).isEqualTo(TimePickerSelectionMode.Minute)
     }
@@ -1391,6 +1389,35 @@ class TimePickerTest {
             assertThat(state.isHourInputValid).isTrue()
             assertThat(state.selection).isEqualTo(TimePickerSelectionMode.Hour)
         }
+    }
+
+    @Test
+    fun timeInput_cursorMove_doesNotAutoAdvanceFocus() {
+        val state = TimePickerState(initialHour = 10, initialMinute = 23, is24Hour = false)
+
+        rule.setMaterialContent(lightColorScheme()) { TimeInput(state = state) }
+
+        // Tapping an already-focused 2-digit hour repositions the cursor without modifying text
+        rule.onNodeWithText("10").performClick()
+        rule.waitForIdle()
+        rule.runOnIdle { assertThat(state.selection).isEqualTo(TimePickerSelectionMode.Hour) }
+
+        rule.onNodeWithText("10").performKeyInput {
+            pressKey(Key.MoveHome)
+            pressKey(Key.DirectionRight)
+            // Select [0, 1) and collapse selection without modifying text
+            pressKey(Key.MoveHome)
+            withKeyDown(Key.ShiftLeft) { pressKey(Key.DirectionRight) }
+            pressKey(Key.DirectionRight)
+        }
+
+        rule.waitForIdle()
+
+        rule.runOnIdle { assertThat(state.selection).isEqualTo(TimePickerSelectionMode.Hour) }
+        rule
+            .onNodeWithText("10")
+            .assert(isFocused())
+            .assert(expectValue(SemanticsProperties.TextSelectionRange, TextRange(1)))
     }
 
     @Test
