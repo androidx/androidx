@@ -10,10 +10,6 @@ open annotation class androidx.compose.animation/ExperimentalAnimationApi : kotl
     constructor <init>() // androidx.compose.animation/ExperimentalAnimationApi.<init>|<init>(){}[0]
 }
 
-open annotation class androidx.compose.animation/ExperimentalLookaheadAnimationVisualDebugApi : kotlin/Annotation { // androidx.compose.animation/ExperimentalLookaheadAnimationVisualDebugApi|null[0]
-    constructor <init>() // androidx.compose.animation/ExperimentalLookaheadAnimationVisualDebugApi.<init>|<init>(){}[0]
-}
-
 open annotation class androidx.compose.animation/ExperimentalSharedTransitionApi : kotlin/Annotation { // androidx.compose.animation/ExperimentalSharedTransitionApi|null[0]
     constructor <init>() // androidx.compose.animation/ExperimentalSharedTransitionApi.<init>|<init>(){}[0]
 }
@@ -241,6 +237,20 @@ final class androidx.compose.animation/FadeConfig { // androidx.compose.animatio
     final fun toString(): kotlin/String // androidx.compose.animation/FadeConfig.toString|toString(){}[0]
 }
 
+final class androidx.compose.animation/LookaheadAnimationVisualDebugConfig { // androidx.compose.animation/LookaheadAnimationVisualDebugConfig|null[0]
+    constructor <init>(kotlin/Boolean = ..., androidx.compose.ui.graphics/Color = ...) // androidx.compose.animation/LookaheadAnimationVisualDebugConfig.<init>|<init>(kotlin.Boolean;androidx.compose.ui.graphics.Color){}[0]
+
+    final val activeElementColor // androidx.compose.animation/LookaheadAnimationVisualDebugConfig.activeElementColor|{}activeElementColor[0]
+        final fun <get-activeElementColor>(): androidx.compose.ui.graphics/Color // androidx.compose.animation/LookaheadAnimationVisualDebugConfig.activeElementColor.<get-activeElementColor>|<get-activeElementColor>(){}[0]
+    final val showKeyLabels // androidx.compose.animation/LookaheadAnimationVisualDebugConfig.showKeyLabels|{}showKeyLabels[0]
+        final fun <get-showKeyLabels>(): kotlin/Boolean // androidx.compose.animation/LookaheadAnimationVisualDebugConfig.showKeyLabels.<get-showKeyLabels>|<get-showKeyLabels>(){}[0]
+
+    final fun copy(kotlin/Boolean = ..., androidx.compose.ui.graphics/Color = ...): androidx.compose.animation/LookaheadAnimationVisualDebugConfig // androidx.compose.animation/LookaheadAnimationVisualDebugConfig.copy|copy(kotlin.Boolean;androidx.compose.ui.graphics.Color){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // androidx.compose.animation/LookaheadAnimationVisualDebugConfig.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // androidx.compose.animation/LookaheadAnimationVisualDebugConfig.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // androidx.compose.animation/LookaheadAnimationVisualDebugConfig.toString|toString(){}[0]
+}
+
 final class androidx.compose.animation/MutableContentTransform { // androidx.compose.animation/MutableContentTransform|null[0]
     constructor <init>(androidx.compose.animation/MutableTransform, androidx.compose.animation/MutableTransform) // androidx.compose.animation/MutableContentTransform.<init>|<init>(androidx.compose.animation.MutableTransform;androidx.compose.animation.MutableTransform){}[0]
     constructor <init>(kotlin/Boolean, kotlin/Boolean, kotlin/Function0<androidx.compose.ui.geometry/Offset>?, kotlin/Function0<androidx.compose.ui.geometry/Offset>?) // androidx.compose.animation/MutableContentTransform.<init>|<init>(kotlin.Boolean;kotlin.Boolean;kotlin.Function0<androidx.compose.ui.geometry.Offset>?;kotlin.Function0<androidx.compose.ui.geometry.Offset>?){}[0]
@@ -359,6 +369,8 @@ final object androidx.compose.animation/SharedTransitionDefaults { // androidx.c
     final object SharedContentConfig : androidx.compose.animation/SharedTransitionScope.SharedContentConfig // androidx.compose.animation/SharedTransitionDefaults.SharedContentConfig|null[0]
 }
 
+final val androidx.compose.animation/LocalLookaheadAnimationVisualDebugConfig // androidx.compose.animation/LocalLookaheadAnimationVisualDebugConfig|{}LocalLookaheadAnimationVisualDebugConfig[0]
+    final fun <get-LocalLookaheadAnimationVisualDebugConfig>(): androidx.compose.runtime/ProvidableCompositionLocal<androidx.compose.animation/LookaheadAnimationVisualDebugConfig?> // androidx.compose.animation/LocalLookaheadAnimationVisualDebugConfig.<get-LocalLookaheadAnimationVisualDebugConfig>|<get-LocalLookaheadAnimationVisualDebugConfig>(){}[0]
 final val androidx.compose.animation/VectorConverter // androidx.compose.animation/VectorConverter|@androidx.compose.ui.graphics.Color.Companion{}VectorConverter[0]
     final fun (androidx.compose.ui.graphics/Color.Companion).<get-VectorConverter>(): kotlin/Function1<androidx.compose.ui.graphics.colorspace/ColorSpace, androidx.compose.animation.core/TwoWayConverter<androidx.compose.ui.graphics/Color, androidx.compose.animation.core/AnimationVector4D>> // androidx.compose.animation/VectorConverter.<get-VectorConverter>|<get-VectorConverter>@androidx.compose.ui.graphics.Color.Companion(){}[0]
 final val androidx.compose.animation/androidx_compose_animation_AndroidFlingSpline_FlingResult$stableprop // androidx.compose.animation/androidx_compose_animation_AndroidFlingSpline_FlingResult$stableprop|#static{}androidx_compose_animation_AndroidFlingSpline_FlingResult$stableprop[0]
@@ -371,6 +383,7 @@ final val androidx.compose.animation/androidx_compose_animation_EnterTransition$
 final val androidx.compose.animation/androidx_compose_animation_ExitTransition$stableprop // androidx.compose.animation/androidx_compose_animation_ExitTransition$stableprop|#static{}androidx_compose_animation_ExitTransition$stableprop[0]
 final val androidx.compose.animation/androidx_compose_animation_FadeConfig$stableprop // androidx.compose.animation/androidx_compose_animation_FadeConfig$stableprop|#static{}androidx_compose_animation_FadeConfig$stableprop[0]
 final val androidx.compose.animation/androidx_compose_animation_FlingCalculator_FlingInfo$stableprop // androidx.compose.animation/androidx_compose_animation_FlingCalculator_FlingInfo$stableprop|#static{}androidx_compose_animation_FlingCalculator_FlingInfo$stableprop[0]
+final val androidx.compose.animation/androidx_compose_animation_LookaheadAnimationVisualDebugConfig$stableprop // androidx.compose.animation/androidx_compose_animation_LookaheadAnimationVisualDebugConfig$stableprop|#static{}androidx_compose_animation_LookaheadAnimationVisualDebugConfig$stableprop[0]
 final val androidx.compose.animation/androidx_compose_animation_MutableContentTransform$stableprop // androidx.compose.animation/androidx_compose_animation_MutableContentTransform$stableprop|#static{}androidx_compose_animation_MutableContentTransform$stableprop[0]
 final val androidx.compose.animation/androidx_compose_animation_MutableTransform$stableprop // androidx.compose.animation/androidx_compose_animation_MutableTransform$stableprop|#static{}androidx_compose_animation_MutableTransform$stableprop[0]
 final val androidx.compose.animation/androidx_compose_animation_ScaleConfig$stableprop // androidx.compose.animation/androidx_compose_animation_ScaleConfig$stableprop|#static{}androidx_compose_animation_ScaleConfig$stableprop[0]
@@ -421,6 +434,7 @@ final fun androidx.compose.animation/androidx_compose_animation_EnterTransition$
 final fun androidx.compose.animation/androidx_compose_animation_ExitTransition$stableprop_getter(): kotlin/Int // androidx.compose.animation/androidx_compose_animation_ExitTransition$stableprop_getter|androidx_compose_animation_ExitTransition$stableprop_getter(){}[0]
 final fun androidx.compose.animation/androidx_compose_animation_FadeConfig$stableprop_getter(): kotlin/Int // androidx.compose.animation/androidx_compose_animation_FadeConfig$stableprop_getter|androidx_compose_animation_FadeConfig$stableprop_getter(){}[0]
 final fun androidx.compose.animation/androidx_compose_animation_FlingCalculator_FlingInfo$stableprop_getter(): kotlin/Int // androidx.compose.animation/androidx_compose_animation_FlingCalculator_FlingInfo$stableprop_getter|androidx_compose_animation_FlingCalculator_FlingInfo$stableprop_getter(){}[0]
+final fun androidx.compose.animation/androidx_compose_animation_LookaheadAnimationVisualDebugConfig$stableprop_getter(): kotlin/Int // androidx.compose.animation/androidx_compose_animation_LookaheadAnimationVisualDebugConfig$stableprop_getter|androidx_compose_animation_LookaheadAnimationVisualDebugConfig$stableprop_getter(){}[0]
 final fun androidx.compose.animation/androidx_compose_animation_MutableContentTransform$stableprop_getter(): kotlin/Int // androidx.compose.animation/androidx_compose_animation_MutableContentTransform$stableprop_getter|androidx_compose_animation_MutableContentTransform$stableprop_getter(){}[0]
 final fun androidx.compose.animation/androidx_compose_animation_MutableTransform$stableprop_getter(): kotlin/Int // androidx.compose.animation/androidx_compose_animation_MutableTransform$stableprop_getter|androidx_compose_animation_MutableTransform$stableprop_getter(){}[0]
 final fun androidx.compose.animation/androidx_compose_animation_ScaleConfig$stableprop_getter(): kotlin/Int // androidx.compose.animation/androidx_compose_animation_ScaleConfig$stableprop_getter|androidx_compose_animation_ScaleConfig$stableprop_getter(){}[0]

@@ -169,17 +169,22 @@ private data class SharedTransitionScopeRootModifierElement(
     }
 }
 
-@OptIn(ExperimentalLookaheadAnimationVisualDebugApi::class)
 private class SharedTransitionScopeRootModifierNode(sharedScope: SharedTransitionScopeImpl) :
     Modifier.Node(), LayoutModifierNode, DrawModifierNode, CompositionLocalConsumerModifierNode {
 
     override fun onAttach() {
         super.onAttach()
         sharedScope.invalidateOverlay = { invalidateDraw() }
+        // Restart the debug progress animation if this node is re-attached while a transition is
+        // still active, since onDetach cancels it and activeness may not change after re-attach.
+        if (sharedScope.isTransitionActive) {
+            sharedScope.attachLookaheadAnimationVisualDebugHelper()
+        }
     }
 
     override fun onDetach() {
         sharedScope.invalidateOverlay = null
+        sharedScope.detachLookaheadAnimationVisualDebugHelper()
     }
 
     var sharedScope: SharedTransitionScopeImpl = sharedScope
@@ -195,16 +200,22 @@ private class SharedTransitionScopeRootModifierNode(sharedScope: SharedTransitio
                 if (!isLookingAhead) {
                     sharedScope.root = coords
                     if (isLookaheadAnimationVisualDebuggingEnabled) {
-                        if (currentValueOf(LocalLookaheadAnimationVisualDebugConfig).isEnabled) {
+                        if (currentValueOf(LocalLookaheadAnimationVisualDebugConfig) != null) {
                             if (sharedScope.lookaheadAnimationVisualDebugHelper == null) {
                                 sharedScope.lookaheadAnimationVisualDebugHelper =
                                     LookaheadAnimationVisualDebugHelper()
+                                if (sharedScope.isTransitionActive) {
+                                    sharedScope.attachLookaheadAnimationVisualDebugHelper()
+                                }
                             }
                             sharedScope.lookaheadAnimationVisualDebugHelper!!
                                 .updateDrawingCoordinates(
                                     coords.findRootCoordinates().positionInRoot(),
                                     sharedScope.lookaheadRoot.size,
                                 )
+                        } else {
+                            sharedScope.detachLookaheadAnimationVisualDebugHelper()
+                            sharedScope.lookaheadAnimationVisualDebugHelper = null
                         }
                     }
                 } else {
@@ -221,16 +232,20 @@ private class SharedTransitionScopeRootModifierNode(sharedScope: SharedTransitio
         if (isLookaheadAnimationVisualDebuggingEnabled) {
             val lookaheadAnimationVisualDebugConfig =
                 currentValueOf(LocalLookaheadAnimationVisualDebugConfig)
-            if (lookaheadAnimationVisualDebugConfig.isEnabled && sharedScope.isTransitionActive) {
-                with(sharedScope.lookaheadAnimationVisualDebugHelper!!) {
-                    drawOverlay(lookaheadAnimationVisualDebugConfig.overlayColor)
+            val visualDebugHelper =
+                if (lookaheadAnimationVisualDebugConfig != null && sharedScope.isTransitionActive) {
+                    sharedScope.lookaheadAnimationVisualDebugHelper
+                } else {
+                    null
+                }
+            if (visualDebugHelper != null) {
+                with(visualDebugHelper) {
+                    drawOverlay(lookaheadAnimationVisualDebugConfig!!.overlayColor)
                 }
             }
             sharedScope.drawInOverlay(this, requireGraphicsContext())
-            if (lookaheadAnimationVisualDebugConfig.isEnabled && sharedScope.isTransitionActive) {
-                with(sharedScope.lookaheadAnimationVisualDebugHelper!!) {
-                    drawGlobalVisualizations()
-                }
+            if (visualDebugHelper != null) {
+                with(visualDebugHelper) { drawGlobalVisualizations() }
             }
         } else {
             sharedScope.drawInOverlay(this, requireGraphicsContext())
@@ -1405,7 +1420,6 @@ internal constructor(lookaheadScope: LookaheadScope, val coroutineScope: Corouti
     // flag on the shared transition scope level.
     private var activeTransitionEntryCount = 0
 
-    @OptIn(ExperimentalLookaheadAnimationVisualDebugApi::class)
     internal fun onNodeTransitionActivenessChanged(active: Boolean) {
         if (active) {
             activeTransitionEntryCount++
@@ -1416,23 +1430,23 @@ internal constructor(lookaheadScope: LookaheadScope, val coroutineScope: Corouti
         if (isActive != isTransitionActive) {
             isTransitionActive = isActive
             if (!isActive) {
-                attachLookaheadAnimationVisualDebugHelper()
+                detachLookaheadAnimationVisualDebugHelper()
                 sharedElements.forEachValue { element -> element.onSharedTransitionFinished() }
             } else {
-                detachLookaheadAnimationVisualDebugHelper()
+                attachLookaheadAnimationVisualDebugHelper()
             }
         }
     }
 
-    private fun attachLookaheadAnimationVisualDebugHelper() {
+    internal fun attachLookaheadAnimationVisualDebugHelper() {
         if (isLookaheadAnimationVisualDebuggingEnabled) {
             lookaheadAnimationVisualDebugHelper?.onAttach(coroutineScope)
         }
     }
 
-    private fun detachLookaheadAnimationVisualDebugHelper() {
+    internal fun detachLookaheadAnimationVisualDebugHelper() {
         if (isLookaheadAnimationVisualDebuggingEnabled) {
-            lookaheadAnimationVisualDebugHelper?.onDetach(coroutineScope)
+            lookaheadAnimationVisualDebugHelper?.onDetach()
         }
     }
 

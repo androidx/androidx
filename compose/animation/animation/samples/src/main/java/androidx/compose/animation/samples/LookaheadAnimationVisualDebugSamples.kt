@@ -18,9 +18,8 @@ package androidx.compose.animation.samples
 
 import androidx.annotation.Sampled
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.CustomizedLookaheadAnimationVisualDebugging
-import androidx.compose.animation.ExperimentalLookaheadAnimationVisualDebugApi
-import androidx.compose.animation.LookaheadAnimationVisualDebugging
+import androidx.compose.animation.LocalLookaheadAnimationVisualDebugConfig
+import androidx.compose.animation.LookaheadAnimationVisualDebugConfig
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,17 +38,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 @Suppress("DisallowLookaheadAnimationVisualDebug")
-@OptIn(ExperimentalLookaheadAnimationVisualDebugApi::class)
 @Sampled
 @Composable
 fun LookaheadAnimationVisualDebuggingSample() {
     var isExpanded by remember { mutableStateOf(false) }
-    // Wrap content with LookaheadAnimationVisualDebugging to enable visual debugging.
-    // Optional parameters allow color customization and decision of whether to show key labels.
-    // Note that enabling LookaheadAnimationVisualDebugging affects the entire UI subtree generated
-    // by the content lambda. It applies to all descendants, regardless of whether they are defined
-    // within the same lexical scope.
-    LookaheadAnimationVisualDebugging(isShowKeyLabelEnabled = true) {
+    // Provide a non-null LookaheadAnimationVisualDebugConfig to enable visual debugging for all
+    // descendants in the subtree, regardless of whether they are defined in the same lexical scope.
+    CompositionLocalProvider(
+        LocalLookaheadAnimationVisualDebugConfig provides
+            LookaheadAnimationVisualDebugConfig(showKeyLabels = true)
+    ) {
         SharedTransitionLayout(Modifier.fillMaxSize().clickable { isExpanded = !isExpanded }) {
             AnimatedVisibility(visible = isExpanded) {
                 Box(
@@ -77,20 +76,22 @@ fun LookaheadAnimationVisualDebuggingSample() {
 }
 
 @Suppress("DisallowLookaheadAnimationVisualDebug")
-@OptIn(ExperimentalLookaheadAnimationVisualDebugApi::class)
 @Sampled
 @Composable
-fun CustomizedLookaheadAnimationVisualDebuggingSample() {
+fun LookaheadAnimationVisualDebugColorSample() {
     var isExpanded by remember { mutableStateOf(false) }
-    // Wrap content with LookaheadAnimationVisualDebugging to enable visual debugging.
-    // Optional parameters allow color customization and decision of whether to show key labels.
-    // Note that enabling LookaheadAnimationVisualDebugging affects the entire UI subtree generated
-    // by the content lambda. It applies to all descendants, regardless of whether they are defined
-    // within the same lexical scope.
-    LookaheadAnimationVisualDebugging {
-        // Wrap content with CustomizedLookaheadAnimationVisualDebugging to customize the color of
-        // the bounds visualizations in the specified scope.
-        CustomizedLookaheadAnimationVisualDebugging(Color.Black) {
+    // Provide a non-null LookaheadAnimationVisualDebugConfig to enable visual debugging.
+    CompositionLocalProvider(
+        LocalLookaheadAnimationVisualDebugConfig provides LookaheadAnimationVisualDebugConfig()
+    ) {
+        // Override activeElementColor for a subtree via copy() so other settings are preserved and
+        // debugging stays disabled if the outer config is null.
+        CompositionLocalProvider(
+            LocalLookaheadAnimationVisualDebugConfig provides
+                LocalLookaheadAnimationVisualDebugConfig.current?.copy(
+                    activeElementColor = Color.Blue
+                )
+        ) {
             SharedTransitionLayout(Modifier.fillMaxSize().clickable { isExpanded = !isExpanded }) {
                 AnimatedVisibility(visible = isExpanded) {
                     Box(

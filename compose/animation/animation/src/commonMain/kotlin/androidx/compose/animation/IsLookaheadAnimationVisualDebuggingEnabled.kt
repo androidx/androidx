@@ -17,13 +17,14 @@
 package androidx.compose.animation
 
 /**
- * True by default, but does not turn on animation visual debugging unless content is wrapped with
- * AnimationVisualDebugScope and isEnabled == true in AnimationVisualDebugGlobalConfig. When
- * compiling with R8, this is automatically set to false and all relevant code is stripped out.
+ * True by default, but does not turn on animation visual debugging unless a non-null
+ * [LookaheadAnimationVisualDebugConfig] is provided via [LocalLookaheadAnimationVisualDebugConfig].
+ * When compiling with R8, this is automatically set to false and all internal visual debugging code
+ * is stripped out.
  *
- * Opt out of stripping by adding the following to their proguard-rules.pro: -assumevalues class
+ * Opt out of stripping by adding the following to proguard-rules.pro: `-assumevalues class
  * androidx.compose.animation.IsLookaheadAnimationVisualDebuggingEnabledKt { boolean
- * isLookaheadAnimationVisualDebuggingForceEnabled return true; }
+ * isLookaheadAnimationVisualDebuggingForceEnabled return true; }`
  */
 internal inline val isLookaheadAnimationVisualDebuggingEnabled: Boolean
     get() =

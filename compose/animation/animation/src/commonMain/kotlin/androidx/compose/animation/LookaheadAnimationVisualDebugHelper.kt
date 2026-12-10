@@ -30,8 +30,6 @@ import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -52,6 +50,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -72,7 +71,7 @@ internal class LookaheadAnimationVisualDebugHelper() {
 
     private val restartProgress = Animatable(0f)
 
-    private var isProgressAnimationRunning = false
+    private var progressAnimationJob: Job? = null
 
     var sharedTransitionScopeOffset: Offset = Offset.Zero
     var sharedTransitionScopeSize: IntSize = IntSize.Zero
@@ -93,48 +92,40 @@ internal class LookaheadAnimationVisualDebugHelper() {
         )
 
     internal fun onAttach(coroutineScope: CoroutineScope) {
-        if (!isProgressAnimationRunning) {
-            isProgressAnimationRunning = true
+        if (progressAnimationJob?.isActive != true) {
+            progressAnimationJob = coroutineScope.launch {
+                // Start reverse animation
+                launch {
+                    reverseProgress.snapTo(0f)
+                    reverseProgress.animateTo(
+                        targetValue = 1f,
+                        animationSpec =
+                            infiniteRepeatable(
+                                animation = tween(500, easing = LinearEasing),
+                                repeatMode = RepeatMode.Reverse,
+                            ),
+                    )
+                }
 
-            // Start reverse animation
-            coroutineScope.launch {
-                reverseProgress.snapTo(0f)
-                reverseProgress.animateTo(
-                    targetValue = 1f,
-                    animationSpec =
-                        infiniteRepeatable(
-                            animation = tween(500, easing = LinearEasing),
-                            repeatMode = RepeatMode.Reverse,
-                        ),
-                )
-            }
-
-            // Start restart animation
-            coroutineScope.launch {
-                restartProgress.snapTo(0f)
-                restartProgress.animateTo(
-                    targetValue = 1f,
-                    animationSpec =
-                        infiniteRepeatable(
-                            animation = tween(1000, easing = LinearEasing),
-                            repeatMode = RepeatMode.Restart,
-                        ),
-                )
+                // Start restart animation
+                launch {
+                    restartProgress.snapTo(0f)
+                    restartProgress.animateTo(
+                        targetValue = 1f,
+                        animationSpec =
+                            infiniteRepeatable(
+                                animation = tween(1000, easing = LinearEasing),
+                                repeatMode = RepeatMode.Restart,
+                            ),
+                    )
+                }
             }
         }
     }
 
-    internal fun onDetach(coroutineScope: CoroutineScope) {
-        if (isProgressAnimationRunning) {
-            isProgressAnimationRunning = false
-            coroutineScope.launch {
-                // Stop reverse animation
-                reverseProgress.stop()
-
-                // Stop restart animation
-                restartProgress.stop()
-            }
-        }
+    internal fun onDetach() {
+        progressAnimationJob?.cancel()
+        progressAnimationJob = null
     }
 
     internal fun updateDrawingCoordinates(
@@ -146,7 +137,6 @@ internal class LookaheadAnimationVisualDebugHelper() {
     }
 
     @Suppress("PrimitiveInCollection")
-    @OptIn(ExperimentalLookaheadAnimationVisualDebugApi::class)
     internal fun ContentDrawScope.drawGlobalVisualizations() {
         val animatedDistance =
             (2 * sharedTransitionScopeSize.width + 2 * sharedTransitionScopeSize.height) *
@@ -203,7 +193,7 @@ internal class LookaheadAnimationVisualDebugHelper() {
 
     internal fun ContentDrawScope.drawInactiveVisualizations(
         inactiveElementColor: Color,
-        isShowKeyLabelEnabled: Boolean,
+        showKeyLabels: Boolean,
         strokeWidth: Float,
         key: Any,
         textMeasurer: TextMeasurer? = null,
@@ -218,7 +208,7 @@ internal class LookaheadAnimationVisualDebugHelper() {
         drawRect(color = inactiveElementColor, style = Stroke(width = strokeWidth))
 
         // Print shared element key
-        if (isShowKeyLabelEnabled) {
+        if (showKeyLabels) {
             if (textMeasurer != null) {
                 val textLayoutResult =
                     textMeasurer.measure(
@@ -242,14 +232,11 @@ internal class LookaheadAnimationVisualDebugHelper() {
         targetSize: Size,
         currentRect: Rect,
         center: Offset,
-        isShowKeyLabelEnabled: Boolean,
+        showKeyLabels: Boolean,
         strokeWidth: Float,
         key: Any,
         textMeasurer: TextMeasurer? = null,
     ) {
-        // Necessary for testing purposes
-        if (animationColor == Color.Transparent) return
-
         val highlightWidth = strokeWidth * 2f
 
         // If there is no specified color, choose a "random" color out of the default list
@@ -331,7 +318,7 @@ internal class LookaheadAnimationVisualDebugHelper() {
         translate(left = center.x, top = center.y) { drawPath(centerPath, chosenColor) }
 
         // Print shared element key
-        if (isShowKeyLabelEnabled) {
+        if (showKeyLabels) {
             if (textMeasurer != null) {
                 val textLayoutResult =
                     textMeasurer.measure(
@@ -358,7 +345,7 @@ internal class LookaheadAnimationVisualDebugHelper() {
 
     internal fun ContentDrawScope.drawMultipleMatchesElement(
         multipleMatchesColor: Color,
-        isShowKeyLabelEnabled: Boolean,
+        showKeyLabels: Boolean,
         key: Any,
         numMatches: Int,
         textMeasurer: TextMeasurer,
@@ -368,7 +355,7 @@ internal class LookaheadAnimationVisualDebugHelper() {
         drawRect(color = Color.White, style = Stroke(width = highlightWidth))
         drawRect(color = multipleMatchesColor, style = Stroke(width = strokeWidth))
 
-        if (isShowKeyLabelEnabled) {
+        if (showKeyLabels) {
             val emoji =
                 when (numMatches) {
                     2 -> "2\uFE0F⃣"
@@ -399,7 +386,7 @@ internal class LookaheadAnimationVisualDebugHelper() {
 
     internal fun ContentDrawScope.drawUnmatchedElement(
         unmatchedColor: Color,
-        isShowKeyLabelEnabled: Boolean,
+        showKeyLabels: Boolean,
         key: Any,
         textMeasurer: TextMeasurer,
         strokeWidth: Float,
@@ -423,7 +410,7 @@ internal class LookaheadAnimationVisualDebugHelper() {
             }
         }
 
-        if (isShowKeyLabelEnabled) {
+        if (showKeyLabels) {
             val textLayoutResult =
                 textMeasurer.measure(
                     text = "$key: 0\uFE0F⃣ matches",
@@ -519,77 +506,4 @@ internal class LookaheadAnimationVisualDebugHelper() {
             debugOffset = target.center - startValue.center
         }
     }
-}
-
-/**
- * Allows enabling and customizing shared element and animated bounds animation debugging. Note that
- * enabling LookaheadAnimationVisualDebugging affects the entire UI subtree generated by the content
- * lambda. It applies to all descendants, regardless of whether they are defined within the same
- * lexical scope.
- *
- * @param isEnabled Boolean specifying whether to enable animation debugging.
- * @param overlayColor The color of the translucent film covering everything underneath the lifted
- *   layer (where the shared elements and other elements rendered in overlay are rendered).
- * @param multipleMatchesColor The color to indicate a shared element key with multiple matches.
- * @param unmatchedElementColor The color to indicate a shared element key with no matches.
- * @param inactiveElementColor The color to indicate a shared element is currently inactive. A
- *   shared element is inactive when it is not currently animating. If the shared element is
- *   inactive due to having no match, unmatchedElementColor will be shown instead.
- * @param isShowKeyLabelEnabled Boolean specifying whether to print animated element keys.
- * @param content The composable content that debugging visualizations will apply to, although which
- *   visualizations appear depends on where the Modifiers are placed.
- *
- * An example of how to use it:
- *
- * @sample androidx.compose.animation.samples.LookaheadAnimationVisualDebuggingSample
- */
-@Composable
-@ExperimentalLookaheadAnimationVisualDebugApi
-public fun LookaheadAnimationVisualDebugging(
-    isEnabled: Boolean = true,
-    overlayColor: Color = Color(0x8034A853),
-    multipleMatchesColor: Color = Color(0xFFEA4335),
-    unmatchedElementColor: Color = Color(0xFF9AA0A6),
-    inactiveElementColor: Color = Color(0xFF000000),
-    isShowKeyLabelEnabled: Boolean = false,
-    content: @Composable () -> Unit,
-) {
-    CompositionLocalProvider(
-        LocalLookaheadAnimationVisualDebugConfig provides
-            LookaheadAnimationVisualDebugConfig(
-                isEnabled,
-                overlayColor,
-                multipleMatchesColor,
-                unmatchedElementColor,
-                inactiveElementColor,
-                isShowKeyLabelEnabled,
-            ),
-        content = content,
-    )
-}
-
-/**
- * Allows customizing a particular shared element or animated bounds animation for debugging. Note
- * that enabling CustomizedLookaheadAnimationVisualDebugging affects the entire UI subtree generated
- * by the content lambda. It applies to all descendants, regardless of whether they are defined
- * within the same lexical scope.
- *
- * @param debugColor The custom color specified for animation debugging visualizations.
- * @param content The composable content that debugging visualizations will apply to, although which
- *   visualizations appear depends on where the Modifiers are placed.
- *
- * An example of how to use it:
- *
- * @sample androidx.compose.animation.samples.CustomizedLookaheadAnimationVisualDebuggingSample
- */
-@Composable
-@ExperimentalLookaheadAnimationVisualDebugApi
-public fun CustomizedLookaheadAnimationVisualDebugging(
-    debugColor: Color,
-    content: @Composable () -> Unit,
-) {
-    CompositionLocalProvider(
-        LocalLookaheadAnimationVisualDebugColor provides (debugColor),
-        content = content,
-    )
 }
