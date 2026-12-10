@@ -66,6 +66,7 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.location.Location;
+import android.media.AudioDeviceInfo;
 import android.media.CamcorderProfile;
 import android.media.MediaFormat;
 import android.media.MediaScannerConnection;
@@ -606,6 +607,8 @@ public final class Recorder implements VideoOutput {
     @SuppressWarnings("WeakerAccess") /* synthetic accessor */
     @Nullable VideoEncoderSession mVideoEncoderSessionToRelease = null;
     double mAudioAmplitude = 0;
+    @SuppressWarnings("WeakerAccess") /* synthetic accessor */
+    @Nullable AudioDeviceInfo mRoutedAudioDevice = null;
     private boolean mShouldSendResumeEvent = false;
     // Tracks the currently in-flight SetupVideoTask, or null when no setup is in progress.
     // Must remain non-null only while a setup is active: SetupVideoTask clears this field on every
@@ -1347,6 +1350,26 @@ public final class Recorder implements VideoOutput {
             RecordingRecord finalRecordingRecord = isSameRecording(activeRecording,
                     mPendingRecordingRecord) ? mPendingRecordingRecord : mActiveRecordingRecord;
             mSequentialExecutor.execute(() -> muteInternal(finalRecordingRecord, muted));
+        }
+    }
+
+    void setPreferredAudioDevice(@NonNull Recording activeRecording,
+            @Nullable AudioDeviceInfo device) {
+        synchronized (mLock) {
+            if (!isSameRecording(activeRecording, mPendingRecordingRecord) && !isSameRecording(
+                    activeRecording, mActiveRecordingRecord)) {
+                // If this Recording is no longer active, log and treat as a no-op.
+                // This is not technically an error since the recording can be finalized
+                // asynchronously.
+                Logger.d(TAG,
+                        "setPreferredAudioDevice() called on a recording that is no longer "
+                                + "active: " + activeRecording.getOutputOptions());
+                return;
+            }
+            RecordingRecord finalRecordingRecord = isSameRecording(activeRecording,
+                    mPendingRecordingRecord) ? mPendingRecordingRecord : mActiveRecordingRecord;
+            mSequentialExecutor.execute(
+                    () -> setPreferredAudioDeviceInternal(finalRecordingRecord, device));
         }
     }
 
@@ -2231,6 +2254,7 @@ public final class Recorder implements VideoOutput {
         updateEncoderCallbacks(recordingToStart, false);
         long startTimeUs = mTimeProvider.uptimeUs();
         if (isAudioEnabled()) {
+            mAudioSource.setPreferredDevice(recordingToStart.getPreferredAudioDevice());
             mAudioSource.start(recordingToStart.isMuted());
             mAudioEncoder.start(startTimeUs);
         }
@@ -2382,6 +2406,7 @@ public final class Recorder implements VideoOutput {
                                     setAudioState(AudioState.ERROR_SOURCE);
                                 }
                                 mAudioErrorCause = throwable;
+                                mRoutedAudioDevice = null;
                                 // The recording continues without an audio track, so drop the
                                 // audio data cached before the muxer is started. Otherwise, it
                                 // would be written to the muxer without an audio track.
@@ -2391,7 +2416,8 @@ public final class Recorder implements VideoOutput {
                             }
                         };
 
-                        mAudioSource.setAudioSourceCallback(mSequentialExecutor,
+                        AudioSource audioSource = mAudioSource;
+                        audioSource.setAudioSourceCallback(mSequentialExecutor,
                                 new AudioSource.AudioSourceCallback() {
                                     @Override
                                     public void onSilenceStateChanged(boolean silenced) {
@@ -2416,6 +2442,23 @@ public final class Recorder implements VideoOutput {
                                     @Override
                                     public void onAmplitudeValue(double maxAmplitude) {
                                         mAudioAmplitude = maxAmplitude;
+                                    }
+
+                                    @Override
+                                    public void onRoutedDeviceChanged(
+                                            @Nullable AudioDeviceInfo routedDevice) {
+                                        // Ignore the routed device reported after the audio is
+                                        // disabled, failed or the audio source is replaced.
+                                        // Also ignore it if it was reported for a finalized
+                                        // recording, which may share the audio source.
+                                        if (mAudioSource != audioSource || !isAudioEnabled()
+                                                || mInProgressRecording != recordingToStart
+                                                || Objects.equals(mRoutedAudioDevice,
+                                                routedDevice)) {
+                                            return;
+                                        }
+                                        mRoutedAudioDevice = routedDevice;
+                                        updateInProgressStatusEvent(/*printLog=*/true);
                                     }
                                 });
 
@@ -2829,6 +2872,18 @@ public final class Recorder implements VideoOutput {
         }
     }
 
+    @ExecutedBy("mSequentialExecutor")
+    private void setPreferredAudioDeviceInternal(@NonNull RecordingRecord recording,
+            @Nullable AudioDeviceInfo device) {
+        recording.setPreferredAudioDevice(device);
+        // Only apply to the audio source if the recording is in-progress and not stopping. A
+        // pending recording applies its preference when its audio source starts.
+        if (mInProgressRecording == recording && !mInProgressRecordingStopping
+                && isAudioEnabled() && mAudioSource != null) {
+            mAudioSource.setPreferredDevice(device);
+        }
+    }
+
     @SuppressWarnings("WeakerAccess") /* synthetic accessor */
     static void notifyEncoderSourceStopped(@NonNull Encoder encoder) {
         if (encoder instanceof EncoderImpl) {
@@ -3075,6 +3130,7 @@ public final class Recorder implements VideoOutput {
         mRecordingStopErrorCause = null;
         mAudioErrorCause = null;
         mAudioAmplitude = AUDIO_AMPLITUDE_NONE;
+        mRoutedAudioDevice = null;
         mOutputStorage = null;
         mAvailableBytesAboveRequired = Long.MAX_VALUE;
         clearPendingAudioRingBuffer();
@@ -3389,7 +3445,7 @@ public final class Recorder implements VideoOutput {
         return RecordingStats.of(TimeUnit.MICROSECONDS.toNanos(mRecordingDurationUs),
                 mRecordingBytes,
                 AudioStats.of(internalAudioStateToAudioStatsState(mAudioState), mAudioErrorCause,
-                        mAudioAmplitude, mRecordingAudioBytes));
+                        mAudioAmplitude, mRecordingAudioBytes, mRoutedAudioDevice));
     }
 
     @SuppressWarnings("WeakerAccess") /* synthetic accessor */
@@ -3884,6 +3940,9 @@ public final class Recorder implements VideoOutput {
 
         private final AtomicBoolean mMuted = new AtomicBoolean(false);
 
+        private final AtomicReference<AudioDeviceInfo> mPreferredAudioDevice =
+                new AtomicReference<>(null);
+
         private final AtomicReference<RecordingInfo> mRecordingInfo =
                 new AtomicReference<>(null);
 
@@ -3901,6 +3960,7 @@ public final class Recorder implements VideoOutput {
                     recordingId
             );
             recordingRecord.mute(pendingRecording.isAudioInitialMuted());
+            recordingRecord.setPreferredAudioDevice(pendingRecording.getPreferredAudioDevice());
             return recordingRecord;
         }
 
@@ -4261,6 +4321,14 @@ public final class Recorder implements VideoOutput {
 
         boolean isMuted() {
             return mMuted.get();
+        }
+
+        void setPreferredAudioDevice(@Nullable AudioDeviceInfo device) {
+            mPreferredAudioDevice.set(device);
+        }
+
+        @Nullable AudioDeviceInfo getPreferredAudioDevice() {
+            return mPreferredAudioDevice.get();
         }
 
         /**

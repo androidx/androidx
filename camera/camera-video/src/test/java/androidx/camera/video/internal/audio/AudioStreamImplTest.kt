@@ -19,12 +19,15 @@ package androidx.camera.video.internal.audio
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.AudioRecordingConfiguration
+import android.media.AudioRouting
 import android.media.MediaRecorder
 import android.os.Build
+import android.os.Handler
 import androidx.camera.core.impl.Quirks
 import androidx.camera.core.impl.utils.ContextUtil
 import androidx.camera.core.impl.utils.executor.CameraXExecutors.directExecutor
@@ -47,6 +50,7 @@ import org.robolectric.annotation.Implements
 import org.robolectric.annotation.RealObject
 import org.robolectric.annotation.internal.DoNotInstrument
 import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.AudioDeviceInfoBuilder
 import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
@@ -425,6 +429,171 @@ class AudioStreamImplTest {
         }
     }
 
+    @Test
+    fun setPreferredDevice_isAppliedToAudioRecord() {
+        val device = createInputDevice(AudioDeviceInfo.TYPE_USB_DEVICE)
+
+        audioStream.setPreferredDevice(device)
+
+        assertThat(shadowAudioRecord(getCurrentAudioRecord()).preferredDevice)
+            .isSameInstanceAs(device)
+    }
+
+    @Test
+    fun setPreferredDeviceToNull_clearsPreferenceOfAudioRecord() {
+        audioStream.setPreferredDevice(createInputDevice(AudioDeviceInfo.TYPE_USB_DEVICE))
+
+        audioStream.setPreferredDevice(null)
+
+        assertThat(shadowAudioRecord(getCurrentAudioRecord()).preferredDevice).isNull()
+    }
+
+    @Test
+    fun setPreferredDeviceAfterReleased_throwException() {
+        audioStream.release()
+        assertThrows(IllegalStateException::class.java) {
+            audioStream.setPreferredDevice(createInputDevice(AudioDeviceInfo.TYPE_USB_DEVICE))
+        }
+    }
+
+    @Test
+    fun stopWithAudioTimestampQuirk_appliesPreferredDeviceToRecreatedAudioRecord() {
+        useAudioStreamWithAudioTimestampQuirk()
+        val device = createInputDevice(AudioDeviceInfo.TYPE_USB_DEVICE)
+        audioStream.setPreferredDevice(device)
+        audioStream.start()
+        val initialAudioRecord = getCurrentAudioRecord()
+
+        audioStream.stop()
+
+        val recreatedAudioRecord = getCurrentAudioRecord()
+        assertThat(recreatedAudioRecord).isNotSameInstanceAs(initialAudioRecord)
+        assertThat(shadowAudioRecord(recreatedAudioRecord).preferredDevice).isSameInstanceAs(device)
+    }
+
+    @Test
+    fun stopWithAudioTimestampQuirk_movesRoutingListenerToRecreatedAudioRecord() {
+        useAudioStreamWithAudioTimestampQuirk()
+        audioStream.setCallback(audioStreamCallback, directExecutor())
+        audioStream.start()
+        val oldAudioRecord = getCurrentAudioRecord()
+        assertThat(shadowAudioRecord(oldAudioRecord).routingListeners).hasSize(1)
+
+        audioStream.stop()
+
+        assertThat(shadowAudioRecord(oldAudioRecord).routingListeners).isEmpty()
+        assertThat(shadowAudioRecord(getCurrentAudioRecord()).routingListeners).hasSize(1)
+    }
+
+    @Test
+    fun noCallback_doesNotRegisterRoutingListener() {
+        assertThat(shadowAudioRecord(getCurrentAudioRecord()).routingListeners).isEmpty()
+    }
+
+    @Test
+    fun release_removesRoutingListener() {
+        audioStream.setCallback(audioStreamCallback, directExecutor())
+        val audioRecord = getCurrentAudioRecord()
+
+        audioStream.release()
+
+        assertThat(shadowAudioRecord(audioRecord).routingListeners).isEmpty()
+    }
+
+    @Test
+    fun start_notifiesRoutedDevice() {
+        val routedDevices = mutableListOf<AudioDeviceInfo?>()
+        audioStream.setCallback(createRoutedDeviceCallback(routedDevices), directExecutor())
+        val device = createInputDevice(AudioDeviceInfo.TYPE_BUILTIN_MIC)
+        shadowAudioRecord(getCurrentAudioRecord()).fakeRoutedDevice = device
+
+        audioStream.start()
+
+        assertThat(routedDevices).containsExactly(device)
+    }
+
+    @Test
+    fun restartWithUnknownRoutedDevice_notifiesNull() {
+        val routedDevices = mutableListOf<AudioDeviceInfo?>()
+        audioStream.setCallback(createRoutedDeviceCallback(routedDevices), directExecutor())
+        val shadowAudioRecord = shadowAudioRecord(getCurrentAudioRecord())
+        val builtInMic = createInputDevice(AudioDeviceInfo.TYPE_BUILTIN_MIC)
+        shadowAudioRecord.fakeRoutedDevice = builtInMic
+        audioStream.start()
+        audioStream.stop()
+        shadowAudioRecord.fakeRoutedDevice = null
+
+        audioStream.start()
+
+        assertThat(routedDevices).containsExactly(builtInMic, null).inOrder()
+    }
+
+    @Test
+    fun routingChangedAfterStopped_isNotNotified() {
+        val routedDevices = mutableListOf<AudioDeviceInfo?>()
+        audioStream.setCallback(createRoutedDeviceCallback(routedDevices), directExecutor())
+        val shadowAudioRecord = shadowAudioRecord(getCurrentAudioRecord())
+        val builtInMic = createInputDevice(AudioDeviceInfo.TYPE_BUILTIN_MIC)
+        shadowAudioRecord.fakeRoutedDevice = builtInMic
+        audioStream.start()
+        audioStream.stop()
+
+        shadowAudioRecord.fakeRoutedDevice = createInputDevice(AudioDeviceInfo.TYPE_USB_DEVICE)
+        shadowAudioRecord.notifyRoutingChanged()
+
+        assertThat(routedDevices).containsExactly(builtInMic)
+    }
+
+    @Test
+    fun routingChangedOfReleasedAudioRecord_isNotNotified() {
+        // Arrange: re-create the AudioRecord, and keep the listener registered on the released
+        // AudioRecord, e.g. a routing change already queued when it was released.
+        useAudioStreamWithAudioTimestampQuirk()
+        val routedDevices = mutableListOf<AudioDeviceInfo?>()
+        audioStream.setCallback(createRoutedDeviceCallback(routedDevices), directExecutor())
+        val releasedAudioRecord = getCurrentAudioRecord()
+        val routingListener = shadowAudioRecord(releasedAudioRecord).routingListeners.single()
+        audioStream.start()
+        audioStream.stop()
+        audioStream.start()
+        val usbMic = createInputDevice(AudioDeviceInfo.TYPE_USB_DEVICE)
+        shadowAudioRecord(releasedAudioRecord).fakeRoutedDevice = usbMic
+
+        // Act.
+        routingListener.onRoutingChanged(releasedAudioRecord)
+
+        // Assert.
+        assertThat(routedDevices).doesNotContain(usbMic)
+    }
+
+    @Test
+    fun routingChanged_notifiesNewRoutedDeviceOnly() {
+        val routedDevices = mutableListOf<AudioDeviceInfo?>()
+        audioStream.setCallback(createRoutedDeviceCallback(routedDevices), directExecutor())
+        val shadowAudioRecord = shadowAudioRecord(getCurrentAudioRecord())
+        val builtInMic = createInputDevice(AudioDeviceInfo.TYPE_BUILTIN_MIC)
+        val usbMic = createInputDevice(AudioDeviceInfo.TYPE_USB_DEVICE)
+        shadowAudioRecord.fakeRoutedDevice = builtInMic
+        audioStream.start()
+
+        shadowAudioRecord.fakeRoutedDevice = usbMic
+        shadowAudioRecord.notifyRoutingChanged()
+        // Routing changes to the same device are not notified again.
+        shadowAudioRecord.notifyRoutingChanged()
+
+        assertThat(routedDevices).containsExactly(builtInMic, usbMic).inOrder()
+    }
+
+    private fun createRoutedDeviceCallback(routedDevices: MutableList<AudioDeviceInfo?>) =
+        object : AudioStream.AudioStreamCallback {
+            override fun onRoutedDeviceChanged(routedDevice: AudioDeviceInfo?) {
+                routedDevices.add(routedDevice)
+            }
+        }
+
+    private fun createInputDevice(type: Int): AudioDeviceInfo =
+        AudioDeviceInfoBuilder.newBuilder().setType(type).build()
+
     private fun createAudioStream(
         quirks: Quirks,
         attributionContext: Context? = null,
@@ -490,6 +659,42 @@ class AudioStreamImplTest {
 
         /** Optional hook invoked during [AudioRecord.startRecording]. */
         var onStartRecording: (() -> Unit)? = null
+
+        /** The registered routing changed listeners. */
+        val routingListeners = mutableSetOf<AudioRouting.OnRoutingChangedListener>()
+
+        /** The device set by [AudioRecord.setPreferredDevice]. */
+        var preferredDevice: AudioDeviceInfo? = null
+            private set
+
+        /** The device returned by [AudioRecord.getRoutedDevice]. */
+        var fakeRoutedDevice: AudioDeviceInfo? = null
+
+        @Implementation
+        fun setPreferredDevice(device: AudioDeviceInfo?): Boolean {
+            preferredDevice = device
+            return true
+        }
+
+        @Implementation fun getRoutedDevice(): AudioDeviceInfo? = fakeRoutedDevice
+
+        @Implementation
+        fun addOnRoutingChangedListener(
+            listener: AudioRouting.OnRoutingChangedListener,
+            handler: Handler?,
+        ) {
+            routingListeners.add(listener)
+        }
+
+        @Implementation
+        fun removeOnRoutingChangedListener(listener: AudioRouting.OnRoutingChangedListener) {
+            routingListeners.remove(listener)
+        }
+
+        /** Calls the registered routing changed listeners. */
+        fun notifyRoutingChanged() {
+            routingListeners.toList().forEach { it.onRoutingChanged(realAudioRecord) }
+        }
 
         /** Whether [AudioRecord.release] has been called. */
         var isReleased = false

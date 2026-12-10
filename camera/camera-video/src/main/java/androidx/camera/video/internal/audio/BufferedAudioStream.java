@@ -21,6 +21,8 @@ import static androidx.camera.video.internal.audio.AudioUtils.sizeToFrameCount;
 import static androidx.core.util.Preconditions.checkArgument;
 import static androidx.core.util.Preconditions.checkState;
 
+import android.media.AudioDeviceInfo;
+
 import androidx.annotation.GuardedBy;
 import androidx.camera.core.Logger;
 import androidx.camera.core.impl.annotation.ExecutedBy;
@@ -244,6 +246,17 @@ public class BufferedAudioStream implements AudioStream {
                 "executor can't be null with non-null callback.");
 
         mProducerExecutor.execute(() -> mAudioStream.setCallback(callback, executor));
+    }
+
+    @Override
+    public void setPreferredDevice(@Nullable AudioDeviceInfo device) {
+        checkNotReleasedOrThrow();
+
+        mProducerExecutor.execute(() -> {
+            if (!mIsReleased.get()) {
+                mAudioStream.setPreferredDevice(device);
+            }
+        });
     }
 
     private void checkNotReleasedOrThrow() {

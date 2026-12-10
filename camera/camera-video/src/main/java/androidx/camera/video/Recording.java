@@ -18,6 +18,8 @@ package androidx.camera.video;
 
 import static androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP;
 
+import android.media.AudioDeviceInfo;
+
 import androidx.annotation.RestrictTo;
 import androidx.camera.core.impl.utils.CloseGuardHelper;
 import androidx.core.util.Consumer;
@@ -189,6 +191,34 @@ public final class Recording implements AutoCloseable {
             throw new IllegalStateException("The recording has been stopped.");
         }
         mRecorder.mute(this, muted);
+    }
+
+    /**
+     * Sets the preferred input device to record audio from while the recording is in progress.
+     *
+     * <p>The device is applied to the in-progress recording without stopping it. Changing the
+     * device may cause a brief interruption in the recorded audio. To set the initial preferred
+     * device, use {@link PendingRecording#withPreferredAudioDevice(AudioDeviceInfo)}.
+     *
+     * <p>The device is applied with
+     * {@link android.media.AudioRecord#setPreferredDevice(AudioDeviceInfo)}. The device actually
+     * used for recording may differ from the preferred one and is reported by
+     * {@link AudioStats#getRoutedAudioDevice()}.
+     *
+     * <p>This is a no-op if audio isn't enabled with {@link PendingRecording#withAudioEnabled()}.
+     *
+     * @param device the preferred input device, or {@code null} to restore the default routing
+     * @throws IllegalArgumentException if {@code device} is not an input device.
+     * @throws IllegalStateException if the recording has been stopped.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY)
+    public void setPreferredAudioDevice(@Nullable AudioDeviceInfo device) {
+        Preconditions.checkArgument(device == null || device.isSource(),
+                device + " is not an input device.");
+        if (mIsClosed.get()) {
+            throw new IllegalStateException("The recording has been stopped.");
+        }
+        mRecorder.setPreferredAudioDevice(this, device);
     }
 
     /**

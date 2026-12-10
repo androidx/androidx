@@ -17,6 +17,7 @@
 package androidx.camera.video.internal.audio
 
 import android.annotation.SuppressLint
+import android.media.AudioDeviceInfo
 import androidx.camera.testing.impl.mocks.MockConsumer
 import androidx.camera.testing.impl.mocks.helpers.CallTimes
 import androidx.camera.video.internal.audio.AudioStream.PacketInfo
@@ -54,12 +55,27 @@ class FakeAudioStream(
     private val stopCalls = MockConsumer<Unit>()
     private val releaseCalls = MockConsumer<Unit>()
     private val readCalls = MockConsumer<Unit>()
+    private val setPreferredDeviceCalls = MockConsumer<AudioDeviceInfo>()
     private var bufferIndex = 0
     private var isReleased = false
     private var isStarted = false
     private var audioStreamCallback: AudioStream.AudioStreamCallback? = null
     private var callbackExecutor: Executor? = null
     private var exceptionOnStartTimes = 0
+
+    /** The latest device set by [setPreferredDevice], or `null` if it's not set. */
+    @Volatile
+    var preferredDevice: AudioDeviceInfo? = null
+        private set
+
+    /** The devices set by [setPreferredDevice], in call order. */
+    val preferredDeviceHistory: MutableList<AudioDeviceInfo?> =
+        Collections.synchronizedList(mutableListOf())
+
+    /** The preferred device when [start] is last called. */
+    @Volatile
+    var preferredDeviceAtStart: AudioDeviceInfo? = null
+        private set
 
     override fun start() {
         if (isReleased) {
@@ -72,6 +88,7 @@ class FakeAudioStream(
             return
         }
         isStarted = true
+        preferredDeviceAtStart = preferredDevice
         startCalls.accept(Unit)
         notifySilence()
     }
@@ -145,6 +162,17 @@ class FakeAudioStream(
         notifySilence()
     }
 
+    override fun setPreferredDevice(device: AudioDeviceInfo?) {
+        preferredDevice = device
+        preferredDeviceHistory.add(device)
+        setPreferredDeviceCalls.accept(device)
+    }
+
+    /** Notifies the callback that the stream is routed to [routedDevice]. */
+    fun notifyRoutedDevice(routedDevice: AudioDeviceInfo?) {
+        callbackExecutor?.execute { audioStreamCallback?.onRoutedDeviceChanged(routedDevice) }
+    }
+
     fun getAudioDataList(): List<AudioData> {
         return _audioDataList
     }
@@ -173,6 +201,18 @@ class FakeAudioStream(
         timeoutMs: Long = MockConsumer.NO_TIMEOUT,
         inOder: Boolean = false,
     ) = releaseCalls.verifyAcceptCall(Unit::class.java, inOder, timeoutMs, callTimes)
+
+    fun verifySetPreferredDeviceCall(
+        callTimes: CallTimes,
+        timeoutMs: Long = MockConsumer.NO_TIMEOUT,
+        inOder: Boolean = false,
+    ) =
+        setPreferredDeviceCalls.verifyAcceptCall(
+            AudioDeviceInfo::class.java,
+            inOder,
+            timeoutMs,
+            callTimes,
+        )
 
     fun verifyReadCall(
         callTimes: CallTimes,

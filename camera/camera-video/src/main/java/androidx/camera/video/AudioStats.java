@@ -16,6 +16,8 @@
 
 package androidx.camera.video;
 
+import android.media.AudioDeviceInfo;
+
 import androidx.annotation.IntDef;
 import androidx.annotation.OptIn;
 import androidx.annotation.RestrictTo;
@@ -47,7 +49,13 @@ public abstract class AudioStats {
 
     static @NonNull AudioStats of(@AudioState int state, @Nullable Throwable errorCause,
             double audioAmplitude, long audioBytes) {
-        return new AutoValue_AudioStats(state, audioAmplitude, audioBytes, errorCause);
+        return of(state, errorCause, audioAmplitude, audioBytes, /*routedAudioDevice=*/null);
+    }
+
+    static @NonNull AudioStats of(@AudioState int state, @Nullable Throwable errorCause,
+            double audioAmplitude, long audioBytes, @Nullable AudioDeviceInfo routedAudioDevice) {
+        return new AutoValue_AudioStats(state, audioAmplitude, audioBytes, errorCause,
+                routedAudioDevice);
     }
 
     /**
@@ -168,6 +176,20 @@ public abstract class AudioStats {
      * <p>Returns {@code null} if {@link #hasError()} returns {@code false}.
      */
     public abstract @Nullable Throwable getErrorCause();
+
+    /**
+     * Returns the input device that the audio is recorded from.
+     *
+     * <p>The device is reported by {@link android.media.AudioRecord#getRoutedDevice()}, and may
+     * differ from the device preferred by
+     * {@link PendingRecording#withPreferredAudioDevice(AudioDeviceInfo)} or
+     * {@link Recording#setPreferredAudioDevice(AudioDeviceInfo)}.
+     *
+     * @return the routed input device, or {@code null} if audio is disabled, has failed or the
+     * routed device is unknown.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY)
+    public abstract @Nullable AudioDeviceInfo getRoutedAudioDevice();
 
     /**
      * Returns the maximum absolute amplitude of the audio most recently sampled in the past 2

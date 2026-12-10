@@ -28,10 +28,12 @@ import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.AudioRecordingConfiguration;
+import android.media.AudioRouting;
 import android.media.AudioTimestamp;
 import android.os.Build;
 
@@ -77,12 +79,16 @@ public class AudioStreamImpl implements AudioStream {
     private final AudioTimestamp mAudioTimestamp = new AudioTimestamp();
     private final boolean mHasAudioTimestampQuirk;
     private volatile @Nullable Context mAttributionContext;
-    private @Nullable AudioStreamCallback mAudioStreamCallback;
-    private @Nullable Executor mCallbackExecutor;
+    private volatile @Nullable AudioStreamCallback mAudioStreamCallback;
+    private volatile @Nullable Executor mCallbackExecutor;
     private long mTotalFramesRead;
     private AudioManager.@Nullable AudioRecordingCallback mAudioRecordingCallback;
     private boolean mIsAudioRecordingCallbackRegistered = false;
     private boolean mShouldFallbackToSystemTime = false;
+    private volatile @Nullable AudioDeviceInfo mPreferredDevice;
+    private final AtomicReference<AudioDeviceInfo> mNotifiedRoutedDevice = new AtomicReference<>();
+    private final AudioRouting.OnRoutingChangedListener mRoutingChangedListener =
+            this::notifyRoutedDeviceOf;
 
     /**
      * Creates an AudioStreamImpl for the given settings.
@@ -152,7 +158,7 @@ public class AudioStreamImpl implements AudioStream {
     @Override
     public void start() throws AudioStreamException {
         checkNotReleasedOrThrow();
-        if (mIsStarted.getAndSet(true)) {
+        if (mIsStarted.get()) {
             return;
         }
 
@@ -166,10 +172,13 @@ public class AudioStreamImpl implements AudioStream {
         mNotifiedSilenceState.set(null);
         mAudioRecord.startRecording();
         if (mAudioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
-            mIsStarted.set(false);
             throw new AudioStreamException("Unable to start AudioRecord with state: "
                     + mAudioRecord.getRecordingState());
         }
+        mIsStarted.set(true);
+        // Always notify the routed device on start, even if it is unknown, so that a device
+        // notified before the stream was stopped isn't kept.
+        notifyRoutedDevice(mAudioRecord.getRoutedDevice(), /*forceNotify=*/true);
         if (Build.VERSION.SDK_INT >= 29) {
             AudioRecordingConfiguration config = Api29Impl.getActiveRecordingConfiguration(
                     mAudioRecord);
@@ -202,9 +211,12 @@ public class AudioStreamImpl implements AudioStream {
             // moved from the released AudioRecord to the re-created one so that silence state
             // changes are still reported for the following recordings.
             unregisterAudioRecordingCallback();
+            unregisterRoutingChangedListener();
             mAudioRecord.release();
             mAudioRecord = createAudioRecord(mBufferSize, mSettings, mAttributionContext);
+            applyPreferredDevice();
             registerAudioRecordingCallback();
+            registerRoutingChangedListener();
         }
     }
 
@@ -214,11 +226,26 @@ public class AudioStreamImpl implements AudioStream {
             return;
         }
         mAttributionContext = null;
+        mPreferredDevice = null;
         try {
             unregisterAudioRecordingCallback();
+            unregisterRoutingChangedListener();
         } finally {
             mAudioRecord.release();
         }
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The preference is applied to the underlying {@link AudioRecord} immediately, and is kept
+     * when the {@link AudioRecord} is re-created.
+     */
+    @Override
+    public void setPreferredDevice(@Nullable AudioDeviceInfo device) {
+        checkNotReleasedOrThrow();
+        mPreferredDevice = device;
+        applyPreferredDevice();
     }
 
     /**
@@ -261,6 +288,62 @@ public class AudioStreamImpl implements AudioStream {
         mCallbackExecutor = executor;
         unregisterAudioRecordingCallback();
         registerAudioRecordingCallback();
+        unregisterRoutingChangedListener();
+        registerRoutingChangedListener();
+    }
+
+    private void applyPreferredDevice() {
+        AudioDeviceInfo device = mPreferredDevice;
+        if (!mAudioRecord.setPreferredDevice(device)) {
+            Logger.w(TAG, "Unable to set preferred input device: "
+                    + (device != null ? "id=" + device.getId() + ", type=" + device.getType()
+                    : null));
+        }
+    }
+
+    /**
+     * Notifies the routed device of the given router if it is the current {@link #mAudioRecord}
+     * and the stream is started.
+     *
+     * <p>This is called by the routing listener on another thread. Like the silence state, a
+     * change that races with {@link #start()} or {@link #stop()} may be reported out of order,
+     * until the next routing change.
+     */
+    private void notifyRoutedDeviceOf(@NonNull AudioRouting router) {
+        if (!mIsStarted.get() || mIsReleased.get() || router != mAudioRecord) {
+            return;
+        }
+        notifyRoutedDevice(router.getRoutedDevice(), /*forceNotify=*/false);
+    }
+
+    /** Notifies the routed device if it is changed or {@code forceNotify} is {@code true}. */
+    private void notifyRoutedDevice(@Nullable AudioDeviceInfo routedDevice,
+            boolean forceNotify) {
+        Executor executor = mCallbackExecutor;
+        AudioStreamCallback callback = mAudioStreamCallback;
+        if (executor != null && callback != null) {
+            AudioDeviceInfo previous = mNotifiedRoutedDevice.getAndSet(routedDevice);
+            if (forceNotify || !Objects.equals(previous, routedDevice)) {
+                executor.execute(() -> callback.onRoutedDeviceChanged(routedDevice));
+            }
+        }
+    }
+
+    /**
+     * Registers {@link #mRoutingChangedListener} on the current {@link #mAudioRecord}.
+     *
+     * <p>Does nothing if no {@link AudioStreamCallback} is set. The listener isn't called on the
+     * thread of this class, and forwards the routed device to {@link #mCallbackExecutor}.
+     */
+    private void registerRoutingChangedListener() {
+        if (mAudioStreamCallback == null || mCallbackExecutor == null) {
+            return;
+        }
+        mAudioRecord.addOnRoutingChangedListener(mRoutingChangedListener, null);
+    }
+
+    private void unregisterRoutingChangedListener() {
+        mAudioRecord.removeOnRoutingChangedListener(mRoutingChangedListener);
     }
 
     void notifySilenced(boolean isSilenced) {

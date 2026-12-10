@@ -16,6 +16,7 @@
 
 package androidx.camera.video.internal.audio
 
+import android.media.AudioDeviceInfo
 import androidx.camera.testing.impl.mocks.MockConsumer
 import androidx.camera.testing.impl.mocks.MockConsumer.NO_TIMEOUT
 import androidx.camera.testing.impl.mocks.helpers.CallTimes
@@ -26,6 +27,7 @@ class FakeAudioSourceCallback : AudioSource.AudioSourceCallback {
     private val onSilencedCallbacks = MockConsumer<Boolean>()
     private val onErrorCallbacks = MockConsumer<Throwable>()
     private val onAmplitudeCallbacks = MockConsumer<Double>()
+    private val onRoutedDeviceCallbacks = MockConsumer<AudioDeviceInfo>()
 
     override fun onSuspendStateChanged(suspended: Boolean) {
         onSuspendedCallbacks.accept(suspended)
@@ -42,6 +44,24 @@ class FakeAudioSourceCallback : AudioSource.AudioSourceCallback {
     override fun onAmplitudeValue(maxAmplitude: Double) {
         onAmplitudeCallbacks.accept(maxAmplitude)
     }
+
+    override fun onRoutedDeviceChanged(routedDevice: AudioDeviceInfo?) {
+        onRoutedDeviceCallbacks.accept(routedDevice)
+    }
+
+    fun verifyOnRoutedDeviceChanged(
+        callTimes: CallTimes,
+        timeoutMs: Long = NO_TIMEOUT,
+        inOder: Boolean = false,
+        onRoutedDeviceChanged: ((List<AudioDeviceInfo>) -> Unit)? = null,
+    ) =
+        onRoutedDeviceCallbacks.verifyAcceptCallExt(
+            AudioDeviceInfo::class.java,
+            inOder,
+            timeoutMs,
+            callTimes,
+            onRoutedDeviceChanged,
+        )
 
     @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN") // intentionally using java.* types
     fun verifyOnSuspendStateChanged(

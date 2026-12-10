@@ -17,6 +17,7 @@ package androidx.camera.video
 
 import android.Manifest
 import android.content.Context
+import android.media.AudioDeviceInfo
 import androidx.annotation.CheckResult
 import androidx.annotation.RequiresPermission
 import androidx.annotation.RestrictTo
@@ -61,6 +62,7 @@ internal constructor(
     private var listenerExecutor: Executor? = null
     private var isAudioEnabled: Boolean = false
     private var isAudioInitialMuted: Boolean = false
+    private var preferredAudioDevice: AudioDeviceInfo? = null
     private var isPersistent: Boolean = false
 
     /**
@@ -85,6 +87,9 @@ internal constructor(
     internal fun isAudioInitialMuted(): Boolean = isAudioInitialMuted
 
     @JvmName("isPersistent") internal fun isPersistent(): Boolean = isPersistent
+
+    @JvmName("getPreferredAudioDevice")
+    internal fun getPreferredAudioDevice(): AudioDeviceInfo? = preferredAudioDevice
 
     /**
      * Enables audio to be recorded for this recording.
@@ -127,6 +132,29 @@ internal constructor(
         )
         isAudioEnabled = true
         isAudioInitialMuted = initialMuted
+        return this
+    }
+
+    /**
+     * Sets the preferred input device to record audio from.
+     *
+     * The device can be, for example, a USB or wired headset microphone. It is applied with
+     * [android.media.AudioRecord.setPreferredDevice]. Input devices can be queried with
+     * [android.media.AudioManager.getDevices] and [android.media.AudioManager.GET_DEVICES_INPUTS].
+     * The preference only takes effect when audio is enabled with [withAudioEnabled], and it can be
+     * changed after the recording is started by calling [Recording.setPreferredAudioDevice].
+     *
+     * The device actually used for recording may differ from the preferred one and is reported by
+     * [AudioStats.getRoutedAudioDevice].
+     *
+     * @param device the preferred input device, or `null` to restore the default routing
+     * @return this pending recording
+     * @throws IllegalArgumentException if [device] is not an input device.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY)
+    public fun withPreferredAudioDevice(device: AudioDeviceInfo?): PendingRecording {
+        require(device == null || device.isSource) { "$device is not an input device." }
+        preferredAudioDevice = device
         return this
     }
 
