@@ -276,9 +276,22 @@ private class Pool(
             // At this point a permit was acquired but there is no available connections therefore
             // the pool is not at capacity and a new connection is needed to satisfy the permit.
             check(size < capacity)
-            val newConnection = mutex.withReentrantLock {
-                newConnectionWrapper(connectionFactory.invoke(), statementCacheSize)
-            }
+            // Local connection outside Mutex to handle coroutine cancellation, following
+            // recommendation:
+            // https://kotlinlang.org/docs/coroutines-cancellation.html#handle-values-safely-when-canceling-coroutines
+            var rawConnection: SQLiteConnection? = null
+            val newConnection =
+                try {
+                    mutex.withReentrantLock { rawConnection = connectionFactory.invoke() }
+                    newConnectionWrapper(checkNotNull(rawConnection), statementCacheSize)
+                } catch (th: Throwable) {
+                    try {
+                        rawConnection?.close()
+                    } catch (closeEx: Throwable) {
+                        th.addSuppressed(closeEx)
+                    }
+                    throw th
+                }
             lock.withLock {
                 if (isClosed) {
                     // Pool was closed in-between opening a new connection, close it and throw.
