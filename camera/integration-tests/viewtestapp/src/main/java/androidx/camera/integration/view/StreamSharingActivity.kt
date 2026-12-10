@@ -20,8 +20,12 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.graphics.Rect
+import android.hardware.display.DisplayManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.OrientationEventListener
+import android.view.View
 import android.widget.Button
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
@@ -80,7 +84,7 @@ class StreamSharingActivity : AppCompatActivity() {
     private lateinit var previewView: PreviewView
     private lateinit var exportButton: Button
     private lateinit var recordButton: Button
-    private lateinit var useCases: Array<UseCase>
+    private var useCases: Array<UseCase> = emptyArray()
     private var cameraSelector: CameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
     private var cameraXConfig: CameraXConfig = Camera2Config.defaultConfig()
     private var camera: Camera? = null
@@ -97,6 +101,30 @@ class StreamSharingActivity : AppCompatActivity() {
             }
         }
     }
+    private val displayManager: DisplayManager? by lazy {
+        ContextCompat.getSystemService(this, DisplayManager::class.java)
+    }
+    private val displayListener =
+        object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) = Unit
+
+            override fun onDisplayRemoved(displayId: Int) = Unit
+
+            override fun onDisplayChanged(displayId: Int) {
+                val display = previewView.display ?: return
+                if (display.displayId == displayId) {
+                    updateTargetRotation(display.rotation)
+                }
+            }
+        }
+    private val previewAttachListener =
+        object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) {
+                view.display?.let { updateTargetRotation(it.rotation) }
+            }
+
+            override fun onViewDetachedFromWindow(view: View) = Unit
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -119,6 +147,7 @@ class StreamSharingActivity : AppCompatActivity() {
         previewView = findViewById(R.id.preview_view)
         previewView.scaleType = previewViewScaleType
         previewView.implementationMode = previewViewMode
+        previewView.addOnAttachStateChangeListener(previewAttachListener)
         exportButton = findViewById(R.id.export_button)
         exportButton.setOnClickListener { exportTestInformation() }
         recordButton = findViewById(R.id.record_button)
@@ -130,6 +159,7 @@ class StreamSharingActivity : AppCompatActivity() {
             isCameraXConfigured = true
             configureCameraProvider()
         }
+        displayManager?.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
         startCamera()
     }
 
@@ -141,6 +171,12 @@ class StreamSharingActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         orientationEventListener.disable()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        previewView.removeOnAttachStateChangeListener(previewAttachListener)
+        displayManager?.unregisterDisplayListener(displayListener)
     }
 
     private fun parseScreenOrientationAndSetValueIfNeed(bundle: Bundle) {
@@ -194,6 +230,7 @@ class StreamSharingActivity : AppCompatActivity() {
                 createImageAnalysis(),
                 createVideoCapture(),
             )
+        previewView.display?.let { updateTargetRotation(it.rotation) }
         isUseCasesBound =
             try {
                 camera = cameraProvider.bindToLifecycle(this, cameraSelector, *useCases)
@@ -220,6 +257,16 @@ class StreamSharingActivity : AppCompatActivity() {
     private fun createVideoCapture(): VideoCapture<Recorder> {
         val recorder = Recorder.Builder().build()
         return VideoCapture.Builder(recorder).setMirrorMode(MIRROR_MODE_ON_FRONT_ONLY).build()
+    }
+
+    private fun updateTargetRotation(rotation: Int) {
+        for (useCase in useCases) {
+            when (useCase) {
+                is ImageCapture -> useCase.targetRotation = rotation
+                is ImageAnalysis -> useCase.targetRotation = rotation
+                is VideoCapture<*> -> useCase.targetRotation = rotation
+            }
+        }
     }
 
     @Suppress("UNCHECKED_CAST")
