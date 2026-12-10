@@ -1009,6 +1009,54 @@ class RectListIntegrationTest {
         }
     }
 
+    @Test
+    @SmallTest
+    fun testRectListDuringAlignment_updatesOnSizeChange() {
+        var width by mutableStateOf(100.dp)
+        var height by mutableStateOf(30.dp)
+        rule.setContent {
+            Row {
+                Row(Modifier.padding(10.dp).alignByBaseline()) {
+                    BasicText(
+                        "text",
+                        Modifier.testTag("text").size(width, height).alignByBaseline(),
+                    )
+                }
+            }
+        }
+
+        rule.onNodeWithTag("text").assertRectDp(10.dp, 10.dp, 110.dp, 40.dp)
+
+        rule.runOnIdle {
+            width = 40.dp
+            height = 20.dp
+        }
+
+        rule.onNodeWithTag("text").assertRectDp(10.dp, 10.dp, 50.dp, 30.dp)
+    }
+
+    @Test
+    @SmallTest
+    fun testRectListDuringAlignment_updatesOnParentPaddingChange() {
+        var pad by mutableStateOf(10.dp)
+        rule.setContent {
+            Row {
+                Row(Modifier.padding(pad).alignByBaseline()) {
+                    BasicText(
+                        "text",
+                        Modifier.testTag("text").size(100.dp, 30.dp).alignByBaseline(),
+                    )
+                }
+            }
+        }
+
+        rule.onNodeWithTag("text").assertRectDp(10.dp, 10.dp, 110.dp, 40.dp)
+
+        rule.runOnIdle { pad = 25.dp }
+
+        rule.onNodeWithTag("text").assertRectDp(25.dp, 25.dp, 125.dp, 55.dp)
+    }
+
     // Regression test for b/549552303#comment6: alignment lines queried during the measure pass
     // of reused LazyColumn items.
     @Test

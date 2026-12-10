@@ -307,18 +307,24 @@ internal class MeasurePassDelegate(private val layoutNodeLayoutDelegate: LayoutN
         }
     }
 
+    /**
+     * Marks this node and its previously placed descendants as placed, and refreshes any
+     * `RectManager` entries deferred while unplaced or laid out during an alignment-line query.
+     */
     private fun markNodeAndSubtreeAsPlaced() {
         val wasPlaced = isPlaced
         isPlaced = true
         with(layoutNode) {
             if (!wasPlaced) {
                 innerCoordinator.onPlaced()
-
-                // force update the layout position as we want to trigger the callbacks when the
-                // node became placed even if the final position didn't change while it wasn't
-                // placed.
-                requireOwner().rectManager.recalculateRectIfDirty(layoutNode)
-
+            }
+            // Force a RectManager refresh when the node becomes placed so callbacks trigger even if
+            // the final position didn't change while it wasn't placed. Also refresh already-placed
+            // nodes whose layout ran during an alignment-line query, where
+            // NodeCoordinator.placeSelf skipped recalculateRectIfDirty because
+            // isPlacingForAlignment was true.
+            requireOwner().rectManager.recalculateRectIfDirty(layoutNode)
+            if (!wasPlaced) {
                 // if the node was not placed previous remeasure request could have been ignored
                 if (measurePending) {
                     requestRemeasure(forceRequest = true)
