@@ -287,5 +287,3 @@ w: file://\$OUT_DIR/androidx/.*/build/generated/source/wire/.* This 'var' proper
 # Targeting Kotlin 2.2
 w: Language version 2\.2 is deprecated and its support will be removed in a future version of Kotlin\. Update the version to 2\.3\.
 w: There are libraries in \-friend-modules CLI argument that are not included in \-library CLI argument.*
-# Deprecation of Compose Material 2 under -Pandroidx.useMaxDepVersions for pinned external consumers (TODO(b/589729086))
-w: file://\$SUPPORT/(?!compose/material3?/).*Compose Material 2 \(androidx\.compose\.material\) is deprecated.*See https://developer\.android\.com/develop/ui/compose/designsystems/material2\-material3\.

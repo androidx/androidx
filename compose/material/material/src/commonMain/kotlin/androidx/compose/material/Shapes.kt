@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-@file:Suppress("DEPRECATION")
-
 package androidx.compose.material
 
 import androidx.compose.foundation.shape.CornerBasedShape
@@ -42,15 +40,6 @@ import androidx.compose.ui.unit.dp
  *
  * See [Material shape specification](https://material.io/design/shape/applying-shape-to-ui.html)
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.Shapes, which expands the M2 small, medium, and large " +
-            "scale to extraSmall through extraLarge, with different default corner sizes. " +
-            "A more detailed mapping is available on the migration page. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
-)
 @Immutable
 public class Shapes(
     /**

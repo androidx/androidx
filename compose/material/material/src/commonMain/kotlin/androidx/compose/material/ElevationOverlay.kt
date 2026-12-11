@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-@file:Suppress("DEPRECATION")
-
 package androidx.compose.material
 
 import androidx.compose.runtime.Composable
@@ -35,14 +33,6 @@ import kotlin.math.ln
  *
  * @see ElevationOverlay
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. In Material 3, tonal elevation is controlled " +
-            "via Surface(tonalElevation = ...) and " +
-            "androidx.compose.material3.LocalTonalElevationEnabled instead. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
-)
 public val LocalElevationOverlay: ProvidableCompositionLocal<ElevationOverlay?> =
     staticCompositionLocalOf {
         DefaultElevationOverlay
@@ -62,13 +52,6 @@ public val LocalElevationOverlay: ProvidableCompositionLocal<ElevationOverlay?> 
  * See [LocalElevationOverlay] to provide your own [ElevationOverlay]. You can provide `null` to
  * have no ElevationOverlay applied.
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. In Material 3, use tonal elevation via " +
-            "Surface(tonalElevation = ...) and ColorScheme.surfaceColorAtElevation instead. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
-)
 public interface ElevationOverlay {
     /**
      * Returns the new background [Color] to use, representing the original background [color] with
@@ -114,16 +97,4 @@ private fun calculateForegroundColor(backgroundColor: Color, elevation: Dp): Col
  *
  * @sample androidx.compose.material.samples.AbsoluteElevationSample
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.LocalAbsoluteTonalElevation. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression = "LocalAbsoluteTonalElevation",
-            imports = ["androidx.compose.material3.LocalAbsoluteTonalElevation"],
-        ),
-)
 public val LocalAbsoluteElevation: ProvidableCompositionLocal<Dp> = compositionLocalOf { 0.dp }

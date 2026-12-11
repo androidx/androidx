@@ -31,16 +31,4 @@ import androidx.compose.ui.graphics.Color
  *
  * Defaults to [Color.Black] if no color has been explicitly set.
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.LocalContentColor. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression = "LocalContentColor",
-            imports = ["androidx.compose.material3.LocalContentColor"],
-        ),
-)
 public val LocalContentColor: ProvidableCompositionLocal<Color> = compositionLocalOf { Color.Black }

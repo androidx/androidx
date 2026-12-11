@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-@file:Suppress("DEPRECATION")
-
 package androidx.compose.material
 
 import androidx.compose.foundation.LocalIndication
@@ -56,13 +54,6 @@ import androidx.compose.runtime.remember
  * @param shapes A set of shapes to be used by the components in this hierarchy
  * @param content The content inheriting this theme
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.MaterialTheme. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
-)
 @Composable
 public fun MaterialTheme(
     colors: Colors = MaterialTheme.colors,
@@ -96,13 +87,6 @@ public fun MaterialTheme(
  * Contains functions to access the current theme values provided at the call site's position in the
  * hierarchy.
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.MaterialTheme. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
-)
 public object MaterialTheme {
     /**
      * Retrieves the current [Colors] at the call site's position in the hierarchy.

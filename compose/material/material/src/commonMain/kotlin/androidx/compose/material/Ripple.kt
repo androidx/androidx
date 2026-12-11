@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-@file:Suppress("DEPRECATION")
-
 package androidx.compose.material
 
 import androidx.compose.foundation.Indication
@@ -72,18 +70,6 @@ import androidx.compose.ui.unit.Dp
  *   calculate the final color used to draw the ripple. If [Color.Unspecified] is provided the color
  *   used will be [RippleDefaults.rippleColor] instead.
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.ripple. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression = "ripple(bounded = bounded, radius = radius, color = color)",
-            imports = ["androidx.compose.material3.ripple"],
-        ),
-)
 @Stable
 public fun ripple(
     bounded: Boolean = true,
@@ -130,18 +116,6 @@ public fun ripple(
  * @param radius the radius for the ripple. If [Dp.Unspecified] is provided then the size will be
  *   calculated based on the target layout size.
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.ripple. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression = "ripple(color = color, bounded = bounded, radius = radius)",
-            imports = ["androidx.compose.material3.ripple"],
-        ),
-)
 @Stable
 public fun ripple(
     color: ColorProducer,
@@ -152,14 +126,6 @@ public fun ripple(
 }
 
 /** Default values used by [ripple]. */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. In Material 3, ripple derives its default " +
-            "color from LocalContentColor and is configured via " +
-            "androidx.compose.material3.LocalRippleConfiguration instead. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
-)
 public object RippleDefaults {
     /**
      * Represents the default color that will be used for a ripple if a color has not been
@@ -217,18 +183,6 @@ public object RippleDefaults {
  *   own custom ripple that queries your design system theme values directly using
  *   [createRippleModifierNode].
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.LocalRippleConfiguration. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression = "LocalRippleConfiguration",
-            imports = ["androidx.compose.material3.LocalRippleConfiguration"],
-        ),
-)
 public val LocalRippleConfiguration: ProvidableCompositionLocal<RippleConfiguration?> =
     compositionLocalOf {
         RippleConfiguration()
@@ -246,21 +200,6 @@ public val LocalRippleConfiguration: ProvidableCompositionLocal<RippleConfigurat
  * @param rippleAlpha the [RippleAlpha] override for this ripple. If null, then the default alpha
  *   will be used instead.
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.RippleConfiguration. The rippleAlpha parameter is " +
-            "also deprecated in Material 3: configure focus indication with " +
-            "androidx.compose.material3.LocalRippleThemeConfiguration, and disable individual " +
-            "interaction types with the boolean parameters on androidx.compose.material3.ripple. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression = "RippleConfiguration",
-            imports = ["androidx.compose.material3.RippleConfiguration"],
-        ),
-)
 @Immutable
 public class RippleConfiguration(
     public val color: Color = Color.Unspecified,

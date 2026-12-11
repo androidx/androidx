@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-@file:Suppress("DEPRECATION")
-
 package androidx.compose.material
 
 import androidx.compose.material.internal.identityHashCode
@@ -54,18 +52,6 @@ import kotlin.math.roundToInt
  * Because layout constraints are affected by modifier order, for this modifier to take effect, it
  * must come before any size modifiers on the element that might limit its constraints.
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.minimumInteractiveComponentSize. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression = "minimumInteractiveComponentSize()",
-            imports = ["androidx.compose.material3.minimumInteractiveComponentSize"],
-        ),
-)
 public fun Modifier.minimumInteractiveComponentSize(): Modifier =
     this then MinimumInteractiveModifier
 
@@ -131,14 +117,6 @@ internal class MinimumInteractiveModifierNode :
  * near to another component without any padding, there will not be enough space for an accessible
  * touch target.
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.LocalMinimumInteractiveComponentSize (provide 0.dp " +
-            "to turn off enforcement). " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
-)
 @ExperimentalMaterialApi
 public val LocalMinimumInteractiveComponentEnforcement: ProvidableCompositionLocal<Boolean> =
     staticCompositionLocalOf {
@@ -155,12 +133,9 @@ public val LocalMinimumInteractiveComponentEnforcement: ProvidableCompositionLoc
  */
 @ExperimentalMaterialApi
 @Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.LocalMinimumInteractiveComponentSize (provide 0.dp " +
-            "to turn off enforcement). " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+    message = "Use LocalMinimumInteractiveComponentEnforcement instead.",
+    replaceWith = ReplaceWith("LocalMinimumInteractiveComponentEnforcement"),
+    level = DeprecationLevel.WARNING,
 )
 public val LocalMinimumTouchTargetEnforcement: ProvidableCompositionLocal<Boolean> =
     LocalMinimumInteractiveComponentEnforcement

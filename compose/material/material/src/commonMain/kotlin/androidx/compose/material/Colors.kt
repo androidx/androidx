@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-@file:Suppress("DEPRECATION")
-
 package androidx.compose.material
 
 import androidx.compose.runtime.Composable
@@ -68,16 +66,6 @@ import androidx.compose.ui.graphics.takeOrElse
  *   affects default behavior for some components: for example, in a light theme a [TopAppBar] will
  *   use [primary] by default for its background color, when in a dark theme it will use [surface].
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.ColorScheme. Most M2 colors map directly; primaryVariant " +
-            "and secondaryVariant map to container roles, isLight is removed, and M3 adds " +
-            "tertiary, outline, and surfaceContainer roles. A more detailed mapping is available " +
-            "on the migration page. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
-)
 @Stable
 public class Colors(
     primary: Color,
@@ -226,14 +214,6 @@ public class Colors(
  *
  * @see darkColors
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.lightColorScheme (hoist or remember the ColorScheme " +
-            "rather than recreating it during composition). " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
-)
 public fun lightColors(
     primary: Color = Color(0xFF6200EE),
     primaryVariant: Color = Color(0xFF3700B3),
@@ -274,14 +254,6 @@ public fun lightColors(
  *
  * @see lightColors
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.darkColorScheme (hoist or remember the ColorScheme " +
-            "rather than recreating it during composition). " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
-)
 public fun darkColors(
     primary: Color = Color(0xFFBB86FC),
     primaryVariant: Color = Color(0xFF3700B3),
@@ -321,13 +293,6 @@ public fun darkColors(
  *
  * @return [Colors.primary] if in light theme, else [Colors.surface]
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. In Material 3, use ColorScheme.surface or " +
-            "surface container roles instead. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
-)
 public val Colors.primarySurface: Color
     get() = if (isLight) primary else surface
 
@@ -347,14 +312,6 @@ public val Colors.primarySurface: Color
  *   the theme's [Colors], then returns [Color.Unspecified].
  * @see contentColorFor
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.ColorScheme.contentColorFor (migrate Colors to " +
-            "ColorScheme first). " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
-)
 public fun Colors.contentColorFor(backgroundColor: Color): Color {
     return when (backgroundColor) {
         primary -> onPrimary
@@ -384,18 +341,6 @@ public fun Colors.contentColorFor(backgroundColor: Color): Color {
  *   the theme's [Colors], then returns the current value of [LocalContentColor].
  * @see Colors.contentColorFor
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.contentColorFor. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
-    replaceWith =
-        ReplaceWith(
-            expression = "contentColorFor(backgroundColor)",
-            imports = ["androidx.compose.material3.contentColorFor"],
-        ),
-)
 @Composable
 @ReadOnlyComposable
 public fun contentColorFor(backgroundColor: Color): Color =
