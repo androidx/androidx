@@ -78,4 +78,10 @@ public final class Api29Impl {
             int direction) {
         return audioRecord.setPreferredMicrophoneDirection(direction);
     }
+
+    /** Sets the preferred microphone field dimension of an {@link AudioRecord}. */
+    public static boolean setPreferredMicrophoneFieldDimension(@NonNull AudioRecord audioRecord,
+            float zoom) {
+        return audioRecord.setPreferredMicrophoneFieldDimension(zoom);
+    }
 }

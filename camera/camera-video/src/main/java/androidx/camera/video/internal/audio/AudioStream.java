@@ -108,6 +108,19 @@ public interface AudioStream {
     default void setPreferredMicrophoneDirection(int direction) {
     }
 
+    /**
+     * Sets the preferred microphone field dimension of the audio stream.
+     *
+     * <p>The field dimension can be changed at any time, including while the stream is started.
+     * See {@link android.media.AudioRecord#setPreferredMicrophoneFieldDimension(float)}.
+     *
+     * <p>The default implementation ignores the field dimension.
+     *
+     * @param zoom the preferred microphone field dimension, in the range [-1, 1].
+     */
+    default void setPreferredMicrophoneFieldDimension(float zoom) {
+    }
+
     /** The information of a read operation. */
     @AutoValue
     abstract class PacketInfo {

@@ -615,6 +615,97 @@ class AudioStreamImplTest {
         }
     }
 
+    @Config(minSdk = 29)
+    @Test
+    fun setPreferredMicrophoneFieldDimension_isAppliedToAudioRecord() {
+        audioStream.setPreferredMicrophoneFieldDimension(0.5f)
+
+        assertThat(shadowAudioRecord(getCurrentAudioRecord()).microphoneFieldDimensions)
+            .containsExactly(0.5f)
+    }
+
+    @Config(minSdk = 29)
+    @Test
+    fun setPreferredMicrophoneFieldDimension_defaultOrSameValue_isNotApplied() {
+        audioStream.setPreferredMicrophoneFieldDimension(0f)
+        audioStream.setPreferredMicrophoneFieldDimension(-0f)
+        audioStream.setPreferredMicrophoneFieldDimension(-0.5f)
+        audioStream.setPreferredMicrophoneFieldDimension(-0.5f)
+
+        // The default field dimension isn't applied since the AudioRecord already uses it.
+        assertThat(shadowAudioRecord(getCurrentAudioRecord()).microphoneFieldDimensions)
+            .containsExactly(-0.5f)
+    }
+
+    @Config(minSdk = 29)
+    @Test
+    fun stopWithAudioTimestampQuirk_appliesMicrophoneFieldDimensionToRecreatedAudioRecord() {
+        useAudioStreamWithAudioTimestampQuirk()
+        audioStream.setPreferredMicrophoneFieldDimension(1f)
+        audioStream.start()
+        val initialAudioRecord = getCurrentAudioRecord()
+
+        audioStream.stop()
+
+        val recreatedAudioRecord = getCurrentAudioRecord()
+        assertThat(recreatedAudioRecord).isNotSameInstanceAs(initialAudioRecord)
+        assertThat(shadowAudioRecord(recreatedAudioRecord).microphoneFieldDimensions)
+            .containsExactly(1f)
+    }
+
+    @Test
+    fun setPreferredMicrophoneFieldDimension_outOfRange_throwException() {
+        for (zoom in
+            listOf(-1.1f, 1.1f, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                audioStream.setPreferredMicrophoneFieldDimension(zoom)
+            }
+        }
+    }
+
+    @Config(minSdk = 29)
+    @Test
+    fun setPreferredMicrophoneFieldDimension_afterFailure_isAppliedAgain() {
+        val shadowAudioRecord = shadowAudioRecord(getCurrentAudioRecord())
+        shadowAudioRecord.setMicrophoneFieldDimensionResult = false
+        audioStream.setPreferredMicrophoneFieldDimension(0.5f)
+        shadowAudioRecord.setMicrophoneFieldDimensionResult = true
+
+        audioStream.setPreferredMicrophoneFieldDimension(0.5f)
+
+        assertThat(shadowAudioRecord.microphoneFieldDimensions).containsExactly(0.5f, 0.5f)
+    }
+
+    @Config(minSdk = 29)
+    @Test
+    fun stopWithAudioTimestampQuirk_doesNotApplyDefaultMicrophoneFieldDimension() {
+        useAudioStreamWithAudioTimestampQuirk()
+        audioStream.start()
+        val initialAudioRecord = getCurrentAudioRecord()
+
+        audioStream.stop()
+
+        val recreatedAudioRecord = getCurrentAudioRecord()
+        assertThat(recreatedAudioRecord).isNotSameInstanceAs(initialAudioRecord)
+        assertThat(shadowAudioRecord(recreatedAudioRecord).microphoneFieldDimensions).isEmpty()
+    }
+
+    @Config(maxSdk = 28)
+    @Test
+    fun setPreferredMicrophoneFieldDimensionBelowApi29_doesNotThrow() {
+        audioStream.setPreferredMicrophoneFieldDimension(0.5f)
+
+        assertThat(shadowAudioRecord(getCurrentAudioRecord()).microphoneFieldDimensions).isEmpty()
+    }
+
+    @Test
+    fun setPreferredMicrophoneFieldDimensionAfterReleased_throwException() {
+        audioStream.release()
+        assertThrows(IllegalStateException::class.java) {
+            audioStream.setPreferredMicrophoneFieldDimension(0.5f)
+        }
+    }
+
     @Test
     fun restartWithUnknownRoutedDevice_notifiesNull() {
         val routedDevices = mutableListOf<AudioDeviceInfo?>()
@@ -791,6 +882,23 @@ class AudioStreamImplTest {
         fun setPreferredMicrophoneDirection(direction: Int): Boolean {
             microphoneDirections.add(direction)
             return setMicrophoneDirectionResult
+        }
+
+        /**
+         * The field dimensions set by [AudioRecord.setPreferredMicrophoneFieldDimension], in call
+         * order.
+         */
+        val microphoneFieldDimensions = mutableListOf<Float>()
+
+        /** The result returned by [AudioRecord.setPreferredMicrophoneFieldDimension]. */
+        var setMicrophoneFieldDimensionResult = true
+
+        @Implementation(minSdk = 29)
+        fun setPreferredMicrophoneFieldDimension(zoom: Float): Boolean {
+            // Same as the platform.
+            require(zoom >= -1f && zoom <= 1f) { "Invalid zoom value $zoom" }
+            microphoneFieldDimensions.add(zoom)
+            return setMicrophoneFieldDimensionResult
         }
 
         @Implementation

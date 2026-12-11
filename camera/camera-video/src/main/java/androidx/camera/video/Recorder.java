@@ -1395,6 +1395,26 @@ public final class Recorder implements VideoOutput {
         }
     }
 
+    void setPreferredMicrophoneFieldDimension(@NonNull Recording activeRecording, float zoom) {
+        synchronized (mLock) {
+            if (!isSameRecording(activeRecording, mPendingRecordingRecord) && !isSameRecording(
+                    activeRecording, mActiveRecordingRecord)) {
+                // If this Recording is no longer active, log and treat as a no-op.
+                // This is not technically an error since the recording can be finalized
+                // asynchronously.
+                Logger.d(TAG,
+                        "setPreferredMicrophoneFieldDimension() called on a recording that is "
+                                + "no longer active: " + activeRecording.getOutputOptions());
+                return;
+            }
+            RecordingRecord finalRecordingRecord = isSameRecording(activeRecording,
+                    mPendingRecordingRecord) ? mPendingRecordingRecord : mActiveRecordingRecord;
+            mSequentialExecutor.execute(
+                    () -> setPreferredMicrophoneFieldDimensionInternal(finalRecordingRecord,
+                            zoom));
+        }
+    }
+
     private void finalizePendingRecording(@NonNull RecordingRecord recordingToFinalize,
             @VideoRecordError int error, @Nullable Throwable cause) {
         recordingToFinalize.finalizeRecording(Uri.EMPTY);
@@ -2279,6 +2299,8 @@ public final class Recorder implements VideoOutput {
             mAudioSource.setPreferredDevice(recordingToStart.getPreferredAudioDevice());
             mAudioSource.setPreferredMicrophoneDirection(
                     recordingToStart.getPreferredMicrophoneDirection());
+            mAudioSource.setPreferredMicrophoneFieldDimension(
+                    recordingToStart.getPreferredMicrophoneFieldDimension());
             mAudioSource.start(recordingToStart.isMuted());
             mAudioEncoder.start(startTimeUs);
         }
@@ -2917,6 +2939,18 @@ public final class Recorder implements VideoOutput {
         if (mInProgressRecording == recording && !mInProgressRecordingStopping
                 && isAudioEnabled() && mAudioSource != null) {
             mAudioSource.setPreferredMicrophoneDirection(direction);
+        }
+    }
+
+    @ExecutedBy("mSequentialExecutor")
+    private void setPreferredMicrophoneFieldDimensionInternal(@NonNull RecordingRecord recording,
+            float zoom) {
+        recording.setPreferredMicrophoneFieldDimension(zoom);
+        // Only apply to the audio source if the recording is in-progress and not stopping. A
+        // pending recording applies its field dimension when its audio source starts.
+        if (mInProgressRecording == recording && !mInProgressRecordingStopping
+                && isAudioEnabled() && mAudioSource != null) {
+            mAudioSource.setPreferredMicrophoneFieldDimension(zoom);
         }
     }
 
@@ -3982,6 +4016,8 @@ public final class Recorder implements VideoOutput {
         private final AtomicInteger mPreferredMicrophoneDirection =
                 new AtomicInteger(MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED);
 
+        private volatile float mPreferredMicrophoneFieldDimension = 0f;
+
         private final AtomicReference<RecordingInfo> mRecordingInfo =
                 new AtomicReference<>(null);
 
@@ -4002,6 +4038,8 @@ public final class Recorder implements VideoOutput {
             recordingRecord.setPreferredAudioDevice(pendingRecording.getPreferredAudioDevice());
             recordingRecord.setPreferredMicrophoneDirection(
                     pendingRecording.getPreferredMicrophoneDirection());
+            recordingRecord.setPreferredMicrophoneFieldDimension(
+                    pendingRecording.getPreferredMicrophoneFieldDimension());
             return recordingRecord;
         }
 
@@ -4378,6 +4416,14 @@ public final class Recorder implements VideoOutput {
 
         int getPreferredMicrophoneDirection() {
             return mPreferredMicrophoneDirection.get();
+        }
+
+        void setPreferredMicrophoneFieldDimension(float zoom) {
+            mPreferredMicrophoneFieldDimension = zoom;
+        }
+
+        float getPreferredMicrophoneFieldDimension() {
+            return mPreferredMicrophoneFieldDimension;
         }
 
         /**

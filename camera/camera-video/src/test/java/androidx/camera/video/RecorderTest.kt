@@ -1171,6 +1171,124 @@ class RecorderTest {
     }
 
     @Test
+    fun preferredMicrophoneFieldDimension_withPendingRecording_isAppliedBeforeAudioStreamStarts() {
+        // Arrange.
+        val audioStream = createFakeAudioStream()
+        val recorder = createRecorder(audioStreamFactory = { _, _ -> audioStream })
+
+        // Act.
+        val recording =
+            startRecordingWithAudio(recorder) { withPreferredMicrophoneFieldDimension(0.5f) }
+        idle(recorder)
+
+        // Assert.
+        audioStream.verifyStartCall(CallTimes(1), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+        assertThat(audioStream.preferredMicrophoneFieldDimensionAtStart).isEqualTo(0.5f)
+        recording.close()
+    }
+
+    @Test
+    fun setPreferredMicrophoneFieldDimension_whileRecording_isAppliedToAudioStream() {
+        // Arrange.
+        val audioStream = createFakeAudioStream()
+        val recorder = createRecorder(audioStreamFactory = { _, _ -> audioStream })
+        val recording = startRecordingWithAudio(recorder)
+        idle(recorder)
+        audioStream.verifyStartCall(CallTimes(1), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+
+        // Act.
+        recording.setPreferredMicrophoneFieldDimension(-1f)
+        idle(recorder)
+
+        // Assert: Recorder forwards the default field dimension when the audio source starts,
+        // then the new field dimension.
+        audioStream.verifySetPreferredMicrophoneFieldDimensionCall(
+            CallTimes(2),
+            VERIFY_AUDIO_STREAM_TIMEOUT_MS,
+        )
+        assertThat(audioStream.microphoneFieldDimensionHistory).containsExactly(0f, -1f).inOrder()
+        recording.close()
+    }
+
+    @Test
+    fun setPreferredMicrophoneFieldDimension_outOfRange_throwsException() {
+        val recorder = createRecorder()
+        val recording = startRecordingWithAudio(recorder)
+
+        for (zoom in
+            listOf(-1.1f, 1.1f, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                recording.setPreferredMicrophoneFieldDimension(zoom)
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                recorder
+                    .prepareRecording(context, createFileOutputOptions())
+                    .withPreferredMicrophoneFieldDimension(zoom)
+            }
+        }
+        recording.close()
+    }
+
+    @Test
+    fun setPreferredMicrophoneFieldDimension_boundaryValues_areAccepted() {
+        val recorder = createRecorder()
+        val recording = startRecordingWithAudio(recorder)
+
+        for (zoom in listOf(-1f, 1f)) {
+            recording.setPreferredMicrophoneFieldDimension(zoom)
+            recorder
+                .prepareRecording(context, createFileOutputOptions())
+                .withPreferredMicrophoneFieldDimension(zoom)
+        }
+        recording.close()
+    }
+
+    @Test
+    fun preferredMicrophoneFieldDimension_isResetForFollowingRecording() {
+        // Arrange: finalize a recording with a preferred microphone field dimension.
+        val audioStream = createFakeAudioStream()
+        val recorder = createRecorder(audioStreamFactory = { _, _ -> audioStream })
+        val events1 = Collections.synchronizedList(mutableListOf<VideoRecordEvent>())
+        val recording1 =
+            startRecordingWithAudio(recorder, events1) {
+                withPreferredMicrophoneFieldDimension(0.5f)
+            }
+        idle(recorder)
+        audioStream.verifyStartCall(CallTimes(1), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+        assertThat(audioStream.preferredMicrophoneFieldDimensionAtStart).isEqualTo(0.5f)
+        recording1.stop()
+        val deadline = TimeSource.Monotonic.markNow() + VERIFY_AUDIO_STREAM_TIMEOUT_MS.milliseconds
+        while (
+            synchronized(events1) { events1.none { it is VideoRecordEvent.Finalize } } &&
+                !deadline.hasPassedNow()
+        ) {
+            idle(recorder)
+        }
+        assertThat(synchronized(events1) { events1.lastOrNull() })
+            .isInstanceOf(VideoRecordEvent.Finalize::class.java)
+
+        // Act: start a recording with the default field dimension.
+        val recording2 = startRecordingWithAudio(recorder)
+        idle(recorder)
+
+        // Assert.
+        audioStream.verifyStartCall(CallTimes(2), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+        assertThat(audioStream.preferredMicrophoneFieldDimensionAtStart).isEqualTo(0f)
+        recording2.close()
+    }
+
+    @Test
+    fun setPreferredMicrophoneFieldDimension_afterStopped_throwsException() {
+        val recorder = createRecorder()
+        val recording = startRecordingWithAudio(recorder)
+        recording.stop()
+
+        assertThrows(IllegalStateException::class.java) {
+            recording.setPreferredMicrophoneFieldDimension(0.5f)
+        }
+    }
+
+    @Test
     fun setPreferredMicrophoneDirection_afterStopped_throwsException() {
         val recorder = createRecorder()
         val recording = startRecordingWithAudio(recorder)

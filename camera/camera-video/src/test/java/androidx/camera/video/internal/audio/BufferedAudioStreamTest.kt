@@ -26,7 +26,9 @@ import com.google.common.truth.Truth.assertThat
 import java.nio.ByteBuffer
 import java.util.Collections
 import java.util.IdentityHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Before
@@ -135,6 +137,50 @@ class BufferedAudioStreamTest {
                 MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER
             )
         }
+    }
+
+    @Test
+    fun setPreferredMicrophoneFieldDimension_frequentUpdates_onlyLatestIsApplied() {
+        // Arrange: block the producer executor with a direction update.
+        val unblock = CountDownLatch(1)
+        baseAudioStream.onSetPreferredMicrophoneDirection = {
+            baseAudioStream.onSetPreferredMicrophoneDirection = null
+            unblock.await(COMMON_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        }
+        bufferedAudioStream.setPreferredMicrophoneDirection(
+            MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER
+        )
+
+        // Act: update the field dimension while the producer executor is blocked.
+        for (zoom in listOf(0.1f, 0.2f, 0.3f, 0.4f)) {
+            bufferedAudioStream.setPreferredMicrophoneFieldDimension(zoom)
+        }
+        unblock.countDown()
+
+        // Assert: only the latest value is applied.
+        baseAudioStream.verifySetPreferredMicrophoneFieldDimensionCall(
+            CallTimes(1),
+            COMMON_TIMEOUT_MS,
+        )
+        assertThat(baseAudioStream.microphoneFieldDimensionHistory).containsExactly(0.4f)
+    }
+
+    @Test
+    fun setPreferredMicrophoneFieldDimension_outOfRange_throwException() {
+        assertThrows(IllegalArgumentException::class.java) {
+            bufferedAudioStream.setPreferredMicrophoneFieldDimension(1.1f)
+        }
+    }
+
+    @Test
+    fun setPreferredMicrophoneFieldDimension_isForwardedToAudioStream() {
+        bufferedAudioStream.setPreferredMicrophoneFieldDimension(0.5f)
+
+        baseAudioStream.verifySetPreferredMicrophoneFieldDimensionCall(
+            CallTimes(1),
+            COMMON_TIMEOUT_MS,
+        )
+        assertThat(baseAudioStream.preferredMicrophoneFieldDimension).isEqualTo(0.5f)
     }
 
     @Test

@@ -40,6 +40,7 @@ import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeUnit.NANOSECONDS
 import org.junit.After
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -374,6 +375,45 @@ class AudioSourceTest {
         audioStream.verifySetPreferredMicrophoneDirectionCall(CallTimes(1), COMMON_TIMEOUT_MS)
         assertThat(audioStream.microphoneDirectionHistory)
             .containsExactly(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+    }
+
+    @Test
+    fun setPreferredMicrophoneFieldDimension_beforeStarted_isAppliedToAudioStream() {
+        // Arrange.
+        val audioStream = createAudioStream()
+        val audioSource = createAudioSource(audioStreamFactory = { _, _ -> audioStream })
+
+        // Act.
+        audioSource.setPreferredMicrophoneFieldDimension(-0.5f)
+
+        // Assert.
+        audioStream.verifySetPreferredMicrophoneFieldDimensionCall(CallTimes(1), COMMON_TIMEOUT_MS)
+        assertThat(audioStream.microphoneFieldDimensionHistory).containsExactly(-0.5f)
+    }
+
+    @Test
+    fun setPreferredMicrophoneFieldDimension_outOfRange_throwsException() {
+        val audioSource = createAudioSource()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            audioSource.setPreferredMicrophoneFieldDimension(Float.NaN)
+        }
+    }
+
+    @Test
+    fun setPreferredMicrophoneFieldDimension_whileStarted_isAppliedToAudioStream() {
+        // Arrange.
+        val audioStream = createAudioStream()
+        val audioSource = createAudioSource(audioStreamFactory = { _, _ -> audioStream })
+        audioSource.start()
+        audioStream.verifyStartCall(CallTimes(1), COMMON_TIMEOUT_MS)
+
+        // Act.
+        audioSource.setPreferredMicrophoneFieldDimension(0.5f)
+
+        // Assert.
+        audioStream.verifySetPreferredMicrophoneFieldDimensionCall(CallTimes(1), COMMON_TIMEOUT_MS)
+        assertThat(audioStream.microphoneFieldDimensionHistory).containsExactly(0.5f)
     }
 
     @Test

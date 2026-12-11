@@ -19,6 +19,7 @@ package androidx.camera.video.internal.audio;
 import static androidx.camera.video.internal.audio.AudioSource.InternalState.CONFIGURED;
 import static androidx.camera.video.internal.audio.AudioSource.InternalState.RELEASED;
 import static androidx.camera.video.internal.audio.AudioSource.InternalState.STARTED;
+import static androidx.core.util.Preconditions.checkArgument;
 import static androidx.core.util.Preconditions.checkState;
 
 import static java.util.Objects.requireNonNull;
@@ -479,6 +480,30 @@ public final class AudioSource {
                 case RELEASED:
                     Logger.w(TAG, "AudioSource is released. "
                             + "Calling setPreferredMicrophoneDirection() is a no-op.");
+            }
+        });
+    }
+
+    /**
+     * Sets the preferred microphone field dimension of the audio source.
+     *
+     * <p>The field dimension can be changed at any time before the audio source is released,
+     * including while it is started.
+     *
+     * @param zoom the preferred microphone field dimension, in the range [-1, 1].
+     */
+    public void setPreferredMicrophoneFieldDimension(float zoom) {
+        checkArgument(zoom >= -1f && zoom <= 1f, "zoom " + zoom + " is not in the range [-1, 1].");
+        mExecutor.execute(() -> {
+            switch (mState) {
+                case CONFIGURED:
+                    // Fall-through
+                case STARTED:
+                    mAudioStream.setPreferredMicrophoneFieldDimension(zoom);
+                    break;
+                case RELEASED:
+                    Logger.w(TAG, "AudioSource is released. "
+                            + "Calling setPreferredMicrophoneFieldDimension() is a no-op.");
             }
         });
     }

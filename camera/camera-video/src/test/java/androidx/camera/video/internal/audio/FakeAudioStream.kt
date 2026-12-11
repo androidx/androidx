@@ -58,6 +58,7 @@ class FakeAudioStream(
     private val readCalls = MockConsumer<Unit>()
     private val setPreferredDeviceCalls = MockConsumer<AudioDeviceInfo>()
     private val setPreferredMicrophoneDirectionCalls = MockConsumer<Int>()
+    private val setPreferredMicrophoneFieldDimensionCalls = MockConsumer<Float>()
     private var bufferIndex = 0
     private var isReleased = false
     private var isStarted = false
@@ -80,6 +81,20 @@ class FakeAudioStream(
     /** The latest direction set by [setPreferredMicrophoneDirection]. */
     @Volatile
     var preferredMicrophoneDirection: Int = MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED
+        private set
+
+    /** The field dimensions set by [setPreferredMicrophoneFieldDimension], in call order. */
+    val microphoneFieldDimensionHistory: MutableList<Float> =
+        Collections.synchronizedList(mutableListOf())
+
+    /** The latest field dimension set by [setPreferredMicrophoneFieldDimension]. */
+    @Volatile
+    var preferredMicrophoneFieldDimension: Float = 0f
+        private set
+
+    /** The preferred microphone field dimension when [start] is last called. */
+    @Volatile
+    var preferredMicrophoneFieldDimensionAtStart: Float = 0f
         private set
 
     /** The preferred microphone direction when [start] is last called. */
@@ -105,6 +120,7 @@ class FakeAudioStream(
         isStarted = true
         preferredDeviceAtStart = preferredDevice
         preferredMicrophoneDirectionAtStart = preferredMicrophoneDirection
+        preferredMicrophoneFieldDimensionAtStart = preferredMicrophoneFieldDimension
         startCalls.accept(Unit)
         notifySilence()
     }
@@ -184,10 +200,20 @@ class FakeAudioStream(
         setPreferredDeviceCalls.accept(device)
     }
 
+    /** Called by [setPreferredMicrophoneDirection] before it records the direction. */
+    @Volatile var onSetPreferredMicrophoneDirection: (() -> Unit)? = null
+
     override fun setPreferredMicrophoneDirection(direction: Int) {
+        onSetPreferredMicrophoneDirection?.invoke()
         preferredMicrophoneDirection = direction
         microphoneDirectionHistory.add(direction)
         setPreferredMicrophoneDirectionCalls.accept(direction)
+    }
+
+    override fun setPreferredMicrophoneFieldDimension(zoom: Float) {
+        preferredMicrophoneFieldDimension = zoom
+        microphoneFieldDimensionHistory.add(zoom)
+        setPreferredMicrophoneFieldDimensionCalls.accept(zoom)
     }
 
     /** Notifies the callback that the stream is routed to [routedDevice]. */
@@ -243,6 +269,18 @@ class FakeAudioStream(
     ) =
         setPreferredMicrophoneDirectionCalls.verifyAcceptCall(
             Int::class.javaObjectType,
+            inOder,
+            timeoutMs,
+            callTimes,
+        )
+
+    fun verifySetPreferredMicrophoneFieldDimensionCall(
+        callTimes: CallTimes,
+        timeoutMs: Long = MockConsumer.NO_TIMEOUT,
+        inOder: Boolean = false,
+    ) =
+        setPreferredMicrophoneFieldDimensionCalls.verifyAcceptCall(
+            Float::class.javaObjectType,
             inOder,
             timeoutMs,
             callTimes,

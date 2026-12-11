@@ -69,6 +69,8 @@ import java.util.concurrent.atomic.AtomicReference;
 public class AudioStreamImpl implements AudioStream {
     private static final String TAG = "AudioStreamImpl";
     private static final long DIFF_LIMIT_FROM_SYSTEM_TIME_NS = MILLISECONDS.toNanos(500L);
+    // The default field dimension of AudioRecord.setPreferredMicrophoneFieldDimension().
+    private static final float DEFAULT_MICROPHONE_FIELD_DIMENSION = 0f;
 
     private volatile @NonNull AudioRecord mAudioRecord;
     private final AudioSettings mSettings;
@@ -92,6 +94,10 @@ public class AudioStreamImpl implements AudioStream {
     // the unspecified direction. Like the other non-volatile fields, they are only accessed on
     // the thread of this class.
     private boolean mIsMicrophoneDirectionApplied = true;
+    private float mPreferredMicrophoneFieldDimension = DEFAULT_MICROPHONE_FIELD_DIMENSION;
+    // Whether mPreferredMicrophoneFieldDimension is applied to mAudioRecord. A new AudioRecord
+    // uses the default field dimension.
+    private boolean mIsMicrophoneFieldDimensionApplied = true;
     private final AtomicReference<AudioDeviceInfo> mNotifiedRoutedDevice = new AtomicReference<>();
     private final AudioRouting.OnRoutingChangedListener mRoutingChangedListener =
             this::notifyRoutedDeviceOf;
@@ -219,6 +225,7 @@ public class AudioStreamImpl implements AudioStream {
             unregisterAudioRecordingCallback();
             unregisterRoutingChangedListener();
             mIsMicrophoneDirectionApplied = false;
+            mIsMicrophoneFieldDimensionApplied = false;
             mAudioRecord.release();
             mAudioRecord = createAudioRecord(mBufferSize, mSettings, mAttributionContext);
             applyPreferredDevice();
@@ -226,6 +233,11 @@ public class AudioStreamImpl implements AudioStream {
                 applyPreferredMicrophoneDirection();
             } else {
                 mIsMicrophoneDirectionApplied = true;
+            }
+            if (mPreferredMicrophoneFieldDimension != DEFAULT_MICROPHONE_FIELD_DIMENSION) {
+                applyPreferredMicrophoneFieldDimension();
+            } else {
+                mIsMicrophoneFieldDimensionApplied = true;
             }
             registerAudioRecordingCallback();
             registerRoutingChangedListener();
@@ -275,6 +287,26 @@ public class AudioStreamImpl implements AudioStream {
         mPreferredMicrophoneDirection = direction;
         mIsMicrophoneDirectionApplied = false;
         applyPreferredMicrophoneDirection();
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The field dimension is applied to the underlying {@link AudioRecord} unless it is
+     * already applied, and is kept when the {@link AudioRecord} is re-created. It is ignored below
+     * API 29.
+     */
+    @Override
+    public void setPreferredMicrophoneFieldDimension(float zoom) {
+        checkNotReleasedOrThrow();
+        checkArgument(zoom >= -1f && zoom <= 1f, "zoom " + zoom + " is not in the range [-1, 1].");
+        // Compare with == so that -0 and 0 are treated as the same value. NaN is rejected above.
+        if (mPreferredMicrophoneFieldDimension == zoom && mIsMicrophoneFieldDimensionApplied) {
+            return;
+        }
+        mPreferredMicrophoneFieldDimension = zoom;
+        mIsMicrophoneFieldDimensionApplied = false;
+        applyPreferredMicrophoneFieldDimension();
     }
 
     /**
@@ -331,6 +363,19 @@ public class AudioStreamImpl implements AudioStream {
                 direction);
         if (!mIsMicrophoneDirectionApplied) {
             Logger.w(TAG, "Unable to set preferred microphone direction: " + direction);
+        }
+    }
+
+    private void applyPreferredMicrophoneFieldDimension() {
+        if (Build.VERSION.SDK_INT < 29) {
+            mIsMicrophoneFieldDimensionApplied = true;
+            return;
+        }
+        float zoom = mPreferredMicrophoneFieldDimension;
+        mIsMicrophoneFieldDimensionApplied = Api29Impl.setPreferredMicrophoneFieldDimension(
+                mAudioRecord, zoom);
+        if (!mIsMicrophoneFieldDimensionApplied) {
+            Logger.w(TAG, "Unable to set preferred microphone field dimension: " + zoom);
         }
     }
 

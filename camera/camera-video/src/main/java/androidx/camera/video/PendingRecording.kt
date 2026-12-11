@@ -20,6 +20,7 @@ import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.MicrophoneDirection
 import androidx.annotation.CheckResult
+import androidx.annotation.FloatRange
 import androidx.annotation.RequiresPermission
 import androidx.annotation.RestrictTo
 import androidx.camera.core.impl.utils.ContextUtil
@@ -65,6 +66,7 @@ internal constructor(
     private var isAudioInitialMuted: Boolean = false
     private var preferredAudioDevice: AudioDeviceInfo? = null
     private var preferredMicrophoneDirection: Int = MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED
+    private var preferredMicrophoneFieldDimension: Float = 0f
     private var isPersistent: Boolean = false
 
     /**
@@ -95,6 +97,9 @@ internal constructor(
 
     @JvmName("getPreferredMicrophoneDirection")
     internal fun getPreferredMicrophoneDirection(): Int = preferredMicrophoneDirection
+
+    @JvmName("getPreferredMicrophoneFieldDimension")
+    internal fun getPreferredMicrophoneFieldDimension(): Float = preferredMicrophoneFieldDimension
 
     /**
      * Enables audio to be recorded for this recording.
@@ -180,6 +185,30 @@ internal constructor(
     @RestrictTo(RestrictTo.Scope.LIBRARY)
     public fun withPreferredMicrophoneDirection(direction: Int): PendingRecording {
         preferredMicrophoneDirection = direction
+        return this
+    }
+
+    /**
+     * Sets the preferred microphone field dimension to record audio with.
+     *
+     * For example, the field dimension can zoom the audio capture along with the camera zoom. The
+     * default is 0. The field dimension is applied with
+     * [android.media.AudioRecord.setPreferredMicrophoneFieldDimension] on API 29 and above, and is
+     * ignored on lower API levels. It only takes effect when audio is enabled with
+     * [withAudioEnabled], and it can be changed after the recording is started by calling
+     * [Recording.setPreferredMicrophoneFieldDimension].
+     *
+     * @param zoom the preferred microphone field dimension, from -1 (wide angle) through 0 (no
+     *   zoom) to 1 (maximum zoom)
+     * @return this pending recording
+     * @throws IllegalArgumentException if [zoom] is not in the range [-1, 1].
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY)
+    public fun withPreferredMicrophoneFieldDimension(
+        @FloatRange(from = -1.0, to = 1.0) zoom: Float
+    ): PendingRecording {
+        require(zoom in -1f..1f) { "zoom $zoom is not in the range [-1, 1]." }
+        preferredMicrophoneFieldDimension = zoom
         return this
     }
 
