@@ -26,6 +26,8 @@ import android.view.View.MeasureSpec.getMode
 import android.view.ViewGroup
 import androidx.collection.MutableScatterMap
 import androidx.collection.mutableScatterMapOf
+import androidx.compose.ui.AndroidComposeUiFlags
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.internal.requirePrecondition
 import androidx.compose.ui.layout.LayoutInfo
 import androidx.compose.ui.viewinterop.AndroidViewHolder
@@ -139,4 +141,11 @@ internal class AndroidViewsHandler(context: Context) : ViewGroup(context) {
     // We don't want the AndroidComposeView drawing the holder and its children. All draw
     // calls should come through AndroidViewHolder or ViewLayer.
     override fun dispatchDraw(canvas: Canvas) {}
+
+    // Under Content Capture v2, AndroidViewsHandler is an internal container and must not self-
+    // report as a wrapper node; ContentCaptureV2Reporter attaches each AndroidViewHolder directly
+    // under its Compose parent.
+    @OptIn(ExperimentalComposeUiApi::class)
+    override fun isContentCaptureSelfReportingEnabled(): Boolean =
+        !AndroidComposeUiFlags.isContentCaptureV2Enabled
 }

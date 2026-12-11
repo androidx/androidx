@@ -59,6 +59,7 @@ import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.platform.simpleIdentityToString
 import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsInfo
+import androidx.compose.ui.semantics.findSemanticsModifierNodeToGetBounds
 import androidx.compose.ui.semantics.generateSemanticsId
 import androidx.compose.ui.spatial.NotFound
 import androidx.compose.ui.unit.Constraints
@@ -427,6 +428,15 @@ internal class LayoutNode(
     }
 
     override fun isTransparent(): Boolean = outerCoordinator.isTransparent()
+
+    /**
+     * Returns the [NodeCoordinator] that reports the bounds, size and position of this node to
+     * semantics and Content Capture: the coordinator of [findSemanticsModifierNodeToGetBounds], or
+     * [innerCoordinator] if there is none.
+     */
+    internal fun findCoordinatorToGetBounds(): NodeCoordinator =
+        findSemanticsModifierNodeToGetBounds()?.requireCoordinator(Nodes.Semantics)
+            ?: innerCoordinator
 
     internal var isSemanticsInvalidated = false
 

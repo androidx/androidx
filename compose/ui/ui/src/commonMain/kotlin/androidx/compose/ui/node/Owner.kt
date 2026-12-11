@@ -316,6 +316,14 @@ internal interface Owner : PositionCalculator {
     /** The position and/or size of the [layoutNode] changed. */
     fun onLayoutChange(layoutNode: LayoutNode)
 
+    /**
+     * A layer of the [layoutNode] became fully transparent or stopped being so, and nothing else
+     * about the layer changed that [onLayoutChange] reports. This is kept apart from
+     * [onLayoutChange] so that only an owner that hides fully transparent nodes from a service
+     * hears about it.
+     */
+    fun onLayerTransparencyChanged(layoutNode: LayoutNode) {}
+
     fun onLayoutNodeDeactivated(layoutNode: LayoutNode)
 
     /**

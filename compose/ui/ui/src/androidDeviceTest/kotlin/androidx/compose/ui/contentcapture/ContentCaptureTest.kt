@@ -21,6 +21,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.util.LongSparseArray
 import android.view.ViewStructure
+import android.view.contentcapture.ContentCaptureSession
 import android.view.translation.TranslationRequestValue
 import android.view.translation.TranslationResponseValue
 import android.view.translation.ViewTranslationRequest
@@ -61,6 +62,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.core.view.contentcapture.ContentCaptureSessionCompat
 import androidx.core.view.doOnDetach
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
@@ -74,6 +76,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -95,6 +99,7 @@ import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 
 // TODO(mnuzen): move this test file to a sub package androidx.compose.ui.contentcapture
+@OptIn(ExperimentalComposeUiApi::class)
 @MediumTest
 @SdkSuppress(minSdkVersion = 31)
 @RunWith(AndroidJUnit4::class)
@@ -105,6 +110,18 @@ class ContentCaptureTest {
     private lateinit var androidComposeView: AndroidComposeView
     private lateinit var contentCaptureSessionWrapper: ContentCaptureSessionWrapper
     private lateinit var viewStructure: ViewStructure
+    private var savedV2Flag: Boolean = false
+
+    @Before
+    fun setUp() {
+        savedV2Flag = AndroidComposeUiFlags.isContentCaptureV2Enabled
+        AndroidComposeUiFlags.isContentCaptureV2Enabled = false
+    }
+
+    @After
+    fun tearDown() {
+        AndroidComposeUiFlags.isContentCaptureV2Enabled = savedV2Flag
+    }
 
     @Test
     @SdkSuppress(minSdkVersion = 29)
@@ -1145,5 +1162,30 @@ class ContentCaptureTest {
         rule.waitUntil(timeoutMillis = 2_000) { disappearedCount.get() > 0 }
         assertThat(disappearedCount.get()).isEqualTo(1)
         assertThat(disappearedTime.get() - appearedTime.get()).isAtLeast(100L)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun createComposeContentCaptureSession_belowSdk37_2_returnsV1Session() {
+        rule.runOnUiThread {
+            val view = rule.createAndroidComposeView(coroutineContext = Dispatchers.Main)
+            val platformSession = mock<ContentCaptureSession>()
+            val sessionCompat =
+                ContentCaptureSessionCompat.toContentCaptureSessionCompat(platformSession, view)
+
+            val wrapper = createComposeContentCaptureSession(sessionCompat)
+
+            if (
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
+                    Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.CINNAMON_BUN_2
+            ) {
+                assertThat(wrapper.javaClass)
+                    .isEqualTo(ComposeContentCaptureSessionApiV2::class.java)
+            } else {
+                assertThat(wrapper.javaClass).isEqualTo(ComposeContentCaptureSession::class.java)
+                assertThat(wrapper.contentCaptureVersion)
+                    .isEqualTo(ContentCaptureSessionWrapper.VERSION_1)
+            }
+        }
     }
 }

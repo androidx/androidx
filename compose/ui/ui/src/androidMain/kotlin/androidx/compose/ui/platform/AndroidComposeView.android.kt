@@ -369,21 +369,27 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
     override fun onFocusChanged(previous: LayoutInfo?, current: LayoutInfo?) {}
 
     // Attaching or detaching a node changes the semantics tree only when the node has semantics,
-    // which is reported through onSemanticsChanged.
-    override fun onNodeAttached(node: LayoutInfo) {}
+    // which is reported through onSemanticsChanged. Content Capture v2 tracks all layout nodes, so
+    // it is notified on attach, detach, deactivation, and reuse.
+    override fun onNodeAttached(node: LayoutInfo) {
+        contentCaptureManager.onTreeChanged()
+    }
 
     override fun onNodeDetached(node: LayoutInfo) {
         requestClearInvalidObservations()
+        contentCaptureManager.onTreeChanged()
     }
 
     override fun onNodeDeactivated(node: LayoutInfo) {
         onSemanticsTreeChanged()
+        contentCaptureManager.onTreeChanged()
     }
 
     override fun onNodeReused(node: LayoutInfo, previousSemanticsId: Int) {
         if (node.semanticsConfiguration != null) {
             onSemanticsTreeChanged()
         }
+        contentCaptureManager.onTreeChanged()
     }
 
     private fun onSemanticsTreeChanged() {
@@ -2465,6 +2471,12 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
         return cacheValue
     }
 
+    // Only Content Capture v2 hides fully transparent nodes, so accessibility and Content Capture
+    // v1 are not told: the manager forwards this to the v2 reporter and does nothing otherwise.
+    override fun onLayerTransparencyChanged(layoutNode: LayoutNode) {
+        contentCaptureManager.onTreeChanged()
+    }
+
     override fun onLayoutNodeDeactivated(layoutNode: LayoutNode) {
         measureAndLayoutDelegate.onNodeDeactivated(layoutNode)
         onNodeDeactivated(layoutNode)
@@ -2781,6 +2793,27 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
             dockReceiver?.let { context.unregisterReceiver(it) }
             dockReceiver = null
         }
+    }
+
+    // View makes its own host content capture node appear/disappear in
+    // dispatchStart/FinishTemporaryDetach and onVisibilityAggregated. Under Content Capture v2 the
+    // virtual host must report its children itself, and notifyNodeDisappeared does not cascade to
+    // them. onViewDetachedFromWindow is not called when the host View is temporarily detached (e.g.
+    // by a RecyclerView) or hidden by an ancestor, so we use these callbacks to remove and
+    // re-report our virtual nodes.
+    override fun onStartTemporaryDetach() {
+        super.onStartTemporaryDetach()
+        contentCaptureManager.onStartTemporaryDetach()
+    }
+
+    override fun onFinishTemporaryDetach() {
+        super.onFinishTemporaryDetach()
+        contentCaptureManager.onFinishTemporaryDetach()
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        contentCaptureManager.onVisibilityAggregated(isVisible)
     }
 
     override fun onProvideAutofillVirtualStructure(structure: ViewStructure?, flags: Int) {
