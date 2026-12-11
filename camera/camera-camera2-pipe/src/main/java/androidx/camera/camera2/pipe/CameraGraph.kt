@@ -273,8 +273,8 @@ public interface CameraGraph : CameraGraphBase<Session>, CameraControls3A {
          * Extra [FlashMode] values that 3A calls on this CameraGraph should accept, even when the
          * [CameraMetadata] says that the camera device does not support them.
          *
-         * By default, 3A calls such as [CameraControls3A.update3A] complete with
-         * [Result3A.Status.SUBMIT_FAILED] when the requested flash mode is not supported (see
+         * By default, unsupported flash modes passed to 3A calls such as
+         * [CameraControls3A.update3A] are ignored, leaving the current flash mode unchanged (see
          * `CameraMetadata.isSupported(FlashMode)`). Vendor flash modes are never reported as
          * supported, and [FlashMode.TORCH] is not supported when the camera device has no flash
          * unit. Some devices still need these modes, for example a vendor torch mode, or
@@ -422,8 +422,9 @@ public interface CameraGraph : CameraGraphBase<Session>, CameraControls3A {
          * that parameter continues to be applied.
          *
          * If any of the requested modes ([aeMode], [afMode], [awbMode], or [afTriggerStartAeMode])
-         * is not supported by the camera device, the returned [Deferred] completes immediately with
-         * [Result3A.Status.SUBMIT_FAILED] and the current 3A state is left unchanged.
+         * is not supported by the camera device, that mode is ignored (leaving the current value
+         * for that mode unchanged) while all other supported parameters in the call are still
+         * applied.
          *
          * If convergence is requested ([Lock3ABehavior.AFTER_CURRENT_SCAN] or
          * [Lock3ABehavior.AFTER_NEW_SCAN]) and reaches [frameLimit] or [convergedTimeLimitNs]:
@@ -668,8 +669,8 @@ public interface CameraGraphBase<TSession : Session> : AutoCloseable {
      * continues to be applied.
      *
      * If any of the requested modes ([aeMode], [afMode], [awbMode], or [afTriggerStartAeMode]) is
-     * not supported by the camera device, the returned [Deferred] completes immediately with
-     * [Result3A.Status.SUBMIT_FAILED] and the current 3A state is left unchanged.
+     * not supported by the camera device, that mode is ignored (leaving the current value for that
+     * mode unchanged) while all other supported parameters in the call are still applied.
      *
      * If convergence is requested ([Lock3ABehavior.AFTER_CURRENT_SCAN] or
      * [Lock3ABehavior.AFTER_NEW_SCAN]) and reaches [frameLimit] or [convergedTimeLimitNs]:

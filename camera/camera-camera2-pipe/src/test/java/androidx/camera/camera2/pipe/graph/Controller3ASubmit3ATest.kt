@@ -28,6 +28,7 @@ import androidx.camera.camera2.pipe.RequestNumber
 import androidx.camera.camera2.pipe.Result3A
 import androidx.camera.camera2.pipe.core.Log
 import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
+import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.requiredParameters
 import androidx.camera.camera2.pipe.testing.FakeFrameMetadata
 import androidx.camera.camera2.pipe.testing.FakeGraphProcessor
 import androidx.camera.camera2.pipe.testing.FakeRequestMetadata
@@ -258,13 +259,16 @@ internal class Controller3ASubmit3ATest {
     }
 
     @Test
-    fun testSubmit3AFailsImmediatelyWithUnsupportedAeMode() = runTest {
+    fun testSubmit3AIgnoresUnsupportedAeMode() = runTest {
         val result = controller3A.submit3A(aeMode = AeMode.ON_EXTERNAL_FLASH)
-        assertThat(result.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
+        assertThat(result.isCompleted).isFalse()
+        val captureEvent = graphTestContext.captureSequenceProcessor.nextEvent()
+        assertThat(captureEvent.requiredParameters)
+            .doesNotContainKey(CaptureRequest.CONTROL_AE_MODE)
     }
 
     @Test
-    fun testSubmit3AFailsImmediatelyWithUnsupportedAfMode() = runTest {
+    fun testSubmit3AIgnoresUnsupportedAfMode() = runTest {
         val controller =
             Controller3A(
                 graphProcessor,
@@ -280,11 +284,14 @@ internal class Controller3ASubmit3ATest {
                 listener3A,
             )
         val result = controller.submit3A(afMode = AfMode.CONTINUOUS_PICTURE)
-        assertThat(result.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
+        assertThat(result.isCompleted).isFalse()
+        val captureEvent = graphTestContext.captureSequenceProcessor.nextEvent()
+        assertThat(captureEvent.requiredParameters)
+            .doesNotContainKey(CaptureRequest.CONTROL_AF_MODE)
     }
 
     @Test
-    fun testSubmit3AFailsImmediatelyWithUnsupportedAwbMode() = runTest {
+    fun testSubmit3AIgnoresUnsupportedAwbMode() = runTest {
         val controller =
             Controller3A(
                 graphProcessor,
@@ -300,7 +307,10 @@ internal class Controller3ASubmit3ATest {
                 listener3A,
             )
         val result = controller.submit3A(awbMode = AwbMode.CLOUDY_DAYLIGHT)
-        assertThat(result.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
+        assertThat(result.isCompleted).isFalse()
+        val captureEvent = graphTestContext.captureSequenceProcessor.nextEvent()
+        assertThat(captureEvent.requiredParameters)
+            .doesNotContainKey(CaptureRequest.CONTROL_AWB_MODE)
     }
 
     @Test
@@ -330,13 +340,60 @@ internal class Controller3ASubmit3ATest {
                 awbMode = AwbMode.CLOUDY_DAYLIGHT,
             )
 
-        assertThat(result.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
+        assertThat(result.isCompleted).isFalse()
+        val captureEvent = graphTestContext.captureSequenceProcessor.nextEvent()
+        val params = captureEvent.requiredParameters
+        assertThat(params).doesNotContainKey(CaptureRequest.CONTROL_AE_MODE)
+        assertThat(params).doesNotContainKey(CaptureRequest.CONTROL_AF_MODE)
+        assertThat(params).doesNotContainKey(CaptureRequest.CONTROL_AWB_MODE)
         val warnMessages =
             ShadowLog.getLogsForTag(Log.TAG).filter { it.type == AndroidLog.WARN }.map { it.msg }
         assertThat(warnMessages).hasSize(3)
         assertThat(warnMessages.any { it.contains("aeMode") }).isTrue()
         assertThat(warnMessages.any { it.contains("afMode") }).isTrue()
         assertThat(warnMessages.any { it.contains("awbMode") }).isTrue()
+    }
+
+    @Test
+    fun testSubmit3ASanitizesUnsupportedModesPerFieldAndAppliesSupportedModes() = runTest {
+        val aeRegions = listOf(MeteringRectangle(1, 2, 3, 4, 5))
+        val result =
+            controller3A.submit3A(
+                aeMode = AeMode.ON_EXTERNAL_FLASH,
+                afMode = AfMode.OFF,
+                awbMode = AwbMode.AUTO,
+                aeRegions = aeRegions,
+            )
+        assertThat(result.isCompleted).isFalse()
+        val captureEvent = graphTestContext.captureSequenceProcessor.nextEvent()
+        val params = captureEvent.requiredParameters
+        assertThat(params).doesNotContainKey(CaptureRequest.CONTROL_AE_MODE)
+        assertThat(params[CaptureRequest.CONTROL_AF_MODE])
+            .isEqualTo(CaptureRequest.CONTROL_AF_MODE_OFF)
+        assertThat(params[CaptureRequest.CONTROL_AWB_MODE])
+            .isEqualTo(CaptureRequest.CONTROL_AWB_MODE_AUTO)
+        assertThat(params[CaptureRequest.CONTROL_AE_REGIONS]).isEqualTo(aeRegions.toTypedArray())
+
+        launch {
+            listener3A.onRequestSequenceCreated(
+                FakeRequestMetadata(requestNumber = RequestNumber(1))
+            )
+            listener3A.onPartialCaptureResult(
+                FakeRequestMetadata(requestNumber = RequestNumber(1)),
+                CameraFrameNumber(101L),
+                FakeFrameMetadata(
+                    frameNumber = CameraFrameNumber(101L),
+                    resultMetadata =
+                        mapOf(
+                            CaptureResult.CONTROL_AF_MODE to CaptureResult.CONTROL_AF_MODE_OFF,
+                            CaptureResult.CONTROL_AWB_MODE to CaptureResult.CONTROL_AWB_MODE_AUTO,
+                        ),
+                ),
+            )
+        }
+        val result3A = result.await()
+        assertThat(result3A.status).isEqualTo(Result3A.Status.OK)
+        assertThat(result3A.frameMetadata!!.frameNumber.value).isEqualTo(101L)
     }
 
     @Test
