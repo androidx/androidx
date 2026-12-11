@@ -205,27 +205,21 @@ constructor(
         frameLimit: Int = DEFAULT_FRAME_LIMIT,
         timeLimitNs: Long = DEFAULT_TIME_LIMIT_NS,
     ): Deferred<Result3A> {
-        if (
-            !areModesSupported(
-                aeMode = aeMode,
-                afMode = afMode,
-                awbMode = awbMode,
-                flashMode = flashMode,
-                controlMode = controlMode,
-            )
-        ) {
-            return deferredResult3ASubmitFailed
-        }
+        val sanitizedAeMode = sanitizeAeMode(aeMode)
+        val sanitizedAfMode = sanitizeAfMode(afMode)
+        val sanitizedAwbMode = sanitizeAwbMode(awbMode)
+        val sanitizedFlashMode = sanitizeFlashMode(flashMode)
+        val sanitizedControlMode = sanitizeControlMode(controlMode)
 
         // If the GraphProcessor does not have a repeating request we should update the current
         // parameters, but should not invalidate or set a new listener.
         if (graphProcessor.repeatingRequest == null) {
             graphState3A.update(
-                aeMode,
-                afMode,
-                awbMode,
-                controlMode,
-                flashMode,
+                sanitizedAeMode,
+                sanitizedAfMode,
+                sanitizedAwbMode,
+                sanitizedControlMode,
+                sanitizedFlashMode,
                 aeRegions,
                 afRegions,
                 awbRegions,
@@ -238,11 +232,11 @@ constructor(
         // desired one.
         val listener =
             createListenerFor3AParams(
-                aeMode = aeMode,
-                afMode = afMode,
-                awbMode = awbMode,
-                controlMode = controlMode,
-                flashMode = flashMode,
+                aeMode = sanitizedAeMode,
+                afMode = sanitizedAfMode,
+                awbMode = sanitizedAwbMode,
+                controlMode = sanitizedControlMode,
+                flashMode = sanitizedFlashMode,
                 frameLimit = frameLimit,
                 timeLimitNs = timeLimitNs,
             )
@@ -258,11 +252,11 @@ constructor(
         // the next request it will apply the 3A parameters corresponding to the updated 3A state
         // to the request.
         graphState3A.update(
-            aeMode = aeMode,
-            afMode = afMode,
-            awbMode = awbMode,
-            controlMode = controlMode,
-            flashMode = flashMode,
+            aeMode = sanitizedAeMode,
+            afMode = sanitizedAfMode,
+            awbMode = sanitizedAwbMode,
+            controlMode = sanitizedControlMode,
+            flashMode = sanitizedFlashMode,
             aeRegions = aeRegions,
             afRegions = afRegions,
             awbRegions = awbRegions,
@@ -272,7 +266,7 @@ constructor(
 
         var parameters = graphState3A.toCaptureRequestParametersMap()
         val isAfContinuousAndDifferent =
-            (afMode?.isContinuous()) == true && (currentState3A.afMode != afMode)
+            (sanitizedAfMode?.isContinuous()) == true && (currentState3A.afMode != sanitizedAfMode)
 
         // Locks for AF will only be retained if AF is previously locked and AfMode is continuous
         // and the new AfMode is different from the previous
@@ -324,9 +318,9 @@ constructor(
         frameLimit: Int = DEFAULT_FRAME_LIMIT,
         timeLimitNs: Long = DEFAULT_TIME_LIMIT_NS,
     ): Deferred<Result3A> {
-        if (!areModesSupported(aeMode = aeMode, afMode = afMode, awbMode = awbMode)) {
-            return deferredResult3ASubmitFailed
-        }
+        val sanitizedAeMode = sanitizeAeMode(aeMode)
+        val sanitizedAfMode = sanitizeAfMode(afMode)
+        val sanitizedAwbMode = sanitizeAwbMode(awbMode)
 
         // If the GraphProcessor does not have a repeating request, we should fail immediately.
         if (graphProcessor.repeatingRequest == null) {
@@ -340,18 +334,18 @@ constructor(
         // desired one.
         val listener =
             createListenerFor3AParams(
-                aeMode = aeMode,
-                afMode = afMode,
-                awbMode = awbMode,
+                aeMode = sanitizedAeMode,
+                afMode = sanitizedAfMode,
+                awbMode = sanitizedAwbMode,
                 frameLimit = frameLimit,
                 timeLimitNs = timeLimitNs,
             )
         graphListener3A.addListener(listener)
 
         val extra3AParams = mutableMapOf<CaptureRequest.Key<*>, Any?>()
-        aeMode?.let { extra3AParams.put(CaptureRequest.CONTROL_AE_MODE, it.value) }
-        afMode?.let { extra3AParams.put(CaptureRequest.CONTROL_AF_MODE, it.value) }
-        awbMode?.let { extra3AParams.put(CaptureRequest.CONTROL_AWB_MODE, it.value) }
+        sanitizedAeMode?.let { extra3AParams.put(CaptureRequest.CONTROL_AE_MODE, it.value) }
+        sanitizedAfMode?.let { extra3AParams.put(CaptureRequest.CONTROL_AF_MODE, it.value) }
+        sanitizedAwbMode?.let { extra3AParams.put(CaptureRequest.CONTROL_AWB_MODE, it.value) }
         aeRegions?.let { extra3AParams.put(CaptureRequest.CONTROL_AE_REGIONS, it.toTypedArray()) }
         afRegions?.let { extra3AParams.put(CaptureRequest.CONTROL_AF_REGIONS, it.toTypedArray()) }
         awbRegions?.let { extra3AParams.put(CaptureRequest.CONTROL_AWB_REGIONS, it.toTypedArray()) }
@@ -502,16 +496,10 @@ constructor(
         lockedTimeLimitNs: Long? = DEFAULT_TIME_LIMIT_NS,
         lockOnConvergeTimeout: Boolean = false,
     ): Deferred<Result3A> {
-        if (
-            !areModesSupported(
-                aeMode = aeMode,
-                afMode = afMode,
-                awbMode = awbMode,
-                afTriggerStartAeMode = afTriggerStartAeMode,
-            )
-        ) {
-            return deferredResult3ASubmitFailed
-        }
+        val sanitizedAeMode = sanitizeAeMode(aeMode)
+        val sanitizedAfMode = sanitizeAfMode(afMode)
+        val sanitizedAwbMode = sanitizeAwbMode(awbMode)
+        val sanitizedAfTriggerStartAeMode = sanitizeAfTriggerStartAeMode(afTriggerStartAeMode)
 
         var afLockBehaviorSanitized = afLockBehavior
         if (!metadata.supportsAutoFocusTrigger) {
@@ -530,9 +518,9 @@ constructor(
         // are given as null, then they are ignored and the current metering regions continue to be
         // applied in subsequent requests to the camera device.
         graphState3A.update(
-            aeMode = aeMode,
-            afMode = afMode,
-            awbMode = awbMode,
+            aeMode = sanitizedAeMode,
+            afMode = sanitizedAfMode,
+            awbMode = sanitizedAwbMode,
             aeRegions = aeRegions,
             afRegions = afRegions,
             awbRegions = awbRegions,
@@ -540,8 +528,8 @@ constructor(
         var parameters = graphState3A.toCaptureRequestParametersMap()
         if (
             afLockBehavior == Lock3ABehavior.IMMEDIATE &&
-                afMode != currentState3A.afMode &&
-                afMode != null
+                sanitizedAfMode != currentState3A.afMode &&
+                sanitizedAfMode != null
         ) {
             parameters = parameters + parameterForAfTriggerStart
         }
@@ -653,7 +641,7 @@ constructor(
             aeLockBehavior,
             afLockBehaviorSanitized,
             awbLockBehavior,
-            afTriggerStartAeMode,
+            sanitizedAfTriggerStartAeMode,
             lockedCondition,
             frameLimit,
             lockedTimeLimitNs,
@@ -1167,44 +1155,58 @@ constructor(
         }
     }
 
-    private fun areModesSupported(
-        aeMode: AeMode? = null,
-        afMode: AfMode? = null,
-        awbMode: AwbMode? = null,
-        flashMode: FlashMode? = null,
-        controlMode: ControlMode? = null,
-        afTriggerStartAeMode: AeMode? = null,
-    ): Boolean {
-        var result = true
+    private fun sanitizeAeMode(aeMode: AeMode?): AeMode? {
         if (aeMode != null && !metadata.isSupported(aeMode)) {
-            warn { "Unsupported aeMode: $aeMode on ${metadata.camera}" }
-            result = false
+            warn { "Unsupported aeMode: $aeMode on ${metadata.camera}, ignoring." }
+            return null
         }
+        return aeMode
+    }
+
+    private fun sanitizeAfTriggerStartAeMode(aeMode: AeMode?): AeMode? {
+        if (aeMode != null && !metadata.isSupported(aeMode)) {
+            warn {
+                "Unsupported aeMode for AF trigger start: $aeMode on ${metadata.camera}, ignoring."
+            }
+            return null
+        }
+        return aeMode
+    }
+
+    private fun sanitizeAfMode(afMode: AfMode?): AfMode? {
         if (afMode != null && !metadata.isSupported(afMode)) {
-            warn { "Unsupported afMode: $afMode on ${metadata.camera}" }
-            result = false
+            warn { "Unsupported afMode: $afMode on ${metadata.camera}, ignoring." }
+            return null
         }
+        return afMode
+    }
+
+    private fun sanitizeAwbMode(awbMode: AwbMode?): AwbMode? {
         if (awbMode != null && !metadata.isSupported(awbMode)) {
-            warn { "Unsupported awbMode: $awbMode on ${metadata.camera}" }
-            result = false
+            warn { "Unsupported awbMode: $awbMode on ${metadata.camera}, ignoring." }
+            return null
         }
+        return awbMode
+    }
+
+    private fun sanitizeFlashMode(flashMode: FlashMode?): FlashMode? {
         if (
             flashMode != null &&
                 !metadata.isSupported(flashMode) &&
                 flashMode !in graphFlags.additionalSupportedFlashModes
         ) {
-            warn { "Unsupported flashMode: $flashMode on ${metadata.camera}" }
-            result = false
+            warn { "Unsupported flashMode: $flashMode on ${metadata.camera}, ignoring." }
+            return null
         }
+        return flashMode
+    }
+
+    private fun sanitizeControlMode(controlMode: ControlMode?): ControlMode? {
         if (controlMode != null && !metadata.isSupported(controlMode)) {
-            warn { "Unsupported controlMode: $controlMode on ${metadata.camera}" }
-            result = false
+            warn { "Unsupported controlMode: $controlMode on ${metadata.camera}, ignoring." }
+            return null
         }
-        if (afTriggerStartAeMode != null && !metadata.isSupported(afTriggerStartAeMode)) {
-            warn { "Unsupported afTriggerStartAeMode: $afTriggerStartAeMode on ${metadata.camera}" }
-            result = false
-        }
-        return result
+        return controlMode
     }
 }
 

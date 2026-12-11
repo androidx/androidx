@@ -1178,18 +1178,20 @@ internal class Controller3ALock3ATest {
     }
 
     @Test
-    fun testLock3AFailsImmediatelyWithUnsupportedAeMode() = runTest {
+    fun testLock3AIgnoresUnsupportedAeMode() = runTest {
+        graphState3A.update(aeMode = AeMode.ON)
         val result =
             controller3A.lock3A(
                 aeMode = AeMode.ON_EXTERNAL_FLASH,
                 aeLockBehavior = Lock3ABehavior.IMMEDIATE,
             )
-        assertThat(result.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
-        assertThat(graphState3A.current.aeMode).isNull()
+        assertThat(result.isCompleted).isFalse()
+        assertThat(graphState3A.current.aeMode).isEqualTo(AeMode.ON)
+        assertThat(graphState3A.current.aeLock).isTrue()
     }
 
     @Test
-    fun testLock3AFailsImmediatelyWithUnsupportedAfMode() = runTest {
+    fun testLock3AIgnoresUnsupportedAfMode() = runTest {
         val controller =
             Controller3A(
                 graphProcessor,
@@ -1204,17 +1206,23 @@ internal class Controller3ALock3ATest {
                 graphState3A,
                 listener3A,
             )
+        graphState3A.update(afMode = AfMode.OFF)
         val result =
             controller.lock3A(
                 afMode = AfMode.CONTINUOUS_PICTURE,
                 afLockBehavior = Lock3ABehavior.IMMEDIATE,
             )
-        assertThat(result.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
-        assertThat(graphState3A.current.afMode).isNull()
+        assertThat(result.isCompleted).isFalse()
+        assertThat(graphState3A.current.afMode).isEqualTo(AfMode.OFF)
+        assertThat(graphState3A.current.afLock).isTrue()
+        val initialRepeatingEvent = captureSequenceProcessor.nextEvent()
+        assertThat(initialRepeatingEvent.isRepeating).isTrue()
+        assertThat(initialRepeatingEvent.requiredParameters)
+            .doesNotContainKey(CaptureRequest.CONTROL_AF_TRIGGER)
     }
 
     @Test
-    fun testLock3AFailsImmediatelyWithUnsupportedAwbMode() = runTest {
+    fun testLock3AIgnoresUnsupportedAwbMode() = runTest {
         val controller =
             Controller3A(
                 graphProcessor,
@@ -1229,24 +1237,33 @@ internal class Controller3ALock3ATest {
                 graphState3A,
                 listener3A,
             )
+        graphState3A.update(awbMode = AwbMode.AUTO)
         val result =
             controller.lock3A(
                 awbMode = AwbMode.CLOUDY_DAYLIGHT,
                 awbLockBehavior = Lock3ABehavior.IMMEDIATE,
             )
-        assertThat(result.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
-        assertThat(graphState3A.current.awbMode).isNull()
+        assertThat(result.isCompleted).isFalse()
+        assertThat(graphState3A.current.awbMode).isEqualTo(AwbMode.AUTO)
+        assertThat(graphState3A.current.awbLock).isTrue()
     }
 
     @Test
-    fun testLock3AFailsImmediatelyWithUnsupportedAfTriggerStartAeMode() = runTest {
+    fun testLock3AIgnoresUnsupportedAfTriggerStartAeMode() = runTest {
+        graphState3A.update(aeMode = AeMode.ON)
         val result =
             controller3A.lock3A(
                 afLockBehavior = Lock3ABehavior.IMMEDIATE,
                 afTriggerStartAeMode = AeMode.ON_EXTERNAL_FLASH,
             )
-        assertThat(result.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
-        assertThat(graphState3A.current.aeMode).isNull()
+        assertThat(result.isCompleted).isFalse()
+        assertThat(graphState3A.current.aeMode).isEqualTo(AeMode.ON)
+        assertThat(graphState3A.current.afLock).isTrue()
+        assertThat(captureSequenceProcessor.events).isNotEmpty()
+        for (event in captureSequenceProcessor.events) {
+            assertThat(event.requiredParameters[CaptureRequest.CONTROL_AE_MODE])
+                .isNotEqualTo(AeMode.ON_EXTERNAL_FLASH.value)
+        }
     }
 
     @Test
@@ -1278,17 +1295,33 @@ internal class Controller3ALock3ATest {
                 afTriggerStartAeMode = AeMode.ON_EXTERNAL_FLASH,
             )
 
-        assertThat(result.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
+        assertThat(result.isCompleted).isFalse()
         assertThat(graphState3A.current.aeMode).isNull()
         assertThat(graphState3A.current.afMode).isNull()
         assertThat(graphState3A.current.awbMode).isNull()
+        assertThat(graphState3A.current.afLock).isTrue()
         val warnMessages =
             ShadowLog.getLogsForTag(Log.TAG).filter { it.type == AndroidLog.WARN }.map { it.msg }
         assertThat(warnMessages).hasSize(4)
         assertThat(warnMessages.any { it.contains("aeMode:") }).isTrue()
         assertThat(warnMessages.any { it.contains("afMode:") }).isTrue()
         assertThat(warnMessages.any { it.contains("awbMode:") }).isTrue()
-        assertThat(warnMessages.any { it.contains("afTriggerStartAeMode:") }).isTrue()
+        assertThat(warnMessages.any { it.contains("aeMode for AF trigger start:") }).isTrue()
+    }
+
+    @Test
+    fun testLock3ASanitizesUnsupportedModesPerFieldAndAppliesSupportedModes() = runTest {
+        graphState3A.update(aeMode = AeMode.ON)
+        val result =
+            controller3A.lock3A(
+                aeMode = AeMode.ON_EXTERNAL_FLASH,
+                afMode = AfMode.AUTO,
+                aeLockBehavior = Lock3ABehavior.IMMEDIATE,
+            )
+        assertThat(result.isCompleted).isFalse()
+        assertThat(graphState3A.current.aeMode).isEqualTo(AeMode.ON)
+        assertThat(graphState3A.current.afMode).isEqualTo(AfMode.AUTO)
+        assertThat(graphState3A.current.aeLock).isTrue()
     }
 
     @Test

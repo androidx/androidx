@@ -550,14 +550,15 @@ internal class Controller3AUpdate3ATest {
     }
 
     @Test
-    fun testUpdate3AFailsImmediatelyWithUnsupportedAeMode() = runTest {
+    fun testUpdate3AIgnoresUnsupportedAeMode() = runTest {
+        graphState3A.update(aeMode = AeMode.ON)
         val result = controller3A.update3A(aeMode = AeMode.ON_EXTERNAL_FLASH)
-        assertThat(result.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
-        assertThat(graphState3A.current.aeMode).isNull()
+        assertThat(result.isCompleted).isFalse()
+        assertThat(graphState3A.current.aeMode).isEqualTo(AeMode.ON)
     }
 
     @Test
-    fun testUpdate3AFailsImmediatelyWithUnsupportedAfMode() = runTest {
+    fun testUpdate3AIgnoresUnsupportedAfMode() = runTest {
         val controller =
             Controller3A(
                 graphProcessor,
@@ -572,13 +573,14 @@ internal class Controller3AUpdate3ATest {
                 graphState3A,
                 listener3A,
             )
+        graphState3A.update(afMode = AfMode.OFF)
         val result = controller.update3A(afMode = AfMode.CONTINUOUS_PICTURE)
-        assertThat(result.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
-        assertThat(graphState3A.current.afMode).isNull()
+        assertThat(result.isCompleted).isFalse()
+        assertThat(graphState3A.current.afMode).isEqualTo(AfMode.OFF)
     }
 
     @Test
-    fun testUpdate3AFailsImmediatelyWithUnsupportedAwbMode() = runTest {
+    fun testUpdate3AIgnoresUnsupportedAwbMode() = runTest {
         val controller =
             Controller3A(
                 graphProcessor,
@@ -593,13 +595,14 @@ internal class Controller3AUpdate3ATest {
                 graphState3A,
                 listener3A,
             )
+        graphState3A.update(awbMode = AwbMode.AUTO)
         val result = controller.update3A(awbMode = AwbMode.CLOUDY_DAYLIGHT)
-        assertThat(result.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
-        assertThat(graphState3A.current.awbMode).isNull()
+        assertThat(result.isCompleted).isFalse()
+        assertThat(graphState3A.current.awbMode).isEqualTo(AwbMode.AUTO)
     }
 
     @Test
-    fun testUpdate3AFailsImmediatelyWithUnsupportedFlashMode() = runTest {
+    fun testUpdate3AIgnoresUnsupportedFlashMode() = runTest {
         val controller =
             Controller3A(
                 graphProcessor,
@@ -611,9 +614,10 @@ internal class Controller3AUpdate3ATest {
                 graphState3A,
                 listener3A,
             )
+        graphState3A.update(flashMode = FlashMode.OFF)
         val result = controller.update3A(flashMode = FlashMode.TORCH)
-        assertThat(result.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
-        assertThat(graphState3A.current.flashMode).isNull()
+        assertThat(result.isCompleted).isFalse()
+        assertThat(graphState3A.current.flashMode).isEqualTo(FlashMode.OFF)
     }
 
     @Test
@@ -636,10 +640,11 @@ internal class Controller3AUpdate3ATest {
     }
 
     @Test
-    fun testUpdate3AFailsImmediatelyWithVendorFlashMode() = runTest {
+    fun testUpdate3AIgnoresUnsupportedVendorFlashMode() = runTest {
+        graphState3A.update(flashMode = FlashMode.OFF)
         val result = controller3A.update3A(flashMode = vendorFlashMode)
-        assertThat(result.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
-        assertThat(graphState3A.current.flashMode).isNull()
+        assertThat(result.isCompleted).isFalse()
+        assertThat(graphState3A.current.flashMode).isEqualTo(FlashMode.OFF)
     }
 
     @Test
@@ -658,10 +663,11 @@ internal class Controller3AUpdate3ATest {
     }
 
     @Test
-    fun testUpdate3AFailsImmediatelyWithUnsupportedControlMode() = runTest {
+    fun testUpdate3AIgnoresUnsupportedControlMode() = runTest {
+        graphState3A.update(controlMode = ControlMode.AUTO)
         val result = controller3A.update3A(controlMode = ControlMode.USE_EXTENDED_SCENE_MODE)
-        assertThat(result.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
-        assertThat(graphState3A.current.controlMode).isNull()
+        assertThat(result.isCompleted).isFalse()
+        assertThat(graphState3A.current.controlMode).isEqualTo(ControlMode.AUTO)
     }
 
     @Test
@@ -694,7 +700,7 @@ internal class Controller3AUpdate3ATest {
                 controlMode = ControlMode.USE_EXTENDED_SCENE_MODE,
             )
 
-        assertThat(result.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
+        assertThat(result.isCompleted).isFalse()
         assertThat(graphState3A.current.aeMode).isNull()
         assertThat(graphState3A.current.afMode).isNull()
         assertThat(graphState3A.current.awbMode).isNull()
@@ -708,6 +714,112 @@ internal class Controller3AUpdate3ATest {
         assertThat(warnMessages.any { it.contains("awbMode") }).isTrue()
         assertThat(warnMessages.any { it.contains("flashMode") }).isTrue()
         assertThat(warnMessages.any { it.contains("controlMode") }).isTrue()
+    }
+
+    @Test
+    fun testUpdate3ASanitizesUnsupportedModesPerFieldAndAppliesSupportedModes() = runTest {
+        val controller =
+            Controller3A(
+                graphProcessor,
+                FakeCameraMetadata.fromTemplate(
+                    HighEndDeviceTemplate,
+                    characteristicsOverrides =
+                        mapOf(CameraCharacteristics.FLASH_INFO_AVAILABLE to false),
+                ),
+                graphState3A,
+                listener3A,
+                CameraGraph.Flags(additionalSupportedFlashModes = setOf(FlashMode.TORCH)),
+            )
+        graphState3A.update(aeMode = AeMode.ON)
+        val aeRegions = listOf(MeteringRectangle(1, 2, 3, 4, 5))
+
+        val result =
+            controller.update3A(
+                aeMode = AeMode.ON_EXTERNAL_FLASH,
+                afMode = AfMode.AUTO,
+                flashMode = FlashMode.TORCH,
+                aeRegions = aeRegions,
+            )
+
+        // Unsupported aeMode preserves prior value; supported modes and regions are applied.
+        assertThat(graphState3A.current.aeMode).isEqualTo(AeMode.ON)
+        assertThat(graphState3A.current.afMode).isEqualTo(AfMode.AUTO)
+        assertThat(graphState3A.current.flashMode).isEqualTo(FlashMode.TORCH)
+        assertThat(graphState3A.current.aeRegions).isEqualTo(aeRegions)
+        assertThat(result.isCompleted).isFalse()
+
+        launch {
+            listener3A.onRequestSequenceCreated(
+                FakeRequestMetadata(requestNumber = RequestNumber(1))
+            )
+            listener3A.onPartialCaptureResult(
+                FakeRequestMetadata(requestNumber = RequestNumber(1)),
+                CameraFrameNumber(101L),
+                FakeFrameMetadata(
+                    frameNumber = CameraFrameNumber(101L),
+                    resultMetadata =
+                        mapOf(
+                            CaptureResult.CONTROL_AE_MODE to CaptureResult.CONTROL_AE_MODE_ON,
+                            CaptureResult.CONTROL_AF_MODE to CaptureResult.CONTROL_AF_MODE_AUTO,
+                            CaptureResult.FLASH_MODE to CaptureResult.FLASH_MODE_TORCH,
+                        ),
+                ),
+            )
+        }
+        val result3A = result.await()
+        assertThat(result3A.status).isEqualTo(Result3A.Status.OK)
+        assertThat(result3A.frameMetadata!!.frameNumber.value).isEqualTo(101L)
+    }
+
+    @Test
+    fun testUpdate3AWithNoRepeatingRequestSanitizesModesPerField() = runTest {
+        val graphProcessor2 = FakeGraphProcessor()
+        val graphState3A2 = GraphState3A()
+        graphState3A2.update(aeMode = AeMode.ON)
+        val controller =
+            Controller3A(
+                graphProcessor2,
+                FakeCameraMetadata.fromTemplate(HighEndDeviceTemplate),
+                graphState3A2,
+                listener3A,
+            )
+
+        val result =
+            controller.update3A(
+                aeMode = AeMode.ON_EXTERNAL_FLASH,
+                afMode = AfMode.OFF,
+            )
+
+        assertThat(result.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
+        assertThat(graphState3A2.current.aeMode).isEqualTo(AeMode.ON)
+        assertThat(graphState3A2.current.afMode).isEqualTo(AfMode.OFF)
+    }
+
+    @Test
+    fun testUpdate3ARetainLocksDoesNotSendAfTriggerForUnsupportedAfMode() = runTest {
+        val controller =
+            Controller3A(
+                graphProcessor,
+                FakeCameraMetadata.fromTemplate(
+                    HighEndDeviceTemplate,
+                    characteristicsOverrides =
+                        mapOf(
+                            CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES to
+                                intArrayOf(CaptureRequest.CONTROL_AF_MODE_OFF)
+                        ),
+                ),
+                graphState3A,
+                listener3A,
+            )
+        graphState3A.update(afMode = AfMode.OFF, afLock = true)
+
+        controller.update3A(afMode = AfMode.CONTINUOUS_PICTURE, retainLocks = true)
+
+        assertThat(graphState3A.current.afMode).isEqualTo(AfMode.OFF)
+        // Verify no AF_TRIGGER_START was added to the repeating request.
+        val repeatingEvent = fakeCaptureSequenceProcessor.nextEvent()
+        assertThat(repeatingEvent.requiredParameters)
+            .doesNotContainKey(CaptureRequest.CONTROL_AF_TRIGGER)
     }
 
     @Test
