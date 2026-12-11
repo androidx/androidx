@@ -1,0 +1,533 @@
+#!/usr/bin/env bash
+#
+# Copyright 2026 The Android Open Source Project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# Automated Bash and Zsh tests for development/gradlew-completion.sh.
+#
+# Usage:
+#   ./development/gradlew-completion-test.sh
+#   bash development/gradlew-completion-test.sh --bash-only
+#   zsh development/gradlew-completion-test.sh --zsh-only
+
+set -u
+
+if [[ -n "${ZSH_VERSION:-}" ]]; then
+  emulate -L ksh
+  setopt BASH_REMATCH
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+readonly SCRIPT_DIR
+readonly COMPLETION_SCRIPT="${SCRIPT_DIR}/gradlew-completion.sh"
+
+PASS_COUNT=0
+FAIL_COUNT=0
+TMP_ROOT=""
+
+cleanup() {
+  if [[ -n "$TMP_ROOT" ]]; then
+    rm -rf "$TMP_ROOT"
+  fi
+}
+
+pass() {
+  PASS_COUNT=$((PASS_COUNT + 1))
+  printf '  PASS: %s\n' "$1"
+}
+
+fail() {
+  FAIL_COUNT=$((FAIL_COUNT + 1))
+  printf '  FAIL: %s\n' "$1" >&2
+}
+
+assert_eq() {
+  local label="$1"
+  local expected="$2"
+  local actual="$3"
+  if [[ "$expected" == "$actual" ]]; then
+    pass "$label"
+  else
+    fail "$label (expected=[$expected], actual=[$actual])"
+  fi
+}
+
+setup_fixture() {
+  local root="$1"
+  local support_dir="${root}/checkout/frameworks/support"
+
+  mkdir -p \
+    "${root}/home" \
+    "${support_dir}/xr/scenecore/scenecore/src" \
+    "${support_dir}/playground-projects/activity-playground/app/subdir" \
+    "${support_dir}/playground-projects/kts-only/app" \
+    "${support_dir}/buildSrc/private" \
+    "${root}/checkout/frameworks/support-goldens" \
+    "${root}/other-gradle-repo/mydir"
+
+  cat > "${support_dir}/settings.gradle" <<'EOF'
+rootProject.name = "androidx"
+includeProject(":core:core", [BuildType.MAIN])
+includeProject(":core:core-ktx", [BuildType.MAIN])
+includeProject(":core:core:integration-tests:testapp", [BuildType.MAIN])
+includeProject(":compose:ui:ui", [BuildType.COMPOSE])
+includeProject(":xr:scenecore:scenecore", [BuildType.MAIN])
+includeProject(":xr:scenecore:scenecore-testing", [BuildType.MAIN])
+EOF
+
+  cat > "${support_dir}/playground-projects/activity-playground/settings.gradle" <<'EOF'
+rootProject.name = "activity-playground"
+EOF
+  touch "${support_dir}/playground-projects/activity-playground/app/alpha.txt"
+
+  cat > "${support_dir}/playground-projects/kts-only/settings.gradle.kts" <<'EOF'
+rootProject.name = "kts-only"
+EOF
+
+  cat > "${support_dir}/buildSrc/settings.gradle" <<'EOF'
+include ":private"
+EOF
+
+  cat > "${root}/checkout/frameworks/support-goldens/settings.gradle" <<'EOF'
+includeProject(":fake:project", [BuildType.MAIN])
+EOF
+
+  cat > "${root}/other-gradle-repo/settings.gradle" <<'EOF'
+rootProject.name = "other-repo"
+EOF
+  touch "${root}/other-gradle-repo/foo.txt"
+}
+
+join_lines() {
+  local joined=""
+  local entry
+  for entry in "$@"; do
+    if [[ -n "$joined" ]]; then
+      joined="${joined}|${entry}"
+    else
+      joined="$entry"
+    fi
+  done
+  printf '%s' "$joined"
+}
+
+run_bash_suite() {
+  local tmp_root="$1"
+  local support_dir="${tmp_root}/checkout/frameworks/support"
+  local saved_home="${HOME:-}"
+  export HOME="${tmp_root}/home"
+
+  printf 'Running Bash test suite (%s)...\n' "${BASH_VERSION:-unknown}"
+
+  local before_funcs
+  before_funcs="$(declare -F | awk '{print $3}' | LC_ALL=C sort)"
+
+  COMP_WORDBREAKS=$' \t\n"\'><=;|&(:'
+  local original_wordbreaks="$COMP_WORDBREAKS"
+
+  # Define hostile aliases before sourcing to verify `command` prefixes bypass them.
+  shopt -s expand_aliases
+  # shellcheck disable=SC2139
+  alias grep='grep -E'
+  alias awk='false'
+  alias sort='false'
+
+  # shellcheck source=/dev/null
+  source "$COMPLETION_SCRIPT"
+
+  unalias grep awk sort
+  shopt -u expand_aliases
+
+  assert_eq "COMP_WORDBREAKS unchanged after source" "$original_wordbreaks" "$COMP_WORDBREAKS"
+
+  local after_funcs
+  after_funcs="$(declare -F | awk '{print $3}' | LC_ALL=C sort)"
+  local leaked_funcs
+  leaked_funcs="$(comm -13 <(printf '%s\n' "$before_funcs") <(printf '%s\n' "$after_funcs") | grep -v '^_androidx_gradlew_' || true)"
+  assert_eq "all bash helper functions namespaced _androidx_gradlew_*" "" "$leaked_funcs"
+
+  # Mock compopt to record dynamic nospace/default calls cleanly.
+  local last_compopt=""
+  compopt() {
+    last_compopt="$*"
+    return 0
+  }
+
+  run_bash_complete() {
+    local target_dir="$1"
+    local line="$2"
+    local point="${3:-${#line}}"
+    local cword="${4:-1}"
+    last_compopt=""
+    COMPREPLY=()
+    (
+      cd "$target_dir" || exit 1
+      COMP_LINE="$line"
+      COMP_POINT="$point"
+      COMP_CWORD="$cword"
+      _androidx_gradlew_complete
+      printf 'COMPOPT=%s\n' "$last_compopt"
+      if [[ "${#COMPREPLY[@]}" -gt 0 ]]; then
+        printf 'REPLY=%s\n' "$(join_lines "${COMPREPLY[@]}")"
+      else
+        printf 'REPLY=\n'
+      fi
+    )
+  }
+
+  local output reply compopt_val
+
+  # 1. Root checkout project completion (with colon trimming)
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:co")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash root :core:co completions" "core|core-ktx" "$reply"
+  assert_eq "bash root :core:co keeps nospace" "-o nospace" "$compopt_val"
+
+  # 2. Project completion without leading colon
+  output="$(run_bash_complete "$support_dir" "./gradlew core:co")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash root core:co (no leading colon)" "core|core-ktx" "$reply"
+
+  # 3. Single project match still keeps nospace (for :subproject or :task)
+  output="$(run_bash_complete "$support_dir" "./gradlew :core:core-k")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash single project match" "core-ktx" "$reply"
+  assert_eq "bash single project keeps nospace" "-o nospace" "$compopt_val"
+
+  # 4. Upward settings.gradle discovery from deeply nested subdirectory
+  output="$(run_bash_complete "${support_dir}/xr/scenecore/scenecore/src" "../../../../gradlew :xr:sc")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash nested subdir upward discovery" "scenecore:" "$reply"
+
+  # 5. Mid-line cursor completion
+  output="$(run_bash_complete "${support_dir}/xr/scenecore/scenecore" "./gradlew :xr:sc --strict" 16 1)"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash mid-line cursor completion" "scenecore:" "$reply"
+
+  # 6. Word 0 guard
+  output="$(run_bash_complete "$support_dir" "./gradlew" 9 0)"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash word 0 returns no completions" "" "$reply"
+
+  # 7. Flags: single complete flag re-enables space; flag ending in '=' keeps nospace
+  output="$(run_bash_complete "$support_dir" "./gradlew --str")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash single complete flag" "--strict" "$reply"
+  assert_eq "bash single complete flag restores space" "+o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew --max-w")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash flag ending in =" "--max-workers=" "$reply"
+  assert_eq "bash flag ending in = keeps nospace" "-o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew --max-workers=")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash flag already containing = returns empty" "" "$reply"
+
+  # 8. Invalid characters rejected safely
+  output="$(run_bash_complete "$support_dir" "./gradlew :core;echo")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash rejects invalid project characters" "" "$reply"
+
+  # 9. Nested standalone Gradle builds (playground-projects, buildSrc) do not match parent root
+  output="$(run_bash_complete "${support_dir}/playground-projects/activity-playground/app" "./gradlew :core:")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash playground-projects restores default completion" "-o default +o nospace" "$compopt_val"
+  assert_eq "bash playground-projects returns empty COMPREPLY" "" "$reply"
+
+  output="$(run_bash_complete "${support_dir}/playground-projects/kts-only/app" "./gradlew :core:")"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash nested settings.gradle.kts restores default completion" "-o default +o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "${support_dir}/buildSrc/private" "./gradlew :core:")"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash buildSrc restores default completion" "-o default +o nospace" "$compopt_val"
+
+  # 10. Sibling checkout (frameworks/support-goldens) and non-AndroidX repo restore default
+  output="$(run_bash_complete "${tmp_root}/checkout/frameworks/support-goldens" "./gradlew :fake:")"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash support-goldens restores default completion" "-o default +o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "${tmp_root}/other-gradle-repo" "./gradlew f")"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash non-AndroidX repo restores default completion" "-o default +o nospace" "$compopt_val"
+
+  # 11. Bash 3.2 fallback (no compopt builtin): filename completion outside AndroidX
+  reply="$(
+    unset -f compopt
+    enable -n compopt
+    cd "${tmp_root}/other-gradle-repo" || exit 1
+    COMP_LINE="./gradlew "
+    COMP_POINT=10
+    COMP_CWORD=1
+    COMPREPLY=()
+    _androidx_gradlew_complete
+    LC_ALL=C printf '%s\n' "${COMPREPLY[@]}" | LC_ALL=C sort | tr '\n' '|' | sed 's/|$//'
+  )"
+  assert_eq "bash 3.2 fallback completes files and dirs outside AndroidX" "foo.txt|mydir/|settings.gradle" "$reply"
+
+  # 12. COMP_WORDBREAKS still untouched after all completion runs
+  assert_eq "COMP_WORDBREAKS unchanged after completions" "$original_wordbreaks" "$COMP_WORDBREAKS"
+
+  unset -f compopt
+  export HOME="$saved_home"
+}
+
+run_zsh_suite() {
+  local tmp_root="$1"
+  local support_dir="${tmp_root}/checkout/frameworks/support"
+  local saved_home="${HOME:-}"
+  export HOME="${tmp_root}/home"
+
+  printf 'Running Zsh test suite (%s)...\n' "${ZSH_VERSION:-unknown}"
+
+  # Guarded compinit Test A: compdef already exists -> compinit must NOT be called.
+  local compinit_called=0
+  local compdef_args=""
+  compdef() {
+    compdef_args="$*"
+  }
+  compinit() {
+    compinit_called=1
+  }
+
+  # Define hostile aliases before sourcing to verify `command` prefixes bypass them.
+  # shellcheck disable=SC2139
+  alias grep='grep -E'
+  alias awk='false'
+  alias sort='false'
+
+  # shellcheck source=/dev/null
+  source "$COMPLETION_SCRIPT"
+
+  unalias grep awk sort
+
+  assert_eq "zsh skips compinit when compdef already exists" "0" "$compinit_called"
+  assert_eq "zsh registers compdef for gradlew and ./gradlew" "_androidx_gradlew_zsh_complete gradlew ./gradlew" "$compdef_args"
+
+  # Guarded compinit Test B: compdef absent -> compinit -i MUST be called.
+  local guarded_result
+  guarded_result="$(
+    unset -f compdef compinit autoload 2>/dev/null || true
+    local init_args=""
+    local def_args=""
+    autoload() { return 0; }
+    compinit() {
+      init_args="$*"
+      compdef() { def_args="$*"; }
+    }
+    # shellcheck source=/dev/null
+    source "$COMPLETION_SCRIPT"
+    printf '%s|%s' "$init_args" "$def_args"
+  )"
+  assert_eq "zsh runs compinit -i when compdef is missing" "-i|_androidx_gradlew_zsh_complete gradlew ./gradlew" "$guarded_result"
+
+  # Namespace hygiene check in Zsh (run in clean subshell without test helpers)
+  local leaked_zsh_funcs
+  leaked_zsh_funcs="$(
+    zsh -f -c '
+      compdef() { :; }
+      before="$(typeset +f | LC_ALL=C sort)"
+      source "$1"
+      after="$(typeset +f | LC_ALL=C sort)"
+      comm -13 <(printf "%s\n" "$before") <(printf "%s\n" "$after") | grep -v "^_androidx_gradlew_" || true
+    ' _ "$COMPLETION_SCRIPT"
+  )"
+  assert_eq "all zsh helper functions namespaced _androidx_gradlew_*" "" "$leaked_zsh_funcs"
+
+  run_zsh_complete() {
+    local target_dir="$1"
+    local buffer_val="$2"
+    local cursor_val="${3:-${#buffer_val}}"
+    local current_val="${4:-2}"
+    (
+      cd "$target_dir" || exit 1
+      # Mirror Zsh's _main_complete option environment (_comp_options), which
+      # enables extendedglob/nullglob and disables ksharrays/shwordsplit.
+      setopt localoptions bareglobqual extendedglob glob multibyte multifuncdef \
+        nullglob rcexpandparam unset NO_allexport NO_aliases NO_cshnullglob \
+        NO_cshjunkiequotes NO_errexit NO_globassign NO_globsubst \
+        NO_histsubstpattern NO_ignorebraces NO_ignoreclosebraces \
+        NO_kshglob NO_ksharrays NO_kshtypeset NO_markdirs \
+        NO_octalzeroes NO_posixbuiltins NO_shwordsplit NO_warncreateglobal
+      local default_called=0
+      local recorded=""
+      _default() {
+        default_called=1
+        return 0
+      }
+      compadd() {
+        local suffix=""
+        while [[ $# -gt 0 ]]; do
+          case "$1" in
+            -S)
+              suffix="$2"
+              shift 2
+              ;;
+            --)
+              shift
+              break
+              ;;
+            -*)
+              shift
+              ;;
+            *)
+              break
+              ;;
+          esac
+        done
+        local entry
+        for entry in "$@"; do
+          if [[ -n "$recorded" ]]; then
+            recorded="${recorded}|${suffix}:${entry}"
+          else
+            recorded="${suffix}:${entry}"
+          fi
+        done
+        return 0
+      }
+
+      BUFFER="$buffer_val"
+      CURSOR="$cursor_val"
+      CURRENT="$current_val"
+      _androidx_gradlew_zsh_complete
+      local status_code=$?
+      printf 'RC=%s\nDEFAULT=%s\nCOMPADD=%s\n' "$status_code" "$default_called" "$recorded"
+    )
+  }
+
+  local output compadd_val default_val
+
+  # 1. Root project completion preserves full path (Zsh does not split on ':')
+  output="$(run_zsh_complete "$support_dir" "./gradlew :core:co")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh root :core:co emits full paths with empty suffix" ":core:core|:core:core-ktx" "$(printf '%s' "$compadd_val" | sed 's/^://; s/|:/|/g')"
+
+  # 2. Verify empty suffix explicitly on single project match
+  output="$(run_zsh_complete "$support_dir" "./gradlew :core:core-k")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh single project match uses empty suffix" "::core:core-ktx" "$compadd_val"
+
+  # 3. Upward settings.gradle discovery from deeply nested subdirectory
+  output="$(run_zsh_complete "${support_dir}/xr/scenecore/scenecore/src" "../../../../gradlew :xr:sc")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh nested subdir upward discovery" "::xr:scenecore:" "$compadd_val"
+
+  # 4. Flags: complete flag gets space suffix, '=' flag gets empty suffix
+  output="$(run_zsh_complete "$support_dir" "./gradlew --str")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh complete flag gets space suffix" " :--strict" "$compadd_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew --max-w")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh flag ending in = gets empty suffix" ":--max-workers=" "$compadd_val"
+
+  # 5. Mixed flags partition cleanly between empty suffix and space suffix
+  output="$(run_zsh_complete "$support_dir" "./gradlew -Pandroidx.")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh mixed flags partition space and nospace" ":-Pandroidx.displayTestOutput=| :-Pandroidx.enableAffectedModuleDetection| :-Pandroidx.summarizeStderr| :-Pandroidx.validateNoUnrecognizedMessages| :-Pandroidx.verifyUpToDate| :-Pandroidx.useMaxDepVersions" "$compadd_val"
+
+  # 6. Word 1 guard in Zsh
+  output="$(run_zsh_complete "$support_dir" "./gradlew" 9 1)"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh word 1 returns no completions" "" "$compadd_val"
+
+  # 7. Nested playground-projects and non-AndroidX repo call _default
+  output="$(run_zsh_complete "${support_dir}/playground-projects/activity-playground/app" "./gradlew :core:")"
+  default_val="$(printf '%s\n' "$output" | sed -n 's/^DEFAULT=//p')"
+  assert_eq "zsh playground-projects calls _default" "1" "$default_val"
+
+  output="$(run_zsh_complete "${support_dir}/playground-projects/kts-only/app" "./gradlew :core:")"
+  default_val="$(printf '%s\n' "$output" | sed -n 's/^DEFAULT=//p')"
+  assert_eq "zsh nested settings.gradle.kts calls _default" "1" "$default_val"
+
+  output="$(run_zsh_complete "${tmp_root}/other-gradle-repo" "./gradlew f")"
+  default_val="$(printf '%s\n' "$output" | sed -n 's/^DEFAULT=//p')"
+  assert_eq "zsh non-AndroidX repo calls _default" "1" "$default_val"
+
+  export HOME="$saved_home"
+}
+
+main() {
+  local mode="${1:-all}"
+
+  if [[ "$mode" == "--bash-only" ]]; then
+    TMP_ROOT="$(mktemp -d)"
+    trap cleanup EXIT
+    setup_fixture "$TMP_ROOT"
+    run_bash_suite "$TMP_ROOT"
+    printf 'Bash results: %d passed, %d failed\n' "$PASS_COUNT" "$FAIL_COUNT"
+    [[ "$FAIL_COUNT" -eq 0 ]]
+    return $?
+  fi
+
+  if [[ "$mode" == "--zsh-only" ]]; then
+    TMP_ROOT="$(mktemp -d)"
+    trap cleanup EXIT
+    setup_fixture "$TMP_ROOT"
+    run_zsh_suite "$TMP_ROOT"
+    printf 'Zsh results: %d passed, %d failed\n' "$PASS_COUNT" "$FAIL_COUNT"
+    [[ "$FAIL_COUNT" -eq 0 ]]
+    return $?
+  fi
+
+  local overall_status=0
+
+  printf 'Checking syntax...\n'
+  if bash -n "$COMPLETION_SCRIPT"; then
+    printf '  PASS: bash -n gradlew-completion.sh\n'
+  else
+    printf '  FAIL: bash -n gradlew-completion.sh\n' >&2
+    overall_status=1
+  fi
+
+  if command -v zsh >/dev/null 2>&1; then
+    if zsh -n "$COMPLETION_SCRIPT"; then
+      printf '  PASS: zsh -n gradlew-completion.sh\n'
+    else
+      printf '  FAIL: zsh -n gradlew-completion.sh\n' >&2
+      overall_status=1
+    fi
+  fi
+
+  if command -v shellcheck >/dev/null 2>&1; then
+    if shellcheck "$COMPLETION_SCRIPT" "$0"; then
+      printf '  PASS: shellcheck\n'
+    else
+      printf '  FAIL: shellcheck\n' >&2
+      overall_status=1
+    fi
+  fi
+
+  if ! bash "$0" --bash-only; then
+    overall_status=1
+  fi
+
+  if command -v zsh >/dev/null 2>&1; then
+    if ! zsh -f "$0" --zsh-only; then
+      overall_status=1
+    fi
+  else
+    printf 'SKIP: zsh not installed on PATH\n'
+  fi
+
+  return "$overall_status"
+}
+
+main "$@"

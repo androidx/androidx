@@ -14,28 +14,49 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# Bash tab completion for AndroidX's ./gradlew script (b/554104890).
+# Bash and Zsh tab completion for AndroidX's ./gradlew script (b/554104890).
 #
 # Usage:
-#   Add to ~/.bashrc (Linux) or ~/.bash_profile (macOS):
+#   Linux (Bash) - add to ~/.bashrc:
+#     source /path/to/frameworks/support/development/gradlew-completion.sh
+#
+#   macOS (Bash) - add to ~/.bash_profile:
+#     source /path/to/frameworks/support/development/gradlew-completion.sh
+#
+#   Linux / macOS (Zsh) - add to ~/.zshrc (after compinit / oh-my-zsh):
 #     source /path/to/frameworks/support/development/gradlew-completion.sh
 #
 #   To also enable completion for an alias (e.g. `gw`):
-#     complete -o nospace -F _androidx_gradlew_complete gw
+#     Bash: complete -o nospace -F _androidx_gradlew_complete gw
+#     Zsh:  compdef _androidx_gradlew_zsh_complete gw
 #
 
-# Check for settings.gradle in the current working directory ($PWD).
-# Only activates when $PWD contains "frameworks/support" and ./settings.gradle
-# declares `includeProject(`.
+# Walk upward from $PWD to locate the enclosing AndroidX settings.gradle.
+# Only activates inside an AndroidX frameworks/support/ checkout whose nearest
+# enclosing settings.gradle declares `includeProject(`. Stopping at the first
+# settings.gradle(.kts) prevents matching the parent AndroidX root when inside
+# a nested standalone Gradle build such as playground-projects/* or buildSrc/.
 # Prints the path to settings.gradle on stdout and returns 0, or returns 1 if
-# the current directory is not an AndroidX frameworks/support/ checkout.
+# $PWD is not inside an AndroidX frameworks/support/ checkout.
 _androidx_gradlew_find_settings() {
-  if [[ "$PWD" == *frameworks/support* ]] &&
-     [[ -f "$PWD/settings.gradle" ]] &&
-     command grep -Fq 'includeProject(' "$PWD/settings.gradle" 2>/dev/null; then
-    printf '%s\n' "$PWD/settings.gradle"
-    return 0
-  fi
+  local current_dir="$PWD"
+  while [[ "$current_dir" == */frameworks/support ||
+           "$current_dir" == */frameworks/support/* ]]; do
+    if [[ -f "$current_dir/settings.gradle" ||
+          -f "$current_dir/settings.gradle.kts" ]]; then
+      if [[ -f "$current_dir/settings.gradle" ]] &&
+         command grep -Fq 'includeProject(' "$current_dir/settings.gradle" 2>/dev/null; then
+        printf '%s\n' "$current_dir/settings.gradle"
+        return 0
+      fi
+      return 1
+    fi
+    local parent_dir="${current_dir%/*}"
+    if [[ -z "$parent_dir" || "$parent_dir" == "$current_dir" ]]; then
+      break
+    fi
+    current_dir="$parent_dir"
+  done
   return 1
 }
 
@@ -121,7 +142,7 @@ _androidx_gradlew_complete_projects() {
     GRADLEC_PREFIX="$search_prefix" \
     GRADLEC_BASE="$base" \
     GRADLEC_STRIP="$strip_leading_colon" \
-    awk '
+    command awk '
       # Pattern block: runs on every line of settings.gradle declaring an
       # includeProject(":path:to:project", ...) entry.
       /^[ \t]*includeProject\([ \t]*"/ {
@@ -182,7 +203,7 @@ _androidx_gradlew_complete_projects() {
         }
       }
     # LC_ALL=C ensures deterministic byte-order sorting regardless of user locale.
-    ' "$settings_file" | LC_ALL=C sort
+    ' "$settings_file" | LC_ALL=C command sort
   )
 }
 
@@ -192,7 +213,8 @@ _androidx_gradlew_complete_projects() {
 # Appends matching flags to Bash's built-in COMPREPLY array.
 _androidx_gradlew_complete_flags() {
   local cur="$1"
-  local flags=(
+  local -a flags
+  flags=(
     "--ci"
     "--no-ci"
     "--strict"
@@ -249,25 +271,37 @@ _androidx_gradlew_complete_flags() {
       COMPREPLY+=("$flag")
     fi
   done
+}
 
-  # `compopt` (Bash 4+) dynamically toggles completion options per invocation.
-  # Guard with `type compopt` because macOS ships Bash 3.2, which lacks it.
-  if type compopt >/dev/null 2>&1; then
-    if [[ "${#COMPREPLY[@]}" -eq 1 ]]; then
-      case "${COMPREPLY[0]}" in
-        *=)
-          # Keep cursor adjacent to `=` so the user can type the option value.
-          compopt -o nospace 2>/dev/null || true
-          ;;
-        *)
-          # Single complete flag: re-enable trailing space after completion.
-          compopt +o nospace 2>/dev/null || true
-          ;;
-      esac
-    else
-      compopt -o nospace 2>/dev/null || true
-    fi
+# Shared completion dispatcher for Bash and Zsh.
+# Arguments:
+#   $1 (cur): Full whitespace-delimited token before the cursor.
+#   $2 (settings_file): Path to AndroidX's settings.gradle.
+# Mutates caller-scoped:
+#   COMPREPLY: Array of completion candidates.
+#   _androidx_gradlew_nospace: 1 to suppress trailing space, 0 to allow trailing
+#     space on complete non-prefix matches.
+_androidx_gradlew_complete_core() {
+  if [[ -n "${ZSH_VERSION:-}" ]]; then
+    emulate -L ksh
+    setopt BASH_REMATCH
   fi
+
+  local cur="$1"
+  local settings_file="$2"
+
+  # Inside `[[ ... ]]`, `== -*` is glob matching: true when `cur` starts with `-`
+  # (meaning the user is typing a CLI flag/option such as `--strict` or `-P...`).
+  if [[ "$cur" == -* ]]; then
+    # shellcheck disable=SC2034
+    _androidx_gradlew_nospace=0
+    _androidx_gradlew_complete_flags "$cur"
+    return 0
+  fi
+
+  # shellcheck disable=SC2034
+  _androidx_gradlew_nospace=1
+  _androidx_gradlew_complete_projects "$cur" "$settings_file"
 }
 
 # Main Bash programmable completion entrypoint registered via `complete -F`.
@@ -287,7 +321,8 @@ _androidx_gradlew_complete() {
   # We derive `cur` from COMP_LINE/COMP_POINT instead of COMP_WORDS[COMP_CWORD]
   # because COMP_WORDBREAKS normally splits words on ':', which would hide
   # earlier segments like `:core:` from `cur`.
-  local line="${COMP_LINE:0:${COMP_POINT:-${#COMP_LINE}}}"
+  local full_line="${COMP_LINE:-}"
+  local line="${full_line:0:${COMP_POINT:-${#full_line}}}"
   local cur=""
   case "$line" in
     *[[:space:]])
@@ -327,24 +362,115 @@ _androidx_gradlew_complete() {
     return 0
   fi
 
-  # Inside `[[ ... ]]`, `== -*` is glob matching: true when `cur` starts with `-`
-  # (meaning the user is typing a CLI flag/option such as `--strict` or `-P...`).
-  if [[ "$cur" == -* ]]; then
-    _androidx_gradlew_complete_flags "$cur"
-    return 0
-  fi
-
-  # Suppress trailing space after project path completions so the user can
-  # keep drilling into `:subprojects` or append `:taskName`.
-  if type compopt >/dev/null 2>&1; then
-    compopt -o nospace 2>/dev/null || true
-  fi
-
-  _androidx_gradlew_complete_projects "$cur" "$settings_file"
+  local _androidx_gradlew_nospace=1
+  _androidx_gradlew_complete_core "$cur" "$settings_file"
   _androidx_gradlew_ltrim_colon_completions "$cur"
+
+  # `compopt` (Bash 4+) dynamically toggles completion options per invocation.
+  # Guard with `type compopt` because macOS ships Bash 3.2, which lacks it.
+  if type compopt >/dev/null 2>&1; then
+    if [[ "$_androidx_gradlew_nospace" -eq 0 && "${#COMPREPLY[@]}" -eq 1 ]]; then
+      case "${COMPREPLY[0]}" in
+        *=)
+          # Keep cursor adjacent to `=` so the user can type the option value.
+          compopt -o nospace 2>/dev/null || true
+          ;;
+        *)
+          # Single complete argument: re-enable trailing space after completion.
+          compopt +o nospace 2>/dev/null || true
+          ;;
+      esac
+    else
+      compopt -o nospace 2>/dev/null || true
+    fi
+  fi
 }
 
-# Register `_androidx_gradlew_complete` for both bare `gradlew` and `./gradlew`
-# (registering `./gradlew` explicitly is needed on Bash 3.2 on macOS).
-# `-o nospace` prevents Bash from appending a space after partial `:group:` paths.
-complete -o nospace -F _androidx_gradlew_complete gradlew ./gradlew
+# Main Zsh programmable completion entrypoint registered via `compdef`.
+# Reads Zsh's built-in completion state variables (BUFFER, CURSOR, CURRENT) and
+# emits completion candidates via `compadd` without mutating global state.
+_androidx_gradlew_zsh_complete() {
+  # Nothing to complete if the cursor is still on the command name itself (word 1).
+  # shellcheck disable=SC2154
+  [[ "${CURRENT:-1}" -le 1 ]] && return 0
+
+  # shellcheck disable=SC2154
+  local full_line="${BUFFER:-}"
+  # shellcheck disable=SC2154
+  local line="${full_line:0:${CURSOR:-${#full_line}}}"
+  local cur=""
+  case "$line" in
+    *[[:space:]])
+      cur=""
+      ;;
+    *)
+      cur="${line##*[[:space:]]}"
+      ;;
+  esac
+
+  local settings_file=""
+  if ! settings_file="$(_androidx_gradlew_find_settings)"; then
+    # Not in an AndroidX frameworks/support/ checkout: restore Zsh's default
+    # filename/path completion.
+    if type _default >/dev/null 2>&1; then
+      _default
+      return $?
+    fi
+    return 1
+  fi
+
+  local -a COMPREPLY
+  COMPREPLY=()
+  local _androidx_gradlew_nospace=1
+  _androidx_gradlew_complete_core "$cur" "$settings_file"
+
+  if [[ "${#COMPREPLY[@]}" -eq 0 ]]; then
+    return 1
+  fi
+
+  if [[ "$_androidx_gradlew_nospace" -eq 1 ]]; then
+    compadd -S '' -- "${COMPREPLY[@]}"
+    return $?
+  fi
+
+  local -a no_space_items
+  local -a space_items
+  no_space_items=()
+  space_items=()
+  local item
+  for item in "${COMPREPLY[@]}"; do
+    case "$item" in
+      *=)
+        no_space_items+=("$item")
+        ;;
+      *)
+        space_items+=("$item")
+        ;;
+    esac
+  done
+
+  local compadd_status=1
+  if [[ "${#no_space_items[@]}" -gt 0 ]]; then
+    compadd -S '' -- "${no_space_items[@]}" && compadd_status=0
+  fi
+  if [[ "${#space_items[@]}" -gt 0 ]]; then
+    compadd -S ' ' -- "${space_items[@]}" && compadd_status=0
+  fi
+  return "$compadd_status"
+}
+
+if [[ -n "${ZSH_VERSION:-}" ]]; then
+  # Initialize Zsh completion only if `compdef` is not already available,
+  # avoiding startup overhead or clobbering an existing `compinit` setup.
+  if ! type compdef >/dev/null 2>&1; then
+    autoload -Uz compinit && compinit -i 2>/dev/null || true
+  fi
+  if type compdef >/dev/null 2>&1; then
+    compdef _androidx_gradlew_zsh_complete gradlew ./gradlew
+  fi
+elif [[ -n "${BASH_VERSION:-}" ]]; then
+  # Register `_androidx_gradlew_complete` for both bare `gradlew` and `./gradlew`
+  # (registering `./gradlew` explicitly is needed on Bash 3.2 on macOS).
+  # `-o nospace` prevents Bash from appending a space after partial `:group:` paths.
+  complete -o nospace -F _androidx_gradlew_complete gradlew ./gradlew
+fi
