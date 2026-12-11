@@ -351,6 +351,228 @@ class SelectionLayoutTest {
         assertThat(layout.crossStatus).isEqualTo(CrossStatus.NOT_CROSSED)
     }
 
+    @Test
+    fun crossStatus_multiLayout_sameSelectable_startOnEndBefore_rawNotCrossed() {
+        val longText = "a".repeat(80)
+        val layout = buildSelectionLayoutForTest {
+            appendInfoForTest(
+                selectableId = 1L,
+                text = longText,
+                startYHandleDirection = ON,
+                endXHandleDirection = BEFORE,
+                endYHandleDirection = ON,
+                rawStartHandleOffset = 10,
+                rawEndHandleOffset = 60,
+            )
+            appendInfoForTest(
+                selectableId = 2L,
+                startYHandleDirection = BEFORE,
+                endXHandleDirection = BEFORE,
+                endYHandleDirection = AFTER,
+            )
+        }
+        assertThat(layout.startSlot).isEqualTo(1)
+        assertThat(layout.endSlot).isEqualTo(0)
+        assertThat(layout.startInfo.selectableId).isEqualTo(1L)
+        assertThat(layout.endInfo.selectableId).isEqualTo(1L)
+        assertThat(layout.crossStatus).isEqualTo(CrossStatus.NOT_CROSSED)
+    }
+
+    @Test
+    fun crossStatus_multiLayout_sameSelectable_startBeforeEndOn_rawCrossed() {
+        val longText = "a".repeat(80)
+        val layout = buildSelectionLayoutForTest {
+            appendInfoForTest(
+                selectableId = 1L,
+                text = longText,
+                startXHandleDirection = BEFORE,
+                startYHandleDirection = ON,
+                endYHandleDirection = ON,
+                rawStartHandleOffset = 60,
+                rawEndHandleOffset = 10,
+            )
+            appendInfoForTest(
+                selectableId = 2L,
+                startXHandleDirection = BEFORE,
+                startYHandleDirection = AFTER,
+                endYHandleDirection = BEFORE,
+            )
+        }
+        assertThat(layout.startSlot).isEqualTo(0)
+        assertThat(layout.endSlot).isEqualTo(1)
+        assertThat(layout.startInfo.selectableId).isEqualTo(1L)
+        assertThat(layout.endInfo.selectableId).isEqualTo(1L)
+        assertThat(layout.crossStatus).isEqualTo(CrossStatus.CROSSED)
+    }
+
+    @Test
+    fun crossStatus_multiLayout_sameSelectable_startOnEndAfter_rawCrossed() {
+        val longText = "a".repeat(80)
+        val layout = buildSelectionLayoutForTest {
+            appendInfoForTest(
+                selectableId = 1L,
+                text = longText,
+                startYHandleDirection = ON,
+                endXHandleDirection = AFTER,
+                endYHandleDirection = ON,
+                rawStartHandleOffset = 60,
+                rawEndHandleOffset = 6,
+            )
+            appendInfoForTest(
+                selectableId = 2L,
+                startYHandleDirection = BEFORE,
+                endYHandleDirection = BEFORE,
+            )
+        }
+        assertThat(layout.startSlot).isEqualTo(1)
+        assertThat(layout.endSlot).isEqualTo(2)
+        assertThat(layout.startInfo.selectableId).isEqualTo(1L)
+        assertThat(layout.endInfo.selectableId).isEqualTo(1L)
+        assertThat(layout.crossStatus).isEqualTo(CrossStatus.CROSSED)
+    }
+
+    @Test
+    fun crossStatus_multiLayout_secondSelectable_startAfterEndOn_usesSlotCrossStatusForIndex() {
+        val layout = buildSelectionLayoutForTest {
+            appendInfoForTest(
+                selectableId = 1L,
+                startYHandleDirection = AFTER,
+                endYHandleDirection = AFTER,
+            )
+            appendInfoForTest(
+                selectableId = 2L,
+                startYHandleDirection = AFTER,
+                endYHandleDirection = ON,
+                rawStartHandleOffset = 0,
+                rawEndHandleOffset = 5,
+            )
+        }
+        assertThat(layout.startSlot).isEqualTo(4)
+        assertThat(layout.endSlot).isEqualTo(3)
+        assertThat(layout.startInfo.selectableId).isEqualTo(2L)
+        assertThat(layout.endInfo.selectableId).isEqualTo(2L)
+        assertThat(layout.crossStatus).isEqualTo(CrossStatus.NOT_CROSSED)
+    }
+
+    @Test
+    fun crossStatus_multiLayout_sameSelectable_collapsedRawOffsets_fallsBackToSlots() {
+        val crossedLayout = buildSelectionLayoutForTest {
+            appendInfoForTest(
+                selectableId = 1L,
+                startYHandleDirection = ON,
+                endYHandleDirection = BEFORE,
+                rawStartHandleOffset = 0,
+                rawEndHandleOffset = 0,
+            )
+            appendInfoForTest(
+                selectableId = 2L,
+                startYHandleDirection = BEFORE,
+                endYHandleDirection = BEFORE,
+            )
+        }
+        assertThat(crossedLayout.startSlot).isEqualTo(1)
+        assertThat(crossedLayout.endSlot).isEqualTo(0)
+        assertThat(crossedLayout.crossStatus).isEqualTo(CrossStatus.CROSSED)
+
+        val notCrossedLayout = buildSelectionLayoutForTest {
+            appendInfoForTest(
+                selectableId = 1L,
+                startYHandleDirection = BEFORE,
+                endYHandleDirection = ON,
+                rawStartHandleOffset = 0,
+                rawEndHandleOffset = 0,
+            )
+            appendInfoForTest(
+                selectableId = 2L,
+                startYHandleDirection = BEFORE,
+                endYHandleDirection = BEFORE,
+            )
+        }
+        assertThat(notCrossedLayout.startSlot).isEqualTo(0)
+        assertThat(notCrossedLayout.endSlot).isEqualTo(1)
+        assertThat(notCrossedLayout.crossStatus).isEqualTo(CrossStatus.NOT_CROSSED)
+    }
+
+    @Test
+    fun crossStatus_multiLayout_equalEvenSlots_usesRawCrossStatusOrCollapsed() {
+        val longText = "a".repeat(80)
+        val slotZeroCrossed = buildSelectionLayoutForTest {
+            appendInfoForTest(
+                selectableId = 1L,
+                text = longText,
+                startYHandleDirection = BEFORE,
+                endYHandleDirection = BEFORE,
+                rawStartHandleOffset = 60,
+                rawEndHandleOffset = 10,
+            )
+            appendInfoForTest(
+                selectableId = 2L,
+                startYHandleDirection = BEFORE,
+                endYHandleDirection = BEFORE,
+            )
+        }
+        assertThat(slotZeroCrossed.startSlot).isEqualTo(0)
+        assertThat(slotZeroCrossed.endSlot).isEqualTo(0)
+        assertThat(slotZeroCrossed.crossStatus).isEqualTo(CrossStatus.CROSSED)
+
+        val slotZeroCollapsed = buildSelectionLayoutForTest {
+            appendInfoForTest(
+                selectableId = 1L,
+                text = longText,
+                startYHandleDirection = BEFORE,
+                endYHandleDirection = BEFORE,
+                rawStartHandleOffset = 10,
+                rawEndHandleOffset = 10,
+            )
+            appendInfoForTest(
+                selectableId = 2L,
+                startYHandleDirection = BEFORE,
+                endYHandleDirection = BEFORE,
+            )
+        }
+        assertThat(slotZeroCollapsed.startSlot).isEqualTo(0)
+        assertThat(slotZeroCollapsed.endSlot).isEqualTo(0)
+        assertThat(slotZeroCollapsed.crossStatus).isEqualTo(CrossStatus.COLLAPSED)
+
+        val slotTwoCrossed = buildSelectionLayoutForTest {
+            appendInfoForTest(
+                selectableId = 1L,
+                text = longText,
+                startYHandleDirection = AFTER,
+                endYHandleDirection = AFTER,
+                rawStartHandleOffset = 60,
+                rawEndHandleOffset = 10,
+            )
+            appendInfoForTest(
+                selectableId = 2L,
+                startYHandleDirection = BEFORE,
+                endYHandleDirection = BEFORE,
+            )
+        }
+        assertThat(slotTwoCrossed.startSlot).isEqualTo(2)
+        assertThat(slotTwoCrossed.endSlot).isEqualTo(2)
+        assertThat(slotTwoCrossed.crossStatus).isEqualTo(CrossStatus.CROSSED)
+
+        val slotTwoCollapsed = buildSelectionLayoutForTest {
+            appendInfoForTest(
+                selectableId = 1L,
+                text = longText,
+                startYHandleDirection = AFTER,
+                endYHandleDirection = AFTER,
+                rawStartHandleOffset = 10,
+                rawEndHandleOffset = 10,
+            )
+            appendInfoForTest(
+                selectableId = 2L,
+                startYHandleDirection = BEFORE,
+                endYHandleDirection = BEFORE,
+            )
+        }
+        assertThat(slotTwoCollapsed.startSlot).isEqualTo(2)
+        assertThat(slotTwoCollapsed.endSlot).isEqualTo(2)
+        assertThat(slotTwoCollapsed.crossStatus).isEqualTo(CrossStatus.COLLAPSED)
+    }
+
     // No startInfo test for singleLayout because it is covered in
     // singleLayout_sameInfoForAllSelectableInfoFunctions
 
@@ -1038,6 +1260,60 @@ class SelectionLayoutTest {
         }
         val selection = getSelection(startSelectableId = 2L, endSelectableId = 2L)
         assertThat(layout.createSubSelections(selection).toMap()).containsExactly(2L, selection)
+    }
+
+    @Test
+    fun createSubSelections_multiLayout_missNonCrossedSingleSelection_returnsCrossedSelection() {
+        val layout = buildSelectionLayoutForTest {
+            appendInfoForTest(selectableId = 1L)
+            appendInfoForTest(selectableId = 2L)
+        }
+        val selection =
+            getSelection(
+                startSelectableId = 1L,
+                startOffset = 5,
+                endSelectableId = 1L,
+                endOffset = 0,
+                handlesCrossed = false,
+            )
+        assertThat(layout.createSubSelections(selection).toMap())
+            .containsExactly(1L, selection.copy(handlesCrossed = true))
+    }
+
+    @Test
+    fun createSubSelections_multiLayout_missCrossedSingleSelection_returnsUncrossedSelection() {
+        val layout = buildSelectionLayoutForTest {
+            appendInfoForTest(selectableId = 1L)
+            appendInfoForTest(selectableId = 2L)
+        }
+        val selection =
+            getSelection(
+                startSelectableId = 1L,
+                startOffset = 0,
+                endSelectableId = 1L,
+                endOffset = 5,
+                handlesCrossed = true,
+            )
+        assertThat(layout.createSubSelections(selection).toMap())
+            .containsExactly(1L, selection.copy(handlesCrossed = false))
+    }
+
+    @Test
+    fun createSubSelections_multiLayout_collapsedCrossedSingleSelection_returnsUncrossedSelection() {
+        val layout = buildSelectionLayoutForTest {
+            appendInfoForTest(selectableId = 1L)
+            appendInfoForTest(selectableId = 2L)
+        }
+        val selection =
+            getSelection(
+                startSelectableId = 1L,
+                startOffset = 5,
+                endSelectableId = 1L,
+                endOffset = 5,
+                handlesCrossed = true,
+            )
+        assertThat(layout.createSubSelections(selection).toMap())
+            .containsExactly(1L, selection.copy(handlesCrossed = false))
     }
 
     @Test
