@@ -66,15 +66,15 @@ class OpenCloseCameraStressTest(
     val cameraConfig: CameraXConfig,
     val cameraId: String,
 ) {
-    @get:Rule
+    @get:Rule(order = 0) val labTest: LabTestRule = LabTestRule()
+
+    @get:Rule(order = 1) val repeatRule = RepeatRule()
+
+    @get:Rule(order = 2) val wakelockEmptyActivityRule = WakelockEmptyActivityRule()
+
+    @get:Rule(order = 3)
     val useCamera =
         CameraUtil.grantCameraPermissionAndPreTestAndPostTest(PreTestCameraIdList(cameraConfig))
-
-    @get:Rule val labTest: LabTestRule = LabTestRule()
-
-    @get:Rule val repeatRule = RepeatRule()
-
-    @get:Rule val wakelockEmptyActivityRule = WakelockEmptyActivityRule()
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
