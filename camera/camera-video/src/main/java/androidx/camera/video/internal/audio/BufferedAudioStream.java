@@ -259,6 +259,17 @@ public class BufferedAudioStream implements AudioStream {
         });
     }
 
+    @Override
+    public void setPreferredMicrophoneDirection(int direction) {
+        checkNotReleasedOrThrow();
+
+        mProducerExecutor.execute(() -> {
+            if (!mIsReleased.get()) {
+                mAudioStream.setPreferredMicrophoneDirection(direction);
+            }
+        });
+    }
+
     private void checkNotReleasedOrThrow() {
         checkState(!mIsReleased.get(), "AudioStream has been released.");
     }

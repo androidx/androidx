@@ -94,6 +94,20 @@ public interface AudioStream {
     default void setPreferredDevice(@Nullable AudioDeviceInfo device) {
     }
 
+    /**
+     * Sets the preferred microphone direction of the audio stream.
+     *
+     * <p>The direction can be changed at any time, including while the stream is started. See
+     * {@link android.media.AudioRecord#setPreferredMicrophoneDirection(int)}.
+     *
+     * <p>The default implementation ignores the direction.
+     *
+     * @param direction the preferred microphone direction, one of the
+     * {@link android.media.MicrophoneDirection} constants.
+     */
+    default void setPreferredMicrophoneDirection(int direction) {
+    }
+
     /** The information of a read operation. */
     @AutoValue
     abstract class PacketInfo {

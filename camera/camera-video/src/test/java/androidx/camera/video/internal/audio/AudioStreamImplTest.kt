@@ -26,6 +26,7 @@ import android.media.AudioRecord
 import android.media.AudioRecordingConfiguration
 import android.media.AudioRouting
 import android.media.MediaRecorder
+import android.media.MicrophoneDirection
 import android.os.Build
 import android.os.Handler
 import androidx.camera.core.impl.Quirks
@@ -512,6 +513,108 @@ class AudioStreamImplTest {
         assertThat(routedDevices).containsExactly(device)
     }
 
+    @Config(minSdk = 29)
+    @Test
+    fun setPreferredMicrophoneDirection_isAppliedToAudioRecord() {
+        audioStream.setPreferredMicrophoneDirection(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+
+        assertThat(shadowAudioRecord(getCurrentAudioRecord()).microphoneDirections)
+            .containsExactly(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+    }
+
+    @Config(minSdk = 29)
+    @Test
+    fun setPreferredMicrophoneDirection_sameDirection_isNotAppliedAgain() {
+        audioStream.setPreferredMicrophoneDirection(MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED)
+        audioStream.setPreferredMicrophoneDirection(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+        audioStream.setPreferredMicrophoneDirection(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+
+        // The default direction isn't applied since the AudioRecord already uses it.
+        assertThat(shadowAudioRecord(getCurrentAudioRecord()).microphoneDirections)
+            .containsExactly(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+    }
+
+    @Config(minSdk = 29)
+    @Test
+    fun stopWithAudioTimestampQuirk_appliesMicrophoneDirectionToRecreatedAudioRecord() {
+        useAudioStreamWithAudioTimestampQuirk()
+        audioStream.setPreferredMicrophoneDirection(
+            MicrophoneDirection.MIC_DIRECTION_AWAY_FROM_USER
+        )
+        audioStream.start()
+        val initialAudioRecord = getCurrentAudioRecord()
+
+        audioStream.stop()
+
+        val recreatedAudioRecord = getCurrentAudioRecord()
+        assertThat(recreatedAudioRecord).isNotSameInstanceAs(initialAudioRecord)
+        assertThat(shadowAudioRecord(recreatedAudioRecord).microphoneDirections)
+            .containsExactly(MicrophoneDirection.MIC_DIRECTION_AWAY_FROM_USER)
+    }
+
+    @Config(minSdk = 29)
+    @Test
+    fun setPreferredMicrophoneDirection_backToUnspecified_isApplied() {
+        audioStream.setPreferredMicrophoneDirection(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+        audioStream.setPreferredMicrophoneDirection(MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED)
+
+        assertThat(shadowAudioRecord(getCurrentAudioRecord()).microphoneDirections)
+            .containsExactly(
+                MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER,
+                MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED,
+            )
+            .inOrder()
+    }
+
+    @Config(minSdk = 29)
+    @Test
+    fun setPreferredMicrophoneDirection_afterFailure_isAppliedAgain() {
+        val shadowAudioRecord = shadowAudioRecord(getCurrentAudioRecord())
+        shadowAudioRecord.setMicrophoneDirectionResult = false
+        audioStream.setPreferredMicrophoneDirection(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+        shadowAudioRecord.setMicrophoneDirectionResult = true
+
+        audioStream.setPreferredMicrophoneDirection(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+
+        assertThat(shadowAudioRecord.microphoneDirections)
+            .containsExactly(
+                MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER,
+                MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER,
+            )
+    }
+
+    @Config(minSdk = 29)
+    @Test
+    fun stopWithAudioTimestampQuirk_doesNotApplyDefaultMicrophoneDirection() {
+        useAudioStreamWithAudioTimestampQuirk()
+        audioStream.start()
+        val initialAudioRecord = getCurrentAudioRecord()
+
+        audioStream.stop()
+
+        val recreatedAudioRecord = getCurrentAudioRecord()
+        assertThat(recreatedAudioRecord).isNotSameInstanceAs(initialAudioRecord)
+        assertThat(shadowAudioRecord(recreatedAudioRecord).microphoneDirections).isEmpty()
+    }
+
+    @Config(maxSdk = 28)
+    @Test
+    fun setPreferredMicrophoneDirectionBelowApi29_doesNotThrow() {
+        audioStream.setPreferredMicrophoneDirection(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+
+        assertThat(shadowAudioRecord(getCurrentAudioRecord()).microphoneDirections).isEmpty()
+    }
+
+    @Test
+    fun setPreferredMicrophoneDirectionAfterReleased_throwException() {
+        audioStream.release()
+        assertThrows(IllegalStateException::class.java) {
+            audioStream.setPreferredMicrophoneDirection(
+                MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER
+            )
+        }
+    }
+
     @Test
     fun restartWithUnknownRoutedDevice_notifiesNull() {
         val routedDevices = mutableListOf<AudioDeviceInfo?>()
@@ -677,6 +780,18 @@ class AudioStreamImplTest {
         }
 
         @Implementation fun getRoutedDevice(): AudioDeviceInfo? = fakeRoutedDevice
+
+        /** The directions set by [AudioRecord.setPreferredMicrophoneDirection], in call order. */
+        val microphoneDirections = mutableListOf<Int>()
+
+        /** The result returned by [AudioRecord.setPreferredMicrophoneDirection]. */
+        var setMicrophoneDirectionResult = true
+
+        @Implementation(minSdk = 29)
+        fun setPreferredMicrophoneDirection(direction: Int): Boolean {
+            microphoneDirections.add(direction)
+            return setMicrophoneDirectionResult
+        }
 
         @Implementation
         fun addOnRoutingChangedListener(

@@ -459,6 +459,30 @@ public final class AudioSource {
         });
     }
 
+    /**
+     * Sets the preferred microphone direction of the audio source.
+     *
+     * <p>The direction can be changed at any time before the audio source is released, including
+     * while it is started.
+     *
+     * @param direction the preferred microphone direction, one of the
+     * {@link android.media.MicrophoneDirection} constants.
+     */
+    public void setPreferredMicrophoneDirection(int direction) {
+        mExecutor.execute(() -> {
+            switch (mState) {
+                case CONFIGURED:
+                    // Fall-through
+                case STARTED:
+                    mAudioStream.setPreferredMicrophoneDirection(direction);
+                    break;
+                case RELEASED:
+                    Logger.w(TAG, "AudioSource is released. "
+                            + "Calling setPreferredMicrophoneDirection() is a no-op.");
+            }
+        });
+    }
+
     @ExecutedBy("mExecutor")
     private void muteInternal(boolean muted) {
         switch (mState) {

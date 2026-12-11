@@ -35,6 +35,7 @@ import android.media.AudioRecord;
 import android.media.AudioRecordingConfiguration;
 import android.media.AudioRouting;
 import android.media.AudioTimestamp;
+import android.media.MicrophoneDirection;
 import android.os.Build;
 
 import androidx.annotation.RequiresApi;
@@ -86,6 +87,11 @@ public class AudioStreamImpl implements AudioStream {
     private boolean mIsAudioRecordingCallbackRegistered = false;
     private boolean mShouldFallbackToSystemTime = false;
     private volatile @Nullable AudioDeviceInfo mPreferredDevice;
+    private int mPreferredMicrophoneDirection = MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED;
+    // Whether mPreferredMicrophoneDirection is applied to mAudioRecord. A new AudioRecord uses
+    // the unspecified direction. Like the other non-volatile fields, they are only accessed on
+    // the thread of this class.
+    private boolean mIsMicrophoneDirectionApplied = true;
     private final AtomicReference<AudioDeviceInfo> mNotifiedRoutedDevice = new AtomicReference<>();
     private final AudioRouting.OnRoutingChangedListener mRoutingChangedListener =
             this::notifyRoutedDeviceOf;
@@ -212,9 +218,15 @@ public class AudioStreamImpl implements AudioStream {
             // changes are still reported for the following recordings.
             unregisterAudioRecordingCallback();
             unregisterRoutingChangedListener();
+            mIsMicrophoneDirectionApplied = false;
             mAudioRecord.release();
             mAudioRecord = createAudioRecord(mBufferSize, mSettings, mAttributionContext);
             applyPreferredDevice();
+            if (mPreferredMicrophoneDirection != MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED) {
+                applyPreferredMicrophoneDirection();
+            } else {
+                mIsMicrophoneDirectionApplied = true;
+            }
             registerAudioRecordingCallback();
             registerRoutingChangedListener();
         }
@@ -246,6 +258,23 @@ public class AudioStreamImpl implements AudioStream {
         checkNotReleasedOrThrow();
         mPreferredDevice = device;
         applyPreferredDevice();
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The direction is applied to the underlying {@link AudioRecord} unless it is already
+     * applied, and is kept when the {@link AudioRecord} is re-created. It is ignored below API 29.
+     */
+    @Override
+    public void setPreferredMicrophoneDirection(int direction) {
+        checkNotReleasedOrThrow();
+        if (mPreferredMicrophoneDirection == direction && mIsMicrophoneDirectionApplied) {
+            return;
+        }
+        mPreferredMicrophoneDirection = direction;
+        mIsMicrophoneDirectionApplied = false;
+        applyPreferredMicrophoneDirection();
     }
 
     /**
@@ -290,6 +319,19 @@ public class AudioStreamImpl implements AudioStream {
         registerAudioRecordingCallback();
         unregisterRoutingChangedListener();
         registerRoutingChangedListener();
+    }
+
+    private void applyPreferredMicrophoneDirection() {
+        if (Build.VERSION.SDK_INT < 29) {
+            mIsMicrophoneDirectionApplied = true;
+            return;
+        }
+        int direction = mPreferredMicrophoneDirection;
+        mIsMicrophoneDirectionApplied = Api29Impl.setPreferredMicrophoneDirection(mAudioRecord,
+                direction);
+        if (!mIsMicrophoneDirectionApplied) {
+            Logger.w(TAG, "Unable to set preferred microphone direction: " + direction);
+        }
     }
 
     private void applyPreferredDevice() {

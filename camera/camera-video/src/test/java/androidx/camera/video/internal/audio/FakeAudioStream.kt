@@ -18,6 +18,7 @@ package androidx.camera.video.internal.audio
 
 import android.annotation.SuppressLint
 import android.media.AudioDeviceInfo
+import android.media.MicrophoneDirection
 import androidx.camera.testing.impl.mocks.MockConsumer
 import androidx.camera.testing.impl.mocks.helpers.CallTimes
 import androidx.camera.video.internal.audio.AudioStream.PacketInfo
@@ -56,6 +57,7 @@ class FakeAudioStream(
     private val releaseCalls = MockConsumer<Unit>()
     private val readCalls = MockConsumer<Unit>()
     private val setPreferredDeviceCalls = MockConsumer<AudioDeviceInfo>()
+    private val setPreferredMicrophoneDirectionCalls = MockConsumer<Int>()
     private var bufferIndex = 0
     private var isReleased = false
     private var isStarted = false
@@ -71,6 +73,19 @@ class FakeAudioStream(
     /** The devices set by [setPreferredDevice], in call order. */
     val preferredDeviceHistory: MutableList<AudioDeviceInfo?> =
         Collections.synchronizedList(mutableListOf())
+
+    /** The directions set by [setPreferredMicrophoneDirection], in call order. */
+    val microphoneDirectionHistory: MutableList<Int> = Collections.synchronizedList(mutableListOf())
+
+    /** The latest direction set by [setPreferredMicrophoneDirection]. */
+    @Volatile
+    var preferredMicrophoneDirection: Int = MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED
+        private set
+
+    /** The preferred microphone direction when [start] is last called. */
+    @Volatile
+    var preferredMicrophoneDirectionAtStart: Int = MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED
+        private set
 
     /** The preferred device when [start] is last called. */
     @Volatile
@@ -89,6 +104,7 @@ class FakeAudioStream(
         }
         isStarted = true
         preferredDeviceAtStart = preferredDevice
+        preferredMicrophoneDirectionAtStart = preferredMicrophoneDirection
         startCalls.accept(Unit)
         notifySilence()
     }
@@ -168,6 +184,12 @@ class FakeAudioStream(
         setPreferredDeviceCalls.accept(device)
     }
 
+    override fun setPreferredMicrophoneDirection(direction: Int) {
+        preferredMicrophoneDirection = direction
+        microphoneDirectionHistory.add(direction)
+        setPreferredMicrophoneDirectionCalls.accept(direction)
+    }
+
     /** Notifies the callback that the stream is routed to [routedDevice]. */
     fun notifyRoutedDevice(routedDevice: AudioDeviceInfo?) {
         callbackExecutor?.execute { audioStreamCallback?.onRoutedDeviceChanged(routedDevice) }
@@ -209,6 +231,18 @@ class FakeAudioStream(
     ) =
         setPreferredDeviceCalls.verifyAcceptCall(
             AudioDeviceInfo::class.java,
+            inOder,
+            timeoutMs,
+            callTimes,
+        )
+
+    fun verifySetPreferredMicrophoneDirectionCall(
+        callTimes: CallTimes,
+        timeoutMs: Long = MockConsumer.NO_TIMEOUT,
+        inOder: Boolean = false,
+    ) =
+        setPreferredMicrophoneDirectionCalls.verifyAcceptCall(
+            Int::class.javaObjectType,
             inOder,
             timeoutMs,
             callTimes,

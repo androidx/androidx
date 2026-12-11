@@ -19,6 +19,7 @@ package androidx.camera.video.internal.audio
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.MediaRecorder
+import android.media.MicrophoneDirection
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.core.impl.utils.executor.CameraXExecutors.ioExecutor
 import androidx.camera.core.impl.utils.futures.Futures.immediateFailedFuture
@@ -339,6 +340,40 @@ class AudioSourceTest {
         // Assert.
         audioStream.verifySetPreferredDeviceCall(CallTimes(1), COMMON_TIMEOUT_MS)
         assertThat(audioStream.preferredDevice).isSameInstanceAs(device)
+    }
+
+    @Test
+    fun setPreferredMicrophoneDirection_beforeStarted_isAppliedToAudioStream() {
+        // Arrange.
+        val audioStream = createAudioStream()
+        val audioSource = createAudioSource(audioStreamFactory = { _, _ -> audioStream })
+
+        // Act.
+        audioSource.setPreferredMicrophoneDirection(
+            MicrophoneDirection.MIC_DIRECTION_AWAY_FROM_USER
+        )
+
+        // Assert.
+        audioStream.verifySetPreferredMicrophoneDirectionCall(CallTimes(1), COMMON_TIMEOUT_MS)
+        assertThat(audioStream.microphoneDirectionHistory)
+            .containsExactly(MicrophoneDirection.MIC_DIRECTION_AWAY_FROM_USER)
+    }
+
+    @Test
+    fun setPreferredMicrophoneDirection_whileStarted_isAppliedToAudioStream() {
+        // Arrange.
+        val audioStream = createAudioStream()
+        val audioSource = createAudioSource(audioStreamFactory = { _, _ -> audioStream })
+        audioSource.start()
+        audioStream.verifyStartCall(CallTimes(1), COMMON_TIMEOUT_MS)
+
+        // Act.
+        audioSource.setPreferredMicrophoneDirection(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+
+        // Assert.
+        audioStream.verifySetPreferredMicrophoneDirectionCall(CallTimes(1), COMMON_TIMEOUT_MS)
+        assertThat(audioStream.microphoneDirectionHistory)
+            .containsExactly(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
     }
 
     @Test

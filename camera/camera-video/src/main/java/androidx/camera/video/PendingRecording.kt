@@ -18,6 +18,7 @@ package androidx.camera.video
 import android.Manifest
 import android.content.Context
 import android.media.AudioDeviceInfo
+import android.media.MicrophoneDirection
 import androidx.annotation.CheckResult
 import androidx.annotation.RequiresPermission
 import androidx.annotation.RestrictTo
@@ -63,6 +64,7 @@ internal constructor(
     private var isAudioEnabled: Boolean = false
     private var isAudioInitialMuted: Boolean = false
     private var preferredAudioDevice: AudioDeviceInfo? = null
+    private var preferredMicrophoneDirection: Int = MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED
     private var isPersistent: Boolean = false
 
     /**
@@ -90,6 +92,9 @@ internal constructor(
 
     @JvmName("getPreferredAudioDevice")
     internal fun getPreferredAudioDevice(): AudioDeviceInfo? = preferredAudioDevice
+
+    @JvmName("getPreferredMicrophoneDirection")
+    internal fun getPreferredMicrophoneDirection(): Int = preferredMicrophoneDirection
 
     /**
      * Enables audio to be recorded for this recording.
@@ -155,6 +160,26 @@ internal constructor(
     public fun withPreferredAudioDevice(device: AudioDeviceInfo?): PendingRecording {
         require(device == null || device.isSource) { "$device is not an input device." }
         preferredAudioDevice = device
+        return this
+    }
+
+    /**
+     * Sets the preferred microphone direction to record audio with.
+     *
+     * For example, use [MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER] when recording with the
+     * front camera. The default is [MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED]. The direction
+     * is applied with [android.media.AudioRecord.setPreferredMicrophoneDirection] on API 29 and
+     * above, and is ignored on lower API levels. It only takes effect when audio is enabled with
+     * [withAudioEnabled], and it can be changed after the recording is started by calling
+     * [Recording.setPreferredMicrophoneDirection].
+     *
+     * @param direction the preferred microphone direction, one of the [MicrophoneDirection]
+     *   constants
+     * @return this pending recording
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY)
+    public fun withPreferredMicrophoneDirection(direction: Int): PendingRecording {
+        preferredMicrophoneDirection = direction
         return this
     }
 

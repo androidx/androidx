@@ -222,6 +222,29 @@ public final class Recording implements AutoCloseable {
     }
 
     /**
+     * Sets the preferred microphone direction while the recording is in progress.
+     *
+     * <p>For example, the direction can be changed when switching between the front and back
+     * cameras. The direction is applied to the in-progress recording without stopping it, with
+     * {@link android.media.AudioRecord#setPreferredMicrophoneDirection(int)} on API 29 and above.
+     * It is ignored on lower API levels. To set the initial direction, use
+     * {@link PendingRecording#withPreferredMicrophoneDirection(int)}.
+     *
+     * <p>This is a no-op if audio isn't enabled with {@link PendingRecording#withAudioEnabled()}.
+     *
+     * @param direction the preferred microphone direction, one of the
+     * {@link android.media.MicrophoneDirection} constants
+     * @throws IllegalStateException if the recording has been stopped.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY)
+    public void setPreferredMicrophoneDirection(int direction) {
+        if (mIsClosed.get()) {
+            throw new IllegalStateException("The recording has been stopped.");
+        }
+        mRecorder.setPreferredMicrophoneDirection(this, direction);
+    }
+
+    /**
      * Close this recording.
      *
      * <p>Once {@link #stop()} or {@code close()} called, all methods for controlling the state of

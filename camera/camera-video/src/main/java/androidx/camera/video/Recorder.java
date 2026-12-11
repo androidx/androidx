@@ -70,6 +70,7 @@ import android.media.AudioDeviceInfo;
 import android.media.CamcorderProfile;
 import android.media.MediaFormat;
 import android.media.MediaScannerConnection;
+import android.media.MicrophoneDirection;
 import android.net.Uri;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
@@ -169,6 +170,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -1373,6 +1375,26 @@ public final class Recorder implements VideoOutput {
         }
     }
 
+    void setPreferredMicrophoneDirection(@NonNull Recording activeRecording, int direction) {
+        synchronized (mLock) {
+            if (!isSameRecording(activeRecording, mPendingRecordingRecord) && !isSameRecording(
+                    activeRecording, mActiveRecordingRecord)) {
+                // If this Recording is no longer active, log and treat as a no-op.
+                // This is not technically an error since the recording can be finalized
+                // asynchronously.
+                Logger.d(TAG,
+                        "setPreferredMicrophoneDirection() called on a recording that is no "
+                                + "longer active: " + activeRecording.getOutputOptions());
+                return;
+            }
+            RecordingRecord finalRecordingRecord = isSameRecording(activeRecording,
+                    mPendingRecordingRecord) ? mPendingRecordingRecord : mActiveRecordingRecord;
+            mSequentialExecutor.execute(
+                    () -> setPreferredMicrophoneDirectionInternal(finalRecordingRecord,
+                            direction));
+        }
+    }
+
     private void finalizePendingRecording(@NonNull RecordingRecord recordingToFinalize,
             @VideoRecordError int error, @Nullable Throwable cause) {
         recordingToFinalize.finalizeRecording(Uri.EMPTY);
@@ -2255,6 +2277,8 @@ public final class Recorder implements VideoOutput {
         long startTimeUs = mTimeProvider.uptimeUs();
         if (isAudioEnabled()) {
             mAudioSource.setPreferredDevice(recordingToStart.getPreferredAudioDevice());
+            mAudioSource.setPreferredMicrophoneDirection(
+                    recordingToStart.getPreferredMicrophoneDirection());
             mAudioSource.start(recordingToStart.isMuted());
             mAudioEncoder.start(startTimeUs);
         }
@@ -2881,6 +2905,18 @@ public final class Recorder implements VideoOutput {
         if (mInProgressRecording == recording && !mInProgressRecordingStopping
                 && isAudioEnabled() && mAudioSource != null) {
             mAudioSource.setPreferredDevice(device);
+        }
+    }
+
+    @ExecutedBy("mSequentialExecutor")
+    private void setPreferredMicrophoneDirectionInternal(@NonNull RecordingRecord recording,
+            int direction) {
+        recording.setPreferredMicrophoneDirection(direction);
+        // Only apply to the audio source if the recording is in-progress and not stopping. A
+        // pending recording applies its direction when its audio source starts.
+        if (mInProgressRecording == recording && !mInProgressRecordingStopping
+                && isAudioEnabled() && mAudioSource != null) {
+            mAudioSource.setPreferredMicrophoneDirection(direction);
         }
     }
 
@@ -3943,6 +3979,9 @@ public final class Recorder implements VideoOutput {
         private final AtomicReference<AudioDeviceInfo> mPreferredAudioDevice =
                 new AtomicReference<>(null);
 
+        private final AtomicInteger mPreferredMicrophoneDirection =
+                new AtomicInteger(MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED);
+
         private final AtomicReference<RecordingInfo> mRecordingInfo =
                 new AtomicReference<>(null);
 
@@ -3961,6 +4000,8 @@ public final class Recorder implements VideoOutput {
             );
             recordingRecord.mute(pendingRecording.isAudioInitialMuted());
             recordingRecord.setPreferredAudioDevice(pendingRecording.getPreferredAudioDevice());
+            recordingRecord.setPreferredMicrophoneDirection(
+                    pendingRecording.getPreferredMicrophoneDirection());
             return recordingRecord;
         }
 
@@ -4329,6 +4370,14 @@ public final class Recorder implements VideoOutput {
 
         @Nullable AudioDeviceInfo getPreferredAudioDevice() {
             return mPreferredAudioDevice.get();
+        }
+
+        void setPreferredMicrophoneDirection(int direction) {
+            mPreferredMicrophoneDirection.set(direction);
+        }
+
+        int getPreferredMicrophoneDirection() {
+            return mPreferredMicrophoneDirection.get();
         }
 
         /**

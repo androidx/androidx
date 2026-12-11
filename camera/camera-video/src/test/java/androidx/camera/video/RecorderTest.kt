@@ -28,6 +28,7 @@ import android.media.MediaFormat
 import android.media.MediaFormat.MIMETYPE_VIDEO_AVC
 import android.media.MediaFormat.MIMETYPE_VIDEO_HEVC
 import android.media.MediaRecorder
+import android.media.MicrophoneDirection
 import android.net.Uri
 import android.os.Looper
 import android.os.ParcelFileDescriptor
@@ -1085,6 +1086,101 @@ class RecorderTest {
         audioStream.verifyStartCall(CallTimes(1), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
         assertThat(audioStream.preferredDeviceAtStart).isSameInstanceAs(device)
         recording.close()
+    }
+
+    @Test
+    fun preferredMicrophoneDirection_withPendingRecording_isAppliedBeforeAudioStreamStarts() {
+        // Arrange.
+        val audioStream = createFakeAudioStream()
+        val recorder = createRecorder(audioStreamFactory = { _, _ -> audioStream })
+
+        // Act.
+        val recording =
+            startRecordingWithAudio(recorder) {
+                withPreferredMicrophoneDirection(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+            }
+        idle(recorder)
+
+        // Assert.
+        audioStream.verifyStartCall(CallTimes(1), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+        assertThat(audioStream.preferredMicrophoneDirectionAtStart)
+            .isEqualTo(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+        recording.close()
+    }
+
+    @Test
+    fun setPreferredMicrophoneDirection_whileRecording_isAppliedToAudioStream() {
+        // Arrange.
+        val audioStream = createFakeAudioStream()
+        val recorder = createRecorder(audioStreamFactory = { _, _ -> audioStream })
+        val recording = startRecordingWithAudio(recorder)
+        idle(recorder)
+        audioStream.verifyStartCall(CallTimes(1), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+
+        // Act.
+        recording.setPreferredMicrophoneDirection(MicrophoneDirection.MIC_DIRECTION_AWAY_FROM_USER)
+        idle(recorder)
+
+        // Assert: the default direction is applied when the audio source starts, then the new
+        // direction.
+        audioStream.verifySetPreferredMicrophoneDirectionCall(
+            CallTimes(2),
+            VERIFY_AUDIO_STREAM_TIMEOUT_MS,
+        )
+        assertThat(audioStream.microphoneDirectionHistory)
+            .containsExactly(
+                MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED,
+                MicrophoneDirection.MIC_DIRECTION_AWAY_FROM_USER,
+            )
+            .inOrder()
+        recording.close()
+    }
+
+    @Test
+    fun preferredMicrophoneDirection_isResetForFollowingRecording() {
+        // Arrange: finalize a recording with a preferred microphone direction.
+        val audioStream = createFakeAudioStream()
+        val recorder = createRecorder(audioStreamFactory = { _, _ -> audioStream })
+        val events1 = Collections.synchronizedList(mutableListOf<VideoRecordEvent>())
+        val recording1 =
+            startRecordingWithAudio(recorder, events1) {
+                withPreferredMicrophoneDirection(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+            }
+        idle(recorder)
+        audioStream.verifyStartCall(CallTimes(1), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+        recording1.stop()
+        val deadline = TimeSource.Monotonic.markNow() + VERIFY_AUDIO_STREAM_TIMEOUT_MS.milliseconds
+        while (
+            synchronized(events1) { events1.none { it is VideoRecordEvent.Finalize } } &&
+                !deadline.hasPassedNow()
+        ) {
+            idle(recorder)
+        }
+        assertThat(synchronized(events1) { events1.lastOrNull() })
+            .isInstanceOf(VideoRecordEvent.Finalize::class.java)
+
+        // Act: start a recording with the default direction.
+        val recording2 = startRecordingWithAudio(recorder)
+        idle(recorder)
+
+        // Assert.
+        audioStream.verifyStartCall(CallTimes(2), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+        assertThat(audioStream.preferredMicrophoneDirectionAtStart)
+            .isEqualTo(MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED)
+        recording2.close()
+    }
+
+    @Test
+    fun setPreferredMicrophoneDirection_afterStopped_throwsException() {
+        val recorder = createRecorder()
+        val recording = startRecordingWithAudio(recorder)
+        recording.stop()
+
+        assertThrows(IllegalStateException::class.java) {
+            recording.setPreferredMicrophoneDirection(
+                MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER
+            )
+        }
     }
 
     @Test

@@ -18,6 +18,7 @@ package androidx.camera.video.internal.audio
 
 import android.media.AudioFormat
 import android.media.MediaRecorder
+import android.media.MicrophoneDirection
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.testing.impl.mocks.helpers.CallTimes
 import androidx.camera.testing.impl.mocks.helpers.CallTimesAtLeast
@@ -112,6 +113,27 @@ class BufferedAudioStreamTest {
         bufferedAudioStream.release()
         assertThrows(IllegalStateException::class.java) {
             bufferedAudioStream.setCallback(audioStreamCallback, CameraXExecutors.ioExecutor())
+        }
+    }
+
+    @Test
+    fun setPreferredMicrophoneDirection_isForwardedToAudioStream() {
+        bufferedAudioStream.setPreferredMicrophoneDirection(
+            MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER
+        )
+
+        baseAudioStream.verifySetPreferredMicrophoneDirectionCall(CallTimes(1), COMMON_TIMEOUT_MS)
+        assertThat(baseAudioStream.preferredMicrophoneDirection)
+            .isEqualTo(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+    }
+
+    @Test
+    fun setPreferredMicrophoneDirectionAfterReleased_throwException() {
+        bufferedAudioStream.release()
+        assertThrows(IllegalStateException::class.java) {
+            bufferedAudioStream.setPreferredMicrophoneDirection(
+                MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER
+            )
         }
     }
 
