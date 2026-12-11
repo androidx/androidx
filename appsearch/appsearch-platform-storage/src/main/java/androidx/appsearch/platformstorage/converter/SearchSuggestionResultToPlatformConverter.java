@@ -40,7 +40,7 @@ import java.util.List;
 public class SearchSuggestionResultToPlatformConverter {
     private SearchSuggestionResultToPlatformConverter() {}
 
-    /** Translates from Platform to Jetpack versions of {@linkSearchSuggestionResult}   */
+    /** Translates from Platform to Jetpack versions of {@link SearchSuggestionResult}   */
     public static @NonNull List<SearchSuggestionResult> toJetpackSearchSuggestionResults(
             @NonNull List<android.app.appsearch.SearchSuggestionResult>
                     platformSearchSuggestionResults) {

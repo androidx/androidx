@@ -32,7 +32,7 @@ import java.util.List;
 public class SearchSuggestionResultToGmsConverter {
     private SearchSuggestionResultToGmsConverter() {}
 
-    /** Translates from Platform to Jetpack versions of {@linkSearchSuggestionResult}   */
+    /** Translates from Platform to Jetpack versions of {@link SearchSuggestionResult}   */
     public static @NonNull List<SearchSuggestionResult> toGmsSearchSuggestionResults(
             @NonNull List<com.google.android.gms.appsearch.SearchSuggestionResult>
                     gmsSearchSuggestionResults) {
