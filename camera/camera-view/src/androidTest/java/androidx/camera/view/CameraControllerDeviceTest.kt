@@ -33,6 +33,7 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
+import androidx.camera.core.Logger
 import androidx.camera.core.Preview
 import androidx.camera.core.SessionConfig
 import androidx.camera.core.impl.utils.executor.CameraXExecutors.mainThreadExecutor
@@ -90,6 +91,7 @@ class CameraControllerDeviceTest(
 
     companion object {
         const val TIMEOUT_SECONDS = 10L
+        private const val TAG = "CameraControllerTest"
         private const val EXTENSION_CAPTURE_TIMEOUT_SECONDS = 20L
 
         @JvmStatic
@@ -819,18 +821,13 @@ class CameraControllerDeviceTest(
         val (activityRef, previewViewRef, controllerRef, analyzerRef) =
             runBindAnalyzeUnbindAndFinish()
 
-        // Some OEM frameworks (e.g., Samsung OneUI InputMethodManager) retain the last focused
-        // Activity window until focus moves to a subsequent window, even after all CameraX
-        // objects have been released. Flush window focus without touching CameraX before GC.
-        ActivityScenario.launch(FakeActivity::class.java).use { flushScenario ->
-            flushScenario.onActivity { activity -> activity.finish() }
-        }
+        // Flush OEM window focus (e.g., Samsung OneUI InputMethodManager) without touching CameraX
+        // before checking GC.
+        launchAndFinishFocusedActivity()
 
-        awaitGarbageCollected(activityRef, previewViewRef, controllerRef, analyzerRef)
+        // Always verify CameraX targets first without waiting on OEM Activity retention.
+        awaitGarbageCollected(previewViewRef, controllerRef, analyzerRef)
 
-        assertWithMessage("Activity leaked after unbind and finish")
-            .that(activityRef.get())
-            .isNull()
         assertWithMessage("PreviewView leaked after unbind and finish")
             .that(previewViewRef.get())
             .isNull()
@@ -840,6 +837,57 @@ class CameraControllerDeviceTest(
         assertWithMessage("ImageAnalysis.Analyzer leaked after unbind and finish")
             .that(analyzerRef.get())
             .isNull()
+
+        // Check Activity GC. If still pinned, verify whether a bare non-CameraX Activity also
+        // fails to GC on this OEM ROM (e.g., Realme/Unisoc WindowManagerImpl$ThreeFingerObserver).
+        if (activityRef.get() != null) {
+            awaitGarbageCollected(activityRef, timeoutMs = TimeUnit.SECONDS.toMillis(2))
+            if (activityRef.get() != null) {
+                val bareControlRef = launchAndFinishFocusedActivity()
+                launchAndFinishFocusedActivity() // Flush focus off bareControlRef (Samsung IMM)
+                awaitGarbageCollected(bareControlRef, timeoutMs = TimeUnit.SECONDS.toMillis(3))
+                if (bareControlRef.get() != null) {
+                    Logger.w(
+                        TAG,
+                        "Skipping Activity GC assertion: a bare non-CameraX Activity is also " +
+                            "retained on ${Build.MANUFACTURER} ${Build.MODEL} " +
+                            "(API ${Build.VERSION.SDK_INT}); CameraX targets were collected.",
+                    )
+                    return
+                }
+                if (activityRef.get() != null) {
+                    awaitGarbageCollected(activityRef)
+                }
+            }
+        }
+
+        assertWithMessage("Activity leaked after unbind and finish")
+            .that(activityRef.get())
+            .isNull()
+    }
+
+    private fun launchAndFinishFocusedActivity(): WeakReference<FakeActivity> {
+        var activityRef: WeakReference<FakeActivity>? = null
+        ActivityScenario.launch(FakeActivity::class.java).use { scenario ->
+            val deadline = SystemClock.elapsedRealtime() + TimeUnit.SECONDS.toMillis(5)
+            var hasFocus = false
+            while (!hasFocus && SystemClock.elapsedRealtime() < deadline) {
+                scenario.onActivity { activity -> hasFocus = activity.hasWindowFocus() }
+                if (!hasFocus) {
+                    runBlocking { delay(50) }
+                }
+            }
+            if (!hasFocus) {
+                Logger.w(TAG, "Timed out waiting for FakeActivity window focus")
+            }
+            instrumentation.waitForIdleSync()
+            scenario.onActivity { activity ->
+                activityRef = WeakReference(activity)
+                activity.finish()
+            }
+        }
+        instrumentation.waitForIdleSync()
+        return checkNotNull(activityRef)
     }
 
     private fun awaitGarbageCollected(
