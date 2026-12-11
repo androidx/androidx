@@ -22,6 +22,8 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.database.ContentObserver
+import android.extensions.xr.node.Quatf
+import android.extensions.xr.node.Vec3
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.Handler
@@ -163,6 +165,12 @@ private constructor(
     internal var clearSpatialContinuityHintCallback: (Activity) -> Unit = { targetActivity ->
         xrExtensions.underlyingObject.clearSpatialContinuityHint(targetActivity)
     }
+    @VisibleForTesting
+    internal var subscribeToNodeTransformCallback:
+        (Node, Executor, (com.android.extensions.xr.node.NodeTransform?) -> Unit) -> Closeable =
+        { node, executor, callback ->
+            node.subscribeToTransform(executor) { nodeTransform -> callback(nodeTransform) }
+        }
     override val activitySpace: ActivitySpaceImpl
     override val mainPanelEntity: PanelEntity
         get() {
@@ -898,19 +906,25 @@ private constructor(
         return BoundsComponentImpl()
     }
 
-    private fun isAttachedToSystemSpace(entity: AndroidXrEntity): Boolean {
+    private fun findAttachedSystemSpace(entity: AndroidXrEntity): SystemSpaceEntity? {
         var current: Entity? = entity
         val visited = HashSet<Entity>()
         while (current != null && visited.add(current)) {
             if (current is AndroidXrEntity && !sceneNodeRegistry.containsNode(current.getNode())) {
-                return false
+                return null
             }
             if (current is SystemSpaceEntity) {
-                return current !is AnchorEntity || current.state == AnchorEntity.State.ANCHORED
+                return if (
+                    current !is AnchorEntity || current.state == AnchorEntity.State.ANCHORED
+                ) {
+                    current
+                } else {
+                    null
+                }
             }
             current = current.parent
         }
-        return false
+        return null
     }
 
     /**
@@ -927,17 +941,15 @@ private constructor(
 
         val closeableToClose: Closeable?
         val hadActiveTarget: Boolean
+        val desiredEntity: AndroidXrEntity?
+        val desiredSystemSpace: SystemSpaceEntity?
         val desiredNode: Node?
         val generation: Long
         synchronized(keyEntitySubscriptionLock) {
-            desiredNode =
-                if (forceClear || isDestroyed) {
-                    null
-                } else {
-                    (keyEntity as? AndroidXrEntity)
-                        ?.takeIf { isAttachedToSystemSpace(it) }
-                        ?.getNode()
-                }
+            val candidate = if (forceClear || isDestroyed) null else (keyEntity as? AndroidXrEntity)
+            desiredSystemSpace = candidate?.let { findAttachedSystemSpace(it) }
+            desiredEntity = if (desiredSystemSpace != null) candidate else null
+            desiredNode = desiredEntity?.getNode()
             if (desiredNode === subscribedKeyEntityNode) {
                 lastKeyEntityReconcileFailed = false
                 return
@@ -980,30 +992,91 @@ private constructor(
             )
         }
 
+        var publishedInitialHint = false
         val newCloseable =
-            try {
-                desiredNode?.subscribeToTransform(scheduledExecutorService) { nodeTransform ->
-                    if (isDestroyed || keyEntitySubscriptionGeneration != generation) {
-                        return@subscribeToTransform
-                    }
-                    val transform = getMatrix(nodeTransform!!.transform)
-                    val position = getPositionFromTransform(transform)
-                    val rotation = getRotationFromTransform(transform)
-                    synchronized(continuityHintLock) {
-                        if (isDestroyed || keyEntitySubscriptionGeneration != generation) {
-                            return@subscribeToTransform
+            if (isDestroyed) {
+                null
+            } else {
+                try {
+                    if (
+                        desiredEntity != null &&
+                            desiredSystemSpace != null &&
+                            activitySpace.poseInPlatformReferenceSpace != null &&
+                            desiredSystemSpace.poseInPlatformReferenceSpace != null
+                    ) {
+                        val initialPose =
+                            try {
+                                desiredEntity.transformPoseTo(Pose(), perceptionSpaceScenePose)
+                            } catch (_: IllegalStateException) {
+                                null
+                            }
+                        if (initialPose != null) {
+                            val initialPosition =
+                                Vec3(
+                                    initialPose.translation.x,
+                                    initialPose.translation.y,
+                                    initialPose.translation.z,
+                                )
+                            val initialRotation =
+                                Quatf(
+                                    initialPose.rotation.x,
+                                    initialPose.rotation.y,
+                                    initialPose.rotation.z,
+                                    initialPose.rotation.w,
+                                )
+                            synchronized(continuityHintLock) {
+                                if (!isDestroyed && keyEntitySubscriptionGeneration == generation) {
+                                    activity?.let {
+                                        setSpatialContinuityHintCallback(
+                                            it,
+                                            initialPosition,
+                                            initialRotation,
+                                        )
+                                        publishedInitialHint = true
+                                    }
+                                }
+                            }
                         }
-                        activity?.let { setSpatialContinuityHintCallback(it, position, rotation) }
                     }
-                }
-            } catch (t: Throwable) {
-                synchronized(keyEntitySubscriptionLock) {
-                    if (keyEntitySubscriptionGeneration == generation) {
-                        subscribedKeyEntityNode = null
-                        lastKeyEntityReconcileFailed = true
+                    desiredNode?.let { node ->
+                        subscribeToNodeTransformCallback(node, scheduledExecutorService) {
+                            nodeTransform ->
+                            if (isDestroyed || keyEntitySubscriptionGeneration != generation) {
+                                return@subscribeToNodeTransformCallback
+                            }
+                            val transform = getMatrix(nodeTransform!!.transform)
+                            val position = getPositionFromTransform(transform)
+                            val rotation = getRotationFromTransform(transform)
+                            synchronized(continuityHintLock) {
+                                if (isDestroyed || keyEntitySubscriptionGeneration != generation) {
+                                    return@subscribeToNodeTransformCallback
+                                }
+                                activity?.let {
+                                    setSpatialContinuityHintCallback(it, position, rotation)
+                                }
+                            }
+                        }
                     }
+                } catch (t: Throwable) {
+                    synchronized(keyEntitySubscriptionLock) {
+                        if (keyEntitySubscriptionGeneration == generation) {
+                            subscribedKeyEntityNode = null
+                            lastKeyEntityReconcileFailed = true
+                        }
+                    }
+                    if (publishedInitialHint) {
+                        synchronized(continuityHintLock) {
+                            if (keyEntitySubscriptionGeneration == generation) {
+                                try {
+                                    activity?.let { clearSpatialContinuityHintCallback(it) }
+                                } catch (clearError: Throwable) {
+                                    t.addSuppressed(clearError)
+                                }
+                            }
+                        }
+                    }
+                    throw t
                 }
-                throw t
             }
 
         var staleCloseable: Closeable? = null

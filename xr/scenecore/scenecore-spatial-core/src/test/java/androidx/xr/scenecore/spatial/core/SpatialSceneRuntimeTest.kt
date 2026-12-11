@@ -2554,6 +2554,146 @@ class SpatialSceneRuntimeTest {
     }
 
     @Test
+    fun setKeyEntity_apiV2_setsInitialSpatialContinuityHintBeforeTransformCallback() {
+        testRuntime.destroy()
+        ShadowXrExtensions.extract(xrExtensions).setApiVersion(2)
+        testRuntime = createRuntime()
+
+        var capturedActivity: Activity? = null
+        var capturedPosition: android.extensions.xr.node.Vec3? = null
+        var capturedRotation: android.extensions.xr.node.Quatf? = null
+        var setCount = 0
+        testRuntime.setSpatialContinuityHintCallback = { targetActivity, position, rotation ->
+            capturedActivity = targetActivity
+            capturedPosition = position
+            capturedRotation = rotation
+            setCount++
+        }
+
+        val rootWorldPose = Pose(Vector3(1f, 2f, -1.75f), Quaternion.Identity)
+        (testRuntime.activitySpace as ActivitySpaceImpl).setPlatformReferenceSpaceTransform(
+            Matrix4.fromPose(rootWorldPose)
+        )
+        val localPose = Pose(Vector3(0.4f, -0.2f, 0.5f), fromAxisAngle(Vector3.Up, 30f))
+        val entity = createEntity(localPose)
+        val expectedWorldPose = entity.getPose(Space.REAL_WORLD)
+
+        // Setting keyEntity must synchronously publish the initial continuity hint before
+        // fakeExecutor runs any asynchronous Node.subscribeToTransform callback.
+        testRuntime.keyEntity = entity
+
+        assertThat(setCount).isEqualTo(1)
+        assertThat(capturedActivity).isSameInstanceAs(activity)
+        val position = checkNotNull(capturedPosition)
+        val rotation = checkNotNull(capturedRotation)
+        assertVector3(
+            Vector3(position.x, position.y, position.z),
+            expectedWorldPose.translation,
+        )
+        assertRotation(
+            Quaternion(rotation.x, rotation.y, rotation.z, rotation.w),
+            expectedWorldPose.rotation,
+        )
+    }
+
+    @Test
+    fun setKeyEntity_apiV2_unresolvedActivitySpacePose_doesNotSetInitialContinuityHint() {
+        testRuntime.destroy()
+        ShadowXrExtensions.extract(xrExtensions).setApiVersion(2)
+        testRuntime = createRuntime()
+
+        var setCount = 0
+        testRuntime.setSpatialContinuityHintCallback = { _, _, _ -> setCount++ }
+
+        val entity = createEntity(Pose(Vector3(0.4f, -0.2f, 0.5f), Quaternion.Identity))
+        assertThat(testRuntime.activitySpace.poseInPlatformReferenceSpace).isNull()
+
+        testRuntime.keyEntity = entity
+
+        assertThat(setCount).isEqualTo(0)
+        assertThat(testRuntime.keyEntityTransformCloseable).isNotNull()
+    }
+
+    @Test
+    fun setKeyEntity_apiV2_subscribeToTransformThrows_clearsInitialSpatialContinuityHint() {
+        testRuntime.destroy()
+        ShadowXrExtensions.extract(xrExtensions).setApiVersion(2)
+        testRuntime = createRuntime()
+
+        val events = mutableListOf<String>()
+        testRuntime.setSpatialContinuityHintCallback = { _, _, _ -> events.add("set") }
+        testRuntime.clearSpatialContinuityHintCallback = { _ -> events.add("clear") }
+        testRuntime.subscribeToNodeTransformCallback = { _, _, _ ->
+            throw RuntimeException("subscribe failed")
+        }
+
+        val rootWorldPose = Pose(Vector3(1f, 2f, -1.75f), Quaternion.Identity)
+        (testRuntime.activitySpace as ActivitySpaceImpl).setPlatformReferenceSpaceTransform(
+            Matrix4.fromPose(rootWorldPose)
+        )
+        val entity = createEntity(Pose(Vector3(0.4f, -0.2f, 0.5f), Quaternion.Identity))
+
+        assertThrows(RuntimeException::class.java) { testRuntime.keyEntity = entity }
+
+        assertThat(events).containsExactly("set", "clear").inOrder()
+        assertThat(testRuntime.keyEntityTransformCloseable).isNull()
+    }
+
+    @Test
+    fun setKeyEntity_apiV2_destroyBeforeInitialPose_doesNotThrowOrPublishHint() {
+        testRuntime.destroy()
+        ShadowXrExtensions.extract(xrExtensions).setApiVersion(2)
+        testRuntime = createRuntime()
+
+        val events = mutableListOf<String>()
+        testRuntime.setSpatialContinuityHintCallback = { _, _, _ -> events.add("set") }
+        testRuntime.clearSpatialContinuityHintCallback = { _ -> events.add("clear") }
+
+        val rootWorldPose = Pose(Vector3(1f, 2f, -1.75f), Quaternion.Identity)
+        (testRuntime.activitySpace as ActivitySpaceImpl).setPlatformReferenceSpaceTransform(
+            Matrix4.fromPose(rootWorldPose)
+        )
+
+        val entity1 = createEntity(Pose(Vector3(0.4f, -0.2f, 0.5f), Quaternion.Identity))
+        val entity2 = createEntity(Pose(Vector3(-0.3f, 0.5f, -0.2f), Quaternion.Identity))
+        testRuntime.keyEntity = entity1
+
+        events.clear()
+        testRuntime.keyEntityTransformCloseable = Closeable { testRuntime.destroy() }
+
+        // destroy() runs after keyEntitySubscriptionLock is released, setting isDestroyed = true
+        // and clearing sceneNodeRegistry before initialPose is evaluated.
+        testRuntime.keyEntity = entity2
+
+        assertThat(events).doesNotContain("set")
+        assertThat(testRuntime.keyEntityTransformCloseable).isNull()
+    }
+
+    @Test
+    fun setKeyEntity_apiV2_clearedSystemSpacesBeforeInitialPose_doesNotThrow() {
+        testRuntime.destroy()
+        ShadowXrExtensions.extract(xrExtensions).setApiVersion(2)
+        testRuntime = createRuntime()
+
+        val rootWorldPose = Pose(Vector3(1f, 2f, -1.75f), Quaternion.Identity)
+        (testRuntime.activitySpace as ActivitySpaceImpl).setPlatformReferenceSpaceTransform(
+            Matrix4.fromPose(rootWorldPose)
+        )
+
+        val entity1 = createEntity(Pose(Vector3(0.4f, -0.2f, 0.5f), Quaternion.Identity))
+        val entity2 = createEntity(Pose(Vector3(-0.3f, 0.5f, -0.2f), Quaternion.Identity))
+        testRuntime.keyEntity = entity1
+
+        // Simulate a TOCTOU race where sceneNodeRegistry.clear() removes PerceptionSpaceScenePose
+        // while !isDestroyed is still observed during initial pose computation.
+        testRuntime.keyEntityTransformCloseable = Closeable { sceneNodeRegistry.clear() }
+
+        testRuntime.keyEntity = entity2
+
+        assertThat(testRuntime.keyEntityTransformCloseable).isNotNull()
+    }
+
+    @Test
     @Throws(Exception::class)
     fun setKeyEntity_apiV2_null_unsubscribes() {
         testRuntime.destroy()
