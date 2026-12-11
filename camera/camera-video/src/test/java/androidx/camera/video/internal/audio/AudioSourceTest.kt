@@ -18,6 +18,7 @@ package androidx.camera.video.internal.audio
 
 import android.media.AudioFormat
 import android.media.MediaRecorder
+import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.core.impl.utils.executor.CameraXExecutors.ioExecutor
 import androidx.camera.core.impl.utils.futures.Futures.immediateFailedFuture
 import androidx.camera.core.impl.utils.futures.Futures.immediateFuture
@@ -829,6 +830,115 @@ class AudioSourceTest {
     }
 
     @Test
+    fun audioStreamReadError_notifiesErrorAndStopsAudioStream() {
+        // Arrange: the audio stream fails from the third read.
+        val audioStream = createAudioStream(readFailureProvider = { index -> index >= 2 })
+        val audioSourceCallback = createAudioSourceCallback()
+        val audioSource =
+            createAudioSource(
+                audioStreamFactory = { _, _ -> audioStream },
+                audioSourceCallback = audioSourceCallback,
+            )
+
+        // Act.
+        audioSource.start()
+
+        // Assert.
+        audioSourceCallback.verifyOnError(CallTimes(1), COMMON_TIMEOUT_MS) { errors ->
+            assertThat(errors.single()).isInstanceOf(AudioSourceAccessException::class.java)
+            assertThat(errors.single().cause)
+                .isInstanceOf(AudioStream.AudioStreamException::class.java)
+        }
+        // The audio stream is stopped, so it isn't read anymore.
+        audioStream.verifyStopCall(CallTimes(1), COMMON_TIMEOUT_MS)
+    }
+
+    @Test
+    fun audioStreamReadErrorWithAudioProcessor_notifiesError() {
+        // Arrange.
+        val audioStream = createAudioStream(readFailureProvider = { index -> index >= 2 })
+        val audioSourceCallback = createAudioSourceCallback()
+        val audioSource =
+            createAudioSource(
+                audioProcessors = listOf(createAudioProcessor { it }),
+                audioStreamFactory = { _, _ -> audioStream },
+                audioSourceCallback = audioSourceCallback,
+            )
+
+        // Act.
+        audioSource.start()
+
+        // Assert: the read failure, not an audio processing error, is reported.
+        audioSourceCallback.verifyOnError(CallTimes(1), COMMON_TIMEOUT_MS) { errors ->
+            assertThat(errors.single()).isInstanceOf(AudioSourceAccessException::class.java)
+            assertThat(errors.single().cause)
+                .isInstanceOf(AudioStream.AudioStreamException::class.java)
+        }
+        audioStream.verifyStopCall(CallTimes(1), COMMON_TIMEOUT_MS)
+    }
+
+    @Test
+    fun unexpectedAudioStreamException_notifiesReadErrorAndStopsAudioStream() {
+        // Arrange: the audio stream throws an unexpected exception from read().
+        val exception = IllegalStateException("Unexpected exception on purpose.")
+        val audioStream =
+            createAudioStream(
+                readRuntimeExceptionProvider = { index -> if (index >= 2) exception else null }
+            )
+        val audioSourceCallback = createAudioSourceCallback()
+        val audioSource =
+            createAudioSource(
+                audioStreamFactory = { _, _ -> audioStream },
+                audioSourceCallback = audioSourceCallback,
+            )
+
+        // Act.
+        audioSource.start()
+
+        // Assert: it's reported as a read failure instead of hanging the audio source.
+        audioSourceCallback.verifyOnError(CallTimes(1), COMMON_TIMEOUT_MS) { errors ->
+            assertThat(errors.single()).isInstanceOf(AudioSourceAccessException::class.java)
+            val readFailure = errors.single().cause
+            assertThat(readFailure).isInstanceOf(AudioStream.AudioStreamException::class.java)
+            assertThat(readFailure?.cause).isSameInstanceAs(exception)
+        }
+        audioStream.verifyStopCall(CallTimes(1), COMMON_TIMEOUT_MS)
+    }
+
+    @Test
+    fun audioStreamReadError_bufferProviderReactivated_doesNotRestartAudioStream() {
+        // Arrange.
+        val audioStream = createAudioStream(readFailureProvider = { index -> index >= 2 })
+        val bufferProvider = createBufferProvider()
+        val audioSourceCallback = createAudioSourceCallback()
+        val executor = CameraXExecutors.newSequentialExecutor(ioExecutor())
+        val audioSource =
+            createAudioSource(
+                executor = executor,
+                audioStreamFactory = { _, _ -> audioStream },
+                bufferProvider = bufferProvider,
+                audioSourceCallback = audioSourceCallback,
+            )
+        audioSource.start()
+        audioSourceCallback.verifyOnError(CallTimes(1), COMMON_TIMEOUT_MS)
+        audioStream.verifyStopCall(CallTimes(1), COMMON_TIMEOUT_MS)
+
+        // Act: e.g. the recording is paused and resumed.
+        bufferProvider.setState(BufferProvider.State.INACTIVE)
+        bufferProvider.setState(BufferProvider.State.ACTIVE)
+        // Wait for the state changes to be handled on the AudioSource executor. Drain it twice in
+        // case a state change is posted to it again while it's handled.
+        repeat(2) {
+            val idle = CountDownLatch(1)
+            executor.execute { idle.countDown() }
+            assertThat(idle.await(COMMON_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
+        }
+
+        // Assert: the audio stream isn't restarted until the AudioSource is restarted.
+        audioStream.verifyStartCall(CallTimes(1))
+    }
+
+    @Test
     fun audioProcessor_throwsRuntimeException_notifiesError() {
         val testException = RuntimeException("Custom DSP failure")
         val throwingProcessor = createAudioProcessor { throw testException }
@@ -1137,12 +1247,16 @@ class AudioSourceTest {
         exceptionOnStart: AudioStream.AudioStreamException? = null,
         exceptionOnStartMaxTimes: Int = Int.MAX_VALUE,
         readDelayMs: Long = 1,
+        readFailureProvider: (Int) -> Boolean = { false },
+        readRuntimeExceptionProvider: (Int) -> RuntimeException? = { null },
     ) =
         FakeAudioStream(
             audioDataProvider,
             exceptionOnStart = exceptionOnStart,
             exceptionOnStartMaxTimes = exceptionOnStartMaxTimes,
             readDelayMs = readDelayMs,
+            readFailureProvider = readFailureProvider,
+            readRuntimeExceptionProvider = readRuntimeExceptionProvider,
         )
 
     private fun createAudioDataProvider(): (Int) -> FakeAudioStream.AudioData = { index ->

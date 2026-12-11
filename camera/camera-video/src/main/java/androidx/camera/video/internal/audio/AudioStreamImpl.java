@@ -224,21 +224,24 @@ public class AudioStreamImpl implements AudioStream {
     /**
      * {@inheritDoc}
      *
-     * <p>Reads audio data from the audio hardware for recording into a direct buffer. If this
-     * buffer is not a direct buffer, this method will always return a {@link PacketInfo} with zero
-     * size.
+     * <p>Reads audio data from the audio hardware for recording into a direct buffer.
      *
      * @param byteBuffer the buffer to which the audio data is written.
      * @return the retrieved information by this read operation.
      *
+     * @throws AudioStreamException if {@link AudioRecord#read(ByteBuffer, int)} returns an error
+     * code.
      * @throws IllegalStateException if the stream has not been started or has been released.
      */
     @Override
-    public @NonNull PacketInfo read(@NonNull ByteBuffer byteBuffer) {
+    public @NonNull PacketInfo read(@NonNull ByteBuffer byteBuffer) throws AudioStreamException {
         checkNotReleasedOrThrow();
         checkStartedOrThrow();
 
         int sizeInBytes = mAudioRecord.read(byteBuffer, mBufferSize);
+        if (sizeInBytes < 0) {
+            throw new AudioStreamException("Failed to read from AudioRecord: " + sizeInBytes);
+        }
         long timestampNs = 0;
         if (sizeInBytes > 0) {
             byteBuffer.limit(sizeInBytes);

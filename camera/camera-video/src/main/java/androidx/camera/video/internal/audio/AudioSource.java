@@ -135,6 +135,9 @@ public final class AudioSource {
     private @Nullable FutureCallback<InputBuffer> mAcquireBufferCallback;
     private Observable.@Nullable Observer<BufferProvider.State> mStateObserver;
     boolean mInSilentStartState;
+    // Whether the audio stream failed to read since the AudioSource was started. Once it fails,
+    // audio isn't sent again until the AudioSource is restarted. Only accessed on mExecutor.
+    boolean mReadFailed = false;
     private long mLatestFailedStartTimeNs;
     boolean mAudioStreamSilenced;
     boolean mMuted;
@@ -324,6 +327,7 @@ public final class AudioSource {
             case CONFIGURED:
                 mNotifiedSilenceState.set(null);
                 mNotifiedSuspendState.set(false);
+                mReadFailed = false;
                 setState(STARTED);
                 muteInternal(muted);
                 updateSendingAudio();
@@ -493,12 +497,14 @@ public final class AudioSource {
                         //  silence audio.
                     }
                     if (!mAudioProcessingPipeline.isOperational()) {
-                        dispatchDirectAudio(inputBuffer);
-                        sendNextAudio();
+                        if (dispatchDirectAudio(inputBuffer)) {
+                            sendNextAudio();
+                        }
                     } else {
                         try {
-                            processAndDispatchAudio(inputBuffer);
-                            sendNextAudio();
+                            if (processAndDispatchAudio(inputBuffer)) {
+                                sendNextAudio();
+                            }
                         } catch (AudioSourceAccessException e) {
                             Logger.w(TAG, "Audio processing failed", e);
                             flushAudioProcessors();
@@ -624,6 +630,10 @@ public final class AudioSource {
             // Already started, ignore
             return;
         }
+        if (mReadFailed) {
+            Logger.d(TAG, "Not sending audio since the audio stream failed to read.");
+            return;
+        }
         try {
             Logger.d(TAG, "startSendingAudio");
             mAudioStream.start();
@@ -697,11 +707,17 @@ public final class AudioSource {
     }
 
     @ExecutedBy("mExecutor")
-    private void dispatchDirectAudio(@NonNull InputBuffer inputBuffer) {
+    private boolean dispatchDirectAudio(@NonNull InputBuffer inputBuffer) {
         // If the audio stream fails to start, SilentAudioStream will be used.
         AudioStream audioStream = getCurrentAudioStream();
         ByteBuffer byteBuffer = inputBuffer.getByteBuffer();
-        AudioStream.PacketInfo packetInfo = audioStream.read(byteBuffer);
+        AudioStream.PacketInfo packetInfo;
+        try {
+            packetInfo = audioStream.read(byteBuffer);
+        } catch (AudioStream.AudioStreamException e) {
+            onReadError(inputBuffer, e);
+            return false;
+        }
         if (packetInfo.getSizeInBytes() > 0) {
             byteBuffer.limit(byteBuffer.position() + packetInfo.getSizeInBytes());
             if (mMuted) {
@@ -722,61 +738,132 @@ public final class AudioSource {
             Logger.w(TAG, "Unable to read data from AudioStream.");
             inputBuffer.cancel();
         }
+        return true;
     }
 
+    /**
+     * Handles a failed read of the audio stream by stopping sending audio data, which also stops
+     * the audio stream, and notifying an {@link AudioSourceAccessException}, so that the recording
+     * proceeds without audio.
+     */
     @ExecutedBy("mExecutor")
-    private void processAndDispatchAudio(@NonNull InputBuffer inputBuffer)
+    private void onReadError(@NonNull InputBuffer inputBuffer,
+            AudioStream.@NonNull AudioStreamException e) {
+        Logger.e(TAG, "Failed to read data from AudioStream.", e);
+        inputBuffer.cancel();
+        mReadFailed = true;
+        stopSendingAudio();
+        notifyError(new AudioSourceAccessException("Failed to read audio data.", e));
+    }
+
+    /**
+     * Processes audio with the audio processors and dispatches it to the input buffer.
+     *
+     * @return {@code false} if the audio stream failed to read and no more audio should be sent.
+     */
+    @ExecutedBy("mExecutor")
+    private boolean processAndDispatchAudio(@NonNull InputBuffer inputBuffer)
+            throws AudioSourceAccessException {
+        // Dispatch the audio already processed by the pipeline first, if any.
+        if (dispatchPendingProcessedAudio(inputBuffer)) {
+            return true;
+        }
+
+        // Read the next packet from the AudioStream. A read failure isn't an audio processing
+        // error, so it's handled separately.
+        ByteBuffer readBuffer;
+        AudioStream.PacketInfo packetInfo;
+        try {
+            readBuffer = prepareReadBuffer();
+            packetInfo = getCurrentAudioStream().read(readBuffer);
+        } catch (AudioStream.AudioStreamException e) {
+            onReadError(inputBuffer, e);
+            return false;
+        } catch (Throwable t) {
+            throw createAudioProcessingException(t);
+        }
+
+        // Process the packet and dispatch the processed audio.
+        if (packetInfo.getSizeInBytes() > 0) {
+            processAndDispatchPacket(inputBuffer, readBuffer, packetInfo);
+        } else {
+            Logger.w(TAG, "Unable to read data from AudioStream.");
+            inputBuffer.cancel();
+        }
+        return true;
+    }
+
+    /**
+     * Dispatches the audio pending in the audio processing pipeline to the input buffer.
+     *
+     * @return {@code true} if the pending audio is dispatched, {@code false} if there is no
+     * pending audio.
+     */
+    @ExecutedBy("mExecutor")
+    private boolean dispatchPendingProcessedAudio(@NonNull InputBuffer inputBuffer)
             throws AudioSourceAccessException {
         try {
-            // Drain existing output from the pipeline first. Skip draining until an input packet
-            // has been queued, so that every dispatched output frame has a capture timestamp to
-            // be mapped to.
-            ByteBuffer output;
-            if (mTimestampTracker.hasTrackedInput()) {
-                output = mAudioProcessingPipeline.getOutput();
-                if (output.hasRemaining()) {
-                    dispatchToInputBuffer(inputBuffer, output);
-                    return;
-                }
+            // Skip draining until an input packet has been queued, so that every dispatched output
+            // frame has a capture timestamp to be mapped to.
+            if (!mTimestampTracker.hasTrackedInput()) {
+                return false;
             }
-
-            // No pending output. Read next packet from AudioStream.
-            AudioStream audioStream = getCurrentAudioStream();
-            if (mReadBuffer == null || mReadBuffer.capacity() < mReadBufferSize) {
-                mReadBuffer = ByteBuffer.allocateDirect(mReadBufferSize)
-                        .order(ByteOrder.nativeOrder());
+            ByteBuffer output = mAudioProcessingPipeline.getOutput();
+            if (!output.hasRemaining()) {
+                return false;
             }
-            mReadBuffer.clear();
-            AudioStream.PacketInfo packetInfo = audioStream.read(mReadBuffer);
-            if (packetInfo.getSizeInBytes() > 0) {
-                mReadBuffer.limit(mReadBuffer.position() + packetInfo.getSizeInBytes());
-                if (mMuted) {
-                    overrideBySilence(mReadBuffer, packetInfo.getSizeInBytes());
-                }
-                if (mCallbackExecutor != null
-                        && (packetInfo.getTimestampNs() - mAmplitudeTimestamp)
-                        >= AMPLITUDE_UPDATE_INTERVAL_NS) {
-                    mAmplitudeTimestamp = packetInfo.getTimestampNs();
-                    postMaxAmplitude(mReadBuffer);
-                }
-                mTimestampTracker.onInputQueued(
-                        NANOSECONDS.toMicros(packetInfo.getTimestampNs()),
-                        packetInfo.getSizeInBytes() / mInputBytesPerFrame);
+            dispatchToInputBuffer(inputBuffer, output);
+            return true;
+        } catch (Throwable t) {
+            throw createAudioProcessingException(t);
+        }
+    }
 
-                mAudioProcessingPipeline.queueInput(mReadBuffer);
-                output = mAudioProcessingPipeline.getOutput();
-                if (output.hasRemaining()) {
-                    dispatchToInputBuffer(inputBuffer, output);
-                } else {
-                    inputBuffer.cancel();
-                }
+    /** Returns the cleared read buffer, allocating it if needed. */
+    @ExecutedBy("mExecutor")
+    private @NonNull ByteBuffer prepareReadBuffer() {
+        if (mReadBuffer == null || mReadBuffer.capacity() < mReadBufferSize) {
+            mReadBuffer = ByteBuffer.allocateDirect(mReadBufferSize).order(ByteOrder.nativeOrder());
+        }
+        mReadBuffer.clear();
+        return mReadBuffer;
+    }
+
+    /** Processes the read packet with the audio processors and dispatches the processed audio. */
+    @ExecutedBy("mExecutor")
+    private void processAndDispatchPacket(@NonNull InputBuffer inputBuffer,
+            @NonNull ByteBuffer readBuffer, AudioStream.@NonNull PacketInfo packetInfo)
+            throws AudioSourceAccessException {
+        try {
+            readBuffer.limit(readBuffer.position() + packetInfo.getSizeInBytes());
+            if (mMuted) {
+                overrideBySilence(readBuffer, packetInfo.getSizeInBytes());
+            }
+            if (mCallbackExecutor != null
+                    && (packetInfo.getTimestampNs() - mAmplitudeTimestamp)
+                    >= AMPLITUDE_UPDATE_INTERVAL_NS) {
+                mAmplitudeTimestamp = packetInfo.getTimestampNs();
+                postMaxAmplitude(readBuffer);
+            }
+            mTimestampTracker.onInputQueued(
+                    NANOSECONDS.toMicros(packetInfo.getTimestampNs()),
+                    packetInfo.getSizeInBytes() / mInputBytesPerFrame);
+
+            mAudioProcessingPipeline.queueInput(readBuffer);
+            ByteBuffer output = mAudioProcessingPipeline.getOutput();
+            if (output.hasRemaining()) {
+                dispatchToInputBuffer(inputBuffer, output);
             } else {
-                Logger.w(TAG, "Unable to read data from AudioStream.");
                 inputBuffer.cancel();
             }
         } catch (Throwable t) {
-            throw new AudioSourceAccessException("Error processing audio with AudioProcessor", t);
+            throw createAudioProcessingException(t);
         }
+    }
+
+    private static @NonNull AudioSourceAccessException createAudioProcessingException(
+            @NonNull Throwable cause) {
+        return new AudioSourceAccessException("Error processing audio with AudioProcessor", cause);
     }
 
     @ExecutedBy("mExecutor")

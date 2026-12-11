@@ -60,9 +60,10 @@ public interface AudioStream {
      *
      * @param byteBuffer the buffer to which the audio data is written.
      * @return the retrieved information by this read operation.
+     * @throws AudioStreamException if the underlying audio source fails to read.
      * @throws IllegalStateException if the stream has not been started or has been released.
      */
-    @NonNull PacketInfo read(@NonNull ByteBuffer byteBuffer);
+    @NonNull PacketInfo read(@NonNull ByteBuffer byteBuffer) throws AudioStreamException;
 
     /**
      * Sets callback to monitor the stream state.

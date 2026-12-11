@@ -58,6 +58,12 @@ public class BufferedAudioStream implements AudioStream {
     private static final int DEFAULT_BUFFER_SIZE_IN_FRAME = 1024;
     private static final int DEFAULT_QUEUE_SIZE = 500;
     private static final int DATA_WAITING_TIME_MILLIS = 100;
+    // An audio stream that keeps reading no data, for at least this number of consecutive reads
+    // and this duration, is treated as failed, to avoid continuously reading an audio stream that
+    // doesn't provide data. Both are required so that a short burst of empty reads doesn't fail
+    // the audio stream.
+    private static final int MAX_CONSECUTIVE_EMPTY_READS = 100;
+    private static final long MAX_EMPTY_READ_DURATION_NS = TimeUnit.SECONDS.toNanos(1);
     // Only 2-3 buffers are in flight in steady state, and the pool never preallocates. After a
     // consumer stall, up to 16 drained buffers are kept until stop(), so later stalls of ~160 ms
     // with ~10 ms chunks (~340 ms with 4 KB chunks at 48 kHz stereo) need no new allocations.
@@ -78,6 +84,10 @@ public class BufferedAudioStream implements AudioStream {
     // The collection buffer size. It is written by the read() caller and read by the producer,
     // so it is volatile. The producer reads it once per collection.
     private volatile int mBufferSize;
+    // The exception of a failed read of the underlying audio stream, which stops the audio data
+    // collection. It is written by the producer and thrown to the read() caller once the queued
+    // audio data is consumed.
+    private volatile @Nullable AudioStreamException mReadException;
 
     //                      Members only accessed on mProducerExecutor                            //
     private final AudioStream mAudioStream;
@@ -85,6 +95,8 @@ public class BufferedAudioStream implements AudioStream {
     private final int mSampleRate;
     private final int mQueueMaxSize;
     private final AtomicBoolean mIsCollectingAudioData = new AtomicBoolean(false);
+    private int mConsecutiveEmptyReadCount = 0;
+    private long mFirstEmptyReadTimeNs = 0;
     // Reused to avoid allocating a new method reference for every audio chunk.
     private final Runnable mCollectAudioDataRunnable = this::collectAudioData;
 
@@ -111,6 +123,8 @@ public class BufferedAudioStream implements AudioStream {
         // Start internal audio data collection.
         RunnableFuture<Void> startTask = new FutureTask<>(() -> {
             try {
+                mReadException = null;
+                mConsecutiveEmptyReadCount = 0;
                 mAudioStream.start();
                 startCollectingAudioData();
             } catch (AudioStreamException e) {
@@ -165,7 +179,7 @@ public class BufferedAudioStream implements AudioStream {
     }
 
     @Override
-    public @NonNull PacketInfo read(@NonNull ByteBuffer byteBuffer) {
+    public @NonNull PacketInfo read(@NonNull ByteBuffer byteBuffer) throws AudioStreamException {
         checkNotReleasedOrThrow();
         checkStartedOrThrow();
 
@@ -181,6 +195,17 @@ public class BufferedAudioStream implements AudioStream {
         if (audioData == null) {
             while (mIsStarted.get() && !mIsReleased.get()) {
                 try {
+                    // Throw the read failure once all the collected audio data is consumed, since
+                    // no more audio data will be collected. The failure is set after the last
+                    // audio data is queued, so the queue is checked again after reading it.
+                    AudioStreamException readException = mReadException;
+                    if (readException != null) {
+                        audioData = mAudioDataQueue.poll();
+                        if (audioData != null) {
+                            break;
+                        }
+                        throw readException;
+                    }
                     audioData = mAudioDataQueue.poll(DATA_WAITING_TIME_MILLIS,
                             TimeUnit.MILLISECONDS);
                     if (audioData != null) {
@@ -232,6 +257,11 @@ public class BufferedAudioStream implements AudioStream {
     private void updateCollectionBufferSize(int bufferSize) {
         // Ensure buffer size is multiple of the frame size.
         int newBufferSize = bufferSize / mBytesPerFrame * mBytesPerFrame;
+        if (newBufferSize <= 0) {
+            // The destination can't hold a frame. Keep the current size, since collecting audio
+            // into an empty buffer would never read any data.
+            return;
+        }
         int originalBufferSize = mBufferSize;
         if (originalBufferSize == newBufferSize) {
             return;
@@ -257,24 +287,73 @@ public class BufferedAudioStream implements AudioStream {
 
         // Read audio data.
         ByteBuffer byteBuffer = acquireBuffer();
-        PacketInfo packetInfo = mAudioStream.read(byteBuffer);
-        AudioData audioData = new AudioData(byteBuffer, packetInfo, mBytesPerFrame, mSampleRate);
-
-        // Push audio data to the queue.
-        if (!mAudioDataQueue.offer(audioData)) {
-            Logger.w(TAG, "Failed to offer audio data to queue.");
+        AudioData audioData = null;
+        try {
+            PacketInfo packetInfo = mAudioStream.read(byteBuffer);
+            if (packetInfo.getSizeInBytes() > 0) {
+                audioData = new AudioData(byteBuffer, packetInfo, mBytesPerFrame, mSampleRate);
+            }
+        } catch (AudioStreamException | RuntimeException e) {
+            // The read failed, e.g. the AudioRecord became invalid and couldn't be restored. Stop
+            // collecting audio data and report the failure to the read() caller. An unexpected
+            // exception is reported as a read failure too, since it would otherwise end the audio
+            // data collection while the read() caller keeps waiting for audio data.
+            if (e instanceof AudioStreamException) {
+                Logger.w(TAG, "Failed to read audio data from the audio stream.", e);
+            } else {
+                Logger.e(TAG, "Unexpected error when reading the audio stream.", e);
+            }
+            mBufferPool.offer(byteBuffer);
+            stopCollectingAudioDataWithFailure(e instanceof AudioStreamException
+                    ? (AudioStreamException) e : new AudioStreamException(e));
+            return;
         }
+        if (audioData != null) {
+            mConsecutiveEmptyReadCount = 0;
 
-        // Pop audio data when the queue size exceeds the limit.
-        while (mAudioDataQueue.size() > mQueueMaxSize) {
-            recycleBuffer(mAudioDataQueue.poll());
-            Logger.w(TAG, "Drop audio data due to full of queue.");
+            // Push audio data to the queue.
+            if (!mAudioDataQueue.offer(audioData)) {
+                Logger.w(TAG, "Failed to offer audio data to queue.");
+            }
+
+            // Pop audio data when the queue size exceeds the limit.
+            while (mAudioDataQueue.size() > mQueueMaxSize) {
+                recycleBuffer(mAudioDataQueue.poll());
+                Logger.w(TAG, "Drop audio data due to full of queue.");
+            }
+        } else {
+            // No data is read, e.g. the AudioRecord returned no data. Reuse the buffer for the
+            // next read.
+            mBufferPool.offer(byteBuffer);
+            long nowNs = System.nanoTime();
+            if (mConsecutiveEmptyReadCount++ == 0) {
+                mFirstEmptyReadTimeNs = nowNs;
+            }
+            if (mConsecutiveEmptyReadCount >= MAX_CONSECUTIVE_EMPTY_READS
+                    && nowNs - mFirstEmptyReadTimeNs >= MAX_EMPTY_READ_DURATION_NS) {
+                AudioStreamException e = new AudioStreamException(
+                        "No audio data is read in " + mConsecutiveEmptyReadCount
+                                + " consecutive reads.");
+                Logger.w(TAG, "Failed to read audio data from the audio stream.", e);
+                stopCollectingAudioDataWithFailure(e);
+                return;
+            }
         }
 
         // Start next data collection.
         if (mIsCollectingAudioData.get()) {
             mProducerExecutor.execute(mCollectAudioDataRunnable);
         }
+    }
+
+    /**
+     * Stops collecting audio data and stores the failure, which is thrown to the read() caller
+     * once the collected audio data is consumed.
+     */
+    @ExecutedBy("mProducerExecutor")
+    private void stopCollectingAudioDataWithFailure(@NonNull AudioStreamException e) {
+        mIsCollectingAudioData.set(false);
+        mReadException = e;
     }
 
     /**

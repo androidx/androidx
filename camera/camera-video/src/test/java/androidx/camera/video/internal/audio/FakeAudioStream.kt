@@ -33,6 +33,12 @@ class FakeAudioStream(
     private val exceptionOnStartMaxTimes: Int = Int.MAX_VALUE,
     private val readDelayMs: Long = 0,
     private val onRead: () -> Unit = {},
+    /**
+     * Returns whether the read of the given index fails with an [AudioStream.AudioStreamException].
+     */
+    private val readFailureProvider: (index: Int) -> Boolean = { false },
+    /** Returns the unexpected exception thrown by the read of the given index, if any. */
+    private val readRuntimeExceptionProvider: (index: Int) -> RuntimeException? = { null },
 ) : AudioStream {
     var isSilenced: Boolean = isSilenced
         set(value) {
@@ -100,6 +106,16 @@ class FakeAudioStream(
             Thread.sleep(readDelayMs)
         }
         onRead()
+        readRuntimeExceptionProvider.invoke(bufferIndex)?.let {
+            bufferIndex++
+            readCalls.accept(Unit)
+            throw it
+        }
+        if (readFailureProvider.invoke(bufferIndex)) {
+            bufferIndex++
+            readCalls.accept(Unit)
+            throw AudioStream.AudioStreamException("Read failure on purpose.")
+        }
         val audioData = audioDataProvider.invoke(bufferIndex++)
         _audioDataList.add(audioData)
         readByteBuffers.add(byteBuffer)
