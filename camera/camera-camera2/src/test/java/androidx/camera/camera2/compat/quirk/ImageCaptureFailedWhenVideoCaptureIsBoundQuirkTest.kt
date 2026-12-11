@@ -63,6 +63,9 @@ class ImageCaptureFailedWhenVideoCaptureIsBoundQuirkTest(
                 arrayOf<Any>("TECNO-MOBILE", "tecno mobile bf6", "TECNO-BF6", true, true, true),
                 arrayOf<Any>("TECNO", "TECNO BF6", "TECNO-BF6", true, true, true),
                 arrayOf<Any>("TECNO", "TECNO Spark 10", "TECNO-KI5q", false, false, false),
+                arrayOf<Any>("realme", "RMX3231", "RMX3231", true, true, false),
+                arrayOf<Any>("realme", "RMX3263", "RED8D1", true, true, false),
+                arrayOf<Any>("realme", "RMX2185", "RMX2185", false, false, false),
                 arrayOf<Any>("Google", "Pixel 7", "panther", false, false, false),
             )
     }
