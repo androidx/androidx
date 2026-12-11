@@ -7,7 +7,6 @@
     <string name="anchor_subspace_app_test">Anchor Following Subspace Test Case</string>
     <string name="panel_rotation_test">Panel/Layout rotation Test Case</string>
     <string name="media_player_panel_test">CUJ: Media Player Panel Test</string>
-    <string name="enable_permission_dialog_test">Dialog Permissions Test Case</string>
     <string name="value_based_animation_test">Animation Exploration Test Case</string>
     <string name="sample_animations_test">Sample Animations Test Case</string>
     <string name="curve_panel_row_test">Curved Row Test Case</string>
