@@ -98,7 +98,6 @@ public abstract class LocalPlayer extends Player implements MediaPlayer.OnPrepar
         }
         // release media player
         if (mMediaPlayer != null) {
-            mMediaPlayer.stop();
             mMediaPlayer.release();
             mMediaPlayer = null;
         }
@@ -359,7 +358,6 @@ public abstract class LocalPlayer extends Player implements MediaPlayer.OnPrepar
 
     private void reset() {
         if (mMediaPlayer != null) {
-            mMediaPlayer.stop();
             mMediaPlayer.release();
             mMediaPlayer = null;
         }
