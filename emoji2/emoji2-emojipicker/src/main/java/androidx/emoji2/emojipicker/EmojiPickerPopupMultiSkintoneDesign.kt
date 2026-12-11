@@ -18,8 +18,13 @@ package androidx.emoji2.emojipicker
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
 import android.util.Log
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
@@ -28,6 +33,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.content.res.ResourcesCompat
 import com.google.common.collect.ImmutableMap
@@ -56,6 +62,10 @@ internal class EmojiPickerPopupMultiSkintoneDesign(
 
     private var selectedLeftSkintone = -1
     private var selectedRightSkintone = -1
+
+    // Resolved once per popup: the check can run an EmojiCompat lookup, so it must not be repeated
+    // for every selector cell.
+    private val use3dCoupleEmojis = EmojiFontRevisionUtil.is3dCoupleEmojisEnabled()
 
     init {
         val triggerVariantIndex: Int = variants.indexOf(targetEmoji)
@@ -153,28 +163,41 @@ internal class EmojiPickerPopupMultiSkintoneDesign(
             }
         } else if (hasLeftSkintone()) {
             drawImageView(
-                /* row= */ 0,
-                /*column=*/ selectedLeftSkintone,
-                /* applyGrayTint= */ false,
+                drawable =
+                    getDrawableRes(context, /* row= */ 0, /* column= */ selectedLeftSkintone),
+                applyGrayTint = false,
             )
         } else if (hasRightSkintone()) {
             drawImageView(
-                /* row= */ 1,
-                /*column=*/ selectedRightSkintone,
-                /* applyGrayTint= */ false,
+                drawable =
+                    getDrawableRes(context, /* row= */ 1, /* column= */ selectedRightSkintone),
+                applyGrayTint = false,
             )
         } else {
-            drawImageView(/* row= */ 0, /* column= */ 0, /* applyGrayTint= */ true)
+            val unselectedDrawable =
+                if (use3dCoupleEmojis) {
+                    getDoubleShadowDrawable(context)
+                } else {
+                    null
+                }
+            if (unselectedDrawable != null) {
+                drawImageView(drawable = unselectedDrawable, applyGrayTint = false)
+            } else {
+                drawImageView(
+                    drawable = getDrawableRes(context, /* row= */ 0, /* column= */ 0),
+                    applyGrayTint = true,
+                )
+            }
         }
     }
 
-    private fun drawImageView(row: Int, column: Int, applyGrayTint: Boolean) {
+    private fun drawImageView(drawable: Drawable?, applyGrayTint: Boolean) {
         inflater
             .inflate(R.layout.emoji_picker_popup_image_view, resultRow)
             .findViewById<ImageView>(R.id.emoji_picker_popup_image_view)
             .apply {
                 layoutParams = LinearLayout.LayoutParams(0, targetEmojiView.height, 1f)
-                setImageDrawable(getDrawableRes(context, row, column))
+                setImageDrawable(drawable)
                 if (applyGrayTint) {
                     imageTintList = ColorStateList.valueOf(Color.GRAY)
                 }
@@ -239,7 +262,71 @@ internal class EmojiPickerPopupMultiSkintoneDesign(
         return selectedRightSkintone != -1
     }
 
+    private fun getShadowResources(): ImmutableIntArray? {
+        val masks = SKIN_TONES_EMOJI_TO_SHADOW_MASKS[variants[0]] ?: return null
+        return if (EmojiFontRevisionUtil.isNotoColorEmojiFontRevisionAbove3052()) {
+            masks.aboveRevision3052
+        } else {
+            masks.revision3052
+        }
+    }
+
+    private fun getDoubleShadowDrawable(context: Context): Drawable? {
+        val shadowResArray = getShadowResources()
+        if (shadowResArray != null && shadowResArray.length() >= 2) {
+            val shadowRight =
+                ResourcesCompat.getDrawable(context.resources, shadowResArray[0], context.theme)
+            val shadowLeft =
+                ResourcesCompat.getDrawable(context.resources, shadowResArray[1], context.theme)
+            return when {
+                shadowLeft != null && shadowRight != null ->
+                    LayerDrawable(arrayOf(shadowLeft, shadowRight))
+                shadowLeft != null -> shadowLeft
+                else -> shadowRight
+            }
+        }
+        return null
+    }
+
+    private fun get3dCoupleEmojiDrawable(context: Context, row: Int, column: Int): Drawable? {
+        val shadowResArray = getShadowResources()
+        if (shadowResArray == null || row < 0 || row >= shadowResArray.length()) {
+            return null
+        }
+        val labelIndex = column * getNumberOfColumns() + column + 1
+        if (labelIndex >= variants.size) {
+            return null
+        }
+        val sameSkinToneEmoji = variants[labelIndex]
+        val shadowMask =
+            ResourcesCompat.getDrawable(context.resources, shadowResArray[row], context.theme)
+        val maskWidth =
+            if (shadowMask != null && shadowMask.intrinsicWidth > 0) {
+                shadowMask.intrinsicWidth
+            } else {
+                DEFAULT_3D_MASK_SIZE
+            }
+        val maskHeight =
+            if (shadowMask != null && shadowMask.intrinsicHeight > 0) {
+                shadowMask.intrinsicHeight
+            } else {
+                DEFAULT_3D_MASK_SIZE
+            }
+        val baseEmojiDrawable = EmojiTextDrawable(sameSkinToneEmoji, maskWidth, maskHeight)
+        return if (shadowMask != null) {
+            LayerDrawable(arrayOf(baseEmojiDrawable, shadowMask))
+        } else {
+            baseEmojiDrawable
+        }
+    }
+
     private fun getDrawableRes(context: Context, row: Int, column: Int): Drawable? {
+        if (use3dCoupleEmojis) {
+            val drawable = get3dCoupleEmojiDrawable(context, row, column)
+            if (drawable != null) {
+                return drawable
+            }
+        }
         val resArray: ImmutableIntArray? = SKIN_TONES_EMOJI_TO_RESOURCES[variants[0]]
         if (resArray != null) {
             val contextThemeWrapper = ContextThemeWrapper(context, VARIANT_STYLES[column])
@@ -250,6 +337,77 @@ internal class EmojiPickerPopupMultiSkintoneDesign(
             )
         }
         return null
+    }
+
+    private class EmojiTextDrawable(
+        private val emoji: String,
+        private val intrinsicWidth: Int,
+        private val intrinsicHeight: Int,
+    ) : Drawable() {
+        private val paint =
+            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                textAlign = Paint.Align.LEFT
+            }
+
+        // Reused across draw() calls so that drawing does not allocate.
+        private val fontMetrics = Paint.FontMetrics()
+
+        override fun getIntrinsicWidth(): Int = intrinsicWidth
+
+        override fun getIntrinsicHeight(): Int = intrinsicHeight
+
+        override fun draw(canvas: Canvas) {
+            val viewBounds = bounds
+            if (viewBounds.isEmpty) {
+                return
+            }
+            paint.textSize = viewBounds.height() * BASE_EMOJI_SCALE
+            paint.getFontMetrics(fontMetrics)
+            val drawX = viewBounds.left.toFloat()
+            val drawY = viewBounds.top - fontMetrics.ascent
+            canvas.drawText(emoji, drawX, drawY, paint)
+        }
+
+        override fun setAlpha(alpha: Int) {
+            paint.alpha = alpha
+        }
+
+        override fun setColorFilter(colorFilter: ColorFilter?) {
+            paint.colorFilter = colorFilter
+        }
+
+        @Suppress("OVERRIDE_DEPRECATION") override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+
+        companion object {
+            // Ratio between the font's embedded bitmap strike resolution (164 ppem) and the bitmap
+            // size (192x192 px) in NotoColorEmoji.ttf. Setting text size to viewBounds.height() *
+            // BASE_EMOJI_SCALE causes the 164 ppem strike to fill the view bounds exactly, matching
+            // the vector shadow masks traced from the full 192x192 emoji canvas.
+            private const val FONT_STRIKE_PPEM = 164f
+            private const val FONT_BITMAP_SIZE = 192f
+            const val BASE_EMOJI_SCALE = FONT_STRIKE_PPEM / FONT_BITMAP_SIZE
+        }
+    }
+
+    private data class ShadowMasks(
+        val revision3052: ImmutableIntArray,
+        val aboveRevision3052: ImmutableIntArray,
+    ) {
+        companion object {
+            fun of(@DrawableRes right: Int, @DrawableRes left: Int): ShadowMasks =
+                of(right, left, right, left)
+
+            fun of(
+                @DrawableRes right: Int,
+                @DrawableRes left: Int,
+                @DrawableRes rightAbove3052: Int,
+                @DrawableRes leftAbove3052: Int,
+            ): ShadowMasks =
+                ShadowMasks(
+                    ImmutableIntArray.of(right, left),
+                    ImmutableIntArray.of(rightAbove3052, leftAbove3052),
+                )
+        }
     }
 
     private fun getImageContentDescription(context: Context, row: Int, column: Int): String {
@@ -279,6 +437,7 @@ internal class EmojiPickerPopupMultiSkintoneDesign(
         private const val TAG = "MultiSkintoneDesign"
         private const val LAYOUT_ROWS = 2
         private const val LAYOUT_COLUMNS = 5
+        private const val DEFAULT_3D_MASK_SIZE = 192
 
         private val SKIN_TONE_CONTENT_DESC_RES_IDS =
             ImmutableIntArray.of(
@@ -435,6 +594,155 @@ internal class EmojiPickerPopupMultiSkintoneDesign(
                     ImmutableIntArray.of(
                         R.drawable.wrestlers_men_skintone_shadow,
                         R.drawable.wrestlers_men_shadow_skintone,
+                    ),
+                )
+                .buildOrThrow()
+
+        /**
+         * Map from couple emoji to their 3D [ShadowMasks] on Android 17+.
+         *
+         * Only the wrestlers emojis were redrawn above revision 3.052; all other couple emojis
+         * share the same masks across supported font revisions.
+         */
+        private val SKIN_TONES_EMOJI_TO_SHADOW_MASKS =
+            ImmutableMap.Builder<String, ShadowMasks>()
+                .put(
+                    "🤝",
+                    ShadowMasks.of(
+                        R.drawable.handshake_shadow_right,
+                        R.drawable.handshake_shadow_left,
+                    ),
+                )
+                .put(
+                    "👭",
+                    ShadowMasks.of(
+                        R.drawable.holding_women_shadow_right,
+                        R.drawable.holding_women_shadow_left,
+                    ),
+                )
+                .put(
+                    "👫",
+                    ShadowMasks.of(
+                        R.drawable.holding_woman_man_shadow_right,
+                        R.drawable.holding_woman_man_shadow_left,
+                    ),
+                )
+                .put(
+                    "👬",
+                    ShadowMasks.of(
+                        R.drawable.holding_men_shadow_right,
+                        R.drawable.holding_men_shadow_left,
+                    ),
+                )
+                .put(
+                    "🧑‍🤝‍🧑",
+                    ShadowMasks.of(
+                        R.drawable.holding_people_shadow_right,
+                        R.drawable.holding_people_shadow_left,
+                    ),
+                )
+                .put(
+                    "💏",
+                    ShadowMasks.of(
+                        R.drawable.kiss_people_shadow_right,
+                        R.drawable.kiss_people_shadow_left,
+                    ),
+                )
+                .put(
+                    "👩‍❤️‍💋‍👨",
+                    ShadowMasks.of(
+                        R.drawable.kiss_woman_man_shadow_right,
+                        R.drawable.kiss_woman_man_shadow_left,
+                    ),
+                )
+                .put(
+                    "👨‍❤️‍💋‍👨",
+                    ShadowMasks.of(
+                        R.drawable.kiss_men_shadow_right,
+                        R.drawable.kiss_men_shadow_left,
+                    ),
+                )
+                .put(
+                    "👩‍❤️‍💋‍👩",
+                    ShadowMasks.of(
+                        R.drawable.kiss_women_shadow_right,
+                        R.drawable.kiss_women_shadow_left,
+                    ),
+                )
+                .put(
+                    "💑",
+                    ShadowMasks.of(
+                        R.drawable.couple_heart_people_shadow_right,
+                        R.drawable.couple_heart_people_shadow_left,
+                    ),
+                )
+                .put(
+                    "👩‍❤️‍👨",
+                    ShadowMasks.of(
+                        R.drawable.couple_heart_woman_man_shadow_right,
+                        R.drawable.couple_heart_woman_man_shadow_left,
+                    ),
+                )
+                .put(
+                    "👨‍❤️‍👨",
+                    ShadowMasks.of(
+                        R.drawable.couple_heart_men_shadow_right,
+                        R.drawable.couple_heart_men_shadow_left,
+                    ),
+                )
+                .put(
+                    "👩‍❤️‍👩",
+                    ShadowMasks.of(
+                        R.drawable.couple_heart_women_shadow_right,
+                        R.drawable.couple_heart_women_shadow_left,
+                    ),
+                )
+                .put(
+                    "👯",
+                    ShadowMasks.of(
+                        R.drawable.bunny_dancers_people_shadow_right,
+                        R.drawable.bunny_dancers_people_shadow_left,
+                    ),
+                )
+                .put(
+                    "👯‍♀️",
+                    ShadowMasks.of(
+                        R.drawable.bunny_dancers_women_shadow_right,
+                        R.drawable.bunny_dancers_women_shadow_left,
+                    ),
+                )
+                .put(
+                    "👯‍♂️",
+                    ShadowMasks.of(
+                        R.drawable.bunny_dancers_men_shadow_right,
+                        R.drawable.bunny_dancers_men_shadow_left,
+                    ),
+                )
+                .put(
+                    "🤼",
+                    ShadowMasks.of(
+                        R.drawable.wrestlers_people_shadow_right,
+                        R.drawable.wrestlers_people_shadow_left,
+                        R.drawable.wrestlers_people_shadow_right_v2,
+                        R.drawable.wrestlers_people_shadow_left_v2,
+                    ),
+                )
+                .put(
+                    "🤼‍♀️",
+                    ShadowMasks.of(
+                        R.drawable.wrestlers_women_shadow_right,
+                        R.drawable.wrestlers_women_shadow_left,
+                        R.drawable.wrestlers_women_shadow_right_v2,
+                        R.drawable.wrestlers_women_shadow_left_v2,
+                    ),
+                )
+                .put(
+                    "🤼‍♂️",
+                    ShadowMasks.of(
+                        R.drawable.wrestlers_men_shadow_right,
+                        R.drawable.wrestlers_men_shadow_left,
+                        R.drawable.wrestlers_men_shadow_right_v2,
+                        R.drawable.wrestlers_men_shadow_left_v2,
                     ),
                 )
                 .buildOrThrow()

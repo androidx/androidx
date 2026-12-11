@@ -157,6 +157,9 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             }
         }
         scope.launch(Dispatchers.IO) {
+            // Resolve the emoji font revision off the main thread, so that opening the first
+            // variant popup does not have to.
+            launch { EmojiFontRevisionUtil.preWarmFontRevision() }
             val load = launch { BundledEmojiListLoader.load(context) }
             refreshRecent()
             load.join()
