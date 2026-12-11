@@ -24,8 +24,6 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
-import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Vector3
@@ -106,13 +104,13 @@ public interface HeadMovementScope {
      *
      * @param durationMs total duration of the animation in milliseconds (default:
      *   [DEFAULT_HEAD_MOVEMENT_DURATION_MS])
-     * @param easing motion curve applied to the interpolation (default: [FastOutSlowInEasing])
+     * @param easing motion curve applied to the interpolation (default: [XrEasing.FastOutSlowIn])
      * @param block receiver block run at each animated frame with the current [fraction]
      * @throws IllegalArgumentException if [durationMs] is negative
      */
     public fun animate(
         durationMs: Long = DEFAULT_HEAD_MOVEMENT_DURATION_MS,
-        easing: Easing = FastOutSlowInEasing,
+        easing: XrEasing = XrEasing.FastOutSlowIn,
         block: HeadMovementScope.(fraction: Float) -> Unit,
     )
 
@@ -173,7 +171,7 @@ public interface HeadMovementScope {
      * scan around world [Vector3.Up] that keeps the starting pitch:
      * ```kotlin
      * val start = currentRotation
-     * animate(durationMs = 2_000L, easing = LinearEasing) { fraction ->
+     * animate(durationMs = 2_000L, easing = XrEasing.Linear) { fraction ->
      *     rotateHeadTo(Quaternion.fromAxisAngle(Vector3.Up, 360f * fraction) * start)
      * }
      * ```
@@ -392,7 +390,7 @@ private class HeadMovementScopeImpl(
 
     override fun animate(
         durationMs: Long,
-        easing: Easing,
+        easing: XrEasing,
         block: HeadMovementScope.(fraction: Float) -> Unit,
     ) {
         require(durationMs >= 0L) { "durationMs must be non-negative, was $durationMs." }
