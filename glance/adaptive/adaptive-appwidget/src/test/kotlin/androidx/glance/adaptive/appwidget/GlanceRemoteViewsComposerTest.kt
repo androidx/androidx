@@ -436,6 +436,70 @@ class GlanceRemoteViewsComposerTest {
             )
     }
 
+    @Test
+    @Config(sdk = [35])
+    fun groupPreviews_preSdk37_skipsXrCategory() {
+        val provider =
+            providerInfo(
+                "Provider",
+                widgetCategory =
+                    AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN or
+                        AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD or
+                        AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR,
+            )
+
+        val groups = composer.groupPreviewsByRenderTarget(listOf(provider))
+
+        assertThat(groups)
+            .containsExactly(
+                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, UNSPECIFIED),
+                listOf(
+                    PreviewTarget(
+                        provider.provider,
+                        AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
+                    )
+                ),
+                RenderTarget(AppWidgetSurface.MOBILE_LOCK_SCREEN, UNSPECIFIED),
+                listOf(
+                    PreviewTarget(provider.provider, AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD)
+                ),
+            )
+    }
+
+    @Test
+    @Config(sdk = [37])
+    fun groupPreviews_sdk37_includesXrCategory() {
+        val provider =
+            providerInfo(
+                "Provider",
+                widgetCategory =
+                    AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN or
+                        AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD or
+                        AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR,
+            )
+
+        val groups = composer.groupPreviewsByRenderTarget(listOf(provider))
+
+        assertThat(groups)
+            .containsExactly(
+                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, UNSPECIFIED),
+                listOf(
+                    PreviewTarget(
+                        provider.provider,
+                        AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
+                    )
+                ),
+                RenderTarget(AppWidgetSurface.MOBILE_LOCK_SCREEN, UNSPECIFIED),
+                listOf(
+                    PreviewTarget(provider.provider, AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD)
+                ),
+                RenderTarget(AppWidgetSurface.XR, UNSPECIFIED),
+                listOf(
+                    PreviewTarget(provider.provider, AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR)
+                ),
+            )
+    }
+
     // endregion
 
     // region pinPreviewRenderTarget
