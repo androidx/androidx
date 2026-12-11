@@ -33,6 +33,8 @@ import androidx.xr.runtime.PlaneTrackingMode
 import androidx.xr.runtime.QrCodeTrackingMode
 import kotlin.time.ComparableTimeMark
 import kotlin.time.TestTimeSource
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 
 // TODO b/500091606 Remove when no longer used in G3
@@ -73,6 +75,7 @@ public data class FakePerceptionRuntime(
     }
 
     /** The current state of the runtime. */
+    @Volatile
     public var state: State = State.NOT_INITIALIZED
         private set
 
@@ -160,18 +163,24 @@ public data class FakePerceptionRuntime(
     }
 
     /**
-     * Retrieves the latest time mark. The first call to this method will execute immediately.
-     * Subsequent calls will be blocked until [allowOneMoreCallToUpdate] is called.
+     * Waits until this runtime is allowed to advance to the next update. The first call returns
+     * immediately; subsequent calls suspend until [allowOneMoreCallToUpdate] is called.
      */
-    override suspend fun update(): ComparableTimeMark {
-        check(state == State.RESUMED)
+    override suspend fun prepareForUpdate() {
+        checkResumed()
         semaphore.acquire()
+    }
+
+    /** Retrieves the latest time mark. */
+    override suspend fun update(): ComparableTimeMark {
+        checkResumed()
         return timeSource.markNow()
     }
 
     /**
-     * Prevents [update] calls from blocking. Requires that [update] has been called exactly once
-     * before each call to this method. Failure to do so will result in an [IllegalStateException].
+     * Resumes a suspended [prepareForUpdate] call or lets the next call proceed immediately.
+     * Requires a preceding [prepareForUpdate] call for each call to this method; otherwise throws
+     * [IllegalStateException].
      */
     public fun allowOneMoreCallToUpdate() {
         semaphore.release()
@@ -185,5 +194,19 @@ public data class FakePerceptionRuntime(
     override fun destroy() {
         check(state == State.PAUSED || state == State.INITIALIZED)
         state = State.DESTROYED
+    }
+
+    /**
+     * Checks that the runtime is in [State.RESUMED] and the coroutine is active.
+     *
+     * Reads [state] immediately on entry so the check reflects the state at call time and observes
+     * any concurrent [pause] or [destroy] before checking cancellation. Because
+     * [kotlinx.coroutines.CancellationException] takes priority over the [state]-based
+     * [IllegalStateException], [ensureActive] runs before throwing on a non-[State.RESUMED] state.
+     */
+    private suspend fun checkResumed() {
+        val isResumed = state == State.RESUMED
+        currentCoroutineContext().ensureActive()
+        check(isResumed)
     }
 }
