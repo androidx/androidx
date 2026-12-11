@@ -347,17 +347,88 @@ class AudioStreamImplTest {
             .isNull()
     }
 
+    @Config(minSdk = 30)
+    @Test
+    fun privacySensitiveNotSet_audioRecordUsesSourceDefault() {
+        // CAMCORDER is privacy sensitive by default.
+        assertThat(getCurrentAudioRecord().isPrivacySensitive).isTrue()
+
+        audioStream.release()
+        audioStream =
+            createAudioStream(Quirks(emptyList()), audioSource = MediaRecorder.AudioSource.MIC)
+
+        // MIC isn't privacy sensitive by default.
+        assertThat(getCurrentAudioRecord().isPrivacySensitive).isFalse()
+    }
+
+    @Config(minSdk = 30)
+    @Test
+    fun privacySensitiveFalse_isAppliedToAudioRecord() {
+        audioStream.release()
+        audioStream = createAudioStream(Quirks(emptyList()), privacySensitive = false)
+
+        assertThat(getCurrentAudioRecord().isPrivacySensitive).isFalse()
+    }
+
+    @Config(minSdk = 30)
+    @Test
+    fun privacySensitiveTrue_isAppliedToAudioRecord() {
+        audioStream.release()
+        audioStream =
+            createAudioStream(
+                Quirks(emptyList()),
+                audioSource = MediaRecorder.AudioSource.MIC,
+                privacySensitive = true,
+            )
+
+        assertThat(getCurrentAudioRecord().isPrivacySensitive).isTrue()
+    }
+
+    @Config(minSdk = 30)
+    @Test
+    fun stopWithAudioTimestampQuirk_keepsPrivacySensitiveOfRecreatedAudioRecord() {
+        audioStream.release()
+        audioStream =
+            createAudioStream(
+                Quirks(listOf(AudioTimestampFramePositionIncorrectQuirk())),
+                privacySensitive = false,
+            )
+        val initialAudioRecord = getCurrentAudioRecord()
+        audioStream.start()
+
+        audioStream.stop()
+
+        val recreatedAudioRecord = getCurrentAudioRecord()
+        assertThat(recreatedAudioRecord).isNotSameInstanceAs(initialAudioRecord)
+        assertThat(recreatedAudioRecord.isPrivacySensitive).isFalse()
+    }
+
+    @Config(maxSdk = 29)
+    @Test
+    fun privacySensitiveBelowApi30_isIgnoredWithoutFailure() {
+        audioStream.release()
+
+        // AudioRecord.Builder.setPrivacySensitive doesn't exist below API 30, so the AudioRecord
+        // would fail to be created if the setting weren't ignored.
+        audioStream = createAudioStream(Quirks(emptyList()), privacySensitive = false)
+
+        assertThat(getCurrentAudioRecord()).isNotNull()
+    }
+
     private fun createAudioStream(
         quirks: Quirks,
         attributionContext: Context? = null,
+        audioSource: Int = AUDIO_SOURCE,
+        privacySensitive: Boolean? = null,
     ): AudioStreamImpl =
         AudioStreamImpl(
             AudioSettings.builder()
-                .setAudioSource(AUDIO_SOURCE)
+                .setAudioSource(audioSource)
                 .setCaptureSampleRate(SAMPLE_RATE)
                 .setEncodeSampleRate(SAMPLE_RATE)
                 .setChannelCount(CHANNEL_COUNT)
                 .setAudioFormat(AUDIO_FORMAT)
+                .setPrivacySensitive(privacySensitive)
                 .build(),
             attributionContext,
             quirks,

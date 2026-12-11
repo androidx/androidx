@@ -24,6 +24,7 @@ import androidx.annotation.IntRange;
 import com.google.auto.value.AutoValue;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -87,6 +88,14 @@ public abstract class AudioSettings {
      */
     public abstract int getAudioFormat();
 
+    /**
+     * Gets whether the audio capture is privacy sensitive, or {@code null} to use the platform
+     * default of the audio source.
+     *
+     * @see android.media.AudioRecord.Builder#setPrivacySensitive(boolean)
+     */
+    public abstract @Nullable Boolean getPrivacySensitive();
+
     // Should not be instantiated directly
     AudioSettings() {
     }
@@ -130,6 +139,14 @@ public abstract class AudioSettings {
          * @see AudioFormat#ENCODING_PCM_16BIT
          */
         public abstract @NonNull Builder setAudioFormat(int audioFormat);
+
+        /**
+         * Sets whether the audio capture is privacy sensitive, or {@code null} to use the
+         * platform default of the audio source.
+         *
+         * @see android.media.AudioRecord.Builder#setPrivacySensitive(boolean)
+         */
+        public abstract @NonNull Builder setPrivacySensitive(@Nullable Boolean privacySensitive);
 
         abstract AudioSettings autoBuild(); // Actual build method. Not public.
 

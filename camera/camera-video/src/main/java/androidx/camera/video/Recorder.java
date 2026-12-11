@@ -48,6 +48,7 @@ import static androidx.camera.video.VideoRecordEvent.Finalize.VideoRecordError;
 import static androidx.camera.video.internal.DebugUtils.readableUs;
 import static androidx.camera.video.internal.config.AudioConfigUtil.resolveAudioEncoderConfig;
 import static androidx.camera.video.internal.config.AudioConfigUtil.resolveAudioSettings;
+import static androidx.camera.video.internal.config.AudioConfigUtil.resolvePrivacySensitive;
 import static androidx.camera.video.internal.config.MediaConfigUtil.outputFormatToMuxerFormat;
 import static androidx.camera.video.internal.config.VideoConfigUtil.resolveVideoEncoderConfig;
 import static androidx.camera.video.internal.config.VideoConfigUtil.workaroundDataSpaceIfRequired;
@@ -918,6 +919,17 @@ public final class Recorder implements VideoOutput {
     @AudioSpec.Source
     public int getAudioSource() {
         return getObservableData(mMediaSpec).getAudioSpec().getSource();
+    }
+
+    /**
+     * Gets the audio privacy sensitive setting of this Recorder.
+     *
+     * @return the value provided to {@link Builder#setAudioPrivacySensitive(boolean)} on the
+     * builder used to create this recorder, or {@code true} if it is not called.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY)
+    public boolean isAudioPrivacySensitive() {
+        return resolvePrivacySensitive(getObservableData(mMediaSpec).getAudioSpec());
     }
 
     /**
@@ -4658,6 +4670,31 @@ public final class Recorder implements VideoOutput {
         @RestrictTo(RestrictTo.Scope.LIBRARY)
         public @NonNull Builder setAudioSource(@AudioSpec.Source int source) {
             mMediaSpecBuilder.configureAudio(builder -> builder.setSource(source));
+            return this;
+        }
+
+        /**
+         * Sets whether the audio capture is privacy sensitive. The default is {@code true}.
+         *
+         * <p>The setting only takes effect on API 30 and above, when the audio source is one of:
+         * <ul>
+         *     <li>{@link AudioSpec#SOURCE_UNSPECIFIED}</li>
+         *     <li>{@link AudioSpec#SOURCE_MIC}</li>
+         *     <li>{@link AudioSpec#SOURCE_CAMCORDER}</li>
+         *     <li>{@link AudioSpec#SOURCE_VOICE_RECOGNITION}</li>
+         *     <li>{@link AudioSpec#SOURCE_VOICE_COMMUNICATION}</li>
+         *     <li>{@link AudioSpec#SOURCE_UNPROCESSED}</li>
+         *     <li>{@link AudioSpec#SOURCE_VOICE_PERFORMANCE}</li>
+         * </ul>
+         * Otherwise, the setting is ignored and the platform default applies.
+         *
+         * @param privacySensitive whether the audio capture is privacy sensitive.
+         * @see android.media.AudioRecord.Builder#setPrivacySensitive(boolean)
+         */
+        @RestrictTo(RestrictTo.Scope.LIBRARY)
+        public @NonNull Builder setAudioPrivacySensitive(boolean privacySensitive) {
+            mMediaSpecBuilder.configureAudio(
+                    builder -> builder.setPrivacySensitive(privacySensitive));
             return this;
         }
 

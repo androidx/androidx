@@ -71,6 +71,90 @@ class AudioConfigUtilTest {
     }
 
     @Test
+    fun resolveAudioSettings_privacySensitiveNotSet_isTrue() {
+        val settings = AudioConfigUtil.resolveAudioSettings(AudioSpec.builder().build())
+
+        assertThat(settings.privacySensitive).isTrue()
+    }
+
+    @Test
+    fun resolveAudioSettings_defaultAudioSource_keepsPlatformPrivacySensitive() {
+        val settings =
+            AudioConfigUtil.resolveAudioSettings(
+                AudioSpec.builder()
+                    .setSource(AudioSpec.SOURCE_DEFAULT)
+                    .setPrivacySensitive(true)
+                    .build()
+            )
+
+        // The platform doesn't allow setting it explicitly for AudioSource.DEFAULT.
+        assertThat(settings.privacySensitive).isNull()
+    }
+
+    @Test
+    fun resolveAudioSettings_defaultAudioSourceWithUnspecifiedOrFalse_keepsPlatformDefault() {
+        for (privacySensitive in listOf(AudioSpec.PRIVACY_SENSITIVE_UNSPECIFIED, false)) {
+            val settings =
+                AudioConfigUtil.resolveAudioSettings(
+                    AudioSpec.builder()
+                        .setSource(AudioSpec.SOURCE_DEFAULT)
+                        .setPrivacySensitive(privacySensitive)
+                        .build()
+                )
+
+            assertWithMessage("privacySensitive $privacySensitive")
+                .that(settings.privacySensitive)
+                .isNull()
+        }
+    }
+
+    @Test
+    fun resolveAudioSettings_micAudioSourceWithUnspecified_isPrivacySensitive() {
+        // Unlike the platform default for MIC, CameraX defaults to privacy sensitive.
+        val settings =
+            AudioConfigUtil.resolveAudioSettings(
+                AudioSpec.builder().setSource(AudioSpec.SOURCE_MIC).build()
+            )
+
+        assertThat(settings.privacySensitive).isTrue()
+    }
+
+    @Test
+    fun resolveAudioSettings_allowedAudioSources_setPrivacySensitive() {
+        for (source in
+            listOf(
+                AudioSpec.SOURCE_MIC,
+                AudioSpec.SOURCE_CAMCORDER,
+                AudioSpec.SOURCE_VOICE_RECOGNITION,
+                AudioSpec.SOURCE_VOICE_COMMUNICATION,
+                AudioSpec.SOURCE_UNPROCESSED,
+                AudioSpec.SOURCE_VOICE_PERFORMANCE,
+            )) {
+            val settings =
+                AudioConfigUtil.resolveAudioSettings(
+                    AudioSpec.builder().setSource(source).setPrivacySensitive(false).build()
+                )
+
+            assertWithMessage("source $source").that(settings.privacySensitive).isFalse()
+        }
+    }
+
+    @Test
+    fun resolveAudioSettings_privacySensitive_isPropagated() {
+        val privacySensitiveSettings =
+            AudioConfigUtil.resolveAudioSettings(
+                AudioSpec.builder().setPrivacySensitive(true).build()
+            )
+        val notPrivacySensitiveSettings =
+            AudioConfigUtil.resolveAudioSettings(
+                AudioSpec.builder().setPrivacySensitive(false).build()
+            )
+
+        assertThat(privacySensitiveSettings.privacySensitive).isTrue()
+        assertThat(notPrivacySensitiveSettings.privacySensitive).isFalse()
+    }
+
+    @Test
     fun resolveAudioSettings_unsupportedChannelCount_fallsBack() {
         // Arrange
         val audioSpec = AudioSpec.builder().setChannelCount(2).build()
