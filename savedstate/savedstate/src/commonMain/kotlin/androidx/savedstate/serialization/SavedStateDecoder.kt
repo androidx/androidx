@@ -108,7 +108,8 @@ public fun <T : Any> decodeFromSavedState(
     savedState: SavedState,
     configuration: SavedStateConfiguration = SavedStateConfiguration.DEFAULT,
 ): T {
-    return SavedStateDecoder(savedState, configuration).decodeSerializableValue(deserializer)
+    return SavedStateDecoder(savedState, configuration, isRoot = true)
+        .decodeSerializableValue(deserializer)
 }
 
 /**
@@ -136,7 +137,8 @@ public fun <T> decodeFromSavedState(
     savedState: SavedState,
     configuration: SavedStateConfiguration = SavedStateConfiguration.DEFAULT,
 ): T {
-    return SavedStateDecoder(savedState, configuration).decodeSerializableValue(deserializer)
+    return SavedStateDecoder(savedState, configuration, isRoot = true)
+        .decodeSerializableValue(deserializer)
 }
 
 /**
@@ -149,7 +151,7 @@ public fun <T> decodeFromSavedState(
 internal class SavedStateDecoder(
     internal val savedState: SavedState,
     private val configuration: SavedStateConfiguration,
-    internal var isRoot: Boolean = true,
+    internal var isRoot: Boolean,
 ) : AbstractDecoder() {
 
     internal var key: String = "value"
