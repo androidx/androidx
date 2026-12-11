@@ -22,8 +22,6 @@ import android.content.res.XmlResourceParser
 import android.util.TypedValue
 import android.util.Xml
 import androidx.annotation.DrawableRes
-import androidx.annotation.VisibleForTesting
-import androidx.collection.MutableScatterMap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -66,16 +64,17 @@ public fun ImageVector.Companion.vectorResource(
     res.getValue(resId, value, true)
 
     return loadVectorResourceInner(
-        theme,
-        res,
-        res.getXml(resId).apply { seekToStartTag() },
-        value.changingConfigurations,
-    )
+            theme,
+            res,
+            res.getXml(resId).apply { seekToStartTag() },
+            value.changingConfigurations,
+        )
+        .imageVector
 }
 
 /**
  * Helper method that parses a vector asset from the given [XmlResourceParser] position. This method
- * assumes the parser has already been positioned to the start tag.
+ * assumes the parser is already been positioned to the start tag
  */
 @Throws(XmlPullParserException::class)
 internal fun loadVectorResourceInner(
@@ -83,38 +82,7 @@ internal fun loadVectorResourceInner(
     res: Resources,
     parser: XmlResourceParser,
     changingConfigurations: Int,
-): ImageVector =
-    parseVectorResource(theme, res, parser, changingConfigurations) { imageVector, _ ->
-        imageVector
-    }
-
-/**
- * Helper method that parses a vector asset from the given [XmlResourceParser] position and stores
- * it in [imageVectorCache] under [key]. This method assumes the parser has already been positioned
- * to the start tag.
- */
-@Throws(XmlPullParserException::class)
-internal fun loadVectorResourceIntoCache(
-    res: Resources,
-    parser: XmlResourceParser,
-    changingConfigurations: Int,
-    imageVectorCache: ImageVectorCache,
-    key: ImageVectorCache.Key,
-): ImageVector =
-    parseVectorResource(key.theme, res, parser, changingConfigurations) { imageVector, configFlags
-        ->
-        imageVectorCache.put(key, imageVector, configFlags)
-        imageVector
-    }
-
-@Throws(XmlPullParserException::class)
-private inline fun parseVectorResource(
-    theme: Resources.Theme?,
-    res: Resources,
-    parser: XmlResourceParser,
-    changingConfigurations: Int,
-    onParsed: (imageVector: ImageVector, configFlags: Int) -> ImageVector,
-): ImageVector {
+): ImageVectorCache.ImageVectorEntry {
     val attrs = Xml.asAttributeSet(parser)
     val resourceParser = AndroidVectorParser(parser)
     val builder = resourceParser.createVectorImageBuilder(res, theme, attrs)
@@ -125,7 +93,8 @@ private inline fun parseVectorResource(
             resourceParser.parseCurrentVectorNode(res, attrs, theme, builder, nestedGroups)
         parser.next()
     }
-    return onParsed(builder.build(), changingConfigurations or resourceParser.config)
+    val configFlags = changingConfigurations or resourceParser.config
+    return ImageVectorCache.ImageVectorEntry(builder.build(), configFlags)
 }
 
 /**
@@ -138,44 +107,35 @@ internal class ImageVectorCache {
     data class Key(val theme: Resources.Theme, val id: Int)
 
     /**
-     * Weak reference to an [ImageVector] along with the corresponding configuration flags that the
-     * [ImageVector] depends on. That is if there is a configuration change that updates the
-     * parameters in the flag, this vector should be regenerated from the current configuration.
+     * Tuple that contains the [ImageVector] as well as the corresponding configuration flags that
+     * the [ImageVector] depends on. That is if there is a configuration change that updates the
+     * parameters in the flag, this vector should be regenerated from the current configuration
      */
-    private class ImageVectorEntry(imageVector: ImageVector, val configFlags: Int) :
-        WeakReference<ImageVector>(imageVector)
+    data class ImageVectorEntry(val imageVector: ImageVector, val configFlags: Int)
 
-    private val map = MutableScatterMap<Key, ImageVectorEntry>()
+    private val map = HashMap<Key, WeakReference<ImageVectorEntry>>()
 
-    @VisibleForTesting
-    val size: Int
-        get() = synchronized(this) { map.size }
-
-    operator fun get(key: Key): ImageVector? {
-        synchronized(this) {
-            val entry = map[key] ?: return null
-            val imageVector = entry.get()
-            if (imageVector == null) {
-                map.remove(key)
-            }
-            return imageVector
-        }
-    }
+    operator fun get(key: Key): ImageVectorEntry? = map[key]?.get()
 
     fun prune(configChanges: Int) {
-        synchronized(this) {
-            map.removeIf { _, entry ->
-                entry.get() == null ||
-                    Configuration.needNewResources(configChanges, entry.configFlags)
+        val it = map.entries.iterator()
+        while (it.hasNext()) {
+            val entry = it.next()
+            val imageVectorEntry = entry.value.get()
+            if (
+                imageVectorEntry == null ||
+                    Configuration.needNewResources(configChanges, imageVectorEntry.configFlags)
+            ) {
+                it.remove()
             }
         }
     }
 
-    fun put(key: Key, imageVector: ImageVector, configFlags: Int) {
-        synchronized(this) { map[key] = ImageVectorEntry(imageVector, configFlags) }
+    operator fun set(key: Key, imageVectorEntry: ImageVectorEntry) {
+        map[key] = WeakReference<ImageVectorEntry>(imageVectorEntry)
     }
 
     fun clear() {
-        synchronized(this) { map.clear() }
+        map.clear()
     }
 }

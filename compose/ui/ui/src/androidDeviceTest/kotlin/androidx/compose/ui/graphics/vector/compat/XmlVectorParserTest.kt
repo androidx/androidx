@@ -31,8 +31,7 @@ import androidx.compose.ui.graphics.vector.PathNode
 import androidx.compose.ui.graphics.vector.VectorGroup
 import androidx.compose.ui.graphics.vector.VectorNode
 import androidx.compose.ui.graphics.vector.VectorPath
-import androidx.compose.ui.res.ImageVectorCache
-import androidx.compose.ui.res.loadVectorResourceIntoCache
+import androidx.compose.ui.res.loadVectorResourceInner
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tests.R
 import androidx.compose.ui.unit.dp
@@ -40,8 +39,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -364,22 +363,16 @@ class XmlVectorParserTest {
 
     @Test
     fun testChangingConfigurationsTracked() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val res = context.resources
+        val res = InstrumentationRegistry.getInstrumentation().targetContext.resources
         val value = TypedValue()
         res.getValue(R.drawable.ic_triangle_config, value, true)
         assertEquals(0, value.changingConfigurations and ActivityInfo.CONFIG_ORIENTATION)
-        val cache = ImageVectorCache()
-        val key = ImageVectorCache.Key(context.theme, R.drawable.ic_triangle_config)
-        val vector =
+        val entry =
             res.getXml(R.drawable.ic_triangle_config).use { parser ->
                 parser.seekToStartTag()
-                loadVectorResourceIntoCache(res, parser, value.changingConfigurations, cache, key)
+                loadVectorResourceInner(null, res, parser, value.changingConfigurations)
             }
-        cache.prune(ActivityInfo.CONFIG_LOCALE)
-        assertSame(vector, cache[key])
-        cache.prune(ActivityInfo.CONFIG_ORIENTATION)
-        assertNull(cache[key])
+        assertNotEquals(0, entry.configFlags and ActivityInfo.CONFIG_ORIENTATION)
     }
 
     private fun loadVector(id: Int, theme: Resources.Theme? = null): ImageVector {
