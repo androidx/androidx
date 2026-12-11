@@ -18,7 +18,6 @@ package androidx.ink.brush.behavior
 
 import androidx.collection.MutableIntObjectMap
 import androidx.ink.brush.ExperimentalInkBarrelTwistApi
-import androidx.ink.brush.ExperimentalInkCustomBrushApi
 import androidx.ink.brush.Version
 import androidx.ink.nativeloader.InkInternalOnlyApi
 import kotlin.jvm.JvmField
@@ -123,7 +122,6 @@ public class SourceNode private constructor(nativeAlloc: () -> Long) :
          * By default, decoding a [androidx.ink.brush.BrushFamily] containing a [Source] with a
          * minimum required version higher than [Version.MAX_SUPPORTED] will fail.
          */
-        @ExperimentalInkCustomBrushApi
         public fun calculateMinimumRequiredVersion(): Version =
             Version.fromInt(SourceNodeNative.getSourceMinimumRequiredVersion(value))
 

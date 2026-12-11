@@ -17,7 +17,6 @@
 package androidx.ink.brush.behavior
 
 import androidx.collection.MutableIntObjectMap
-import androidx.ink.brush.ExperimentalInkCustomBrushApi
 import androidx.ink.brush.ImmutableCollections.unmodifiableList
 import androidx.ink.brush.Version
 import androidx.ink.geometry.ImmutableVec
@@ -46,7 +45,6 @@ public abstract class EasingFunction private constructor(pointerAlloc: () -> Lon
      * By default, decoding a [androidx.ink.brush.BrushFamily] containing an [EasingFunction] with a
      * minimum required version higher than [Version.MAX_SUPPORTED] will fail.
      */
-    @ExperimentalInkCustomBrushApi
     public fun calculateMinimumRequiredVersion(): Version =
         Version.fromInt(EasingFunctionNative.calculateMinimumRequiredVersion(nativePointer))
 
@@ -354,7 +352,6 @@ public abstract class EasingFunction private constructor(pointerAlloc: () -> Lon
          * By default, decoding a [androidx.ink.brush.BrushFamily] containing a [StepPosition] with
          * a minimum required version higher than [Version.MAX_SUPPORTED] will fail.
          */
-        @ExperimentalInkCustomBrushApi
         public fun calculateMinimumRequiredVersion(): Version =
             Version.fromInt(EasingFunctionNative.getStepPositionMinimumRequiredVersion(value))
 

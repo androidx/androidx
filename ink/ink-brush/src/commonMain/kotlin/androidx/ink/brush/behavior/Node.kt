@@ -17,7 +17,6 @@
 package androidx.ink.brush.behavior
 
 import androidx.annotation.RestrictTo
-import androidx.ink.brush.ExperimentalInkCustomBrushApi
 import androidx.ink.brush.Version
 import androidx.ink.nativeloader.InkInternalOnlyApi
 import androidx.ink.nativeloader.NativePointer
@@ -45,7 +44,6 @@ internal constructor(
      * By default, decoding a [androidx.ink.brush.BrushFamily] containing a [Node] with a minimum
      * required version higher than [Version.MAX_SUPPORTED] will fail.
      */
-    @ExperimentalInkCustomBrushApi
     public fun calculateMinimumRequiredVersion(): Version =
         Version.fromInt(NodeNative.calculateMinimumRequiredVersion(nativePointer))
 
