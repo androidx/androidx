@@ -23,25 +23,11 @@ import androidx.camera.camera2.pipe.AfMode
 import androidx.camera.camera2.pipe.AwbMode
 import androidx.camera.camera2.pipe.ControlMode
 import androidx.camera.camera2.pipe.FlashMode
+import androidx.camera.camera2.pipe.State3A
 import androidx.camera.camera2.pipe.config.CameraGraphScope
 import javax.inject.Inject
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.update
-
-/** An immutable data class to hold a snapshot of the 3A state. */
-internal data class State3A(
-    val aeMode: AeMode? = null,
-    val afMode: AfMode? = null,
-    val awbMode: AwbMode? = null,
-    val controlMode: ControlMode? = null,
-    val flashMode: FlashMode? = null,
-    val aeRegions: List<MeteringRectangle>? = null,
-    val afRegions: List<MeteringRectangle>? = null,
-    val awbRegions: List<MeteringRectangle>? = null,
-    val aeLock: Boolean? = null,
-    val afLock: Boolean? = null,
-    val awbLock: Boolean? = null,
-)
 
 /**
  * Converts a State3A object into a map of parameters for a [CaptureRequest]. Note that the
@@ -136,7 +122,7 @@ internal class GraphState3A @Inject constructor() {
         awbLock: Boolean? = null,
     ) {
         _state.update { currentState ->
-            currentState.copy(
+            State3A(
                 aeMode = aeMode ?: currentState.aeMode,
                 afMode = afMode ?: currentState.afMode,
                 awbMode = awbMode ?: currentState.awbMode,

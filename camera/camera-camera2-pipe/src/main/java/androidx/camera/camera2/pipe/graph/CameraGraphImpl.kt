@@ -36,6 +36,7 @@ import androidx.camera.camera2.pipe.FrameMetadata
 import androidx.camera.camera2.pipe.GraphState
 import androidx.camera.camera2.pipe.Lock3ABehavior
 import androidx.camera.camera2.pipe.Result3A
+import androidx.camera.camera2.pipe.State3A
 import androidx.camera.camera2.pipe.StreamGraph
 import androidx.camera.camera2.pipe.StreamId
 import androidx.camera.camera2.pipe.compat.AudioRestrictionController
@@ -223,6 +224,9 @@ constructor(
             audioRestrictionController.updateCameraGraphAudioRestrictionMode(this, mode)
         }
     }
+
+    override val state3A: State3A
+        get() = controller3A.state3ASnapshot()
 
     override fun update3A(
         aeMode: AeMode?,

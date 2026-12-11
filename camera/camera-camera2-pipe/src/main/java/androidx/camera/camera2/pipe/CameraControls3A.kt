@@ -31,6 +31,19 @@ import kotlinx.coroutines.Deferred
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public interface CameraControls3A {
     /**
+     * An immutable snapshot of the current 3A state tracked by CameraPipe.
+     *
+     * Reading this property is thread-safe and non-blocking (it does not acquire a session lock).
+     * For graph-level asynchronous 3A operations (such as [CameraGraph.update3A] or
+     * [FrameGraph.update3A]), updates are reflected once the queued operation acquires the session
+     * lock and executes.
+     *
+     * On a [CameraGraph.Session] or [FrameGraph.Session], reading this property after the session
+     * has been closed throws [IllegalStateException].
+     */
+    public val state3A: State3A
+
+    /**
      * Updates the camera's 3A (Auto-Exposure, Auto-Focus, and Auto-White Balance) settings.
      *
      * This method updates the camera device's repeating request with the appropriate parameters for

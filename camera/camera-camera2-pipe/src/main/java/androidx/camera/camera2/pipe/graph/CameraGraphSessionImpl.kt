@@ -28,6 +28,7 @@ import androidx.camera.camera2.pipe.FrameMetadata
 import androidx.camera.camera2.pipe.Lock3ABehavior
 import androidx.camera.camera2.pipe.Request
 import androidx.camera.camera2.pipe.Result3A
+import androidx.camera.camera2.pipe.State3A
 import androidx.camera.camera2.pipe.core.Token
 import androidx.camera.camera2.pipe.internal.CameraGraphParametersImpl
 import androidx.camera.camera2.pipe.internal.CameraGraphRequestListenersImpl
@@ -85,6 +86,12 @@ internal class CameraGraphSessionImpl(
 
         token.release()
     }
+
+    override val state3A: State3A
+        get() {
+            check(!token.released) { "Cannot read state3A on $this after close." }
+            return controller3A.state3ASnapshot()
+        }
 
     override fun update3A(
         aeMode: AeMode?,

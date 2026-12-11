@@ -24,9 +24,11 @@ import android.hardware.camera2.params.MeteringRectangle
 import android.util.Size
 import androidx.camera.camera2.pipe.AeMode
 import androidx.camera.camera2.pipe.AfMode
+import androidx.camera.camera2.pipe.AwbMode
 import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.CameraStream
 import androidx.camera.camera2.pipe.CameraTimestamp
+import androidx.camera.camera2.pipe.ControlMode
 import androidx.camera.camera2.pipe.FlashMode
 import androidx.camera.camera2.pipe.Frame
 import androidx.camera.camera2.pipe.FrameBuffer
@@ -43,6 +45,7 @@ import androidx.camera.camera2.pipe.Lock3ABehavior
 import androidx.camera.camera2.pipe.OutputStatus
 import androidx.camera.camera2.pipe.Request
 import androidx.camera.camera2.pipe.Result3A
+import androidx.camera.camera2.pipe.State3A
 import androidx.camera.camera2.pipe.StreamFormat
 import androidx.camera.camera2.pipe.TagBundle
 import androidx.camera.camera2.pipe.tagsOf
@@ -1789,6 +1792,68 @@ class FrameGraphImplTest {
                 localCameraPipeSimulator.close()
             }
         }
+
+    @Test
+    fun state3A_reflectsUpdatesLocksUnlocksAndIsolatesCallerLists() = testScope.runTest {
+        initialize(this)
+        val stream = frameGraph.streams[streamConfig1]!!.id
+        val buffer = frameGraph.captureWith(setOf(stream), capacity = 2)
+        advanceUntilIdle()
+
+        assertThat(frameGraph.state3A).isEqualTo(State3A())
+
+        val region = MeteringRectangle(10, 20, 100, 100, 1)
+        val callerRegions = mutableListOf(region)
+        frameGraph.update3A(
+            aeMode = AeMode.ON,
+            afMode = AfMode.CONTINUOUS_PICTURE,
+            awbMode = AwbMode.AUTO,
+            controlMode = ControlMode.AUTO,
+            flashMode = FlashMode.TORCH,
+            aeRegions = callerRegions,
+            afRegions = callerRegions,
+            awbRegions = callerRegions,
+        )
+        advanceUntilIdle()
+        callerRegions.clear()
+
+        assertThat(frameGraph.state3A)
+            .isEqualTo(
+                State3A(
+                    aeMode = AeMode.ON,
+                    afMode = AfMode.CONTINUOUS_PICTURE,
+                    awbMode = AwbMode.AUTO,
+                    controlMode = ControlMode.AUTO,
+                    flashMode = FlashMode.TORCH,
+                    aeRegions = listOf(region),
+                    afRegions = listOf(region),
+                    awbRegions = listOf(region),
+                )
+            )
+
+        frameGraph.lock3A(
+            aeLockBehavior = Lock3ABehavior.IMMEDIATE,
+            afLockBehavior = Lock3ABehavior.IMMEDIATE,
+            awbLockBehavior = Lock3ABehavior.IMMEDIATE,
+        )
+        advanceUntilIdle()
+        assertThat(frameGraph.state3A.aeLock).isTrue()
+        assertThat(frameGraph.state3A.afLock).isTrue()
+        assertThat(frameGraph.state3A.awbLock).isTrue()
+
+        frameGraph.unlock3A(ae = true, af = true, awb = true)
+        advanceUntilIdle()
+        assertThat(frameGraph.state3A.aeLock).isFalse()
+        assertThat(frameGraph.state3A.afLock).isFalse()
+        assertThat(frameGraph.state3A.awbLock).isFalse()
+
+        val session = frameGraph.acquireSession()
+        assertThat(session.state3A).isEqualTo(frameGraph.state3A)
+        session.close()
+        assertThrows<IllegalStateException> { session.state3A }
+
+        buffer.close()
+    }
 
     @Test
     fun sessionClose_defaultReset3AOnClose_revertsSessionLocksAndUpdates() = testScope.runTest {
