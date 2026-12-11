@@ -85,7 +85,6 @@ import androidx.camera.core.impl.CaptureConfig;
 import androidx.camera.core.impl.Config;
 import androidx.camera.core.impl.DeferrableSurface;
 import androidx.camera.core.impl.MutableOptionsBundle;
-import androidx.camera.core.impl.SessionConfig;
 import androidx.camera.core.impl.StreamSpec;
 import androidx.camera.core.impl.UseCaseConfig;
 import androidx.camera.core.impl.UseCaseConfigFactory;
@@ -742,9 +741,13 @@ public final class CameraUseCaseAdapter implements Camera {
         }
 
         // Update StreamSpec for UseCases to keep.
-        if (info.getCameraUseCasesToDetach().isEmpty()) {
-            // Only do this if we are not removing UseCase, because updating SessionConfig
-            // when removing UseCases may lead to flickering.
+        if (info.getCameraUseCasesToDetach().isEmpty()
+                || !info.getCameraUseCasesToAttach().isEmpty()) {
+            // Skip this when only removing UseCases, because updating SessionConfig then may lead
+            // to flickering. When new UseCases are attached (including UseCase swaps such as
+            // enabling or disabling StreamSharing), the capture session is reconfigured anyway, so
+            // kept UseCases should be updated with newly calculated implementation options (e.g.
+            // stream use cases).
             for (UseCase useCase : info.getCameraUseCasesToKeep()) {
                 // Assume secondary camera will not have implementation options in dual camera.
                 Map<UseCase, StreamSpec> primaryStreamSpecMap =
@@ -752,8 +755,8 @@ public final class CameraUseCaseAdapter implements Camera {
                 if (primaryStreamSpecMap.containsKey(useCase)) {
                     StreamSpec newStreamSpec = primaryStreamSpecMap.get(useCase);
                     Config config = requireNonNull(newStreamSpec).getImplementationOptions();
-                    if (config != null && hasImplementationOptionChanged(newStreamSpec,
-                            useCase.getSessionConfig())) {
+                    if (config != null && hasImplementationOptionChanged(config,
+                            useCase.getAttachedStreamSpec())) {
                         useCase.updateSuggestedStreamSpecImplementationOptions(config);
                         if (mAttached) {
                             mCameraInternal.onUseCaseUpdated(useCase);
@@ -922,21 +925,25 @@ public final class CameraUseCaseAdapter implements Camera {
     }
 
     /**
-     * Return true if the given StreamSpec has any option with a different value than that
-     * of the given sessionConfig.
+     * Returns true if the given new implementation options differ from the implementation options
+     * of the currently attached StreamSpec, i.e. any option was added, removed or changed.
      */
     private static boolean hasImplementationOptionChanged(
-            StreamSpec streamSpec,
-            SessionConfig sessionConfig) {
-        Config newStreamSpecOptions = streamSpec.getImplementationOptions();
-        Config sessionConfigOptions = sessionConfig.getImplementationOptions();
-        if (requireNonNull(newStreamSpecOptions).listOptions().size()
-                != sessionConfig.getImplementationOptions().listOptions().size()) {
+            @NonNull Config newStreamSpecOptions, @Nullable StreamSpec attachedStreamSpec) {
+        if (attachedStreamSpec == null) {
+            return false;
+        }
+        Config attachedStreamSpecOptions = attachedStreamSpec.getImplementationOptions();
+        if (attachedStreamSpecOptions == null) {
+            return !newStreamSpecOptions.listOptions().isEmpty();
+        }
+        if (newStreamSpecOptions.listOptions().size()
+                != attachedStreamSpecOptions.listOptions().size()) {
             return true;
         }
         for (Config.Option<?> newOption : newStreamSpecOptions.listOptions()) {
-            if (!sessionConfigOptions.containsOption(newOption)
-                    || !Objects.equals(sessionConfigOptions.retrieveOption(newOption),
+            if (!attachedStreamSpecOptions.containsOption(newOption)
+                    || !Objects.equals(attachedStreamSpecOptions.retrieveOption(newOption),
                     newStreamSpecOptions.retrieveOption(newOption))) {
                 return true;
             }
