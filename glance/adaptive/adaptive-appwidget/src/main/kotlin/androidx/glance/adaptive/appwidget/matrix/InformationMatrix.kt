@@ -90,14 +90,6 @@ internal object MatrixDefaults {
     val HeaderSpacing: Dp = 8.dp
 
     /**
-     * Corner radius of the card, `null` for the launcher's own widget radius.
-     *
-     * The design always follows the system radius, which the layouts use from API 31; below API 31
-     * the card is square. A non-`null` radius is applied from API 31 only.
-     */
-    val CornerRadius: Dp? = null
-
-    /**
      * Edge length of the leading component, from the design's 56 dp progress ring. A stacked header
      * gives it less only in a column too narrow for it, and never more.
      */
@@ -312,7 +304,6 @@ internal class LiveResizeSpec(
  * @property padding Padding between the widget bounds and the slots, or `null` for
  *   [MatrixDefaults.padding].
  * @property slotSpacing Vertical gap between the slots, or `null` for [MatrixDefaults.slotSpacing].
- * @property cornerRadius Corner radius of the card, or `null` for [MatrixDefaults.CornerRadius].
  * @property leadingSize Edge length of the leading component, or `null` for
  *   [MatrixDefaults.LeadingSize]. A stacked header still shrinks it to fit its column.
  * @property primaryTextSize Type size of the primary text, or `null` for
@@ -341,7 +332,6 @@ internal class MatrixCardContent(
     actions: List<ActionComponent?> = emptyList(),
     val padding: Dp? = null,
     val slotSpacing: Dp? = null,
-    val cornerRadius: Dp? = null,
     val leadingSize: Dp? = null,
     val primaryTextSize: TextUnit? = null,
     val compactHeader: Boolean = leadingSize != null,
@@ -394,7 +384,6 @@ internal class MatrixBulbContent(
  *   as a graph's bar spacing.
  * @property padding Padding between the widget bounds and the slots.
  * @property slotSpacing Vertical gap between the slots.
- * @property cornerRadius Corner radius of the card, or `null` for the system radius.
  * @property stacked Whether the header slots run down rather than across.
  * @property leading Component in the leading slot, or `null`.
  * @property leadingSize Edge length the leading component is drawn at.
@@ -433,7 +422,6 @@ internal class ResolvedMatrixCard(
     val tiers: SizeTiers,
     val padding: Dp,
     val slotSpacing: Dp,
-    val cornerRadius: Dp?,
     val stacked: Boolean,
     val leading: LeadingComponent?,
     val leadingSize: Dp,
@@ -665,7 +653,6 @@ internal fun resolve(
         tiers = tiers,
         padding = paddingDp.dp,
         slotSpacing = spacingDp.dp,
-        cornerRadius = content.cornerRadius ?: MatrixDefaults.CornerRadius,
         stacked = stacked,
         leading = leading,
         leadingSize = leadingSizeDp.dp,

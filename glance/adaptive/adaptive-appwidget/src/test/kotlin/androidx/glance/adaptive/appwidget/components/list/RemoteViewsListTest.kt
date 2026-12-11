@@ -21,6 +21,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.LocaleList
@@ -1084,7 +1085,8 @@ class RemoteViewsListTest {
         assertThat(rtlRow.paddingLeft).isEqualTo((10 * density).toInt())
         assertThat(rtlRow.paddingRight).isEqualTo((12 * density).toInt())
 
-        // Outlined rows use 12dp corner radius drawable, distinct from Divider's 11dp drawable.
+        // Outlined rows use the system inner corner radius on API 31+, distinct from Divider's 11dp
+        // drawable.
         val outlinedAndDivider =
             inflate(
                 ItemList(
@@ -1099,9 +1101,11 @@ class RemoteViewsListTest {
                     .buildRemoteViews(taps, SizeTiers(WidthTier.W3, HeightTier.H3))
             )
         val rows = collectListRows(outlinedAndDivider)
-        val outlinedBg = rows[0].background as android.graphics.drawable.GradientDrawable
-        val dividerBg = rows[1].background as android.graphics.drawable.GradientDrawable
-        assertThat(outlinedBg.cornerRadius).isWithin(0.5f).of(12 * density)
+        val outlinedBg = rows[0].background as GradientDrawable
+        val dividerBg = rows[1].background as GradientDrawable
+        val expectedInnerRadius =
+            context.resources.getDimension(android.R.dimen.system_app_widget_inner_radius)
+        assertThat(outlinedBg.cornerRadius).isWithin(0.5f).of(expectedInnerRadius)
         assertThat(dividerBg.cornerRadius).isWithin(0.5f).of(11 * density)
     }
 
@@ -1134,6 +1138,62 @@ class RemoteViewsListTest {
                 R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary
             )
         assertThat(reappliedTertiaryView.maxLines).isEqualTo(1)
+    }
+
+    @Test
+    fun itemCards_useSystemInnerCornerRadiusOnApi31Plus() {
+        val expectedInnerRadius =
+            context.resources.getDimension(android.R.dimen.system_app_widget_inner_radius)
+        val styles =
+            listOf(
+                ListItemStyle.Default,
+                ListItemStyle.Focused,
+                ListItemStyle.Neutral,
+                ListItemStyle.Outlined,
+            )
+        val root =
+            inflate(
+                ItemList(
+                        styles.mapIndexed { i, style ->
+                            ListItem.Compact(title = TemplateText("Item $i"), style = style)
+                        }
+                    )
+                    .buildRemoteViews(taps, SizeTiers(WidthTier.W3, HeightTier.H3))
+            )
+        val rows = collectListRows(root)
+        assertThat(rows).hasSize(styles.size)
+        for (row in rows) {
+            val bg = row.background as GradientDrawable
+            assertThat(bg.cornerRadius).isWithin(0.5f).of(expectedInnerRadius)
+        }
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun itemCards_preApi31_fallBackTo16dpCornerRadius() {
+        val density = context.resources.displayMetrics.density
+        val styles =
+            listOf(
+                ListItemStyle.Default,
+                ListItemStyle.Focused,
+                ListItemStyle.Neutral,
+                ListItemStyle.Outlined,
+            )
+        val root =
+            inflate(
+                ItemList(
+                        styles.mapIndexed { i, style ->
+                            ListItem.Compact(title = TemplateText("Item $i"), style = style)
+                        }
+                    )
+                    .buildRemoteViews(taps, SizeTiers(WidthTier.W3, HeightTier.H3))
+            )
+        val rows = collectListRows(root)
+        assertThat(rows).hasSize(styles.size)
+        for (row in rows) {
+            val bg = row.background as GradientDrawable
+            assertThat(bg.cornerRadius).isWithin(0.5f).of(16 * density)
+        }
     }
 
     private fun inflate(rv: android.widget.RemoteViews): View =

@@ -15,11 +15,11 @@
   limitations under the License.
   -->
 <!--
-  Fill of an icon grid tile: the secondary container color with the design's 16dp corner radius.
-  Round on every API level, as a shape drawable needs no runtime radius.
+  Fill of an icon grid tile, rounded to the system inner widget radius on API 31+ (with a 16dp
+  fallback below API 31).
 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <corners android:radius="16dp" />
+    <corners android:radius="@dimen/glance_adaptive_appwidget_remoteviews_inner_corner_radius" />
     <solid android:color="@color/glance_adaptive_appwidget_remoteviews_primary_container" />
 </shape>

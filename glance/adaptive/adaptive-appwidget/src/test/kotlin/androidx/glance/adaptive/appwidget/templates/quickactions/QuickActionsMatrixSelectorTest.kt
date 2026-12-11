@@ -98,15 +98,12 @@ class QuickActionsMatrixSelectorTest {
 
         assertThat((card.leading as Icon).contained).isTrue()
         assertThat(card.padding).isEqualTo(12.dp)
-        assertThat(card.cornerRadius).isEqualTo(32.dp)
         assertThat(card.leadingSize).isEqualTo(56.dp)
         assertThat(card.primaryTextSize).isEqualTo(18.sp)
         assertThat(card.slotSpacing).isEqualTo(18.dp)
         assertThat(card.actions).isEmpty()
         // The short row at H2 sits closer to the header.
         assertThat(card(WidthTier.W3, HeightTier.H2).slotSpacing).isEqualTo(8.dp)
-        assertThat(card(WidthTier.W3, HeightTier.H4, contacts).cornerRadius).isEqualTo(32.dp)
-        assertThat(card(WidthTier.W1, HeightTier.H4).cornerRadius).isEqualTo(32.dp)
     }
 
     @Test
@@ -310,9 +307,8 @@ class QuickActionsMatrixSelectorTest {
         assertThat((withHeader.leading as Icon).contained).isTrue()
         assertThat((withHeader.primary as TemplateText).value).isEqualTo("Start a workout")
         assertThat((withHeader.secondary as TemplateText).value).isEqualTo("Fitbit")
-        // Like Track's header-only card: the matrix's padding and corner radius, and no taps.
+        // Like Track's header-only card: the matrix's padding, and no taps.
         assertThat(withHeader.padding).isNull()
-        assertThat(withHeader.cornerRadius).isNull()
         assertThat(withHeader.trailing).isNull()
         assertThat(withHeader.hero).isNull()
         assertThat(withHeader.actions).isEmpty()

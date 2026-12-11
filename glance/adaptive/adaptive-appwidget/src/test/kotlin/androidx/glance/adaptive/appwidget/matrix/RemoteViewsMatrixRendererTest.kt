@@ -20,6 +20,7 @@ import android.app.Application
 import android.content.Context
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -40,6 +41,7 @@ import androidx.glance.adaptive.appwidget.components.iconbutton.buildRemoteViews
 import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRenderer
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
+import androidx.glance.adaptive.appwidget.templates.quickactions.QuickActionsMatrixSelector
 import androidx.glance.adaptive.appwidget.templates.track.TrackMatrixSelector
 import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
 import androidx.glance.adaptive.core.action.GlanceAdaptiveActionCallback
@@ -55,6 +57,7 @@ import androidx.glance.adaptive.core.slots.IconTile
 import androidx.glance.adaptive.core.slots.Ring
 import androidx.glance.adaptive.core.slots.TemplateText
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
+import androidx.glance.adaptive.core.templates.quickactions.QuickActionsTemplate
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -1419,6 +1422,74 @@ class RemoteViewsMatrixRendererTest {
         val pillVisual = button.getChildAt(0)
         assertThat(pillVisual.width).isEqualTo(52f.dpToPx(density))
         assertThat(pillVisual.height).isEqualTo(32f.dpToPx(density))
+    }
+
+    @Test
+    fun cardAndIconGrid_useSystemOuterAndInnerCornerRadii() {
+        val expectedOuterRadius =
+            context.resources.getDimension(android.R.dimen.system_app_widget_background_radius)
+        val expectedInnerRadius =
+            context.resources.getDimension(android.R.dimen.system_app_widget_inner_radius)
+        val dimensions = Dimensions(264, 176)
+        val surface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(dimensions)
+
+        val quickActions =
+            QuickActionsTemplate(
+                leading = Icon(GLYPH),
+                primary = TemplateText("Quick actions"),
+                actions = listOf(IconTile(GLYPH, "Run", RUN), IconTile(GLYPH, "Walk", RUN)),
+            )
+        val quickActionsRoot =
+            render(QuickActionsMatrixSelector.select(quickActions, surface), dimensions)
+        val quickActionsBg =
+            quickActionsRoot.findViewById<View>(android.R.id.background).background
+                as GradientDrawable
+        assertThat(quickActionsBg.cornerRadius).isWithin(0.5f).of(expectedOuterRadius)
+
+        val gridRow =
+            quickActionsRoot.findViewById<ViewGroup>(
+                R.id.glance_adaptive_appwidget_remoteviews_icon_grid_row
+            )
+        val tileBg = tile(gridRow, 0).background as GradientDrawable
+        assertThat(tileBg.cornerRadius).isWithin(0.5f).of(expectedInnerRadius)
+
+        // Actions-only card and narrow W1 column also use the system outer corner radius.
+        val actionsOnly = QuickActionsTemplate(actions = listOf(IconTile(GLYPH, "Run", RUN)))
+        val actionsOnlyBg =
+            render(QuickActionsMatrixSelector.select(actionsOnly, surface), dimensions)
+                .findViewById<View>(android.R.id.background)
+                .background as GradientDrawable
+        assertThat(actionsOnlyBg.cornerRadius).isWithin(0.5f).of(expectedOuterRadius)
+
+        val narrowDimensions = Dimensions(88, 176)
+        val narrowSurface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(narrowDimensions)
+        val narrowBg =
+            render(QuickActionsMatrixSelector.select(quickActions, narrowSurface), narrowDimensions)
+                .findViewById<View>(android.R.id.background)
+                .background as GradientDrawable
+        assertThat(narrowBg.cornerRadius).isWithin(0.5f).of(expectedOuterRadius)
+
+        val track = TrackTemplate(leading = Ring(progress = 0.5f), primary = TemplateText("11,056"))
+        val trackRoot = render(TrackMatrixSelector.select(track, surface), dimensions)
+        val trackBg =
+            trackRoot.findViewById<View>(android.R.id.background).background as GradientDrawable
+        assertThat(trackBg.cornerRadius).isWithin(0.5f).of(expectedOuterRadius)
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun iconGrid_preApi31_tileFallsBackTo16dpCornerRadius() {
+        val root =
+            render(
+                MatrixCardContent(
+                    hero = IconGrid(listOf(IconTile(GLYPH, "Run", RUN)), columns = 1, rows = 1)
+                ),
+                Dimensions(176, 132),
+            )
+        val gridRow =
+            root.findViewById<ViewGroup>(R.id.glance_adaptive_appwidget_remoteviews_icon_grid_row)
+        val tileBg = tile(gridRow, 0).background as GradientDrawable
+        assertThat(tileBg.cornerRadius).isWithin(0.5f).of(16 * context.density)
     }
 
     private fun tileLabel(tile: View): TextView =

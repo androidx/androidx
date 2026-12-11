@@ -55,7 +55,6 @@ class InformationMatrixTest {
         assertThat(card.padding).isEqualTo(20.dp)
         assertThat(card.slotSpacing).isEqualTo(12.dp)
         assertThat(card.primaryTextSize).isEqualTo(40.sp)
-        assertThat(card.cornerRadius).isNull()
     }
 
     @Test
@@ -66,14 +65,12 @@ class InformationMatrixTest {
                     primary = TemplateText("11,056"),
                     padding = 4.dp,
                     slotSpacing = 2.dp,
-                    cornerRadius = 10.dp,
                 ),
                 at(348, 132),
             )
 
         assertThat(card.padding).isEqualTo(4.dp)
         assertThat(card.slotSpacing).isEqualTo(2.dp)
-        assertThat(card.cornerRadius).isEqualTo(10.dp)
     }
 
     @Test

@@ -154,8 +154,7 @@ public object QuickActionsMatrixSelector :
     /**
      * The header alone, as a card, for an H0 slot tall enough for one (see [fitsMiniHeaderCard]):
      * the header's contained glyph, title and subtitle, or the first action's glyph and label. It
-     * has the matrix's default padding and corner radius, as Track's header-only card has, and no
-     * trailing button.
+     * has the matrix's default padding, as Track's header-only card has, and no trailing button.
      */
     private fun miniHeaderCard(template: QuickActionsTemplate): MatrixContent {
         val first = template.firstAction()
@@ -206,7 +205,6 @@ public object QuickActionsMatrixSelector :
             padding =
                 if (tiers.height == HeightTier.H1) COLUMN_H1_PADDING_DP.dp else CARD_PADDING_DP.dp,
             slotSpacing = COLUMN_SLOT_SPACING_DP.dp,
-            cornerRadius = CARD_CORNER_RADIUS_DP.dp,
             primaryTextSize = COLUMN_TEXT_SIZE_SP.sp,
             hasDroppedSlots =
                 template.leading != null ||
@@ -257,7 +255,6 @@ public object QuickActionsMatrixSelector :
                 } else {
                     HEADER_SLOT_SPACING_DP.dp
                 },
-            cornerRadius = CARD_CORNER_RADIUS_DP.dp,
             leadingSize = HEADER_ICON_SIZE_DP.dp,
             primaryTextSize = HEADER_TEXT_SIZE_SP.sp,
             hasDroppedSlots =
@@ -290,7 +287,6 @@ public object QuickActionsMatrixSelector :
                     showLabels = rowHeightDp >= IconGridDefaults.LabelledTileMinHeight.value,
                 ),
             padding = CARD_PADDING_DP.dp,
-            cornerRadius = CARD_CORNER_RADIUS_DP.dp,
             hasDroppedSlots = template.actions.size > columns * rows,
         )
     }
@@ -330,9 +326,6 @@ public object QuickActionsMatrixSelector :
 
 /** Padding of every Quick Actions card but the narrow column at H1. */
 private const val CARD_PADDING_DP = 12f
-
-/** Corner radius of every Quick Actions card. */
-private const val CARD_CORNER_RADIUS_DP = 32f
 
 /** Edge length of the header's icon circle, and height of its trailing button. */
 private const val HEADER_ICON_SIZE_DP = 56f

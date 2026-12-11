@@ -270,7 +270,6 @@ public object ListMatrixSelector :
                 ),
             padding = headerSpec.padding.dp,
             slotSpacing = headerSpec.slotSpacing.dp,
-            cornerRadius = CARD_CORNER_RADIUS_DP.dp,
             leadingSize =
                 headerSpec.leadingSizeDp.dp.takeIf { emitHeader && headerSpec.hasVisibleLeading },
             primaryTextSize = headerSpec.headerTextSize.sp,
@@ -586,7 +585,6 @@ public object ListMatrixSelector :
 
 private const val CARD_PADDING_DP = 12f
 private const val W1_CARD_PADDING_DP = 8f
-private const val CARD_CORNER_RADIUS_DP = 24f
 private const val CARD_SLOT_SPACING_DP = 4f
 private const val W1_EXPANDED_SLOT_SPACING_DP = 5f
 private const val TALL_SLOT_SPACING_DP = 8f
