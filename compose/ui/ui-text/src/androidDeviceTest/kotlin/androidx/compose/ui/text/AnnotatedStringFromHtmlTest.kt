@@ -44,6 +44,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.android.style.TextDecorationSpan
+import androidx.compose.ui.text.android.style.TypefaceSpan as ComposeTypefaceSpan
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -61,6 +62,7 @@ import androidx.test.filters.SdkSuppress
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
+import org.junit.Assume
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -630,6 +632,56 @@ class AnnotatedStringFromHtmlTest {
         assertThat(decorations.at(9)).isEqualTo(true to true)
     }
 
+    @Test
+    fun fromHtml_namedFontFace_synthesizesBoldAndItalic() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val resolver = createFontFamilyResolver(context)
+        val annotated =
+            AnnotatedString.fromHtml(
+                "<font face=\"sans-serif-condensed\">a<b>b</b><i>c</i><b><i>d</i></b></font>"
+            )
+
+        assertThat(annotated.text).isEqualTo("abcd")
+        val typefaces = resolveTypefaces(annotated, resolver, context)
+
+        assertThat(typefaces.at(0)!!.isBold).isFalse()
+        assertThat(typefaces.at(0)!!.isItalic).isFalse()
+        assertThat(typefaces.at(1)!!.isBold).isTrue()
+        assertThat(typefaces.at(1)!!.isItalic).isFalse()
+        assertThat(typefaces.at(2)!!.isBold).isFalse()
+        assertThat(typefaces.at(2)!!.isItalic).isTrue()
+        assertThat(typefaces.at(3)!!.isBold).isTrue()
+        assertThat(typefaces.at(3)!!.isItalic).isTrue()
+    }
+
+    @Test
+    fun fromHtml_weightedFontFace_preservesWeightAndNestedBold() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val resolver = createFontFamilyResolver(context)
+        val annotated =
+            AnnotatedString.fromHtml(
+                "<font face=\"sans-serif-medium\">a<b>b</b><i>c</i></font><b><font face=\"sans-serif-medium\">d</font></b>"
+            )
+
+        assertThat(annotated.text).isEqualTo("abcd")
+        val typefaces = resolveTypefaces(annotated, resolver, context)
+
+        assertThat(typefaces.at(0)!!.isBold).isFalse()
+        assertThat(typefaces.at(0)!!.isItalic).isFalse()
+        assertThat(typefaces.at(1)!!.isBold).isTrue()
+        assertThat(typefaces.at(2)!!.isItalic).isTrue()
+        assertThat(typefaces.at(3)!!.isBold).isTrue()
+
+        if (Build.VERSION.SDK_INT >= 28) {
+            assertThat(typefaces.at(1)!!.weight).isEqualTo(700)
+            assertThat(typefaces.at(3)!!.weight).isEqualTo(700)
+            val systemMedium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            Assume.assumeTrue(systemMedium.weight == 500)
+            assertThat(typefaces.at(0)!!.weight).isEqualTo(500)
+            assertThat(typefaces.at(2)!!.weight).isEqualTo(500)
+        }
+    }
+
     private class ResolvedParagraphDecorations(
         private val spans: List<Pair<IntRange, TextDecorationSpan>>
     ) {
@@ -666,6 +718,44 @@ class AnnotatedStringFromHtmlTest {
                 (spanned.getSpanStart(span) until spanned.getSpanEnd(span)) to span
             }
         return ResolvedParagraphDecorations(spans)
+    }
+
+    private class ResolvedParagraphTypefaces(
+        private val spans: List<Pair<IntRange, ComposeTypefaceSpan>>
+    ) {
+        fun at(index: Int): Typeface? {
+            var resolved: Typeface? = null
+            for ((range, span) in spans) {
+                if (index in range) {
+                    resolved = span.typeface
+                }
+            }
+            return resolved
+        }
+    }
+
+    private fun resolveTypefaces(
+        annotated: AnnotatedString,
+        resolver: FontFamily.Resolver,
+        context: android.content.Context,
+    ): ResolvedParagraphTypefaces {
+        val intrinsics =
+            AndroidParagraphIntrinsics(
+                text = annotated.text,
+                style = TextStyle.Default,
+                annotations = annotated.spanStyles,
+                placeholders = emptyList(),
+                fontFamilyResolver = resolver,
+                defaultLocaleList = LocaleList("en-US"),
+                density = Density(context),
+                softWrap = true,
+            )
+        val spanned = intrinsics.charSequence as Spanned
+        val spans =
+            spanned.getSpans(0, spanned.length, ComposeTypefaceSpan::class.java).map { span ->
+                (spanned.getSpanStart(span) until spanned.getSpanEnd(span)) to span
+            }
+        return ResolvedParagraphTypefaces(spans)
     }
 
     private fun buildSpannableString(span: Any) =
