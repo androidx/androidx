@@ -19,6 +19,7 @@ package androidx.emoji2.emojipicker
 import android.app.Activity
 import android.content.Context
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.SparseArray
 import android.view.View
 import android.view.ViewGroup
@@ -109,6 +110,7 @@ class EmojiPickerViewTest {
                     .edit()
                     .clear()
                     .commit()
+                EmojiFontRevisionUtil.setEmoji3dFontRevisionForTesting(null)
                 if (EmojiCompat.isConfigured()) {
                     val emojiCompat = EmojiCompat.get()
                     val loaded = CountDownLatch(1)
@@ -165,6 +167,24 @@ class EmojiPickerViewTest {
             assertTrue(mEmojiPickerView.isVisible)
             assertEquals(10, mEmojiPickerView.emojiGridColumns)
         }
+    }
+
+    @Test
+    fun testEmojiPickerView_preWarmsFontRevisionBeforeAnyPopup() {
+        // resetPickerStateRule cleared the cache before EmojiPickerViewTestActivity launched, and
+        // setUp() waited for EmojiPickerView to finish inflating. No popup has been opened; wait
+        // for the concurrent pre-warm coroutine to populate the cache.
+        val deadline = SystemClock.uptimeMillis() + PRE_WARM_TIMEOUT_MS
+        while (
+            EmojiFontRevisionUtil.getCachedFontRevisionForTesting() == null &&
+                SystemClock.uptimeMillis() < deadline
+        ) {
+            SystemClock.sleep(PRE_WARM_POLL_INTERVAL_MS)
+        }
+        assertNotNull(
+            "EmojiPickerView did not pre-warm the emoji font revision",
+            EmojiFontRevisionUtil.getCachedFontRevisionForTesting(),
+        )
     }
 
     @Test
@@ -369,6 +389,8 @@ class EmojiPickerViewTest {
     }
 
     companion object {
+        private const val PRE_WARM_TIMEOUT_MS = 10_000L
+        private const val PRE_WARM_POLL_INTERVAL_MS = 20L
         const val GRINNING_FACE = "\uD83D\uDE00"
         const val NOSE_EMOJI = "\uD83D\uDC43"
         const val NOSE_EMOJI_DARK = "\uD83D\uDC43\uD83C\uDFFF"
