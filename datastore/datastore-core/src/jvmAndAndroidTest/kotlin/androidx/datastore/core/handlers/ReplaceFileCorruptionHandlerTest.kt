@@ -19,12 +19,15 @@ package androidx.datastore.core.handlers
 import androidx.datastore.TestingSerializerConfig
 import androidx.datastore.core.DataStoreImpl
 import androidx.datastore.core.FileStorage
+import androidx.datastore.core.Serializer
 import androidx.datastore.core.TestingSerializer
 import androidx.kruth.assertThat
 import androidx.kruth.assertThrows
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -142,6 +145,36 @@ class ReplaceFileCorruptionHandlerTest {
 
         // Confirm that the error is still thrown since data was never replaced:
         assertThrows<IOException> { store.data.first() }
+    }
+
+    @Test
+    fun testCancelledWritePropagates() = runTest {
+        preSeedData(testFile, 1)
+        val delegate =
+            TestingSerializer(TestingSerializerConfig(failReadWithCorruptionException = true))
+        var cancelNextWrite = true
+        val serializer =
+            object : Serializer<Byte> by delegate {
+                override suspend fun writeTo(t: Byte, output: OutputStream) {
+                    if (cancelNextWrite) {
+                        cancelNextWrite = false
+                        throw CancellationException("Cancelled during replacement write")
+                    }
+                    delegate.writeTo(t, output)
+                }
+            }
+
+        val store =
+            DataStoreImpl<Byte>(
+                FileStorage(serializer) { testFile },
+                corruptionHandler = ReplaceFileCorruptionHandler<Byte> { 10 },
+                context = backgroundScope.coroutineContext,
+            )
+
+        assertThrows<CancellationException> { store.data.first() }
+
+        // Confirm subsequent recovery succeeds once the write is no longer cancelled:
+        assertThat(store.data.first()).isEqualTo(10)
     }
 
     private suspend fun preSeedData(file: File, byte: Byte) {
