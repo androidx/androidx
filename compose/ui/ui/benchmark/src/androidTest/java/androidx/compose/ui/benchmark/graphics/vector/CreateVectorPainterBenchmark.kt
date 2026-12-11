@@ -23,16 +23,26 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.testutils.ComposeTestCase
 import androidx.compose.testutils.ToggleableTestCase
 import androidx.compose.testutils.benchmark.ComposeBenchmarkRule
+import androidx.compose.testutils.benchmark.toggleStateBenchmarkComposeMeasureLayoutDraw
 import androidx.compose.testutils.benchmark.toggleStateBenchmarkDraw
+import androidx.compose.testutils.benchmark.toggleStateBenchmarkRecompose
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.benchmark.R
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathData
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastForEach
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import org.junit.Rule
@@ -58,6 +68,26 @@ class CreateVectorPainterBenchmark {
         benchmarkRule.toggleStateBenchmarkDraw(
             { ResizeVectorPainter() },
             assertOneRecomposition = false,
+        )
+    }
+
+    @Test
+    fun recreateRepeatedSameVectorPainterRecompose() {
+        benchmarkRule.toggleStateBenchmarkRecompose({
+            RepeatedSameVectorPainterTestCase(count = 50)
+        })
+    }
+
+    @Test
+    fun recreateDistinctVectorPaintersRecompose() {
+        benchmarkRule.toggleStateBenchmarkRecompose({ DistinctVectorPaintersTestCase(count = 42) })
+    }
+
+    @Test
+    fun recreateRepeatedSameVectorPainterDraw() {
+        benchmarkRule.toggleStateBenchmarkComposeMeasureLayoutDraw(
+            { RepeatedSameVectorPainterTestCase(count = 50) },
+            invalidateLayoutCache = false,
         )
     }
 }
@@ -123,4 +153,104 @@ private class ResizeVectorPainter : ComposeTestCase, ToggleableTestCase {
             alpha = 1.0f
         }
     }
+}
+
+private class RepeatedSameVectorPainterTestCase(private val count: Int) :
+    ComposeTestCase, ToggleableTestCase {
+
+    private var generation by mutableIntStateOf(0)
+    private val icon = createBenchmarkIcon("shared_icon", 0)
+
+    @Composable
+    override fun Content() {
+        Box {
+            // Keep one instance alive outside key() so the shared DrawCache stays strongly
+            // reachable across GC passes between benchmark iterations.
+            Image(
+                painter = rememberVectorPainter(icon),
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
+            key(generation) {
+                repeat(count) {
+                    Image(
+                        painter = rememberVectorPainter(icon),
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    override fun toggleState() {
+        generation++
+    }
+}
+
+private class DistinctVectorPaintersTestCase(count: Int) : ComposeTestCase, ToggleableTestCase {
+
+    private var generation by mutableIntStateOf(0)
+    private val icons = List(count) { index -> createBenchmarkIcon("icon_$index", index) }
+
+    @Composable
+    override fun Content() {
+        Box {
+            key(generation) {
+                icons.fastForEach { icon ->
+                    Image(
+                        painter = rememberVectorPainter(icon),
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    override fun toggleState() {
+        generation++
+    }
+}
+
+private fun createBenchmarkIcon(name: String, seed: Int): ImageVector {
+    val offset = (seed % 5).toFloat()
+    return ImageVector.Builder(
+            name = name,
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        )
+        .addPath(
+            // Transparent bounding box path (present in many Material vector drawables)
+            pathData =
+                PathData {
+                    moveTo(0f, 0f)
+                    horizontalLineTo(24f)
+                    verticalLineTo(24f)
+                    horizontalLineTo(0f)
+                    close()
+                }
+        )
+        .addGroup(name = "${name}_group")
+        .addPath(
+            fill = SolidColor(Color.Black),
+            pathData =
+                PathData {
+                    moveTo(12f, 2f + offset)
+                    lineTo(15.09f, 8.26f)
+                    lineTo(22f, 9.27f)
+                    lineTo(17f, 14.14f)
+                    lineTo(18.18f, 21.02f)
+                    lineTo(12f, 17.77f)
+                    lineTo(5.82f, 21.02f)
+                    lineTo(7f, 14.14f)
+                    lineTo(2f, 9.27f)
+                    lineTo(8.91f, 8.26f)
+                    close()
+                },
+        )
+        .clearGroup()
+        .build()
 }

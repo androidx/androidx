@@ -181,14 +181,16 @@ public fun rememberVectorPainter(image: ImageVector): VectorPainter {
             null
         }
 
-    val drawCacheProvider =
-        remember(key) {
+    return remember(key) {
+        val drawCacheProvider =
             if (graphicsResourceCache != null) {
+                val genId = image.genId
+                val densityBits = density.density.toBits()
                 DrawCacheProvider { size, config ->
                     val drawCacheKey =
                         VectorDrawCacheKey(
-                            genId = image.genId,
-                            densityBits = density.density.toBits(),
+                            genId = genId,
+                            densityBits = densityBits,
                             width = size.width,
                             height = size.height,
                             config = config,
@@ -198,12 +200,9 @@ public fun rememberVectorPainter(image: ImageVector): VectorPainter {
             } else {
                 null
             }
-        }
-    return remember(key) {
         createVectorPainterFromImageVector(
-            density,
-            image,
-            GroupComponent().apply { createGroupComponent(image.root) },
+            density = density,
+            imageVector = image,
             drawCacheProvider = drawCacheProvider,
         )
     }
@@ -242,7 +241,7 @@ internal class VectorDrawCacheKey(
  */
 public class VectorPainter
 internal constructor(
-    root: GroupComponent = GroupComponent(),
+    sourceImageVector: ImageVector? = null,
     drawCacheProvider: DrawCacheProvider? = null,
 ) : Painter() {
 
@@ -270,12 +269,16 @@ internal constructor(
         }
 
     internal val vector =
-        VectorComponent(root, drawCacheProvider).apply {
-            invalidateCallback = {
-                // Trigger redraw
-                drawInvalidation = Unit
+        VectorComponent(
+                sourceImageVector = sourceImageVector,
+                drawCacheProvider = drawCacheProvider,
+            )
+            .apply {
+                invalidateCallback = {
+                    // Trigger redraw
+                    drawInvalidation = Unit
+                }
             }
-        }
 
     internal val bitmapConfig: ImageBitmapConfig
         get() = vector.cacheBitmapConfig
@@ -412,13 +415,15 @@ internal fun VectorPainter.configureVectorPainter(
 internal fun createVectorPainterFromImageVector(
     density: Density,
     imageVector: ImageVector,
-    root: GroupComponent,
     drawCacheProvider: DrawCacheProvider? = null,
 ): VectorPainter {
     val defaultSize = density.obtainSizePx(imageVector.defaultWidth, imageVector.defaultHeight)
     val viewport =
         obtainViewportSize(defaultSize, imageVector.viewportWidth, imageVector.viewportHeight)
-    return VectorPainter(root, drawCacheProvider)
+    return VectorPainter(
+            sourceImageVector = imageVector,
+            drawCacheProvider = drawCacheProvider,
+        )
         .configureVectorPainter(
             defaultSize = defaultSize,
             viewportSize = viewport,

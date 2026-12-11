@@ -31,6 +31,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,6 +61,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageBitmapConfig
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.compositeOver
@@ -96,6 +98,7 @@ import kotlin.test.assertSame
 import org.junit.Assert
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
@@ -1757,6 +1760,379 @@ class VectorTest {
             cache2,
             "Different ComposeViews in RecyclerView should share the same GraphicsResourceCache",
         )
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun testLazyVectorTreeDeferredUntilDrawAndSkippedOnCacheHit() {
+        val imageVector =
+            ImageVector.Builder(
+                    name = "lazyTreeTest",
+                    defaultWidth = 24.dp,
+                    defaultHeight = 24.dp,
+                    viewportWidth = 24f,
+                    viewportHeight = 24f,
+                )
+                .addPath(
+                    pathData =
+                        PathData {
+                            lineTo(24f, 0f)
+                            lineTo(24f, 24f)
+                            lineTo(0f, 24f)
+                            close()
+                        },
+                    fill = SolidColor(Color.Blue),
+                )
+                .build()
+
+        var painter1InitializedDuringComposition = true
+        var painter2InitializedDuringComposition = true
+        var painter1: VectorPainter? = null
+        var painter2: VectorPainter? = null
+        var showSecond by mutableStateOf(false)
+        var secondSizeDp by mutableStateOf(24.dp)
+        val secondTag = "secondLazyVector"
+
+        rule.setContent {
+            val p1 = rememberVectorPainter(imageVector)
+            if (painter1 == null) {
+                painter1 = p1
+                painter1InitializedDuringComposition = p1.vector.isRootInitialized
+            }
+            Image(painter = p1, contentDescription = null, modifier = Modifier.size(24.dp))
+
+            if (showSecond) {
+                val p2 = rememberVectorPainter(imageVector)
+                if (painter2 == null) {
+                    painter2 = p2
+                    painter2InitializedDuringComposition = p2.vector.isRootInitialized
+                }
+                Image(
+                    painter = p2,
+                    contentDescription = null,
+                    modifier = Modifier.testTag(secondTag).size(secondSizeDp).background(Color.Red),
+                    contentScale = ContentScale.FillBounds,
+                )
+            }
+        }
+
+        rule.waitForIdle()
+        assertFalse(
+            "Vector tree should not be initialized during composition before draw",
+            painter1InitializedDuringComposition,
+        )
+        assertTrue(
+            "First painter should initialize vector tree on DrawCache miss",
+            painter1!!.vector.isRootInitialized,
+        )
+        assertEquals(ImageBitmapConfig.Alpha8, painter1!!.bitmapConfig)
+
+        showSecond = true
+        rule.waitForIdle()
+
+        assertFalse(
+            "Second painter should not initialize vector tree during composition",
+            painter2InitializedDuringComposition,
+        )
+        rule.onNodeWithTag(secondTag).captureToImage().assertPixels { Color.Blue }
+        assertFalse(
+            "Second painter hitting shared DrawCache should never build GroupComponent/PathComponent tree",
+            painter2!!.vector.isRootInitialized,
+        )
+        assertEquals(ImageBitmapConfig.Alpha8, painter2!!.bitmapConfig)
+
+        // Resizing after first draw detaches from shared cache and materializes the tree on demand
+        secondSizeDp = 48.dp
+        rule.waitForIdle()
+        rule.onNodeWithTag(secondTag).captureToImage().assertPixels { Color.Blue }
+        assertTrue(
+            "Resized painter should materialize vector tree when rendering private DrawCache",
+            painter2!!.vector.isRootInitialized,
+        )
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun testLazyVectorTreeMultiColorArgb8888SkippedOnCacheHit() {
+        val imageVector =
+            ImageVector.Builder(
+                    name = "lazyMultiColorTreeTest",
+                    defaultWidth = 24.dp,
+                    defaultHeight = 24.dp,
+                    viewportWidth = 24f,
+                    viewportHeight = 24f,
+                )
+                .addPath(
+                    pathData =
+                        PathData {
+                            lineTo(12f, 0f)
+                            lineTo(12f, 24f)
+                            lineTo(0f, 24f)
+                            close()
+                        },
+                    fill = SolidColor(Color.Blue),
+                )
+                .addPath(
+                    pathData =
+                        PathData {
+                            moveTo(12f, 0f)
+                            lineTo(24f, 0f)
+                            lineTo(24f, 24f)
+                            lineTo(12f, 24f)
+                            close()
+                        },
+                    fill = SolidColor(Color.Green),
+                )
+                .build()
+
+        var painter1: VectorPainter? = null
+        var painter2: VectorPainter? = null
+        var showSecond by mutableStateOf(false)
+        val secondTag = "secondLazyMultiColorVector"
+
+        rule.setContent {
+            Row {
+                val p1 = rememberVectorPainter(imageVector)
+                if (painter1 == null) painter1 = p1
+                Image(painter = p1, contentDescription = null, modifier = Modifier.size(24.dp))
+
+                if (showSecond) {
+                    val p2 = rememberVectorPainter(imageVector)
+                    if (painter2 == null) painter2 = p2
+                    Image(
+                        painter = p2,
+                        contentDescription = null,
+                        modifier = Modifier.testTag(secondTag).size(24.dp).background(Color.Red),
+                        contentScale = ContentScale.FillBounds,
+                    )
+                }
+            }
+        }
+
+        rule.waitForIdle()
+        assertTrue(painter1!!.vector.isRootInitialized)
+        assertEquals(ImageBitmapConfig.Argb8888, painter1!!.bitmapConfig)
+
+        showSecond = true
+        rule.waitForIdle()
+
+        val pixelMap = rule.onNodeWithTag(secondTag).captureToImage().toPixelMap()
+        assertEquals(Color.Blue, pixelMap[pixelMap.width / 4, pixelMap.height / 2])
+        assertEquals(Color.Green, pixelMap[(pixelMap.width * 3) / 4, pixelMap.height / 2])
+        assertFalse(
+            "Second multi-color painter hitting shared DrawCache should not materialize root",
+            painter2!!.vector.isRootInitialized,
+        )
+        assertEquals(ImageBitmapConfig.Argb8888, painter2!!.bitmapConfig)
+    }
+
+    @Test
+    fun testLazyPathComponentAllocationsAndFillType() {
+        val bitmap = ImageBitmap(40, 40)
+        val canvas = Canvas(bitmap)
+        val drawScope = CanvasDrawScope()
+
+        // 1. Path with no fill and no stroke (e.g. transparent bounding box path) never allocates
+        val emptyBrushPath =
+            PathComponent().apply {
+                pathData = PathData {
+                    moveTo(0f, 0f)
+                    lineTo(40f, 0f)
+                    lineTo(40f, 40f)
+                    lineTo(0f, 40f)
+                    close()
+                }
+            }
+        assertFalse(emptyBrushPath.hasAllocatedPath)
+        assertFalse(emptyBrushPath.hasAllocatedRenderPath)
+        drawScope.draw(Density(1f), LayoutDirection.Ltr, canvas, Size(40f, 40f)) {
+            with(emptyBrushPath) { draw() }
+        }
+        assertFalse(emptyBrushPath.hasAllocatedPath)
+        assertFalse(emptyBrushPath.hasAllocatedRenderPath)
+
+        // Assigning a fill later without changing pathData must still populate and render the path.
+        emptyBrushPath.fill = SolidColor(Color.Blue)
+        drawScope.draw(Density(1f), LayoutDirection.Ltr, canvas, Size(40f, 40f)) {
+            drawRect(Color.Red)
+            with(emptyBrushPath) { draw() }
+        }
+        assertTrue(emptyBrushPath.hasAllocatedPath)
+        assertFalse(emptyBrushPath.hasAllocatedRenderPath)
+        assertEquals(Color.Blue, bitmap.toPixelMap()[20, 20])
+
+        // 1b. Stroke-only path (fill == null, stroke != null) also allocates and renders on draw.
+        val strokeOnlyPath =
+            PathComponent().apply {
+                stroke = SolidColor(Color.Blue)
+                strokeLineWidth = 8f
+                pathData = PathData {
+                    moveTo(0f, 20f)
+                    lineTo(40f, 20f)
+                }
+            }
+        assertFalse(strokeOnlyPath.hasAllocatedPath)
+        drawScope.draw(Density(1f), LayoutDirection.Ltr, canvas, Size(40f, 40f)) {
+            drawRect(Color.Red)
+            with(strokeOnlyPath) { draw() }
+        }
+        assertTrue(strokeOnlyPath.hasAllocatedPath)
+        assertFalse(strokeOnlyPath.hasAllocatedRenderPath)
+        assertEquals(Color.Blue, bitmap.toPixelMap()[20, 20])
+
+        // 2. Non-trimmed path allocates only 1 Path (no separate renderPath) and preserves EvenOdd
+        val evenOddPath =
+            PathComponent().apply {
+                pathFillType = PathFillType.EvenOdd
+                fill = SolidColor(Color.Green)
+                pathData = PathData {
+                    // Outer 40x40 square
+                    moveTo(0f, 0f)
+                    lineTo(40f, 0f)
+                    lineTo(40f, 40f)
+                    lineTo(0f, 40f)
+                    close()
+                    // Inner 20x20 hole (same winding, cut out by EvenOdd)
+                    moveTo(10f, 10f)
+                    lineTo(30f, 10f)
+                    lineTo(30f, 30f)
+                    lineTo(10f, 30f)
+                    close()
+                }
+            }
+        assertFalse(evenOddPath.hasAllocatedPath)
+        assertFalse(evenOddPath.hasAllocatedRenderPath)
+
+        drawScope.draw(Density(1f), LayoutDirection.Ltr, canvas, Size(40f, 40f)) {
+            drawRect(Color.Red)
+            with(evenOddPath) { draw() }
+        }
+        assertTrue(evenOddPath.hasAllocatedPath)
+        assertFalse(evenOddPath.hasAllocatedRenderPath)
+        val pixels = bitmap.toPixelMap()
+        assertEquals(Color.Green, pixels[5, 5])
+        assertEquals(Color.Red, pixels[20, 20])
+
+        // 3. Enabling trimPath allocates renderPath lazily; restoring untrimmed reuses single path
+        // while keeping PathFillType.EvenOdd intact
+        evenOddPath.trimPathStart = 0.1f
+        evenOddPath.trimPathEnd = 0.9f
+        drawScope.draw(Density(1f), LayoutDirection.Ltr, canvas, Size(40f, 40f)) {
+            with(evenOddPath) { draw() }
+        }
+        assertTrue(evenOddPath.hasAllocatedRenderPath)
+
+        evenOddPath.trimPathStart = DefaultTrimPathStart
+        evenOddPath.trimPathEnd = DefaultTrimPathEnd
+        drawScope.draw(Density(1f), LayoutDirection.Ltr, canvas, Size(40f, 40f)) {
+            drawRect(Color.Red)
+            with(evenOddPath) { draw() }
+        }
+        assertFalse(evenOddPath.hasAllocatedRenderPath)
+        val restoredPixels = bitmap.toPixelMap()
+        assertEquals(Color.Green, restoredPixels[5, 5])
+        assertEquals(Color.Red, restoredPixels[20, 20])
+    }
+
+    @Test
+    fun testGroupComponentIdentityTransformFastPath() {
+        val bitmap = ImageBitmap(40, 40)
+        val canvas = Canvas(bitmap)
+        val drawScope = CanvasDrawScope()
+
+        // 20x20 square in the top-left quadrant: [0, 20] x [0, 20]
+        val topLeftSquare =
+            PathComponent().apply {
+                fill = SolidColor(Color.Blue)
+                pathData = PathData {
+                    moveTo(0f, 0f)
+                    lineTo(20f, 0f)
+                    lineTo(20f, 20f)
+                    lineTo(0f, 20f)
+                    close()
+                }
+            }
+        val group = GroupComponent().apply { insertAt(0, topLeftSquare) }
+
+        // 1. Identity transform skips Matrix allocation and renders children in top-left quadrant.
+        drawScope.draw(Density(1f), LayoutDirection.Ltr, canvas, Size(40f, 40f)) {
+            drawRect(Color.Red)
+            with(group) { draw() }
+        }
+        assertFalse(group.hasAllocatedMatrix)
+        bitmap.toPixelMap().let { pixels ->
+            assertEquals(Color.Blue, pixels[10, 10])
+            assertEquals(Color.Red, pixels[30, 10])
+        }
+
+        // 2. Identity transform with non-empty clipPathData clips without allocating Matrix, and
+        // clearing clipPathData stops applying the stale clipPath.
+        group.clipPathData = PathData {
+            moveTo(0f, 0f)
+            lineTo(10f, 0f)
+            lineTo(10f, 20f)
+            lineTo(0f, 20f)
+            close()
+        }
+        drawScope.draw(Density(1f), LayoutDirection.Ltr, canvas, Size(40f, 40f)) {
+            drawRect(Color.Red)
+            with(group) { draw() }
+        }
+        assertFalse(group.hasAllocatedMatrix)
+        bitmap.toPixelMap().let { pixels ->
+            assertEquals(Color.Blue, pixels[5, 10])
+            assertEquals(Color.Red, pixels[15, 10])
+        }
+
+        group.clipPathData = EmptyPath
+        drawScope.draw(Density(1f), LayoutDirection.Ltr, canvas, Size(40f, 40f)) {
+            drawRect(Color.Red)
+            with(group) { draw() }
+        }
+        assertFalse(group.hasAllocatedMatrix)
+        bitmap.toPixelMap().let { pixels ->
+            assertEquals(Color.Blue, pixels[5, 10])
+            assertEquals(Color.Blue, pixels[15, 10])
+        }
+
+        // 2b. Non-zero pivot with identity rotation/scale/translation still skips Matrix
+        // allocation.
+        group.pivotX = 20f
+        group.pivotY = 20f
+        drawScope.draw(Density(1f), LayoutDirection.Ltr, canvas, Size(40f, 40f)) {
+            drawRect(Color.Red)
+            with(group) { draw() }
+        }
+        assertFalse(group.hasAllocatedMatrix)
+        bitmap.toPixelMap().let { pixels ->
+            assertEquals(Color.Blue, pixels[10, 10])
+            assertEquals(Color.Red, pixels[30, 10])
+        }
+
+        // 3. Non-identity transform allocates Matrix and rotates top-left quadrant to top-right.
+        group.rotation = 90f
+        drawScope.draw(Density(1f), LayoutDirection.Ltr, canvas, Size(40f, 40f)) {
+            drawRect(Color.Red)
+            with(group) { draw() }
+        }
+        assertTrue(group.hasAllocatedMatrix)
+        bitmap.toPixelMap().let { pixels ->
+            assertEquals(Color.Red, pixels[10, 10])
+            assertEquals(Color.Blue, pixels[30, 10])
+        }
+
+        // 4. Returning to default identity values must not apply the stale groupMatrix.
+        group.rotation = DefaultRotation
+        group.pivotX = DefaultPivotX
+        group.pivotY = DefaultPivotY
+        drawScope.draw(Density(1f), LayoutDirection.Ltr, canvas, Size(40f, 40f)) {
+            drawRect(Color.Red)
+            with(group) { draw() }
+        }
+        bitmap.toPixelMap().let { pixels ->
+            assertEquals(Color.Blue, pixels[10, 10])
+            assertEquals(Color.Red, pixels[30, 10])
+        }
     }
 
     // captureToImage() requires API level 26

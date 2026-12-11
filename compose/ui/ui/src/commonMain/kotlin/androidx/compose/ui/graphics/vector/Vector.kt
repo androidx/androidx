@@ -16,6 +16,7 @@
 
 package androidx.compose.ui.graphics.vector
 
+import androidx.collection.MutableObjectList
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -111,13 +112,26 @@ public sealed class VNode {
 }
 
 internal class VectorComponent(
-    val root: GroupComponent,
+    // Retained as a val (not cleared on root materialization) so caches holding weak references to
+    // ImageVector do not evict the source ImageVector while this painter is still composed.
+    private val sourceImageVector: ImageVector? = null,
     private val drawCacheProvider: DrawCacheProvider? = null,
 ) : VNode() {
 
-    init {
-        root.invalidateListener = { doInvalidate() }
-    }
+    private var _root: GroupComponent? = null
+
+    val root: GroupComponent
+        get() =
+            _root
+                ?: GroupComponent()
+                    .apply {
+                        sourceImageVector?.let { createGroupComponent(it.root) }
+                        invalidateListener = { doInvalidate() }
+                    }
+                    .also { _root = it }
+
+    internal val isRootInitialized: Boolean
+        get() = _root != null
 
     var name: String = DefaultGroupName
 
@@ -159,7 +173,15 @@ internal class VectorComponent(
     fun DrawScope.draw(alpha: Float, colorFilter: ColorFilter?) {
         // If the content of the vector has changed, or we are drawing a different size
         // update the cached image to ensure we are scaling the vector appropriately
-        val isOneColor = root.isTintable && root.tintColor.isSpecified
+        val currentRoot = _root
+        val rootTintColor =
+            when {
+                currentRoot != null ->
+                    if (currentRoot.isTintable) currentRoot.tintColor else Color.Unspecified
+                sourceImageVector != null -> sourceImageVector.contentTintColor
+                else -> Color.Unspecified
+            }
+        val isOneColor = rootTintColor.isSpecified
         val targetImageConfig =
             if (
                 isOneColor &&
@@ -226,7 +248,7 @@ internal class VectorComponent(
         if (needsRender || cacheChanged) {
             tintFilter =
                 if (targetImageConfig == ImageBitmapConfig.Alpha8) {
-                    ColorFilter.tint(root.tintColor.toOpaque())
+                    ColorFilter.tint(rootTintColor.toOpaque())
                 } else {
                     null
                 }
@@ -302,7 +324,7 @@ internal class PathComponent : VNode() {
     var pathFillType = DefaultFillType
         set(value) {
             field = value
-            renderPath.fillType = value
+            _renderPath?.fillType = value
             invalidate()
         }
 
@@ -373,67 +395,105 @@ internal class PathComponent : VNode() {
 
     private var strokeStyle: Stroke? = null
 
-    private val path = Path()
-    private var renderPath = path
-
+    private var _path: Path? = null
+    private var _renderPath: Path? = null
     private var _tmpPath: Path? = null
-    private val tmpPath: Path
-        get() {
-            val localTmp = _tmpPath
-            if (localTmp != null) return localTmp
+    private var _pathMeasure: PathMeasure? = null
 
-            return Path().also { _tmpPath = it }
+    internal val hasAllocatedPath: Boolean
+        get() = _path != null
+
+    internal val hasAllocatedRenderPath: Boolean
+        get() = _renderPath != null && _renderPath !== _path
+
+    private fun obtainPath(): Path {
+        var target = _path
+        if (target == null) {
+            target = Path()
+            _path = target
         }
-
-    private val pathMeasure: PathMeasure by lazy(LazyThreadSafetyMode.NONE) { PathMeasure() }
-
-    private fun updatePath() {
-        // The call below resets the path
-        pathData.toPath(path)
-        updateRenderPath()
+        return target
     }
 
-    private fun updateRenderPath() {
+    private val tmpPath: Path
+        get() {
+            var localTmp = _tmpPath
+            if (localTmp == null) {
+                localTmp = Path()
+                _tmpPath = localTmp
+            }
+            return localTmp
+        }
+
+    private val pathMeasure: PathMeasure
+        get() {
+            var measure = _pathMeasure
+            if (measure == null) {
+                measure = PathMeasure()
+                _pathMeasure = measure
+            }
+            return measure
+        }
+
+    private fun updatePath(): Path {
+        val targetPath = obtainPath()
+        // The call below resets the path
+        pathData.toPath(targetPath)
+        return updateRenderPath(targetPath)
+    }
+
+    private fun updateRenderPath(sourcePath: Path = obtainPath()): Path {
+        val targetRenderPath: Path
         if (trimPathStart == DefaultTrimPathStart && trimPathEnd == DefaultTrimPathEnd) {
-            renderPath = path
+            targetRenderPath = sourcePath
+            _renderPath = targetRenderPath
         } else {
-            if (renderPath == path) {
-                renderPath = Path()
+            val currentRenderPath = _renderPath
+            if (currentRenderPath == null || currentRenderPath === sourcePath) {
+                targetRenderPath = Path()
+                _renderPath = targetRenderPath
             } else {
-                // Rewind unsets the fill type so reset it here
-                val fillType = renderPath.fillType
-                renderPath.rewind()
-                renderPath.fillType = fillType
+                targetRenderPath = currentRenderPath
+                targetRenderPath.rewind()
             }
 
-            pathMeasure.setPath(path, false)
-            val length = pathMeasure.length
+            val measure = pathMeasure
+            measure.setPath(sourcePath, false)
+            val length = measure.length
             val start = ((trimPathStart + trimPathOffset) % 1f) * length
             val end = ((trimPathEnd + trimPathOffset) % 1f) * length
             if (start > end) {
                 val dstPath = tmpPath
                 dstPath.reset()
-                pathMeasure.getSegment(start, length, dstPath, true)
-                renderPath.addPath(dstPath)
+                measure.getSegment(start, length, dstPath, true)
+                targetRenderPath.addPath(dstPath)
                 dstPath.reset()
-                pathMeasure.getSegment(0f, end, dstPath, true)
-                renderPath.addPath(dstPath)
+                measure.getSegment(0f, end, dstPath, true)
+                targetRenderPath.addPath(dstPath)
             } else {
-                pathMeasure.getSegment(start, end, renderPath, true)
+                measure.getSegment(start, end, targetRenderPath, true)
             }
         }
+        targetRenderPath.fillType = pathFillType
+        return targetRenderPath
     }
 
     override fun DrawScope.draw() {
-        if (isPathDirty) {
-            updatePath()
-        } else if (isTrimPathDirty) {
-            updateRenderPath()
+        if (fill == null && stroke == null) {
+            return
         }
+        val targetRenderPath =
+            if (isPathDirty) {
+                updatePath()
+            } else if (isTrimPathDirty) {
+                updateRenderPath()
+            } else {
+                _renderPath ?: updatePath()
+            }
         isPathDirty = false
         isTrimPathDirty = false
 
-        fill?.let { drawPath(renderPath, brush = it, alpha = fillAlpha) }
+        fill?.let { drawPath(targetRenderPath, brush = it, alpha = fillAlpha) }
         stroke?.let {
             var targetStroke = strokeStyle
             if (isStrokeDirty || targetStroke == null) {
@@ -442,15 +502,18 @@ internal class PathComponent : VNode() {
                 strokeStyle = targetStroke
                 isStrokeDirty = false
             }
-            drawPath(renderPath, brush = it, alpha = strokeAlpha, style = targetStroke)
+            drawPath(targetRenderPath, brush = it, alpha = strokeAlpha, style = targetStroke)
         }
     }
 
-    override fun toString() = path.toString()
+    override fun toString() = _path?.toString() ?: ""
 }
 
 internal class GroupComponent : VNode() {
     private var groupMatrix: Matrix? = null
+
+    internal val hasAllocatedMatrix: Boolean
+        get() = groupMatrix != null
 
     private val children = mutableListOf<VNode>()
 
@@ -474,18 +537,13 @@ internal class GroupComponent : VNode() {
      * tinted in order to save on memory overhead.
      */
     private fun markTintForBrush(brush: Brush?) {
-        if (!isTintable) {
-            return
-        }
-        if (brush != null) {
-            if (brush is SolidColor) {
-                markTintForColor(brush.value)
-            } else {
-                // If the brush is not a solid color then we require a explicit ARGB channels in the
-                // cached bitmap
-                markNotTintable()
-            }
-        }
+        if (!isTintable) return
+        mergeTintForBrush(
+            brush = brush,
+            currentTint = tintColor,
+            onTintColor = { tintColor = it },
+            onNotTintable = { markNotTintable() },
+        )
     }
 
     /**
@@ -494,21 +552,13 @@ internal class GroupComponent : VNode() {
      * tinted in order to save on memory overhead.
      */
     private fun markTintForColor(color: Color) {
-        if (!isTintable) {
-            return
-        }
-
-        if (color.isSpecified) {
-            if (tintColor.isUnspecified) {
-                // Initial color has not been specified, initialize the target color to the
-                // one provided
-                tintColor = color
-            } else if (!tintColor.rgbEqual(color)) {
-                // The given color does not match the rgb channels if our previous color
-                // Therefore we require explicit ARGB channels in the cached bitmap
-                markNotTintable()
-            }
-        }
+        if (!isTintable) return
+        mergeTintForColor(
+            color = color,
+            currentTint = tintColor,
+            onTintColor = { tintColor = it },
+            onNotTintable = { markNotTintable() },
+        )
     }
 
     private fun markTintForVNode(node: VNode) {
@@ -624,8 +674,20 @@ internal class GroupComponent : VNode() {
         get() = children.size
 
     private var isMatrixDirty = true
+    private var hasMatrixTransform = false
 
     private fun updateMatrix() {
+        if (
+            rotation == DefaultRotation &&
+                scaleX == DefaultScaleX &&
+                scaleY == DefaultScaleY &&
+                translationX == DefaultTranslationX &&
+                translationY == DefaultTranslationY
+        ) {
+            hasMatrixTransform = false
+            return
+        }
+        hasMatrixTransform = true
         val matrix: Matrix
         val target = groupMatrix
         if (target == null) {
@@ -697,13 +759,20 @@ internal class GroupComponent : VNode() {
             isClipPathDirty = false
         }
 
-        withTransform({
-            groupMatrix?.let { transform(it) }
-            val targetClip = clipPath
-            if (willClipPath && targetClip != null) {
-                clipPath(targetClip)
+        val matrix = if (hasMatrixTransform) groupMatrix else null
+        val targetClip = if (willClipPath) clipPath else null
+        if (matrix != null || targetClip != null) {
+            withTransform({
+                if (matrix != null) {
+                    transform(matrix)
+                }
+                if (targetClip != null) {
+                    clipPath(targetClip)
+                }
+            }) {
+                children.fastForEach { node -> with(node) { this@draw.draw() } }
             }
-        }) {
+        } else {
             children.fastForEach { node -> with(node) { this@draw.draw() } }
         }
     }
@@ -713,6 +782,93 @@ internal class GroupComponent : VNode() {
         children.fastForEach { node -> sb.append("\t").append(node.toString()).append("\n") }
         return sb.toString()
     }
+}
+
+/**
+ * Merges [brush] into a single-color tint state represented by [currentTint], invoking
+ * [onTintColor] when the first specified solid color is encountered or [onNotTintable] if [brush]
+ * is not a [SolidColor] or conflicts with [currentTint]'s RGB channels.
+ */
+private inline fun mergeTintForBrush(
+    brush: Brush?,
+    currentTint: Color,
+    onTintColor: (Color) -> Unit,
+    onNotTintable: () -> Unit,
+) {
+    if (brush == null) return
+    if (brush is SolidColor) {
+        mergeTintForColor(brush.value, currentTint, onTintColor, onNotTintable)
+    } else {
+        // If the brush is not a solid color then we require explicit ARGB channels in the cached
+        // bitmap
+        onNotTintable()
+    }
+}
+
+/**
+ * Merges [color] into a single-color tint state represented by [currentTint], invoking
+ * [onTintColor] when [currentTint] is unspecified or [onNotTintable] if [color]'s RGB channels
+ * conflict with [currentTint].
+ */
+private inline fun mergeTintForColor(
+    color: Color,
+    currentTint: Color,
+    onTintColor: (Color) -> Unit,
+    onNotTintable: () -> Unit,
+) {
+    if (color.isSpecified) {
+        if (currentTint.isUnspecified) {
+            onTintColor(color)
+        } else if (!currentTint.rgbEqual(color)) {
+            onNotTintable()
+        }
+    }
+}
+
+/**
+ * Computes the opaque single solid RGB [Color] shared by all paths in [root], or
+ * [Color.Unspecified] if [root] contains no specified solid color, multiple distinct RGB colors, or
+ * any non-[SolidColor] brush.
+ */
+internal fun computeSingleTintColor(root: VectorGroup): Color {
+    var tintColor = Color.Unspecified
+    var pending: MutableObjectList<VectorGroup>? = null
+    var current: VectorGroup? = root
+    while (current != null) {
+        for (i in 0 until current.size) {
+            when (val child = current[i]) {
+                is VectorPath -> {
+                    mergeTintForBrush(
+                        brush = child.fill,
+                        currentTint = tintColor,
+                        onTintColor = { tintColor = it },
+                        onNotTintable = {
+                            return Color.Unspecified
+                        },
+                    )
+                    mergeTintForBrush(
+                        brush = child.stroke,
+                        currentTint = tintColor,
+                        onTintColor = { tintColor = it },
+                        onNotTintable = {
+                            return Color.Unspecified
+                        },
+                    )
+                }
+                is VectorGroup -> {
+                    val stack = pending ?: MutableObjectList<VectorGroup>(4).also { pending = it }
+                    stack.add(child)
+                }
+            }
+        }
+        current =
+            if (pending != null && pending.isNotEmpty()) {
+                pending.removeAt(pending.size - 1)
+            } else {
+                null
+            }
+    }
+    return if (tintColor.isSpecified) tintColor.toOpaque() else Color.Unspecified
 }
 
 /**
