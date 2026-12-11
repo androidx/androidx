@@ -39,7 +39,7 @@
         - type: CORE_TEXT
           id: -5
           x: 116.8
-          y: 487.0
+          y: 0.0
           width: 100.0
           height: 10.0
           visibility: VISIBLE
@@ -62,7 +62,7 @@
         - type: CORE_TEXT
           id: -7
           x: 333.6
-          y: 487.0
+          y: 0.0
           width: 100.0
           height: 10.0
           visibility: VISIBLE
@@ -85,7 +85,7 @@
         - type: CORE_TEXT
           id: -9
           x: 550.4
-          y: 487.0
+          y: 0.0
           width: 100.0
           height: 10.0
           visibility: VISIBLE
@@ -108,7 +108,7 @@
         - type: CORE_TEXT
           id: -11
           x: 767.2
-          y: 487.0
+          y: 0.0
           width: 100.0
           height: 10.0
           visibility: VISIBLE

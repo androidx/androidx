@@ -35,7 +35,7 @@
           y: 0.0
           width: 1000.0
           height: 200.0
-          visibility: OVERRIDE_VISIBLE
+          visibility: VISIBLE
           list:
           - type: ComponentModifiers
             modifiers:
@@ -51,7 +51,7 @@
             y: 50.0
             width: 400.0
             height: 100.0
-            visibility: OVERRIDE_VISIBLE
+            visibility: VISIBLE
             list:
             - {type: TextData, textId: 42, text: Constrained Large}
             - type: ComponentModifiers
@@ -95,8 +95,8 @@
             horizontalPositioning: START
           - type: BOX
             id: -11
-            x: 400.0
-            y: 50.0
+            x: 0.0
+            y: 0.0
             width: 200.0
             height: 100.0
             visibility: OVERRIDE_GONE
@@ -190,7 +190,7 @@
           y: 0.0
           width: 1000.0
           height: 200.0
-          visibility: OVERRIDE_VISIBLE
+          visibility: VISIBLE
           list:
           - type: ComponentModifiers
             modifiers:
@@ -206,7 +206,7 @@
             y: 50.0
             width: 400.0
             height: 100.0
-            visibility: OVERRIDE_VISIBLE
+            visibility: VISIBLE
             list:
             - {type: TextData, textId: 42, text: Constrained Large}
             - type: ComponentModifiers
@@ -250,8 +250,8 @@
             horizontalPositioning: START
           - type: BOX
             id: -11
-            x: 400.0
-            y: 50.0
+            x: 0.0
+            y: 0.0
             width: 200.0
             height: 100.0
             visibility: OVERRIDE_GONE
@@ -345,7 +345,7 @@
           y: 0.0
           width: 450.0
           height: 200.0
-          visibility: OVERRIDE_VISIBLE
+          visibility: VISIBLE
           list:
           - type: ComponentModifiers
             modifiers:
@@ -361,7 +361,7 @@
             y: 50.0
             width: 400.0
             height: 100.0
-            visibility: OVERRIDE_VISIBLE
+            visibility: VISIBLE
             list:
             - {type: TextData, textId: 42, text: Constrained Large}
             - type: ComponentModifiers
@@ -405,8 +405,8 @@
             horizontalPositioning: START
           - type: BOX
             id: -11
-            x: 125.0
-            y: 50.0
+            x: 0.0
+            y: 0.0
             width: 200.0
             height: 100.0
             visibility: OVERRIDE_GONE
@@ -500,7 +500,7 @@
           y: 0.0
           width: 300.0
           height: 200.0
-          visibility: OVERRIDE_VISIBLE
+          visibility: VISIBLE
           list:
           - type: ComponentModifiers
             modifiers:
@@ -512,7 +512,7 @@
               dimensionModifierType: EXACT
           - type: BOX
             id: -7
-            x: -50.0
+            x: 25.0
             y: 50.0
             width: 400.0
             height: 100.0
@@ -564,7 +564,7 @@
             y: 50.0
             width: 200.0
             height: 100.0
-            visibility: OVERRIDE_VISIBLE
+            visibility: VISIBLE
             list:
             - {type: TextData, textId: 43, text: Small}
             - type: ComponentModifiers
