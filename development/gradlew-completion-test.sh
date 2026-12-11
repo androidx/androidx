@@ -69,7 +69,8 @@ setup_fixture() {
 
   mkdir -p \
     "${root}/home" \
-    "${support_dir}/xr/scenecore/scenecore/src" \
+    "${support_dir}/xr/scenecore/scenecore/src/test/kotlin/androidx/xr/scenecore/sub" \
+    "${support_dir}/xr/compose/compose/samples/src/androidTest/kotlin/androidx/xr/compose/samples" \
     "${support_dir}/playground-projects/activity-playground/app/subdir" \
     "${support_dir}/playground-projects/kts-only/app" \
     "${support_dir}/buildSrc/private" \
@@ -82,8 +83,62 @@ includeProject(":core:core", [BuildType.MAIN])
 includeProject(":core:core-ktx", [BuildType.MAIN])
 includeProject(":core:core:integration-tests:testapp", [BuildType.MAIN])
 includeProject(":compose:ui:ui", [BuildType.COMPOSE])
+includeProject(":xr:compose:compose:compose-samples", "xr/compose/compose/samples", [BuildType.XR])
 includeProject(":xr:scenecore:scenecore", [BuildType.MAIN])
 includeProject(":xr:scenecore:scenecore-testing", [BuildType.MAIN])
+EOF
+
+  touch \
+    "${support_dir}/xr/scenecore/scenecore/build.gradle" \
+    "${support_dir}/xr/compose/compose/samples/build.gradle"
+
+  cat > "${support_dir}/xr/scenecore/scenecore/src/test/kotlin/androidx/xr/scenecore/AlphaTest.kt" <<'EOF'
+package androidx.xr.scenecore
+
+class AlphaTest {
+  @Test
+  // fun commentedOut() {}
+  fun alphaOne() {}
+
+  @Test fun alphaTwo() {}
+
+  private fun helper() {}
+
+  fun testLegacyCase() {}
+}
+EOF
+
+  cat > "${support_dir}/xr/scenecore/scenecore/src/test/kotlin/androidx/xr/scenecore/BetaTest.kt" <<'EOF'
+package androidx.xr.scenecore
+
+class BetaTest {
+  @kotlin.test.Test
+  fun betaRun() {}
+}
+EOF
+
+  cat > "${support_dir}/xr/scenecore/scenecore/src/test/kotlin/androidx/xr/scenecore/sub/GammaTest.kt" <<'EOF'
+package androidx.xr.scenecore.sub
+
+class GammaTest {
+  @Test
+  fun gammaWorks() {}
+}
+EOF
+
+  cat > "${support_dir}/xr/scenecore/scenecore/src/test/kotlin/androidx/xr/scenecore/TestHelper.kt" <<'EOF'
+package androidx.xr.scenecore
+
+object TestHelper
+EOF
+
+  cat > "${support_dir}/xr/compose/compose/samples/src/androidTest/kotlin/androidx/xr/compose/samples/SampleUiTest.kt" <<'EOF'
+package androidx.xr.compose.samples
+
+class SampleUiTest {
+  @Test
+  fun showsSample() {}
+}
 EOF
 
   cat > "${support_dir}/playground-projects/activity-playground/settings.gradle" <<'EOF'
@@ -142,11 +197,13 @@ run_bash_suite() {
   alias grep='grep -E'
   alias awk='false'
   alias sort='false'
+  alias find='false'
+  alias head='false'
 
   # shellcheck source=/dev/null
   source "$COMPLETION_SCRIPT"
 
-  unalias grep awk sort
+  unalias grep awk sort find head
   shopt -u expand_aliases
 
   assert_eq "COMP_WORDBREAKS unchanged after source" "$original_wordbreaks" "$COMP_WORDBREAKS"
@@ -282,7 +339,50 @@ run_bash_suite() {
   )"
   assert_eq "bash 3.2 fallback completes files and dirs outside AndroidX" "foo.txt|mydir/|settings.gradle" "$reply"
 
-  # 12. COMP_WORDBREAKS still untouched after all completion runs
+  # 12. --tests unit test class, package auto-collapse, method, and fallback completion
+  output="$(run_bash_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:test --tests ")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash --tests collapses shared package prefix" "androidx.xr.scenecore." "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:test --tests androidx.xr.scenecore.")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash --tests lists classes and subpackages (excluding helper)" "androidx.xr.scenecore.AlphaTest|androidx.xr.scenecore.BetaTest|androidx.xr.scenecore.sub." "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:test --tests=androidx.xr.scenecore.Al")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash --tests= trims up to = for single class" "androidx.xr.scenecore.AlphaTest" "$reply"
+  assert_eq "bash --tests= single class keeps nospace" "-o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:test --tests androidx.xr.scenecore.AlphaTest.")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash --tests dot method completion excludes commented and private helpers" "androidx.xr.scenecore.AlphaTest.alphaOne|androidx.xr.scenecore.AlphaTest.alphaTwo|androidx.xr.scenecore.AlphaTest.testLegacyCase" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:test --tests androidx.xr.scenecore.AlphaTest.alphaO")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash --tests single method match" "androidx.xr.scenecore.AlphaTest.alphaOne" "$reply"
+  assert_eq "bash --tests single method restores space" "+o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:test --tests AlphaTest#alphaO")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash --tests simple class #method completion (BSD head -n 1 path)" "AlphaTest#alphaOne" "$reply"
+  assert_eq "bash --tests #method single match restores space" "+o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:test --tests Gamma")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash --tests short class name fallback" "androidx.xr.scenecore.sub.GammaTest" "$reply"
+
+  output="$(run_bash_complete "${support_dir}/xr/scenecore/scenecore/src" "../../../gradlew test --tests androidx.xr.scenecore.Be")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash --tests resolves project from nested PWD" "androidx.xr.scenecore.BetaTest" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "PROJECT_PREFIX=:xr: ./gradlew :xr:compose:compose:compose-samples:test --tests ")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash --tests honors custom settings.gradle path and androidTest fallback" "androidx.xr.compose.samples.SampleUiTest" "$reply"
+
+  # 13. COMP_WORDBREAKS still untouched after all completion runs
   assert_eq "COMP_WORDBREAKS unchanged after completions" "$original_wordbreaks" "$COMP_WORDBREAKS"
 
   unset -f compopt
@@ -312,11 +412,13 @@ run_zsh_suite() {
   alias grep='grep -E'
   alias awk='false'
   alias sort='false'
+  alias find='false'
+  alias head='false'
 
   # shellcheck source=/dev/null
   source "$COMPLETION_SCRIPT"
 
-  unalias grep awk sort
+  unalias grep awk sort find head
 
   assert_eq "zsh skips compinit when compdef already exists" "0" "$compinit_called"
   assert_eq "zsh registers compdef for gradlew and ./gradlew" "_androidx_gradlew_zsh_complete gradlew ./gradlew" "$compdef_args"
@@ -374,11 +476,16 @@ run_zsh_suite() {
       }
       compadd() {
         local suffix=""
+        local raw_flag=""
         while [[ $# -gt 0 ]]; do
           case "$1" in
             -S)
               suffix="$2"
               shift 2
+              ;;
+            -U)
+              raw_flag="U"
+              shift
               ;;
             --)
               shift
@@ -395,9 +502,9 @@ run_zsh_suite() {
         local entry
         for entry in "$@"; do
           if [[ -n "$recorded" ]]; then
-            recorded="${recorded}|${suffix}:${entry}"
+            recorded="${recorded}|${raw_flag}${suffix}:${entry}"
           else
-            recorded="${suffix}:${entry}"
+            recorded="${raw_flag}${suffix}:${entry}"
           fi
         done
         return 0
@@ -460,6 +567,23 @@ run_zsh_suite() {
   output="$(run_zsh_complete "${tmp_root}/other-gradle-repo" "./gradlew f")"
   default_val="$(printf '%s\n' "$output" | sed -n 's/^DEFAULT=//p')"
   assert_eq "zsh non-AndroidX repo calls _default" "1" "$default_val"
+
+  # 8. Zsh --tests class, method, and -U short-name fallback
+  output="$(run_zsh_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:test --tests ")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh --tests collapses shared package prefix with empty suffix" ":androidx.xr.scenecore." "$compadd_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:test --tests=androidx.xr.scenecore.AlphaTest.alphaO")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh --tests= method completion uses space suffix" " :--tests=androidx.xr.scenecore.AlphaTest.alphaOne" "$compadd_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:test --tests Gamma")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh --tests short class name passes -U to compadd" "U:androidx.xr.scenecore.sub.GammaTest" "$compadd_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:test --tests AlphaTest#alphaO")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh --tests simple class #method completion uses space suffix" " :AlphaTest#alphaOne" "$compadd_val"
 
   export HOME="$saved_home"
 }
