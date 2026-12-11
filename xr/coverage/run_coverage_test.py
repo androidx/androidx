@@ -26,7 +26,20 @@ from unittest import mock
 import run_coverage
 
 
+EXPECTED_CI_TASKS = (
+    ":runXrUnitTestsWithCoverage zipTestConfigsWithApks "
+    "zipOwnersFiles createModuleInfo"
+)
+
+
 class RunCoverageTest(unittest.TestCase):
+
+    def setUp(self):
+        super().setUp()
+        env_patcher = mock.patch.dict(os.environ, {}, clear=False)
+        env_patcher.start()
+        os.environ.pop("XR_COVERAGE_EXEC_DIR", None)
+        self.addCleanup(env_patcher.stop)
 
     def test_resolved_paths_point_to_support_root_files(self):
         support_root = run_coverage.SUPPORT_ROOT
@@ -48,6 +61,7 @@ class RunCoverageTest(unittest.TestCase):
 
         cmd = run_coverage.build_command(args, extra)
 
+        self.assertEqual(args.scope, "unit")
         self.assertEqual(
             cmd,
             [
@@ -63,6 +77,7 @@ class RunCoverageTest(unittest.TestCase):
 
         cmd = run_coverage.build_command(args, extra)
 
+        self.assertEqual(args.scope, "unit")
         self.assertEqual(
             cmd,
             [
@@ -75,7 +90,127 @@ class RunCoverageTest(unittest.TestCase):
             ],
         )
 
-    def test_report_only_mode_and_relative_exec_dir_canonicalization(self):
+    def test_with_apks_mode_with_combined_scope(self):
+        args, extra = run_coverage.parse_args(
+            ["--with-apks", "--scope", "combined", "--offline"]
+        )
+
+        cmd = run_coverage.build_command(args, extra)
+
+        self.assertEqual(
+            cmd,
+            [
+                "./gradlew",
+                "--init-script",
+                str(run_coverage.INIT_SCRIPT),
+                ":runXrUnitTestsWithCoverage",
+                ":createXrCoverageReport",
+                "zipTestConfigsWithApks",
+                "--offline",
+            ],
+        )
+
+    def test_default_mode_with_exec_dir_defaults_to_all_scope(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            exec_dir = Path(tmpdir).resolve()
+            args, extra = run_coverage.parse_args(["--exec-dir", str(exec_dir)])
+
+            cmd = run_coverage.build_command(args, extra)
+
+            self.assertEqual(args.scope, "all")
+            self.assertEqual(
+                cmd,
+                [
+                    "./gradlew",
+                    "--init-script",
+                    str(run_coverage.INIT_SCRIPT),
+                    ":runXrUnitTestsWithCoverage",
+                    ":createXrIntegrationCoverageReport",
+                    ":createXrCoverageReport",
+                    f"-Pxr.coverage.execDir={exec_dir}",
+                ],
+            )
+
+    def test_default_mode_with_explicit_unit_scope_and_exec_dir(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            exec_dir = Path(tmpdir).resolve()
+            args, extra = run_coverage.parse_args(
+                ["--scope", "unit", "--exec-dir", str(exec_dir)]
+            )
+
+            cmd = run_coverage.build_command(args, extra)
+
+            self.assertEqual(args.scope, "unit")
+            self.assertEqual(
+                cmd,
+                [
+                    "./gradlew",
+                    "--init-script",
+                    str(run_coverage.INIT_SCRIPT),
+                    ":runXrUnitTestsWithCoverage",
+                    f"-Pxr.coverage.execDir={exec_dir}",
+                ],
+            )
+
+    def test_default_mode_forwarded_exec_dir_property_defaults_to_all(self):
+        args, extra = run_coverage.parse_args(
+            ["-Pxr.coverage.execDir=/tmp/pulled_ec"]
+        )
+
+        cmd = run_coverage.build_command(args, extra)
+
+        self.assertEqual(args.scope, "all")
+        self.assertEqual(
+            cmd,
+            [
+                "./gradlew",
+                "--init-script",
+                str(run_coverage.INIT_SCRIPT),
+                ":runXrUnitTestsWithCoverage",
+                ":createXrIntegrationCoverageReport",
+                ":createXrCoverageReport",
+                "-Pxr.coverage.execDir=/tmp/pulled_ec",
+            ],
+        )
+
+    def test_default_mode_with_env_exec_dir_defaults_to_all_scope(self):
+        os.environ["XR_COVERAGE_EXEC_DIR"] = "/tmp/pulled_ec"
+        args, extra = run_coverage.parse_args([])
+
+        cmd = run_coverage.build_command(args, extra)
+
+        self.assertEqual(args.scope, "all")
+        self.assertEqual(
+            cmd,
+            [
+                "./gradlew",
+                "--init-script",
+                str(run_coverage.INIT_SCRIPT),
+                ":runXrUnitTestsWithCoverage",
+                ":createXrIntegrationCoverageReport",
+                ":createXrCoverageReport",
+            ],
+        )
+
+    def test_report_only_without_scope_or_exec_dir_defaults_to_all_scope(self):
+        args, extra = run_coverage.parse_args(["--report-only"])
+
+        cmd = run_coverage.build_command(args, extra)
+
+        self.assertEqual(args.scope, "all")
+        self.assertEqual(
+            cmd,
+            [
+                "./gradlew",
+                "--init-script",
+                str(run_coverage.INIT_SCRIPT),
+                ":createXrUnitCoverageReport",
+                ":createXrIntegrationCoverageReport",
+                ":createXrCoverageReport",
+            ],
+        )
+
+    def test_report_only_defaults_to_all_and_canonicalizes_exec_dir(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             rel_parent = Path(tmpdir)
             subdir = rel_parent / "pulled_ec"
@@ -91,6 +226,7 @@ class RunCoverageTest(unittest.TestCase):
 
             cmd = run_coverage.build_command(args, extra)
 
+            self.assertEqual(args.scope, "all")
             self.assertEqual(args.exec_dir, str(subdir.resolve()))
             self.assertEqual(
                 cmd,
@@ -98,16 +234,49 @@ class RunCoverageTest(unittest.TestCase):
                     "./gradlew",
                     "--init-script",
                     str(run_coverage.INIT_SCRIPT),
+                    ":createXrUnitCoverageReport",
+                    ":createXrIntegrationCoverageReport",
                     ":createXrCoverageReport",
                     f"-Pxr.coverage.execDir={subdir.resolve()}",
                 ],
             )
+
+    def test_report_only_explicit_scopes(self):
+        scope_cases = (
+            ("unit", [":createXrUnitCoverageReport"]),
+            ("integration", [":createXrIntegrationCoverageReport"]),
+            ("combined", [":createXrCoverageReport"]),
+            (
+                "all",
+                [
+                    ":createXrUnitCoverageReport",
+                    ":createXrIntegrationCoverageReport",
+                    ":createXrCoverageReport",
+                ],
+            ),
+        )
+        for scope, expected_tasks in scope_cases:
+            with self.subTest(scope=scope):
+                args, extra = run_coverage.parse_args(
+                    ["--report-only", "--scope", scope]
+                )
+                cmd = run_coverage.build_command(args, extra)
+                self.assertEqual(
+                    cmd,
+                    [
+                        "./gradlew",
+                        "--init-script",
+                        str(run_coverage.INIT_SCRIPT),
+                        *expected_tasks,
+                    ],
+                )
 
     def test_ci_mode(self):
         args, extra = run_coverage.parse_args(["--ci", "--rerun-tasks"])
 
         cmd = run_coverage.build_command(args, extra)
 
+        self.assertEqual(args.scope, "unit")
         self.assertEqual(
             cmd,
             [
@@ -118,17 +287,49 @@ class RunCoverageTest(unittest.TestCase):
                     / "host_test_common_test_runner.sh"
                 ),
                 "impl/build.sh",
-                run_coverage.CI_TASKS,
+                EXPECTED_CI_TASKS,
                 run_coverage.CI_INIT_SCRIPT_ARG,
                 "--rerun-tasks",
             ],
         )
 
-    def test_ci_mode_with_exec_dir(self):
+    def test_ci_mode_with_exec_dir_defaults_to_all_scope(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             exec_dir = Path(tmpdir).resolve()
             args, extra = run_coverage.parse_args(
                 ["--ci", "--exec-dir", str(exec_dir), "--rerun-tasks"]
+            )
+
+            cmd = run_coverage.build_command(args, extra)
+
+            self.assertEqual(args.scope, "all")
+            self.assertEqual(
+                cmd,
+                [
+                    str(
+                        run_coverage.SUPPORT_ROOT
+                        / "busytown"
+                        / "impl"
+                        / "host_test_common_test_runner.sh"
+                    ),
+                    "impl/build.sh",
+                    (
+                        ":runXrUnitTestsWithCoverage "
+                        ":createXrIntegrationCoverageReport "
+                        ":createXrCoverageReport "
+                        "zipTestConfigsWithApks zipOwnersFiles createModuleInfo"
+                    ),
+                    run_coverage.CI_INIT_SCRIPT_ARG,
+                    f"-Pxr.coverage.execDir={exec_dir}",
+                    "--rerun-tasks",
+                ],
+            )
+
+    def test_ci_mode_with_explicit_unit_scope_and_exec_dir(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            exec_dir = Path(tmpdir).resolve()
+            args, extra = run_coverage.parse_args(
+                ["--ci", "--scope", "unit", "--exec-dir", str(exec_dir)]
             )
 
             cmd = run_coverage.build_command(args, extra)
@@ -143,12 +344,29 @@ class RunCoverageTest(unittest.TestCase):
                         / "host_test_common_test_runner.sh"
                     ),
                     "impl/build.sh",
-                    run_coverage.CI_TASKS,
+                    EXPECTED_CI_TASKS,
                     run_coverage.CI_INIT_SCRIPT_ARG,
                     f"-Pxr.coverage.execDir={exec_dir}",
-                    "--rerun-tasks",
                 ],
             )
+
+    def test_integration_scope_without_report_only_fails_fast(self):
+        for bad_args in (
+            ["--scope", "integration"],
+            ["--with-apks", "--scope", "integration"],
+            ["--ci", "--scope", "integration"],
+        ):
+            with self.subTest(bad_args=bad_args):
+                with self.assertRaises(SystemExit) as ctx:
+                    run_coverage.parse_args(bad_args)
+
+                self.assertEqual(ctx.exception.code, 2)
+
+    def test_invalid_scope_fails_fast(self):
+        with self.assertRaises(SystemExit) as ctx:
+            run_coverage.parse_args(["--report-only", "--scope", "bogus"])
+
+        self.assertEqual(ctx.exception.code, 2)
 
     def test_unrecognized_prefix_flag_is_forwarded_not_abbreviated(self):
         args, extra = run_coverage.parse_args(["--c"])
