@@ -79,7 +79,12 @@ class DisableAbortCapturesOnStopQuirkTest(
                 // Xiaomi 14T Pro (b/590283340)
                 arrayOf<Any>("Xiaomi", "2407FPN8EG", "rothko", true),
                 arrayOf<Any>("Xiaomi", "2407FPN8ER", "rothko", true),
-                // Unaffected Xiaomi, Samsung, and non-Samsung devices
+                // Realme C53 (b/585468723)
+                arrayOf<Any>("realme", "RMX3762", "RE58CE", true),
+                arrayOf<Any>("Realme", "rmx3762", "RE58CE", true),
+                // Unaffected Realme, Xiaomi, Samsung, and non-Samsung devices
+                arrayOf<Any>("realme", "RMX3760", "RE58CE", false),
+                arrayOf<Any>("Oppo", "RMX3762", "RE58CE", false),
                 arrayOf<Any>("Xiaomi", "23127PN0CG", "houji", false),
                 arrayOf<Any>("Samsung", "SM-A536U", "a53x", false),
                 arrayOf<Any>("Samsung", "SM-A556E", "a55x", false),
