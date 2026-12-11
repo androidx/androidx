@@ -34,16 +34,14 @@ import com.google.devtools.ksp.symbol.Variance
  *
  * https://kotlinlang.org/docs/reference/java-to-kotlin-interop.html#variant-generics
  *
- * This helper class applies that to [KspMethodType].
+ * This helper class applies that to [KspType] following kotlinc's `TypeMappingMode` and
+ * `KotlinTypeMapper` rules.
  *
- * Note that, this is only relevant when Room tries to generate overrides. For regular type
- * operations, we prefer the variance declared in Kotlin source.
+ * Note that this is only relevant for JVM type resolution. For Kotlin types, we prefer the variance
+ * declared in Kotlin source.
  *
  * Note that this class will eventually be replaced when KSP provides the proper API:
  * https://github.com/google/ksp/issues/717
- *
- * Until then, the logic here is mostly reverse engineered from KAPT source code +
- * KspTypeNamesGoldenTest ¯\_(ツ)_/¯
  */
 internal class KSTypeVarianceResolver(private val resolver: Resolver) {
     /**
@@ -66,24 +64,20 @@ internal class KSTypeVarianceResolver(private val resolver: Resolver) {
             .replaceTypeAliases()
             // Next, replace all suspend functions with their JVM types.
             .replaceSuspendFunctionTypes()
-            // Next, resolve wildcards based on the scope of the type
+            // Next, resolve wildcards based on the scope of the type and wildcard annotations.
             .resolveWildcards(scope)
-            // Next, apply any additional variance changes based on the @JvmSuppressWildcards or
-            // @JvmWildcard annotations on the resolved type.
-            .applyJvmWildcardAnnotations(scope)
             // Finally, unwrap any delegate types. (Note: as part of resolving wildcards, we wrap
-            // types/type arguments in delegates to avoid loosing annotation information. However,
+            // types/type arguments in delegates to avoid losing annotation information. However,
             // those delegates may cause issues later if KSP tries to cast the type/argument to a
-            // particular implementation, so we unwrap them here.
+            // particular implementation, so we unwrap them here.)
             .unwrap()
     }
 
     private fun KSTypeWrapper.replaceTypeAliases(): KSTypeWrapper {
         return if (declaration is KSTypeAlias) {
                 // Note: KSP only gives us access to the type alias through the declaration. This
-                // means
-                // that any type arguments on the type alias won't be resolved.
-                // For example, if we have a type alias,  MyAlias<T> = Foo<Bar<T>>, and a property,
+                // means that any type arguments on the type alias won't be resolved.
+                // For example, if we have a type alias, MyAlias<T> = Foo<Bar<T>>, and a property,
                 // MyAlias<Baz>, then calling KSTypeAlias#type on the property will give Foo<Bar<T>>
                 // rather than Foo<Bar<Baz>>.
                 val typeParamNameToTypeArgs =
@@ -115,7 +109,12 @@ internal class KSTypeVarianceResolver(private val resolver: Resolver) {
         if (type.isTypeParameter()) {
             val name = (type.declaration as KSTypeParameter).name.asString()
             if (typeArgsMap.containsKey(name)) {
-                return replace(typeArgsMap[name]?.type!!, variance)
+                val substituted = typeArgsMap[name]!!
+                return replace(
+                    newType = substituted.type!!,
+                    newVariance = variance,
+                    extraAnnotations = substituted.annotations,
+                )
             }
         }
         return replace(type.replaceTypeArgs(typeArgsMap), variance)
@@ -141,7 +140,11 @@ internal class KSTypeVarianceResolver(private val resolver: Resolver) {
                         continuationArg.replace(
                             continuationArg.type!!.replace(
                                 continuationArg.type!!.arguments.map {
-                                    it.replace(originalArg.type!!, originalArg.variance)
+                                    it.replace(
+                                        newType = originalArg.type!!,
+                                        newVariance = originalArg.variance,
+                                        extraAnnotations = originalArg.annotations,
+                                    )
                                 }
                             ),
                             continuationArg.variance,
@@ -168,11 +171,11 @@ internal class KSTypeVarianceResolver(private val resolver: Resolver) {
                     KSTypeWrapper(resolver, scope.declarationType())
                         .replaceTypeAliases()
                         .replaceSuspendFunctionTypes()
-                        .getJavaWildcard(scope),
+                        .let { it.resolveWildcards(TypeMappingMode.forType(it, scope)) },
                 scope = scope,
             )
         } else {
-            getJavaWildcard(scope)
+            resolveWildcards(TypeMappingMode.forType(this, scope))
         }
 
     private fun hasTypeVariables(type: KSType?, stack: List<KSType> = emptyList()): Boolean {
@@ -183,202 +186,238 @@ internal class KSTypeVarianceResolver(private val resolver: Resolver) {
             type.arguments.any { hasTypeVariables(it.type?.resolve(), stack + type) }
     }
 
-    private fun KSTypeWrapper.getJavaWildcard(scope: KSTypeVarianceResolverScope) =
-        replace(arguments.map { it.getJavaWildcard(scope) })
+    private fun KSTypeWrapper.resolveWildcards(mode: TypeMappingMode): KSTypeWrapper =
+        replace(arguments.map { it.resolveWildcards(mode) })
 
-    private fun KSTypeArgumentWrapper.getJavaWildcard(
-        scope: KSTypeVarianceResolverScope
+    private fun KSTypeArgumentWrapper.resolveWildcards(
+        mode: TypeMappingMode
     ): KSTypeArgumentWrapper {
-        val type = type ?: return this
-        val resolvedType = type.getJavaWildcard(scope)
-        fun inheritDeclarationSiteVariance(): Boolean {
-            // The variance of previous type arguments on the stack. If the type argument has no
-            // explicit (aka use-site) variance, the type param (aka declaration site) variance is
-            // used.
-            val varianceStack =
-                typeArgStack.indices.map { i ->
-                    if (typeArgStack[i].variance != Variance.INVARIANT) {
-                        typeArgStack[i].variance
-                    } else {
-                        typeParamStack[i].variance
-                    }
+        val argType = type ?: return this
+        val argumentMode = mode.withOverride(wildcardOverride())
+        val parameterVariance = typeParam.variance
+        val resolvedVariance =
+            when {
+                parameterVariance == Variance.INVARIANT -> variance
+                argumentMode.wildcardPolicy == WildcardPolicy.SUPPRESS -> Variance.INVARIANT
+                variance != Variance.INVARIANT && variance != parameterVariance -> {
+                    // Conflicting declaration-site and use-site variances (e.g. In<out X> or
+                    // Out<in X>) are compile errors in valid Kotlin source; kotlinc collapses them
+                    // to `*`, which its Variance enum represents as OUT_VARIANCE (COVARIANT).
+                    Variance.COVARIANT
                 }
-            // Before we check the current variance, we need to check the previous variance in the
-            // stack to see if they allow us to inherit the current variance, and that logic differs
-            // depending on the scope.
-            if (scope.isValOrReturnType()) {
-                // For val and return type scopes, we don't use the declaration-site variance if
-                // none of variances in the stack are contravariant.
-                if (
-                    varianceStack.indices.none { i ->
-                        (varianceStack[i] == Variance.CONTRAVARIANT) &&
-                            // The declaration and use site variance is ignored when using
-                            // @JvmWildcard explicitly on a type.
-                            !typeArgStack[i].hasJvmWildcardAnnotation()
-                    }
-                ) {
-                    return false
-                }
-            } else {
-                // For method parameters and var type scopes, we don't use the declaration-site
-                // variance if all of the following conditions apply.
-                if ( // If the last variance in the stack is not contravariant
-                    varianceStack.isNotEmpty() &&
-                        varianceStack.last() != Variance.CONTRAVARIANT &&
-                        // And the stack contains at least one invariant parameter.
-                        varianceStack.any { it == Variance.INVARIANT } &&
-                        // And the first invariant comes before the last contravariant (if any).
-                        varianceStack.indexOfFirst { it == Variance.INVARIANT } >=
-                            varianceStack.indexOfLast { it == Variance.CONTRAVARIANT }
-                ) {
-                    return false
-                }
+                argumentMode.wildcardPolicy == WildcardPolicy.IF_NEEDED &&
+                    parameterVariance == Variance.COVARIANT &&
+                    !argType.canHaveSubtypesIgnoringNullability() -> Variance.INVARIANT
+                argumentMode.wildcardPolicy == WildcardPolicy.IF_NEEDED &&
+                    parameterVariance == Variance.CONTRAVARIANT &&
+                    !argType.canHaveSupertypes() -> Variance.INVARIANT
+                else -> parameterVariance
             }
-            return when (typeParam.variance) {
-                // If the current declaration-site variance is invariant then don't inherit it.
-                Variance.INVARIANT -> false
-                // If the current declaration-site variance is contravariant then inherit it.
-                Variance.CONTRAVARIANT -> true
-                // If the current declaration-site variance is covariant then inherit it unless
-                // it's a final class (excluding enum/sealed classes).
-                Variance.COVARIANT ->
-                    when (val declaration = type.declaration) {
-                        is KSClassDeclaration ->
-                            declaration.isOpen() ||
-                                declaration.classKind == ClassKind.ENUM_CLASS ||
-                                declaration.modifiers.contains(Modifier.SEALED) ||
-                                // For non-open/enum/sealed classes we may still decided to use the
-                                // declaration-site variance based on if any of the type arguments
-                                // in the
-                                // resolved type has variance and the use-site variance is not equal
-                                // to
-                                // covariant/contravariant.
-                                resolvedType.arguments.indices.any { i ->
-                                    resolvedType.arguments[i].variance != Variance.INVARIANT &&
-                                        type.arguments[i].variance != Variance.COVARIANT &&
-                                        type.arguments[i].variance != Variance.CONTRAVARIANT
-                                }
-                        else -> true
-                    }
-                Variance.STAR ->
-                    error {
-                        "Declaration site variance was not expected to contain STAR: $typeParam."
-                    }
+        return replace(
+            newType =
+                argType.resolveWildcards(argumentMode.forNestedArguments(effectiveVariance())),
+            newVariance = resolvedVariance,
+        )
+    }
+
+    /**
+     * Returns `true` if this type can have subtypes in Java's type system (ignoring nullability,
+     * which Java generics erase). When `false`, a covariant wildcard `? extends T` is redundant and
+     * simplifies to `T` (e.g. `List<? extends String>` -> `List<String>`).
+     *
+     * Non-class declarations (such as type parameters) and open, enum (entries can be anonymous
+     * subclasses), sealed, or expect classes can have subtypes. Even a final generic class (e.g.
+     * `Pair<Number, String>`) can have subtypes if a covariant argument can have subtypes or a
+     * contravariant argument can have supertypes.
+     */
+    private fun KSTypeWrapper.canHaveSubtypesIgnoringNullability(): Boolean {
+        val declaration = declaration as? KSClassDeclaration ?: return true
+        if (
+            declaration.isOpen() ||
+                declaration.classKind == ClassKind.ENUM_CLASS ||
+                declaration.modifiers.contains(Modifier.SEALED) ||
+                declaration.modifiers.contains(Modifier.EXPECT)
+        ) {
+            return true
+        }
+        for (argument in arguments) {
+            // Star-projected arguments can vary in subtypes.
+            val argType = argument.type ?: return true
+            val effectiveVariance = argument.effectiveVariance()
+            if (
+                effectiveVariance == Variance.COVARIANT &&
+                    argType.canHaveSubtypesIgnoringNullability()
+            ) {
+                return true
+            }
+            if (effectiveVariance == Variance.CONTRAVARIANT && argType.canHaveSupertypes()) {
+                return true
             }
         }
-        val resolvedVariance =
-            if (inheritDeclarationSiteVariance()) {
-                typeParam.variance
-            } else if (typeParam.variance == variance) {
-                // If we're not applying the declaration-site variance, and the use-site variance is
-                // the
-                // same as the declaration-site variance then we don't include the use-site variance
-                // in
-                // the jvm type either.
-                Variance.INVARIANT
-            } else {
-                variance
-            }
-        return replace(resolvedType, resolvedVariance)
+        return false
     }
+
+    /**
+     * Returns `true` if this type can have supertypes. Only `kotlin.Any` (`java.lang.Object`) has
+     * no supertypes, so a contravariant wildcard `? super Object` is redundant and simplifies to
+     * `Object`.
+     */
+    private fun KSTypeWrapper.canHaveSupertypes(): Boolean =
+        declaration.qualifiedName?.asString() != "kotlin.Any"
+
+    /**
+     * Combines the type parameter's declaration-site variance and this argument's use-site
+     * projection, matching kotlinc's `getEffectiveVariance`.
+     */
+    private fun KSTypeArgumentWrapper.effectiveVariance(): Variance =
+        when {
+            typeParam.variance == Variance.INVARIANT -> variance
+            variance == Variance.INVARIANT -> typeParam.variance
+            typeParam.variance == variance -> typeParam.variance
+            // Conflicting declaration-site and use-site variances (e.g. In<out X> or Out<in X>)
+            // are compile errors in valid Kotlin source; kotlinc collapses them to `*`, which
+            // its Variance enum represents as OUT_VARIANCE (COVARIANT).
+            else -> Variance.COVARIANT
+        }
 
     private fun KSTypeWrapper.getJavaWildcardWithTypeVariables(
         scope: KSTypeVarianceResolverScope,
         declarationType: KSTypeWrapper?,
-    ) =
+    ): KSTypeWrapper =
         if (declarationType?.isTypeParameter() == false) {
             replace(
                 declarationType.arguments.indices.map { i ->
-                    arguments[i].getJavaWildcardWithTypeVariablesForOuterType(
-                        declarationTypeArg = declarationType.arguments[i],
-                        scope = scope,
-                    )
+                    val arg = arguments[i]
+                    val declArg = declarationType.arguments[i]
+                    val argType = arg.type ?: return@map arg
+                    val resolvedType =
+                        argType.getJavaWildcardWithTypeVariables(
+                            scope = scope,
+                            declarationType = declArg.type,
+                        )
+                    val resolvedVariance =
+                        if (
+                            declArg.typeParam.variance != Variance.INVARIANT ||
+                                declArg.variance != Variance.INVARIANT
+                        ) {
+                            declArg.variance
+                        } else {
+                            arg.variance
+                        }
+                    arg.replace(resolvedType, resolvedVariance)
                 }
             )
         } else {
-            getJavaWildcardWithTypeVariablesForInnerType(scope)
+            // When resolving substituted type variables, the mode depends on how the receiver type
+            // was mapped in JVM bytecode: subtypes/supertypes use ForceWildcards (matching
+            // kotlinc's TypeMappingMode.GENERIC_ARGUMENT), while types coming from a different
+            // member scope (e.g. a method parameter or return type) use ReturnType.
+            val innerMode =
+                if (scope.asMemberOfScopeOrSelf() == scope) {
+                    TypeMappingMode.ForceWildcards
+                } else {
+                    TypeMappingMode.ReturnType
+                }
+            // KSP2/FIR merges annotations from the declared type parameter (e.g.
+            // `fun foo(t: @JvmSuppressWildcards T)`) and the substituted type argument (e.g.
+            // `Sub : Base<@JvmSuppressWildcards List<Number>>`), so `annotations` can contain
+            // multiple `@JvmSuppressWildcards` entries even though it is not repeatable. In
+            // JVM bytecode, only the substituted type's own annotation affects inner
+            // wildcards. Because KSP2 `KSAnnotation` uses reference equality, we compare by
+            // `WildcardOverride` and remove one match per inherited override (rather than all
+            // matches) so an identical override on the substituted type is still preserved.
+            val declOverrides =
+                declarationType
+                    ?.annotations
+                    ?.map { it.wildcardOverride() }
+                    ?.filter { it.isJvmSuppressWildcards }
+                    .orEmpty()
+                    .toMutableList()
+            val resolvedMode =
+                annotations
+                    .map { it.wildcardOverride() }
+                    .firstOrNull { it.isJvmSuppressWildcards && !declOverrides.remove(it) }
+                    ?.let { innerMode.withOverride(it) } ?: innerMode
+            resolveWildcards(resolvedMode)
+        }
+}
+
+/**
+ * Loosely follows kotlinc's `TypeMappingMode`
+ * (https://github.com/JetBrains/kotlin/blob/master/core/compiler.common.jvm/src/org/jetbrains/kotlin/load/kotlin/TypeMappingMode.kt),
+ * `TypeMappingModeExtensions`
+ * (https://github.com/JetBrains/kotlin/blob/master/compiler/backend.common.jvm/src/org/jetbrains/kotlin/load/kotlin/TypeMappingModeExtensions.kt),
+ * and `KotlinTypeMapper`
+ * (https://github.com/JetBrains/kotlin/blob/master/compiler/backend/src/org/jetbrains/kotlin/codegen/state/KotlinTypeMapper.kt)
+ * for declaration-site wildcard variance resolution.
+ */
+private sealed class TypeMappingMode(val wildcardPolicy: WildcardPolicy) {
+    /** Val or return position: suppress wildcards unless in a contravariant argument. */
+    data object ReturnType : TypeMappingMode(WildcardPolicy.SUPPRESS)
+
+    /** Var or parameter position: emit wildcards if needed unless in an invariant argument. */
+    data object ValueParameter : TypeMappingMode(WildcardPolicy.IF_NEEDED)
+
+    /** Contravariant argument of a return type: emit wildcards if needed for the subtree. */
+    data object WildcardsIfNeeded : TypeMappingMode(WildcardPolicy.IF_NEEDED)
+
+    /** `@JvmSuppressWildcards(true)`: suppress declaration-site wildcards for the subtree. */
+    data object SuppressWildcards : TypeMappingMode(WildcardPolicy.SUPPRESS)
+
+    /**
+     * `@JvmSuppressWildcards(false)` or kotlinc's `TypeMappingMode.GENERIC_ARGUMENT`: force
+     * declaration-site wildcards (even on final types and `Any`).
+     */
+    data object ForceWildcards : TypeMappingMode(WildcardPolicy.FORCE)
+
+    /** `@JvmWildcard`: force a wildcard on this argument only, then revert to [fallbackMode]. */
+    class JvmWildcard(val fallbackMode: TypeMappingMode) : TypeMappingMode(WildcardPolicy.FORCE)
+
+    /** Returns the mode after applying a type argument's wildcard annotation override. */
+    fun withOverride(wildcardOverride: WildcardOverride): TypeMappingMode =
+        when (wildcardOverride) {
+            WildcardOverride.SUPPRESS_WILDCARDS -> SuppressWildcards
+            WildcardOverride.FORCE_WILDCARDS -> ForceWildcards
+            WildcardOverride.JVM_WILDCARD -> JvmWildcard(fallbackMode = this)
+            WildcardOverride.NONE -> this
         }
 
-    private fun KSTypeWrapper.getJavaWildcardWithTypeVariablesForInnerType(
-        scope: KSTypeVarianceResolverScope,
-        typeParamStack: List<KSTypeParameter> = emptyList(),
-    ) =
-        replace(
-            arguments.map { it.getJavaWildcardWithTypeVariablesForInnerType(scope, typeParamStack) }
-        )
+    /**
+     * Returns the mode for nested type arguments inside a type argument with [effectiveVariance].
+     */
+    fun forNestedArguments(effectiveVariance: Variance): TypeMappingMode =
+        when (this) {
+            ReturnType ->
+                if (effectiveVariance == Variance.CONTRAVARIANT) WildcardsIfNeeded else this
+            ValueParameter -> if (effectiveVariance == Variance.INVARIANT) ReturnType else this
+            is JvmWildcard -> fallbackMode
+            WildcardsIfNeeded,
+            SuppressWildcards,
+            ForceWildcards -> this
+        }
 
-    private fun KSTypeArgumentWrapper.getJavaWildcardWithTypeVariablesForInnerType(
-        scope: KSTypeVarianceResolverScope,
-        typeParamStack: List<KSTypeParameter>,
-    ): KSTypeArgumentWrapper {
-        val type = type ?: return this
-        val resolvedType =
-            type.getJavaWildcardWithTypeVariablesForInnerType(
-                scope = scope,
-                typeParamStack = typeParamStack + typeParam,
-            )
-        val resolvedVariance =
-            if (
-                typeParam.variance != Variance.INVARIANT &&
-                    // This is a weird rule, but empirically whether or not we inherit type variance
-                    // in this case depends on the scope of the type used when calling asMemberOf.
-                    // For example, if XMethodElement#asMemberOf(XType) is called with an XType that
-                    // has no scope or has a matching method scope then we inherit the parameter
-                    // variance; however, if asMemberOf was called with an XType that was from a
-                    // different scope we only inherit variance here if there is at least one
-                    // contravariant in the param stack.
-                    (scope.asMemberOfScopeOrSelf() == scope ||
-                        typeParamStack.any { it.variance == Variance.CONTRAVARIANT })
-            ) {
-                typeParam.variance
-            } else {
-                variance
+    companion object {
+        fun forType(type: KSTypeWrapper, scope: KSTypeVarianceResolverScope): TypeMappingMode {
+            // Fall back to the enclosing scope if the type itself has no @JvmSuppressWildcards.
+            val wildcardOverride =
+                type.wildcardOverride().takeIf { it.isJvmSuppressWildcards }
+                    ?: scope.suppressWildcardsOverride
+            return when (wildcardOverride) {
+                WildcardOverride.SUPPRESS_WILDCARDS -> SuppressWildcards
+                WildcardOverride.FORCE_WILDCARDS -> ForceWildcards
+                // @JvmWildcard only applies to type arguments, so treat it the same as NONE here.
+                WildcardOverride.JVM_WILDCARD,
+                WildcardOverride.NONE ->
+                    if (scope.isValOrReturnType()) ReturnType else ValueParameter
             }
-        return replace(resolvedType, resolvedVariance)
+        }
     }
+}
 
-    private fun KSTypeArgumentWrapper.getJavaWildcardWithTypeVariablesForOuterType(
-        declarationTypeArg: KSTypeArgumentWrapper,
-        scope: KSTypeVarianceResolverScope,
-    ): KSTypeArgumentWrapper {
-        val type = type ?: return this
-        val resolvedType =
-            type.getJavaWildcardWithTypeVariables(
-                declarationType = declarationTypeArg.type,
-                scope = scope,
-            )
-        val resolvedVariance =
-            if (declarationTypeArg.variance != Variance.INVARIANT) {
-                declarationTypeArg.variance
-            } else {
-                variance
-            }
-        return replace(resolvedType, resolvedVariance)
-    }
-
-    private fun KSTypeWrapper.applyJvmWildcardAnnotations(scope: KSTypeVarianceResolverScope?) =
-        replace(arguments.map { it.applyJvmWildcardAnnotations(scope) })
-
-    private fun KSTypeArgumentWrapper.applyJvmWildcardAnnotations(
-        scope: KSTypeVarianceResolverScope?
-    ): KSTypeArgumentWrapper {
-        val type = type ?: return this
-        val resolvedType = type.applyJvmWildcardAnnotations(scope)
-        val resolvedVariance =
-            when {
-                typeParam.variance == Variance.INVARIANT && variance != Variance.INVARIANT ->
-                    variance
-                hasJvmWildcardAnnotation() -> typeParam.variance
-                scope?.hasSuppressWildcards == true ||
-                    this.hasSuppressWildcardsAnnotationInHierarchy() ||
-                    this.hasSuppressJvmWildcardAnnotation() ||
-                    typeStack.any { it.hasSuppressJvmWildcardAnnotation() } ||
-                    typeArgStack.any { it.hasSuppressJvmWildcardAnnotation() } ||
-                    typeParam.hasSuppressWildcardsAnnotationInHierarchy() -> Variance.INVARIANT
-                else -> variance
-            }
-        return replace(resolvedType, resolvedVariance)
-    }
+private enum class WildcardPolicy {
+    SUPPRESS,
+    IF_NEEDED,
+    FORCE,
 }
 
 /**
@@ -394,9 +433,6 @@ private class KSTypeWrapper(
     val annotations: List<KSAnnotation> = originalType.annotations.toList(),
     val newType: KSType = originalType,
     val newTypeArguments: List<KSTypeArgumentWrapper>? = null,
-    val typeStack: List<KSTypeWrapper> = emptyList(),
-    val typeArgStack: List<KSTypeArgumentWrapper> = emptyList(),
-    val typeParamStack: List<KSTypeParameter> = emptyList(),
 ) {
     val declaration = newType.declaration
 
@@ -405,22 +441,14 @@ private class KSTypeWrapper(
         if (resolver.isJavaRawType(newType)) {
             return@lazy emptyList()
         }
-        val arguments =
-            newTypeArguments
-                ?: newType.innerArguments.indices.map { i ->
-                    KSTypeArgumentWrapper(
-                        originalTypeArg = newType.innerArguments[i],
-                        typeParam = newType.declaration.typeParameters[i],
-                        resolver = resolver,
-                    )
-                }
-        arguments.map { newTypeArg ->
-            newTypeArg.copy(
-                typeStack = typeStack + this,
-                typeArgStack = typeArgStack,
-                typeParamStack = typeParamStack,
-            )
-        }
+        newTypeArguments
+            ?: newType.innerArguments.indices.map { i ->
+                KSTypeArgumentWrapper(
+                    originalTypeArg = newType.innerArguments[i],
+                    typeParam = newType.declaration.typeParameters[i],
+                    resolver = resolver,
+                )
+            }
     }
 
     fun replaceType(newType: KSType): KSTypeWrapper =
@@ -438,9 +466,6 @@ private class KSTypeWrapper(
         annotations: List<KSAnnotation> = this.annotations,
         newType: KSType = this.newType,
         newTypeArguments: List<KSTypeArgumentWrapper>? = this.newTypeArguments,
-        typeStack: List<KSTypeWrapper> = this.typeStack,
-        typeArgStack: List<KSTypeArgumentWrapper> = this.typeArgStack,
-        typeParamStack: List<KSTypeParameter> = this.typeParamStack,
     ) =
         KSTypeWrapper(
             resolver = resolver,
@@ -448,14 +473,9 @@ private class KSTypeWrapper(
             annotations = annotations,
             newType = newType,
             newTypeArguments = newTypeArguments,
-            typeStack = typeStack,
-            typeArgStack = typeArgStack,
-            typeParamStack = typeParamStack,
         )
 
-    fun hasSuppressJvmWildcardAnnotation() = annotations.any {
-        it.hasQualifiedNameOrAlias(JvmSuppressWildcards::class.qualifiedName!!)
-    }
+    fun wildcardOverride(): WildcardOverride = annotations.wildcardOverride()
 
     fun isTypeParameter() = originalType.isTypeParameter()
 
@@ -494,33 +514,31 @@ private class KSTypeWrapper(
  */
 private class KSTypeArgumentWrapper(
     val originalTypeArg: KSTypeArgument,
-    val annotations: List<KSAnnotation> = originalTypeArg.annotations.toList(),
+    val annotations: List<KSAnnotation> =
+        originalTypeArg.annotations.toList() +
+            (originalTypeArg.type?.annotations?.toList() ?: emptyList()),
     val newType: KSTypeWrapper? = null,
     val resolver: Resolver,
     val typeParam: KSTypeParameter,
     val variance: Variance = originalTypeArg.variance,
-    val typeStack: List<KSTypeWrapper> = emptyList(),
-    val typeArgStack: List<KSTypeArgumentWrapper> = emptyList(),
-    val typeParamStack: List<KSTypeParameter> = emptyList(),
 ) {
     val type: KSTypeWrapper? by lazy {
         if (variance == Variance.STAR || originalTypeArg.type == null) {
             // Return null for star projections, otherwise we'll end up in an infinite loop.
             return@lazy null
         }
-        val type = newType ?: KSTypeWrapper(resolver, originalTypeArg.type!!.resolve())
-        type.copy(
-            typeStack = typeStack,
-            typeArgStack = typeArgStack + this,
-            typeParamStack = typeParamStack + typeParam,
-        )
+        newType ?: KSTypeWrapper(resolver, originalTypeArg.type!!.resolve())
     }
 
-    fun replace(newType: KSTypeWrapper, newVariance: Variance) =
+    fun replace(
+        newType: KSTypeWrapper,
+        newVariance: Variance,
+        extraAnnotations: List<KSAnnotation> = emptyList(),
+    ) =
         copy(
             newType = newType,
             variance = newVariance,
-            annotations = annotations + newType.annotations,
+            annotations = annotations + extraAnnotations + newType.annotations,
         )
 
     fun copy(
@@ -529,32 +547,18 @@ private class KSTypeArgumentWrapper(
         newType: KSTypeWrapper? = this.newType,
         typeParam: KSTypeParameter = this.typeParam,
         variance: Variance = this.variance,
-        typeStack: List<KSTypeWrapper> = this.typeStack,
-        typeArgStack: List<KSTypeArgumentWrapper> = this.typeArgStack,
-        typeParamStack: List<KSTypeParameter> = this.typeParamStack,
     ) =
         KSTypeArgumentWrapper(
             resolver = resolver,
             originalTypeArg = originalTypeArg,
             annotations = annotations,
             newType = newType,
-            variance = variance,
             typeParam = typeParam,
-            typeStack = typeStack,
-            typeArgStack = typeArgStack,
-            typeParamStack = typeParamStack,
+            variance = variance,
         )
 
-    fun hasJvmWildcardAnnotation() = annotations.any {
-        it.hasQualifiedNameOrAlias(JvmWildcard::class.qualifiedName!!)
-    }
-
-    fun hasSuppressJvmWildcardAnnotation() = annotations.any {
-        it.hasQualifiedNameOrAlias(JvmSuppressWildcards::class.qualifiedName!!)
-    }
-
-    fun hasSuppressWildcardsAnnotationInHierarchy() =
-        originalTypeArg.hasSuppressWildcardsAnnotationInHierarchy()
+    fun wildcardOverride(): WildcardOverride =
+        (annotations + (type?.annotations ?: emptyList())).wildcardOverride()
 
     fun unwrap(): KSTypeArgument {
         val unwrappedType = type?.unwrap()

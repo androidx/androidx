@@ -49,7 +49,7 @@ import kotlin.reflect.KClass
 internal abstract class KspType(
     env: KspProcessingEnv,
     /** The original KSType (can be a type alias). */
-    private val originalKSType: KSType,
+    val originalKSType: KSType,
     /** Type resolver to convert KSType into its JVM representation. */
     val scope: KSTypeVarianceResolverScope?,
     val knownTypeName: Lazy<XTypeName>? = null,

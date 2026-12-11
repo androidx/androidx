@@ -155,8 +155,18 @@ internal fun KSType.withNullability(nullability: XNullability) =
         else -> throw IllegalArgumentException("Cannot set KSType nullability to platform")
     }
 
-private fun KSAnnotated.hasAnnotation(qName: String) = annotations.any {
-    it.hasQualifiedNameOrAlias(qName)
+internal enum class WildcardOverride {
+    /** `@JvmSuppressWildcards` or `@JvmSuppressWildcards(true)`. */
+    SUPPRESS_WILDCARDS,
+    /** `@JvmSuppressWildcards(false)`. */
+    FORCE_WILDCARDS,
+    /** `@JvmWildcard`. */
+    JVM_WILDCARD,
+    /** Neither `@JvmSuppressWildcards` nor `@JvmWildcard` is present. */
+    NONE;
+
+    val isJvmSuppressWildcards: Boolean
+        get() = this == SUPPRESS_WILDCARDS || this == FORCE_WILDCARDS
 }
 
 internal fun KSAnnotation.hasQualifiedNameOrAlias(qName: String): Boolean {
@@ -168,20 +178,56 @@ private fun KSType.hasQualifiedNameOrAlias(qName: String): Boolean {
         (declaration as? KSTypeAlias)?.type?.resolve()?.hasQualifiedNameOrAlias(qName) ?: false
 }
 
-internal fun KSAnnotated.hasJvmWildcardAnnotation() =
-    hasAnnotation(JvmWildcard::class.java.canonicalName!!)
+internal fun KSAnnotated.hasJvmWildcardAnnotation(): Boolean = annotations.any {
+    it.isJvmWildcardAnnotation()
+}
 
-internal fun KSAnnotated.hasSuppressJvmWildcardAnnotation() =
-    hasAnnotation(JvmSuppressWildcards::class.java.canonicalName!!)
+private fun KSAnnotation.isJvmWildcardAnnotation(): Boolean =
+    hasQualifiedNameOrAlias(JvmWildcard::class.java.canonicalName!!)
 
-internal fun KSNode.hasSuppressWildcardsAnnotationInHierarchy(): Boolean {
-    (this as? KSAnnotated)?.let {
-        if (hasSuppressJvmWildcardAnnotation()) {
-            return true
+private fun KSAnnotation.isJvmSuppressWildcardsAnnotation(): Boolean =
+    hasQualifiedNameOrAlias(JvmSuppressWildcards::class.java.canonicalName!!)
+
+internal fun Sequence<KSAnnotation>.wildcardOverride(): WildcardOverride =
+    asIterable().wildcardOverride()
+
+internal fun Iterable<KSAnnotation>.wildcardOverride(): WildcardOverride {
+    var result = WildcardOverride.NONE
+    for (ksAnnotation in this) {
+        val wildcardOverride = ksAnnotation.wildcardOverride()
+        if (wildcardOverride.isJvmSuppressWildcards) {
+            return wildcardOverride
+        }
+        if (wildcardOverride == WildcardOverride.JVM_WILDCARD) {
+            result = wildcardOverride
         }
     }
-    val parent = parent ?: return false
-    return parent.hasSuppressWildcardsAnnotationInHierarchy()
+    return result
+}
+
+internal fun KSAnnotation.wildcardOverride(): WildcardOverride =
+    when {
+        isJvmSuppressWildcardsAnnotation() -> {
+            val suppress =
+                (arguments.firstOrNull { it.name?.asString() == "suppress" }?.value as? Boolean)
+                    ?: (arguments.firstOrNull()?.value as? Boolean)
+                    ?: true
+            if (suppress) {
+                WildcardOverride.SUPPRESS_WILDCARDS
+            } else {
+                WildcardOverride.FORCE_WILDCARDS
+            }
+        }
+        isJvmWildcardAnnotation() -> WildcardOverride.JVM_WILDCARD
+        else -> WildcardOverride.NONE
+    }
+
+internal fun KSNode.findSuppressWildcardsOverrideInHierarchy(): WildcardOverride {
+    val wildcardOverride = (this as? KSAnnotated)?.annotations?.wildcardOverride()
+    if (wildcardOverride != null && wildcardOverride.isJvmSuppressWildcards) {
+        return wildcardOverride
+    }
+    return parent?.findSuppressWildcardsOverrideInHierarchy() ?: WildcardOverride.NONE
 }
 
 /**

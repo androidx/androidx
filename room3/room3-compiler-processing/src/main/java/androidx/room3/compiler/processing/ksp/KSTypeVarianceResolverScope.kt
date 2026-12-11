@@ -37,16 +37,17 @@ internal sealed class KSTypeVarianceResolverScope(
         annotated.isInKotlinCode() || container?.isInKotlinCode() == true
     }
 
-    val hasSuppressWildcards: Boolean by lazy {
+    val suppressWildcardsOverride: WildcardOverride by lazy {
         val nodeForSuppressionCheck =
             when (this) {
-                // For property setter and getter methods skip to the enclosing class to check for
-                // suppression annotations to match KAPT.
+                // kotlinc applies property-level @JvmSuppressWildcards to the backing IrField,
+                // not its synthetic getter/setter methods, so skip KSPropertyDeclaration and start
+                // at the enclosing class to match KAPT.
                 is PropertySetterParameterType,
-                is PropertyGetterMethodReturnType -> annotated.parent?.parent as? KSAnnotated
+                is PropertyGetterMethodReturnType -> annotated.parent?.parent
                 else -> annotated
             }
-        nodeForSuppressionCheck?.hasSuppressWildcardsAnnotationInHierarchy() == true
+        nodeForSuppressionCheck?.findSuppressWildcardsOverrideInHierarchy() ?: WildcardOverride.NONE
     }
 
     private fun KSAnnotated.isInKotlinCode(): Boolean {
@@ -81,7 +82,7 @@ internal sealed class KSTypeVarianceResolverScope(
         asMemberOf: KspType?,
     ) : KSTypeVarianceResolverScope(annotated, container, asMemberOf) {
         override fun declarationType() =
-            (kspExecutableElement.parameters[parameterIndex].type as KspType).ksType
+            (kspExecutableElement.parameters[parameterIndex].type as KspType).originalKSType
 
         override fun isValOrReturnType() = false
     }
@@ -98,7 +99,7 @@ internal sealed class KSTypeVarianceResolverScope(
         override fun declarationType(): KSType {
             // We return the declaration from the setter, not the field because the setter parameter
             // will have a different type in jvm (due to jvm wildcard resolution)
-            return (setterMethod.parameters.single().type as KspType).ksType
+            return (setterMethod.parameters.single().type as KspType).originalKSType
         }
 
         override fun isValOrReturnType() = false
@@ -116,7 +117,7 @@ internal sealed class KSTypeVarianceResolverScope(
         override fun declarationType(): KSType {
             // We return the declaration from the getter, not the field because the getter return
             // type will have a different type in jvm (due to jvm wildcard resolution)
-            return (getterMethod.returnType as KspType).ksType
+            return (getterMethod.returnType as KspType).originalKSType
         }
 
         override fun isValOrReturnType() = true
@@ -128,7 +129,7 @@ internal sealed class KSTypeVarianceResolverScope(
             container = prop.enclosingElement.declaration,
             asMemberOf = asMemberOf,
         ) {
-        override fun declarationType() = prop.type.ksType
+        override fun declarationType() = prop.type.originalKSType
 
         override fun isValOrReturnType() = prop.isFinal()
     }
@@ -139,7 +140,7 @@ internal sealed class KSTypeVarianceResolverScope(
             container = method.enclosingElement.declaration,
             asMemberOf = asMemberOf,
         ) {
-        override fun declarationType() = method.returnType.ksType
+        override fun declarationType() = method.returnType.originalKSType
 
         override fun isValOrReturnType() = true
     }
