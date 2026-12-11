@@ -31,10 +31,14 @@ import java.util.Objects
  * @property containerType The container type being requested. See [ContainerInfo].
  * @property widthDp The width in dp of the content for this widget.
  * @property heightDp The height in dp of the content for this widget.
- * @property horizontalPaddingDp The horizontal padding in dp inside the widget container, applied
- *   to both sides within [widthDp] to define the available content area.
- * @property verticalPaddingDp The vertical padding in dp inside the widget container, applied to
- *   top and bottom within [heightDp] to define the available content area.
+ * @property horizontalPaddingDp The safe horizontal padding in dp inside the widget container.
+ *   Applies to both sides within [widthDp] by default to define the safe content area and keep
+ *   content clear of container edges and corners (see [cornerRadiusDp]), unless content extends to
+ *   the full container bounds.
+ * @property verticalPaddingDp The safe vertical padding in dp inside the widget container. Applies
+ *   to the top and bottom within [heightDp] by default to define the safe content area and keep
+ *   content clear of container edges and corners (see [cornerRadiusDp]), unless content extends to
+ *   the full container bounds.
  * @property cornerRadiusDp The corner radius in dp of the widget container.
  */
 public class WearWidgetParams
