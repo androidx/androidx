@@ -132,11 +132,12 @@ internal class CameraGraphSessionImplTest {
         val result = session.lock3A(aeLockBehavior = Lock3ABehavior.IMMEDIATE)
 
         val frame = simulator.simulateNextFrame()
-        frame.simulateTotalCaptureResult(
-            mapOf(CaptureResult.CONTROL_AE_STATE to CONTROL_AE_STATE_LOCKED)
-        )
+        frame.simulateTotalCaptureResult()
 
-        assertThat(result.await().status).isEqualTo(Result3A.Status.OK)
+        val lockResult = result.await()
+        assertThat(lockResult.status).isEqualTo(Result3A.Status.OK)
+        assertThat(checkNotNull(lockResult.frameMetadata)[CaptureResult.CONTROL_AE_STATE])
+            .isEqualTo(CONTROL_AE_STATE_LOCKED)
         session.close()
     }
 

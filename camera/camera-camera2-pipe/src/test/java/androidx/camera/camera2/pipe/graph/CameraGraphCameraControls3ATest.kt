@@ -77,15 +77,16 @@ class CameraGraphCameraControls3ATest {
     fun update3A_completesWithStatusOK() = testScope.runTest {
         val result3ADeferred = cameraGraph.update3A(aeMode = AeMode.OFF)
 
-        val frame = cameraGraph.simulateNextFrame()
-        frame.simulateTotalCaptureResult(
-            mapOf(CaptureResult.CONTROL_AE_MODE to CaptureResult.CONTROL_AE_MODE_OFF)
-        )
+        cameraGraph.simulateNextFrame().simulateTotalCaptureResult()
         advanceUntilIdle()
 
         val result3A = result3ADeferred.await()
         assertThat(result3A.status).isEqualTo(Result3A.Status.OK)
-        assertThat(result3A.frameMetadata).isNotNull()
+        val frameMetadata = checkNotNull(result3A.frameMetadata)
+        assertThat(frameMetadata[CaptureResult.CONTROL_AE_MODE])
+            .isEqualTo(CaptureResult.CONTROL_AE_MODE_OFF)
+        assertThat(frameMetadata[CaptureResult.CONTROL_AE_STATE])
+            .isEqualTo(CaptureResult.CONTROL_AE_STATE_INACTIVE)
     }
 
     @Test
@@ -302,59 +303,60 @@ class CameraGraphCameraControls3ATest {
         val result3ADeferred =
             cameraGraph.lock3A(afLockBehavior = Lock3ABehavior.AFTER_CURRENT_SCAN)
 
-        cameraGraph
-            .simulateNextFrame()
-            .simulateTotalCaptureResult(
-                mapOf(
-                    CaptureResult.CONTROL_AF_STATE to CaptureResult.CONTROL_AF_STATE_PASSIVE_FOCUSED
-                )
-            )
-
-        cameraGraph
-            .simulateNextFrame()
-            .simulateTotalCaptureResult(
-                mapOf(
-                    CaptureResult.CONTROL_AF_STATE to CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED
-                )
-            )
+        cameraGraph.simulateNextFrame().simulateTotalCaptureResult()
+        cameraGraph.simulateNextFrame().simulateTotalCaptureResult()
+        cameraGraph.simulateNextFrame().simulateTotalCaptureResult()
         advanceUntilIdle()
 
         val result3A = result3ADeferred.await()
         assertThat(result3A.status).isEqualTo(Result3A.Status.OK)
-        assertThat(result3A.frameMetadata).isNotNull()
+        assertThat(checkNotNull(result3A.frameMetadata)[CaptureResult.CONTROL_AF_STATE])
+            .isEqualTo(CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED)
+    }
+
+    @Test
+    fun lock3A_abortedTriggerFrame_doesNotLockAfOnNextRepeatingFrame() = testScope.runTest {
+        val result3ADeferred = cameraGraph.lock3A(afLockBehavior = Lock3ABehavior.IMMEDIATE)
+
+        cameraGraph.simulateNextFrame().simulateTotalCaptureResult()
+        cameraGraph.simulateNextFrame().simulateAbort()
+        cameraGraph.simulateNextFrame().simulateTotalCaptureResult()
+        advanceUntilIdle()
+
+        assertThat(result3ADeferred.isCompleted).isFalse()
     }
 
     @Test
     fun setTorchOn_completesWithStatusOK() = testScope.runTest {
         val result3ADeferred = cameraGraph.setTorchOn()
 
-        val frame = cameraGraph.simulateNextFrame()
-        frame.simulateTotalCaptureResult(
-            mapOf(
-                CaptureResult.FLASH_MODE to CaptureResult.FLASH_MODE_TORCH,
-                CaptureResult.CONTROL_AE_MODE to CaptureResult.CONTROL_AE_MODE_ON,
-            )
-        )
+        cameraGraph.simulateNextFrame().simulateTotalCaptureResult()
         advanceUntilIdle()
 
         val result3A = result3ADeferred.await()
         assertThat(result3A.status).isEqualTo(Result3A.Status.OK)
-        assertThat(result3A.frameMetadata).isNotNull()
+        val frameMetadata = checkNotNull(result3A.frameMetadata)
+        assertThat(frameMetadata[CaptureResult.FLASH_MODE])
+            .isEqualTo(CaptureResult.FLASH_MODE_TORCH)
+        assertThat(frameMetadata[CaptureResult.CONTROL_AE_MODE])
+            .isEqualTo(CaptureResult.CONTROL_AE_MODE_ON)
     }
 
     @Test
     fun unlock3A_completesWithStatusOK() = testScope.runTest {
-        val unlockResultDeferred = cameraGraph.unlock3A(ae = true)
-
-        cameraGraph
-            .simulateNextFrame()
-            .simulateTotalCaptureResult(
-                mapOf(CaptureResult.CONTROL_AE_STATE to CaptureResult.CONTROL_AE_STATE_SEARCHING)
-            )
+        cameraGraph.lock3A(aeLockBehavior = Lock3ABehavior.IMMEDIATE)
+        cameraGraph.simulateNextFrame().simulateTotalCaptureResult()
         advanceUntilIdle()
 
-        assertThat(unlockResultDeferred.await().status).isEqualTo(Result3A.Status.OK)
-        assertThat(unlockResultDeferred.await().frameMetadata).isNotNull()
+        val unlockResultDeferred = cameraGraph.unlock3A(ae = true)
+
+        cameraGraph.simulateNextFrame().simulateTotalCaptureResult()
+        advanceUntilIdle()
+
+        val unlockResult = unlockResultDeferred.await()
+        assertThat(unlockResult.status).isEqualTo(Result3A.Status.OK)
+        assertThat(checkNotNull(unlockResult.frameMetadata)[CaptureResult.CONTROL_AE_STATE])
+            .isEqualTo(CaptureResult.CONTROL_AE_STATE_CONVERGED)
     }
 
     @Test
@@ -362,18 +364,13 @@ class CameraGraphCameraControls3ATest {
         val result3ADeferred =
             cameraGraph.converge3A(afBehavior = Converge3ABehavior.AFTER_CURRENT_SCAN)
 
-        cameraGraph
-            .simulateNextFrame()
-            .simulateTotalCaptureResult(
-                mapOf(
-                    CaptureResult.CONTROL_AF_STATE to CaptureResult.CONTROL_AF_STATE_PASSIVE_FOCUSED
-                )
-            )
+        cameraGraph.simulateNextFrame().simulateTotalCaptureResult()
         advanceUntilIdle()
 
         val result3A = result3ADeferred.await()
         assertThat(result3A.status).isEqualTo(Result3A.Status.OK)
-        assertThat(result3A.frameMetadata).isNotNull()
+        assertThat(checkNotNull(result3A.frameMetadata)[CaptureResult.CONTROL_AF_STATE])
+            .isEqualTo(CaptureResult.CONTROL_AF_STATE_PASSIVE_FOCUSED)
     }
 
     @Test

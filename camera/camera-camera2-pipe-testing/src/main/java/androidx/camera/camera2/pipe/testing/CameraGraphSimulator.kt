@@ -118,6 +118,7 @@ internal constructor(
     private val pendingFrameQueue = mutableListOf<FrameSimulator>()
     private val fakeSurfaces = FakeSurfaces()
     private val externalSurfaces = mutableMapOf<StreamId, Surface>()
+    private val simulated3AStateMachine = Simulated3AStateMachine(cameraMetadata)
 
     override val isClosed: Boolean
         get() = closed.value
@@ -389,6 +390,10 @@ internal constructor(
 
         private val partialResultMetadata = mutableMapOf<CaptureResult.Key<*>, Any?>()
 
+        private val simulated3AResultMetadata: Map<CaptureResult.Key<*>, Any?> by lazy {
+            simulated3AStateMachine.onFrame(requestMetadata)
+        }
+
         public fun simulateStarted(timestampNanos: Long) {
             this.timestampNanos = timestampNanos
 
@@ -548,6 +553,7 @@ internal constructor(
                     // Camera2 reports the onCaptureStarted timestamp as SENSOR_TIMESTAMP.
                     timestampNanos?.let { put(CaptureResult.SENSOR_TIMESTAMP, it) }
                     putAll(mappedRequestResultMetadata)
+                    putAll(simulated3AResultMetadata)
                     putAll(partialResultMetadata)
                     putAll(resultMetadata)
                 }
