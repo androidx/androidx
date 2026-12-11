@@ -98,14 +98,15 @@ component logic enabled) and `CoreDocument.finishInflation`:
   `mPropertyBundle` and assign any `PropertyBundleModifierOperation` to
   `Component.mPropertyBundle` (on a `LayoutComponent`, the operation also moves
   into `mComponentModifiers`). If a component has multiple bundle modifiers, the
-  last one wins. `CoreDocument.initFromBuffer` and `CoreDocument.finishInflation`
-  also call `mFocusManager.setHasPropertyBundles(true)` when any bundle is
-  present so focus queries short-circuit on documents without bundles.
+  last one wins. `CoreDocument.finishInflation` also calls
+  `mFocusManager.setHasFocusableContent(true)` (via `CoreDocument.initFromBuffer`)
+  when any inflated component's bundle contains `PropertyKeys.FOCUSED`, so focus
+  queries short-circuit on documents without focusable content.
 - **Lazy creation**: `Component.getOrCreatePropertyBundle()` returns the
   attached bundle or creates and attaches an empty one (`bundleId = 0`,
   `parentBundleId = 0`). Lazily created bundles are not added to
   `Component.mList`, so they are not written with the document (and do not flip
-  `FocusManager`'s `hasPropertyBundles` flag on their own).
+  `FocusManager`'s `hasFocusableContent` flag on their own).
 - **Hoisting**: `PropertyBundleLookupOperation` implements `ComponentData`, so
   `LayoutComponent.inflate` lifts it out of `LayoutComponentContent` to the
   front of `LayoutComponent.mList`, ahead of `mComponentModifiers` and child

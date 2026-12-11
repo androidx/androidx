@@ -90,7 +90,7 @@ public class FocusManager {
 
     private final @NonNull CoreDocument mDocument;
     private final @NonNull Map<Component, Integer> mFocusedState = new HashMap<>();
-    private boolean mHasPropertyBundles = false;
+    private boolean mHasFocusableContent = false;
 
     /**
      * Creates a {@link FocusManager} bound to {@code document}.
@@ -102,15 +102,21 @@ public class FocusManager {
     }
 
     /**
-     * Sets whether the owning document contains any {@link PropertyBundleModifierOperation}.
+     * Sets whether the owning document contains any component whose {@link
+     * PropertyBundleModifierOperation} includes {@link PropertyKeys#FOCUSED}.
      *
      * <p>When {@code false}, focus queries and operations return {@code false} immediately without
      * traversing the component tree.
      *
-     * @param hasPropertyBundles {@code true} if the document contains at least one property bundle
+     * @param hasFocusableContent {@code true} if the document contains focusable content
      */
-    public void setHasPropertyBundles(boolean hasPropertyBundles) {
-        mHasPropertyBundles = hasPropertyBundles;
+    public void setHasFocusableContent(boolean hasFocusableContent) {
+        mHasFocusableContent = hasFocusableContent;
+    }
+
+    /** Returns whether the document has focusable content enabled for traversal. */
+    boolean hasFocusableContent() {
+        return mHasFocusableContent;
     }
 
     /** Clears any tracked fallback focus state held by this manager. */
@@ -125,7 +131,7 @@ public class FocusManager {
      * @return {@code true} if at least one focusable component exists
      */
     public boolean hasFocusableComponents() {
-        if (!mHasPropertyBundles) {
+        if (!mHasFocusableContent) {
             return false;
         }
         RootLayoutComponent root = mDocument.getRootLayoutComponent();
@@ -144,7 +150,7 @@ public class FocusManager {
      * @return {@code true} if a focused component with non-empty bounds was found
      */
     public boolean getFocusedBounds(@NonNull RemoteContext context, float @NonNull [] outBounds) {
-        if (!mHasPropertyBundles || outBounds.length < 4) {
+        if (!mHasFocusableContent || outBounds.length < 4) {
             return false;
         }
         RootLayoutComponent root = mDocument.getRootLayoutComponent();
@@ -186,7 +192,7 @@ public class FocusManager {
      * @return {@code true} if a visible component is currently focused
      */
     public boolean hasFocusedComponent(@NonNull RemoteContext context) {
-        if (!mHasPropertyBundles) {
+        if (!mHasFocusableContent) {
             return false;
         }
         RootLayoutComponent root = mDocument.getRootLayoutComponent();
@@ -217,7 +223,7 @@ public class FocusManager {
      * @return {@code true} if any component's focus state was cleared
      */
     public boolean clearFocus(@NonNull RemoteContext context) {
-        if (!mHasPropertyBundles) {
+        if (!mHasFocusableContent) {
             return false;
         }
         RootLayoutComponent root = mDocument.getRootLayoutComponent();
@@ -304,7 +310,7 @@ public class FocusManager {
         boolean is2d = TwoDimensionalFocusSearch.isSupportedDirection(direction);
         boolean isEnter = direction == FOCUS_ENTER;
         boolean isExit = direction == FOCUS_EXIT;
-        if (!mHasPropertyBundles || (!is1d && !is2d && !isEnter && !isExit)) {
+        if (!mHasFocusableContent || (!is1d && !is2d && !isEnter && !isExit)) {
             return false;
         }
         RootLayoutComponent root = mDocument.getRootLayoutComponent();

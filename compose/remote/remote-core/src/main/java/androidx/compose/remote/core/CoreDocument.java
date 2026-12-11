@@ -48,6 +48,7 @@ import androidx.compose.remote.core.operations.layout.ContainerEnd;
 import androidx.compose.remote.core.operations.layout.LayoutComponent;
 import androidx.compose.remote.core.operations.layout.LoopOperation;
 import androidx.compose.remote.core.operations.layout.PropertyBundleModifierOperation;
+import androidx.compose.remote.core.operations.layout.PropertyKeys;
 import androidx.compose.remote.core.operations.layout.RootLayoutComponent;
 import androidx.compose.remote.core.operations.layout.TouchOperation;
 import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
@@ -1262,7 +1263,7 @@ public class CoreDocument implements Serializable {
     public int mProfileMask = 0;
 
     private static final int INFLATION_HAS_TOUCH_OPERATIONS = 1;
-    private static final int INFLATION_HAS_PROPERTY_BUNDLES = 1 << 1;
+    private static final int INFLATION_HAS_FOCUSABLE_CONTENT = 1 << 1;
 
     private int finishInflation(
             @NonNull ArrayList<Operation> operations,
@@ -1282,8 +1283,9 @@ public class CoreDocument implements Serializable {
                                         ? (LayoutComponent) component
                                         : currentLastLayout);
                 component.inflate();
-                if (component.getPropertyBundle() != null) {
-                    inflationFlags |= INFLATION_HAS_PROPERTY_BUNDLES;
+                PropertyBundleModifierOperation bundle = component.getPropertyBundle();
+                if (bundle != null && bundle.hasProperty(PropertyKeys.FOCUSED)) {
+                    inflationFlags |= INFLATION_HAS_FOCUSABLE_CONTENT;
                 }
                 if (component instanceof LayoutComponent) {
                     currentLastLayout = (LayoutComponent) component;
@@ -1323,7 +1325,6 @@ public class CoreDocument implements Serializable {
         }
         maxId += 10;
         boolean hasTouchOperations = false;
-        boolean hasPropertyBundles = false;
         mIntegerExpressions.clear();
         mFloatExpressions.clear();
         mTextData.clear();
@@ -1337,9 +1338,6 @@ public class CoreDocument implements Serializable {
             }
             if (op instanceof TouchOperation) {
                 hasTouchOperations = true;
-            }
-            if (op instanceof PropertyBundleModifierOperation) {
-                hasPropertyBundles = true;
             }
             if (op instanceof TextData) {
                 TextData textData = (TextData) op;
@@ -1371,9 +1369,9 @@ public class CoreDocument implements Serializable {
         mOperations = expandMacros(mOperations);
         int inflationFlags = finishInflation(mOperations, null, null);
         hasTouchOperations |= (inflationFlags & INFLATION_HAS_TOUCH_OPERATIONS) != 0;
-        hasPropertyBundles |= (inflationFlags & INFLATION_HAS_PROPERTY_BUNDLES) != 0;
+        boolean hasFocusableContent = (inflationFlags & INFLATION_HAS_FOCUSABLE_CONTENT) != 0;
         mFocusManager.reset();
-        mFocusManager.setHasPropertyBundles(hasPropertyBundles);
+        mFocusManager.setHasFocusableContent(hasFocusableContent);
         calculateBitmapMemory();
 
         for (Operation op : mOperations) {
