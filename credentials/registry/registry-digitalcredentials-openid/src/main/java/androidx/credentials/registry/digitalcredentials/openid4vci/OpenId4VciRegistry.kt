@@ -30,6 +30,7 @@ import androidx.credentials.registry.provider.RegistryManager
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -315,12 +316,14 @@ private constructor(
             return context.applicationInfo.loadLabel(context.packageManager).toString()
         }
 
+        private const val ICON_SIZE_DP = 40
+
         private fun getAppIcon(context: Context): ByteArray? {
             val drawable = context.applicationInfo.loadIcon(context.packageManager) ?: return null
-            return drawableToWebpByteArray(drawable)
+            return drawableToWebpByteArray(drawable, context.resources.displayMetrics.density)
         }
 
-        private fun drawableToWebpByteArray(drawable: Drawable): ByteArray {
+        private fun drawableToWebpByteArray(drawable: Drawable, density: Float): ByteArray {
             val createdBitmap: Bitmap? =
                 if (drawable is BitmapDrawable) {
                     null
@@ -336,7 +339,9 @@ private constructor(
             val sourceBitmap = createdBitmap ?: (drawable as BitmapDrawable).bitmap
             var resizedBitmap: Bitmap? = null
             try {
-                resizedBitmap = Bitmap.createScaledBitmap(sourceBitmap, 40, 40, true)
+                val iconSizePx = (ICON_SIZE_DP * density).roundToInt().coerceAtLeast(ICON_SIZE_DP)
+                resizedBitmap =
+                    Bitmap.createScaledBitmap(sourceBitmap, iconSizePx, iconSizePx, true)
                 val stream = ByteArrayOutputStream()
                 val format =
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
