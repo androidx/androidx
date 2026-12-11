@@ -15,7 +15,6 @@
  */
 
 @file:OptIn(ExperimentalMaterialApi::class)
-@file:Suppress("DEPRECATION")
 
 package androidx.compose.material.anchoredDraggable
 

@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-@file:Suppress("DEPRECATION")
-
 package androidx.compose.material
 
 import androidx.compose.runtime.Immutable
@@ -78,16 +76,6 @@ import androidx.compose.ui.unit.sp
  * @property overline overline is one of the smallest font sizes. It is used sparingly to annotate
  *   imagery or to introduce a headline.
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.Typography. The M2 h1-h6, subtitle, body, button, " +
-            "caption, and overline styles map onto the M3 display, headline, title, body, and " +
-            "label styles (each in Large, Medium, and Small sizes). A more detailed mapping is " +
-            "available on the migration page. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
-)
 @Immutable
 public class Typography
 internal constructor(

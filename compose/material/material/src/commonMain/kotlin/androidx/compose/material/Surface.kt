@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-@file:Suppress("DEPRECATION")
-
 package androidx.compose.material
 
 import androidx.compose.foundation.BorderStroke
@@ -92,17 +90,6 @@ import androidx.compose.ui.unit.dp
  *   of the Surface. If you want to change the drawing order you can use `Modifier.zIndex`.
  * @param content The content to be displayed on this Surface
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.Surface. In Material 2, elevation controls both the " +
-            "shadow and, in dark theme only, the ElevationOverlay tint on Colors.surface. " +
-            "Material 3 splits these into shadowElevation (the shadow) and tonalElevation (a " +
-            "surfaceTint overlay on ColorScheme.surface in both light and dark themes); prefer " +
-            "ColorScheme.surfaceContainer roles over tonalElevation where possible. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
-)
 @Composable
 public fun Surface(
     modifier: Modifier = Modifier,
@@ -207,17 +194,6 @@ public fun Surface(
  *   still happen internally.
  * @param content The content to be displayed on this Surface
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.Surface. In Material 2, elevation controls both the " +
-            "shadow and, in dark theme only, the ElevationOverlay tint on Colors.surface. " +
-            "Material 3 splits these into shadowElevation (the shadow) and tonalElevation (a " +
-            "surfaceTint overlay on ColorScheme.surface in both light and dark themes); prefer " +
-            "ColorScheme.surfaceContainer roles over tonalElevation where possible. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
-)
 @ExperimentalMaterialApi
 @Composable
 public fun Surface(
@@ -329,17 +305,6 @@ public fun Surface(
  *   still happen internally.
  * @param content The content to be displayed on this Surface
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.Surface. In Material 2, elevation controls both the " +
-            "shadow and, in dark theme only, the ElevationOverlay tint on Colors.surface. " +
-            "Material 3 splits these into shadowElevation (the shadow) and tonalElevation (a " +
-            "surfaceTint overlay on ColorScheme.surface in both light and dark themes); prefer " +
-            "ColorScheme.surfaceContainer roles over tonalElevation where possible. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
-)
 @ExperimentalMaterialApi
 @Composable
 public fun Surface(
@@ -453,17 +418,6 @@ public fun Surface(
  *   still happen internally.
  * @param content The content to be displayed on this Surface
  */
-@Deprecated(
-    message =
-        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
-            "it has been superseded by Material 3. The Material 3 equivalent is " +
-            "androidx.compose.material3.Surface. In Material 2, elevation controls both the " +
-            "shadow and, in dark theme only, the ElevationOverlay tint on Colors.surface. " +
-            "Material 3 splits these into shadowElevation (the shadow) and tonalElevation (a " +
-            "surfaceTint overlay on ColorScheme.surface in both light and dark themes); prefer " +
-            "ColorScheme.surfaceContainer roles over tonalElevation where possible. " +
-            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
-)
 @ExperimentalMaterialApi
 @Composable
 public fun Surface(
