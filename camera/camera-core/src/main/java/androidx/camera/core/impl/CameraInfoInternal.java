@@ -580,14 +580,14 @@ public interface CameraInfoInternal extends CameraInfo {
     }
 
     /**
-     * Returns the supported extension modes for this camera.
+     * Returns the supported {@link CameraExtensionMode} values for this camera.
      */
     default @NonNull Set<Integer> getSupportedExtensions() {
         return Collections.emptySet();
     }
 
     /**
-     * Returns true if the extension mode is supported by the camera device.
+     * Returns true if the {@link CameraExtensionMode} is supported by the camera device.
      *
      * <p>This method can return true for modes not included in {@link #getSupportedExtensions()}
      * (e.g. vendor-defined hidden modes). Implementations with hidden modes must override this
@@ -598,13 +598,21 @@ public interface CameraInfoInternal extends CameraInfo {
     }
 
     /**
-     * Returns the camera extension capabilities for the specified extension mode.
+     * Returns the camera extension capabilities for the specified {@link CameraExtensionMode}.
      *
-     * @param extensionMode the extension mode
+     * @param extensionMode the {@link CameraExtensionMode} (or vendor-defined hidden mode)
      * @return the camera extension capabilities, or null if the extension mode is not supported
      */
     default @Nullable CameraExtensionCapabilities getCameraExtensionCapabilities(
             int extensionMode) {
         return null;
+    }
+
+    /**
+     * Returns the active {@link CameraExtensionMode} of the camera session, or
+     * {@link CameraExtensionMode#NONE} when stopped or running in normal mode.
+     */
+    default int getActiveExtensionMode() {
+        return CameraExtensionMode.NONE;
     }
 }

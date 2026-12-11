@@ -17,7 +17,6 @@
 package androidx.camera.extensions
 
 import android.content.Context
-import android.hardware.camera2.CameraExtensionCharacteristics
 import android.util.Rational
 import android.view.Surface
 import androidx.camera.core.CameraEffect
@@ -25,6 +24,7 @@ import androidx.camera.core.CameraProvider
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.core.ViewPort
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.testing.fakes.FakeCameraInfoInternal
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -49,7 +49,7 @@ class ExtensionSessionConfigTest {
     fun setUp() {
         val cameraInfo =
             FakeCameraInfoInternal().apply {
-                setSupportedExtensions(setOf(CameraExtensionCharacteristics.EXTENSION_BOKEH))
+                setSupportedExtensions(setOf(CameraExtensionMode.BOKEH))
             }
         val cameraProvider =
             object : CameraProvider {

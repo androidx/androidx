@@ -16,6 +16,8 @@
 
 package androidx.camera.core.impl;
 
+import android.util.Pair;
+
 import androidx.annotation.IntRange;
 import androidx.annotation.VisibleForTesting;
 import androidx.camera.core.CameraControl;
@@ -198,5 +200,15 @@ public class ForwardingCameraControl implements CameraControlInternal {
     public @NonNull ListenableFuture<Void> setEnabledUseCasesAsync(
             @NonNull List<androidx.camera.core.@NonNull UseCase> useCases) {
         return mCameraControlInternal.setEnabledUseCasesAsync(useCases);
+    }
+
+    @Override
+    public void setExtensionStrength(int extensionMode, @IntRange(from = 0, to = 100) int strength) {
+        mCameraControlInternal.setExtensionStrength(extensionMode, strength);
+    }
+
+    @Override
+    public @Nullable Pair<Long, Long> getRealtimeCaptureLatency() {
+        return mCameraControlInternal.getRealtimeCaptureLatency();
     }
 }

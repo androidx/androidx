@@ -14,88 +14,45 @@
  * limitations under the License.
  */
 
-package androidx.camera.extensions.internal
+package androidx.camera.camera2.adapter
 
-import android.content.Context
-import android.hardware.camera2.CameraCharacteristics
-import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
 import android.os.Build
+import androidx.camera.camera2.pipe.testing.FakeCameraExtensionMetadata
+import androidx.camera.common.CameraId
 import androidx.camera.core.impl.AdapterCameraInfo
-import androidx.camera.extensions.ExtensionMode
-import androidx.camera.testing.fakes.FakeCameraInfoInternal
-import androidx.camera.testing.impl.fakes.FakeCameraExtensionCapabilities
-import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.internal.DoNotInstrument
-import org.robolectric.shadow.api.Shadow
-import org.robolectric.shadows.ShadowCameraCharacteristics
-import org.robolectric.shadows.ShadowCameraManager
 
 @RunWith(RobolectricTestRunner::class)
 @DoNotInstrument
-@Config(minSdk = 33)
+@Config(minSdk = Build.VERSION_CODES.TIRAMISU)
 class SupportedCameraOperationsTest {
-    val context = RuntimeEnvironment.getApplication()
-
-    @Before
-    fun setUp() {
-        setupCameraCharacteristics()
-    }
-
-    private fun setupCameraCharacteristics() {
-        val characteristics = ShadowCameraCharacteristics.newCameraCharacteristics()
-        val shadowCharacteristics = Shadow.extract<ShadowCameraCharacteristics>(characteristics)
-        shadowCharacteristics.set(
-            CameraCharacteristics.LENS_FACING,
-            CameraCharacteristics.LENS_FACING_BACK,
-        )
-        shadowCharacteristics.set(
-            CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES,
-            intArrayOf(
-                CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_BACKWARD_COMPATIBLE,
-                CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA,
-            ),
-        )
-        val cameraManager =
-            ApplicationProvider.getApplicationContext<Context>()
-                .getSystemService(Context.CAMERA_SERVICE) as CameraManager
-        (Shadow.extract<Any>(cameraManager) as ShadowCameraManager).addCamera("0", characteristics)
-    }
 
     private fun testSupportedCameraOperation(
-        supportedCaptureRequestKeys: List<CaptureRequest.Key<out Any>>,
+        supportedCaptureRequestKeys: Set<CaptureRequest.Key<*>>,
         @AdapterCameraInfo.CameraOperation expectSupportedOperations: Set<Int>,
     ) {
-        val cameraExtensionCapabilities =
-            FakeCameraExtensionCapabilities(
-                availableCaptureRequestKeys = supportedCaptureRequestKeys.toSet()
+        val adapter =
+            CameraExtensionCapabilitiesAdapter(
+                FakeCameraExtensionMetadata(
+                    camera = CameraId("0"),
+                    cameraExtension = 0,
+                    requestKeys = supportedCaptureRequestKeys,
+                )
             )
-        val vendorExtender = Camera2ExtensionsVendorExtender(ExtensionMode.NIGHT)
-        val cameraInfo = FakeCameraInfoInternal("0", context)
-        cameraInfo.setSupportedExtensions(
-            setOf(Camera2ExtensionsUtil.convertCameraXModeToCamera2Mode(ExtensionMode.NIGHT))
-        )
-        cameraInfo.setCameraExtensionCapabilities(
-            Camera2ExtensionsUtil.convertCameraXModeToCamera2Mode(ExtensionMode.NIGHT),
-            cameraExtensionCapabilities,
-        )
-        vendorExtender.init(cameraInfo)
-        val sessionProcessor = vendorExtender.createSessionProcessor(context)!!
-        assertThat(sessionProcessor.supportedCameraOperations)
+        assertThat(adapter.getSupportedCameraOperations())
             .containsExactlyElementsIn(expectSupportedOperations)
     }
 
     @Test
     fun supportedCameraOperations_zoomIsEnabled_androidR() {
         testSupportedCameraOperation(
-            supportedCaptureRequestKeys = listOf(CaptureRequest.CONTROL_ZOOM_RATIO),
+            supportedCaptureRequestKeys = setOf(CaptureRequest.CONTROL_ZOOM_RATIO),
             expectSupportedOperations = setOf(AdapterCameraInfo.CAMERA_OPERATION_ZOOM),
         )
     }
@@ -103,7 +60,7 @@ class SupportedCameraOperationsTest {
     @Test
     fun supportedCameraOperations_cropregion_zoomIsEnabled_androidR() {
         testSupportedCameraOperation(
-            supportedCaptureRequestKeys = listOf(CaptureRequest.SCALER_CROP_REGION),
+            supportedCaptureRequestKeys = setOf(CaptureRequest.SCALER_CROP_REGION),
             expectSupportedOperations = setOf(AdapterCameraInfo.CAMERA_OPERATION_ZOOM),
         )
     }
@@ -112,7 +69,7 @@ class SupportedCameraOperationsTest {
     fun supportedCameraOperations_autoFocusIsEnabled() {
         testSupportedCameraOperation(
             supportedCaptureRequestKeys =
-                listOf(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_TRIGGER),
+                setOf(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_TRIGGER),
             expectSupportedOperations = setOf(AdapterCameraInfo.CAMERA_OPERATION_AUTO_FOCUS),
         )
     }
@@ -120,7 +77,7 @@ class SupportedCameraOperationsTest {
     @Test
     fun supportedCameraOperations_afRegionIsEnabled() {
         testSupportedCameraOperation(
-            supportedCaptureRequestKeys = listOf(CaptureRequest.CONTROL_AF_REGIONS),
+            supportedCaptureRequestKeys = setOf(CaptureRequest.CONTROL_AF_REGIONS),
             expectSupportedOperations = setOf(AdapterCameraInfo.CAMERA_OPERATION_AF_REGION),
         )
     }
@@ -128,7 +85,7 @@ class SupportedCameraOperationsTest {
     @Test
     fun supportedCameraOperations_aeRegionIsEnabled() {
         testSupportedCameraOperation(
-            supportedCaptureRequestKeys = listOf(CaptureRequest.CONTROL_AE_REGIONS),
+            supportedCaptureRequestKeys = setOf(CaptureRequest.CONTROL_AE_REGIONS),
             expectSupportedOperations = setOf(AdapterCameraInfo.CAMERA_OPERATION_AE_REGION),
         )
     }
@@ -136,7 +93,7 @@ class SupportedCameraOperationsTest {
     @Test
     fun supportedCameraOperations_awbRegionIsEnabled() {
         testSupportedCameraOperation(
-            supportedCaptureRequestKeys = listOf(CaptureRequest.CONTROL_AWB_REGIONS),
+            supportedCaptureRequestKeys = setOf(CaptureRequest.CONTROL_AWB_REGIONS),
             expectSupportedOperations = setOf(AdapterCameraInfo.CAMERA_OPERATION_AWB_REGION),
         )
     }
@@ -145,7 +102,7 @@ class SupportedCameraOperationsTest {
     fun supportedCameraOperations_torchIsEnabled() {
         testSupportedCameraOperation(
             supportedCaptureRequestKeys =
-                listOf(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.FLASH_MODE),
+                setOf(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.FLASH_MODE),
             expectSupportedOperations = setOf(AdapterCameraInfo.CAMERA_OPERATION_TORCH),
         )
     }
@@ -154,7 +111,7 @@ class SupportedCameraOperationsTest {
     fun supportedCameraOperations_flashIsEnabled() {
         testSupportedCameraOperation(
             supportedCaptureRequestKeys =
-                listOf(
+                setOf(
                     CaptureRequest.CONTROL_AE_MODE,
                     CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER,
                 ),
@@ -165,7 +122,7 @@ class SupportedCameraOperationsTest {
     @Test
     fun supportedCameraOperations_exposureCompensationIsEnabled() {
         testSupportedCameraOperation(
-            supportedCaptureRequestKeys = listOf(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION),
+            supportedCaptureRequestKeys = setOf(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION),
             expectSupportedOperations =
                 setOf(AdapterCameraInfo.CAMERA_OPERATION_EXPOSURE_COMPENSATION),
         )
@@ -175,7 +132,7 @@ class SupportedCameraOperationsTest {
     @Test
     fun supportedCameraOperations_extensionStrengthIsEnabled() {
         testSupportedCameraOperation(
-            supportedCaptureRequestKeys = listOf(CaptureRequest.EXTENSION_STRENGTH),
+            supportedCaptureRequestKeys = setOf(CaptureRequest.EXTENSION_STRENGTH),
             expectSupportedOperations =
                 setOf(AdapterCameraInfo.CAMERA_OPERATION_EXTENSION_STRENGTH),
         )

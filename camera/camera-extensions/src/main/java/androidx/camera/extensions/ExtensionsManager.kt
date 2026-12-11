@@ -16,6 +16,7 @@
 package androidx.camera.extensions
 
 import android.content.Context
+import android.graphics.ImageFormat
 import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.params.StreamConfigurationMap
 import android.os.Build
@@ -33,10 +34,12 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureCapabilities
 import androidx.camera.core.Preview
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraInfoInternal
-import androidx.camera.core.impl.ExtendedCameraConfigProviderStore
+import androidx.camera.core.impl.utils.CompareSizesByArea
 import androidx.camera.core.impl.utils.ContextUtil
 import androidx.camera.core.impl.utils.futures.Futures
+import androidx.camera.core.internal.utils.SizeUtil
 import androidx.camera.extensions.ExtensionsManager.Companion.getInstanceAsync
 import androidx.concurrent.futures.CallbackToFutureAdapter
 import androidx.concurrent.futures.await
@@ -94,7 +97,7 @@ public final class ExtensionsManager
 @VisibleForTesting
 internal constructor(
     internal val extensionsAvailability: ExtensionsAvailability,
-    cameraProvider: CameraProvider,
+    private val cameraProvider: CameraProvider,
 ) {
     internal enum class ExtensionsAvailability {
         /** The device extensions library exists and has been correctly loaded. */
@@ -110,8 +113,6 @@ internal constructor(
         /** There are no extensions available on this device. */
         NONE,
     }
-
-    private val extensionsInfo: ExtensionsInfo = ExtensionsInfo(cameraProvider)
 
     /**
      * Shutdown the extensions.
@@ -153,7 +154,6 @@ internal constructor(
                 return sDeinitializeFuture!!
             }
 
-            ExtendedCameraConfigProviderStore.clear()
             sDeinitializeFuture = Futures.immediateFuture<Void>(null)
             return sDeinitializeFuture!!
         }
@@ -194,11 +194,29 @@ internal constructor(
                 "getExtensionEnabledCameraSelector.")
         }
 
-        return extensionsInfo.getExtensionCameraSelectorAndInjectCameraConfig(cameraSelector, mode)
+        if (!isExtensionAvailable(cameraSelector, mode)) {
+            throw IllegalArgumentException(
+                "No camera can be found to support the specified extensions mode! " +
+                    "isExtensionAvailable should be checked first before creating an " +
+                    "ExtensionSessionConfig or calling getExtensionEnabledCameraSelector."
+            )
+        }
+
+        for (cameraFilter in cameraSelector.cameraFilterSet) {
+            if (cameraFilter is ExtensionCameraFilter) {
+                throw IllegalArgumentException(
+                    "An extension is already applied to the base CameraSelector."
+                )
+            }
+        }
+
+        return CameraSelector.Builder.fromSelector(cameraSelector)
+            .addCameraFilter(ExtensionCameraFilter(mode))
+            .build()
     }
 
     /** Obtains the [CameraFilter] to filter out the cameras for the specified extension mode. */
-    internal fun getExtensionCameraFilterAndInjectCameraConfig(mode: Int): CameraFilter? {
+    internal fun getExtensionCameraFilter(mode: Int): CameraFilter? {
         // Directly return null if the target extension mode is NONE.
         if (mode == ExtensionMode.NONE) {
             return null
@@ -210,11 +228,7 @@ internal constructor(
                 "ExtensionSessionConfig or calling getExtensionEnabledCameraSelector."
         }
 
-        // Injects CameraConfigProvider for the extension mode to the
-        // ExtendedCameraConfigProviderStore.
-        extensionsInfo.injectExtensionCameraConfig(mode)
-
-        return extensionsInfo.getCameraFilter(mode)
+        return ExtensionCameraFilter(mode)
     }
 
     /**
@@ -250,7 +264,7 @@ internal constructor(
             return false
         }
 
-        return extensionsInfo.isExtensionAvailable(cameraSelector, mode)
+        return findExtensionCameraInfos(cameraSelector, mode).isNotEmpty()
     }
 
     /**
@@ -281,7 +295,18 @@ internal constructor(
             return null
         }
 
-        return extensionsInfo.getEstimatedCaptureLatencyRangeMillis(cameraSelector, mode, null)
+        val cameraInfo =
+            findExtensionCameraInfos(cameraSelector, mode).firstOrNull() as? CameraInfoInternal
+                ?: return null
+        val capabilities = cameraInfo.getCameraExtensionCapabilities(mode) ?: return null
+        val supportedSizes = capabilities.getOutputSizes(ImageFormat.JPEG)
+        val targetSize =
+            if (supportedSizes.isEmpty()) {
+                SizeUtil.RESOLUTION_ZERO
+            } else {
+                supportedSizes.maxWith(CompareSizesByArea())
+            }
+        return capabilities.getEstimatedCaptureLatencyRangeMillis(targetSize, ImageFormat.JPEG)
     }
 
     /**
@@ -299,16 +324,18 @@ internal constructor(
      *   doesn't support this extension mode on this camera, it will also return false.
      */
     public fun isImageAnalysisSupported(cameraSelector: CameraSelector, mode: Int): Boolean {
-        if (mode == ExtensionMode.NONE) {
-            return true
-        }
+        // ImageAnalysis is only supported when extensions are disabled (ExtensionMode.NONE).
+        return mode == ExtensionMode.NONE
+    }
 
-        // Returns false if Extensions are not supported on this device.
-        if (extensionsAvailability != ExtensionsAvailability.LIBRARY_AVAILABLE) {
-            return false
-        }
-
-        return extensionsInfo.isImageAnalysisSupported(cameraSelector, mode)
+    private fun findExtensionCameraInfos(
+        cameraSelector: CameraSelector,
+        mode: Int,
+    ): List<CameraInfo> {
+        return CameraSelector.Builder.fromSelector(cameraSelector)
+            .addCameraFilter(ExtensionCameraFilter(mode))
+            .build()
+            .filter(cameraProvider.availableCameraInfos)
     }
 
     /**
@@ -340,7 +367,6 @@ internal constructor(
 
     public companion object {
         private const val TAG = "ExtensionsManager"
-        private const val MINIMUM_SUPPORTED_API_LEVEL = Build.VERSION_CODES.TIRAMISU
 
         // Singleton instance of the Extensions object
         private val EXTENSIONS_LOCK = Any()
@@ -380,7 +406,7 @@ internal constructor(
                 // CameraX Extensions run on CameraPipe with Camera2 Extensions API. Only devices
                 // with API level 33+ can be supported. For devices with API level < 33, we will
                 // return an empty implementation which will report all extensions as unavailable
-                if (Build.VERSION.SDK_INT < MINIMUM_SUPPORTED_API_LEVEL) {
+                if (Build.VERSION.SDK_INT < CameraExtensionMode.MINIMUM_SUPPORTED_API_LEVEL) {
                     return Futures.immediateFuture<ExtensionsManager>(
                         getOrCreateExtensionsManager(ExtensionsAvailability.NONE, cameraProvider)
                     )

@@ -32,6 +32,7 @@ import androidx.camera.core.featuregroup.GroupableFeature.Companion.HDR_HLG10
 import androidx.camera.core.featuregroup.impl.resolver.DefaultFeatureGroupResolver
 import androidx.camera.core.featuregroup.impl.resolver.FeatureGroupResolutionResult
 import androidx.camera.core.impl.AdapterCameraInfo
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.CameraInternal
 import androidx.camera.core.impl.ForwardingCameraInfo
@@ -48,7 +49,6 @@ import androidx.camera.testing.fakes.FakeCameraInfoInternal
 import androidx.camera.testing.impl.fakes.FakeCameraConfig
 import androidx.camera.testing.impl.fakes.FakeCameraCoordinator
 import androidx.camera.testing.impl.fakes.FakeCameraDeviceSurfaceManager
-import androidx.camera.testing.impl.fakes.FakeSessionProcessor
 import androidx.camera.testing.impl.fakes.FakeUseCaseConfigFactory
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -144,11 +144,11 @@ class FastSwitchSupportCheckerTest {
     }
 
     @Test
-    fun unsupported_whenAnExtensionIsEnabled() {
+    fun unsupported_whenExtensionModeIsEnabled() {
         val cameraInfo =
             AdapterCameraInfo(
                 createCameraInfo(setOf(listOf(PRIV, JPEG, YUV))),
-                FakeCameraConfig(sessionProcessor = FakeSessionProcessor()),
+                FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH),
             )
 
         assertThat(cameraInfo.isSessionConfigSupported(photoAndScan)).isFalse()
@@ -505,11 +505,11 @@ class FastSwitchSupportCheckerTest {
                 .build()
         assertThat(cameraInfo.getSupportedFrameRateRanges(nonRepeatingInitial)).isEmpty()
 
-        // When Extensions SessionProcessor is active on AdapterCameraInfo, returns an empty set.
+        // When an extension mode is active on AdapterCameraInfo, returns an empty set.
         val extensionsCameraInfo =
             AdapterCameraInfo(
                 cameraInfo,
-                FakeCameraConfig(sessionProcessor = FakeSessionProcessor()),
+                FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH),
             )
         assertThat(extensionsCameraInfo.getSupportedFrameRateRanges(photoAndScan)).isEmpty()
     }

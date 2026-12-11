@@ -18,7 +18,7 @@ package androidx.camera.core;
 
 import androidx.annotation.RestrictTo;
 import androidx.camera.core.impl.CameraConfig;
-import androidx.camera.core.impl.ExtendedCameraConfigProviderStore;
+import androidx.camera.core.impl.CameraConfigProviderFilter;
 import androidx.camera.core.impl.Identifier;
 
 import org.jspecify.annotations.NonNull;
@@ -62,11 +62,10 @@ public interface CameraFilter {
      *
      * <p>A camera filter can be associated with a set of camera configuration options. This
      * means a camera filter's {@link Identifier} can be mapped to a unique {@link CameraConfig}.
-     * An example of this is extension modes, where a camera filter can represent an extension
-     * mode, and each extension mode adds a set of camera configurations to the camera that
-     * supports it. {@link ExtendedCameraConfigProviderStore#getConfigProvider(Object)} allows
-     * retrieving the {@link CameraConfig} of an extension mode given the {@link Identifier} of
-     * its camera filter.
+     * An example of this is extension modes, where a filter implementing
+     * {@link CameraConfigProviderFilter} can represent an extension mode and provide its
+     * {@link CameraConfig} directly to matching cameras via
+     * {@link CameraConfigProviderFilter#getCameraConfig(CameraInfo)}.
      *
      */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)

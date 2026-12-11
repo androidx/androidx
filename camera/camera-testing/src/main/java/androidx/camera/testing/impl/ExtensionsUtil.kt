@@ -19,31 +19,15 @@ package androidx.camera.testing.impl
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
-import android.graphics.ImageFormat
-import android.hardware.camera2.CameraCharacteristics
 import android.os.Build
-import android.util.Pair
-import android.util.Size
-import androidx.camera.core.CameraFilter
-import androidx.camera.core.CameraInfo
-import androidx.camera.core.CameraProvider
-import androidx.camera.core.CameraSelector
-import androidx.camera.core.ImageCapture
 import androidx.camera.core.Logger
-import androidx.camera.core.impl.CameraConfig
-import androidx.camera.core.impl.CameraConfig.REQUIRED_RULE_COEXISTING_PREVIEW_AND_IMAGE_CAPTURE
-import androidx.camera.core.impl.CameraInfoInternal
-import androidx.camera.core.impl.Config
-import androidx.camera.core.impl.ExtendedCameraConfigProviderStore
-import androidx.camera.core.impl.Identifier
-import androidx.camera.core.impl.MutableOptionsBundle
-import androidx.camera.core.impl.SessionProcessor
-import androidx.camera.core.impl.UseCaseConfigFactory
+import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeTrue
+
+private const val TAG = "ExtensionsUtil"
 
 /** Utilities for Extensions related tests. */
 public object ExtensionsUtil {
-    private const val TAG = "ExtensionsUtil"
     private const val PCS_PACKAGE_NAME = "com.google.android.apps.camera.services"
 
     // PCS 4.1+ resolves historical Night Sight HDR+ capture bugs.
@@ -54,111 +38,17 @@ public object ExtensionsUtil {
     private val PCS_VERSION_REGEX =
         Regex("""^v?(\d+(?:\.\d+)*)(?=$|[\s\-_+(/])""", RegexOption.IGNORE_CASE)
 
-    private fun getOutputSizes(
-        cameraProvider: CameraProvider,
-        cameraSelector: CameraSelector,
-        format: Int,
-    ): Array<Size> {
-        val cameraCharacteristics =
-            (cameraProvider.getCameraInfo(cameraSelector) as CameraInfoInternal)
-                .cameraCharacteristics as CameraCharacteristics
-        return cameraCharacteristics
-            .get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)!!
-            .getOutputSizes(format)
-    }
-
-    /** Returns a {@link CameraSelector} with the given {@link SessionProcessor}. */
+    /**
+     * Checks that the device supports Camera2 Extensions (excluding Cuttlefish) and meets the
+     * version requirements enforced by [assumePcsSupportedForImageCapture].
+     */
     @JvmStatic
-    public fun getCameraSelectorWithSessionProcessor(
-        cameraProvider: CameraProvider,
-        cameraSelector: CameraSelector,
-        sessionProcessor: SessionProcessor,
-        outputYuvformatInCapture: Boolean = false,
-    ): CameraSelector {
-        val identifier = Identifier.create("idStr")
-        ExtendedCameraConfigProviderStore.addConfig(identifier) { _, _ ->
-            object : CameraConfig {
-                override fun getConfig(): Config {
-                    return MutableOptionsBundle.create()
-                }
-
-                override fun getCompatibilityId(): Identifier {
-                    return Identifier.create(0)
-                }
-
-                override fun getSessionProcessor(
-                    valueIfMissing: SessionProcessor?
-                ): SessionProcessor {
-                    return sessionProcessor
-                }
-
-                override fun getSessionProcessor(): SessionProcessor {
-                    return sessionProcessor
-                }
-
-                override fun getUseCaseCombinationRequiredRule(): Int {
-                    return REQUIRED_RULE_COEXISTING_PREVIEW_AND_IMAGE_CAPTURE
-                }
-
-                override fun getUseCaseConfigFactory(): UseCaseConfigFactory =
-                    object : UseCaseConfigFactory {
-                        override fun getConfig(
-                            captureType: UseCaseConfigFactory.CaptureType,
-                            captureMode: Int,
-                        ): Config? {
-                            if (captureType == UseCaseConfigFactory.CaptureType.IMAGE_CAPTURE) {
-                                val builder = ImageCapture.Builder()
-                                builder.setHighResolutionDisabled(true)
-                                val supportedResolutions =
-                                    mutableListOf<android.util.Pair<Int, Array<Size>>>()
-                                if (outputYuvformatInCapture) {
-                                    supportedResolutions.add(
-                                        Pair(
-                                            ImageFormat.YUV_420_888,
-                                            getOutputSizes(
-                                                cameraProvider,
-                                                cameraSelector,
-                                                ImageFormat.YUV_420_888,
-                                            ),
-                                        )
-                                    )
-                                } else {
-                                    supportedResolutions.add(
-                                        Pair(
-                                            ImageFormat.JPEG,
-                                            getOutputSizes(
-                                                cameraProvider,
-                                                cameraSelector,
-                                                ImageFormat.JPEG,
-                                            ),
-                                        )
-                                    )
-                                }
-                                builder.setSupportedResolutions(supportedResolutions)
-                                return builder.useCaseConfig
-                            }
-                            return null
-                        }
-                    }
-            }
-        }
-
-        val builder = CameraSelector.Builder.fromSelector(cameraSelector)
-        builder.addCameraFilter(
-            object : CameraFilter {
-                override fun filter(cameraInfos: MutableList<CameraInfo>): MutableList<CameraInfo> {
-                    val newCameraInfos = mutableListOf<CameraInfo>()
-                    newCameraInfos.addAll(cameraInfos)
-                    return newCameraInfos
-                }
-
-                override fun getIdentifier(): Identifier {
-                    return identifier
-                }
-            }
+    public fun assumeExtensionDeviceSupported(appContext: Context) {
+        assumeFalse(
+            "Cuttlefish does not support Camera2 Extensions",
+            Build.MODEL.contains("Cuttlefish", ignoreCase = true),
         )
-
-        return builder.build()
+        assumePcsSupportedForImageCapture(appContext)
     }
 
     /**

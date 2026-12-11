@@ -20,7 +20,6 @@ import android.annotation.SuppressLint
 import android.os.Build
 import androidx.camera.core.impl.CameraConfig
 import androidx.camera.core.impl.Quirk
-import androidx.camera.core.impl.SessionProcessor
 
 /**
  * A quirk where [android.view.SurfaceView] (and [android.view.SurfaceControl] backed by
@@ -50,14 +49,10 @@ import androidx.camera.core.impl.SessionProcessor
 internal class SurfaceViewNotSupportedInExtensionSessionQuirk : Quirk {
     /**
      * Returns `true` if [android.view.SurfaceView] is not supported for the given [CameraConfig],
-     * i.e. when the configured [SessionProcessor] creates a Camera2
-     * [android.hardware.camera2.CameraExtensionSession]
-     * ([SessionProcessor.TYPE_CAMERA2_EXTENSION]).
+     * i.e. when an extension mode is enabled in [CameraConfig.isExtensionEnabled].
      */
-    fun isSurfaceViewNotSupported(cameraConfig: CameraConfig): Boolean {
-        return cameraConfig.getSessionProcessor(null)?.implementationType?.first ==
-            SessionProcessor.TYPE_CAMERA2_EXTENSION
-    }
+    fun isSurfaceViewNotSupported(cameraConfig: CameraConfig): Boolean =
+        cameraConfig.isExtensionEnabled
 
     companion object {
         @JvmStatic

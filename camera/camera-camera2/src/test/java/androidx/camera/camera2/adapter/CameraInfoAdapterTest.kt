@@ -61,6 +61,7 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.ZoomState
 import androidx.camera.core.impl.AdapterCameraInfo
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.CameraMode
 import androidx.camera.core.impl.ImageFormatConstants
@@ -682,12 +683,16 @@ class CameraInfoAdapterTest {
     }
 
     @Test
-    @Config(minSdk = 31)
+    @Config(minSdk = 33)
     fun getSupportedExtensions_returnsCorrectValue() {
-        val extensions =
+        val camera2Extensions =
             setOf(
+                CameraExtensionCharacteristics.EXTENSION_AUTOMATIC,
                 CameraExtensionCharacteristics.EXTENSION_BOKEH,
                 CameraExtensionCharacteristics.EXTENSION_HDR,
+                // CameraExtensionCharacteristics.EXTENSION_EYES_FREE_VIDEOGRAPHY (5) must be
+                // ignored so it does not alias CameraExtensionMode.AUTO (5).
+                5,
             )
         val cameraInfo: CameraInfoInternal =
             createCameraInfoAdapter(
@@ -696,7 +701,7 @@ class CameraInfoAdapterTest {
                         FakeCameraMetadata.fromTemplate(
                             template = HighEndDeviceTemplate,
                             extensionMetadata =
-                                extensions.associateWith {
+                                camera2Extensions.associateWith {
                                     FakeCameraExtensionMetadata(
                                         camera = CameraId("0"),
                                         cameraExtension = it,
@@ -706,11 +711,70 @@ class CameraInfoAdapterTest {
                     )
             )
 
-        assertThat(cameraInfo.supportedExtensions).isEqualTo(extensions)
+        assertThat(cameraInfo.supportedExtensions)
+            .containsExactly(
+                CameraExtensionMode.AUTO,
+                CameraExtensionMode.BOKEH,
+                CameraExtensionMode.HDR,
+            )
     }
 
     @Test
-    @Config(minSdk = 31)
+    @Config(minSdk = 31, maxSdk = 32)
+    fun extensions_preApi33_returnsUnsupported() {
+        val cameraInfo: CameraInfoInternal =
+            createCameraInfoAdapter(
+                cameraProperties =
+                    FakeCameraProperties(
+                        FakeCameraMetadata.fromTemplate(
+                            template = HighEndDeviceTemplate,
+                            extensionMetadata =
+                                mapOf(
+                                    CameraExtensionCharacteristics.EXTENSION_BOKEH to
+                                        FakeCameraExtensionMetadata(
+                                            camera = CameraId("0"),
+                                            cameraExtension =
+                                                CameraExtensionCharacteristics.EXTENSION_BOKEH,
+                                        )
+                                ),
+                        )
+                    )
+            )
+
+        assertThat(cameraInfo.supportedExtensions).isEmpty()
+        assertThat(cameraInfo.isExtensionSupported(CameraExtensionMode.BOKEH)).isFalse()
+        assertThat(cameraInfo.getCameraExtensionCapabilities(CameraExtensionMode.BOKEH)).isNull()
+    }
+
+    @Test
+    @Config(minSdk = 33)
+    fun isExtensionSupported_noneMode_returnsFalseAndNullCapabilities() {
+        val cameraInfo: CameraInfoInternal =
+            createCameraInfoAdapter(
+                cameraProperties =
+                    FakeCameraProperties(
+                        FakeCameraMetadata.fromTemplate(
+                            template = HighEndDeviceTemplate,
+                            extensionMetadata =
+                                mapOf(
+                                    CameraExtensionCharacteristics.EXTENSION_AUTOMATIC to
+                                        FakeCameraExtensionMetadata(
+                                            camera = CameraId("0"),
+                                            cameraExtension =
+                                                CameraExtensionCharacteristics.EXTENSION_AUTOMATIC,
+                                        )
+                                ),
+                        )
+                    )
+            )
+
+        assertThat(cameraInfo.isExtensionSupported(CameraExtensionMode.NONE)).isFalse()
+        assertThat(cameraInfo.getCameraExtensionCapabilities(CameraExtensionMode.NONE)).isNull()
+        assertThat(cameraInfo.isExtensionSupported(CameraExtensionMode.AUTO)).isTrue()
+    }
+
+    @Test
+    @Config(minSdk = 33)
     fun isExtensionSupported_returnsCorrectValue() {
         val extensions = setOf(100)
         val cameraInfo: CameraInfoInternal =
@@ -735,7 +799,7 @@ class CameraInfoAdapterTest {
     }
 
     @Test
-    @Config(minSdk = 31)
+    @Config(minSdk = 33)
     fun isExtensionSupported_returnsTrueForHiddenMode() {
         val extensionMode = 100
         val cameraInfo: CameraInfoInternal =
@@ -757,7 +821,7 @@ class CameraInfoAdapterTest {
     }
 
     @Test
-    @Config(minSdk = 31)
+    @Config(minSdk = 33)
     fun getCameraExtensionCapabilities_returnsCorrectValue() {
         val extensions = setOf(CameraExtensionCharacteristics.EXTENSION_BOKEH)
         val cameraInfo: CameraInfoInternal =
@@ -777,18 +841,8 @@ class CameraInfoAdapterTest {
                     )
             )
 
-        assertThat(
-                cameraInfo.getCameraExtensionCapabilities(
-                    CameraExtensionCharacteristics.EXTENSION_BOKEH
-                )
-            )
-            .isNotNull()
-        assertThat(
-                cameraInfo.getCameraExtensionCapabilities(
-                    CameraExtensionCharacteristics.EXTENSION_HDR
-                )
-            )
-            .isNull()
+        assertThat(cameraInfo.getCameraExtensionCapabilities(CameraExtensionMode.BOKEH)).isNotNull()
+        assertThat(cameraInfo.getCameraExtensionCapabilities(CameraExtensionMode.HDR)).isNull()
     }
 
     @Test

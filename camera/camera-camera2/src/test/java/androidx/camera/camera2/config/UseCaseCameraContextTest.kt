@@ -220,7 +220,6 @@ class UseCaseCameraContextTest {
                     )
                 },
                 cameraStateAdapter = cameraStateAdapter,
-                sessionProcessor = null,
                 extensionMode = null,
             )
         val context = config.provideUseCaseCameraContext(cameraStateAdapter)
@@ -242,5 +241,45 @@ class UseCaseCameraContextTest {
             streamConfigMapProvider = { emptyMap() },
             defaultSurfaceToStreamMap = mapOf(surface to StreamId(0)),
         )
+    }
+
+    @Test
+    fun useCaseCameraConfig_equalsAndHashCode_distinguishExtensionMode() = runTest {
+        val cameraMetadata = FakeCameraMetadata.fromTemplate(HighEndDeviceTemplate)
+        val cameraQuirks =
+            CameraQuirks(
+                cameraMetadata,
+                StreamConfigurationMapCompat(
+                    StreamConfigurationMapBuilder.newBuilder().build(),
+                    cameraMetadata,
+                ),
+            )
+        val configProvider =
+            CameraGraphConfigProvider(
+                callbackMap = CameraCallbackMap(),
+                requestListener = ComboRequestListener(),
+                cameraConfig = CameraConfig(cameraMetadata.camera),
+                cameraQuirks = cameraQuirks,
+                zslControl = ZslControlNoOpImpl(),
+                templateParamsOverride = TemplateParamsQuirkOverride(cameraQuirks.quirks),
+                cameraMetadata = cameraMetadata,
+            )
+        val sessionConfigAdapter = SessionConfigAdapter(emptyList())
+        val configBokeh1 =
+            UseCaseCameraConfig.create(
+                sessionConfigAdapter = sessionConfigAdapter,
+                cameraGraphConfigProvider = configProvider,
+                cameraGraphFactory = { FakeCameraGraph() },
+                cameraStateAdapter = cameraStateAdapter,
+                extensionMode = 1,
+            )
+        val configNone = configBokeh1.copy(camera2ExtensionMode = null)
+        val configHdr = configBokeh1.copy(camera2ExtensionMode = 2)
+        val configBokeh2 = configBokeh1.copy(cameraGraphFactory = { FakeCameraGraph() })
+
+        assertThat(configBokeh1).isNotEqualTo(configNone)
+        assertThat(configBokeh1).isNotEqualTo(configHdr)
+        assertThat(configBokeh1).isEqualTo(configBokeh2)
+        assertThat(configBokeh1.hashCode()).isEqualTo(configBokeh2.hashCode())
     }
 }

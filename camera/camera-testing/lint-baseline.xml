@@ -111,15 +111,6 @@
 
     <issue
         id="ObsoleteSdkInt"
-        message="Unnecessary; `SDK_INT` is always >= 23"
-        errorLine1="@RequiresApi(23) // ImageWriter requires API 23+"
-        errorLine2="~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/androidx/camera/testing/impl/fakes/FakeSessionProcessor.kt"/>
-    </issue>
-
-    <issue
-        id="ObsoleteSdkInt"
         message="Unnecessary; `SDK_INT` is never &lt; 24"
         errorLine1="    private val api21Emulator = isEmulator &amp;&amp; Build.VERSION.SDK_INT == Build.VERSION_CODES.LOLLIPOP"
         errorLine2="                                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">

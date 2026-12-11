@@ -16,16 +16,15 @@
 
 package androidx.camera.core
 
-import android.content.Context
 import androidx.annotation.RestrictTo
 import androidx.camera.core.concurrent.CameraCoordinator
 import androidx.camera.core.impl.AdapterCameraInfo
 import androidx.camera.core.impl.CameraConfig
+import androidx.camera.core.impl.CameraConfigProviderFilter
 import androidx.camera.core.impl.CameraConfigs
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.CameraInternal
 import androidx.camera.core.impl.CameraRepository
-import androidx.camera.core.impl.ExtendedCameraConfigProviderStore
 import androidx.camera.core.impl.UseCaseConfigFactory
 import androidx.camera.core.internal.CameraUseCaseAdapter
 import androidx.camera.core.internal.StreamSpecsCalculator
@@ -55,7 +54,7 @@ public interface CameraUseCaseAdapterProvider {
      *
      * @param cameraInfoInternal The [CameraInfoInternal] of the camera to provide the adapter for.
      * @param cameraFilter An optional [CameraFilter] (e.g., from [SessionConfig.cameraFilter]) that
-     *   may specify an extended [CameraConfig] via [ExtendedCameraConfigProviderStore].
+     *   may implement [CameraConfigProviderFilter] to specify an extended [CameraConfig].
      * @return A [CameraUseCaseAdapter] instance.
      * @throws IllegalArgumentException If the specified camera is unavailable, rejected by
      *   [cameraFilter], or specifies conflicting extended camera configs.
@@ -100,7 +99,6 @@ public class CameraUseCaseAdapterProviderImpl(
     private val cameraCoordinator: CameraCoordinator,
     private val useCaseConfigFactory: UseCaseConfigFactory,
     private val streamSpecsCalculator: StreamSpecsCalculator,
-    private val appContext: Context,
 ) : CameraUseCaseAdapterProvider {
     @Throws(IllegalArgumentException::class)
     public override fun provide(cameraId: String): CameraUseCaseAdapter {
@@ -156,19 +154,20 @@ public class CameraUseCaseAdapterProviderImpl(
             )
         }
 
-        if (cameraFilter.identifier == CameraFilter.DEFAULT_ID) {
-            return baseCameraConfig
-        }
+        val providerFilter = cameraFilter as? CameraConfigProviderFilter ?: return baseCameraConfig
 
         val isBaseExtendedConfig = baseCameraConfig !== CameraConfigs.defaultConfig()
-        if (isBaseExtendedConfig && baseCameraConfig.compatibilityId == cameraFilter.identifier) {
+        if (
+            isBaseExtendedConfig &&
+                cameraFilter.identifier != CameraFilter.DEFAULT_ID &&
+                baseCameraConfig.compatibilityId == cameraFilter.identifier
+        ) {
             return baseCameraConfig
         }
 
         val filterCameraConfig =
             try {
-                ExtendedCameraConfigProviderStore.getConfigProvider(cameraFilter.identifier)
-                    .getConfig(rawCameraInfo, appContext)
+                providerFilter.getCameraConfig(rawCameraInfo)
             } catch (e: IllegalArgumentException) {
                 throw e
             } catch (e: RuntimeException) {

@@ -21,8 +21,6 @@ import android.graphics.Rect
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CaptureRequest
 import android.os.Build
-import android.util.Pair
-import android.util.Range
 import androidx.annotation.RequiresApi
 import androidx.camera.camera2.Camera2Config
 import androidx.camera.camera2.adapter.ZoomValue
@@ -35,15 +33,16 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.Preview
 import androidx.camera.core.ZoomState
 import androidx.camera.core.impl.AdapterCameraInfo
-import androidx.camera.core.impl.SessionProcessor
+import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.internal.ImmutableZoomState
+import androidx.camera.extensions.ExtensionMode
+import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.testing.impl.CameraUtil
 import androidx.camera.testing.impl.ExtensionsUtil
 import androidx.camera.testing.impl.SurfaceTextureProvider
 import androidx.camera.testing.impl.WakelockEmptyActivityRule
 import androidx.camera.testing.impl.fakes.FakeLifecycleOwner
-import androidx.camera.testing.impl.fakes.FakeSessionProcessor
 import androidx.camera.testing.impl.util.Camera2InteropUtil
 import androidx.concurrent.futures.await
 import androidx.lifecycle.LiveData
@@ -61,6 +60,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -733,209 +733,230 @@ class ZoomControlDeviceTest(
             cause,
         )
 
-    private fun assumeMaxZoomRatio(cameraSelector: CameraSelector, atLeastRatio: Float) {
-        assumeTrue(
-            cameraProvider.getCameraInfo(cameraSelector).zoomState.value!!.maxZoomRatio >=
-                atLeastRatio
+    @Test
+    @SdkSuppress(minSdkVersion = 35)
+    fun defaultZoomRatio_withExtension(): Unit = runBlocking {
+        withExtensionZoomRange { camera, minZoom, maxZoom ->
+            val zoomState = withContext(Dispatchers.Main) { camera.cameraInfo.zoomState.value }
+            val defaultZoom = 1.0f.coerceIn(minZoom, maxZoom)
+            assertZoomStateEquivalent(
+                zoomState,
+                ImmutableZoomState.create(
+                    defaultZoom,
+                    maxZoom,
+                    minZoom,
+                    AdapterCameraInfo.getPercentageByRatio(defaultZoom, minZoom, maxZoom),
+                ),
+            )
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 35)
+    fun zoomRatioSet_withExtension(): Unit = runBlocking {
+        withExtensionZoomRange { camera, minZoom, maxZoom ->
+            val zoomRatio = if (maxZoom > 1.0f) (1.0f + maxZoom) / 2f else (minZoom + maxZoom) / 2f
+
+            val zoomState =
+                withContext(Dispatchers.Main) {
+                    camera.cameraControl.setZoomRatio(zoomRatio)
+                    camera.cameraInfo.zoomState.value
+                }
+            assertZoomStateEquivalent(
+                zoomState,
+                ImmutableZoomState.create(
+                    zoomRatio,
+                    maxZoom,
+                    minZoom,
+                    AdapterCameraInfo.getPercentageByRatio(zoomRatio, minZoom, maxZoom),
+                ),
+            )
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 35)
+    fun invalidZoomRatioWillFail_withExtension(): Unit = runBlocking {
+        withExtensionZoomRange { camera, minZoom, maxZoom ->
+            assertThrows<IllegalArgumentException> {
+                withContext(Dispatchers.Main) { camera.cameraControl.setZoomRatio(maxZoom + 1f) }
+                    .await()
+            }
+
+            assertThrows<IllegalArgumentException> {
+                withContext(Dispatchers.Main) { camera.cameraControl.setZoomRatio(minZoom / 2f) }
+                    .await()
+            }
+
+            assertThrows<IllegalArgumentException> {
+                withContext(Dispatchers.Main) { camera.cameraControl.setLinearZoom(-1.0f) }.await()
+            }
+
+            assertThrows<IllegalArgumentException> {
+                withContext(Dispatchers.Main) { camera.cameraControl.setLinearZoom(1.1f) }.await()
+            }
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 35)
+    fun zoomObserverValueIsCorrect_withExtension(): Unit = runBlocking {
+        withExtensionZoomRange { camera, minZoom, maxZoom ->
+            val zoomRatio = if (maxZoom > 1.0f) (1.0f + maxZoom) / 2f else (minZoom + maxZoom) / 2f
+
+            withContext(Dispatchers.Main) { camera.cameraControl.setZoomRatio(zoomRatio) }
+            camera.cameraInfo.zoomState.verifyZoomState(
+                ImmutableZoomState.create(
+                    zoomRatio,
+                    maxZoom,
+                    minZoom,
+                    AdapterCameraInfo.getPercentageByRatio(zoomRatio, minZoom, maxZoom),
+                )
+            )
+        }
+    }
+
+    private suspend fun Camera.verifyLinearZoom(
+        linearZoom: Float,
+        minZoom: Float,
+        maxZoom: Float,
+    ) {
+        val zoomState =
+            withContext(Dispatchers.Main) {
+                cameraControl.setLinearZoom(linearZoom)
+                cameraInfo.zoomState.value
+            }
+        assertZoomStateEquivalent(
+            zoomState,
+            ImmutableZoomState.create(
+                AdapterCameraInfo.getZoomRatioByPercentage(linearZoom, minZoom, maxZoom),
+                maxZoom,
+                minZoom,
+                linearZoom,
+            ),
         )
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = 30)
-    fun defaultZoomRatio_withSessionProcessor(): Unit =
-        runBlocking(Dispatchers.Main) {
-            val camera =
-                bindWithSessionProcessorZoomLimitation(minZoom = MIN_ZOOM, maxZoom = MAX_ZOOM)
-            val zoomState = camera.cameraInfo.zoomState.value
-            assertThat(
-                    zoomState?.isEquivalentTo(
-                        ImmutableZoomState.create(
-                            1.0f,
-                            MAX_ZOOM,
-                            MIN_ZOOM,
-                            AdapterCameraInfo.getPercentageByRatio(1.0f, MIN_ZOOM, MAX_ZOOM),
-                        )
-                    )
-                )
-                .isTrue()
+    @SdkSuppress(minSdkVersion = 35)
+    fun linearZoomSetWithExtension(): Unit = runBlocking {
+        withExtensionZoomRange { camera, minZoom, maxZoom ->
+            camera.verifyLinearZoom(linearZoom = 0f, minZoom, maxZoom)
+            camera.verifyLinearZoom(linearZoom = 1f, minZoom, maxZoom)
+            camera.verifyLinearZoom(linearZoom = 0.5f, minZoom, maxZoom)
         }
-
-    @Test
-    @SdkSuppress(minSdkVersion = 30)
-    fun zoomRatioSet_withSessionProcessor(): Unit =
-        runBlocking(Dispatchers.Main) {
-            val zoomRatio = 3f
-            val camera =
-                bindWithSessionProcessorZoomLimitation(minZoom = MIN_ZOOM, maxZoom = MAX_ZOOM)
-
-            withContext(Dispatchers.Main) {
-                camera.cameraControl.setZoomRatio(zoomRatio)
-                val zoomState = camera.cameraInfo.zoomState.value
-                assertThat(
-                        zoomState?.isEquivalentTo(
-                            ImmutableZoomState.create(
-                                zoomRatio,
-                                MAX_ZOOM,
-                                MIN_ZOOM,
-                                AdapterCameraInfo.getPercentageByRatio(
-                                    zoomRatio,
-                                    MIN_ZOOM,
-                                    MAX_ZOOM,
-                                ),
-                            )
-                        )
-                    )
-                    .isTrue()
-            }
-        }
-
-    @Test
-    @SdkSuppress(minSdkVersion = 30)
-    fun invalidZoomRatioWillFail_withSessionProcessor(): Unit =
-        runBlocking(Dispatchers.Main) {
-            val camera =
-                bindWithSessionProcessorZoomLimitation(minZoom = MIN_ZOOM, maxZoom = MAX_ZOOM)
-
-            assertThrows<IllegalArgumentException> { camera.cameraControl.setZoomRatio(5f).await() }
-
-            assertThrows<IllegalArgumentException> { camera.cameraControl.setZoomRatio(0f).await() }
-
-            assertThrows<IllegalArgumentException> {
-                camera.cameraControl.setLinearZoom(-1.0f).await()
-            }
-
-            assertThrows<IllegalArgumentException> {
-                camera.cameraControl.setLinearZoom(1.1f).await()
-            }
-        }
-
-    @Test
-    @SdkSuppress(minSdkVersion = 30)
-    fun zoomObserverValueIsCorrect_withSessionProcessor(): Unit =
-        runBlocking(Dispatchers.Main) {
-            val zoomRatio = 2f
-            val camera =
-                bindWithSessionProcessorZoomLimitation(minZoom = MIN_ZOOM, maxZoom = MAX_ZOOM)
-
-            camera.cameraControl.setZoomRatio(zoomRatio)
-            camera.cameraInfo.zoomState.verifyZoomState(
-                ImmutableZoomState.create(
-                    zoomRatio,
-                    MAX_ZOOM,
-                    MIN_ZOOM,
-                    AdapterCameraInfo.getPercentageByRatio(zoomRatio, MIN_ZOOM, MAX_ZOOM),
-                )
-            )
-        }
-
-    private fun Camera.verifyLinearZoom(linearZoom: Float, minZoom: Float, maxZoom: Float) {
-        cameraControl.setLinearZoom(linearZoom)
-        val zoomState = cameraInfo.zoomState.value
-        assertThat(
-                zoomState?.isEquivalentTo(
-                    ImmutableZoomState.create(
-                        AdapterCameraInfo.getZoomRatioByPercentage(linearZoom, minZoom, maxZoom),
-                        maxZoom,
-                        minZoom,
-                        linearZoom,
-                    )
-                )
-            )
-            .isTrue()
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = 30)
-    fun linearZoomSetWithSessionProcessor(): Unit =
-        runBlocking(Dispatchers.Main) {
-            val camera =
-                bindWithSessionProcessorZoomLimitation(minZoom = MIN_ZOOM, maxZoom = MAX_ZOOM)
+    @SdkSuppress(minSdkVersion = 35)
+    fun linearZoomObserverValueIsCorrect_withExtension(): Unit = runBlocking {
+        withExtensionZoomRange { camera, minZoom, maxZoom ->
+            val linearZoom =
+                if (AdapterCameraInfo.getZoomRatioByPercentage(0.5f, minZoom, maxZoom) != 1.0f) {
+                    0.5f
+                } else {
+                    0.75f
+                }
 
-            camera.verifyLinearZoom(linearZoom = 0f, MIN_ZOOM, MAX_ZOOM)
-            camera.verifyLinearZoom(linearZoom = 1f, MIN_ZOOM, MAX_ZOOM)
-            camera.verifyLinearZoom(linearZoom = 0.5f, MIN_ZOOM, MAX_ZOOM)
-        }
-
-    @Test
-    @SdkSuppress(minSdkVersion = 30)
-    fun linearZoomObserverValueIsCorrect_withSessionProcessor(): Unit =
-        runBlocking(Dispatchers.Main) {
-            val linearZoom = 0.5f
-            val camera =
-                bindWithSessionProcessorZoomLimitation(minZoom = MIN_ZOOM, maxZoom = MAX_ZOOM)
-
-            camera.cameraControl.setLinearZoom(linearZoom)
+            withContext(Dispatchers.Main) { camera.cameraControl.setLinearZoom(linearZoom) }
             camera.cameraInfo.zoomState.verifyZoomState(
                 ImmutableZoomState.create(
-                    AdapterCameraInfo.getZoomRatioByPercentage(linearZoom, MIN_ZOOM, MAX_ZOOM),
-                    MAX_ZOOM,
-                    MIN_ZOOM,
+                    AdapterCameraInfo.getZoomRatioByPercentage(linearZoom, minZoom, maxZoom),
+                    maxZoom,
+                    minZoom,
                     linearZoom,
                 )
             )
         }
+    }
 
     private suspend fun LiveData<ZoomState>.verifyZoomState(expectZoomState: ZoomState) {
         val latch = CountDownLatch(1)
-        var zoomStates: ZoomState? = null
-        withContext(Dispatchers.Main) {
-            observeForever {
+        val zoomStateRef = AtomicReference<ZoomState?>()
+        val observer =
+            Observer<ZoomState> {
                 // Ignore the case that initial zoom is notified first.
                 if (it.zoomRatio == 1.0f && expectZoomState.zoomRatio != 1.0f) {
-                    return@observeForever
+                    return@Observer
                 }
-                zoomStates = it
+                zoomStateRef.set(it)
                 latch.countDown()
             }
+        withContext(Dispatchers.Main) { observeForever(observer) }
+        try {
+            assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue()
+            assertZoomStateEquivalent(zoomStateRef.get(), expectZoomState)
+        } finally {
+            withContext(NonCancellable + Dispatchers.Main) { removeObserver(observer) }
         }
-
-        assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue()
-        assertThat(zoomStates?.isEquivalentTo(expectZoomState)).isTrue()
     }
 
-    @RequiresApi(30)
-    private suspend fun bindWithSessionProcessorZoomLimitation(
-        minZoom: Float,
-        maxZoom: Float,
-    ): Camera {
-        assumeMaxZoomRatio(cameraSelector, atLeastRatio = maxZoom)
-        return bindWithSessionProcessor(
-            FakeSessionProcessor(
-                supportedCameraOperations = setOf(AdapterCameraInfo.CAMERA_OPERATION_ZOOM),
-                extensionSpecificChars =
-                    listOf(
-                        Pair(
-                            CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE,
-                            Range(minZoom, maxZoom),
-                        )
-                    ),
-            )
-        )
-    }
-
-    private suspend fun bindWithSessionProcessor(sessionProcessor: SessionProcessor): Camera {
-        val cameraSelectorWithSessionProcessor =
-            ExtensionsUtil.getCameraSelectorWithSessionProcessor(
-                cameraProvider,
-                cameraSelector,
-                sessionProcessor,
-            )
-
-        return withContext(Dispatchers.Main) {
-            cameraProvider.unbindAll()
-            val preview =
-                Preview.Builder().build().also {
-                    it.setSurfaceProvider {
-                        SurfaceTextureProvider.createAutoDrainingSurfaceTextureProvider()
-                    }
+    @RequiresApi(35)
+    private suspend fun withExtensionZoomRange(
+        block: suspend (camera: Camera, minZoom: Float, maxZoom: Float) -> Unit
+    ) {
+        ExtensionsUtil.assumeExtensionDeviceSupported(context)
+        val extensionsManager =
+            withTimeout(10_000L) { ExtensionsManager.getInstance(context, cameraProvider) }
+        try {
+            val (cameraInfo, baseZoomState) =
+                withContext(Dispatchers.Main) {
+                    val info = cameraProvider.getCameraInfo(cameraSelector) as CameraInfoInternal
+                    info to info.zoomState.value!!
                 }
-            val imageCapture = ImageCapture.Builder().build()
-            cameraProvider.bindToLifecycle(
-                fakeLifecycleOwner,
-                cameraSelectorWithSessionProcessor,
-                preview,
-                imageCapture,
+            val modeWithRange = STANDARD_EXTENSION_MODES.firstNotNullOfOrNull { mode ->
+                if (!extensionsManager.isExtensionAvailable(cameraSelector, mode)) {
+                    return@firstNotNullOfOrNull null
+                }
+                val caps = cameraInfo.getCameraExtensionCapabilities(mode)
+                val range = caps?.getExtensionZoomRange()
+                if (
+                    caps != null &&
+                        caps
+                            .getSupportedCameraOperations()
+                            .contains(AdapterCameraInfo.CAMERA_OPERATION_ZOOM) &&
+                        range != null &&
+                        range.upper > range.lower &&
+                        range.lower >= baseZoomState.minZoomRatio &&
+                        range.upper <= baseZoomState.maxZoomRatio &&
+                        1.0f in range.lower..range.upper
+                ) {
+                    mode to range
+                } else {
+                    null
+                }
+            }
+            assumeTrue(
+                "No supported extension mode supports a compatible zoom range",
+                modeWithRange != null,
             )
+            val (extensionMode, zoomRange) = modeWithRange!!
+            @Suppress("DEPRECATION")
+            val cameraSelectorWithExtension =
+                extensionsManager.getExtensionEnabledCameraSelector(cameraSelector, extensionMode)
+
+            val camera =
+                withContext(Dispatchers.Main) {
+                    cameraProvider.unbindAll()
+                    val preview =
+                        Preview.Builder().build().also {
+                            it.setSurfaceProvider(
+                                SurfaceTextureProvider.createAutoDrainingSurfaceTextureProvider()
+                            )
+                        }
+                    val imageCapture = ImageCapture.Builder().build()
+                    cameraProvider.bindToLifecycle(
+                        fakeLifecycleOwner,
+                        cameraSelectorWithExtension,
+                        preview,
+                        imageCapture,
+                    )
+                }
+            block(camera, zoomRange.lower, zoomRange.upper)
+        } finally {
+            withContext(NonCancellable) {
+                withTimeout(10_000L) { extensionsManager.shutdown().await() }
+            }
         }
     }
 
@@ -988,8 +1009,14 @@ class ZoomControlDeviceTest(
     companion object {
         private const val DELTA = 1e-9
         private const val TOLERANCE = 5f
-        private const val MIN_ZOOM = 1f
-        private const val MAX_ZOOM = 4f
+        private val STANDARD_EXTENSION_MODES =
+            listOf(
+                ExtensionMode.BOKEH,
+                ExtensionMode.HDR,
+                ExtensionMode.NIGHT,
+                ExtensionMode.FACE_RETOUCH,
+                ExtensionMode.AUTO,
+            )
 
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
@@ -1008,11 +1035,12 @@ class ZoomControlDeviceTest(
                 }
             }
 
-        private fun ZoomState.isEquivalentTo(other: ZoomState): Boolean {
-            return zoomRatio == other.zoomRatio &&
-                maxZoomRatio == other.maxZoomRatio &&
-                minZoomRatio == other.minZoomRatio &&
-                linearZoom == other.linearZoom
+        private fun assertZoomStateEquivalent(actual: ZoomState?, expected: ZoomState) {
+            assertThat(actual).isNotNull()
+            assertThat(actual!!.zoomRatio).isEqualTo(expected.zoomRatio)
+            assertThat(actual.minZoomRatio).isEqualTo(expected.minZoomRatio)
+            assertThat(actual.maxZoomRatio).isEqualTo(expected.maxZoomRatio)
+            assertThat(actual.linearZoom).isWithin(1e-5f).of(expected.linearZoom)
         }
     }
 }

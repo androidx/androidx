@@ -102,6 +102,7 @@ import androidx.camera.core.imagecapture.TakePictureManager;
 import androidx.camera.core.imagecapture.TakePictureRequest;
 import androidx.camera.core.impl.AdapterCameraInfo;
 import androidx.camera.core.impl.CameraConfig;
+import androidx.camera.core.impl.CameraExtensionCapabilities;
 import androidx.camera.core.impl.CameraInfoInternal;
 import androidx.camera.core.impl.CameraInternal;
 import androidx.camera.core.impl.CaptureConfig;
@@ -116,7 +117,6 @@ import androidx.camera.core.impl.MutableConfig;
 import androidx.camera.core.impl.MutableOptionsBundle;
 import androidx.camera.core.impl.OptionsBundle;
 import androidx.camera.core.impl.SessionConfig;
-import androidx.camera.core.impl.SessionProcessor;
 import androidx.camera.core.impl.StreamSpec;
 import androidx.camera.core.impl.StreamUseCase;
 import androidx.camera.core.impl.UseCaseConfig;
@@ -416,13 +416,13 @@ public final class ImageCapture extends UseCase {
         }
     }
 
-    private boolean isSessionProcessorEnabledInCurrentCamera() {
+    private boolean isExtensionEnabledInCurrentCamera() {
         if (getCamera() == null) {
             return false;
         }
 
         CameraConfig cameraConfig = getCamera().getExtendedConfig();
-        return cameraConfig.getSessionProcessor(null) != null;
+        return cameraConfig.isExtensionEnabled();
     }
 
     /**
@@ -485,7 +485,7 @@ public final class ImageCapture extends UseCase {
         Integer bufferFormat = builder.getMutableConfig().retrieveOption(OPTION_BUFFER_FORMAT,
                 null);
         if (bufferFormat != null) {
-            Preconditions.checkArgument(!(isSessionProcessorEnabledInCurrentCamera()
+            Preconditions.checkArgument(!(isExtensionEnabledInCurrentCamera()
                             && bufferFormat != JPEG),
                     "Cannot set non-JPEG buffer format with Extensions enabled.");
             builder.getMutableConfig().insertOption(OPTION_INPUT_FORMAT,
@@ -1338,8 +1338,8 @@ public final class ImageCapture extends UseCase {
         if (Boolean.TRUE.equals(
                 mutableConfig.retrieveOption(OPTION_USE_SOFTWARE_JPEG_ENCODER, false))) {
             boolean supported = true;
-            if (isSessionProcessorEnabledInCurrentCamera()) {
-                // SessionProcessor requires JPEG input format so it is incompatible with SW Jpeg.
+            if (isExtensionEnabledInCurrentCamera()) {
+                // Extensions require JPEG input format so it is incompatible with SW Jpeg.
                 Logger.w(TAG, "Software JPEG cannot be used with Extensions.");
                 supported = false;
             }
@@ -1384,11 +1384,6 @@ public final class ImageCapture extends UseCase {
             throw new IllegalArgumentException(
                     "Not a front camera despite setting FLASH_MODE_SCREEN in ImageCapture");
         }
-    }
-
-    private @Nullable SessionProcessor getSessionProcessor() {
-        CameraConfig cameraConfig = getCamera().getExtendedConfig();
-        return cameraConfig.getSessionProcessor(null);
     }
 
     /**
@@ -1546,15 +1541,20 @@ public final class ImageCapture extends UseCase {
      */
     private @Nullable PostviewSettings calculatePostviewSettings(int stillImageFormat,
             @NonNull Size targetResolution) {
-        SessionProcessor sessionProcessor = getSessionProcessor();
-
-        // No session processor can be found which is necessary for supporting postview
-        if (sessionProcessor == null) {
-            return null;
+        CameraConfig cameraConfig = getCamera().getExtendedConfig();
+        Map<Integer, List<Size>> formatSizesMap = null;
+        if (cameraConfig.isExtensionEnabled() && cameraConfig.isPostviewSupported()) {
+            CameraExtensionCapabilities capabilities =
+                    getCamera().getCameraInfoInternal().getCameraExtensionCapabilities(
+                            cameraConfig.getExtensionMode());
+            if (capabilities != null) {
+                formatSizesMap = capabilities.getSupportedPostviewResolutions(targetResolution);
+            }
         }
 
-        Map<Integer, List<Size>> formatSizesMap = sessionProcessor.getSupportedPostviewSize(
-                targetResolution);
+        if (formatSizesMap == null) {
+            return null;
+        }
 
         int format = ImageFormat.UNKNOWN;
 
@@ -1791,9 +1791,9 @@ public final class ImageCapture extends UseCase {
         }
 
         final CameraConfig config = camera.getExtendedConfig();
-        final SessionProcessor sessionProcessor = config.getSessionProcessor(null);
-        final Pair<Long, Long> latencyEstimate =
-                sessionProcessor != null ? sessionProcessor.getRealtimeCaptureLatency() : null;
+        final Pair<Long, Long> latencyEstimate = config.isExtensionEnabled()
+                ? camera.getCameraControlInternal().getRealtimeCaptureLatency()
+                : null;
         if (latencyEstimate == null) {
             return ImageCaptureLatencyEstimate.UNDEFINED_IMAGE_CAPTURE_LATENCY;
         }

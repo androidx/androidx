@@ -117,7 +117,7 @@ constructor(
         effects,
         isAutoRotationEnabled = isAutoRotationEnabled,
         requireNonEmptyUseCases = false,
-        cameraFilter = extensionsManager.getExtensionCameraFilterAndInjectCameraConfig(mode),
+        cameraFilter = extensionsManager.getExtensionCameraFilter(mode),
     ) {
     /**
      * Creates an [ExtensionSessionConfig] from the given parameters.

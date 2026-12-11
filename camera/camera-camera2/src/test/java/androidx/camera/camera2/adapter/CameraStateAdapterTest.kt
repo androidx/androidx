@@ -28,6 +28,7 @@ import androidx.camera.core.CameraState.ERROR_CAMERA_DISABLED
 import androidx.camera.core.CameraState.ERROR_CAMERA_REMOVED
 import androidx.camera.core.CameraState.ERROR_MAX_CAMERAS_IN_USE
 import androidx.camera.core.CameraState.ERROR_OTHER_RECOVERABLE_ERROR
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraInternal
 import androidx.core.util.Consumer
 import com.google.common.truth.Truth.assertThat
@@ -42,7 +43,8 @@ import org.robolectric.shadows.ShadowLooper
 @DoNotInstrument
 @Config(sdk = [Config.ALL_SDKS])
 internal class CameraStateAdapterTest {
-    private val cameraStateAdapter = CameraStateAdapter(CameraSessionLifecycleAdapter())
+    private val sessionLifecycleAdapter = CameraSessionLifecycleAdapter()
+    private val cameraStateAdapter = CameraStateAdapter(sessionLifecycleAdapter)
     private val cameraGraph1 = FakeCameraGraph()
     private val cameraGraph2 = FakeCameraGraph()
 
@@ -713,6 +715,88 @@ internal class CameraStateAdapterTest {
 
         // 4. Assert: State should still be CLOSED because the event from old graph is ignored.
         assertThat(cameraStateAdapter.cameraState.value?.type).isEqualTo(CameraState.Type.CLOSED)
+    }
+
+    @Test
+    fun activeExtensionMode_tracksGraphLifecycleTransitions() {
+        assertThat(sessionLifecycleAdapter.activeExtensionMode).isEqualTo(CameraExtensionMode.NONE)
+
+        cameraStateAdapter.onGraphUpdated(cameraGraph1, CameraExtensionMode.BOKEH)
+        assertThat(sessionLifecycleAdapter.activeExtensionMode).isEqualTo(CameraExtensionMode.NONE)
+
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph1, GraphStateStarted)
+        assertThat(sessionLifecycleAdapter.activeExtensionMode).isEqualTo(CameraExtensionMode.BOKEH)
+
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph1, GraphStateStopped)
+        assertThat(sessionLifecycleAdapter.activeExtensionMode).isEqualTo(CameraExtensionMode.NONE)
+
+        // Switching to a normal graph keeps activeExtensionMode as NONE on start.
+        cameraStateAdapter.onGraphUpdated(cameraGraph2, CameraExtensionMode.NONE)
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph2, GraphStateStarted)
+        assertThat(sessionLifecycleAdapter.activeExtensionMode).isEqualTo(CameraExtensionMode.NONE)
+
+        // Closing or removing an active extension graph immediately clears activeExtensionMode.
+        cameraStateAdapter.onGraphUpdated(cameraGraph1, CameraExtensionMode.HDR)
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph1, GraphStateStarted)
+        assertThat(sessionLifecycleAdapter.activeExtensionMode).isEqualTo(CameraExtensionMode.HDR)
+        cameraStateAdapter.onGraphClosed(cameraGraph1)
+        assertThat(sessionLifecycleAdapter.activeExtensionMode).isEqualTo(CameraExtensionMode.NONE)
+
+        cameraStateAdapter.onGraphUpdated(cameraGraph2, CameraExtensionMode.NIGHT)
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph2, GraphStateStarted)
+        assertThat(sessionLifecycleAdapter.activeExtensionMode).isEqualTo(CameraExtensionMode.NIGHT)
+        cameraStateAdapter.onRemoved()
+        assertThat(sessionLifecycleAdapter.activeExtensionMode).isEqualTo(CameraExtensionMode.NONE)
+    }
+
+    @Test
+    fun activeExtensionMode_updatedBeforeSynchronousCameraStateListeners() {
+        val observedTransitions = mutableListOf<Pair<CameraState.Type, Int>>()
+        cameraStateAdapter.addCameraStateListener(
+            MoreExecutors.directExecutor(),
+            Consumer { state ->
+                observedTransitions.add(state.type to sessionLifecycleAdapter.activeExtensionMode)
+            },
+        )
+
+        // Start extension graph -> synchronous OPEN listener already sees BOKEH.
+        cameraStateAdapter.onGraphUpdated(cameraGraph1, CameraExtensionMode.BOKEH)
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph1, GraphStateStarted)
+        assertThat(observedTransitions.last())
+            .isEqualTo(CameraState.Type.OPEN to CameraExtensionMode.BOKEH)
+
+        // Recoverable GraphStateError -> synchronous state listener already sees NONE.
+        cameraStateAdapter.onGraphStateUpdated(
+            cameraGraph1,
+            GraphStateError(CameraError.ERROR_CAMERA_IN_USE, willAttemptRetry = true),
+        )
+        assertThat(observedTransitions.last().second).isEqualTo(CameraExtensionMode.NONE)
+
+        // Switching graphs while OPEN -> synchronous CLOSING/CLOSED listeners already see NONE.
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph1, GraphStateStarted)
+        observedTransitions.clear()
+        cameraStateAdapter.onGraphUpdated(cameraGraph2, CameraExtensionMode.HDR)
+        assertThat(observedTransitions)
+            .containsExactly(
+                CameraState.Type.CLOSING to CameraExtensionMode.NONE,
+                CameraState.Type.CLOSED to CameraExtensionMode.NONE,
+            )
+            .inOrder()
+
+        // Closing explicitly then receiving a late GraphStateStarted keeps NONE.
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph2, GraphStateStarted)
+        cameraStateAdapter.onGraphClosed(cameraGraph2)
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph2, GraphStateStarted)
+        assertThat(sessionLifecycleAdapter.activeExtensionMode).isEqualTo(CameraExtensionMode.NONE)
+
+        // Stopping & restarting active graph then removing camera -> synchronous CLOSED sees NONE.
+        val cameraGraph3 = FakeCameraGraph()
+        cameraStateAdapter.onGraphUpdated(cameraGraph3, CameraExtensionMode.NIGHT)
+        cameraStateAdapter.onGraphStateUpdated(cameraGraph3, GraphStateStarted)
+        observedTransitions.clear()
+        cameraStateAdapter.onRemoved()
+        assertThat(observedTransitions)
+            .containsExactly(CameraState.Type.CLOSED to CameraExtensionMode.NONE)
     }
 
     private class TestStateListener : Consumer<CameraState> {

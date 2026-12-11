@@ -97,7 +97,6 @@ class FakeUseCaseCameraComponentBuilder : UseCaseCameraComponent.Builder {
             cameraStateAdapter = cameraStateAdapter,
             sessionConfigAdapter = sessionConfigAdapter,
             extensionMode = null,
-            sessionProcessor = null,
         )
 
     override fun config(config: UseCaseCameraConfig): UseCaseCameraComponent.Builder {
@@ -108,31 +107,38 @@ class FakeUseCaseCameraComponentBuilder : UseCaseCameraComponent.Builder {
     override fun build(): UseCaseCameraComponent {
         buildInvocationCount++
         lastBuiltConfig = config
-        return FakeUseCaseCameraComponent(fakeUseCaseCamera)
+        return FakeUseCaseCameraComponent(
+            fakeUseCaseCamera = fakeUseCaseCamera,
+            useCaseCameraContext = config.provideUseCaseCameraContext(cameraStateAdapter),
+        )
     }
 }
 
 class FakeUseCaseCameraComponent(
-    private val fakeUseCaseCamera: FakeUseCaseCamera = FakeUseCaseCamera()
+    private val fakeUseCaseCamera: FakeUseCaseCamera = FakeUseCaseCamera(),
+    private val useCaseCameraContext: UseCaseCameraContext = defaultUseCaseCameraContext(),
 ) : UseCaseCameraComponent {
-    private val cameraGraph = FakeCameraGraph()
-    private val cameraStateAdapter = CameraStateAdapter(CameraSessionLifecycleAdapter())
-    private val useCaseCameraContext =
-        UseCaseCameraContext(
-            cameraGraphProvider = { cameraGraph },
-            cameraStateAdapter = cameraStateAdapter,
-            graphStateToCameraStateAdapter = GraphStateToCameraStateAdapter(cameraStateAdapter),
-            streamConfigMapProvider = { emptyMap() },
-            defaultSurfaceToStreamMap = emptyMap(),
-        )
 
     override fun getUseCaseCamera(): UseCaseCamera {
         return fakeUseCaseCamera
     }
 
     override fun getUseCaseCameraContext(): UseCaseCameraContext {
-        // TODO: Implement this properly once we need to use it with SessionProcessor enabled.
         return useCaseCameraContext
+    }
+
+    private companion object {
+        fun defaultUseCaseCameraContext(): UseCaseCameraContext {
+            val cameraGraph = FakeCameraGraph()
+            val cameraStateAdapter = CameraStateAdapter(CameraSessionLifecycleAdapter())
+            return UseCaseCameraContext(
+                cameraGraphProvider = { cameraGraph },
+                cameraStateAdapter = cameraStateAdapter,
+                graphStateToCameraStateAdapter = GraphStateToCameraStateAdapter(cameraStateAdapter),
+                streamConfigMapProvider = { emptyMap() },
+                defaultSurfaceToStreamMap = emptyMap(),
+            )
+        }
     }
 }
 
@@ -358,7 +364,12 @@ class FakeUseCaseCamera(
     ): CameraCapturePipeline = FakeCameraCapturePipeline()
 
     val runningUseCasesUpdates = mutableListOf<Set<UseCase>>()
+    val extensionStrengthCalls = mutableListOf<Int>()
     var updateRepeatingRequestResult: Job = CompletableDeferred(Unit)
+
+    override fun setExtensionStrength(strength: Int) {
+        extensionStrengthCalls.add(strength)
+    }
 
     override fun updateRepeatingRequestAsync(
         isPrimary: Boolean,

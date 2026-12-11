@@ -22,12 +22,17 @@ import androidx.camera.extensions.internal.compat.quirk.AvoidPostviewAvailabilit
 import androidx.camera.extensions.internal.compat.quirk.DeviceQuirks
 
 /** A workaround for safely accessing the [CameraExtensionCharacteristics] related information. */
-public class ExtensionCharacteristicsAccessGuard {
-    private val avoidPostviewAvailabilityCheckQuirk: AvoidPostviewAvailabilityCheckQuirk? =
-        DeviceQuirks.get(AvoidPostviewAvailabilityCheckQuirk::class.java)
+public class ExtensionCharacteristicsAccessGuard
+internal constructor(
+    private val avoidPostviewAvailabilityCheckQuirk: AvoidPostviewAvailabilityCheckQuirk?,
     private val avoidCaptureProcessProgressAvailabilityCheckQuirk:
-        AvoidCaptureProcessProgressAvailabilityCheckQuirk? =
-        DeviceQuirks.get(AvoidCaptureProcessProgressAvailabilityCheckQuirk::class.java)
+        AvoidCaptureProcessProgressAvailabilityCheckQuirk?,
+) {
+    public constructor() :
+        this(
+            DeviceQuirks.get(AvoidPostviewAvailabilityCheckQuirk::class.java),
+            DeviceQuirks.get(AvoidCaptureProcessProgressAvailabilityCheckQuirk::class.java),
+        )
 
     /**
      * Returns true if [CameraExtensionCharacteristics.isPostviewAvailable] can be safely invoked.

@@ -45,6 +45,7 @@ import androidx.camera.core.ZoomState;
 import androidx.camera.core.impl.CameraCaptureCallback;
 import androidx.camera.core.impl.CameraConfig;
 import androidx.camera.core.impl.CameraExtensionCapabilities;
+import androidx.camera.core.impl.CameraExtensionMode;
 import androidx.camera.core.impl.CameraInfoInternal;
 import androidx.camera.core.impl.DynamicRanges;
 import androidx.camera.core.impl.EncoderProfilesProvider;
@@ -111,6 +112,7 @@ public final class FakeCameraInfoInternal implements CameraInfoInternal {
     private final Set<Integer> mVendorDefinedModes = new HashSet<>();
     private final Map<Integer, CameraExtensionCapabilities> mExtensionCapabilitiesMap =
             new HashMap<>();
+    private int mActiveExtensionMode = CameraExtensionMode.NONE;
     private String mImplementationType = IMPLEMENTATION_TYPE_FAKE;
 
     // Leave uninitialized to support camera-core:1.0.0 dependencies.
@@ -718,6 +720,22 @@ public final class FakeCameraInfoInternal implements CameraInfoInternal {
             int extensionMode) {
         synchronized (mExtensionsLock) {
             return mExtensionCapabilitiesMap.get(extensionMode);
+        }
+    }
+
+    /** Sets the active extension mode reported by {@link #getActiveExtensionMode()} for testing. */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public void setActiveExtensionMode(int extensionMode) {
+        synchronized (mExtensionsLock) {
+            mActiveExtensionMode = extensionMode;
+        }
+    }
+
+    @Override
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public int getActiveExtensionMode() {
+        synchronized (mExtensionsLock) {
+            return mActiveExtensionMode;
         }
     }
 

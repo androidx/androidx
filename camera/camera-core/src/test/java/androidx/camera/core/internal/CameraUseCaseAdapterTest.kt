@@ -67,6 +67,7 @@ import androidx.camera.core.impl.AttachedSurfaceInfo
 import androidx.camera.core.impl.CameraConfig
 import androidx.camera.core.impl.CameraConfigs
 import androidx.camera.core.impl.CameraDeviceSurfaceManager
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.CameraInternal
 import androidx.camera.core.impl.CameraMode
@@ -79,7 +80,6 @@ import androidx.camera.core.impl.MutableOptionsBundle
 import androidx.camera.core.impl.OptionsBundle
 import androidx.camera.core.impl.PreviewConfig
 import androidx.camera.core.impl.SessionConfig.SESSION_TYPE_HIGH_SPEED
-import androidx.camera.core.impl.SessionProcessor
 import androidx.camera.core.impl.StreamSpec
 import androidx.camera.core.impl.StreamUseCase
 import androidx.camera.core.impl.SurfaceConfig
@@ -106,7 +106,7 @@ import androidx.camera.testing.impl.FrameRateUtil.FPS_120_120
 import androidx.camera.testing.impl.fakes.FakeCameraConfig
 import androidx.camera.testing.impl.fakes.FakeCameraCoordinator
 import androidx.camera.testing.impl.fakes.FakeCameraDeviceSurfaceManager
-import androidx.camera.testing.impl.fakes.FakeSessionProcessor
+import androidx.camera.testing.impl.fakes.FakeCameraExtensionCapabilities
 import androidx.camera.testing.impl.fakes.FakeSurfaceEffect
 import androidx.camera.testing.impl.fakes.FakeSurfaceProcessorInternal
 import androidx.camera.testing.impl.fakes.FakeUseCase
@@ -271,7 +271,7 @@ class CameraUseCaseAdapterTest {
         val adapter =
             createCameraUseCaseAdapter(
                 fakeCamera,
-                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+                createCoexistingRequiredRuleCameraConfig(),
             )
         adapter.effects = listOf(previewEffect)
 
@@ -327,7 +327,7 @@ class CameraUseCaseAdapterTest {
         val adapter =
             createCameraUseCaseAdapter(
                 fakeCamera,
-                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+                createCoexistingRequiredRuleCameraConfig(),
             )
         adapter.effects = listOf(previewEffect)
 
@@ -755,7 +755,7 @@ class CameraUseCaseAdapterTest {
         val adapter =
             createCameraUseCaseAdapter(
                 fakeCamera,
-                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+                createCoexistingRequiredRuleCameraConfig(),
             )
         // Act: add UseCase that uses HDR.
         val hdrUseCase = FakeUseCaseConfig.Builder().setDynamicRange(HDR_UNSPECIFIED_10_BIT).build()
@@ -797,7 +797,7 @@ class CameraUseCaseAdapterTest {
     @Test
     fun useRawWithExtensions_throwsException() {
         // Arrange: enable extensions.
-        val extensionsConfig = createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor())
+        val extensionsConfig = createCoexistingRequiredRuleCameraConfig()
         val cameraId = "fakeCameraId"
         val fakeManager = FakeCameraDeviceSurfaceManager()
         fakeManager.setValidSurfaceCombos(
@@ -1030,7 +1030,7 @@ class CameraUseCaseAdapterTest {
         val adapter =
             createCameraUseCaseAdapter(
                 fakeCamera,
-                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+                createCoexistingRequiredRuleCameraConfig(),
             )
         // Act: add UseCases that require StreamSharing.
         adapter.addUseCases(setOf(preview, video, image))
@@ -1046,7 +1046,7 @@ class CameraUseCaseAdapterTest {
         val adapter =
             createCameraUseCaseAdapter(
                 fakeCamera,
-                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+                createCoexistingRequiredRuleCameraConfig(),
             )
         // Act: add UseCases that require StreamSharing.
         adapter.addUseCases(setOf(video))
@@ -1686,7 +1686,7 @@ class CameraUseCaseAdapterTest {
         val extensionAdapter =
             createCameraUseCaseAdapter(
                 fakeCamera,
-                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+                createCoexistingRequiredRuleCameraConfig(),
             )
         extensionAdapter.effects = listOf(previewImageEffect)
 
@@ -1710,7 +1710,7 @@ class CameraUseCaseAdapterTest {
         val extensionAdapter =
             createCameraUseCaseAdapter(
                 fakeCamera,
-                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+                createCoexistingRequiredRuleCameraConfig(),
             )
         extensionAdapter.effects = listOf(previewImageEffect)
 
@@ -2042,7 +2042,7 @@ class CameraUseCaseAdapterTest {
         val extensionAdapter =
             createCameraUseCaseAdapter(
                 fakeCamera,
-                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+                createCoexistingRequiredRuleCameraConfig(),
             )
         extensionAdapter.effects = listOf(imageEffect)
 
@@ -2061,7 +2061,7 @@ class CameraUseCaseAdapterTest {
         val extensionAdapter =
             createCameraUseCaseAdapter(
                 fakeCamera,
-                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+                createCoexistingRequiredRuleCameraConfig(),
             )
         extensionAdapter.effects = listOf(previewEffect)
 
@@ -2154,8 +2154,11 @@ class CameraUseCaseAdapterTest {
     private fun createAdapterWithSupportedCameraOperations(
         @AdapterCameraInfo.CameraOperation supportedOps: Set<Int>
     ): CameraUseCaseAdapter {
-        val fakeSessionProcessor = FakeSessionProcessor(supportedCameraOperations = supportedOps)
-        val cameraConfig: CameraConfig = FakeCameraConfig(fakeSessionProcessor)
+        fakeCameraInfo.setCameraExtensionCapabilities(
+            CameraExtensionMode.BOKEH,
+            FakeCameraExtensionCapabilities(supportedCameraOperations = supportedOps),
+        )
+        val cameraConfig: CameraConfig = FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH)
         return createCameraUseCaseAdapter(fakeCamera, cameraConfig)
     }
 
@@ -2465,15 +2468,17 @@ class CameraUseCaseAdapterTest {
     }
 
     @Test
-    fun returnsCorrectSessionProcessorFromAdapterCameraControl() {
-        val fakeSessionProcessor = FakeSessionProcessor()
+    fun returnsCorrectExtensionModeFromAdapterCameraControl() {
         val cameraUseCaseAdapter =
-            createCameraUseCaseAdapter(fakeCamera, FakeCameraConfig(fakeSessionProcessor))
+            createCameraUseCaseAdapter(
+                fakeCamera,
+                FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH),
+            )
 
         val cameraControl = cameraUseCaseAdapter.cameraControl
         assertThat(cameraControl).isInstanceOf(AdapterCameraControl::class.java)
-        assertThat((cameraControl as AdapterCameraControl).sessionProcessor)
-            .isSameInstanceAs(fakeSessionProcessor)
+        assertThat((cameraControl as AdapterCameraControl).extensionMode)
+            .isEqualTo(CameraExtensionMode.BOKEH)
     }
 
     @Test
@@ -2614,7 +2619,7 @@ class CameraUseCaseAdapterTest {
     }
 
     private fun createCoexistingRequiredRuleCameraConfig(
-        sessionProcessor: FakeSessionProcessor? = null
+        extensionMode: Int = CameraExtensionMode.BOKEH
     ): CameraConfig {
         return object : CameraConfig {
             private val useCaseConfigFactory = UseCaseConfigFactory { _, _ -> null }
@@ -2636,12 +2641,8 @@ class CameraUseCaseAdapterTest {
                 return CameraConfig.REQUIRED_RULE_COEXISTING_PREVIEW_AND_IMAGE_CAPTURE
             }
 
-            override fun getSessionProcessor(valueIfMissing: SessionProcessor?): SessionProcessor? {
-                return sessionProcessor ?: valueIfMissing
-            }
-
-            override fun getSessionProcessor(): SessionProcessor {
-                return sessionProcessor!!
+            override fun getExtensionMode(): Int {
+                return extensionMode
             }
         }
     }
@@ -3284,7 +3285,7 @@ class CameraUseCaseAdapterTest {
     @Test
     @org.robolectric.annotation.Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     fun addUseCases_withExtensions_rejectsDisplayP3AndAllowsSrgb() {
-        val extensionConfig = FakeCameraConfig(sessionProcessor = FakeSessionProcessor())
+        val extensionConfig = FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH)
         val adapter = createCameraUseCaseAdapter(fakeCamera, extensionConfig)
 
         adapter.colorSpace = androidx.camera.core.ColorSpace.DISPLAY_P3
@@ -3365,7 +3366,7 @@ class CameraUseCaseAdapterTest {
 
     @Test
     fun simulateAddUseCases_doesNotMutateCameraExtendedConfig() {
-        val extensionsConfig = createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor())
+        val extensionsConfig = createCoexistingRequiredRuleCameraConfig()
 
         // Case 1: Active camera has Extensions config; default-config simulation must not clobber
         // it.
@@ -3396,7 +3397,7 @@ class CameraUseCaseAdapterTest {
         val extensionsAdapter =
             createCameraUseCaseAdapter(
                 fakeCamera,
-                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+                createCoexistingRequiredRuleCameraConfig(),
             )
         val hdrUseCase = FakeUseCaseConfig.Builder().setDynamicRange(HDR_UNSPECIFIED_10_BIT).build()
 
@@ -3414,7 +3415,7 @@ class CameraUseCaseAdapterTest {
         val extensionsAdapter =
             createCameraUseCaseAdapter(
                 fakeCamera,
-                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+                createCoexistingRequiredRuleCameraConfig(),
             )
         val rawImageCapture =
             ImageCapture.Builder().setOutputFormat(ImageCapture.OUTPUT_FORMAT_RAW).build()
@@ -3433,7 +3434,7 @@ class CameraUseCaseAdapterTest {
         val extensionsAdapter =
             createCameraUseCaseAdapter(
                 fakeCamera,
-                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+                createCoexistingRequiredRuleCameraConfig(),
             )
 
         val previewOnlyInfo =
@@ -3459,7 +3460,6 @@ class CameraUseCaseAdapterTest {
 
     @Test
     fun simulateAddUseCases_withExtensions_respectsExtendedUseCaseConfigFactory() {
-        val sessionProcessor = FakeSessionProcessor()
         val identifier = Identifier.create("extensions_analysis_restricted")
         val restrictedFactory = UseCaseConfigFactory { captureType, _ ->
             if (captureType == CaptureType.IMAGE_ANALYSIS) {
@@ -3475,9 +3475,7 @@ class CameraUseCaseAdapterTest {
 
                 override fun getConfig(): Config = OptionsBundle.emptyBundle()
 
-                override fun getSessionProcessor(
-                    valueIfMissing: SessionProcessor?
-                ): SessionProcessor? = sessionProcessor
+                override fun getExtensionMode(): Int = CameraExtensionMode.BOKEH
             }
         val extensionsAdapter = createCameraUseCaseAdapter(fakeCamera, restrictedExtensionsConfig)
 
@@ -3498,7 +3496,7 @@ class CameraUseCaseAdapterTest {
         val extensionsAdapter =
             createCameraUseCaseAdapter(
                 fakeCamera,
-                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+                createCoexistingRequiredRuleCameraConfig(),
             )
         val backgroundExecutor = Executors.newSingleThreadExecutor()
         try {
@@ -3525,7 +3523,7 @@ class CameraUseCaseAdapterTest {
         val adapter1 =
             createCameraUseCaseAdapter(
                 fakeCamera,
-                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+                createCoexistingRequiredRuleCameraConfig(),
             )
         val image1 = ImageCapture.Builder().build()
         adapter1.addUseCases(listOf(image1))
@@ -3536,7 +3534,7 @@ class CameraUseCaseAdapterTest {
         val adapter2 =
             createCameraUseCaseAdapter(
                 fakeCamera,
-                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+                createCoexistingRequiredRuleCameraConfig(),
             )
         val preview2 = Preview.Builder().build()
         val image2 = ImageCapture.Builder().build()
@@ -3671,7 +3669,7 @@ class CameraUseCaseAdapterTest {
     fun addUseCases_ultraHighResolutionWithExtensions_throws() {
         val fakeCameraInfo =
             FakeCameraInfoInternal().apply { isUltraHighResolutionSensorSupported = true }
-        val cameraConfig = FakeCameraConfig(sessionProcessor = FakeSessionProcessor())
+        val cameraConfig = FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH)
         val adapter = createCameraUseCaseAdapter(FakeCamera(null, fakeCameraInfo), cameraConfig)
         val imageCapture = ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
 
@@ -4074,4 +4072,56 @@ class CameraUseCaseAdapterTest {
 
         assertThrows(CameraException::class.java) { adapter.addUseCases(listOf(imageCapture)) }
     }
+
+    @Test
+    @org.robolectric.annotation.Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun addUseCases_withNativeExtensionMode_rejectsDisplayP3AndGatesControlOperations(): Unit =
+        runBlocking {
+            val fakeCameraInfo =
+                FakeCameraInfoInternal().apply {
+                    supportedDynamicRanges = setOf(SDR, HLG_10_BIT)
+                    setSupportedColorSpaces(
+                        SDR,
+                        setOf(
+                            androidx.camera.core.ColorSpace.SRGB,
+                            androidx.camera.core.ColorSpace.DISPLAY_P3,
+                        ),
+                    )
+                    setCameraExtensionCapabilities(
+                        CameraExtensionMode.HDR,
+                        FakeCameraExtensionCapabilities(
+                            supportedCameraOperations =
+                                setOf(AdapterCameraInfo.CAMERA_OPERATION_ZOOM)
+                        ),
+                    )
+                }
+            val nativeCamera = FakeCamera("0", FakeCameraControl(), fakeCameraInfo)
+            val adapter =
+                createCameraUseCaseAdapter(
+                    nativeCamera,
+                    FakeCameraConfig(extensionMode = CameraExtensionMode.HDR),
+                )
+
+            // hasExtension() recognizes native extensionMode and rejects Display P3.
+            adapter.colorSpace = androidx.camera.core.ColorSpace.DISPLAY_P3
+            assertThrows<CameraUseCaseAdapter.CameraException> {
+                    adapter.addUseCases(listOf(preview, image))
+                }
+                .hasCauseThat()
+                .apply {
+                    isInstanceOf(IllegalArgumentException::class.java)
+                    hasMessageThat().contains("Extensions")
+                }
+
+            adapter.colorSpace = androidx.camera.core.ColorSpace.SRGB
+            adapter.addUseCases(listOf(preview, image))
+
+            // AdapterCameraInternal wires AdapterCameraControl with native extension capabilities.
+            assertThrows<IllegalStateException> {
+                adapter.cameraControl.enableTorch(true).await()
+            }
+            adapter.cameraControl.setZoomRatio(1.0f).await()
+
+            adapter.removeUseCases(listOf(preview, image))
+        }
 }

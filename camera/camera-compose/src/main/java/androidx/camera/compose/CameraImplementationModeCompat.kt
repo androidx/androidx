@@ -43,10 +43,10 @@ internal class CameraImplementationModeCompat {
          * - If the [camera] has a
          *   [LEGACY][android.hardware.camera2.CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LEGACY]
          *   hardware level.
-         * - If Camera2 Extensions are enabled (the [camera]'s extended configuration has a
-         *   [androidx.camera.core.impl.SessionProcessor] of type
-         *   [androidx.camera.core.impl.SessionProcessor.TYPE_CAMERA2_EXTENSION]) on a device with
-         *   [SurfaceViewNotSupportedInExtensionSessionQuirk] (API level 33 and below).
+         * - If Camera2 Extensions are enabled (the [camera]'s extended configuration has an
+         *   extension mode enabled in [androidx.camera.core.impl.CameraConfig.isExtensionEnabled])
+         *   on a device with [SurfaceViewNotSupportedInExtensionSessionQuirk] (API level 33 and
+         *   below).
          * - Otherwise, it falls back to checking for other compatibility issues, including:
          *     - Being on API level 24 (Android N) or below.
          *     - Being on a device with known surface-related quirks.

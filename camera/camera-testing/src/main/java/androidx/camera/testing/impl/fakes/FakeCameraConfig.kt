@@ -18,18 +18,20 @@ package androidx.camera.testing.impl.fakes
 
 import androidx.annotation.RestrictTo
 import androidx.camera.core.impl.CameraConfig
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.Config
 import androidx.camera.core.impl.Identifier
 import androidx.camera.core.impl.OptionsBundle
-import androidx.camera.core.impl.SessionProcessor
 import androidx.camera.core.impl.UseCaseConfigFactory
 
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public class FakeCameraConfig(
-    private val sessionProcessor: SessionProcessor? = null,
+public class FakeCameraConfig
+@JvmOverloads
+constructor(
     private val postviewSupported: Boolean = false,
     private val captureProcessProgressSupported: Boolean = false,
     private val compatibilityId: Identifier = Identifier.create(Any()),
+    private val extensionMode: Int = CameraExtensionMode.NONE,
 ) : CameraConfig {
     private val useCaseConfigFactory = UseCaseConfigFactory { _, _ -> null }
 
@@ -49,15 +51,11 @@ public class FakeCameraConfig(
         return compatibilityId
     }
 
+    override fun getExtensionMode(): Int {
+        return extensionMode
+    }
+
     override fun getConfig(): Config {
         return OptionsBundle.emptyBundle()
-    }
-
-    override fun getSessionProcessor(valueIfMissing: SessionProcessor?): SessionProcessor? {
-        return sessionProcessor ?: valueIfMissing
-    }
-
-    override fun getSessionProcessor(): SessionProcessor {
-        return sessionProcessor!!
     }
 }

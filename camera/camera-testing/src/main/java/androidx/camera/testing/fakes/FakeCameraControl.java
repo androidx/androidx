@@ -28,6 +28,7 @@ import android.os.HandlerThread;
 import android.os.Process;
 
 import androidx.annotation.GuardedBy;
+import androidx.annotation.IntRange;
 import androidx.annotation.RestrictTo;
 import androidx.camera.core.CameraControl;
 import androidx.camera.core.CameraXThreads;
@@ -832,6 +833,41 @@ public final class FakeCameraControl implements CameraControlInternal {
     }
 
     private int mVideoUsageCount = 0;
+    private @Nullable Integer mLastExtensionMode = null;
+    private @Nullable Integer mLastExtensionStrength = null;
+    private android.util.@Nullable Pair<Long, Long> mRealtimeCaptureLatency = null;
+
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    @Override
+    public void setExtensionStrength(int extensionMode, @IntRange(from = 0, to = 100) int strength) {
+        mLastExtensionMode = extensionMode;
+        mLastExtensionStrength = strength;
+    }
+
+    /** Returns the last extension mode set via {@link #setExtensionStrength}, or {@code null}. */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public @Nullable Integer getLastExtensionMode() {
+        return mLastExtensionMode;
+    }
+
+    /** Returns the last extension strength set on this fake, or {@code null} if unset. */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public @Nullable Integer getLastExtensionStrength() {
+        return mLastExtensionStrength;
+    }
+
+    /** Sets the realtime capture latency returned by {@link #getRealtimeCaptureLatency()}. */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public void setRealtimeCaptureLatency(
+            android.util.@Nullable Pair<Long, Long> realtimeCaptureLatency) {
+        mRealtimeCaptureLatency = realtimeCaptureLatency;
+    }
+
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    @Override
+    public android.util.@Nullable Pair<Long, Long> getRealtimeCaptureLatency() {
+        return mRealtimeCaptureLatency;
+    }
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @Override

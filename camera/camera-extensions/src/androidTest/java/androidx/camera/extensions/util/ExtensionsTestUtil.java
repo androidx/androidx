@@ -29,8 +29,6 @@ import android.os.Build;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.extensions.ExtensionMode;
 import androidx.camera.extensions.ExtensionsManager;
-import androidx.camera.extensions.internal.Camera2ExtensionsVendorExtender;
-import androidx.camera.extensions.internal.VendorExtender;
 import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.camera.testing.impl.CameraUtil;
 
@@ -138,28 +136,6 @@ public class ExtensionsTestUtil {
             @CameraSelector.LensFacing int lensFacing, int mode) {
         return CameraUtil.hasCameraWithLensFacing(lensFacing) && isLimitedAboveDevice(lensFacing)
                 && !isSpecificSkippedDevice() && !isSpecificSkippedDeviceWithExtensionMode(mode);
-    }
-
-    /**
-     * Creates the {@link VendorExtender} instance for testing.
-     *
-     * @param applicationContext the application context which will be used to retrieve the
-     *                           camera characteristics info.
-     * @param mode               the target extension mode.
-     * @return the corresponding {@link VendorExtender} instance.
-     */
-    public static @NonNull VendorExtender createVendorExtender(@NonNull Context applicationContext,
-            int mode) {
-        // Returns Camera2ExtensionsVendorExtender only when API level is 33 or above.
-        // CameraExtensionCharacteristics#getAvailableCaptureRequestKeys(int) is supported since
-        // API level 33 that allows app to clearly know whether features like tap-to-focus or zoom
-        // ratio are supported or not.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            return new Camera2ExtensionsVendorExtender(mode);
-        } else {
-            return new VendorExtender() {
-            };
-        }
     }
 
     /**
