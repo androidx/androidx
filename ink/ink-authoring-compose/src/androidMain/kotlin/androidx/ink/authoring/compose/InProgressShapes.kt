@@ -18,7 +18,6 @@ package androidx.ink.authoring.compose
 
 import android.view.MotionEvent
 import androidx.annotation.AnyThread
-import androidx.annotation.RestrictTo
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Box
@@ -204,7 +203,6 @@ public fun <
  *   shapes finish; pass the shapes to a dry-layer composable in the same UI thread run loop to
  *   avoid flicker
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
 @ExperimentalInkAnimationApi
 @Composable
 public fun <
