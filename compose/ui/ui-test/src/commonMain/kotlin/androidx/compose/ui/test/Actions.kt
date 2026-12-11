@@ -521,11 +521,6 @@ public fun SemanticsNodeInteraction.performTrackpadInput(
  * complete and can be resumed in a later invocation of one of the `perform.*Input` methods. The
  * event time is initialized to the current time of the [MainTestClock].
  *
- * Key events are sent to the focused node in the Compose hierarchy that contains this node, not
- * necessarily to this node itself, so make sure that the node that should receive them is focused.
- * If nothing is focused, sending a key throws an [AssertionError] instead of dropping the key
- * event, unless it's a focus navigation key or a modifier key.
- *
  * All events that are injected from the [block] are batched together and sent after [block] is
  * complete. This method blocks while the events are injected. If an error occurs during execution
  * of [block] or injection of the events, all (subsequent) events are dropped and the error is

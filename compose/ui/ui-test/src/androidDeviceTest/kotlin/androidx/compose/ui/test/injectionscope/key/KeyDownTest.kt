@@ -16,16 +16,12 @@
 
 package androidx.compose.ui.test.injectionscope.key
 
-import android.view.View
-import android.view.ViewGroup
-import androidx.activity.ComponentActivity
 import androidx.compose.testutils.expectError
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.KeyInjectionScope
-import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.injectionscope.key.Common.assertTyped
 import androidx.compose.ui.test.injectionscope.key.Common.performKeyInput
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.util.TestTextField
@@ -40,7 +36,7 @@ import org.junit.Test
 @MediumTest
 class KeyDownTest {
 
-    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val rule = createComposeRule()
 
     @Before
     fun setUp() {
@@ -58,27 +54,6 @@ class KeyDownTest {
                 "Cannot send key down event, " + "Key\\(${Key.Enter}\\) is already pressed down."
         ) {
             rule.performKeyInput { keyDown(Key.Enter) }
-        }
-    }
-
-    @Test
-    fun downWithoutFocus_throwsAssertionError() {
-        focusViewOutsideCompose()
-        expectError<AssertionError>(
-            expectedMessage =
-                "Cannot send key down event for ${Key.A}, because nothing is focused.*"
-        ) {
-            rule.performKeyInput { keyDown(Key.A) }
-        }
-    }
-
-    @Test
-    fun focusNavigationAndModifierDownWithoutFocus_doesNotThrow() {
-        focusViewOutsideCompose()
-        // These keys can move focus into the content.
-        rule.performKeyInput {
-            keyDown(Key.ShiftLeft)
-            keyDown(Key.Tab)
         }
     }
 
@@ -123,16 +98,5 @@ class KeyDownTest {
             keyDown(Key.Semicolon)
         }
         rule.assertTyped(":")
-    }
-
-    /** Moves focus to a View outside Compose, so nothing in Compose is focused. */
-    private fun focusViewOutsideCompose() {
-        val viewTookFocus = rule.runOnUiThread {
-            val view = View(rule.activity).apply { isFocusableInTouchMode = true }
-            rule.activity.addContentView(view, ViewGroup.LayoutParams(10, 10))
-            view.requestFocus()
-        }
-        assertTrue(viewTookFocus)
-        rule.onNodeWithTag(TestTextField.Tag).assertIsNotFocused()
     }
 }
