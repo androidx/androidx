@@ -525,6 +525,343 @@ class RequireForegroundRuleTest {
     }
 
     @Test
+    fun foregroundTestActivity_awaitWindowFocus_timesOutUntilFocusAndIgnoresDestroy() {
+        val controller = Robolectric.buildActivity(ForegroundTestActivity::class.java).create()
+        val activity = controller.get()
+
+        // Losing focus or remaining unfocused must not signal the focus latch.
+        activity.onWindowFocusChanged(false)
+        assertThat(activity.awaitWindowFocus(20L)).isFalse()
+
+        // Destroying without ever gaining focus must not falsely signal focus.
+        controller.destroy()
+        assertThat(activity.awaitWindowFocus(20L)).isFalse()
+
+        // Gaining window focus signals both awaitWindowFocus() and viewReadyIdlingResource.
+        val focusedController =
+            Robolectric.buildActivity(ForegroundTestActivity::class.java).create()
+        val focusedActivity = focusedController.get()
+        try {
+            assertThat(focusedActivity.viewReadyIdlingResource.isIdleNow).isFalse()
+            focusedActivity.onWindowFocusChanged(true)
+            assertThat(focusedActivity.awaitWindowFocus(0L)).isTrue()
+            assertThat(focusedActivity.viewReadyIdlingResource.isIdleNow).isTrue()
+        } finally {
+            focusedController.destroy()
+        }
+    }
+
+    @Test
+    fun foregroundTestActivity_awaitWindowFocus_unblocksAsyncWaiterOnFocus() {
+        val controller = Robolectric.buildActivity(ForegroundTestActivity::class.java).create()
+        val activity = controller.get()
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val awaitFuture = executor.submit<Boolean> { activity.awaitWindowFocus(5000L) }
+            activity.onWindowFocusChanged(true)
+            assertThat(awaitFuture.get(2, TimeUnit.SECONDS)).isTrue()
+        } finally {
+            executor.shutdownNow()
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun foregroundTestActivity_awaitWindowFocus_throwsInterruptedExceptionWhenInterrupted() {
+        val controller = Robolectric.buildActivity(ForegroundTestActivity::class.java).create()
+        val activity = controller.get()
+
+        Thread.currentThread().interrupt()
+        try {
+            assertThrows(InterruptedException::class.java) { activity.awaitWindowFocus(5000L) }
+        } finally {
+            Thread.interrupted()
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun acquireForegroundWindowFocus_succeedsOnFirstAttemptWithoutClearingUi() {
+        val controller = Robolectric.buildActivity(ForegroundTestActivity::class.java).create()
+        val activity = controller.get()
+        val events = mutableListOf<String>()
+        val observedTimeouts = mutableListOf<Long>()
+
+        try {
+            val acquired =
+                RequireForegroundRule.acquireForegroundWindowFocus(
+                    launchActivity = {
+                        events.add("launch")
+                        activity
+                    },
+                    awaitWindowFocus = { _, timeoutMs ->
+                        observedTimeouts.add(timeoutMs)
+                        events.add("await")
+                        true
+                    },
+                    onForegroundReady = { events.add("ready") },
+                    finishAndAwaitDestroyed = { events.add("finish") },
+                    clearUiBeforeRetry = { events.add("clearUi") },
+                    initialFocusTimeoutMs = 5000L,
+                    retryFocusTimeoutMs = 20000L,
+                )
+
+            assertThat(acquired).isTrue()
+            assertThat(observedTimeouts).containsExactly(5000L)
+            assertThat(events).containsExactly("launch", "await", "ready", "finish").inOrder()
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun acquireForegroundWindowFocus_recoversOnSecondAttemptAfterTransientFocusTimeout() {
+        val controller1 = Robolectric.buildActivity(ForegroundTestActivity::class.java).create()
+        val controller2 = Robolectric.buildActivity(ForegroundTestActivity::class.java).create()
+        val activities = listOf(controller1.get(), controller2.get())
+        val events = mutableListOf<String>()
+        val observedTimeouts = mutableListOf<Long>()
+        var launchIndex = 0
+
+        try {
+            val acquired =
+                RequireForegroundRule.acquireForegroundWindowFocus(
+                    launchActivity = {
+                        val idx = launchIndex++
+                        events.add("launch:${idx + 1}")
+                        activities[idx]
+                    },
+                    awaitWindowFocus = { activity, timeoutMs ->
+                        observedTimeouts.add(timeoutMs)
+                        val attempt = if (activity === activities[0]) 1 else 2
+                        events.add("await:$attempt")
+                        attempt == 2
+                    },
+                    onForegroundReady = { events.add("ready") },
+                    finishAndAwaitDestroyed = { activity ->
+                        val attempt = if (activity === activities[0]) 1 else 2
+                        events.add("finish:$attempt")
+                    },
+                    clearUiBeforeRetry = { events.add("clearUi") },
+                    activePackageProvider = { "com.sec.android.app.launcher" },
+                    initialFocusTimeoutMs = 5000L,
+                    retryFocusTimeoutMs = 20000L,
+                )
+
+            assertThat(acquired).isTrue()
+            assertThat(observedTimeouts).containsExactly(5000L, 20000L).inOrder()
+            assertThat(events)
+                .containsExactly(
+                    "launch:1",
+                    "await:1",
+                    "finish:1",
+                    "clearUi",
+                    "launch:2",
+                    "await:2",
+                    "ready",
+                    "finish:2",
+                )
+                .inOrder()
+        } finally {
+            controller1.destroy()
+            controller2.destroy()
+        }
+    }
+
+    @Test
+    fun acquireForegroundWindowFocus_failsWithoutMaskingWhenPersistentOverlayBlocksBothAttempts() {
+        val controller1 = Robolectric.buildActivity(ForegroundTestActivity::class.java).create()
+        val controller2 = Robolectric.buildActivity(ForegroundTestActivity::class.java).create()
+        val activities = listOf(controller1.get(), controller2.get())
+        val events = mutableListOf<String>()
+        var launchIndex = 0
+
+        try {
+            val acquired =
+                RequireForegroundRule.acquireForegroundWindowFocus(
+                    launchActivity = {
+                        val idx = launchIndex++
+                        events.add("launch:${idx + 1}")
+                        activities[idx]
+                    },
+                    awaitWindowFocus = { activity, _ ->
+                        val attempt = if (activity === activities[0]) 1 else 2
+                        events.add("await:$attempt")
+                        false
+                    },
+                    onForegroundReady = { events.add("ready") },
+                    finishAndAwaitDestroyed = { activity ->
+                        val attempt = if (activity === activities[0]) 1 else 2
+                        events.add("finish:$attempt")
+                    },
+                    clearUiBeforeRetry = { events.add("clearUi") },
+                    activePackageProvider = { "com.example.blocker" },
+                    initialFocusTimeoutMs = 5000L,
+                    retryFocusTimeoutMs = 20000L,
+                )
+
+            assertThat(acquired).isFalse()
+            assertThat(events)
+                .containsExactly(
+                    "launch:1",
+                    "await:1",
+                    "finish:1",
+                    "clearUi",
+                    "launch:2",
+                    "await:2",
+                    "finish:2",
+                )
+                .inOrder()
+        } finally {
+            controller1.destroy()
+            controller2.destroy()
+        }
+    }
+
+    @Test
+    fun acquireForegroundWindowFocus_doesNotRetryAfterLaunchFailure() {
+        var launchCount = 0
+        var clearUiCount = 0
+        var finishCount = 0
+
+        val acquired =
+            RequireForegroundRule.acquireForegroundWindowFocus(
+                launchActivity = {
+                    launchCount++
+                    throw RuntimeException("startActivitySync timed out")
+                },
+                awaitWindowFocus = { _, _ -> true },
+                onForegroundReady = {},
+                finishAndAwaitDestroyed = { finishCount++ },
+                clearUiBeforeRetry = { clearUiCount++ },
+            )
+
+        assertThat(acquired).isFalse()
+        assertThat(launchCount).isEqualTo(1)
+        assertThat(clearUiCount).isEqualTo(0)
+        assertThat(finishCount).isEqualTo(0)
+    }
+
+    @Test
+    fun acquireForegroundWindowFocus_doesNotRetryWhenInterruptedDuringFocusWait() {
+        val controller = Robolectric.buildActivity(ForegroundTestActivity::class.java).create()
+        val activity = controller.get()
+        var launchCount = 0
+        var clearUiCount = 0
+        var finishCount = 0
+        var activePackageQueries = 0
+        var interrupted = false
+
+        try {
+            val acquired =
+                RequireForegroundRule.acquireForegroundWindowFocus(
+                    launchActivity = {
+                        launchCount++
+                        activity
+                    },
+                    awaitWindowFocus = { _, _ ->
+                        interrupted = true
+                        false
+                    },
+                    onForegroundReady = {},
+                    finishAndAwaitDestroyed = { finishCount++ },
+                    clearUiBeforeRetry = { clearUiCount++ },
+                    activePackageProvider = {
+                        activePackageQueries++
+                        "com.example.blocker"
+                    },
+                    isInterrupted = { interrupted },
+                )
+
+            assertThat(acquired).isFalse()
+            assertThat(launchCount).isEqualTo(1)
+            assertThat(finishCount).isEqualTo(1)
+            assertThat(clearUiCount).isEqualTo(0)
+            assertThat(activePackageQueries).isEqualTo(0)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun acquireForegroundWindowFocus_stopsWhenClearUiBeforeRetryThrowsOrInterrupts() {
+        val controller = Robolectric.buildActivity(ForegroundTestActivity::class.java).create()
+        val activity = controller.get()
+
+        try {
+            // Exception in clearUiBeforeRetry aborts retry cleanly without leaking.
+            var launchCount = 0
+            var finishCount = 0
+            val acquiredOnError =
+                RequireForegroundRule.acquireForegroundWindowFocus(
+                    launchActivity = {
+                        launchCount++
+                        activity
+                    },
+                    awaitWindowFocus = { _, _ -> false },
+                    onForegroundReady = {},
+                    finishAndAwaitDestroyed = { finishCount++ },
+                    clearUiBeforeRetry = { throw IllegalStateException("UiDevice disconnected") },
+                )
+            assertThat(acquiredOnError).isFalse()
+            assertThat(launchCount).isEqualTo(1)
+            assertThat(finishCount).isEqualTo(1)
+
+            // InterruptedException in clearUiBeforeRetry restores the interrupt flag and aborts.
+            launchCount = 0
+            finishCount = 0
+            try {
+                val acquiredOnInterrupt =
+                    RequireForegroundRule.acquireForegroundWindowFocus(
+                        launchActivity = {
+                            launchCount++
+                            activity
+                        },
+                        awaitWindowFocus = { _, _ -> false },
+                        onForegroundReady = {},
+                        finishAndAwaitDestroyed = { finishCount++ },
+                        clearUiBeforeRetry = { throw InterruptedException("cancelled") },
+                    )
+                assertThat(acquiredOnInterrupt).isFalse()
+                assertThat(launchCount).isEqualTo(1)
+                assertThat(finishCount).isEqualTo(1)
+                assertThat(Thread.currentThread().isInterrupted).isTrue()
+            } finally {
+                Thread.interrupted()
+            }
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun acquireForegroundWindowFocus_propagatesOnForegroundReadyErrorAfterFinishingActivity() {
+        val controller = Robolectric.buildActivity(ForegroundTestActivity::class.java).create()
+        val activity = controller.get()
+        var finishCount = 0
+        var clearUiCount = 0
+
+        try {
+            val thrown =
+                assertThrows(IllegalStateException::class.java) {
+                    RequireForegroundRule.acquireForegroundWindowFocus(
+                        launchActivity = { activity },
+                        awaitWindowFocus = { _, _ -> true },
+                        onForegroundReady = { throw IllegalStateException("rotation lock failed") },
+                        finishAndAwaitDestroyed = { finishCount++ },
+                        clearUiBeforeRetry = { clearUiCount++ },
+                    )
+                }
+
+            assertThat(thrown).hasMessageThat().contains("rotation lock failed")
+            assertThat(finishCount).isEqualTo(1)
+            assertThat(clearUiCount).isEqualTo(0)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
     fun lockAndSettleNaturalOrientation_fallsBackToUiAutomationOnApi30FailureOrTimeout() {
         // API 30+ happy path: display-scoped lock settles without calling UiAutomation fallback.
         var displayCalls = 0

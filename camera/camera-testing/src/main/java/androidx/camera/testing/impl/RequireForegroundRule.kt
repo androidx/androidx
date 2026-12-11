@@ -31,8 +31,6 @@ import android.view.Display
 import android.view.Surface
 import androidx.camera.core.Logger
 import androidx.camera.testing.impl.activity.ForegroundTestActivity
-import androidx.test.espresso.Espresso
-import androidx.test.espresso.IdlingRegistry
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleCallback
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitor
@@ -200,7 +198,7 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
                     val device = runBlocking { getUiDevice(instrumentation) }
 
                     clearDeviceUI(instrumentation)
-                    prepareForegroundActivity(instrumentation) {
+                    prepareForegroundActivity(instrumentation, device) {
                         // Lock and settle while ForegroundTestActivity holds focus so
                         // fixed-orientation / NOSENSOR Home launchers do not stall rotation.
                         lockedDevice = device
@@ -368,6 +366,8 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
         private const val TAG = "RequireForegroundRule"
         private const val MH_TAG = "MH"
         private const val UI_STABILIZATION_TIMEOUT_MS: Long = 3000
+        private const val INITIAL_WINDOW_FOCUS_TIMEOUT_MS: Long = 5000
+        private const val RETRY_WINDOW_FOCUS_TIMEOUT_MS: Long = 20000
         private const val FOREGROUND_ACTIVITY_DESTROY_TIMEOUT_MS: Long = 5000
         private const val ROTATION_SETTLE_TIMEOUT_MS: Long = 10000
         private const val TEARDOWN_STOP_TIMEOUT_MS: Long = 3000
@@ -496,76 +496,234 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
             device.unfreezeRotation()
         }
 
-        @Throws(ForegroundOccupiedError::class)
-        private fun prepareForegroundActivity(
-            instrumentation: Instrumentation,
-            onForegroundReady: (() -> Unit)? = null,
-        ) {
-            var activityRef: ForegroundTestActivity? = null
-            var foregroundVerified = false
-            val context = instrumentation.targetContext
-            try {
-                try {
-                    val startIntent =
-                        Intent(Intent.ACTION_MAIN).apply {
-                            setClassName(
-                                context.packageName,
-                                ForegroundTestActivity::class.java.name,
-                            )
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
+        private enum class ForegroundFocusAttemptResult {
+            FOCUSED,
+            RETRYABLE_TIMEOUT,
+            FAILED,
+        }
 
-                    var retryCount = 0
-                    while (retryCount < 3) {
+        /**
+         * Launches [ForegroundTestActivity] and awaits window focus, retrying once after clearing
+         * the device UI if a transient post-launch overlay (for example, a first-run OEM taskbar
+         * tip shown only when leaving Home) steals focus on the initial attempt.
+         *
+         * The initial wait uses a shorter timeout ([initialFocusTimeoutMs]) so transient overlays
+         * are recovered quickly without stalling for the full timeout, while the retry uses
+         * [retryFocusTimeoutMs] so slow devices can still settle and persistent occupiers fail
+         * cleanly within a bounded worst-case budget.
+         */
+        internal fun acquireForegroundWindowFocus(
+            launchActivity: () -> ForegroundTestActivity,
+            awaitWindowFocus: (ForegroundTestActivity, Long) -> Boolean,
+            onForegroundReady: (() -> Unit)?,
+            finishAndAwaitDestroyed: (ForegroundTestActivity) -> Unit,
+            clearUiBeforeRetry: () -> Unit,
+            activePackageProvider: () -> String? = { null },
+            initialFocusTimeoutMs: Long = INITIAL_WINDOW_FOCUS_TIMEOUT_MS,
+            retryFocusTimeoutMs: Long = RETRY_WINDOW_FOCUS_TIMEOUT_MS,
+            isInterrupted: () -> Boolean = { Thread.currentThread().isInterrupted },
+        ): Boolean {
+            val focusTimeoutsMs = longArrayOf(initialFocusTimeoutMs, retryFocusTimeoutMs)
+            for ((attemptIndex, focusTimeoutMs) in focusTimeoutsMs.withIndex()) {
+                val result =
+                    attemptAcquireForegroundWindowFocus(
+                        attemptIndex = attemptIndex,
+                        totalAttempts = focusTimeoutsMs.size,
+                        focusTimeoutMs = focusTimeoutMs,
+                        launchActivity = launchActivity,
+                        awaitWindowFocus = awaitWindowFocus,
+                        onForegroundReady = onForegroundReady,
+                        finishAndAwaitDestroyed = finishAndAwaitDestroyed,
+                        activePackageProvider = activePackageProvider,
+                        isInterrupted = isInterrupted,
+                    )
+                when (result) {
+                    ForegroundFocusAttemptResult.FOCUSED -> return true
+                    ForegroundFocusAttemptResult.FAILED -> return false
+                    ForegroundFocusAttemptResult.RETRYABLE_TIMEOUT -> {
+                        if (isInterrupted()) {
+                            return false
+                        }
                         try {
-                            activityRef =
-                                instrumentation.startActivitySync(startIntent)
-                                    as ForegroundTestActivity
-                            break
-                        } catch (e: RuntimeException) {
+                            clearUiBeforeRetry()
+                        } catch (e: InterruptedException) {
+                            Thread.currentThread().interrupt()
                             Logger.w(
                                 TAG,
-                                "Failed to launch ForegroundTestActivity on attempt $retryCount",
+                                "Interrupted while clearing UI before foreground retry",
                                 e,
                             )
-                            retryCount++
-                            if (retryCount >= 3) throw e
-                            clearDeviceUI(instrumentation)
+                            return false
+                        } catch (e: Exception) {
+                            Logger.w(TAG, "Failed to clear device UI before foreground retry", e)
+                            return false
                         }
-                    }
-                    instrumentation.waitForIdleSync()
-
-                    val foregroundActivity = checkNotNull(activityRef)
-                    IdlingRegistry.getInstance()
-                        .register(foregroundActivity.viewReadyIdlingResource)
-                    Espresso.onIdle()
-                    foregroundVerified = true
-                } catch (e: Exception) {
-                    Logger.d(TAG, "Fail to get foreground", e)
-                }
-
-                if (foregroundVerified) {
-                    onForegroundReady?.invoke()
-                }
-            } finally {
-                activityRef?.let { activity ->
-                    IdlingRegistry.getInstance().unregister(activity.viewReadyIdlingResource)
-                    instrumentation.runOnMainSync { activity.finish() }
-                    try {
-                        if (!activity.awaitDestroyed(FOREGROUND_ACTIVITY_DESTROY_TIMEOUT_MS)) {
-                            Logger.w(
-                                TAG,
-                                "Timed out waiting ${FOREGROUND_ACTIVITY_DESTROY_TIMEOUT_MS}ms " +
-                                    "for $activity to be destroyed",
-                            )
+                        if (isInterrupted()) {
+                            return false
                         }
-                        instrumentation.waitForIdleSync()
-                    } catch (_: InterruptedException) {
-                        Thread.currentThread().interrupt()
-                        Logger.w(TAG, "Interrupted while waiting for $activity to be destroyed")
                     }
                 }
             }
+            return false
+        }
+
+        private fun attemptAcquireForegroundWindowFocus(
+            attemptIndex: Int,
+            totalAttempts: Int,
+            focusTimeoutMs: Long,
+            launchActivity: () -> ForegroundTestActivity,
+            awaitWindowFocus: (ForegroundTestActivity, Long) -> Boolean,
+            onForegroundReady: (() -> Unit)?,
+            finishAndAwaitDestroyed: (ForegroundTestActivity) -> Unit,
+            activePackageProvider: () -> String?,
+            isInterrupted: () -> Boolean,
+        ): ForegroundFocusAttemptResult {
+            var activityRef: ForegroundTestActivity? = null
+            try {
+                val focused =
+                    try {
+                        activityRef = launchActivity()
+                        awaitWindowFocus(activityRef, focusTimeoutMs)
+                    } catch (e: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        Logger.w(TAG, "Interrupted while acquiring foreground", e)
+                        return ForegroundFocusAttemptResult.FAILED
+                    } catch (e: Exception) {
+                        Logger.w(TAG, "Fail to get foreground", e)
+                        return ForegroundFocusAttemptResult.FAILED
+                    }
+
+                if (focused) {
+                    onForegroundReady?.invoke()
+                    return ForegroundFocusAttemptResult.FOCUSED
+                }
+
+                val activePackage =
+                    if (isInterrupted()) {
+                        null
+                    } else {
+                        try {
+                            activePackageProvider()
+                        } catch (_: InterruptedException) {
+                            Thread.currentThread().interrupt()
+                            null
+                        } catch (e: Throwable) {
+                            if (e is VirtualMachineError) throw e
+                            null
+                        }
+                    }
+                if (attemptIndex < totalAttempts - 1 && !isInterrupted()) {
+                    Logger.w(
+                        TAG,
+                        "ForegroundTestActivity did not gain window focus within " +
+                            "${focusTimeoutMs}ms on attempt ${attemptIndex + 1}/$totalAttempts " +
+                            "(activePackage=$activePackage); clearing UI and retrying",
+                    )
+                    return ForegroundFocusAttemptResult.RETRYABLE_TIMEOUT
+                }
+                Logger.w(
+                    TAG,
+                    "Fail to get foreground: window focus timed out after " +
+                        "${focusTimeoutMs}ms on attempt ${attemptIndex + 1}/$totalAttempts " +
+                        "(activePackage=$activePackage, interrupted=${isInterrupted()})",
+                )
+                return ForegroundFocusAttemptResult.FAILED
+            } finally {
+                activityRef?.let { activity -> finishAndAwaitDestroyed(activity) }
+            }
+        }
+
+        @Throws(ForegroundOccupiedError::class)
+        private fun prepareForegroundActivity(
+            instrumentation: Instrumentation,
+            device: UiDevice? = null,
+            onForegroundReady: (() -> Unit)? = null,
+        ) {
+            val context = instrumentation.targetContext
+            val startIntent =
+                Intent(Intent.ACTION_MAIN).apply {
+                    setClassName(context.packageName, ForegroundTestActivity::class.java.name)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+
+            val foregroundVerified =
+                acquireForegroundWindowFocus(
+                    launchActivity = {
+                        var retryCount = 0
+                        var launched: ForegroundTestActivity? = null
+                        while (retryCount < 3) {
+                            try {
+                                launched =
+                                    instrumentation.startActivitySync(startIntent)
+                                        as ForegroundTestActivity
+                                break
+                            } catch (e: RuntimeException) {
+                                Logger.w(
+                                    TAG,
+                                    "Failed to launch ForegroundTestActivity on attempt " +
+                                        "$retryCount",
+                                    e,
+                                )
+                                retryCount++
+                                if (retryCount >= 3) throw e
+                                if (Thread.currentThread().isInterrupted) {
+                                    throw InterruptedException(
+                                        "Interrupted while retrying ForegroundTestActivity launch"
+                                    )
+                                }
+                                clearDeviceUI(instrumentation)
+                            }
+                        }
+                        instrumentation.waitForIdleSync()
+                        checkNotNull(launched)
+                    },
+                    awaitWindowFocus = { activity, timeoutMs ->
+                        val focused =
+                            try {
+                                activity.awaitWindowFocus(timeoutMs)
+                            } catch (_: InterruptedException) {
+                                Thread.currentThread().interrupt()
+                                false
+                            }
+                        if (focused) {
+                            instrumentation.waitForIdleSync()
+                        }
+                        focused
+                    },
+                    onForegroundReady = onForegroundReady,
+                    finishAndAwaitDestroyed = { activity ->
+                        val wasInterrupted = Thread.currentThread().isInterrupted
+                        instrumentation.runOnMainSync {
+                            if (!activity.isFinishing && !activity.isDestroyed) {
+                                activity.finish()
+                            }
+                        }
+                        if (wasInterrupted) {
+                            Thread.currentThread().interrupt()
+                        }
+                        try {
+                            if (!activity.awaitDestroyed(FOREGROUND_ACTIVITY_DESTROY_TIMEOUT_MS)) {
+                                Logger.w(
+                                    TAG,
+                                    "Timed out waiting " +
+                                        "${FOREGROUND_ACTIVITY_DESTROY_TIMEOUT_MS}ms for " +
+                                        "$activity to be destroyed",
+                                )
+                            }
+                            instrumentation.waitForIdleSync()
+                        } catch (_: InterruptedException) {
+                            Thread.currentThread().interrupt()
+                            Logger.w(
+                                TAG,
+                                "Interrupted while waiting for $activity to be destroyed",
+                            )
+                        }
+                    },
+                    clearUiBeforeRetry = { clearDeviceUI(instrumentation) },
+                    activePackageProvider = {
+                        (device ?: runBlocking { getUiDevice(instrumentation) }).currentPackageName
+                    },
+                )
 
             if (foregroundVerified) {
                 return

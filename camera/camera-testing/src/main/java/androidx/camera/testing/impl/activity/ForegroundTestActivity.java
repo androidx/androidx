@@ -31,10 +31,23 @@ import java.util.concurrent.TimeUnit;
 public class ForegroundTestActivity extends Activity {
 
     final CountingIdlingResource mViewReady = new CountingIdlingResource("ViewReady");
+    private final CountDownLatch mWindowFocusLatch = new CountDownLatch(1);
     private final CountDownLatch mDestroyedLatch = new CountDownLatch(1);
 
     public @NonNull CountingIdlingResource getViewReadyIdlingResource() {
         return mViewReady;
+    }
+
+    /**
+     * Waits up to {@code timeoutMs} for this activity's main window to gain focus.
+     *
+     * <p>The focus signal is latched once {@link #onWindowFocusChanged(boolean)} receives {@code
+     * true}, so subsequent calls return {@code true} immediately even if focus is later lost.
+     *
+     * @throws InterruptedException if the current thread is interrupted while waiting.
+     */
+    public boolean awaitWindowFocus(long timeoutMs) throws InterruptedException {
+        return mWindowFocusLatch.await(timeoutMs, TimeUnit.MILLISECONDS);
     }
 
     /** Waits up to {@code timeoutMs} for {@link #onDestroy()} to complete. */
@@ -51,8 +64,11 @@ public class ForegroundTestActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus && !mViewReady.isIdleNow()) {
-            mViewReady.decrement();
+        if (hasFocus) {
+            mWindowFocusLatch.countDown();
+            if (!mViewReady.isIdleNow()) {
+                mViewReady.decrement();
+            }
         }
     }
 
