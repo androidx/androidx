@@ -34,8 +34,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
@@ -238,5 +245,49 @@ class MenuTest {
         assertThat(trailingBounds.right.value).isAtMost(itemBounds.right.value)
         // Text is constrained to the space before the trailing content.
         assertThat(textBounds.right.value).isAtMost(trailingBounds.left.value)
+    }
+
+    @Test
+    fun expressiveDropdownMenuItem_doesNotExposeSelectedSemantics() {
+        var clicked = false
+        rule.setContent {
+            DropdownMenuItem(
+                onClick = { clicked = true },
+                text = { Text("Delete") },
+                shape = MenuDefaults.leadingItemShape,
+                modifier = Modifier.testTag("MenuItem"),
+            )
+        }
+
+        rule
+            .onNodeWithTag("MenuItem")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assertHasClickAction()
+            .performClick()
+
+        rule.runOnIdle { assertThat(clicked).isTrue() }
+    }
+
+    @Test
+    fun selectableDropdownMenuItem_exposesSelectedSemantics() {
+        var selected by mutableStateOf(false)
+        rule.setContent {
+            SelectableDropdownMenuItem(
+                selected = selected,
+                onClick = { selected = !selected },
+                text = { Text("Option") },
+                shapes = MenuDefaults.itemShapes(),
+                modifier = Modifier.testTag("SelectableMenuItem"),
+            )
+        }
+
+        rule
+            .onNodeWithTag("SelectableMenuItem")
+            .assertIsNotSelected()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+            .performClick()
+
+        rule.onNodeWithTag("SelectableMenuItem").assertIsSelected()
     }
 }
