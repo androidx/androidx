@@ -5444,30 +5444,38 @@ class SupportedSurfaceCombinationTest {
     fun checkSupported_hlg10UhdWithUnmappedRawAndVideoStab_rejectedOnS26() {
         setupCamera(
             hardwareLevel = CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_3,
-            capabilities = intArrayOf(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW),
+            capabilities =
+                intArrayOf(
+                    CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW,
+                    CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR,
+                ),
             supportedFormats = intArrayOf(PRIVATE, ImageFormat.YUV_420_888, JPEG),
+            maximumResolutionSupportedSizes = maximumResolutionSupportedSizes,
+            maximumResolutionHighResolutionSupportedSizes =
+                maximumResolutionHighResolutionSupportedSizes,
         )
+        val rawUltraMaxConfig = SurfaceConfig.create(ConfigType.RAW, ConfigSize.ULTRA_MAXIMUM)
         val rawMaxConfig = SurfaceConfig.create(ConfigType.RAW, ConfigSize.MAXIMUM)
         val privPreviewConfig = SurfaceConfig.create(ConfigType.PRIV, ConfigSize.PREVIEW)
         val privVgaConfig = SurfaceConfig.create(ConfigType.PRIV, ConfigSize.VGA)
+        val privUhdRecordConfig = SurfaceConfig.create(ConfigType.PRIV, ConfigSize.RECORD)
         val yuvUhdRecordConfig = SurfaceConfig.create(ConfigType.YUV, ConfigSize.RECORD)
-        val surfaceConfigList =
-            listOf(rawMaxConfig, privPreviewConfig, privVgaConfig, yuvUhdRecordConfig)
-        val dynamicRanges =
+        val privRecordConfigList = listOf(rawUltraMaxConfig, privPreviewConfig, privUhdRecordConfig)
+        val privRecordDynamicRanges =
             mapOf(
-                rawMaxConfig to DynamicRange.SDR,
+                rawUltraMaxConfig to DynamicRange.SDR,
                 privPreviewConfig to DynamicRange.SDR,
-                privVgaConfig to DynamicRange.SDR,
-                yuvUhdRecordConfig to HLG_10_BIT,
+                privUhdRecordConfig to HLG_10_BIT,
             )
-        val featureSettings =
+        val ultraHighResFeatureSettings =
             SupportedSurfaceCombination.FeatureSettings(
-                CameraMode.DEFAULT,
+                ULTRA_HIGH_RESOLUTION_CAMERA,
                 DynamicRange.BIT_DEPTH_8_BIT,
                 videoStabilization = VideoStabilization.ON,
             )
 
-        // Galaxy Z Fold8 (unaffected): LEVEL_3 table supports RAW + YUV without quirk rejection.
+        // Galaxy Z Fold8 (unaffected): ULTRA_HIGH_RESOLUTION table supports RAW + PRIV without
+        // quirk rejection.
         ShadowBuild.setBrand("samsung")
         ShadowBuild.setManufacturer("samsung")
         ShadowBuild.setDevice("h8q")
@@ -5480,15 +5488,15 @@ class SupportedSurfaceCombinationTest {
             )
         assertThat(
                 unaffectedCombination.checkSupported(
-                    featureSettings,
-                    surfaceConfigList,
-                    dynamicRanges,
+                    ultraHighResFeatureSettings,
+                    privRecordConfigList,
+                    privRecordDynamicRanges,
                 )
             )
             .isTrue()
 
         // Galaxy S26 (affected): unmapped RAW (SDR, resolution not queried) neither throws NPE nor
-        // masks HLG10 UHD rejection when evaluating subsequent streams.
+        // masks PRIV HLG10 UHD rejection when evaluating subsequent streams.
         setS26Device()
         val s26Combination =
             SupportedSurfaceCombination(
@@ -5497,7 +5505,112 @@ class SupportedSurfaceCombinationTest {
                 mockEncoderProfilesAdapter,
                 NO_OP_FEATURE_COMBINATION_QUERY,
             )
-        assertThat(s26Combination.checkSupported(featureSettings, surfaceConfigList, dynamicRanges))
+        assertThat(
+                s26Combination.checkSupported(
+                    ultraHighResFeatureSettings,
+                    privRecordConfigList,
+                    privRecordDynamicRanges,
+                )
+            )
+            .isFalse()
+
+        // Conversely, ConfigType.YUV (YUV_420_888) normalizes to SDR at the HAL and is not falsely
+        // rejected on Galaxy S26.
+        val yuvSurfaceConfigList =
+            listOf(rawMaxConfig, privPreviewConfig, privVgaConfig, yuvUhdRecordConfig)
+        val yuvDynamicRanges =
+            mapOf(
+                rawMaxConfig to DynamicRange.SDR,
+                privPreviewConfig to DynamicRange.SDR,
+                privVgaConfig to DynamicRange.SDR,
+                yuvUhdRecordConfig to HLG_10_BIT,
+            )
+        val defaultFeatureSettings =
+            SupportedSurfaceCombination.FeatureSettings(
+                CameraMode.DEFAULT,
+                DynamicRange.BIT_DEPTH_8_BIT,
+                videoStabilization = VideoStabilization.ON,
+            )
+        assertThat(
+                s26Combination.checkSupported(
+                    defaultFeatureSettings,
+                    yuvSurfaceConfigList,
+                    yuvDynamicRanges,
+                )
+            )
+            .isTrue()
+    }
+
+    @Config(minSdk = 35)
+    @Test
+    fun checkSupported_hlg10FhdVideoStabWithJpegrMaximumOnS26_supported() {
+        setupCamera(
+            capabilities = intArrayOf(REQUEST_AVAILABLE_CAPABILITIES_DYNAMIC_RANGE_TEN_BIT),
+            dynamicRangeProfiles = HLG10_CONSTRAINED,
+            supportedFormats = intArrayOf(PRIVATE, JPEG, JPEG_R),
+            sessionConfigQueryVersion = Build.VERSION_CODES.BAKLAVA,
+        )
+        setS26Device()
+        val s26Combination =
+            SupportedSurfaceCombination(
+                context,
+                fakeCameraMetadata,
+                mockEncoderProfilesAdapter,
+                NO_OP_FEATURE_COMBINATION_QUERY,
+            )
+        val previewFhd = SurfaceConfig.create(ConfigType.PRIV, ConfigSize.PREVIEW)
+        val jpegrMax = SurfaceConfig.create(ConfigType.JPEG_R, ConfigSize.MAXIMUM)
+        val supportedSurfaceConfigs = listOf(previewFhd, jpegrMax)
+        val dynamicRanges =
+            mapOf(
+                previewFhd to HLG_10_BIT,
+                jpegrMax to HLG_10_BIT,
+            )
+
+        assertThat(
+                s26Combination.checkSupported(
+                    SupportedSurfaceCombination.FeatureSettings(
+                        CameraMode.DEFAULT,
+                        DynamicRange.BIT_DEPTH_10_BIT,
+                        isUltraHdrOn = true,
+                        videoStabilization = VideoStabilization.ON,
+                    ),
+                    supportedSurfaceConfigs,
+                    dynamicRanges,
+                    supportedSurfaceConfigs.toUseCaseConfigs(),
+                    (0 until supportedSurfaceConfigs.size).toList(),
+                )
+            )
+            .isTrue()
+
+        // Negative control: UHD HLG10 PRIV stream still rejected with VideoStabilization.ON on S26.
+        val s26FcqCombination =
+            SupportedSurfaceCombination(
+                context,
+                fakeCameraMetadata,
+                mockEncoderProfilesAdapter,
+                fakeFeatureCombinationQuery.apply { isSupported = true },
+            )
+        val previewUhd = SurfaceConfig.create(ConfigType.PRIV, ConfigSize.S1080P_16_9)
+        val videoUhd = SurfaceConfig.create(ConfigType.PRIV, ConfigSize.UHD)
+        val uhdSurfaceConfigs = listOf(previewUhd, videoUhd)
+        assertThat(
+                s26FcqCombination.checkSupported(
+                    SupportedSurfaceCombination.FeatureSettings(
+                        CameraMode.DEFAULT,
+                        DynamicRange.BIT_DEPTH_10_BIT,
+                        requiresFeatureComboQuery = true,
+                        videoStabilization = VideoStabilization.ON,
+                    ),
+                    uhdSurfaceConfigs,
+                    mapOf(
+                        previewUhd to HLG_10_BIT,
+                        videoUhd to HLG_10_BIT,
+                    ),
+                    uhdSurfaceConfigs.toUseCaseConfigs(),
+                    (0 until uhdSurfaceConfigs.size).toList(),
+                )
+            )
             .isFalse()
     }
 
@@ -5713,6 +5826,20 @@ class SupportedSurfaceCombinationTest {
 
     @Config(minSdk = 35) // TODO: b/406372518 - Remove when supporting FCQ GMS queries
     @Test
+    fun getSuggestedStreamSpecs_fcqInvokedWithSdrOnJpegr_forUltraHdrAndHlg10() {
+        val previewUseCase = createUseCase(CaptureType.PREVIEW, dynamicRange = HLG_10_BIT)
+        val imageCaptureUseCase = createUseCase(CaptureType.IMAGE_CAPTURE, imageFormat = JPEG_R)
+
+        verifySuggestedStreamSpecsFcqParameters(
+            useCases = listOf(previewUseCase, imageCaptureUseCase),
+            dynamicRangeProfiles = HLG10_CONSTRAINED,
+            capabilities = intArrayOf(REQUEST_AVAILABLE_CAPABILITIES_DYNAMIC_RANGE_TEN_BIT),
+            imageCaptureFormat = JPEG_R,
+        )
+    }
+
+    @Config(minSdk = 35) // TODO: b/406372518 - Remove when supporting FCQ GMS queries
+    @Test
     fun getSuggestedStreamSpecs_fcqInvokedWithCorrectParameters_for60Fps() {
         val previewUseCase = createUseCase(CaptureType.PREVIEW, targetFrameRate = Range(60, 60))
         val imageCaptureUseCase = createUseCase(CaptureType.IMAGE_CAPTURE)
@@ -5813,7 +5940,7 @@ class SupportedSurfaceCombinationTest {
                             imageCaptureFormat,
                             RESOLUTION_1440P_16_9,
                             UseCaseType.IMAGE_CAPTURE.surfaceClass,
-                            dynamicRange,
+                            SDR,
                         )
                     CaptureType.VIDEO_CAPTURE ->
                         listOf(

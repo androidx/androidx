@@ -16,7 +16,10 @@
 
 package androidx.camera.core
 
+import android.graphics.ImageFormat
+import android.os.Build
 import androidx.camera.core.impl.DynamicRanges
+import androidx.camera.core.impl.ImageFormatConstants
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -85,5 +88,75 @@ class DynamicRangeTest {
         val fullySpecified = setOf(DynamicRange.HLG_10_BIT_SMPTE_2094_50)
         assertThat(DynamicRanges.canResolve(DynamicRange.HDR_UNSPECIFIED_10_BIT, fullySpecified))
             .isTrue()
+    }
+
+    @Test
+    fun resolveSurfaceDynamicRange_preservesTenBitOnlyForTenBitCompatibleFormats() {
+        assertThat(
+                DynamicRanges.resolveSurfaceDynamicRange(
+                    ImageFormatConstants.INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE,
+                    DynamicRange.HLG_10_BIT,
+                )
+            )
+            .isEqualTo(DynamicRange.HLG_10_BIT)
+        assertThat(
+                DynamicRanges.resolveSurfaceDynamicRange(
+                    ImageFormat.UNKNOWN,
+                    DynamicRange.HLG_10_BIT,
+                )
+            )
+            .isEqualTo(DynamicRange.HLG_10_BIT)
+        assertThat(
+                DynamicRanges.resolveSurfaceDynamicRange(
+                    ImageFormat.YCBCR_P010,
+                    DynamicRange.HLG_10_BIT,
+                )
+            )
+            .isEqualTo(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    DynamicRange.HLG_10_BIT
+                } else {
+                    DynamicRange.SDR
+                }
+            )
+        assertThat(
+                DynamicRanges.resolveSurfaceDynamicRange(
+                    ImageFormat.JPEG_R,
+                    DynamicRange.HLG_10_BIT,
+                )
+            )
+            .isEqualTo(DynamicRange.SDR)
+        assertThat(
+                DynamicRanges.resolveSurfaceDynamicRange(ImageFormat.JPEG, DynamicRange.HLG_10_BIT)
+            )
+            .isEqualTo(DynamicRange.SDR)
+        assertThat(
+                DynamicRanges.resolveSurfaceDynamicRange(
+                    ImageFormat.YUV_420_888,
+                    DynamicRange.HLG_10_BIT,
+                )
+            )
+            .isEqualTo(DynamicRange.SDR)
+        assertThat(
+                DynamicRanges.resolveSurfaceDynamicRange(
+                    ImageFormat.RAW_SENSOR,
+                    DynamicRange.HLG_10_BIT,
+                )
+            )
+            .isEqualTo(DynamicRange.SDR)
+        assertThat(
+                DynamicRanges.resolveSurfaceDynamicRange(
+                    ImageFormatConstants.INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE,
+                    DynamicRange.SDR,
+                )
+            )
+            .isEqualTo(DynamicRange.SDR)
+        assertThat(
+                DynamicRanges.resolveSurfaceDynamicRange(
+                    ImageFormat.JPEG_R,
+                    DynamicRange.UNSPECIFIED,
+                )
+            )
+            .isEqualTo(DynamicRange.SDR)
     }
 }

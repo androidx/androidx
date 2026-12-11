@@ -179,24 +179,60 @@ class FeatureCombinationQueryImplTest {
         // TODO: Verify the output type, but CameraPipe doesn't seem to expose it (or
         //  LazyOutputConfig) right now
 
-        verifyDynamicRange(dynamicRange)
+        verifyDynamicRange(dynamicRange, hasJpegR)
     }
 
-    private fun CameraGraph.Config.verifyDynamicRange(dynamicRange: DynamicRange) {
-        assertThat(streams.map { it.outputs.first().dynamicRangeProfile })
-            .containsExactlyElementsIn(
-                List(useCaseTypes.size) {
-                    if (dynamicRange == DynamicRange.HLG_10_BIT) {
-                        OutputStream.DynamicRangeProfile.HLG10
-                    } else {
-                        if (Build.VERSION.SDK_INT >= 33) {
-                            OutputStream.DynamicRangeProfile.STANDARD
-                        } else {
-                            null
-                        }
-                    }
+    private fun CameraGraph.Config.verifyDynamicRange(
+        dynamicRange: DynamicRange,
+        hasJpegR: Boolean,
+    ) {
+        val expectedProfilesByFormat = useCaseTypes.map { useCaseType ->
+            val expectedProfile =
+                if (
+                    dynamicRange == DynamicRange.HLG_10_BIT &&
+                        useCaseType != UseCaseType.IMAGE_CAPTURE &&
+                        useCaseType != UseCaseType.IMAGE_ANALYSIS
+                ) {
+                    OutputStream.DynamicRangeProfile.HLG10
+                } else if (Build.VERSION.SDK_INT >= 33) {
+                    OutputStream.DynamicRangeProfile.STANDARD
+                } else {
+                    null
+                }
+            useCaseType.getStreamFormat(hasJpegR) to expectedProfile
+        }
+        assertThat(
+                streams.map {
+                    val output = it.outputs.first()
+                    output.format to output.dynamicRangeProfile
                 }
             )
+            .containsExactlyElementsIn(expectedProfilesByFormat)
+    }
+
+    @Test
+    fun isSupported_directHlg10SessionConfigOnJpegrWithoutOverride_normalizesToStandard() {
+        val surface =
+            object : DeferrableSurface(SizeUtil.RESOLUTION_1440P_16_9, ImageFormat.JPEG_R) {
+                override fun provideSurface() =
+                    androidx.camera.core.impl.utils.futures.Futures.immediateFuture<
+                        android.view.Surface?
+                    >(
+                        null
+                    )
+            }
+        createdSurfaces.add(surface)
+        val useCaseConfig = UseCaseType.IMAGE_CAPTURE.createUseCaseConfig(hasJpegR = true)
+        val sessionConfig =
+            SessionConfig.Builder.createFrom(useCaseConfig, SizeUtil.RESOLUTION_1440P_16_9)
+                .addSurface(surface, DynamicRange.HLG_10_BIT)
+                .build()
+
+        featureCombinationQueryImpl.isSupported(sessionConfig)
+
+        val output = cameraPipe.isConfigSupportedHistory.single().streams.single().outputs.single()
+        assertThat(output.format).isEqualTo(StreamFormat.JPEG_R)
+        assertThat(output.dynamicRangeProfile).isEqualTo(OutputStream.DynamicRangeProfile.STANDARD)
     }
 
     private fun CameraGraph.Config.verifyFpsRange(fpsRange: Range<Int>?) {

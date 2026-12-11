@@ -19,6 +19,7 @@ package androidx.camera.camera2.compat.workaround
 import android.util.Size
 import androidx.camera.camera2.compat.quirk.CameraCrashWhenHlg10UhdWithVideoStabilizationQuirk
 import androidx.camera.core.DynamicRange
+import androidx.camera.core.impl.DynamicRanges
 import androidx.camera.core.impl.Quirks
 import androidx.camera.core.impl.SurfaceConfig
 import androidx.camera.core.impl.stabilization.VideoStabilization
@@ -41,7 +42,8 @@ public class Hlg10UhdVideoStabilizationValidator(quirks: Quirks) {
      * @param surfaceConfigs the surface configurations of the session.
      * @param dynamicRangesBySurfaceConfig the resolved dynamic range for each [SurfaceConfig].
      * @param resolutionProvider resolves the output [Size] for a [SurfaceConfig]; invoked only for
-     *   [DynamicRange.HLG_10_BIT] streams when validation is active.
+     *   surfaces whose normalized HAL dynamic range is [DynamicRange.HLG_10_BIT] when validation is
+     *   active.
      */
     public fun isUnsupported(
         videoStabilization: VideoStabilization,
@@ -52,8 +54,12 @@ public class Hlg10UhdVideoStabilizationValidator(quirks: Quirks) {
         isQuirkEnabled &&
             videoStabilization == VideoStabilization.ON &&
             surfaceConfigs.any { surfaceConfig ->
-                dynamicRangesBySurfaceConfig[surfaceConfig] == DynamicRange.HLG_10_BIT &&
-                    resolutionProvider(surfaceConfig).area() >= UHD_AREA
+                val dynamicRange = dynamicRangesBySurfaceConfig[surfaceConfig] ?: return@any false
+                // Share DynamicRanges.resolveSurfaceDynamicRange with CameraGraphConfigProvider so
+                // non-10-bit surfaces (YUV_420_888, JPEG, JPEG_R, RAW) normalized to STANDARD at
+                // the HAL never falsely trigger UHD HLG10 rejection.
+                DynamicRanges.resolveSurfaceDynamicRange(surfaceConfig.imageFormat, dynamicRange) ==
+                    DynamicRange.HLG_10_BIT && resolutionProvider(surfaceConfig).area() >= UHD_AREA
             }
 
     private fun Size.area(): Long = width.toLong() * height
