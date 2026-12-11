@@ -31,6 +31,7 @@ import androidx.camera.camera2.Camera2Config
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.testing.impl.CameraUtil
+import androidx.camera.testing.impl.CoreAppTestUtil
 import androidx.camera.testing.impl.IgnoreVideoRecordingProblematicDeviceRule
 import androidx.camera.testing.impl.LabTestRule.Companion.isInLabTest
 import androidx.camera.testing.impl.RequireForegroundRule
@@ -55,14 +56,15 @@ import androidx.camera.view.CameraController.IMAGE_ANALYSIS
 import androidx.camera.view.CameraController.VIDEO_CAPTURE
 import androidx.camera.view.video.AudioConfig
 import androidx.core.util.Consumer
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
-import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
+import com.google.common.util.concurrent.ListenableFuture
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -123,6 +125,7 @@ class VideoCaptureDeviceTest(
 
     companion object {
         private const val VIDEO_TIMEOUT_SEC = 10L
+        private const val CAMERA_SHUTDOWN_TIMEOUT_SEC = 10L
         private const val VIDEO_RECORDING_COUNT_DOWN = 5
         private const val VIDEO_STARTED_COUNT_DOWN = 1
         private const val VIDEO_SAVED_COUNT_DOWN = 1
@@ -174,14 +177,11 @@ class VideoCaptureDeviceTest(
             Manifest.permission.RECORD_AUDIO,
         )
 
-    @get:Rule(order = 3)
-    val activityRule: ActivityScenarioRule<FakeActivity> =
-        ActivityScenarioRule(FakeActivity::class.java)
-
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val audioEnabled = AudioConfig.create(true)
     private val audioDisabled = AudioConfig.AUDIO_DISABLED
+    private var fakeActivity: FakeActivity? = null
     private lateinit var previewView: PreviewView
     private lateinit var lifecycleOwner: FakeLifecycleOwner
     private lateinit var cameraController: LifecycleCameraController
@@ -233,8 +233,32 @@ class VideoCaptureDeviceTest(
 
     @After
     fun tearDown() {
-        if (this::cameraController.isInitialized) {
-            instrumentation.runOnMainSync { cameraController.shutDownForTests() }
+        var shutDownFuture: ListenableFuture<Void>? = null
+        try {
+            instrumentation.runOnMainSync {
+                if (this::activeRecording.isInitialized) {
+                    activeRecording.stop()
+                }
+                if (this::cameraController.isInitialized) {
+                    cameraController.unbind()
+                }
+                if (this::lifecycleOwner.isInitialized) {
+                    if (lifecycleOwner.lifecycle.currentState == Lifecycle.State.RESUMED) {
+                        lifecycleOwner.pauseAndStop()
+                    }
+                    if (lifecycleOwner.lifecycle.currentState == Lifecycle.State.CREATED) {
+                        lifecycleOwner.destroy()
+                    }
+                }
+                if (this::cameraController.isInitialized) {
+                    shutDownFuture = cameraController.shutDownForTests()
+                }
+                fakeActivity?.finish()
+                fakeActivity = null
+            }
+            instrumentation.waitForIdleSync()
+        } finally {
+            shutDownFuture?.get(CAMERA_SHUTDOWN_TIMEOUT_SEC, TimeUnit.SECONDS)
         }
     }
 
@@ -541,7 +565,15 @@ class VideoCaptureDeviceTest(
     }
 
     private fun initialPreviewView() {
-        activityRule.scenario.onActivity { activity ->
+        // Launch FakeActivity directly via startActivitySync instead of ActivityScenarioRule so
+        // each parameterized test performs 1 activity start instead of 3 (BootstrapActivity +
+        // FakeActivity + EmptyActivity), avoiding OEM activity-start rate limits (b/595482686).
+        val activity =
+            checkNotNull(
+                CoreAppTestUtil.launchActivity(instrumentation, FakeActivity::class.java, null)
+            )
+        fakeActivity = activity
+        instrumentation.runOnMainSync {
             previewView = PreviewView(context)
             previewView.implementationMode = PreviewView.ImplementationMode.PERFORMANCE
             activity.setContentView(previewView)
@@ -668,31 +700,25 @@ class VideoCaptureDeviceTest(
     }
 
     private fun checkFileOnlyHasVideo(uri: Uri) {
-        checkFileHasVideo(uri)
-        checkFileHasAudio(uri, false)
+        checkFileMetadata(uri, expectAudio = false)
     }
 
     private fun checkFileHasAudioAndVideo(uri: Uri) {
-        checkFileHasVideo(uri)
-        checkFileHasAudio(uri, true)
+        checkFileMetadata(uri, expectAudio = true)
     }
 
-    private fun checkFileHasVideo(uri: Uri) {
+    private fun checkFileMetadata(uri: Uri, expectAudio: Boolean) {
         val mediaRetriever = MediaMetadataRetriever()
-        mediaRetriever.apply {
-            setDataSource(context, uri)
-            val hasVideo = extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO)
+        try {
+            mediaRetriever.setDataSource(context, uri)
+            val hasVideo =
+                mediaRetriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO)
             assertThat(hasVideo).isEqualTo("yes")
-        }
-    }
-
-    private fun checkFileHasAudio(uri: Uri, hasAudio: Boolean) {
-        val mediaRetriever = MediaMetadataRetriever()
-        mediaRetriever.apply {
-            setDataSource(context, uri)
-            val value = extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)
-
-            assertThat(value).isEqualTo(if (hasAudio) "yes" else null)
+            val hasAudio =
+                mediaRetriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)
+            assertThat(hasAudio).isEqualTo(if (expectAudio) "yes" else null)
+        } finally {
+            mediaRetriever.release()
         }
     }
 
