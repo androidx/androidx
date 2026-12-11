@@ -468,4 +468,130 @@ class PredictiveBackTest {
             assertThat(container.childCount).isEqualTo(1)
         }
     }
+
+    @Test
+    fun commitDuringPredictiveBackBeforeExecuteThenCancel() {
+        withUse(ActivityScenario.launch(SimpleContainerActivity::class.java)) {
+            val fm = withActivity { supportFragmentManager }
+
+            val home = StrictViewFragment()
+            fm.beginTransaction()
+                .setReorderingAllowed(true)
+                .replace(R.id.fragmentContainer, home, "home")
+                .commit()
+            executePendingTransactions()
+
+            val screen1 = StrictViewFragment()
+            fm.beginTransaction()
+                .setReorderingAllowed(true)
+                .replace(R.id.fragmentContainer, screen1, "screen1")
+                .addToBackStack("screen1")
+                .commit()
+            executePendingTransactions()
+
+            val screen2 = StrictViewFragment()
+            val dispatcher = withActivity { onBackPressedDispatcher }
+            // Start predictive back and commit a new transaction on the same UI turn before
+            // PrepareBackStackTransitionState has executed.
+            withActivity {
+                dispatcher.dispatchOnBackStarted(
+                    BackEventCompat(0.1F, 0.1F, 0.1F, BackEvent.EDGE_LEFT)
+                )
+                fm.beginTransaction()
+                    .setReorderingAllowed(true)
+                    .replace(R.id.fragmentContainer, screen2, "screen2")
+                    .addToBackStack("screen2")
+                    .commit()
+                fm.executePendingTransactions()
+            }
+
+            withActivity { dispatcher.dispatchOnBackCancelled() }
+            executePendingTransactions()
+
+            assertThat(fm.backStackEntryCount).isEqualTo(2)
+            assertThat(fm.getBackStackEntryAt(0).name).isEqualTo("screen1")
+            assertThat(fm.getBackStackEntryAt(1).name).isEqualTo("screen2")
+            assertThat(fm.findFragmentById(R.id.fragmentContainer)).isSameInstanceAs(screen2)
+            assertThat(screen2.isResumed).isTrue()
+            assertThat(screen1.isAdded).isFalse()
+            assertThat(home.isAdded).isFalse()
+        }
+    }
+
+    @Test
+    fun cancelPredictiveBackBeforeExecute() {
+        withUse(ActivityScenario.launch(SimpleContainerActivity::class.java)) {
+            val fm = withActivity { supportFragmentManager }
+
+            val home = StrictViewFragment()
+            fm.beginTransaction()
+                .setReorderingAllowed(true)
+                .replace(R.id.fragmentContainer, home, "home")
+                .commit()
+            executePendingTransactions()
+
+            val screen1 = StrictViewFragment()
+            fm.beginTransaction()
+                .setReorderingAllowed(true)
+                .replace(R.id.fragmentContainer, screen1, "screen1")
+                .addToBackStack("screen1")
+                .commit()
+            executePendingTransactions()
+
+            val dispatcher = withActivity { onBackPressedDispatcher }
+            withActivity {
+                dispatcher.dispatchOnBackStarted(
+                    BackEventCompat(0.1F, 0.1F, 0.1F, BackEvent.EDGE_LEFT)
+                )
+                dispatcher.dispatchOnBackCancelled()
+            }
+
+            withActivity {
+                assertThat(fm.backStackEntryCount).isEqualTo(1)
+                assertThat(fm.getBackStackEntryAt(0).name).isEqualTo("screen1")
+                assertThat(fm.findFragmentById(R.id.fragmentContainer)).isSameInstanceAs(screen1)
+                assertThat(screen1.isResumed).isTrue()
+                assertThat(home.isAdded).isFalse()
+            }
+        }
+    }
+
+    @Test
+    fun commitNowDuringPredictiveBackBeforeExecute() {
+        withUse(ActivityScenario.launch(SimpleContainerActivity::class.java)) {
+            val fm = withActivity { supportFragmentManager }
+
+            val home = StrictViewFragment()
+            fm.beginTransaction()
+                .setReorderingAllowed(true)
+                .replace(R.id.fragmentContainer, home, "home")
+                .commit()
+            executePendingTransactions()
+
+            val screen1 = StrictViewFragment()
+            fm.beginTransaction()
+                .setReorderingAllowed(true)
+                .replace(R.id.fragmentContainer, screen1, "screen1")
+                .addToBackStack("screen1")
+                .commit()
+            executePendingTransactions()
+
+            val dispatcher = withActivity { onBackPressedDispatcher }
+            withActivity {
+                dispatcher.dispatchOnBackStarted(
+                    BackEventCompat(0.1F, 0.1F, 0.1F, BackEvent.EDGE_LEFT)
+                )
+                fm.beginTransaction()
+                    .setReorderingAllowed(true)
+                    .setMaxLifecycle(screen1, Lifecycle.State.STARTED)
+                    .commitNow()
+            }
+
+            withActivity {
+                assertThat(fm.backStackEntryCount).isEqualTo(1)
+                assertThat(fm.findFragmentById(R.id.fragmentContainer)).isSameInstanceAs(screen1)
+                assertThat(home.isAdded).isFalse()
+            }
+        }
+    }
 }
