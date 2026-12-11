@@ -17,6 +17,7 @@
 package androidx.credentials.registry.digitalcredentials.openid4vp
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.credentials.registry.digitalcredentials.mdoc.MdocEntry
 import androidx.credentials.registry.digitalcredentials.mdoc.MdocField
 import androidx.credentials.registry.digitalcredentials.mdoc.MdocInlineIssuanceEntry
@@ -35,6 +36,7 @@ import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.roundToInt
 import org.json.JSONObject
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -921,6 +923,56 @@ class OpenId4VpRegistryTest {
                 OpenId4VpRegistry.PROTOCOL_OPENID4VP_1_0_UNSIGNED,
             )
             .inOrder()
+    }
+
+    @Test
+    fun construction_largeIcon_scaledByDisplayDensity() {
+        val density = context.resources.displayMetrics.density
+        val expectedMaxHeightPx = (40 * density).roundToInt().coerceAtLeast(40)
+        val expectedMaxWidthPx = (52 * density).roundToInt().coerceAtLeast(52)
+
+        val largeSquareIcon = Bitmap.createBitmap(500, 500, Bitmap.Config.ARGB_8888)
+        val largeWideIcon = Bitmap.createBitmap(520, 320, Bitmap.Config.ARGB_8888)
+
+        val squareEntry =
+            MdocEntry(
+                docType = "example.docType.1",
+                fields = emptyList(),
+                entryDisplayPropertySet =
+                    setOf(VerificationEntryDisplayProperties("Square", null, largeSquareIcon)),
+                id = "square-id",
+            )
+        val wideEntry =
+            MdocEntry(
+                docType = "example.docType.1",
+                fields = emptyList(),
+                entryDisplayPropertySet =
+                    setOf(VerificationEntryDisplayProperties("Wide", null, largeWideIcon)),
+                id = "wide-id",
+            )
+
+        val registry =
+            OpenId4VpRegistry.create(
+                context = context,
+                credentialEntries = listOf(squareEntry, wideEntry),
+                id = "registry_id",
+            )
+
+        val (_, icons) = parseCredentialBytes(registry.credentials)
+
+        val decodedSquare =
+            BitmapFactory.decodeByteArray(
+                icons[squareEntry.id]!!,
+                0,
+                icons[squareEntry.id]!!.size,
+            )
+        assertThat(decodedSquare.width).isEqualTo(expectedMaxHeightPx)
+        assertThat(decodedSquare.height).isEqualTo(expectedMaxHeightPx)
+
+        val decodedWide =
+            BitmapFactory.decodeByteArray(icons[wideEntry.id]!!, 0, icons[wideEntry.id]!!.size)
+        assertThat(decodedWide.width).isEqualTo(expectedMaxWidthPx)
+        assertThat(decodedWide.height).isAtMost(expectedMaxHeightPx)
     }
 
     /** Helper to parse the custom byte format into a JSON object and a map of icon bytes. */

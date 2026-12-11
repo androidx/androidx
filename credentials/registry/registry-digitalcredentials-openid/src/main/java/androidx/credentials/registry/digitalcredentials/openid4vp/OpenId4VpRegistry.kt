@@ -40,6 +40,7 @@ import androidx.credentials.registry.provider.digitalcredentials.VerificationFie
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -70,11 +71,17 @@ internal constructor(
             PROTOCOL_OPENID4VP_1_0_MULTISIGNED,
         ),
     serviceAction: String = RegistryManager.ACTION_GET_CREDENTIAL_SERVICE,
+    density: Float = 1f,
 ) :
     DigitalCredentialRegistry(
         id = id,
         credentials =
-            toCredentialBytes(credentialEntries, inlineIssuanceEntries, supportedProtocols),
+            toCredentialBytes(
+                credentialEntries,
+                inlineIssuanceEntries,
+                supportedProtocols,
+                density,
+            ),
         matcher = matcher,
         intentAction = intentAction,
         serviceAction = serviceAction,
@@ -162,6 +169,7 @@ internal constructor(
                 inlineIssuanceEntries = inlineIssuanceEntries,
                 supportedProtocols = supportedProtocols,
                 serviceAction = serviceAction,
+                density = context.resources.displayMetrics.density,
             )
         }
 
@@ -179,8 +187,8 @@ internal constructor(
         private const val VALUE = "value"
         private const val DISPLAY = "display"
         private const val DISPLAY_VALUE = "display_value"
-        private const val MAX_HEIGHT = 40
-        private const val MAX_WIDTH = 52
+        private const val MAX_HEIGHT_DP = 40
+        private const val MAX_WIDTH_DP = 52
         private const val VERIFICATION = "verification"
         private const val MSO_MDOC = "mso_mdoc"
         private const val DC_SD_JWT = "dc+sd-jwt"
@@ -191,17 +199,19 @@ internal constructor(
         private const val DEDUP_ID = "dedupId"
         private const val RANK = "rank"
 
-        private fun getIconBytes(icon: Bitmap): ByteArray {
+        private fun getIconBytes(icon: Bitmap, density: Float): ByteArray {
+            val maxWidthPx = (MAX_WIDTH_DP * density).roundToInt().coerceAtLeast(MAX_WIDTH_DP)
+            val maxHeightPx = (MAX_HEIGHT_DP * density).roundToInt().coerceAtLeast(MAX_HEIGHT_DP)
             val currWidth = icon.width
             val currHeight = icon.height
             val scaledIcon =
-                if (currHeight <= MAX_HEIGHT && currWidth <= MAX_WIDTH) {
+                if (currHeight <= maxHeightPx && currWidth <= maxWidthPx) {
                     icon
                 } else {
                     val scaleRatio =
-                        minOf(1.0 * MAX_WIDTH / currWidth, 1.0 * MAX_HEIGHT / currHeight)
-                    val newHeight = (currHeight * scaleRatio).toInt()
-                    val newWidth = (currWidth * scaleRatio).toInt()
+                        minOf(1.0 * maxWidthPx / currWidth, 1.0 * maxHeightPx / currHeight)
+                    val newHeight = (currHeight * scaleRatio).roundToInt().coerceAtLeast(1)
+                    val newWidth = (currWidth * scaleRatio).roundToInt().coerceAtLeast(1)
                     Bitmap.createScaledBitmap(icon, newWidth, newHeight, true)
                 }
 
@@ -316,6 +326,7 @@ internal constructor(
             credentialEntries: List<DigitalCredentialEntry>,
             inlineIssuanceEntries: List<InlineIssuanceEntry>,
             supportedProtocols: List<String>,
+            density: Float,
         ): ByteArray {
             val out = ByteArrayOutputStream()
 
@@ -330,7 +341,7 @@ internal constructor(
                                     display.displayType,
                                     when (display) {
                                         is VerificationEntryDisplayProperties ->
-                                            RegistryIcon(getIconBytes(display.icon))
+                                            RegistryIcon(getIconBytes(display.icon, density))
                                         else -> {
                                             // Not supported
                                             return@mapNotNull null
@@ -345,7 +356,7 @@ internal constructor(
                 inlineIssuanceEntries
                     .mapNotNull { entry ->
                         entry.display.iconHint?.let {
-                            Pair(entry.id, RegistryIcon(getIconBytes(it)))
+                            Pair(entry.id, RegistryIcon(getIconBytes(it, density)))
                         }
                     }
                     .associate { it }
