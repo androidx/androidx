@@ -43,9 +43,11 @@
             android:name=".rotations.UnlockedOrientationActivity"
             android:label="Rotation - Unlocked orientation" />
 
+        <!-- Prevent foldable camera-compat relaunch while keeping portrait lock (b/589649192). -->
         <activity
             android:exported="false"
             android:name=".rotations.LockedOrientationActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:label="Rotation - Locked orientation"
             android:screenOrientation="portrait" />
 
