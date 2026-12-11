@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastFold
 import androidx.compose.ui.util.fastForEach
+import kotlin.concurrent.Volatile
 import kotlin.coroutines.coroutineContext
 import kotlin.coroutines.resume
 import kotlin.jvm.JvmName
@@ -1063,11 +1064,6 @@ public fun <T> updateTransition(
  * values).
  *
  * @sample androidx.compose.animation.core.samples.GestureAnimationSample
- * @param transitionState The [TransitionState] that holds the [currentState] and [targetState] of
- *   this [Transition].
- * @param parentTransition The parent [Transition] if this is a child transition created via
- *   [createChildTransition], or `null` if this is a root [Transition].
- * @param label An optional label for differentiating different transitions in Android Studio.
  * @see rememberTransition
  * @see Transition.animateFloat
  * @see Transition.animateValue
@@ -1076,13 +1072,52 @@ public fun <T> updateTransition(
 // TODO: Support creating Transition outside of composition and support imperative use of Transition
 @Stable
 public sealed class Transition<S>
-protected constructor(
-    private val transitionState: TransitionState<S>,
+private constructor(
+    private val transitionState: TransitionState<S>?,
+    private val _currentState: MutableState<S>?,
     @Suppress("BanRestrictTo")
     @get:RestrictTo(RestrictTo.Scope.LIBRARY)
     public val parentTransition: Transition<*>?,
     label: String? = null,
 ) {
+    /**
+     * Creates a [Transition] that delegates its current state to a caller-provided
+     * [TransitionState].
+     *
+     * @param transitionState The [TransitionState] that holds the [currentState] and [targetState]
+     *   of this [Transition].
+     * @param parentTransition The parent [Transition] if this is a child transition created via
+     *   [createChildTransition], or `null` if this is a root [Transition].
+     * @param label An optional label for differentiating different transitions in Android Studio.
+     */
+    protected constructor(
+        transitionState: TransitionState<S>,
+        parentTransition: Transition<*>?,
+        label: String? = null,
+    ) : this(transitionState, null, parentTransition, label)
+
+    /**
+     * Creates a [Transition] that owns its current state directly instead of delegating to a
+     * [TransitionState].
+     *
+     * Used when no caller-provided [TransitionState] is passed (e.g. [updateTransition] and
+     * [createChildTransition]). Wrapping [initialState] in a [MutableTransitionState] instead would
+     * initialize two [MutableState]s from [initialState] ([MutableTransitionState.currentState] and
+     * [MutableTransitionState.targetState]); because [Transition] tracks its own [targetState],
+     * nothing would ever update [MutableTransitionState.targetState], keeping [initialState]
+     * reachable for as long as the [Transition] is alive (b/573722095).
+     *
+     * @param initialState The initial [currentState] of this [Transition].
+     * @param parentTransition The parent [Transition] if this is a child transition created via
+     *   [createChildTransition], or `null` if this is a root [Transition].
+     * @param label An optional label for differentiating different transitions in Android Studio.
+     */
+    protected constructor(
+        initialState: S,
+        parentTransition: Transition<*>?,
+        label: String? = null,
+    ) : this(null, mutableStateOf(initialState), parentTransition, label)
+
     private val _rawLabel: String? = label
 
     /** An optional label for differentiating different transitions in Android Studio. */
@@ -1103,7 +1138,15 @@ protected constructor(
      * [targetState]. [currentState] is backed by a [MutableState].
      */
     public val currentState: S
-        get() = transitionState.currentState
+        get() = if (transitionState != null) transitionState.currentState else _currentState!!.value
+
+    private fun setCurrentState(value: S) {
+        if (transitionState != null) {
+            transitionState.currentState = value
+        } else {
+            _currentState!!.value = value
+        }
+    }
 
     /**
      * Target state of the transition. This will be read by all child animations to determine their
@@ -1133,7 +1176,7 @@ protected constructor(
             // from the deferred phase and seamlessly animates them back to the original state.
             // If no transformations were made during the deferred phase, it will immediately
             // settle.
-            transitionState.currentState = previousPending
+            setCurrentState(previousPending)
             if (!isRunning) {
                 updateChildrenNeeded = true
             }
@@ -1142,8 +1185,36 @@ protected constructor(
     }
 
     /**
-     * [segment] contains the initial state and the target state of the currently on-going
+     * `segment` contains the initial state and the target state of the currently on-going
      * transition.
+     *
+     * Once the transition has finished, [Segment.initialState] of the current `segment` is updated
+     * in place to its [Segment.targetState], so that the previous state is no longer retained. As a
+     * result, the [Segment] instance returned by `segment` may change its [Segment.initialState]
+     * (and therefore its `equals` and `hashCode`) after the transition finishes. This update:
+     * - is not a snapshot state change. It does not cause recomposition, and is not observed by
+     *   snapshot-based observers (e.g. [derivedStateOf] or
+     *   [snapshotFlow][androidx.compose.runtime.snapshotFlow]). Code that reads `segment` in
+     *   composition will be recomposed when a new transition starts, but not when a transition
+     *   finishes, so it may only observe the update when it recomposes for another reason. Code
+     *   that reads `segment` outside of composition (e.g. during layout) observes the update
+     *   immediately.
+     * - affects animation specs evaluated after the transition has finished. If the target value of
+     *   an animation (e.g. one created with [Transition.animateFloat]) changes after the transition
+     *   has finished, e.g. because `targetValueByState` reads other state, the `transitionSpec` is
+     *   evaluated against the updated segment, where [Segment.initialState] equals
+     *   [Segment.targetState], rather than against the segment of the finished transition. As a
+     *   result, specs that check [Segment.isTransitioningTo] or [Segment.initialState] fall through
+     *   to their default branch for such target value changes. This matches the segment of a
+     *   [Transition] that hasn't run any transition yet.
+     *
+     * For example, once a transition from `false` to `true` has finished, both the initial and
+     * target states of the segment are `true`: `false isTransitioningTo true` returns `false`, and
+     * checks such as `initialState == false` no longer match. If the target value of the following
+     * animation changes after the transition has finished, it uses [spring] rather than [tween]:
+     * ```
+     * transitionSpec = { if (false isTransitioningTo true) tween(500) else spring() }
+     * ```
      */
     public var segment: Segment<S> by mutableStateOf(SegmentImpl(currentState, currentState))
         private set
@@ -1253,7 +1324,7 @@ protected constructor(
     internal fun onFrame(scaledPlayTimeNanos: Long, scaleToEnd: Boolean) {
         if (startTimeNanos == AnimationConstants.UnspecifiedTime) {
             onTransitionStart(scaledPlayTimeNanos)
-        } else if (!transitionState.isRunning) {
+        } else if (transitionState?.isRunning == false) {
             transitionState.isRunning = true
         }
         updateChildrenNeeded = false
@@ -1283,19 +1354,19 @@ protected constructor(
     }
 
     init {
-        transitionState.transitionConfigured(this)
+        transitionState?.transitionConfigured(this)
     }
 
     // onTransitionStart and onTransitionEnd are symmetric. Both are called from onFrame
     internal fun onTransitionStart(frameTimeNanos: Long) {
         startTimeNanos = frameTimeNanos
-        transitionState.isRunning = true
+        transitionState?.isRunning = true
     }
 
     // Called when the Transition is being disposed to clean up any state
     internal fun onDisposed() {
         onTransitionEnd()
-        transitionState.transitionRemoved()
+        transitionState?.transitionRemoved()
     }
 
     // onTransitionStart and onTransitionEnd are symmetric. Both are called from onFrame
@@ -1303,12 +1374,21 @@ protected constructor(
     internal fun onTransitionEnd() {
         startTimeNanos = AnimationConstants.UnspecifiedTime
         if (
-            transitionState is MutableTransitionState || transitionState is DeferredTransitionState
+            transitionState == null ||
+                transitionState is MutableTransitionState ||
+                transitionState is DeferredTransitionState
         ) {
-            transitionState.currentState = targetState
+            setCurrentState(targetState)
         }
         playTimeNanos = 0
-        transitionState.isRunning = false
+        transitionState?.isRunning = false
+        // Once the transition has settled, the segment no longer needs to reference the initial
+        // state. Keeping the previous state in the segment would retain it (and anything it
+        // references) for as long as this Transition is alive (b/573722095). The existing segment
+        // is updated in place rather than replaced, so that readers of `segment` (e.g.
+        // animateValue's transitionSpec) are not invalidated by a transition that has already
+        // finished.
+        (segment as? SegmentImpl)?.let { if (currentState == it.targetState) it.settle() }
         _transitions.toList().fastForEach { it.onTransitionEnd() }
     }
 
@@ -1337,15 +1417,16 @@ protected constructor(
     ) {
         // Reset running state
         startTimeNanos = AnimationConstants.UnspecifiedTime
-        transitionState.isRunning = false
+        transitionState?.isRunning = false
         if (!isSeeking || this.currentState != initialState || this.targetState != targetState) {
             // Reset all child animations
             if (
                 currentState != initialState &&
-                    (transitionState is MutableTransitionState ||
+                    (transitionState == null ||
+                        transitionState is MutableTransitionState ||
                         transitionState is DeferredTransitionState)
             ) {
-                transitionState.currentState = initialState
+                setCurrentState(initialState)
             }
             this.targetState = targetState
             isSeeking = true
@@ -1389,7 +1470,7 @@ protected constructor(
         if (currentTargetState != targetState) {
             // Starting state should be the "next" state when waypoints are impl'ed
             segment = SegmentImpl(currentTargetState, targetState)
-            transitionState.currentState = currentTargetState
+            setCurrentState(currentTargetState)
             this.targetState = targetState
             if (!isRunning) {
                 updateChildrenNeeded = true
@@ -1828,8 +1909,22 @@ protected constructor(
         }
     }
 
-    private class SegmentImpl<S>(override val initialState: S, override val targetState: S) :
-        Segment<S> {
+    private class SegmentImpl<S>(initialState: S, override val targetState: S) : Segment<S> {
+        // settle() updates this in place, outside of the snapshot system, so it is volatile to make
+        // the update visible to readers on other threads. A reader that hasn't observed the update
+        // yet sees the previous initial state, i.e. the segment before it was settled.
+        @Volatile
+        override var initialState: S = initialState
+            private set
+
+        /**
+         * Drops the reference to the initial state once the transition has reached [targetState],
+         * so that the previous state can be garbage collected (b/573722095).
+         */
+        fun settle() {
+            initialState = targetState
+        }
+
         override fun equals(other: Any?): Boolean {
             return other is Segment<*> &&
                 initialState == other.initialState &&
@@ -1857,6 +1952,11 @@ protected constructor(
         /**
          * Returns whether the provided state matches the [initialState] && the provided
          * [targetState] matches [Segment.targetState].
+         *
+         * Note that once a [Transition] has finished, the [initialState] of its
+         * [Transition.segment] is updated to its [Segment.targetState]. As a result, for animation
+         * specs evaluated after the transition has finished, this returns `false` unless both
+         * states are the segment's [Segment.targetState]. See [Transition.segment].
          */
         public infix fun S.isTransitioningTo(targetState: S): Boolean {
             return this == initialState && targetState == this@Segment.targetState
@@ -1995,28 +2095,30 @@ protected constructor(
 }
 
 @PublishedApi
-internal class TransitionInstance<S>(
-    transitionState: TransitionState<S>,
-    parentTransition: Transition<*>?,
-    label: String? = null,
-) : Transition<S>(transitionState, parentTransition, label) {
+internal class TransitionInstance<S> : Transition<S> {
+    constructor(
+        transitionState: TransitionState<S>,
+        parentTransition: Transition<*>?,
+        label: String? = null,
+    ) : super(transitionState, parentTransition, label)
 
     @PublishedApi
     internal constructor(
         transitionState: TransitionState<S>,
         label: String? = null,
-    ) : this(transitionState, null, label)
+    ) : super(transitionState, null, label)
 
     internal constructor(
         initialState: S,
-        label: String?,
-    ) : this(MutableTransitionState(initialState), null, label)
+        parentTransition: Transition<*>? = null,
+        label: String? = null,
+    ) : super(initialState, parentTransition, label)
 
     @PublishedApi
     internal constructor(
         transitionState: MutableTransitionState<S>,
         label: String? = null,
-    ) : this(transitionState as TransitionState<S>, null, label)
+    ) : super(transitionState as TransitionState<S>, null, label)
 }
 
 // When a TransitionAnimation doesn't need to be reset
@@ -2079,8 +2181,16 @@ public inline fun <S, T> Transition<S>.createChildTransition(
     label: String = "ChildTransition",
     transformToChildState: @Composable (parentState: S) -> T,
 ): Transition<T> {
-    val initialParentState = remember(this) { this.currentState }
-    val initialState = transformToChildState(if (isSeeking) currentState else initialParentState)
+    // The initial state is only used to create the child transition (and while seeking), so read
+    // the parent's current state directly instead of remembering it. Remembering it would keep the
+    // parent state from the time the child was created reachable for as long as the child is in the
+    // composition, e.g. AnimatedContent retaining its previous target state (b/573722095). Outside
+    // of seeking, the read is not observed, so that the parent's current state changing doesn't
+    // recompose the caller.
+    val initialState =
+        transformToChildState(
+            if (isSeeking) currentState else Snapshot.withoutReadObservation { currentState }
+        )
     val targetState = transformToChildState(this.targetState)
     val childTransition = createChildTransitionInternal(initialState, targetState, label)
     if (!isSeeking) {
@@ -2097,10 +2207,7 @@ internal fun <S, T> Transition<S>.createChildTransitionInternal(
     targetState: T,
     childLabel: String,
 ): Transition<T> {
-    val transition =
-        remember(this) {
-            TransitionInstance(MutableTransitionState(initialState), this, childLabel)
-        }
+    val transition = remember(this) { TransitionInstance(initialState, this, childLabel) }
 
     DisposableEffect(transition) {
         addTransition(transition)
