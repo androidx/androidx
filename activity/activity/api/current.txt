@@ -62,6 +62,7 @@ package androidx.activity {
     method public final void enterPictureInPictureMode(androidx.core.app.PictureInPictureParamsCompat params);
     method @InaccessibleFromKotlin public final androidx.activity.result.ActivityResultRegistry getActivityResultRegistry();
     method @InaccessibleFromKotlin public android.os.Bundle? getDefaultViewModelArgs();
+    method @InaccessibleFromKotlin @CallSuper public androidx.lifecycle.viewmodel.CreationExtras getDefaultViewModelCreationExtras();
     method @InaccessibleFromKotlin public androidx.lifecycle.ViewModelProvider.Factory getDefaultViewModelProviderFactory();
     method @InaccessibleFromKotlin public androidx.activity.FullyDrawnReporter getFullyDrawnReporter();
     method @InaccessibleFromKotlin @Deprecated public Object? getLastCustomNonConfigurationInstance();

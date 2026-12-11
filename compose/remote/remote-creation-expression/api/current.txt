@@ -298,6 +298,7 @@ package androidx.compose.remote.creation.compose.state {
   }
 
   @androidx.compose.runtime.Stable public sealed nonexhaustive interface RemoteEnum<T extends java.lang.Enum<T>> extends androidx.compose.remote.creation.compose.state.RemoteValue<T> {
+    method @InaccessibleFromKotlin public T? getConstantValueOrNull();
     method @InaccessibleFromKotlin public kotlin.enums.EnumEntries<T> getEnumEntries();
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteInt getOrdinal();
     method public androidx.compose.remote.creation.compose.state.RemoteInt toRemoteInt(kotlin.jvm.functions.Function1<? super T,? extends androidx.compose.remote.creation.compose.state.RemoteInt> mapping);

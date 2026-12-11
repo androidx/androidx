@@ -17,6 +17,10 @@ package androidx.wear.protolayout.renderer.common {
     method public boolean canLogD(String);
     method public void logD(String, String);
     method @com.google.errorprone.annotations.FormatMethod public void logD(String, @com.google.errorprone.annotations.FormatString String, java.lang.Object!...);
+    method public void logDOrNotUser(String, String);
+    method @com.google.errorprone.annotations.FormatMethod public void logDOrNotUser(String, @com.google.errorprone.annotations.FormatString String, java.lang.Object?...);
+    method public void logE(String, String, Throwable?);
+    method public void logW(String, String);
   }
 
 }

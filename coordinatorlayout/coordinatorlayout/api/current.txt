@@ -18,6 +18,7 @@ package androidx.coordinatorlayout.widget {
     method public void onAttachedToWindow();
     method public void onDetachedFromWindow();
     method public void onDraw(android.graphics.Canvas);
+    method protected void onLayout(boolean, int, int, int, int);
     method public void onLayoutChild(android.view.View, int);
     method public void onMeasureChild(android.view.View, int, int, int, int);
     method public void onNestedPreScroll(android.view.View, int, int, int[], int);
@@ -26,6 +27,7 @@ package androidx.coordinatorlayout.widget {
     method public void onNestedScrollAccepted(android.view.View, android.view.View, int, int);
     method public boolean onStartNestedScroll(android.view.View, android.view.View, int, int);
     method public void onStopNestedScroll(android.view.View, int);
+    method public boolean requestChildRectangleOnScreen(android.view.View, android.graphics.Rect, boolean, int);
     method public void setStatusBarBackground(android.graphics.drawable.Drawable?);
     method public void setStatusBarBackgroundColor(@ColorInt int);
     method public void setStatusBarBackgroundResource(@DrawableRes int);

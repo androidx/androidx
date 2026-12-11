@@ -43,6 +43,7 @@ package androidx.viewpager.widget {
     ctor public PagerTitleStrip(android.content.Context);
     ctor public PagerTitleStrip(android.content.Context, android.util.AttributeSet?);
     method public int getTextSpacing();
+    method protected void onLayout(boolean, int, int, int, int);
     method public void setGravity(int);
     method public void setNonPrimaryAlpha(@FloatRange(from=0.0, to=1.0) float);
     method public void setTextColor(@ColorInt int);
@@ -68,6 +69,7 @@ package androidx.viewpager.widget {
     method public int getPageMargin();
     method public boolean isDragInGutterEnabled();
     method public boolean isFakeDragging();
+    method protected void onLayout(boolean, int, int, int, int);
     method @CallSuper protected void onPageScrolled(int, float, int);
     method public void onRestoreInstanceState(android.os.Parcelable!);
     method public android.os.Parcelable onSaveInstanceState();

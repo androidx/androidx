@@ -79,6 +79,7 @@ package androidx.viewpager2.widget {
     method public void invalidateItemDecorations();
     method public boolean isFakeDragging();
     method public boolean isUserInputEnabled();
+    method protected void onLayout(boolean, int, int, int, int);
     method public void registerOnPageChangeCallback(androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback);
     method public void removeItemDecoration(androidx.recyclerview.widget.RecyclerView.ItemDecoration);
     method public void removeItemDecorationAt(int);

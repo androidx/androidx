@@ -5,6 +5,8 @@ package androidx.lifecycle {
   @Deprecated public abstract class AbstractSavedStateViewModelFactory implements androidx.lifecycle.ViewModelProvider.Factory {
     ctor @Deprecated public AbstractSavedStateViewModelFactory();
     ctor @Deprecated public AbstractSavedStateViewModelFactory(androidx.savedstate.SavedStateRegistryOwner owner, android.os.Bundle? defaultArgs);
+    method @Deprecated public <T extends androidx.lifecycle.ViewModel> T create(Class<T> modelClass);
+    method @Deprecated public <T extends androidx.lifecycle.ViewModel> T create(Class<T> modelClass, androidx.lifecycle.viewmodel.CreationExtras extras);
     method @Deprecated protected abstract <T extends androidx.lifecycle.ViewModel> T create(String key, Class<T> modelClass, androidx.lifecycle.SavedStateHandle handle);
   }
 

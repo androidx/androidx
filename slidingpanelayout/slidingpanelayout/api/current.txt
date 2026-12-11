@@ -30,6 +30,7 @@ package androidx.slidingpanelayout.widget {
     method @InaccessibleFromKotlin public boolean isSlideable();
     method @InaccessibleFromKotlin public final boolean isUserResizable();
     method @InaccessibleFromKotlin public final boolean isUserResizingEnabled();
+    method protected void onLayout(boolean changed, int l, int t, int r, int b);
     method public void open();
     method public boolean openPane();
     method public final boolean openPane(int duration, android.view.animation.Interpolator interpolator);

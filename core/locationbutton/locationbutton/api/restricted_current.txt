@@ -14,6 +14,7 @@ package androidx.core.locationbutton {
     method @InaccessibleFromKotlin @RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP_PREFIX) public boolean isLocalButtonVisible();
     method @InaccessibleFromKotlin @RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP_PREFIX) public boolean isRemoteSessionActive();
     method @InaccessibleFromKotlin @RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP_PREFIX) public boolean isSurfaceViewVisible();
+    method protected void onLayout(boolean changed, int left, int top, int right, int bottom);
     method @RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP_PREFIX) public android.app.Activity resolveActivityForTesting();
     method public void setCompositionOrder(int order);
     method public void setCornerRadius(float radius);

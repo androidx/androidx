@@ -1113,6 +1113,7 @@ package androidx.xr.compose.subspace.layout {
   }
 
   @androidx.compose.runtime.Stable @kotlin.jvm.JvmDefaultWithCompatibility public static interface SpatialArrangement.AxisIndependent extends androidx.xr.compose.subspace.layout.SpatialArrangement.Horizontal androidx.xr.compose.subspace.layout.SpatialArrangement.Vertical {
+    method @BytecodeOnly public default float getSpacing-D9Ej5fM();
     property public default androidx.compose.ui.unit.Dp spacing;
   }
 

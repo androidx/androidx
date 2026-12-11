@@ -1096,6 +1096,7 @@ package androidx.constraintlayout.widget {
     method public final androidx.constraintlayout.core.widgets.ConstraintWidget! getViewWidget(android.view.View!);
     method protected boolean isRtl();
     method public void loadLayoutDescription(int);
+    method protected void onLayout(boolean, int, int, int, int);
     method protected void parseLayoutDescription(int);
     method protected void resolveMeasuredDimension(int, int, int, int, boolean, boolean);
     method protected void resolveSystem(androidx.constraintlayout.core.widgets.ConstraintWidgetContainer!, int, int, int);
@@ -1601,6 +1602,7 @@ package androidx.constraintlayout.widget {
     method protected androidx.constraintlayout.widget.Constraints.LayoutParams! generateDefaultLayoutParams();
     method public androidx.constraintlayout.widget.Constraints.LayoutParams! generateLayoutParams(android.util.AttributeSet!);
     method public androidx.constraintlayout.widget.ConstraintSet! getConstraintSet();
+    method protected void onLayout(boolean, int, int, int, int);
     field public static final String TAG = "Constraints";
   }
 

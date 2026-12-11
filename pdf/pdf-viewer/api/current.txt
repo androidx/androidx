@@ -10,6 +10,7 @@ package androidx.pdf.annotation {
     method public void addOnAnnotationEditListener(androidx.pdf.annotation.AnnotationsView.OnAnnotationEditListener listener);
     method public void addOnAnnotationLocatedListener(androidx.pdf.annotation.AnnotationsView.OnAnnotationLocatedListener listener);
     method @InaccessibleFromKotlin public androidx.pdf.annotation.AnnotationsView.AnnotationMode? getInteractionMode();
+    method protected void onLayout(boolean changed, int left, int top, int right, int bottom);
     method public void removeOnAnnotationEditListener(androidx.pdf.annotation.AnnotationsView.OnAnnotationEditListener listener);
     method public void removeOnAnnotationLocatedListener(androidx.pdf.annotation.AnnotationsView.OnAnnotationLocatedListener listener);
     method @InaccessibleFromKotlin public void setInteractionMode(androidx.pdf.annotation.AnnotationsView.AnnotationMode?);
@@ -144,6 +145,7 @@ package androidx.pdf.view {
     method @InaccessibleFromKotlin public final float getZoom();
     method @InaccessibleFromKotlin public final boolean isFormFillingEnabled();
     method @InaccessibleFromKotlin @RequiresExtension(extension=android.os.Build.VERSION_CODES.S, version=19) public final boolean isImageSelectionEnabled();
+    method protected void onLayout(boolean changed, int left, int top, int right, int bottom);
     method public final android.graphics.PointF? pdfToViewPoint(androidx.pdf.PdfPoint pdfPoint);
     method public final void removeOnFirstContentLoadListener(androidx.pdf.view.PdfView.OnFirstContentLoadListener listener);
     method public final void removeOnFormWidgetInfoUpdatedListener(androidx.pdf.view.PdfView.OnFormWidgetInfoUpdatedListener listener);
@@ -257,6 +259,7 @@ package @SuppressCompatibility androidx.pdf.view.annotation {
     method @InaccessibleFromKotlin public int getDockState();
     method @InaccessibleFromKotlin public boolean isConfigPopupVisible();
     method @InaccessibleFromKotlin public boolean isExpanded();
+    method protected void onLayout(boolean changed, int l, int t, int r, int b);
     method public void removeOnConfigPopupVisibilityChangedListener(androidx.pdf.view.annotation.AnnotationToolbarView.OnConfigPopupVisibilityChangedListener listener);
     method public void removeOnDockChangedListener(androidx.pdf.view.annotation.AnnotationToolbarView.OnDockStateChangedListener listener);
     method public void removeOnExpandedStateChangedListener(androidx.pdf.view.annotation.AnnotationToolbarView.OnExpandedStateChangedListener listener);
@@ -300,6 +303,7 @@ package @SuppressCompatibility androidx.pdf.view.annotation.draganddrop {
     ctor public AnnotationToolbarCoordinatorView(android.content.Context context, optional android.util.AttributeSet? attrs);
     ctor public AnnotationToolbarCoordinatorView(android.content.Context context, optional android.util.AttributeSet? attrs, optional int defStyleAttr);
     ctor @BytecodeOnly public AnnotationToolbarCoordinatorView(android.content.Context!, android.util.AttributeSet!, int, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    method protected void onLayout(boolean changed, int l, int t, int r, int b);
     field public static final androidx.pdf.view.annotation.draganddrop.AnnotationToolbarCoordinatorView.Companion Companion;
   }
 

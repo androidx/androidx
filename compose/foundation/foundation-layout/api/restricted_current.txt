@@ -75,6 +75,7 @@ package androidx.compose.foundation.layout {
   }
 
   @androidx.compose.runtime.Stable @kotlin.jvm.JvmDefaultWithCompatibility public static interface Arrangement.HorizontalOrVertical extends androidx.compose.foundation.layout.Arrangement.Horizontal androidx.compose.foundation.layout.Arrangement.Vertical {
+    method @BytecodeOnly public default float getSpacing-D9Ej5fM();
     property public default androidx.compose.ui.unit.Dp spacing;
   }
 
