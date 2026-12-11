@@ -31,10 +31,10 @@ dependencies {
     api("org.junit.jupiter:junit-jupiter-api:5.7.0")
 
     // Android Studio dependencies
-    implementation("com.android.tools.backup:backup-restore:32.5.0-alpha03")
-    implementation("com.android.tools.adblib:adblib:9.5.0-alpha03")
-    implementation("com.android.tools.adblib:adblib-tools:9.5.0-alpha03")
-    implementation(libs.androidToolsCommon)
+    implementation("com.android.tools.backup:backup-restore:32.6.0-alpha09")
+    implementation("com.android.tools.adblib:adblib:9.6.0-alpha09")
+    implementation("com.android.tools.adblib:adblib-tools:9.6.0-alpha09")
+    implementation("com.android.tools:common:32.6.0-alpha09")
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinCoroutinesTest)
