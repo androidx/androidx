@@ -135,6 +135,25 @@ class StreamSharingForceEnablerTest(
                         "SO-52B",
                         "1",
                         PREVIEW or IMAGE_CAPTURE or VIDEO_CAPTURE,
+                        true,
+                    )
+                )
+                add(
+                    arrayOf(
+                        "docomo",
+                        "SO-52B",
+                        "2",
+                        PREVIEW or IMAGE_CAPTURE or VIDEO_CAPTURE,
+                        true,
+                    )
+                )
+                add(arrayOf("docomo", "SO-52B", "1", PREVIEW or IMAGE_CAPTURE, false))
+                add(
+                    arrayOf(
+                        "docomo",
+                        "SO-52B",
+                        "1",
+                        PREVIEW or IMAGE_CAPTURE or VIDEO_CAPTURE or IMAGE_ANALYSIS,
                         false,
                     )
                 )
@@ -153,7 +172,7 @@ class StreamSharingForceEnablerTest(
                         "SO-52B",
                         "1",
                         PREVIEW or IMAGE_CAPTURE or VIDEO_CAPTURE,
-                        false,
+                        true,
                     )
                 )
             }
