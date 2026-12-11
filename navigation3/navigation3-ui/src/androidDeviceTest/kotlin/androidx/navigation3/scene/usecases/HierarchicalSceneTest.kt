@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -59,7 +60,7 @@ private class HierarchicalScene<T : Any>(
     override val content: @Composable () -> Unit = {
         Row {
             navEntries.forEach { navEntry ->
-                Box(Modifier.weight(1f)) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     if (navEntry != null) {
                         key(navEntry.contentKey) { navEntry.Content() }
                     }

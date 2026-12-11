@@ -20,10 +20,12 @@ import android.window.BackEvent
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SharedTransitionScope.SharedContentState
+import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -87,6 +89,7 @@ class AnimatedTest {
         lateinit var backStack: MutableList<Any>
         lateinit var firstLifecycle: Lifecycle
         lateinit var secondLifecycle: Lifecycle
+        lateinit var firstTransition: Transition<EnterExitState>
 
         composeTestRule.mainClock.autoAdvance = false
 
@@ -96,6 +99,7 @@ class AnimatedTest {
                 when (it) {
                     first ->
                         NavEntry(first) {
+                            firstTransition = LocalNavAnimatedContentScope.current.transition
                             firstLifecycle = LocalLifecycleOwner.current.lifecycle
                             Text(first)
                         }
@@ -118,11 +122,12 @@ class AnimatedTest {
         composeTestRule.mainClock.autoAdvance = false
 
         composeTestRule.runOnIdle { backStack.add(second) }
+        composeTestRule.mainClock.advanceTimeByFrame()
 
         // advance half way between animations
-        composeTestRule.mainClock.advanceTimeBy(
-            DEFAULT_TRANSITION_DURATION_MILLISECOND.toLong() / 2
-        )
+        val transitionDuration = firstTransition.totalDurationMillis
+        assertThat(transitionDuration).isGreaterThan(0L)
+        composeTestRule.mainClock.advanceTimeBy(transitionDuration / 2)
 
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(first).assertExists()
@@ -200,6 +205,7 @@ class AnimatedTest {
         lateinit var firstLifecycle: Lifecycle
         lateinit var secondLifecycle: Lifecycle
         lateinit var thirdLifecycle: Lifecycle
+        lateinit var firstTransition: Transition<EnterExitState>
 
         composeTestRule.setContent {
             backStack = remember { mutableStateListOf(first) }
@@ -207,6 +213,7 @@ class AnimatedTest {
                 when (it) {
                     first ->
                         NavEntry(first) {
+                            firstTransition = LocalNavAnimatedContentScope.current.transition
                             firstLifecycle = LocalLifecycleOwner.current.lifecycle
                             Box(contentAlignment = Alignment.Center) { Text(first) }
                         }
@@ -231,11 +238,12 @@ class AnimatedTest {
         composeTestRule.mainClock.autoAdvance = false
 
         composeTestRule.runOnIdle { backStack.add(second) }
+        composeTestRule.mainClock.advanceTimeByFrame()
 
         // advance a third between animations
-        composeTestRule.mainClock.advanceTimeBy(
-            DEFAULT_TRANSITION_DURATION_MILLISECOND.toLong() / 3
-        )
+        val transitionDuration = firstTransition.totalDurationMillis
+        assertThat(transitionDuration).isGreaterThan(0L)
+        composeTestRule.mainClock.advanceTimeBy(transitionDuration / 3)
 
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(first).assertExists()
@@ -246,10 +254,8 @@ class AnimatedTest {
         // interrupt current navigation by navigating to third
         composeTestRule.runOnIdle { backStack.add(third) }
 
-        // advance a third between animations
-        composeTestRule.mainClock.advanceTimeBy(
-            DEFAULT_TRANSITION_DURATION_MILLISECOND.toLong() / 20
-        )
+        // advance a quarter of the transition so all three scenes remain in flight
+        composeTestRule.mainClock.advanceTimeBy(transitionDuration / 4)
 
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(first).assertExists()
@@ -274,6 +280,7 @@ class AnimatedTest {
         lateinit var firstLifecycle: Lifecycle
         lateinit var secondLifecycle: Lifecycle
         lateinit var thirdLifecycle: Lifecycle
+        lateinit var thirdTransition: Transition<EnterExitState>
 
         composeTestRule.setContent {
             backStack = remember { mutableStateListOf(first, second, third) }
@@ -291,6 +298,7 @@ class AnimatedTest {
                         }
                     third ->
                         NavEntry(third) {
+                            thirdTransition = LocalNavAnimatedContentScope.current.transition
                             thirdLifecycle = LocalLifecycleOwner.current.lifecycle
                             Box(contentAlignment = Alignment.Center) { Text(third) }
                         }
@@ -306,11 +314,12 @@ class AnimatedTest {
 
         // pop third
         composeTestRule.runOnIdle { backStack.removeLastOrNull() }
+        composeTestRule.mainClock.advanceTimeByFrame()
 
         // advance a third between animations
-        composeTestRule.mainClock.advanceTimeBy(
-            DEFAULT_TRANSITION_DURATION_MILLISECOND.toLong() / 3
-        )
+        val transitionDuration = thirdTransition.totalDurationMillis
+        assertThat(transitionDuration).isGreaterThan(0L)
+        composeTestRule.mainClock.advanceTimeBy(transitionDuration / 3)
 
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(third).assertExists()
@@ -322,9 +331,7 @@ class AnimatedTest {
         composeTestRule.runOnIdle { backStack.removeLastOrNull() }
 
         // advance a small amount to catch the fast spring interruption midway
-        composeTestRule.mainClock.advanceTimeBy(
-            DEFAULT_TRANSITION_DURATION_MILLISECOND.toLong() / 20
-        )
+        composeTestRule.mainClock.advanceTimeBy(transitionDuration / 4)
 
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(first).assertExists()
@@ -349,6 +356,7 @@ class AnimatedTest {
         lateinit var firstLifecycle: Lifecycle
         lateinit var secondLifecycle: Lifecycle
         lateinit var thirdLifecycle: Lifecycle
+        lateinit var secondTransition: Transition<EnterExitState>
 
         composeTestRule.setContent {
             backStack = remember { mutableStateListOf(first, second) }
@@ -361,6 +369,7 @@ class AnimatedTest {
                         }
                     second ->
                         NavEntry(second) {
+                            secondTransition = LocalNavAnimatedContentScope.current.transition
                             secondLifecycle = LocalLifecycleOwner.current.lifecycle
                             Box(contentAlignment = Alignment.Center) { Text(second) }
                         }
@@ -381,11 +390,12 @@ class AnimatedTest {
 
         // pop second
         composeTestRule.runOnIdle { backStack.removeLastOrNull() }
+        composeTestRule.mainClock.advanceTimeByFrame()
 
         // advance a third between animations
-        composeTestRule.mainClock.advanceTimeBy(
-            DEFAULT_TRANSITION_DURATION_MILLISECOND.toLong() / 3
-        )
+        val transitionDuration = secondTransition.totalDurationMillis
+        assertThat(transitionDuration).isGreaterThan(0L)
+        composeTestRule.mainClock.advanceTimeBy(transitionDuration / 3)
 
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(second).assertExists()
@@ -396,10 +406,8 @@ class AnimatedTest {
         // interrupt pop by navigating to third
         composeTestRule.runOnIdle { backStack.add(third) }
 
-        // advance a third between animations
-        composeTestRule.mainClock.advanceTimeBy(
-            DEFAULT_TRANSITION_DURATION_MILLISECOND.toLong() / 20
-        )
+        // advance a quarter of the transition so all three scenes remain in flight
+        composeTestRule.mainClock.advanceTimeBy(transitionDuration / 4)
 
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(first).assertExists()
@@ -424,6 +432,7 @@ class AnimatedTest {
         lateinit var backStackState: MutableState<Int>
         lateinit var firstLifecycle: Lifecycle
         lateinit var secondLifecycle: Lifecycle
+        lateinit var firstTransition: Transition<EnterExitState>
 
         composeTestRule.mainClock.autoAdvance = false
 
@@ -442,6 +451,7 @@ class AnimatedTest {
                 when (it) {
                     first ->
                         NavEntry(first) {
+                            firstTransition = LocalNavAnimatedContentScope.current.transition
                             firstLifecycle = LocalLifecycleOwner.current.lifecycle
                             Text(first)
                         }
@@ -464,11 +474,12 @@ class AnimatedTest {
         composeTestRule.mainClock.autoAdvance = false
 
         composeTestRule.runOnIdle { backStackState.value = 2 }
+        composeTestRule.mainClock.advanceTimeByFrame()
 
         // advance half way between animations
-        composeTestRule.mainClock.advanceTimeBy(
-            DEFAULT_TRANSITION_DURATION_MILLISECOND.toLong() / 2
-        )
+        val transitionDuration = firstTransition.totalDurationMillis
+        assertThat(transitionDuration).isGreaterThan(0L)
+        composeTestRule.mainClock.advanceTimeBy(transitionDuration / 2)
 
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(first).assertExists()
@@ -489,7 +500,7 @@ class AnimatedTest {
         lateinit var backStack: MutableList<Any>
 
         composeTestRule.mainClock.autoAdvance = false
-        val customDuration = DEFAULT_TRANSITION_DURATION_MILLISECOND * 2
+        val customDuration = CUSTOM_LONG_DURATION_MS
 
         composeTestRule.setContent {
             backStack = remember { mutableStateListOf(first) }
@@ -524,9 +535,7 @@ class AnimatedTest {
         composeTestRule.runOnIdle { backStack.add(second) }
 
         // advance past the default duration but not the custom duration
-        composeTestRule.mainClock.advanceTimeBy(
-            ((DEFAULT_TRANSITION_DURATION_MILLISECOND * 3 / 2)).toLong()
-        )
+        composeTestRule.mainClock.advanceTimeBy((customDuration * 3 / 4).toLong())
 
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(first).assertExists()
@@ -542,7 +551,7 @@ class AnimatedTest {
     @Test
     fun testPopAnimationsCustom() {
         lateinit var backStack: MutableList<Any>
-        val testDuration = DEFAULT_TRANSITION_DURATION_MILLISECOND / 5
+        val testDuration = CUSTOM_SHORT_DURATION_MS
         composeTestRule.setContent {
             backStack = remember { mutableStateListOf(first, second) }
             NavDisplay(backStack) {
@@ -588,6 +597,7 @@ class AnimatedTest {
     fun testPopAnimationsImmutableBackStack() {
         lateinit var backStack: List<String>
         lateinit var backStackState: MutableState<Int>
+        lateinit var secondTransition: Transition<EnterExitState>
         composeTestRule.setContent {
             backStackState = remember { mutableStateOf(1) }
             backStack =
@@ -602,7 +612,11 @@ class AnimatedTest {
             NavDisplay(backStack) {
                 when (it) {
                     first -> NavEntry(first) { Text(first) }
-                    second -> NavEntry(second) { Text(second) }
+                    second ->
+                        NavEntry(second) {
+                            secondTransition = LocalNavAnimatedContentScope.current.transition
+                            Text(second)
+                        }
                     else -> error("Invalid key passed")
                 }
             }
@@ -614,11 +628,12 @@ class AnimatedTest {
 
         composeTestRule.mainClock.autoAdvance = false
         composeTestRule.runOnIdle { backStackState.value = 2 }
+        composeTestRule.mainClock.advanceTimeByFrame()
 
         // advance half way between animations
-        composeTestRule.mainClock.advanceTimeBy(
-            (DEFAULT_TRANSITION_DURATION_MILLISECOND / 2).toLong()
-        )
+        val transitionDuration = secondTransition.totalDurationMillis
+        assertThat(transitionDuration).isGreaterThan(0L)
+        composeTestRule.mainClock.advanceTimeBy(transitionDuration / 2)
 
         composeTestRule.waitForIdle()
         // pop to first
@@ -635,7 +650,7 @@ class AnimatedTest {
     @Test
     fun testPopMultiple() {
         lateinit var backStack: MutableList<Any>
-        val testDuration = DEFAULT_TRANSITION_DURATION_MILLISECOND / 5
+        val testDuration = CUSTOM_SHORT_DURATION_MS
         composeTestRule.setContent {
             backStack = remember { mutableStateListOf(first, second, third) }
             NavDisplay(backStack) {
@@ -685,7 +700,7 @@ class AnimatedTest {
     @Test
     fun testPopNavigate() {
         lateinit var backStack: MutableList<Any>
-        val testDuration = DEFAULT_TRANSITION_DURATION_MILLISECOND / 5
+        val testDuration = CUSTOM_SHORT_DURATION_MS
         composeTestRule.setContent {
             backStack = remember { mutableStateListOf(first, second) }
             NavDisplay(backStack) {
@@ -734,7 +749,7 @@ class AnimatedTest {
     @Test
     fun testCentrePop() {
         lateinit var backStack: MutableList<Any>
-        val testDuration = DEFAULT_TRANSITION_DURATION_MILLISECOND / 5
+        val testDuration = CUSTOM_SHORT_DURATION_MS
         composeTestRule.setContent {
             backStack = remember { mutableStateListOf(first, second, third) }
             NavDisplay(backStack) {
@@ -780,7 +795,7 @@ class AnimatedTest {
     @Test
     fun testCentreNavigate() {
         lateinit var backStack: MutableList<Any>
-        val testDuration = DEFAULT_TRANSITION_DURATION_MILLISECOND / 5
+        val testDuration = CUSTOM_SHORT_DURATION_MS
         composeTestRule.setContent {
             backStack = remember { mutableStateListOf(first, third) }
             NavDisplay(backStack) {
@@ -826,7 +841,7 @@ class AnimatedTest {
     @Test
     fun testCentrePopAndEndPop() {
         lateinit var backStack: MutableList<Any>
-        val testDuration = DEFAULT_TRANSITION_DURATION_MILLISECOND / 5
+        val testDuration = CUSTOM_SHORT_DURATION_MS
         composeTestRule.setContent {
             backStack = remember { mutableStateListOf(first, second, third, fourth) }
             NavDisplay(backStack) {
@@ -877,7 +892,7 @@ class AnimatedTest {
     @Test
     fun testCentrePopAndEndNavigate() {
         lateinit var backStack: MutableList<Any>
-        val testDuration = DEFAULT_TRANSITION_DURATION_MILLISECOND / 5
+        val testDuration = CUSTOM_SHORT_DURATION_MS
         composeTestRule.setContent {
             backStack = remember { mutableStateListOf(first, second, third) }
             NavDisplay(backStack) {
@@ -927,7 +942,7 @@ class AnimatedTest {
     @Test
     fun testCentreNavigateAndEndPop() {
         lateinit var backStack: MutableList<Any>
-        val testDuration = DEFAULT_TRANSITION_DURATION_MILLISECOND / 5
+        val testDuration = CUSTOM_SHORT_DURATION_MS
         composeTestRule.setContent {
             backStack = remember { mutableStateListOf(first, third, fourth) }
             NavDisplay(backStack) {
@@ -977,7 +992,7 @@ class AnimatedTest {
     @Test
     fun testCentreNavigateAndEndNavigate() {
         lateinit var backStack: MutableList<Any>
-        val testDuration = DEFAULT_TRANSITION_DURATION_MILLISECOND / 5
+        val testDuration = CUSTOM_SHORT_DURATION_MS
         composeTestRule.setContent {
             backStack = remember { mutableStateListOf(first, third) }
             NavDisplay(backStack) {
@@ -1028,7 +1043,7 @@ class AnimatedTest {
     @Test
     fun testSameStack() {
         lateinit var backStack: MutableList<Any>
-        val testDuration = DEFAULT_TRANSITION_DURATION_MILLISECOND / 5
+        val testDuration = CUSTOM_SHORT_DURATION_MS
         composeTestRule.setContent {
             backStack = remember { mutableStateListOf(first, second) }
             NavDisplay(backStack) {
@@ -1145,7 +1160,7 @@ class AnimatedTest {
     @Test
     fun testDuplicateLastEntry() {
         lateinit var backStack: MutableList<Any>
-        val testDuration = DEFAULT_TRANSITION_DURATION_MILLISECOND / 5
+        val testDuration = CUSTOM_SHORT_DURATION_MS
         composeTestRule.setContent {
             backStack = remember { mutableStateListOf(first, second, third) }
             NavDisplay(backStack) {
@@ -1195,6 +1210,7 @@ class AnimatedTest {
     fun testSharedElement() {
         lateinit var backStack: MutableList<Any>
         var transitionScope: SharedTransitionScope? = null
+        lateinit var firstTransition: Transition<EnterExitState>
         val sharedStates = mutableSetOf<SharedContentState>()
         val sharedContentStateKey = 1
         val sharedText = "shared text"
@@ -1206,6 +1222,7 @@ class AnimatedTest {
                     when (it) {
                         first ->
                             NavEntry(first) {
+                                firstTransition = LocalNavAnimatedContentScope.current.transition
                                 Text(
                                     sharedText,
                                     Modifier.sharedElement(
@@ -1245,10 +1262,11 @@ class AnimatedTest {
 
         composeTestRule.mainClock.autoAdvance = false
         composeTestRule.runOnIdle { backStack.add(second) }
+        composeTestRule.mainClock.advanceTimeByFrame()
 
-        composeTestRule.mainClock.advanceTimeBy(
-            (DEFAULT_TRANSITION_DURATION_MILLISECOND / 4).toLong()
-        )
+        val transitionDuration = firstTransition.totalDurationMillis
+        assertThat(transitionDuration).isGreaterThan(0L)
+        composeTestRule.mainClock.advanceTimeBy(transitionDuration / 4)
 
         composeTestRule.onAllNodesWithText(sharedText).assertCountEquals(2)
         assertTrue(transitionScope?.isTransitionActive == true)
@@ -1260,6 +1278,7 @@ class AnimatedTest {
         lateinit var backStack: MutableList<Any>
         lateinit var firstLifecycle: Lifecycle
         lateinit var secondLifecycle: Lifecycle
+        lateinit var secondTransition: Transition<EnterExitState>
 
         composeTestRule.setContent {
             backStack = remember { mutableStateListOf(first, second) }
@@ -1272,6 +1291,7 @@ class AnimatedTest {
                         }
                     second ->
                         NavEntry(second) {
+                            secondTransition = LocalNavAnimatedContentScope.current.transition
                             secondLifecycle = LocalLifecycleOwner.current.lifecycle
                             Text(second)
                         }
@@ -1287,11 +1307,12 @@ class AnimatedTest {
 
         composeTestRule.mainClock.autoAdvance = false
         composeTestRule.runOnIdle { backStack.removeAt(1) }
+        composeTestRule.mainClock.advanceTimeByFrame()
 
         // advance half way between animations
-        composeTestRule.mainClock.advanceTimeBy(
-            (DEFAULT_TRANSITION_DURATION_MILLISECOND / 2).toLong()
-        )
+        val transitionDuration = secondTransition.totalDurationMillis
+        assertThat(transitionDuration).isGreaterThan(0L)
+        composeTestRule.mainClock.advanceTimeBy(transitionDuration / 2)
 
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(first).assertExists()
@@ -1382,7 +1403,7 @@ class AnimatedTest {
         var forwardTransitionCount = 0
         var popTransitionCount = 0
         lateinit var backStack: MutableList<Any>
-        val testDuration = DEFAULT_TRANSITION_DURATION_MILLISECOND.toLong()
+        lateinit var thirdTransition: Transition<EnterExitState>
 
         composeTestRule.setContent {
             backStack = remember { mutableStateListOf(first, second, third) }
@@ -1397,7 +1418,12 @@ class AnimatedTest {
                     defaultPopTransitionSpec<Any>()(this)
                 },
             ) { entry ->
-                NavEntry(entry.toString()) { Text(entry.toString()) }
+                NavEntry(entry.toString()) {
+                    if (entry == third) {
+                        thirdTransition = LocalNavAnimatedContentScope.current.transition
+                    }
+                    Text(entry.toString())
+                }
             }
         }
 
@@ -1409,9 +1435,12 @@ class AnimatedTest {
 
         // Perform first pop
         composeTestRule.runOnIdle { backStack.removeLastOrNull() }
+        composeTestRule.mainClock.advanceTimeByFrame()
 
         // Advance halfway through transition
-        composeTestRule.mainClock.advanceTimeBy(testDuration / 2)
+        val transitionDuration = thirdTransition.totalDurationMillis
+        assertThat(transitionDuration).isGreaterThan(0L)
+        composeTestRule.mainClock.advanceTimeBy(transitionDuration / 2)
 
         // Perform second pop during interruption
         composeTestRule.runOnIdle { backStack.removeLastOrNull() }
@@ -1432,7 +1461,7 @@ class AnimatedTest {
     @Test
     fun testSharedEntryInSceneInterruptedPopByPush() {
         lateinit var backStack: MutableList<Any>
-        val testDuration = DEFAULT_TRANSITION_DURATION_MILLISECOND.toLong()
+        lateinit var secondTransition: Transition<EnterExitState>
         var firstSize = IntSize.Zero
 
         val twoPaneStrategy = SceneStrategy { entries ->
@@ -1460,7 +1489,11 @@ class AnimatedTest {
                                     Text(first)
                                 }
                             }
-                        else -> NavEntry(key) { Box(Modifier.fillMaxSize()) { Text("$key") } }
+                        else ->
+                            NavEntry(key) {
+                                secondTransition = LocalNavAnimatedContentScope.current.transition
+                                Box(Modifier.fillMaxSize()) { Text("$key") }
+                            }
                     }
                 }
             }
@@ -1472,15 +1505,24 @@ class AnimatedTest {
 
         // Pop to single-pane [first], then interrupt halfway by pushing a detail entry [second].
         composeTestRule.runOnIdle { backStack.removeLastOrNull() }
-        composeTestRule.mainClock.advanceTimeBy(testDuration / 2)
+        composeTestRule.mainClock.advanceTimeByFrame()
+        val transitionDuration = secondTransition.totalDurationMillis
+        assertThat(transitionDuration).isGreaterThan(0L)
+        composeTestRule.mainClock.advanceTimeBy(transitionDuration / 2)
         composeTestRule.runOnIdle { backStack.add(second) }
 
-        composeTestRule.mainClock.advanceTimeBy(testDuration / 2)
+        composeTestRule.mainClock.advanceTimeBy(transitionDuration / 2)
         composeTestRule.waitForIdle()
         assertThat(firstSize.width).isAtLeast(initialTwoPaneSize.width)
         assertThat(firstSize.height).isEqualTo(initialTwoPaneSize.height)
 
-        composeTestRule.mainClock.advanceTimeBy(testDuration)
+        composeTestRule.mainClock.autoAdvance = true
         composeTestRule.waitForIdle()
     }
 }
+
+private val Transition<EnterExitState>.totalDurationMillis: Long
+    get() = totalDurationNanos / 1_000_000L
+
+private const val CUSTOM_LONG_DURATION_MS = 1000
+private const val CUSTOM_SHORT_DURATION_MS = 100

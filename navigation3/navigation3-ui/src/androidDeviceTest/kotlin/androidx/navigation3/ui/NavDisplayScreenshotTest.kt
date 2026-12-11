@@ -22,10 +22,15 @@ import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.RequiresApi
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -1237,6 +1242,12 @@ class NavDisplayScreenshotTest {
                         onBack = { backStack.removeAt(backStack.lastIndex) },
                         sharedTransitionScope = this,
                         sceneStrategies = listOf(rememberListDetailSceneStrategy()),
+                        predictivePopTransitionSpec = {
+                            ContentTransform(
+                                fadeIn(spring(dampingRatio = 1.0f, stiffness = 1600.0f)),
+                                scaleOut(targetScale = 0.7f),
+                            )
+                        },
                         entryProvider =
                             entryProvider {
                                 entry(first, metadata = ListDetailScene.listPane()) {
@@ -1275,7 +1286,7 @@ class NavDisplayScreenshotTest {
     @Test
     fun testSharedElementInterruptedPopByPush() {
         lateinit var backStack: MutableList<Any>
-        val testDuration = DEFAULT_TRANSITION_DURATION_MILLISECOND.toLong()
+        val testDuration = 700
         composeTestRule.setContent {
             DeviceConfigurationOverride(
                 DeviceConfigurationOverride.ForcedSize(DpSize(1280.dp, 800.dp))
@@ -1287,6 +1298,12 @@ class NavDisplayScreenshotTest {
                         onBack = { backStack.removeAt(backStack.lastIndex) },
                         sharedTransitionScope = this,
                         sceneStrategies = listOf(rememberListDetailSceneStrategy()),
+                        transitionSpec = {
+                            fadeIn(tween(testDuration)) togetherWith fadeOut(tween(testDuration))
+                        },
+                        popTransitionSpec = {
+                            fadeIn(tween(testDuration)) togetherWith fadeOut(tween(testDuration))
+                        },
                         entryProvider =
                             entryProvider {
                                 entry(first, metadata = ListDetailScene.listPane()) {
@@ -1307,10 +1324,10 @@ class NavDisplayScreenshotTest {
 
         // Pop to single-pane [first], then interrupt halfway by re-pushing [second]
         composeTestRule.runOnIdle { backStack.removeLastOrNull() }
-        composeTestRule.mainClock.advanceTimeBy(testDuration / 2)
+        composeTestRule.mainClock.advanceTimeBy(testDuration.toLong() / 2)
         composeTestRule.runOnIdle { backStack.add(second) }
 
-        composeTestRule.mainClock.advanceTimeBy(testDuration / 2)
+        composeTestRule.mainClock.advanceTimeBy(testDuration.toLong() / 2)
         composeTestRule.waitForIdle()
 
         composeTestRule

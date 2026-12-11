@@ -336,7 +336,7 @@ public fun <T : Any> NavDisplay(
         sizeTransform = sizeTransform,
         transitionSpec = transitionSpec,
         popTransitionSpec = popTransitionSpec,
-        predictivePopTransitionSpec = predictivePopTransitionSpec,
+        predictivePopTransformSpec = resolvePredictivePopTransformSpec(predictivePopTransitionSpec),
         entryProvider = entryProvider,
     )
 }
@@ -464,7 +464,6 @@ public fun <T : Any> NavDisplay(
 ) {
     NavDisplay(
         backStack = backStack,
-        predictivePopTransitionSpec = predictivePopTransitionSpec,
         modifier = modifier,
         contentAlignment = contentAlignment,
         onBack = onBack,
@@ -475,6 +474,7 @@ public fun <T : Any> NavDisplay(
         sizeTransform = sizeTransform,
         transitionSpec = transitionSpec,
         popTransitionSpec = popTransitionSpec,
+        predictivePopTransformSpec = resolvePredictivePopTransformSpec(predictivePopTransitionSpec),
         entryProvider = entryProvider,
     )
 }
@@ -654,7 +654,7 @@ public fun <T : Any> NavDisplay(
         sizeTransform = sizeTransform,
         transitionSpec = transitionSpec,
         popTransitionSpec = popTransitionSpec,
-        predictivePopTransitionSpec = predictivePopTransitionSpec,
+        predictivePopTransformSpec = resolvePredictivePopTransformSpec(predictivePopTransitionSpec),
         onBack = onBack,
     )
 }
@@ -772,7 +772,6 @@ public fun <T : Any> NavDisplay(
 ) {
     NavDisplay(
         entries = entries,
-        predictivePopTransitionSpec = predictivePopTransitionSpec,
         modifier = modifier,
         contentAlignment = contentAlignment,
         sceneStrategies = sceneStrategies,
@@ -781,6 +780,7 @@ public fun <T : Any> NavDisplay(
         sizeTransform = sizeTransform,
         transitionSpec = transitionSpec,
         popTransitionSpec = popTransitionSpec,
+        predictivePopTransformSpec = resolvePredictivePopTransformSpec(predictivePopTransitionSpec),
         onBack = onBack,
     )
 }
@@ -962,12 +962,12 @@ public fun <T : Any> NavDisplay(
     NavDisplay(
         sceneState = sceneState,
         navigationEventState = navigationEventState,
-        predictivePopTransitionSpec = predictivePopTransitionSpec,
         modifier = modifier,
         contentAlignment = contentAlignment,
         sizeTransform = sizeTransform,
         transitionSpec = transitionSpec,
         popTransitionSpec = popTransitionSpec,
+        predictivePopTransformSpec = resolvePredictivePopTransformSpec(predictivePopTransitionSpec),
     )
 }
 
@@ -1347,14 +1347,51 @@ public expect fun <T : Any> defaultPopTransitionSpec():
 public expect fun <T : Any> defaultPredictivePopTransitionSpec():
     AnimatedContentTransitionScope<Scene<T>>.(@NavigationEvent.SwipeEdge Int) -> ContentTransform
 
-internal fun <T : Any> defaultPredictivePopTransformSpec():
+/**
+ * Returns the default [predictivePopTransformSpec] for predictive back navigation in [NavDisplay].
+ *
+ * @return a transform lambda returning a [MutableContentTransform] driven by the latest
+ *   [NavigationEvent]
+ */
+@Composable
+public expect fun <T : Any> defaultPredictivePopTransformSpec():
     AnimatedContentTransitionScope<Scene<T>>.(
         backEvent: () -> NavigationEvent
-    ) -> MutableContentTransform = { backEvent ->
-    defaultPredictivePopTransitionSpec<T>().invoke(this, backEvent().swipeEdge).toMutableTransform {
-        backEvent().progress
+    ) -> MutableContentTransform
+
+/**
+ * Returns whether [spec] is the singleton instance returned by
+ * [defaultPredictivePopTransitionSpec].
+ */
+internal expect fun isDefaultPredictivePopTransitionSpec(spec: Any): Boolean
+
+/**
+ * Resolves a [ContentTransform]-based [predictivePopTransitionSpec] from a deprecated binary-compat
+ * [NavDisplay] overload into a [MutableContentTransform]-based spec.
+ *
+ * When [isDefaultPredictivePopTransitionSpec] returns `true` for [predictivePopTransitionSpec],
+ * this upgrades it to [defaultPredictivePopTransformSpec] so callers using default transitions
+ * receive the default predictive back animation. Custom lambdas are preserved and converted via
+ * [toMutableTransform].
+ */
+@Composable
+private fun <T : Any> resolvePredictivePopTransformSpec(
+    predictivePopTransitionSpec:
+        AnimatedContentTransitionScope<Scene<T>>.(
+            @NavigationEvent.SwipeEdge Int
+        ) -> ContentTransform
+): AnimatedContentTransitionScope<Scene<T>>.(
+    backEvent: () -> NavigationEvent
+) -> MutableContentTransform =
+    if (isDefaultPredictivePopTransitionSpec(predictivePopTransitionSpec)) {
+        defaultPredictivePopTransformSpec()
+    } else {
+        { backEvent ->
+            predictivePopTransitionSpec(backEvent().swipeEdge).toMutableTransform {
+                backEvent().progress
+            }
+        }
     }
-}
 
 internal data class AnimatedSceneKey(val clazz: KClass<*>, val key: Any) {
     constructor(scene: Scene<*>) : this(scene::class, scene.key)
