@@ -17,6 +17,8 @@
 package androidx.camera.core.imagecapture
 
 import android.graphics.ImageFormat
+import android.graphics.Matrix
+import android.graphics.Rect
 import android.os.Looper.getMainLooper
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCapture.ERROR_CAMERA_CLOSED
@@ -25,6 +27,7 @@ import androidx.camera.core.ImageCapture.OnImageCapturedCallback
 import androidx.camera.core.ImageCapture.OnImageSavedCallback
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
+import androidx.camera.core.impl.utils.executor.CameraXExecutors.mainThreadExecutor
 import androidx.camera.testing.impl.fakes.FakeImageInfo
 import androidx.camera.testing.impl.fakes.FakeImageProxy
 import androidx.concurrent.futures.CallbackToFutureAdapter
@@ -560,5 +563,165 @@ class RequestWithCallbackTest {
         // Assert.
         assertThat(request.imageReceived).isNull()
         assertThat(captureRequestFuture.isCancelled).isTrue()
+    }
+
+    @Test
+    fun simultaneousCaptureFailureThenLateResults_closesImageAndNotifiesErrorOnce() {
+        // Arrange: simultaneous in-memory capture where format 1 captured and entered processing,
+        // then format 2 fails via onCaptureFailure.
+        var inMemorySuccessCount = 0
+        var inMemoryErrorCount = 0
+        val inMemoryRequest =
+            TakePictureRequest.of(
+                mainThreadExecutor(),
+                object : OnImageCapturedCallback() {
+                    override fun onCaptureSuccess(image: ImageProxy) {
+                        inMemorySuccessCount++
+                    }
+
+                    override fun onError(exception: ImageCaptureException) {
+                        inMemoryErrorCount++
+                    }
+                },
+                /* onDiskCallback= */ null,
+                /* outputFileOptions= */ null,
+                /* secondaryOutputFileOptions= */ null,
+                Rect(0, 0, 640, 480),
+                Matrix(),
+                /* rotationDegrees= */ 0,
+                /* jpegQuality= */ 100,
+                ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY,
+                /* isSimultaneousCapture= */ true,
+                /* sessionConfigCameraCaptureCallbacks= */ emptyList(),
+            )
+        val inMemoryCallback = RequestWithCallback(inMemoryRequest, retryControl)
+        val lateImage = FakeImageProxy(FakeImageInfo())
+
+        // Act.
+        inMemoryCallback.onImageCaptured()
+        inMemoryCallback.onCaptureFailure(otherError)
+        inMemoryCallback.onFinalResult(lateImage)
+        inMemoryCallback.onProcessFailure(otherError)
+        shadowOf(getMainLooper()).idle()
+
+        // Assert: terminal capture failure closes late images, suppresses post-error results and
+        // duplicate errors, and keeps isAborted() false so flash unlock still runs.
+        assertThat(inMemoryCallback.isAborted).isFalse()
+        assertThat(inMemoryCallback.completeFuture.isDone).isTrue()
+        assertThat(lateImage.isClosed).isTrue()
+        assertThat(inMemorySuccessCount).isEqualTo(0)
+        assertThat(inMemoryErrorCount).isEqualTo(1)
+
+        // Arrange & Act: simultaneous on-disk capture suppresses post-error onImageSaved/onError.
+        var onDiskSavedCount = 0
+        var onDiskErrorCount = 0
+        val onDiskRequest =
+            TakePictureRequest.of(
+                mainThreadExecutor(),
+                /* inMemoryCallback= */ null,
+                object : OnImageSavedCallback {
+                    override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                        onDiskSavedCount++
+                    }
+
+                    override fun onError(exception: ImageCaptureException) {
+                        onDiskErrorCount++
+                    }
+                },
+                ImageCapture.OutputFileOptions.Builder(java.io.File("primary.dng")).build(),
+                ImageCapture.OutputFileOptions.Builder(java.io.File("secondary.jpg")).build(),
+                Rect(0, 0, 640, 480),
+                Matrix(),
+                /* rotationDegrees= */ 0,
+                /* jpegQuality= */ 100,
+                ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY,
+                /* isSimultaneousCapture= */ true,
+                /* sessionConfigCameraCaptureCallbacks= */ emptyList(),
+            )
+        val onDiskCallback = RequestWithCallback(onDiskRequest, retryControl)
+        onDiskCallback.onImageCaptured()
+        onDiskCallback.onCaptureFailure(otherError)
+        onDiskCallback.onFinalResult(fileResult)
+        onDiskCallback.onProcessFailure(otherError)
+        shadowOf(getMainLooper()).idle()
+
+        assertThat(onDiskCallback.isAborted).isFalse()
+        assertThat(onDiskCallback.completeFuture.isDone).isTrue()
+        assertThat(onDiskSavedCount).isEqualTo(0)
+        assertThat(onDiskErrorCount).isEqualTo(1)
+    }
+
+    @Test
+    fun simultaneousCaptureFailureAfterImageCaptured_doesNotRetry() {
+        // Arrange: simultaneous capture with a remaining retry where format 1 was already captured.
+        var errorCount = 0
+        val request =
+            TakePictureRequest.of(
+                mainThreadExecutor(),
+                object : OnImageCapturedCallback() {
+                    override fun onError(exception: ImageCaptureException) {
+                        errorCount++
+                    }
+                },
+                /* onDiskCallback= */ null,
+                /* outputFileOptions= */ null,
+                /* secondaryOutputFileOptions= */ null,
+                Rect(0, 0, 640, 480),
+                Matrix(),
+                /* rotationDegrees= */ 0,
+                /* jpegQuality= */ 100,
+                ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY,
+                /* isSimultaneousCapture= */ true,
+                /* sessionConfigCameraCaptureCallbacks= */ emptyList(),
+            )
+        request.incrementRetryCounter()
+        val callback = RequestWithCallback(request, retryControl)
+
+        // Act: format 1 captured, then format 2 fails capture.
+        callback.onImageCaptured()
+        callback.onCaptureFailure(otherError)
+        shadowOf(getMainLooper()).idle()
+
+        // Assert: does not retry with stale per-format state; reports error once and completes.
+        assertThat(retryControl.retriedRequest).isNull()
+        assertThat(request.remainingRetries).isEqualTo(1)
+        assertThat(errorCount).isEqualTo(1)
+        assertThat(callback.completeFuture.isDone).isTrue()
+    }
+
+    @Test
+    fun simultaneousCaptureFailureBeforeImageCaptured_retriesWhenRemainingRetries() {
+        // Arrange: simultaneous capture with a remaining retry before any format is captured.
+        var errorCount = 0
+        val request =
+            TakePictureRequest.of(
+                mainThreadExecutor(),
+                object : OnImageCapturedCallback() {
+                    override fun onError(exception: ImageCaptureException) {
+                        errorCount++
+                    }
+                },
+                /* onDiskCallback= */ null,
+                /* outputFileOptions= */ null,
+                /* secondaryOutputFileOptions= */ null,
+                Rect(0, 0, 640, 480),
+                Matrix(),
+                /* rotationDegrees= */ 0,
+                /* jpegQuality= */ 100,
+                ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY,
+                /* isSimultaneousCapture= */ true,
+                /* sessionConfigCameraCaptureCallbacks= */ emptyList(),
+            )
+        request.incrementRetryCounter()
+        val callback = RequestWithCallback(request, retryControl)
+
+        // Act: capture fails before any format arrives.
+        callback.onCaptureFailure(otherError)
+        shadowOf(getMainLooper()).idle()
+
+        // Assert: retried cleanly.
+        assertThat(retryControl.retriedRequest).isEqualTo(request)
+        assertThat(request.remainingRetries).isEqualTo(0)
+        assertThat(errorCount).isEqualTo(0)
     }
 }

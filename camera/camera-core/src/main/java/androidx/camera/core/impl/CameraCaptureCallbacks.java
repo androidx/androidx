@@ -121,5 +121,12 @@ public final class CameraCaptureCallbacks {
                 callback.onCaptureProcessProgressed(captureConfigId, progress);
             }
         }
+
+        @Override
+        public void onCaptureBufferLost(int captureConfigId) {
+            for (CameraCaptureCallback callback : mCallbacks) {
+                callback.onCaptureBufferLost(captureConfigId);
+            }
+        }
     }
 }

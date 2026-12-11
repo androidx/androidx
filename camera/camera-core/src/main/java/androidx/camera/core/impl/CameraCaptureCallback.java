@@ -20,8 +20,11 @@ import org.jspecify.annotations.NonNull;
 
 /**
  * A callback object for tracking the progress of a capture request submitted to the camera device.
- * Once one of the methods is called, other methods won't be called again on the same instance.
  *
+ * <p>Result methods ({@link #onCaptureCompleted}, {@link #onCaptureFailed}, and
+ * {@link #onCaptureCancelled}) are mutually exclusive for a given request. Note that
+ * {@link #onCaptureBufferLost} may still be invoked after {@link #onCaptureCompleted} when an
+ * output buffer is dropped despite capture metadata succeeding.
  */
 public abstract class CameraCaptureCallback {
 
@@ -72,5 +75,16 @@ public abstract class CameraCaptureCallback {
      */
     public void onCaptureProcessProgressed(int captureConfigId, int progress) {
 
+    }
+
+    /**
+     * This method is called when an output buffer for the capture request was dropped by the
+     * camera device despite capture metadata completing via {@link #onCaptureCompleted}.
+     *
+     * <p>Invoked at most once per request, after {@link #onCaptureCompleted}.
+     *
+     * @param captureConfigId the ID of {@link CaptureConfig} that triggers the callback.
+     */
+    public void onCaptureBufferLost(int captureConfigId) {
     }
 }

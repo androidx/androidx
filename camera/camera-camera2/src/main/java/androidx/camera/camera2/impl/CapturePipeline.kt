@@ -53,11 +53,13 @@ import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.FrameInfo
 import androidx.camera.camera2.pipe.FrameMetadata
 import androidx.camera.camera2.pipe.Lock3ABehavior
+import androidx.camera.camera2.pipe.OutputId
 import androidx.camera.camera2.pipe.Request
 import androidx.camera.camera2.pipe.RequestFailure
 import androidx.camera.camera2.pipe.RequestMetadata
 import androidx.camera.camera2.pipe.RequestTemplate
 import androidx.camera.camera2.pipe.Result3A
+import androidx.camera.camera2.pipe.StreamId
 import androidx.camera.common.CameraFrameNumber
 import androidx.camera.core.ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
 import androidx.camera.core.ImageCapture.CaptureMode
@@ -78,6 +80,7 @@ import androidx.camera.core.impl.Config
 import androidx.camera.core.impl.ConvergenceUtils
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Provider
 import kotlinx.coroutines.CancellationException
@@ -929,56 +932,10 @@ constructor(
                         params.requestTemplate,
                         sessionConfigOptions,
                         listOf(
-                            object : Request.Listener {
-                                override fun onAborted(request: Request) {
-                                    completeSignal.completeExceptionally(
-                                        ImageCaptureException(
-                                            ERROR_CAMERA_CLOSED,
-                                            "Capture request is cancelled because camera is closed",
-                                            null,
-                                        )
-                                    )
-                                }
-
-                                // CameraPipe invokes onAborted for unsubmitted or explicitly
-                                // aborted requests, whereas already-submitted sequences aborted by
-                                // CameraCaptureSession (e.g. on HAL flush or session close when
-                                // abortCapturesOnStop is false) invoke onRequestSequenceAborted.
-                                override fun onRequestSequenceAborted(
-                                    requestMetadata: RequestMetadata
-                                ) {
-                                    completeSignal.completeExceptionally(
-                                        ImageCaptureException(
-                                            ERROR_CAMERA_CLOSED,
-                                            "Capture request is cancelled because camera is closed",
-                                            null,
-                                        )
-                                    )
-                                }
-
-                                override fun onTotalCaptureResult(
-                                    requestMetadata: RequestMetadata,
-                                    frameNumber: CameraFrameNumber,
-                                    totalCaptureResult: FrameInfo,
-                                ) {
-                                    completeSignal.complete(null)
-                                }
-
-                                override fun onFailed(
-                                    requestMetadata: RequestMetadata,
-                                    frameNumber: CameraFrameNumber,
-                                    requestFailure: RequestFailure,
-                                ) {
-                                    completeSignal.completeExceptionally(
-                                        ImageCaptureException(
-                                            ERROR_CAPTURE_FAILED,
-                                            "Capture request failed with reason " +
-                                                requestFailure.reason,
-                                            null,
-                                        )
-                                    )
-                                }
-                            }
+                            StillCaptureRequestListener(
+                                captureConfig = captureConfig,
+                                completeSignal = completeSignal,
+                            )
                         ),
                     )
                 } catch (e: IllegalStateException) {
@@ -1027,6 +984,152 @@ constructor(
         return Pair(deferredList, requiresStopRepeating)
     }
 
+    private inner class StillCaptureRequestListener(
+        private val captureConfig: CaptureConfig,
+        private val completeSignal: CompletableDeferred<Void?>,
+    ) : Request.Listener {
+        private val terminalState = AtomicInteger(REQUEST_STATE_AWAITING_RESULT)
+
+        private fun failBeforeResult(exception: ImageCaptureException) {
+            while (true) {
+                when (val state = terminalState.get()) {
+                    REQUEST_STATE_AWAITING_RESULT,
+                    REQUEST_STATE_BUFFER_LOST_BEFORE_RESULT -> {
+                        if (terminalState.compareAndSet(state, REQUEST_STATE_TERMINAL_FAILURE)) {
+                            completeSignal.completeExceptionally(exception)
+                            return
+                        }
+                    }
+                    else -> return
+                }
+            }
+        }
+
+        private fun cameraClosedException() =
+            ImageCaptureException(
+                ERROR_CAMERA_CLOSED,
+                "Capture request is cancelled because camera is closed",
+                null,
+            )
+
+        override fun onAborted(request: Request) = failBeforeResult(cameraClosedException())
+
+        // CameraPipe invokes onAborted for unsubmitted or explicitly aborted requests, whereas
+        // already-submitted sequences aborted by CameraCaptureSession (e.g. on HAL flush or
+        // session close when abortCapturesOnStop is false) invoke onRequestSequenceAborted.
+        override fun onRequestSequenceAborted(requestMetadata: RequestMetadata) =
+            failBeforeResult(cameraClosedException())
+
+        override fun onBufferLost(
+            requestMetadata: RequestMetadata,
+            frameNumber: CameraFrameNumber,
+            streamId: StreamId,
+            outputId: OutputId,
+        ) {
+            // Every output stream in a regular Camera2 still capture Request is required
+            // (postview streams only run on CameraExtensionSession, which does not invoke
+            // onCaptureBufferLost).
+            Camera2Logger.warn {
+                "Capture buffer lost on stream $streamId for frame $frameNumber"
+            }
+            // onBufferLost is non-terminal: if TotalCaptureResult has not arrived yet, defer
+            // failing completeSignal until the terminal callback so post-capture 3A/torch cleanup
+            // does not race an in-flight capture or a subsequent attempt.
+            if (
+                terminalState.compareAndSet(
+                    REQUEST_STATE_AWAITING_RESULT,
+                    REQUEST_STATE_BUFFER_LOST_BEFORE_RESULT,
+                )
+            ) {
+                return
+            }
+            if (
+                terminalState.compareAndSet(
+                    REQUEST_STATE_RESULT_DELIVERED,
+                    REQUEST_STATE_TERMINAL_FAILURE,
+                )
+            ) {
+                dispatchBufferLost()
+            }
+        }
+
+        override fun onTotalCaptureResult(
+            requestMetadata: RequestMetadata,
+            frameNumber: CameraFrameNumber,
+            totalCaptureResult: FrameInfo,
+        ) {
+            if (
+                terminalState.compareAndSet(
+                    REQUEST_STATE_AWAITING_RESULT,
+                    REQUEST_STATE_RESULT_DELIVERED,
+                )
+            ) {
+                completeSignal.complete(null)
+            }
+        }
+
+        override fun onComplete(
+            requestMetadata: RequestMetadata,
+            frameNumber: CameraFrameNumber,
+            result: FrameInfo,
+        ) {
+            // Runs immediately after CameraCallbackMap.onComplete on the same Request, so posting
+            // onCaptureBufferLost here executes right after onCaptureCompleted on
+            // sequentialExecutor, letting MetadataImageReader evict the orphaned ImageInfo.
+            if (
+                !terminalState.compareAndSet(
+                    REQUEST_STATE_BUFFER_LOST_BEFORE_RESULT,
+                    REQUEST_STATE_TERMINAL_FAILURE,
+                )
+            ) {
+                return
+            }
+            if (useCaseCameraContext.isGraphClosed) {
+                completeSignal.completeExceptionally(cameraClosedException())
+            } else {
+                // Enqueue onCaptureBufferLost before completing completeSignal so
+                // MetadataImageReader evicts the orphaned ImageInfo before failure propagation or
+                // a queued next capture can run on sequentialExecutor (any duplicate CaptureNode
+                // error from completeSignal is dropped by CaptureNode's request-ID guard).
+                dispatchBufferLost()
+                completeSignal.completeExceptionally(
+                    ImageCaptureException(
+                        ERROR_CAPTURE_FAILED,
+                        "Capture request failed due to buffer lost ($frameNumber)",
+                        null,
+                    )
+                )
+            }
+        }
+
+        override fun onFailed(
+            requestMetadata: RequestMetadata,
+            frameNumber: CameraFrameNumber,
+            requestFailure: RequestFailure,
+        ) {
+            failBeforeResult(
+                ImageCaptureException(
+                    ERROR_CAPTURE_FAILED,
+                    "Capture request failed with reason " + requestFailure.reason,
+                    null,
+                )
+            )
+        }
+
+        private fun dispatchBufferLost() {
+            val callbacks = captureConfig.cameraCaptureCallbacks
+            if (callbacks.isEmpty()) {
+                return
+            }
+            val captureConfigId = captureConfig.id
+            threads.sequentialExecutor.execute {
+                callbacks.forEach { callback ->
+                    callback.onCaptureBufferLost(captureConfigId)
+                }
+            }
+        }
+    }
+
     private suspend fun isPhysicalFlashRequired(@FlashMode flashMode: Int): Boolean =
         when (flashMode) {
             FLASH_MODE_ON -> true
@@ -1062,6 +1165,13 @@ constructor(
         return template == CameraDevice.TEMPLATE_RECORD ||
             flashType == FLASH_TYPE_USE_TORCH_AS_FLASH ||
             useTorchAsFlash.shouldUseTorchAsFlash({ getFrameMetadata() })
+    }
+
+    private companion object {
+        private const val REQUEST_STATE_AWAITING_RESULT = 0
+        private const val REQUEST_STATE_BUFFER_LOST_BEFORE_RESULT = 1
+        private const val REQUEST_STATE_RESULT_DELIVERED = 2
+        private const val REQUEST_STATE_TERMINAL_FAILURE = 3
     }
 }
 

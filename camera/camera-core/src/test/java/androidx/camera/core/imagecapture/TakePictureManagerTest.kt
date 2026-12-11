@@ -558,4 +558,141 @@ class TakePictureManagerTest {
         ShadowBuild.setBrand("")
         ShadowBuild.setModel("")
     }
+
+    @Test
+    fun captureFailureNotifiedBeforeFutureFails_doesNotUnlockNextRequestsFlash() {
+        val realPipeline =
+            ImagePipeline(
+                Utils.createEmptyImageCaptureConfig(),
+                Size(640, 480),
+                cameraCharacteristics,
+            )
+        takePictureManager.mImagePipeline = realPipeline
+        try {
+            imageCaptureControl.shouldUsePendingResult = true
+            val request1 = FakeTakePictureRequest(FakeTakePictureRequest.Type.IN_MEMORY)
+            val request2 = FakeTakePictureRequest(FakeTakePictureRequest.Type.IN_MEMORY)
+            takePictureManager.offerRequest(request1)
+            takePictureManager.offerRequest(request2)
+            val request1Completer = imageCaptureControl.pendingResultCompleter
+            val request1Id = requireNotNull(imageCaptureControl.latestCaptureConfigs.single()).id
+            imageCaptureControl.resetPendingResult()
+            val request2Completer = imageCaptureControl.pendingResultCompleter
+
+            // Simulate CaptureNode error arriving ahead of captureRequestFuture failure, issuing
+            // request2 synchronously before request1's FutureCallback.onFailure runs.
+            realPipeline.notifyCaptureError(
+                TakePictureManager.CaptureError.of(
+                    request1Id,
+                    ImageCaptureException(ERROR_CAPTURE_FAILED, "buffer lost", null),
+                )
+            )
+            request1Completer.setException(
+                ImageCaptureException(ERROR_CAPTURE_FAILED, "buffer lost", null)
+            )
+            shadowOf(getMainLooper()).idle()
+
+            // Stale request1 failure must not unlock flash while request2 is still in flight.
+            assertThat(imageCaptureControl.actions)
+                .containsExactly(
+                    FakeImageCaptureControl.Action.LOCK_FLASH,
+                    SUBMIT_REQUESTS,
+                    FakeImageCaptureControl.Action.LOCK_FLASH,
+                    SUBMIT_REQUESTS,
+                )
+                .inOrder()
+            assertThat((request1.exceptionReceived as ImageCaptureException).imageCaptureError)
+                .isEqualTo(ERROR_CAPTURE_FAILED)
+            assertThat(request2.exceptionReceived).isNull()
+
+            // Completing request2 unlocks flash once.
+            request2Completer.set(null)
+            shadowOf(getMainLooper()).idle()
+            assertThat(imageCaptureControl.actions)
+                .containsExactly(
+                    FakeImageCaptureControl.Action.LOCK_FLASH,
+                    SUBMIT_REQUESTS,
+                    FakeImageCaptureControl.Action.LOCK_FLASH,
+                    SUBMIT_REQUESTS,
+                    FakeImageCaptureControl.Action.UNLOCK_FLASH,
+                )
+                .inOrder()
+        } finally {
+            takePictureManager.abortRequests()
+            realPipeline.close()
+            shadowOf(getMainLooper()).idle()
+        }
+    }
+
+    @Test
+    fun captureFailureViaFuture_unlocksFlashBeforeLockingNextRequest() {
+        val realPipeline =
+            ImagePipeline(
+                Utils.createEmptyImageCaptureConfig(),
+                Size(640, 480),
+                cameraCharacteristics,
+            )
+        takePictureManager.mImagePipeline = realPipeline
+        try {
+            imageCaptureControl.shouldUsePendingResult = true
+            val request1 = FakeTakePictureRequest(FakeTakePictureRequest.Type.IN_MEMORY)
+            val request2 = FakeTakePictureRequest(FakeTakePictureRequest.Type.IN_MEMORY)
+            takePictureManager.offerRequest(request1)
+            takePictureManager.offerRequest(request2)
+            val request1Completer = imageCaptureControl.pendingResultCompleter
+            imageCaptureControl.resetPendingResult()
+            val request2Completer = imageCaptureControl.pendingResultCompleter
+
+            // Failing request1 via captureRequestFuture unlocks flash before issuing request2.
+            request1Completer.setException(
+                ImageCaptureException(ERROR_CAPTURE_FAILED, "capture failed", null)
+            )
+            shadowOf(getMainLooper()).idle()
+
+            assertThat(imageCaptureControl.actions)
+                .containsExactly(
+                    FakeImageCaptureControl.Action.LOCK_FLASH,
+                    SUBMIT_REQUESTS,
+                    FakeImageCaptureControl.Action.UNLOCK_FLASH,
+                    FakeImageCaptureControl.Action.LOCK_FLASH,
+                    SUBMIT_REQUESTS,
+                )
+                .inOrder()
+
+            request2Completer.set(null)
+            shadowOf(getMainLooper()).idle()
+            assertThat(imageCaptureControl.actions)
+                .containsExactly(
+                    FakeImageCaptureControl.Action.LOCK_FLASH,
+                    SUBMIT_REQUESTS,
+                    FakeImageCaptureControl.Action.UNLOCK_FLASH,
+                    FakeImageCaptureControl.Action.LOCK_FLASH,
+                    SUBMIT_REQUESTS,
+                    FakeImageCaptureControl.Action.UNLOCK_FLASH,
+                )
+                .inOrder()
+        } finally {
+            takePictureManager.abortRequests()
+            realPipeline.close()
+            shadowOf(getMainLooper()).idle()
+        }
+    }
+
+    @Test
+    fun abortRequests_unlocksFlashForAbortedSoleOwner() {
+        imageCaptureControl.shouldUsePendingResult = true
+        val request = FakeTakePictureRequest(FakeTakePictureRequest.Type.IN_MEMORY)
+        takePictureManager.offerRequest(request)
+
+        takePictureManager.abortRequests()
+        shadowOf(getMainLooper()).idle()
+
+        assertThat(imageCaptureControl.actions)
+            .containsExactly(
+                FakeImageCaptureControl.Action.LOCK_FLASH,
+                SUBMIT_REQUESTS,
+                FakeImageCaptureControl.Action.UNLOCK_FLASH,
+            )
+            .inOrder()
+    }
 }
