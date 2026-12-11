@@ -43,9 +43,12 @@ import androidx.camera.camera2.pipe.testing.FakeThreads
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
 import androidx.camera.common.CameraId
+import com.google.common.truth.Truth.assertThat
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -449,5 +452,55 @@ class CaptureSessionStateTest {
         advanceTimeBy(1.seconds)
         verify(fakeGraphListener, times(1)).onGraphStopping()
         verify(fakeGraphListener, times(1)).onGraphStopped(null)
+    }
+
+    @Test
+    fun onConfigureFailedBeforeConfiguredDoesNotWaitForItself() = runTest {
+        val state = createStateWithAttemptedSession()
+
+        // disconnect() waits for the session attempt to complete, which this very call signals.
+        val elapsed = measureTime { state.onConfigureFailed(fakeCaptureSession) }
+
+        assertThat(elapsed).isLessThan(CAPTURE_SESSION_TIMEOUT)
+        verify(fakeGraphListener, times(1)).onGraphStopped(isNull())
+    }
+
+    @Test
+    fun onClosedBeforeConfiguredDoesNotWaitForItself() = runTest {
+        val state = createStateWithAttemptedSession()
+
+        val elapsed = measureTime { state.onClosed(fakeCaptureSession) }
+
+        assertThat(elapsed).isLessThan(CAPTURE_SESSION_TIMEOUT)
+        verify(fakeGraphListener, times(1)).onGraphStopped(isNull())
+    }
+
+    private fun TestScope.createStateWithAttemptedSession(): CaptureSessionState {
+        val state =
+            CaptureSessionState(
+                fakeGraphListener,
+                captureSessionFactory,
+                captureSequenceProcessorFactory,
+                cameraSurfaceManager,
+                timeSource,
+                CameraGraph.Flags(
+                    closeCaptureSessionOnDisconnect = true,
+                    abortCapturesOnStop = false,
+                ),
+                concurrentSessionSequencer = null,
+                streamGraph,
+                StrictMode(false),
+                FakeThreads.fromDispatcher(Dispatchers.IO),
+                this,
+            )
+        state.configureSurfaceMap(mapOf(stream1 to surface1, stream2 to surface2))
+        state.cameraDevice = fakeCameraDevice
+        advanceUntilIdle()
+        return state
+    }
+
+    private companion object {
+        /** Mirrors the capture session timeout in [CaptureSessionState]. */
+        val CAPTURE_SESSION_TIMEOUT = 3.seconds
     }
 }
