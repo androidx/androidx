@@ -1019,16 +1019,17 @@ internal class BackupRestoreControllerImpl(
     }
 
     /**
-     * Snapshots the device backup settings mutated by Google Play services testing flows, runs
-     * [call] (retrying once on a testing-flow `Permission Denial`), and restores the snapshot in
-     * [NonCancellable] if the call times out or is cancelled.
+     * Snapshots `backup_testing_flows_type`, runs [call] (retrying once on a testing-flow
+     * `Permission Denial`), and restores `backup_testing_flows_type` in [NonCancellable] if the
+     * call times out or is cancelled. `backup-restore` restores `bmgr`, transport, and
+     * `backup_enable_testing_flows` itself.
      */
     private suspend fun runBackupServiceWithRecovery(
         operation: String,
         onRetry: suspend () -> Unit = {},
         call: suspend () -> BackupResult,
     ): BackupResult {
-        val settingsSnapshot = shell.readTestingFlowSettings()
+        val testingFlowsType = shell.readTestingFlowsType()
         suspend fun invoke(): BackupResult {
             val result = call()
             if (result is BackupResult.Error && result.throwable is CancellationException) {
@@ -1052,15 +1053,15 @@ internal class BackupRestoreControllerImpl(
             withContext(NonCancellable) {
                 try {
                     withTimeoutOrNull(cleanupTimeout) {
-                        shell.restoreTestingFlowSettings(settingsSnapshot)
+                        shell.restoreTestingFlowsType(testingFlowsType)
                     }
                         ?: logger.warning(
-                            "Restoring backup settings on $serialNumber did not complete within " +
-                                "$cleanupTimeout."
+                            "Restoring backup_testing_flows_type on $serialNumber did not " +
+                                "complete within $cleanupTimeout."
                         )
                 } catch (restoreError: Exception) {
                     logger.warning(
-                        "Failed to restore backup settings on $serialNumber: " +
+                        "Failed to restore backup_testing_flows_type on $serialNumber: " +
                             "${restoreError.message}"
                     )
                 }
