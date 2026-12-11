@@ -146,6 +146,14 @@ internal class GlanceRemoteViewsComposer(
                 AppWidgetSurfaceDetector.resolvePreviewCategories(providerInfo.widgetCategory)
             for (j in previewCategories.indices) {
                 val (surface, category) = previewCategories[j]
+                // XR widgets render via RemoteCompose (API 37+), so skip XR picker previews on
+                // older platforms even when a provider declares the all-known bitmask (0x13).
+                if (
+                    surface == AppWidgetSurface.XR &&
+                        Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN
+                ) {
+                    continue
+                }
                 targetToPreviews
                     .getOrPut(RenderTarget(surface, dimensions)) { mutableListOf() }
                     .add(PreviewTarget(providerInfo.provider, category))

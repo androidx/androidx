@@ -23,6 +23,10 @@ import android.widget.RemoteViews
 import androidx.glance.adaptive.appwidget.BaseWidgetDelegateTestRule.TestReceiver
 import androidx.glance.adaptive.appwidget.BaseWidgetDelegateTestRule.TestTemplate
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
+import androidx.glance.adaptive.appwidget.selection.AppWidgetSurfaceDetector
+import androidx.glance.adaptive.core.slots.Ring
+import androidx.glance.adaptive.core.slots.TemplateText
+import androidx.glance.adaptive.core.templates.track.TrackTemplate
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CancellationException
@@ -73,6 +77,42 @@ class BaseWidgetDelegateSetPreviewTest {
             .setWidgetPreview(
                 eq(rule.componentOf(TestReceiver::class.java.name)),
                 eq(AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD),
+                any(),
+            )
+    }
+
+    @Test
+    @Config(sdk = [35])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    fun setPreview_sdk35_withAllKnownCategoriesAndTrackTemplate_skipsXrAndSucceeds() = runTest {
+        val allKnownCategories =
+            AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN or
+                AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD or
+                AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR
+        rule.registerReceiverInManifest(
+            TestReceiver::class.java.name,
+            widgetCategory = allKnownCategories,
+        )
+        val trackData = TrackTemplate(leading = Ring(0.5f), primary = TemplateText("7,922"))
+
+        rule.delegate().setPreview(widgetName = "test_widget", previewData = trackData)
+
+        verify(rule.appWidgetManager)
+            .setWidgetPreview(
+                eq(rule.componentOf(TestReceiver::class.java.name)),
+                eq(AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN),
+                any(),
+            )
+        verify(rule.appWidgetManager)
+            .setWidgetPreview(
+                eq(rule.componentOf(TestReceiver::class.java.name)),
+                eq(AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD),
+                any(),
+            )
+        verify(rule.appWidgetManager, never())
+            .setWidgetPreview(
+                eq(rule.componentOf(TestReceiver::class.java.name)),
+                eq(AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR),
                 any(),
             )
     }
