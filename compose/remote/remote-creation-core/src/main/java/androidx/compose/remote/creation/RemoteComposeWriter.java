@@ -5679,6 +5679,61 @@ public class RemoteComposeWriter {
     }
 
     /**
+     * Adds an operation that listens to one or more properties of a component and runs any given
+     * actions when any of those properties change.
+     *
+     * @param componentId the ID of the component to listen to, or {@code -1} for the component
+     *     this is added to
+     * @param propertyKeys the keys of the properties to listen to
+     * @param actions optional actions to execute when any of the properties change
+     */
+    public void addPropertyBundleListener(
+            int componentId, int @NonNull [] propertyKeys, Action @NonNull ... actions) {
+        mBuffer.addPropertyBundleListenerOperation(componentId, propertyKeys);
+        for (Action action : actions) {
+            action.write(this);
+        }
+        mBuffer.addContainerEnd();
+    }
+
+    /**
+     * Adds an operation that listens to one or more properties of the component this is added to
+     * and runs any given actions when any of those properties change.
+     *
+     * @param propertyKeys the keys of the properties to listen to
+     * @param actions optional actions to execute when any of the properties change
+     */
+    public void addPropertyBundleListener(
+            int @NonNull [] propertyKeys, Action @NonNull ... actions) {
+        addPropertyBundleListener(SELF_COMPONENT_ID, propertyKeys, actions);
+    }
+
+    /**
+     * Adds an operation that listens to a property of a component and runs any given actions when
+     * the property changes.
+     *
+     * @param componentId the ID of the component to listen to, or {@code -1} for the component
+     *     this is added to
+     * @param propertyKey the key of the property to listen to
+     * @param actions optional actions to execute when the property changes
+     */
+    public void addPropertyBundleListener(
+            int componentId, int propertyKey, Action @NonNull ... actions) {
+        addPropertyBundleListener(componentId, new int[] {propertyKey}, actions);
+    }
+
+    /**
+     * Adds an operation that listens to a property of the component this is added to and runs any
+     * given actions when the property changes.
+     *
+     * @param propertyKey the key of the property to listen to
+     * @param actions optional actions to execute when the property changes
+     */
+    public void addPropertyBundleListener(int propertyKey, Action @NonNull ... actions) {
+        addPropertyBundleListener(SELF_COMPONENT_ID, new int[] {propertyKey}, actions);
+    }
+
+    /**
      * Add a collapsible priority modifier
      *
      * @param orientation the orientation

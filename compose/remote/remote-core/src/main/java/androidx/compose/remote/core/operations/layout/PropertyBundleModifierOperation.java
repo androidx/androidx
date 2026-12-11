@@ -30,7 +30,9 @@ import androidx.compose.remote.core.serialize.SerializeTags;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -44,9 +46,21 @@ public class PropertyBundleModifierOperation extends Operation implements Modifi
     /** The serializable class name. */
     public static final String CLASS_NAME = "PropertyBundleModifierOperation";
 
+    /** Component ID sentinel targeting the enclosing component that owns an operation. */
+    public static final int SELF_COMPONENT_ID = -1;
+
     private final int mBundleId;
     private final int mParentBundleId;
     private final @NonNull Map<Integer, Integer> mProperties;
+
+    // Listeners and mutation generation tracked per property key. Allocated lazily on first
+    // addListener().
+    private @Nullable HashMap<Integer, PropertyListeners> mListeners;
+
+    private static final class PropertyListeners {
+        final LinkedHashSet<PropertyListener> mListeners = new LinkedHashSet<>();
+        int mGeneration;
+    }
 
     /**
      * Creates a {@link PropertyBundleModifierOperation}.
@@ -120,24 +134,94 @@ public class PropertyBundleModifierOperation extends Operation implements Modifi
     }
 
     /**
-     * Sets the property value for {@code propertyId}, replacing the value it had.
+     * Sets the property value for {@code propertyId}, replacing the value it had, and notifies any
+     * registered {@link PropertyListener}s if the value changed (or was set for the first time).
      *
      * <p>A new property is not added when this bundle already holds {@link
      * Limits#MAX_PROPERTY_BUNDLE_ENTRIES} properties. This does not throw, because it is called
      * while the document is played, for example for a pointer event, and a document must not be
      * able to crash the player by filling its bundles.
      *
+     * @param context the current context passed to listeners
      * @param propertyId the property identifier
      * @param value the new property value
      * @return {@code true} if the value was set, {@code false} if the bundle is full
      */
-    public boolean setValue(int propertyId, int value) {
+    public boolean setValue(@NonNull RemoteContext context, int propertyId, int value) {
         if (!mProperties.containsKey(propertyId)
                 && mProperties.size() >= Limits.MAX_PROPERTY_BUNDLE_ENTRIES) {
             return false;
         }
-        mProperties.put(propertyId, value);
+        Integer previous = mProperties.put(propertyId, value);
+        if (previous != null && previous == value) {
+            return true;
+        }
+        notifyListeners(context, propertyId, value);
         return true;
+    }
+
+    /**
+     * Adds a listener that is notified when {@code propertyId} changes. Adding the same listener
+     * for the same property again does nothing.
+     *
+     * @param propertyId the property identifier
+     * @param listener the listener to notify
+     */
+    public void addListener(int propertyId, @NonNull PropertyListener listener) {
+        if (mListeners == null) {
+            mListeners = new HashMap<>();
+        }
+        PropertyListeners entry = mListeners.get(propertyId);
+        if (entry == null) {
+            entry = new PropertyListeners();
+            mListeners.put(propertyId, entry);
+        }
+        entry.mListeners.add(listener);
+    }
+
+    /**
+     * Removes a listener previously registered for {@code propertyId}.
+     *
+     * @param propertyId the property identifier
+     * @param listener the listener to remove
+     */
+    public void removeListener(int propertyId, @NonNull PropertyListener listener) {
+        if (mListeners == null) {
+            return;
+        }
+        PropertyListeners entry = mListeners.get(propertyId);
+        if (entry != null) {
+            entry.mListeners.remove(listener);
+        }
+    }
+
+    private void notifyListeners(@NonNull RemoteContext context, int propertyId, int value) {
+        if (mListeners == null) {
+            return;
+        }
+        PropertyListeners entry = mListeners.get(propertyId);
+        if (entry == null) {
+            return;
+        }
+        int generation = ++entry.mGeneration;
+        int size = entry.mListeners.size();
+        if (size == 0) {
+            return;
+        }
+        if (size == 1) {
+            entry.mListeners.iterator().next().onPropertyChanged(context, propertyId, value);
+            return;
+        }
+        PropertyListener[] snapshot = entry.mListeners.toArray(new PropertyListener[size]);
+        for (int i = 0; i < snapshot.length; i++) {
+            if (!entry.mListeners.contains(snapshot[i])) {
+                continue;
+            }
+            snapshot[i].onPropertyChanged(context, propertyId, value);
+            if (entry.mGeneration != generation) {
+                return;
+            }
+        }
     }
 
     @Override

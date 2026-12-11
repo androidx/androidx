@@ -415,6 +415,30 @@ class FocusManagerTest {
     }
 
     @Test
+    fun `property listener without FOCUSED preserves FocusManager hasFocusableContent fast-path`() {
+        val doc = CoreDocument().useExperimental()
+        val buffer =
+            RemoteComposeBuffer().useExperimental().apply {
+                addRootStart()
+                addBoxStart(1, -1, 0, 0)
+                addPropertyBundleListenerOperation(PropertyKeys.PROPERTY_PRESSED)
+                addContainerEnd()
+                addContentStart()
+                addContainerEnd()
+                addContainerEnd()
+                addContainerEnd()
+            }
+
+        doc.initFromBuffer(buffer)
+
+        // The listener lazily attached an empty bundle to component 1, but because no bundle has
+        // PropertyKeys.FOCUSED, FocusManager keeps its O(1) fast-path disabled.
+        assertThat(doc.getComponent(1)!!.propertyBundle).isNotNull()
+        assertThat(doc.focusManager.hasFocusableContent()).isFalse()
+        assertThat(doc.focusManager.hasFocusableComponents()).isFalse()
+    }
+
+    @Test
     fun `moveFocus previous cycles backward in UI tree order and wraps around`() {
         val context = HeadlessRemoteContext()
         val (doc, lookups) =

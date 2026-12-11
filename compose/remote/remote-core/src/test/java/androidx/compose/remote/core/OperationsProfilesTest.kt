@@ -169,6 +169,7 @@ import androidx.compose.remote.core.Operations.PATH_CREATE
 import androidx.compose.remote.core.Operations.PATH_EXPRESSION
 import androidx.compose.remote.core.Operations.PATH_TWEEN
 import androidx.compose.remote.core.Operations.PLAY_SOUND
+import androidx.compose.remote.core.Operations.PROPERTY_BUNDLE_LISTENER
 import androidx.compose.remote.core.Operations.PROPERTY_BUNDLE_LOOKUP
 import androidx.compose.remote.core.Operations.REFERENCED_OPERATIONS
 import androidx.compose.remote.core.Operations.REM
@@ -324,6 +325,7 @@ import androidx.compose.remote.core.operations.layout.ImpulseProcess
 import androidx.compose.remote.core.operations.layout.LayoutComponentContent
 import androidx.compose.remote.core.operations.layout.LoopOperation
 import androidx.compose.remote.core.operations.layout.MultiClickModifier
+import androidx.compose.remote.core.operations.layout.PropertyBundleListenerOperation
 import androidx.compose.remote.core.operations.layout.PropertyBundleLookupOperation
 import androidx.compose.remote.core.operations.layout.PropertyBundleModifierOperation
 import androidx.compose.remote.core.operations.layout.RootLayoutComponent
@@ -1018,6 +1020,7 @@ class OperationsProfilesTest {
                     LAYOUT_CUSTOM to Custom::class.java,
                     MODIFIER_PROPERTY_BUNDLE to PropertyBundleModifierOperation::class.java,
                     PROPERTY_BUNDLE_LOOKUP to PropertyBundleLookupOperation::class.java,
+                    PROPERTY_BUNDLE_LISTENER to PropertyBundleListenerOperation::class.java,
                     MODIFIER_EVENT_HANDLER to EventHandlerModifierOperation::class.java,
                     LAYOUT_TEXT_INPUT to TextInputLayout::class.java,
                     DATA_BITMAP to BitmapData::class.java,
@@ -1373,6 +1376,7 @@ class OperationsProfilesTest {
                     LAYOUT_CUSTOM to Custom::class.java,
                     MODIFIER_PROPERTY_BUNDLE to PropertyBundleModifierOperation::class.java,
                     PROPERTY_BUNDLE_LOOKUP to PropertyBundleLookupOperation::class.java,
+                    PROPERTY_BUNDLE_LISTENER to PropertyBundleListenerOperation::class.java,
                     MODIFIER_EVENT_HANDLER to EventHandlerModifierOperation::class.java,
                     LAYOUT_TEXT_INPUT to TextInputLayout::class.java,
                     DATA_BITMAP to BitmapData::class.java,

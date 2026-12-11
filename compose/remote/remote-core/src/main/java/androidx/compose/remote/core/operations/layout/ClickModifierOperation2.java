@@ -107,7 +107,7 @@ public class ClickModifierOperation2 extends PaintOperation
      * <p>The state is also not kept when the bundle is full and has no pressed property yet. The
      * component then does not click, and a warning is logged.
      */
-    private void setPressed(boolean pressed) {
+    private void setPressed(@NonNull RemoteContext context, boolean pressed) {
         Component component = mComponent;
         if (component == null || isPressed() == pressed) {
             return;
@@ -115,7 +115,7 @@ public class ClickModifierOperation2 extends PaintOperation
         boolean saved =
                 component
                         .getOrCreatePropertyBundle()
-                        .setValue(PropertyKeys.PROPERTY_PRESSED, pressed ? 1 : 0);
+                        .setValue(context, PropertyKeys.PROPERTY_PRESSED, pressed ? 1 : 0);
         if (!saved) {
             Utils.log(
                     "Warning: the pressed state of component "
@@ -191,7 +191,7 @@ public class ClickModifierOperation2 extends PaintOperation
         if (pass == POINTER_PASS_FINAL) {
             // Cancel by position consumption: an ancestor took over the gesture in its main pass.
             if (isPressed() && consumed && subtype == POINTER_SUBTYPE_MOVE) {
-                setPressed(false);
+                setPressed(context, false);
             }
             return POINTER_STATUS_NOT_CONSUMED;
         }
@@ -206,7 +206,7 @@ public class ClickModifierOperation2 extends PaintOperation
         switch (subtype) {
             case POINTER_SUBTYPE_DOWN:
                 if (!consumed) {
-                    setPressed(true);
+                    setPressed(context, true);
                     eventStatus |= POINTER_STATUS_CONSUMED;
                 }
                 break;
@@ -214,18 +214,18 @@ public class ClickModifierOperation2 extends PaintOperation
                 if (isPressed() && !consumed && onClick(context, document, x, y)) {
                     eventStatus |= POINTER_STATUS_CONSUMED;
                 }
-                setPressed(false);
+                setPressed(context, false);
                 break;
             case POINTER_SUBTYPE_MOVE:
                 // A move consumed before reaching us (by a descendant, or by an ancestor in the
                 // initial pass) or leaving the bounds cancels the click.
                 if (isPressed() && (consumed || !inBounds(x, y))) {
                     // TODO(b/585250534): consider touch slop for beyond bounds calculation.
-                    setPressed(false);
+                    setPressed(context, false);
                 }
                 break;
             case POINTER_SUBTYPE_CANCEL:
-                setPressed(false);
+                setPressed(context, false);
                 break;
             default:
                 break;

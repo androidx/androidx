@@ -48,6 +48,34 @@ public class LayoutComponentContent extends Component {
     }
 
     /**
+     * Does nothing so that a layout content wrapper does not create or bind property bundle
+     * operations of its own during inflation. The enclosing layout binds them when it inflates.
+     */
+    @Override
+    protected void attachPropertyBundleOperations(@NonNull List<?> operations) {}
+
+    /**
+     * Returns the property bundle of the enclosing layout so lookups by this wrapper's ID use the
+     * layout's bundle.
+     */
+    @Override
+    public @Nullable PropertyBundleModifierOperation getPropertyBundle() {
+        Component parent = mParent;
+        return parent != null ? parent.getPropertyBundle() : super.getPropertyBundle();
+    }
+
+    /**
+     * Returns the property bundle of the enclosing layout, creating it if the layout has none yet.
+     */
+    @Override
+    public @NonNull PropertyBundleModifierOperation getOrCreatePropertyBundle() {
+        Component parent = mParent;
+        return parent != null
+                ? parent.getOrCreatePropertyBundle()
+                : super.getOrCreatePropertyBundle();
+    }
+
+    /**
      * The name of the class
      *
      * @return the name
