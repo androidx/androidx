@@ -21,9 +21,16 @@
  *   ANDROIDX_PROJECTS=XR ./gradlew --init-script xr/coverage/coverage.init.gradle \
  *       :runXrUnitTestsWithCoverage
  *
- * Optional extra execution data (.exec / .ec pulled from androidTest / MobileHarness):
- *   -Pxr.coverage.execDir=/path/to/exec_dir  (or XR_COVERAGE_EXEC_DIR env var)
- *   ./gradlew --init-script xr/coverage/coverage.init.gradle :createXrCoverageReport
+ * Separate report tasks (outputs under $DIST_DIR/xr-coverage/{unit,integration,combined}/):
+ *   :createXrUnitCoverageReport         Unit tests only (.exec)
+ *   :createXrIntegrationCoverageReport  Integration/androidTest only (.ec)
+ *   :createXrCoverageReport             Combined unit + integration (.exec, .ec)
+ *
+ * Optional extra execution data routed by extension (or XR_COVERAGE_EXEC_DIR env var):
+ *   -Pxr.coverage.execDir=/path/to/exec_dir
+ *   (*.exec routes to unit/combined; *.ec routes to integration/combined.
+ *   Rename device-pulled .exec files to .ec for integration reporting.)
+ *   ./gradlew --init-script xr/coverage/coverage.init.gradle :createXrIntegrationCoverageReport
  */
 
 import org.gradle.api.tasks.testing.Test
@@ -31,8 +38,38 @@ import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 import org.gradle.testing.jacoco.tasks.JacocoReport
 
 final String xrJacocoVersion = "0.8.8"
-final String createReportTaskName = "createXrCoverageReport"
+final String createCombinedReportTaskName = "createXrCoverageReport"
+final String createUnitReportTaskName = "createXrUnitCoverageReport"
+final String createIntegrationReportTaskName = "createXrIntegrationCoverageReport"
 final String runUnitTestsTaskName = "runXrUnitTestsWithCoverage"
+
+final List<Map<String, Object>> xrReportSpecs = [
+    [
+        taskName: createUnitReportTaskName,
+        subdir: "unit",
+        description:
+            "Generates an aggregated JaCoCo XML/HTML coverage report for XR unit tests (.exec).",
+        includeUnit: true,
+        includeIntegration: false,
+    ],
+    [
+        taskName: createIntegrationReportTaskName,
+        subdir: "integration",
+        description:
+            "Generates an aggregated JaCoCo XML/HTML coverage report for XR integration tests (.ec).",
+        includeUnit: false,
+        includeIntegration: true,
+    ],
+    [
+        taskName: createCombinedReportTaskName,
+        subdir: "combined",
+        description:
+            "Generates a combined aggregated JaCoCo XML/HTML coverage report for XR unit (.exec) " +
+                "and integration (.ec) tests.",
+        includeUnit: true,
+        includeIntegration: true,
+    ],
+]
 
 final List<String> xrClassExcludes = [
     "**/R.class",
@@ -91,6 +128,28 @@ def shouldIncludeInSummary = { Project project ->
     return softwareTypeName != null && !xrExcludedSoftwareTypes.contains(softwareTypeName)
 }
 
+def configureReportExecutionData = {
+    JacocoReport reportTask,
+    Project project,
+    Map<String, Object> spec ->
+    if (spec.includeUnit) {
+        reportTask.executionData.from(
+            project.fileTree(project.layout.buildDirectory.dir("outputs/unit_test_code_coverage")) {
+                it.include("**/*.exec")
+            }
+        )
+        reportTask.mustRunAfter(project.tasks.matching { it instanceof Test })
+    }
+    if (spec.includeIntegration) {
+        reportTask.executionData.from(
+            project.fileTree(project.layout.buildDirectory.dir("outputs/code_coverage")) {
+                it.include("**/*.ec")
+            }
+        )
+        reportTask.mustRunAfter(project.tasks.matching { it.name.contains("AndroidTest") })
+    }
+}
+
 gradle.rootProject { Project root ->
     root.pluginManager.withPlugin("AndroidXRootPlugin") {
         if (root.providers.gradleProperty("org.gradle.unsafe.isolated-projects").orNull == "true") {
@@ -109,35 +168,40 @@ gradle.rootProject { Project root ->
                 .map { new File(it) }
                 .orElse(root.provider { new File(fallbackOutDir, "dist") })
         )
-        def reportDir = distDirProvider.dir("xr-coverage")
         def execDirProvider = root.providers.gradleProperty("xr.coverage.execDir")
             .orElse(root.providers.environmentVariable("XR_COVERAGE_EXEC_DIR"))
 
-        def reportTask = root.tasks.register(createReportTaskName, JacocoReport) { task ->
-            task.group = "Verification"
-            task.description =
-                "Generates an aggregated JaCoCo XML/HTML coverage report for XR libraries."
-            task.reports { reports ->
-                reports.xml.required.set(true)
-                reports.xml.outputLocation.set(reportDir.map { it.file("report.xml") })
-                reports.html.required.set(true)
-                reports.html.outputLocation.set(reportDir.map { it.dir("html") })
-            }
-            String extraExecDir = execDirProvider.orNull
-            if (extraExecDir != null && !extraExecDir.trim().isEmpty()) {
-                task.executionData.from(
-                    root.fileTree(extraExecDir) { tree ->
-                        tree.include("**/*.exec", "**/*.ec")
-                    }
-                )
+        xrReportSpecs.each { Map<String, Object> spec ->
+            String reportTaskName = spec.taskName as String
+            def scopedReportDir = distDirProvider.dir("xr-coverage/${spec.subdir}")
+            root.tasks.register(reportTaskName, JacocoReport) { task ->
+                task.group = "Verification"
+                task.description = spec.description as String
+                task.reports { reports ->
+                    reports.xml.required.set(true)
+                    reports.xml.outputLocation.set(scopedReportDir.map { it.file("report.xml") })
+                    reports.html.required.set(true)
+                    reports.html.outputLocation.set(scopedReportDir.map { it.dir("html") })
+                }
+                String extraExecDir = execDirProvider.orNull
+                if (extraExecDir != null && !extraExecDir.trim().isEmpty()) {
+                    List<String> extraIncludes = []
+                    if (spec.includeUnit) extraIncludes.add("**/*.exec")
+                    if (spec.includeIntegration) extraIncludes.add("**/*.ec")
+                    task.executionData.from(
+                        root.fileTree(extraExecDir) { tree ->
+                            tree.include(extraIncludes)
+                        }
+                    )
+                }
             }
         }
 
         root.tasks.register(runUnitTestsTaskName) { task ->
             task.group = "Verification"
             task.description =
-                "Runs host unit tests for XR libraries and generates :createXrCoverageReport."
-            task.dependsOn(reportTask)
+                "Runs host unit tests for XR libraries and generates :createXrUnitCoverageReport."
+            task.dependsOn(root.tasks.named(createUnitReportTaskName))
         }
 
         // Ensure XR subprojects evaluate even when org.gradle.configureondemand=true.
@@ -200,68 +264,52 @@ gradle.allprojects { Project sub ->
         if (root.providers.gradleProperty("org.gradle.unsafe.isolated-projects").orNull == "true") {
             return
         }
-        if (!root.tasks.names.contains(createReportTaskName)) return
 
-        root.tasks.named(createReportTaskName, JacocoReport).configure { reportTask ->
-            if (shouldInstrumentXrApp(sub)) {
-                sub.pluginManager.withPlugin("com.android.application") {
-                    reportTask.executionData.from(
-                        sub.fileTree(sub.layout.buildDirectory.dir("outputs/unit_test_code_coverage")) {
-                            it.include("**/*.exec")
-                        },
-                        sub.fileTree(sub.layout.buildDirectory.dir("outputs/code_coverage")) {
-                            it.include("**/*.ec")
-                        },
-                    )
-                    reportTask.mustRunAfter(
-                        sub.tasks.matching { it.name.contains("AndroidTest") || it instanceof Test }
-                    )
+        xrReportSpecs.each { Map<String, Object> spec ->
+            String reportTaskName = spec.taskName as String
+            if (!root.tasks.names.contains(reportTaskName)) return
+
+            root.tasks.named(reportTaskName, JacocoReport).configure { reportTask ->
+                if (shouldInstrumentXrApp(sub)) {
+                    sub.pluginManager.withPlugin("com.android.application") {
+                        configureReportExecutionData(reportTask, sub, spec)
+                    }
                 }
-            }
 
-            sub.pluginManager.withPlugin("com.android.library") {
-                reportTask.executionData.from(
-                    sub.fileTree(sub.layout.buildDirectory.dir("outputs/unit_test_code_coverage")) {
-                        it.include("**/*.exec")
-                    },
-                    sub.fileTree(sub.layout.buildDirectory.dir("outputs/code_coverage")) {
-                        it.include("**/*.ec")
-                    },
-                )
-                reportTask.mustRunAfter(
-                    sub.tasks.matching { it.name.contains("AndroidTest") || it instanceof Test }
-                )
+                sub.pluginManager.withPlugin("com.android.library") {
+                    configureReportExecutionData(reportTask, sub, spec)
 
-                if (shouldIncludeInSummary(sub)) {
-                    reportTask.dependsOn(
-                        sub.tasks.matching {
-                            it.name == "compileReleaseJavaWithJavac" ||
-                                it.name == "compileReleaseKotlin"
-                        }
-                    )
-                    reportTask.classDirectories.from(
-                        sub.fileTree(
-                            sub.layout.buildDirectory.dir(
-                                "intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes"
-                            )
-                        ) {
-                            it.exclude(xrClassExcludes)
-                        },
-                        sub.fileTree(
-                            sub.layout.buildDirectory.dir(
-                                "intermediates/javac/release/compileReleaseJavaWithJavac/classes"
-                            )
-                        ) {
-                            it.exclude(xrClassExcludes)
-                        },
-                        sub.fileTree(sub.layout.buildDirectory.dir("tmp/kotlin-classes/release")) {
-                            it.exclude(xrClassExcludes)
-                        },
-                    )
-                    reportTask.sourceDirectories.from(
-                        sub.layout.projectDirectory.dir("src/main/java"),
-                        sub.layout.projectDirectory.dir("src/main/kotlin"),
-                    )
+                    if (shouldIncludeInSummary(sub)) {
+                        reportTask.dependsOn(
+                            sub.tasks.matching {
+                                it.name == "compileReleaseJavaWithJavac" ||
+                                    it.name == "compileReleaseKotlin"
+                            }
+                        )
+                        reportTask.classDirectories.from(
+                            sub.fileTree(
+                                sub.layout.buildDirectory.dir(
+                                    "intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes"
+                                )
+                            ) {
+                                it.exclude(xrClassExcludes)
+                            },
+                            sub.fileTree(
+                                sub.layout.buildDirectory.dir(
+                                    "intermediates/javac/release/compileReleaseJavaWithJavac/classes"
+                                )
+                            ) {
+                                it.exclude(xrClassExcludes)
+                            },
+                            sub.fileTree(sub.layout.buildDirectory.dir("tmp/kotlin-classes/release")) {
+                                it.exclude(xrClassExcludes)
+                            },
+                        )
+                        reportTask.sourceDirectories.from(
+                            sub.layout.projectDirectory.dir("src/main/java"),
+                            sub.layout.projectDirectory.dir("src/main/kotlin"),
+                        )
+                    }
                 }
             }
         }
