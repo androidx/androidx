@@ -19,6 +19,7 @@ package androidx.appstate.dataflow.ui
 import androidx.appstate.dataflow.DataKey
 import androidx.appstate.dataflow.DataflowRegistry
 import androidx.appstate.dataflow.Reducer
+import androidx.appstate.dataflow.ReducerScope
 import androidx.appstate.dataflow.dsl.dataOf
 import androidx.appstate.dataflow.dsl.reducerFactory
 import androidx.compose.runtime.Composable
@@ -168,7 +169,8 @@ class UiContentTest {
                     keyClass to
                         Reducer.Factory {
                             object : Reducer<K, TestData> {
-                                @Composable override fun reduce(key: K): TestData = reduce(key)
+                                @Composable
+                                override fun ReducerScope.reduce(key: K): TestData = reduce(key)
                             }
                         }
                 ),

@@ -21,6 +21,7 @@ import androidx.appstate.dataflow.concurrent.withLock
 import androidx.appstate.transform.DisposableState
 import androidx.appstate.transform.RunnableTransformScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.State
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -121,6 +122,7 @@ public constructor(
                 return RegistryDisposableState(
                     key = key,
                     registry = this,
+                    reducerScope = activeReducer.scope,
                     delegate = activeReducer.disposableState as DisposableState<S>,
                 )
             }
@@ -134,6 +136,7 @@ public constructor(
                 return RegistryDisposableState(
                     key = key,
                     registry = this,
+                    reducerScope = newReducer.scope,
                     delegate = newReducer.disposableState as DisposableState<S>,
                 )
             }
@@ -144,16 +147,47 @@ public constructor(
         }
     }
 
+    /**
+     * Synchronously dispatches [event] starting at the active reducer for [key].
+     *
+     * Event handling will be performed on the calling thread. If the active reducer for [key] has a
+     * matching [ReducerScope.EventEffect] registration, its handler is invoked. Otherwise, the
+     * event is searched breadth-first across its active upstream dependencies in declaration order
+     * and delivered only to the first matching handler.
+     *
+     * If [key] is not active in this registry and this registry has a parent, dispatch is delegated
+     * to the parent registry.
+     *
+     * @param key the [DataKey] identifying the active reducer to start event dispatch from.
+     * @param event the event to dispatch.
+     */
+    // TODO convert to channel to handle back pressure
+    public fun sendEvent(key: DataKey<*>, event: Any) {
+        val startingScope = findActiveScope(key) ?: return
+        startingScope.dispatchEvent(event, includeSelf = true)
+    }
+
+    private fun findActiveScope(key: DataKey<*>): ReducerScope? {
+        val localScope = lock.withLock {
+            if (isDisposed) return null
+            actives[key]?.scope
+        }
+        if (localScope != null) return localScope
+        return parent?.findActiveScope(key)
+    }
+
     private fun <S : Any> createActiveReducer(
         key: DataKey<S>,
         factory: Reducer.Factory<DataKey<S>, S>,
         initialValue: S?,
     ): ActiveReducer {
         val reducer = factory.create()
+        val scope = ReducerScope(lock)
         val onUpdate: @Composable () -> S = {
             withCompositionLocal(LocalDataflowRegistry provides this@DataflowRegistry) {
+                DisposableEffect(scope) { onDispose { scope.deactivate() } }
                 // TODO: Support SavedStateContainer
-                reducer.reduce(key)
+                with(reducer) { scope.reduce(key) }
             }
         }
         val state =
@@ -162,7 +196,7 @@ public constructor(
             } else {
                 transformScope.launchTransform(onUpdate = onUpdate)
             }
-        return ActiveReducer(reducer, state)
+        return ActiveReducer(reducer, scope, state)
     }
 
     private fun releaseActive(key: DataKey<*>) {
@@ -171,6 +205,7 @@ public constructor(
             active.references--
             if (active.references <= 0) {
                 actives.remove(key)
+                active.scope.deactivate()
                 active.disposableState.dispose()
             }
         }
@@ -198,6 +233,7 @@ public constructor(
             val activeReducers = actives.values.toList()
             coroutineScope.cancel()
             for (i in activeReducers.indices) {
+                activeReducers[i].scope.deactivate()
                 activeReducers[i].disposableState.dispose()
             }
             actives.clear()
@@ -216,15 +252,17 @@ public constructor(
     // Represents an active reducer in this registry.
     private class ActiveReducer(
         val reducer: Reducer<*, Any>,
+        val scope: ReducerScope,
         val disposableState: DisposableState<out Any>,
     ) {
         var references: Int = 0
     }
 
     // Represents a reference counted disposable state from this registry.
-    private class RegistryDisposableState<T : Any>(
+    internal class RegistryDisposableState<T : Any>(
         private val key: DataKey<*>,
         private val registry: DataflowRegistry,
+        internal val reducerScope: ReducerScope,
         private val delegate: DisposableState<T>,
     ) : DisposableState<T>, State<T> by delegate {
         @Volatile private var isDisposed = false
@@ -238,7 +276,12 @@ public constructor(
     }
 }
 
-internal val LocalDataflowRegistry: ProvidableCompositionLocal<DataflowRegistry> =
+/**
+ * The [ProvidableCompositionLocal] providing the current [DataflowRegistry] in composition.
+ *
+ * Throws an [IllegalStateException] if accessed without a [DataflowRegistry] provided.
+ */
+public val LocalDataflowRegistry: ProvidableCompositionLocal<DataflowRegistry> =
     staticCompositionLocalOf {
         error("No DataflowRegistry provided.")
     }

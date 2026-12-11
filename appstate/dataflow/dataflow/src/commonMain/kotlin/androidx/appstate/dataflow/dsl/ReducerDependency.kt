@@ -18,10 +18,7 @@ package androidx.appstate.dataflow.dsl
 
 import androidx.appstate.dataflow.DataKey
 import androidx.appstate.dataflow.DataflowRegistry
-import androidx.appstate.dataflow.LocalDataflowRegistry
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
 import kotlin.reflect.KClass
 
 /**
@@ -43,8 +40,7 @@ import kotlin.reflect.KClass
  * @see [dataOf]
  * @see [lookupOf]
  */
-public class ReducerDependency<out V : Any>
-internal constructor(internal val resolve: @Composable () -> V)
+public class ReducerDependency<out V : Any> internal constructor(internal val key: DataKey<*>?)
 
 /**
  * Lookup function for requesting data of type [D] from an upstream reducer keyed by [K].
@@ -81,9 +77,7 @@ public fun interface DataLookup<in K : DataKey<*>, out D : Any> {
  * @return a [ReducerDependency] that resolves the latest data of type [D] for [key]
  * @see reducerFactory
  */
-public fun <D : Any> dataOf(key: DataKey<D>): ReducerDependency<D> = ReducerDependency {
-    observeData(key, LocalDataflowRegistry.current)
-}
+public fun <D : Any> dataOf(key: DataKey<D>): ReducerDependency<D> = ReducerDependency(key)
 
 /**
  * Declares an upstream dependency on reducers keyed by [keyClass], providing a [DataLookup] to
@@ -106,14 +100,4 @@ public fun <D : Any> dataOf(key: DataKey<D>): ReducerDependency<D> = ReducerDepe
  */
 public fun <K : DataKey<D>, D : Any> lookupOf(
     @Suppress("UNUSED_PARAMETER") keyClass: KClass<K>
-): ReducerDependency<DataLookup<K, D>> = ReducerDependency {
-    val registry = LocalDataflowRegistry.current
-    remember(registry) { DataLookup { key -> observeData(key, registry) } }
-}
-
-@Composable
-private fun <D : Any> observeData(key: DataKey<D>, registry: DataflowRegistry): D {
-    val disposableState = remember(key, registry) { registry.getState(key) }
-    DisposableEffect(disposableState) { onDispose { disposableState.dispose() } }
-    return disposableState.value
-}
+): ReducerDependency<DataLookup<K, D>> = ReducerDependency(null)
