@@ -115,7 +115,7 @@ public class NotesAppSearchManager implements Closeable {
     }
 
     /**
-     * Insert documents into AppSearch by performing the given {@putRequests}
+     * Insert documents into AppSearch by performing the given {@code putRequests}
      *
      * @param putRequests list of put document requests.
      */

@@ -25,7 +25,7 @@ import org.jspecify.annotations.NonNull;
 /**
  * Implements {@link SafeParcelable}.
  *
- * <p>In Jetpack, the annotations from {@SafeParcelable} are moved here so {@code NULL} can be
+ * <p>In Jetpack, the annotations from {@link SafeParcelable} are moved here so {@code NULL} can be
  * package private.
  *
  * <p>This class is put in androidx.appsearch.app. Thus we can restrict the scope to avoid making it

@@ -675,7 +675,7 @@ public class AppCompatSpinner extends Spinner implements TintableBackgroundView 
          *
          * @param adapter       the SpinnerAdapter to transform into a ListAdapter
          * @param dropDownTheme the theme against which to inflate drop-down
-         *                      views, may be {@null} to use default theme
+         *                      views, may be {@code null} to use default theme
          */
         public DropDownAdapter(@Nullable SpinnerAdapter adapter,
                 Resources.@Nullable Theme dropDownTheme) {

@@ -241,7 +241,7 @@ public final class URLUtilCompat {
     }
 
     /**
-     * Parse an extended value string which can be percent-encoded. Return {@code} null if unable
+     * Parse an extended value string which can be percent-encoded. Return {@code null} if unable
      * to parse the string.
      */
     private static String parseExtValueString(String raw) {
