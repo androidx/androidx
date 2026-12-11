@@ -32,8 +32,10 @@ import androidx.arch.core.executor.TaskExecutor
 import androidx.camera.camera2.Camera2Config
 import androidx.camera.camera2.pipe.CameraPipe
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.CameraXConfig
 import androidx.camera.core.Preview
+import androidx.camera.core.SurfaceRequest
 import androidx.camera.core.impl.CameraThreadConfig
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.testing.impl.SurfaceTextureProvider
@@ -42,6 +44,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -89,6 +92,8 @@ class CameraTimeoutRobolectricTest {
         const val FAKE_CAMERA_ID = "0"
         private val TEST_CAMERA_FRAME_SIZE: Size = Size(1280, 720)
         private const val CUSTOM_TIMEOUT_MS = 1000L
+        // Longer than the Surface setup timeout of camera-camera2 (5 seconds).
+        private const val SURFACE_TIMEOUT_WAIT_MS = 6000L
         private const val TAG = "CameraTimeoutTest"
     }
 
@@ -246,6 +251,71 @@ class CameraTimeoutRobolectricTest {
 
         // The number of attempts should not have increased.
         assertThat(attemptsLater).isEqualTo(attemptsAfterTimeout)
+    }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun cameraStateReportsStreamConfigError_whenPreviewSurfaceIsNotProvided() {
+        // Arrange: A SurfaceProvider that never provides a Surface, e.g. a PreviewView that is not
+        // attached or visible.
+        val pendingRequests = mutableListOf<SurfaceRequest>()
+        val cameraStates = mutableListOf<CameraState>()
+        val preview =
+            Preview.Builder().build().apply {
+                surfaceProvider = Preview.SurfaceProvider { pendingRequests.add(it) }
+            }
+
+        try {
+            // Act
+            bindAndObserveCameraState(preview, cameraStates)
+            waitRealAndVirtualTime(SURFACE_TIMEOUT_WAIT_MS)
+
+            // Assert: The Surface timeout is reported as ERROR_STREAM_CONFIG while opening.
+            val errorState = requireNotNull(cameraStates.firstOrNull { it.error != null })
+            val error = requireNotNull(errorState.error)
+            assertThat(pendingRequests).isNotEmpty()
+            assertThat(errorState.type).isEqualTo(CameraState.Type.OPENING)
+            assertThat(error.code).isEqualTo(CameraState.ERROR_STREAM_CONFIG)
+            assertThat(error.cause).isInstanceOf(TimeoutException::class.java)
+        } finally {
+            mainThreadHandler.post { pendingRequests.forEach { it.willNotProvideSurface() } }
+            ShadowLooper.idleMainLooper()
+        }
+    }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun cameraStateHasNoError_whenPreviewSurfaceIsProvided() {
+        // Arrange
+        val cameraStates = mutableListOf<CameraState>()
+        val preview =
+            Preview.Builder().build().apply {
+                surfaceProvider = SurfaceTextureProvider.createSurfaceTextureProvider()
+            }
+
+        // Act
+        bindAndObserveCameraState(preview, cameraStates)
+        waitRealAndVirtualTime(SURFACE_TIMEOUT_WAIT_MS)
+
+        // Assert
+        assertThat(cameraStates.last().type).isEqualTo(CameraState.Type.OPEN)
+        assertThat(cameraStates.mapNotNull { it.error }).isEmpty()
+    }
+
+    private fun bindAndObserveCameraState(
+        preview: Preview,
+        cameraStates: MutableList<CameraState>,
+    ) {
+        mainThreadHandler.post {
+            val camera =
+                cameraProvider!!.bindToLifecycle(
+                    fakeLifecycleOwner,
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    preview,
+                )
+            camera.cameraInfo.cameraState.observe(fakeLifecycleOwner) { cameraStates.add(it) }
+        }
+        ShadowLooper.idleMainLooper()
     }
 
     /**

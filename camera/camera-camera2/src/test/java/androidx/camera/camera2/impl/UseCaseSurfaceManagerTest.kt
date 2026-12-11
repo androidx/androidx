@@ -42,7 +42,9 @@ import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
@@ -52,6 +54,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -145,6 +148,7 @@ class UseCaseSurfaceManagerTest {
                     graph = fakeGraph,
                     useCases = listOf(fakeTestUseCase),
                     surfaceToStreamMap = mapOf(unavailableSurface to StreamId(0)),
+                    onTimeout = timeoutRecorder,
                 )
                 .await()
 
@@ -152,6 +156,7 @@ class UseCaseSurfaceManagerTest {
         assertThat(setupResult).isFalse()
         assertThat(fakeGraph.setSurfaceResults).isEmpty()
         assertThat(errorListener.errors).isEmpty()
+        assertThat(timeoutRecorder.timeouts).isEmpty()
     }
 
     @Test
@@ -172,6 +177,7 @@ class UseCaseSurfaceManagerTest {
                         graph = fakeGraph,
                         useCases = listOf(fakeTestUseCase),
                         surfaceToStreamMap = mapOf(closedSurface to StreamId(0)),
+                        onTimeout = timeoutRecorder,
                     )
                     .await()
 
@@ -180,6 +186,7 @@ class UseCaseSurfaceManagerTest {
             assertThat(fakeGraph.setSurfaceResults).isEmpty()
             assertThat(errorListener.errors)
                 .containsExactly(SessionConfig.SessionError.SESSION_ERROR_SURFACE_NEEDS_RESET)
+            assertThat(timeoutRecorder.timeouts).isEmpty()
         }
 
     @Test
@@ -199,6 +206,7 @@ class UseCaseSurfaceManagerTest {
                 graph = fakeGraph,
                 useCases = listOf(fakeTestUseCase1, fakeTestUseCase2),
                 surfaceToStreamMap = deferrableSurfaceToStreamId,
+                onTimeout = timeoutRecorder,
             )
             .await()
 
@@ -210,23 +218,14 @@ class UseCaseSurfaceManagerTest {
                     .map { it.value to (it.key as TestDeferrableSurface).testSurface }
                     .toMap()
             )
+        assertThat(timeoutRecorder.timeouts).isEmpty()
     }
 
     @Test
     fun setupNeverCompleteDeferrableSurface_shouldTimeout() = runBlocking {
         // Arrange
         val neverCompleteDeferrableSurface = createNeverCompletingDeferrableSurface()
-        val errorListener =
-            object : SessionConfig.ErrorListener {
-                val results = mutableListOf<Pair<SessionConfig, SessionConfig.SessionError>>()
-
-                override fun onError(
-                    sessionConfig: SessionConfig,
-                    error: SessionConfig.SessionError,
-                ) {
-                    results.add(Pair(sessionConfig, error))
-                }
-            }
+        val errorListener = RecordingErrorListener()
         val fakeTestUseCase = createFakeTestUseCase(neverCompleteDeferrableSurface, errorListener)
 
         val fakeGraph = FakeCameraGraph()
@@ -234,16 +233,80 @@ class UseCaseSurfaceManagerTest {
             mapOf(neverCompleteDeferrableSurface to StreamId(0))
 
         // Act
-        createUseCaseSurfaceManagerAndSetupAsync(
-                graph = fakeGraph,
-                useCases = listOf(fakeTestUseCase),
-                surfaceToStreamMap = deferrableSurfaceToStreamId,
-            )
-            .await()
+        val setupResult =
+            createUseCaseSurfaceManagerAndSetupAsync(
+                    graph = fakeGraph,
+                    useCases = listOf(fakeTestUseCase),
+                    surfaceToStreamMap = deferrableSurfaceToStreamId,
+                    timeoutMillis = SHORT_TIMEOUT_MS,
+                    onTimeout = timeoutRecorder,
+                )
+                .await()
 
-        // Assert, verify it is no-op for the getSurface timeout case.
+        // Assert, the timeout is reported once without resetting the Surface or setting it to the
+        // graph.
+        assertThat(setupResult).isFalse()
         assertThat(fakeGraph.setSurfaceResults.size).isEqualTo(0)
-        assertThat(errorListener.results.size).isEqualTo(0)
+        assertThat(errorListener.errors).isEmpty()
+        assertThat(timeoutRecorder.timeouts).hasSize(1)
+        assertThat(timeoutRecorder.timeouts.single())
+            .hasMessageThat()
+            .contains("$SHORT_TIMEOUT_MS ms")
+    }
+
+    @Test
+    fun setupWithoutSurfaces_doesNotReportTimeout() = runBlocking {
+        // Arrange, e.g. a Preview without a SurfaceProvider does not add its Surface.
+        val fakeTestUseCase =
+            FakeTestUseCase(FakeUseCaseConfig.Builder().setTargetName("UseCase").useCaseConfig)
+                .apply {
+                    setupSessionConfig(
+                        SessionConfig.Builder().setTemplateType(CameraDevice.TEMPLATE_PREVIEW)
+                    )
+                }
+        val fakeGraph = FakeCameraGraph()
+
+        // Act
+        val setupResult =
+            createUseCaseSurfaceManagerAndSetupAsync(
+                    graph = fakeGraph,
+                    useCases = listOf(fakeTestUseCase),
+                    surfaceToStreamMap = emptyMap(),
+                    timeoutMillis = SHORT_TIMEOUT_MS,
+                    onTimeout = timeoutRecorder,
+                )
+                .await()
+
+        // Assert
+        assertThat(setupResult).isFalse()
+        assertThat(fakeGraph.setSurfaceResults).isEmpty()
+        assertThat(timeoutRecorder.timeouts).isEmpty()
+    }
+
+    @Test
+    fun stopBeforeTimeout_doesNotReportTimeout() = runBlocking {
+        // Arrange
+        val neverCompleteDeferrableSurface = createNeverCompletingDeferrableSurface()
+        val fakeTestUseCase = createFakeTestUseCase(neverCompleteDeferrableSurface)
+        val useCaseSurfaceManager = createUseCaseSurfaceManager(listOf(fakeTestUseCase))
+        val deferred =
+            useCaseSurfaceManager.setupAsync(
+                graph = FakeCameraGraph(),
+                sessionConfigAdapter = SessionConfigAdapter(useCases = listOf(fakeTestUseCase)),
+                surfaceToStreamMap = mapOf(neverCompleteDeferrableSurface to StreamId(0)),
+                timeoutMillis = SHORT_TIMEOUT_MS,
+                onTimeout = timeoutRecorder,
+            )
+        neverCompleteDeferrableSurface.provideSurfaceIsCalledDeferred.await()
+
+        // Act
+        useCaseSurfaceManager.stopAsync().await()
+        // Wait beyond the timeout to make sure a cancelled setup never reports it.
+        delay(SHORT_TIMEOUT_MS * 3)
+
+        // Assert
+        assertThat(deferred.isCancelled).isTrue()
+        assertThat(timeoutRecorder.timeouts).isEmpty()
     }
 
     @Test
@@ -668,13 +731,27 @@ class UseCaseSurfaceManagerTest {
         useCases: List<UseCase>,
         surfaceToStreamMap: Map<DeferrableSurface, StreamId>,
         graph: CameraGraph = FakeCameraGraph(),
+        timeoutMillis: Long = TimeUnit.SECONDS.toMillis(5),
+        onTimeout: (TimeoutException) -> Unit = {},
     ): Deferred<Boolean> {
         return createUseCaseSurfaceManager(useCases)
             .setupAsync(
                 graph = graph,
                 sessionConfigAdapter = SessionConfigAdapter(useCases = useCases),
                 surfaceToStreamMap = surfaceToStreamMap,
+                timeoutMillis = timeoutMillis,
+                onTimeout = onTimeout,
             )
+    }
+
+    private val timeoutRecorder = TimeoutRecorder()
+
+    class TimeoutRecorder : (TimeoutException) -> Unit {
+        val timeouts: MutableList<TimeoutException> = CopyOnWriteArrayList()
+
+        override fun invoke(cause: TimeoutException) {
+            timeouts.add(cause)
+        }
     }
 
     class NeverCompletingDeferrableSurface : DeferrableSurface() {
@@ -718,6 +795,7 @@ class UseCaseSurfaceManagerTest {
     }
 
     companion object {
+        private const val SHORT_TIMEOUT_MS = 100L
         private val executor = MoreExecutors.directExecutor()
         private val useCaseThreads by lazy {
             val dispatcher = executor.asCoroutineDispatcher()

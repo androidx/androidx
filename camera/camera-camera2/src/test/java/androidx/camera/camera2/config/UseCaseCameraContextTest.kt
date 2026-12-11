@@ -36,6 +36,7 @@ import androidx.camera.camera2.impl.CameraGraphConfigProvider
 import androidx.camera.camera2.impl.ComboRequestListener
 import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.CameraStream
+import androidx.camera.camera2.pipe.GraphState
 import androidx.camera.camera2.pipe.OutputStream
 import androidx.camera.camera2.pipe.StreamFormat
 import androidx.camera.camera2.pipe.StreamId
@@ -44,15 +45,19 @@ import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
 import androidx.camera.camera2.testing.FakeCameraGraph
 import androidx.camera.camera2.testing.FakeSurface
+import androidx.camera.core.CameraState
 import androidx.camera.core.impl.DeferrableSurface
 import androidx.camera.core.impl.SessionConfig
 import androidx.camera.testing.impl.GarbageCollectionUtil
 import androidx.camera.testing.impl.fakes.FakeUseCase
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import com.google.common.util.concurrent.MoreExecutors
 import java.lang.ref.WeakReference
+import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -64,6 +69,7 @@ import org.robolectric.shadows.StreamConfigurationMapBuilder
 @Config(sdk = [Config.ALL_SDKS])
 class UseCaseCameraContextTest {
     private val cameraStateAdapter = CameraStateAdapter(CameraSessionLifecycleAdapter())
+    private val surfacesToClose = mutableListOf<FakeSurface>()
 
     @Test
     fun closeGraph_clearsSurfaceToStreamMap() {
@@ -172,6 +178,74 @@ class UseCaseCameraContextTest {
         assertThat(context.getActive3aRegions(CaptureRequest.CONTROL_AE_REGIONS)).isNull()
     }
 
+    @Test
+    fun onSurfaceSetupTimeout_reportsStreamConfigErrorForConfiguredGraph() {
+        val context = createContext(FakeSurface().also { surfacesToClose.add(it) })
+        context.configureCameraStateListener()
+        cameraStateAdapter.onGraphStateUpdated(context.graph, GraphState.GraphStateStarting)
+        val cause = TimeoutException()
+
+        context.onSurfaceSetupTimeout(cause)
+
+        val cameraState = cameraStateAdapter.cameraState.value!!
+        assertThat(cameraState.type).isEqualTo(CameraState.Type.OPENING)
+        assertThat(cameraState.error?.code).isEqualTo(CameraState.ERROR_STREAM_CONFIG)
+        assertThat(cameraState.error?.cause).isSameInstanceAs(cause)
+    }
+
+    @Test
+    fun onSurfaceSetupTimeout_afterCloseGraph_isIgnored() {
+        val context = createContext(FakeSurface().also { surfacesToClose.add(it) })
+        context.configureCameraStateListener()
+        cameraStateAdapter.onGraphStateUpdated(context.graph, GraphState.GraphStateStarting)
+        context.closeGraph()
+
+        context.onSurfaceSetupTimeout(TimeoutException())
+
+        assertThat(cameraStateAdapter.cameraState.value!!.error).isNull()
+    }
+
+    @Test
+    fun closeGraph_afterSurfaceSetupTimeout_doesNotEmitPendingOpenError() {
+        val observedStates = mutableListOf<CameraState>()
+        cameraStateAdapter.addCameraStateListener(MoreExecutors.directExecutor()) {
+            observedStates.add(it)
+        }
+        val graphDelegate = FakeCameraGraph()
+        lateinit var cameraGraph: CameraGraph
+        cameraGraph =
+            object : CameraGraph by graphDelegate {
+                override fun close() {
+                    graphDelegate.close()
+                    cameraStateAdapter.onGraphStateUpdated(
+                        cameraGraph,
+                        GraphState.GraphStateStopping,
+                    )
+                    cameraStateAdapter.onGraphStateUpdated(
+                        cameraGraph,
+                        GraphState.GraphStateStopped,
+                    )
+                }
+            }
+        val context = createContext(FakeSurface().also { surfacesToClose.add(it) }, cameraGraph)
+        context.configureCameraStateListener()
+        cameraStateAdapter.onGraphStateUpdated(context.graph, GraphState.GraphStateStarting)
+        context.onSurfaceSetupTimeout(TimeoutException())
+        observedStates.clear()
+
+        context.closeGraph()
+
+        assertThat(observedStates.map { it.type })
+            .containsExactly(CameraState.Type.CLOSING, CameraState.Type.CLOSED)
+            .inOrder()
+        assertThat(observedStates.mapNotNull { it.error }).isEmpty()
+    }
+
+    @After
+    fun tearDown() {
+        surfacesToClose.forEach { it.close() }
+    }
+
     private fun createProductionContextWithWeakRefs(
         testScope: TestScope,
         initializeGraphAndMap: Boolean,
@@ -232,10 +306,12 @@ class UseCaseCameraContextTest {
         return Triple(context, WeakReference(surface), WeakReference(useCase))
     }
 
-    private fun createContext(surface: FakeSurface): UseCaseCameraContext {
-        val fakeCameraGraph = FakeCameraGraph()
+    private fun createContext(
+        surface: FakeSurface,
+        cameraGraph: CameraGraph = FakeCameraGraph(),
+    ): UseCaseCameraContext {
         return UseCaseCameraContext(
-            cameraGraphProvider = { fakeCameraGraph },
+            cameraGraphProvider = { cameraGraph },
             cameraStateAdapter = cameraStateAdapter,
             graphStateToCameraStateAdapter = GraphStateToCameraStateAdapter(cameraStateAdapter),
             streamConfigMapProvider = { emptyMap() },

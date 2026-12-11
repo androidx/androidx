@@ -141,7 +141,12 @@ constructor(
             Camera2Logger.debug { "Setting up Surfaces with UseCaseSurfaceManager" }
             if (sessionConfigAdapter.isSessionConfigValid()) {
                 useCaseSurfaceManager
-                    .setupAsync(graph, sessionConfigAdapter, surfaces)
+                    .setupAsync(
+                        graph,
+                        sessionConfigAdapter,
+                        surfaces,
+                        onTimeout = useCaseCameraContext::onSurfaceSetupTimeout,
+                    )
                     .invokeOnCompletion { throwable ->
                         // Only show logs for error cases, ignore CancellationException since
                         // the task could be cancelled by UseCaseSurfaceManager#stopAsync().
