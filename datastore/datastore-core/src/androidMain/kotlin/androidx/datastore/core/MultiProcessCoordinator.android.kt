@@ -40,14 +40,16 @@ internal class MultiProcessCoordinator(
 
     // run block with the exclusive lock
     override suspend fun <T> lock(block: suspend () -> T): T {
-        inMemoryMutex.withLock {
-            FileOutputStream(lockFile).use { lockFileStream ->
-                var lock: FileLock? = null
-                try {
-                    lock = getExclusiveFileLockWithRetryIfDeadlock(lockFileStream)
-                    return block()
-                } finally {
-                    lock?.release()
+        return withContext(context) {
+            inMemoryMutex.withLock {
+                FileOutputStream(lockFile).use { lockFileStream ->
+                    var lock: FileLock? = null
+                    try {
+                        lock = getExclusiveFileLockWithRetryIfDeadlock(lockFileStream)
+                        block()
+                    } finally {
+                        lock?.release()
+                    }
                 }
             }
         }
@@ -57,41 +59,45 @@ internal class MultiProcessCoordinator(
     // attempt fails. Pass a boolean to indicate if the attempt succeeds.
     @OptIn(ExperimentalContracts::class) // withTryLock
     override suspend fun <T> tryLock(block: suspend (Boolean) -> T): T {
-        inMemoryMutex.withTryLock<T> {
-            if (it == false) {
-                return block(false)
-            }
-            FileInputStream(lockFile).use { lockFileStream ->
-                var lock: FileLock? = null
-                try {
-                    try {
-                        lock =
-                            lockFileStream
-                                .getChannel()
-                                .tryLock(
-                                    /* position= */ 0L,
-                                    /* size= */ Long.MAX_VALUE,
-                                    /* shared= */ true,
-                                )
-                    } catch (ex: IOException) {
-                        // TODO(b/255419657): Update the shared lock IOException handling logic for
-                        // KMM.
+        return withContext(context) {
+            inMemoryMutex.withTryLock<T> {
+                if (it == false) {
+                    block(false)
+                } else {
+                    FileInputStream(lockFile).use { lockFileStream ->
+                        var lock: FileLock? = null
+                        try {
+                            try {
+                                lock =
+                                    lockFileStream
+                                        .getChannel()
+                                        .tryLock(
+                                            /* position= */ 0L,
+                                            /* size= */ Long.MAX_VALUE,
+                                            /* shared= */ true,
+                                        )
+                            } catch (ex: IOException) {
+                                // TODO(b/255419657): Update the shared lock IOException handling
+                                // logic for KMM.
 
-                        // Some platforms / OS do not support shared lock and convert shared lock
-                        // requests to exclusive lock requests. If the lock can't be acquired, it
-                        // will throw an IOException with EAGAIN error, instead of returning null as
-                        // specified in {@link FileChannel#tryLock}. We only continue if the error
-                        // message is EAGAIN, otherwise just throw it.
-                        if (
-                            (ex.message?.startsWith(LOCK_ERROR_MESSAGE) != true) &&
-                                (ex.message?.startsWith(DEADLOCK_ERROR_MESSAGE) != true)
-                        ) {
-                            throw ex
+                                // Some platforms / OS do not support shared lock and convert shared
+                                // lock requests to exclusive lock requests. If the lock can't be
+                                // acquired, it will throw an IOException with EAGAIN error, instead
+                                // of returning null as specified in {@link FileChannel#tryLock}. We
+                                // only continue if the error message is EAGAIN, otherwise just
+                                // throw it.
+                                if (
+                                    (ex.message?.startsWith(LOCK_ERROR_MESSAGE) != true) &&
+                                        (ex.message?.startsWith(DEADLOCK_ERROR_MESSAGE) != true)
+                                ) {
+                                    throw ex
+                                }
+                            }
+                            block(lock != null)
+                        } finally {
+                            lock?.release()
                         }
                     }
-                    return block(lock != null)
-                } finally {
-                    lock?.release()
                 }
             }
         }
