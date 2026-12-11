@@ -30,7 +30,6 @@ import androidx.compose.material3.TooltipState
 import androidx.compose.material3.TooltipStateImpl
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -135,13 +134,22 @@ internal fun BasicTooltipBox(
         )
     }
 
-    LaunchedEffect(state) {
-        if (state is TooltipStateImpl && state.consumePendingRestore()) {
-            state.show()
+    DisposableEffect(state) {
+        val restoreJob =
+            if (state is TooltipStateImpl && state.hasPendingRestore) {
+                scope.launch {
+                    if (state.consumePendingRestore()) {
+                        state.show()
+                    }
+                }
+            } else {
+                null
+            }
+        onDispose {
+            restoreJob?.cancel()
+            state.onDispose()
         }
     }
-
-    DisposableEffect(state) { onDispose { state.onDispose() } }
 }
 
 @Composable
