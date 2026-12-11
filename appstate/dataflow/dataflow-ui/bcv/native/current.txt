@@ -6,4 +6,11 @@
 // - Show declarations: true
 
 // Library unique name: <androidx.appstate.dataflow:dataflow-ui>
-final fun <#A: kotlin/Any> (androidx.appstate.dataflow/DataflowRegistry).androidx.appstate.dataflow.ui/UiContent(androidx.appstate.dataflow/DataKey<#A>, #A, kotlin/Function3<#A, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>, androidx.compose.runtime/Composer?, kotlin/Int) // androidx.appstate.dataflow.ui/UiContent|UiContent@androidx.appstate.dataflow.DataflowRegistry(androidx.appstate.dataflow.DataKey<0:0>;0:0;kotlin.Function3<0:0,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;androidx.compose.runtime.Composer?;kotlin.Int){0§<kotlin.Any>}[0]
+final class androidx.appstate.dataflow.ui/UiContentScope { // androidx.appstate.dataflow.ui/UiContentScope|null[0]
+    final fun sendEvent(kotlin/Any) // androidx.appstate.dataflow.ui/UiContentScope.sendEvent|sendEvent(kotlin.Any){}[0]
+}
+
+final val androidx.appstate.dataflow.ui/androidx_appstate_dataflow_ui_UiContentScope$stableprop // androidx.appstate.dataflow.ui/androidx_appstate_dataflow_ui_UiContentScope$stableprop|#static{}androidx_appstate_dataflow_ui_UiContentScope$stableprop[0]
+
+final fun <#A: kotlin/Any> androidx.appstate.dataflow.ui/UiContent(androidx.appstate.dataflow/DataKey<#A>, #A, androidx.appstate.dataflow/DataflowRegistry?, kotlin/Function4<androidx.appstate.dataflow.ui/UiContentScope, #A, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // androidx.appstate.dataflow.ui/UiContent|UiContent(androidx.appstate.dataflow.DataKey<0:0>;0:0;androidx.appstate.dataflow.DataflowRegistry?;kotlin.Function4<androidx.appstate.dataflow.ui.UiContentScope,0:0,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){0§<kotlin.Any>}[0]
+final fun androidx.appstate.dataflow.ui/androidx_appstate_dataflow_ui_UiContentScope$stableprop_getter(): kotlin/Int // androidx.appstate.dataflow.ui/androidx_appstate_dataflow_ui_UiContentScope$stableprop_getter|androidx_appstate_dataflow_ui_UiContentScope$stableprop_getter(){}[0]
