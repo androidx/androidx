@@ -89,10 +89,8 @@ public sealed interface MultiModalInjectionScope : InjectionScope {
     public fun trackpad(block: TrackpadInjectionScope.() -> Unit)
 }
 
-internal class MultiModalInjectionScopeImpl(
-    node: SemanticsNode,
-    private val testContext: TestContext,
-) : MultiModalInjectionScope, Density by node.layoutInfo.density {
+internal class MultiModalInjectionScopeImpl(node: SemanticsNode, testContext: TestContext) :
+    MultiModalInjectionScope, Density by node.layoutInfo.density {
     // TODO(b/133217292): Better error: explain which gesture couldn't be performed
     private var _semanticsNode: SemanticsNode? = node
     private val semanticsNode
@@ -112,12 +110,6 @@ internal class MultiModalInjectionScopeImpl(
             checkNotNull(_inputDispatcher) {
                 "Can't send gesture, InjectionScope has already been disposed"
             }
-
-    /** Returns whether anything is focused in the root that contains the node we interact with. */
-    internal fun hasFocusInRoot(): Boolean {
-        val node = semanticsNode
-        return testContext.testOwner.runOnUiThread { node.rootHasFocus }
-    }
 
     /**
      * Returns and stores the visible bounds of the [semanticsNode] we're interacting with. This

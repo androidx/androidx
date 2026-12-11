@@ -41,8 +41,6 @@ class KeyUpTest {
     fun setUp() {
         // Set content to a simple text field.
         rule.setContent { TestTextField() }
-        // Bring text field into focus by clicking on it.
-        rule.onNodeWithTag(TestTextField.Tag).performClick()
     }
 
     @Test
