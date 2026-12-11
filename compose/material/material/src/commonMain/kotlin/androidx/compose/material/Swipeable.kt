@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-@file:Suppress("Deprecation")
+@file:Suppress("DEPRECATION")
 
 package androidx.compose.material
 

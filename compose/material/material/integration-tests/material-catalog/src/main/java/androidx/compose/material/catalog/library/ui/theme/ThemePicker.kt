@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+@file:Suppress("DEPRECATION")
+
 package androidx.compose.material.catalog.library.ui.theme
 
 import androidx.compose.foundation.layout.Column

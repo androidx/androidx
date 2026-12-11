@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+@file:Suppress("DEPRECATION")
+
 package androidx.compose.material
 
 import androidx.annotation.FloatRange
@@ -27,6 +29,14 @@ import androidx.compose.ui.graphics.luminance
  *
  * See [LocalContentAlpha].
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. In Material 3, content alpha is not " +
+            "commonly used; use ColorScheme roles instead, such as onSurface (high emphasis) " +
+            "and onSurfaceVariant (medium emphasis). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public object ContentAlpha {
     /**
      * A high level of content alpha, used to represent high emphasis text such as input text in a
@@ -101,6 +111,16 @@ public object ContentAlpha {
  *
  * @sample androidx.compose.material.samples.ContentAlphaSample
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. In Material 3, content alpha is not " +
+            "commonly used, and components may override the alpha of LocalContentColor. " +
+            "Provide an opaque ColorScheme role (such as onSurface or onSurfaceVariant) " +
+            "through androidx.compose.material3.LocalContentColor, or set colors directly " +
+            "on components instead. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public val LocalContentAlpha: ProvidableCompositionLocal<Float> = compositionLocalOf { 1f }
 
 /**
