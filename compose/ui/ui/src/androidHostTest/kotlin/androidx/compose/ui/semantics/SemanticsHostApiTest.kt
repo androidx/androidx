@@ -828,6 +828,49 @@ class SemanticsHostApiTest {
     }
 
     /**
+     * Checks that a [SemanticsNode] kept across a `mergeDescendants` change resolves its bounds
+     * from the layout's current configuration, so it agrees with a newly fetched node.
+     */
+    @Test
+    fun boundsResolution_nodeKeptAcrossMergeDescendantsChange_matchesNewNode() {
+        var merge by mutableStateOf(false)
+        setContent {
+            // Total size = 18x18: pad(4) -> 10x10 (offset 4).
+            Box(
+                Modifier.testTag("box")
+                    .semantics { contentDescription = "outer" }
+                    .pad(4)
+                    .semantics(mergeDescendants = merge) {},
+                size = 10,
+            )
+        }
+
+        val keptWhileNotMerging = rule.runOnIdle { node("box") }
+        rule.runOnIdle {
+            assertThat(keptWhileNotMerging.boundsInRoot).isEqualTo(Rect(0f, 0f, 18f, 18f))
+        }
+
+        merge = true
+        val keptWhileMerging = rule.runOnIdle {
+            val newNode = node("box")
+            assertThat(newNode.boundsInRoot).isEqualTo(Rect(4f, 4f, 14f, 14f))
+            assertThat(keptWhileNotMerging.boundsInRoot).isEqualTo(newNode.boundsInRoot)
+            assertThat(keptWhileNotMerging.touchBoundsInRoot).isEqualTo(newNode.touchBoundsInRoot)
+            assertThat(keptWhileNotMerging.size).isEqualTo(newNode.size)
+            newNode
+        }
+
+        merge = false
+        rule.runOnIdle {
+            val newNode = node("box")
+            assertThat(newNode.boundsInRoot).isEqualTo(Rect(0f, 0f, 18f, 18f))
+            assertThat(keptWhileMerging.boundsInRoot).isEqualTo(newNode.boundsInRoot)
+            assertThat(keptWhileMerging.touchBoundsInRoot).isEqualTo(newNode.touchBoundsInRoot)
+            assertThat(keptWhileMerging.size).isEqualTo(newNode.size)
+        }
+    }
+
+    /**
      * Checks that `forEachSemanticsAncestor` walks past intermediate nodes without semantics to
      * find a scrollable ancestor (`verticalScrollAxisRange`).
      */
