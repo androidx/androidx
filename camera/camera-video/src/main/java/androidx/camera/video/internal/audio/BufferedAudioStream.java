@@ -21,6 +21,8 @@ import static androidx.camera.video.internal.audio.AudioUtils.sizeToFrameCount;
 import static androidx.core.util.Preconditions.checkArgument;
 import static androidx.core.util.Preconditions.checkState;
 
+import android.media.AudioDeviceInfo;
+
 import androidx.annotation.GuardedBy;
 import androidx.camera.core.Logger;
 import androidx.camera.core.impl.annotation.ExecutedBy;
@@ -40,6 +42,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RunnableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The class implements a buffered AudioStream.
@@ -71,6 +74,9 @@ public class BufferedAudioStream implements AudioStream {
 
     private final AtomicBoolean mIsStarted = new AtomicBoolean(false);
     private final AtomicBoolean mIsReleased = new AtomicBoolean(false);
+    // The latest field dimension to apply, or null if no task to apply it is scheduled.
+    private final AtomicReference<Float> mPendingMicrophoneFieldDimension =
+            new AtomicReference<>(null);
     private final BlockingQueue<AudioData> mAudioDataQueue = new LinkedBlockingQueue<>();
     // Buffers that have been fully consumed and can be reused by the producer. It is accessed by
     // both the producer and the consumer threads.
@@ -244,6 +250,48 @@ public class BufferedAudioStream implements AudioStream {
                 "executor can't be null with non-null callback.");
 
         mProducerExecutor.execute(() -> mAudioStream.setCallback(callback, executor));
+    }
+
+    @Override
+    public void setPreferredDevice(@Nullable AudioDeviceInfo device) {
+        checkNotReleasedOrThrow();
+
+        mProducerExecutor.execute(() -> {
+            if (!mIsReleased.get()) {
+                mAudioStream.setPreferredDevice(device);
+            }
+        });
+    }
+
+    @Override
+    public void setPreferredMicrophoneDirection(int direction) {
+        checkNotReleasedOrThrow();
+
+        mProducerExecutor.execute(() -> {
+            if (!mIsReleased.get()) {
+                mAudioStream.setPreferredMicrophoneDirection(direction);
+            }
+        });
+    }
+
+    @Override
+    public void setPreferredMicrophoneFieldDimension(float zoom) {
+        checkNotReleasedOrThrow();
+        checkArgument(zoom >= -1f && zoom <= 1f, "zoom " + zoom + " is not in the range [-1, 1].");
+
+        // The field dimension may be updated frequently, e.g. along with a zoom gesture. Only the
+        // latest value is applied, so that the updates don't flood the producer executor between
+        // the audio data collections. The value is applied in place of the first pending update,
+        // which is fine since it is independent of the other operations.
+        if (mPendingMicrophoneFieldDimension.getAndSet(zoom) != null) {
+            return;
+        }
+        mProducerExecutor.execute(() -> {
+            Float latestZoom = mPendingMicrophoneFieldDimension.getAndSet(null);
+            if (latestZoom != null && !mIsReleased.get()) {
+                mAudioStream.setPreferredMicrophoneFieldDimension(latestZoom);
+            }
+        });
     }
 
     private void checkNotReleasedOrThrow() {

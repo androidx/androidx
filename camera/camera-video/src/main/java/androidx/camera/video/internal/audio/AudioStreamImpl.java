@@ -28,11 +28,14 @@ import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.AudioRecordingConfiguration;
+import android.media.AudioRouting;
 import android.media.AudioTimestamp;
+import android.media.MicrophoneDirection;
 import android.os.Build;
 
 import androidx.annotation.RequiresApi;
@@ -66,6 +69,8 @@ import java.util.concurrent.atomic.AtomicReference;
 public class AudioStreamImpl implements AudioStream {
     private static final String TAG = "AudioStreamImpl";
     private static final long DIFF_LIMIT_FROM_SYSTEM_TIME_NS = MILLISECONDS.toNanos(500L);
+    // The default field dimension of AudioRecord.setPreferredMicrophoneFieldDimension().
+    private static final float DEFAULT_MICROPHONE_FIELD_DIMENSION = 0f;
 
     private volatile @NonNull AudioRecord mAudioRecord;
     private final AudioSettings mSettings;
@@ -77,12 +82,25 @@ public class AudioStreamImpl implements AudioStream {
     private final AudioTimestamp mAudioTimestamp = new AudioTimestamp();
     private final boolean mHasAudioTimestampQuirk;
     private volatile @Nullable Context mAttributionContext;
-    private @Nullable AudioStreamCallback mAudioStreamCallback;
-    private @Nullable Executor mCallbackExecutor;
+    private volatile @Nullable AudioStreamCallback mAudioStreamCallback;
+    private volatile @Nullable Executor mCallbackExecutor;
     private long mTotalFramesRead;
     private AudioManager.@Nullable AudioRecordingCallback mAudioRecordingCallback;
     private boolean mIsAudioRecordingCallbackRegistered = false;
     private boolean mShouldFallbackToSystemTime = false;
+    private volatile @Nullable AudioDeviceInfo mPreferredDevice;
+    private int mPreferredMicrophoneDirection = MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED;
+    // Whether mPreferredMicrophoneDirection is applied to mAudioRecord. A new AudioRecord uses
+    // the unspecified direction. Like the other non-volatile fields, they are only accessed on
+    // the thread of this class.
+    private boolean mIsMicrophoneDirectionApplied = true;
+    private float mPreferredMicrophoneFieldDimension = DEFAULT_MICROPHONE_FIELD_DIMENSION;
+    // Whether mPreferredMicrophoneFieldDimension is applied to mAudioRecord. A new AudioRecord
+    // uses the default field dimension.
+    private boolean mIsMicrophoneFieldDimensionApplied = true;
+    private final AtomicReference<AudioDeviceInfo> mNotifiedRoutedDevice = new AtomicReference<>();
+    private final AudioRouting.OnRoutingChangedListener mRoutingChangedListener =
+            this::notifyRoutedDeviceOf;
 
     /**
      * Creates an AudioStreamImpl for the given settings.
@@ -152,7 +170,7 @@ public class AudioStreamImpl implements AudioStream {
     @Override
     public void start() throws AudioStreamException {
         checkNotReleasedOrThrow();
-        if (mIsStarted.getAndSet(true)) {
+        if (mIsStarted.get()) {
             return;
         }
 
@@ -166,10 +184,13 @@ public class AudioStreamImpl implements AudioStream {
         mNotifiedSilenceState.set(null);
         mAudioRecord.startRecording();
         if (mAudioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
-            mIsStarted.set(false);
             throw new AudioStreamException("Unable to start AudioRecord with state: "
                     + mAudioRecord.getRecordingState());
         }
+        mIsStarted.set(true);
+        // Always notify the routed device on start, even if it is unknown, so that a device
+        // notified before the stream was stopped isn't kept.
+        notifyRoutedDevice(mAudioRecord.getRoutedDevice(), /*forceNotify=*/true);
         if (Build.VERSION.SDK_INT >= 29) {
             AudioRecordingConfiguration config = Api29Impl.getActiveRecordingConfiguration(
                     mAudioRecord);
@@ -202,9 +223,24 @@ public class AudioStreamImpl implements AudioStream {
             // moved from the released AudioRecord to the re-created one so that silence state
             // changes are still reported for the following recordings.
             unregisterAudioRecordingCallback();
+            unregisterRoutingChangedListener();
+            mIsMicrophoneDirectionApplied = false;
+            mIsMicrophoneFieldDimensionApplied = false;
             mAudioRecord.release();
             mAudioRecord = createAudioRecord(mBufferSize, mSettings, mAttributionContext);
+            applyPreferredDevice();
+            if (mPreferredMicrophoneDirection != MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED) {
+                applyPreferredMicrophoneDirection();
+            } else {
+                mIsMicrophoneDirectionApplied = true;
+            }
+            if (mPreferredMicrophoneFieldDimension != DEFAULT_MICROPHONE_FIELD_DIMENSION) {
+                applyPreferredMicrophoneFieldDimension();
+            } else {
+                mIsMicrophoneFieldDimensionApplied = true;
+            }
             registerAudioRecordingCallback();
+            registerRoutingChangedListener();
         }
     }
 
@@ -214,11 +250,63 @@ public class AudioStreamImpl implements AudioStream {
             return;
         }
         mAttributionContext = null;
+        mPreferredDevice = null;
         try {
             unregisterAudioRecordingCallback();
+            unregisterRoutingChangedListener();
         } finally {
             mAudioRecord.release();
         }
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The preference is applied to the underlying {@link AudioRecord} immediately, and is kept
+     * when the {@link AudioRecord} is re-created.
+     */
+    @Override
+    public void setPreferredDevice(@Nullable AudioDeviceInfo device) {
+        checkNotReleasedOrThrow();
+        mPreferredDevice = device;
+        applyPreferredDevice();
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The direction is applied to the underlying {@link AudioRecord} unless it is already
+     * applied, and is kept when the {@link AudioRecord} is re-created. It is ignored below API 29.
+     */
+    @Override
+    public void setPreferredMicrophoneDirection(int direction) {
+        checkNotReleasedOrThrow();
+        if (mPreferredMicrophoneDirection == direction && mIsMicrophoneDirectionApplied) {
+            return;
+        }
+        mPreferredMicrophoneDirection = direction;
+        mIsMicrophoneDirectionApplied = false;
+        applyPreferredMicrophoneDirection();
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The field dimension is applied to the underlying {@link AudioRecord} unless it is
+     * already applied, and is kept when the {@link AudioRecord} is re-created. It is ignored below
+     * API 29.
+     */
+    @Override
+    public void setPreferredMicrophoneFieldDimension(float zoom) {
+        checkNotReleasedOrThrow();
+        checkArgument(zoom >= -1f && zoom <= 1f, "zoom " + zoom + " is not in the range [-1, 1].");
+        // Compare with == so that -0 and 0 are treated as the same value. NaN is rejected above.
+        if (mPreferredMicrophoneFieldDimension == zoom && mIsMicrophoneFieldDimensionApplied) {
+            return;
+        }
+        mPreferredMicrophoneFieldDimension = zoom;
+        mIsMicrophoneFieldDimensionApplied = false;
+        applyPreferredMicrophoneFieldDimension();
     }
 
     /**
@@ -261,6 +349,88 @@ public class AudioStreamImpl implements AudioStream {
         mCallbackExecutor = executor;
         unregisterAudioRecordingCallback();
         registerAudioRecordingCallback();
+        unregisterRoutingChangedListener();
+        registerRoutingChangedListener();
+    }
+
+    private void applyPreferredMicrophoneDirection() {
+        if (Build.VERSION.SDK_INT < 29) {
+            mIsMicrophoneDirectionApplied = true;
+            return;
+        }
+        int direction = mPreferredMicrophoneDirection;
+        mIsMicrophoneDirectionApplied = Api29Impl.setPreferredMicrophoneDirection(mAudioRecord,
+                direction);
+        if (!mIsMicrophoneDirectionApplied) {
+            Logger.w(TAG, "Unable to set preferred microphone direction: " + direction);
+        }
+    }
+
+    private void applyPreferredMicrophoneFieldDimension() {
+        if (Build.VERSION.SDK_INT < 29) {
+            mIsMicrophoneFieldDimensionApplied = true;
+            return;
+        }
+        float zoom = mPreferredMicrophoneFieldDimension;
+        mIsMicrophoneFieldDimensionApplied = Api29Impl.setPreferredMicrophoneFieldDimension(
+                mAudioRecord, zoom);
+        if (!mIsMicrophoneFieldDimensionApplied) {
+            Logger.w(TAG, "Unable to set preferred microphone field dimension: " + zoom);
+        }
+    }
+
+    private void applyPreferredDevice() {
+        AudioDeviceInfo device = mPreferredDevice;
+        if (!mAudioRecord.setPreferredDevice(device)) {
+            Logger.w(TAG, "Unable to set preferred input device: "
+                    + (device != null ? "id=" + device.getId() + ", type=" + device.getType()
+                    : null));
+        }
+    }
+
+    /**
+     * Notifies the routed device of the given router if it is the current {@link #mAudioRecord}
+     * and the stream is started.
+     *
+     * <p>This is called by the routing listener on another thread. Like the silence state, a
+     * change that races with {@link #start()} or {@link #stop()} may be reported out of order,
+     * until the next routing change.
+     */
+    private void notifyRoutedDeviceOf(@NonNull AudioRouting router) {
+        if (!mIsStarted.get() || mIsReleased.get() || router != mAudioRecord) {
+            return;
+        }
+        notifyRoutedDevice(router.getRoutedDevice(), /*forceNotify=*/false);
+    }
+
+    /** Notifies the routed device if it is changed or {@code forceNotify} is {@code true}. */
+    private void notifyRoutedDevice(@Nullable AudioDeviceInfo routedDevice,
+            boolean forceNotify) {
+        Executor executor = mCallbackExecutor;
+        AudioStreamCallback callback = mAudioStreamCallback;
+        if (executor != null && callback != null) {
+            AudioDeviceInfo previous = mNotifiedRoutedDevice.getAndSet(routedDevice);
+            if (forceNotify || !Objects.equals(previous, routedDevice)) {
+                executor.execute(() -> callback.onRoutedDeviceChanged(routedDevice));
+            }
+        }
+    }
+
+    /**
+     * Registers {@link #mRoutingChangedListener} on the current {@link #mAudioRecord}.
+     *
+     * <p>Does nothing if no {@link AudioStreamCallback} is set. The listener isn't called on the
+     * thread of this class, and forwards the routed device to {@link #mCallbackExecutor}.
+     */
+    private void registerRoutingChangedListener() {
+        if (mAudioStreamCallback == null || mCallbackExecutor == null) {
+            return;
+        }
+        mAudioRecord.addOnRoutingChangedListener(mRoutingChangedListener, null);
+    }
+
+    private void unregisterRoutingChangedListener() {
+        mAudioRecord.removeOnRoutingChangedListener(mRoutingChangedListener);
     }
 
     void notifySilenced(boolean isSilenced) {

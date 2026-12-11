@@ -18,6 +18,9 @@ package androidx.camera.video;
 
 import static androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP;
 
+import android.media.AudioDeviceInfo;
+
+import androidx.annotation.FloatRange;
 import androidx.annotation.RestrictTo;
 import androidx.camera.core.impl.utils.CloseGuardHelper;
 import androidx.core.util.Consumer;
@@ -189,6 +192,84 @@ public final class Recording implements AutoCloseable {
             throw new IllegalStateException("The recording has been stopped.");
         }
         mRecorder.mute(this, muted);
+    }
+
+    /**
+     * Sets the preferred input device to record audio from while the recording is in progress.
+     *
+     * <p>The device is applied to the in-progress recording without stopping it. Changing the
+     * device may cause a brief interruption in the recorded audio. To set the initial preferred
+     * device, use {@link PendingRecording#withPreferredAudioDevice(AudioDeviceInfo)}.
+     *
+     * <p>The device is applied with
+     * {@link android.media.AudioRecord#setPreferredDevice(AudioDeviceInfo)}. The device actually
+     * used for recording may differ from the preferred one and is reported by
+     * {@link AudioStats#getRoutedAudioDevice()}.
+     *
+     * <p>This is a no-op if audio isn't enabled with {@link PendingRecording#withAudioEnabled()}.
+     *
+     * @param device the preferred input device, or {@code null} to restore the default routing
+     * @throws IllegalArgumentException if {@code device} is not an input device.
+     * @throws IllegalStateException if the recording has been stopped.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY)
+    public void setPreferredAudioDevice(@Nullable AudioDeviceInfo device) {
+        Preconditions.checkArgument(device == null || device.isSource(),
+                device + " is not an input device.");
+        if (mIsClosed.get()) {
+            throw new IllegalStateException("The recording has been stopped.");
+        }
+        mRecorder.setPreferredAudioDevice(this, device);
+    }
+
+    /**
+     * Sets the preferred microphone direction while the recording is in progress.
+     *
+     * <p>For example, the direction can be changed when switching between the front and back
+     * cameras. The direction is applied to the in-progress recording without stopping it, with
+     * {@link android.media.AudioRecord#setPreferredMicrophoneDirection(int)} on API 29 and above.
+     * It is ignored on lower API levels. To set the initial direction, use
+     * {@link PendingRecording#withPreferredMicrophoneDirection(int)}.
+     *
+     * <p>This is a no-op if audio isn't enabled with {@link PendingRecording#withAudioEnabled()}.
+     *
+     * @param direction the preferred microphone direction, one of the
+     * {@link android.media.MicrophoneDirection} constants
+     * @throws IllegalStateException if the recording has been stopped.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY)
+    public void setPreferredMicrophoneDirection(int direction) {
+        if (mIsClosed.get()) {
+            throw new IllegalStateException("The recording has been stopped.");
+        }
+        mRecorder.setPreferredMicrophoneDirection(this, direction);
+    }
+
+    /**
+     * Sets the preferred microphone field dimension while the recording is in progress.
+     *
+     * <p>For example, the field dimension can be changed when the camera zoom changes. It is
+     * applied to the in-progress recording without stopping it, with
+     * {@link android.media.AudioRecord#setPreferredMicrophoneFieldDimension(float)} on API 29 and
+     * above. It is ignored on lower API levels. To set the initial field dimension, use
+     * {@link PendingRecording#withPreferredMicrophoneFieldDimension(float)}.
+     *
+     * <p>This is a no-op if audio isn't enabled with {@link PendingRecording#withAudioEnabled()}.
+     *
+     * @param zoom the preferred microphone field dimension, from -1 (wide angle) through 0 (no
+     * zoom) to 1 (maximum zoom)
+     * @throws IllegalArgumentException if {@code zoom} is not in the range [-1, 1].
+     * @throws IllegalStateException if the recording has been stopped.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY)
+    public void setPreferredMicrophoneFieldDimension(
+            @FloatRange(from = -1.0, to = 1.0) float zoom) {
+        Preconditions.checkArgument(zoom >= -1f && zoom <= 1f,
+                "zoom " + zoom + " is not in the range [-1, 1].");
+        if (mIsClosed.get()) {
+            throw new IllegalStateException("The recording has been stopped.");
+        }
+        mRecorder.setPreferredMicrophoneFieldDimension(this, zoom);
     }
 
     /**

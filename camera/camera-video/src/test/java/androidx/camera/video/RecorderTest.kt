@@ -21,12 +21,14 @@ import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
+import android.media.AudioDeviceInfo
 import android.media.MediaCodec
 import android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface
 import android.media.MediaFormat
 import android.media.MediaFormat.MIMETYPE_VIDEO_AVC
 import android.media.MediaFormat.MIMETYPE_VIDEO_HEVC
 import android.media.MediaRecorder
+import android.media.MicrophoneDirection
 import android.net.Uri
 import android.os.Looper
 import android.os.ParcelFileDescriptor
@@ -77,6 +79,7 @@ import androidx.camera.video.VideoRecordEvent.Finalize.ERROR_RECORDER_ERROR
 import androidx.camera.video.VideoRecordEvent.Finalize.ERROR_SOURCE_INACTIVE
 import androidx.camera.video.VideoRecordEvent.Pause
 import androidx.camera.video.VideoRecordEvent.Resume
+import androidx.camera.video.VideoRecordEvent.Status
 import androidx.camera.video.internal.BufferProvider
 import androidx.camera.video.internal.OutputStorage
 import androidx.camera.video.internal.audio.AudioSettings
@@ -113,6 +116,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.nio.ByteBuffer
+import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
@@ -133,7 +137,11 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
 import org.robolectric.annotation.internal.DoNotInstrument
+import org.robolectric.shadows.AudioDeviceInfoBuilder
 import org.robolectric.shadows.MediaCodecInfoBuilder
 import org.robolectric.shadows.ShadowMediaCodecList
 
@@ -1060,6 +1068,366 @@ class RecorderTest {
             .isEqualTo(AudioStats.AUDIO_STATE_ACTIVE)
 
         recording2.stopAndVerify()
+    }
+
+    @Test
+    @Config(shadows = [ShadowInputAudioDeviceInfo::class])
+    fun preferredAudioDevice_withPendingRecording_isAppliedToAudioStream() {
+        // Arrange.
+        val audioStream = createFakeAudioStream()
+        val recorder = createRecorder(audioStreamFactory = { _, _ -> audioStream })
+        val device = createAudioDevice(AudioDeviceInfo.TYPE_USB_DEVICE)
+
+        // Act.
+        val recording = startRecordingWithAudio(recorder) { withPreferredAudioDevice(device) }
+        idle(recorder)
+
+        // Assert: the preference is applied before the audio stream is started.
+        audioStream.verifyStartCall(CallTimes(1), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+        assertThat(audioStream.preferredDeviceAtStart).isSameInstanceAs(device)
+        recording.close()
+    }
+
+    @Test
+    fun preferredMicrophoneDirection_withPendingRecording_isAppliedBeforeAudioStreamStarts() {
+        // Arrange.
+        val audioStream = createFakeAudioStream()
+        val recorder = createRecorder(audioStreamFactory = { _, _ -> audioStream })
+
+        // Act.
+        val recording =
+            startRecordingWithAudio(recorder) {
+                withPreferredMicrophoneDirection(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+            }
+        idle(recorder)
+
+        // Assert.
+        audioStream.verifyStartCall(CallTimes(1), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+        assertThat(audioStream.preferredMicrophoneDirectionAtStart)
+            .isEqualTo(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+        recording.close()
+    }
+
+    @Test
+    fun setPreferredMicrophoneDirection_whileRecording_isAppliedToAudioStream() {
+        // Arrange.
+        val audioStream = createFakeAudioStream()
+        val recorder = createRecorder(audioStreamFactory = { _, _ -> audioStream })
+        val recording = startRecordingWithAudio(recorder)
+        idle(recorder)
+        audioStream.verifyStartCall(CallTimes(1), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+
+        // Act.
+        recording.setPreferredMicrophoneDirection(MicrophoneDirection.MIC_DIRECTION_AWAY_FROM_USER)
+        idle(recorder)
+
+        // Assert: the default direction is applied when the audio source starts, then the new
+        // direction.
+        audioStream.verifySetPreferredMicrophoneDirectionCall(
+            CallTimes(2),
+            VERIFY_AUDIO_STREAM_TIMEOUT_MS,
+        )
+        assertThat(audioStream.microphoneDirectionHistory)
+            .containsExactly(
+                MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED,
+                MicrophoneDirection.MIC_DIRECTION_AWAY_FROM_USER,
+            )
+            .inOrder()
+        recording.close()
+    }
+
+    @Test
+    fun preferredMicrophoneDirection_isResetForFollowingRecording() {
+        // Arrange: finalize a recording with a preferred microphone direction.
+        val audioStream = createFakeAudioStream()
+        val recorder = createRecorder(audioStreamFactory = { _, _ -> audioStream })
+        val events1 = Collections.synchronizedList(mutableListOf<VideoRecordEvent>())
+        val recording1 =
+            startRecordingWithAudio(recorder, events1) {
+                withPreferredMicrophoneDirection(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+            }
+        idle(recorder)
+        audioStream.verifyStartCall(CallTimes(1), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+        recording1.stop()
+        val deadline = TimeSource.Monotonic.markNow() + VERIFY_AUDIO_STREAM_TIMEOUT_MS.milliseconds
+        while (
+            synchronized(events1) { events1.none { it is VideoRecordEvent.Finalize } } &&
+                !deadline.hasPassedNow()
+        ) {
+            idle(recorder)
+        }
+        assertThat(synchronized(events1) { events1.lastOrNull() })
+            .isInstanceOf(VideoRecordEvent.Finalize::class.java)
+
+        // Act: start a recording with the default direction.
+        val recording2 = startRecordingWithAudio(recorder)
+        idle(recorder)
+
+        // Assert.
+        audioStream.verifyStartCall(CallTimes(2), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+        assertThat(audioStream.preferredMicrophoneDirectionAtStart)
+            .isEqualTo(MicrophoneDirection.MIC_DIRECTION_UNSPECIFIED)
+        recording2.close()
+    }
+
+    @Test
+    fun preferredMicrophoneFieldDimension_withPendingRecording_isAppliedBeforeAudioStreamStarts() {
+        // Arrange.
+        val audioStream = createFakeAudioStream()
+        val recorder = createRecorder(audioStreamFactory = { _, _ -> audioStream })
+
+        // Act.
+        val recording =
+            startRecordingWithAudio(recorder) { withPreferredMicrophoneFieldDimension(0.5f) }
+        idle(recorder)
+
+        // Assert.
+        audioStream.verifyStartCall(CallTimes(1), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+        assertThat(audioStream.preferredMicrophoneFieldDimensionAtStart).isEqualTo(0.5f)
+        recording.close()
+    }
+
+    @Test
+    fun setPreferredMicrophoneFieldDimension_whileRecording_isAppliedToAudioStream() {
+        // Arrange.
+        val audioStream = createFakeAudioStream()
+        val recorder = createRecorder(audioStreamFactory = { _, _ -> audioStream })
+        val recording = startRecordingWithAudio(recorder)
+        idle(recorder)
+        audioStream.verifyStartCall(CallTimes(1), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+
+        // Act.
+        recording.setPreferredMicrophoneFieldDimension(-1f)
+        idle(recorder)
+
+        // Assert: Recorder forwards the default field dimension when the audio source starts,
+        // then the new field dimension.
+        audioStream.verifySetPreferredMicrophoneFieldDimensionCall(
+            CallTimes(2),
+            VERIFY_AUDIO_STREAM_TIMEOUT_MS,
+        )
+        assertThat(audioStream.microphoneFieldDimensionHistory).containsExactly(0f, -1f).inOrder()
+        recording.close()
+    }
+
+    @Test
+    fun setPreferredMicrophoneFieldDimension_outOfRange_throwsException() {
+        val recorder = createRecorder()
+        val recording = startRecordingWithAudio(recorder)
+
+        for (zoom in
+            listOf(-1.1f, 1.1f, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                recording.setPreferredMicrophoneFieldDimension(zoom)
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                recorder
+                    .prepareRecording(context, createFileOutputOptions())
+                    .withPreferredMicrophoneFieldDimension(zoom)
+            }
+        }
+        recording.close()
+    }
+
+    @Test
+    fun setPreferredMicrophoneFieldDimension_boundaryValues_areAccepted() {
+        val recorder = createRecorder()
+        val recording = startRecordingWithAudio(recorder)
+
+        for (zoom in listOf(-1f, 1f)) {
+            recording.setPreferredMicrophoneFieldDimension(zoom)
+            recorder
+                .prepareRecording(context, createFileOutputOptions())
+                .withPreferredMicrophoneFieldDimension(zoom)
+        }
+        recording.close()
+    }
+
+    @Test
+    fun preferredMicrophoneFieldDimension_isResetForFollowingRecording() {
+        // Arrange: finalize a recording with a preferred microphone field dimension.
+        val audioStream = createFakeAudioStream()
+        val recorder = createRecorder(audioStreamFactory = { _, _ -> audioStream })
+        val events1 = Collections.synchronizedList(mutableListOf<VideoRecordEvent>())
+        val recording1 =
+            startRecordingWithAudio(recorder, events1) {
+                withPreferredMicrophoneFieldDimension(0.5f)
+            }
+        idle(recorder)
+        audioStream.verifyStartCall(CallTimes(1), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+        assertThat(audioStream.preferredMicrophoneFieldDimensionAtStart).isEqualTo(0.5f)
+        recording1.stop()
+        val deadline = TimeSource.Monotonic.markNow() + VERIFY_AUDIO_STREAM_TIMEOUT_MS.milliseconds
+        while (
+            synchronized(events1) { events1.none { it is VideoRecordEvent.Finalize } } &&
+                !deadline.hasPassedNow()
+        ) {
+            idle(recorder)
+        }
+        assertThat(synchronized(events1) { events1.lastOrNull() })
+            .isInstanceOf(VideoRecordEvent.Finalize::class.java)
+
+        // Act: start a recording with the default field dimension.
+        val recording2 = startRecordingWithAudio(recorder)
+        idle(recorder)
+
+        // Assert.
+        audioStream.verifyStartCall(CallTimes(2), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+        assertThat(audioStream.preferredMicrophoneFieldDimensionAtStart).isEqualTo(0f)
+        recording2.close()
+    }
+
+    @Test
+    fun setPreferredMicrophoneFieldDimension_afterStopped_throwsException() {
+        val recorder = createRecorder()
+        val recording = startRecordingWithAudio(recorder)
+        recording.stop()
+
+        assertThrows(IllegalStateException::class.java) {
+            recording.setPreferredMicrophoneFieldDimension(0.5f)
+        }
+    }
+
+    @Test
+    fun setPreferredMicrophoneDirection_afterStopped_throwsException() {
+        val recorder = createRecorder()
+        val recording = startRecordingWithAudio(recorder)
+        recording.stop()
+
+        assertThrows(IllegalStateException::class.java) {
+            recording.setPreferredMicrophoneDirection(
+                MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER
+            )
+        }
+    }
+
+    @Test
+    @Config(shadows = [ShadowInputAudioDeviceInfo::class])
+    fun setPreferredAudioDevice_whileRecording_isAppliedToAudioStream() {
+        // Arrange.
+        val audioStream = createFakeAudioStream()
+        val recorder = createRecorder(audioStreamFactory = { _, _ -> audioStream })
+        val recording = startRecordingWithAudio(recorder)
+        idle(recorder)
+        audioStream.verifyStartCall(CallTimes(1), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+        val device = createAudioDevice(AudioDeviceInfo.TYPE_USB_DEVICE)
+
+        // Act.
+        recording.setPreferredAudioDevice(device)
+        idle(recorder)
+
+        // Assert: the default (null) preference is applied when the audio source starts, then
+        // the new preference. Null calls aren't counted by verifySetPreferredDeviceCall.
+        audioStream.verifySetPreferredDeviceCall(CallTimes(1), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+        assertThat(audioStream.preferredDeviceHistory).containsExactly(null, device).inOrder()
+        recording.close()
+    }
+
+    @Test
+    @Config(shadows = [ShadowInputAudioDeviceInfo::class])
+    fun routedAudioDevice_isNotReportedForFollowingRecordingWithoutAudio() {
+        // Arrange: report a routed device during a recording with audio.
+        val audioStream = createFakeAudioStream()
+        val recorder = createRecorder(audioStreamFactory = { _, _ -> audioStream })
+        val usbMic = createAudioDevice(AudioDeviceInfo.TYPE_USB_DEVICE)
+        val recording1 = createRecording(recorder, withAudio = true).startAndVerify().sendFrames()
+        audioStream.notifyRoutedDevice(usbMic)
+        idle(recorder)
+        assertThat(recorder.mRoutedAudioDevice).isSameInstanceAs(usbMic)
+        recording1.stopAndVerify()
+
+        // Act: the routed device changes between recordings and during a recording without
+        // audio.
+        audioStream.notifyRoutedDevice(createAudioDevice(AudioDeviceInfo.TYPE_BUILTIN_MIC))
+        idle(recorder)
+        val recording2 = createRecording(recorder, withAudio = false).startAndVerify().sendFrames()
+        audioStream.notifyRoutedDevice(usbMic)
+        idle(recorder)
+
+        // Assert.
+        assertThat(recorder.mRoutedAudioDevice).isNull()
+        recording2.stopAndVerify()
+    }
+
+    @Test
+    @Config(shadows = [ShadowInputAudioDeviceInfo::class])
+    fun routedAudioDevice_isClearedOnAudioSourceError() {
+        // Arrange.
+        val failRead = AtomicBoolean(false)
+        val audioStream = createFakeAudioStream(readFailureProvider = { failRead.get() })
+        val recorder = createRecorder(audioStreamFactory = { _, _ -> audioStream })
+        val recording = createRecording(recorder, withAudio = true).startAndVerify().sendFrames()
+        audioStream.notifyRoutedDevice(createAudioDevice(AudioDeviceInfo.TYPE_USB_DEVICE))
+        idle(recorder)
+        assertThat(recorder.mRoutedAudioDevice).isNotNull()
+
+        // Act: the audio stream fails to read, then reports another routed device.
+        failRead.set(true)
+        waitForAudioState(recorder, AudioState.ERROR_SOURCE)
+        audioStream.notifyRoutedDevice(createAudioDevice(AudioDeviceInfo.TYPE_BUILTIN_MIC))
+        idle(recorder)
+
+        // Assert.
+        assertThat(recorder.mAudioState).isEqualTo(AudioState.ERROR_SOURCE)
+        assertThat(recorder.mRoutedAudioDevice).isNull()
+        recording.sendFrames().stopAndVerify()
+    }
+
+    @Test
+    @Config(shadows = [ShadowInputAudioDeviceInfo::class])
+    fun routedAudioDeviceChanged_isReportedInAudioStats() {
+        // Arrange.
+        val audioStream = createFakeAudioStream()
+        val recorder = createRecorder(audioStreamFactory = { _, _ -> audioStream })
+        val events = Collections.synchronizedList(mutableListOf<VideoRecordEvent>())
+        val recording = startRecordingWithAudio(recorder, events)
+        idle(recorder)
+        audioStream.verifyStartCall(CallTimes(1), VERIFY_AUDIO_STREAM_TIMEOUT_MS)
+        val device = createAudioDevice(AudioDeviceInfo.TYPE_USB_DEVICE)
+
+        // Act.
+        audioStream.notifyRoutedDevice(device)
+        idle(recorder)
+
+        // Assert.
+        val routedDevices =
+            synchronized(events) {
+                events.filterIsInstance<Status>().map {
+                    it.recordingStats.audioStats.routedAudioDevice
+                }
+            }
+        assertThat(routedDevices).contains(device)
+        recording.close()
+    }
+
+    @Test
+    @Config(shadows = [ShadowInputAudioDeviceInfo::class])
+    fun setPreferredAudioDevice_withOutputDevice_throwsException() {
+        val recorder = createRecorder()
+        val outputDevice = createAudioDevice(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+        val recording = startRecordingWithAudio(recorder)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            recording.setPreferredAudioDevice(outputDevice)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            recorder
+                .prepareRecording(context, createFileOutputOptions())
+                .withPreferredAudioDevice(outputDevice)
+        }
+        recording.close()
+    }
+
+    @Test
+    @Config(shadows = [ShadowInputAudioDeviceInfo::class])
+    fun setPreferredAudioDevice_afterStopped_throwsException() {
+        val recorder = createRecorder()
+        val recording = startRecordingWithAudio(recorder)
+        recording.stop()
+
+        assertThrows(IllegalStateException::class.java) {
+            recording.setPreferredAudioDevice(createAudioDevice(AudioDeviceInfo.TYPE_USB_DEVICE))
+        }
     }
 
     @Test
@@ -3061,6 +3429,21 @@ class RecorderTest {
             asPersistentRecording = asPersistentRecording,
         )
 
+    @SuppressLint("MissingPermission")
+    private fun startRecordingWithAudio(
+        recorder: Recorder,
+        events: MutableList<VideoRecordEvent> = mutableListOf(),
+        configure: PendingRecording.() -> Unit = {},
+    ): androidx.camera.video.Recording =
+        recorder
+            .prepareRecording(context, createFileOutputOptions())
+            .withAudioEnabled()
+            .apply(configure)
+            .start(directExecutor()) { events.add(it) }
+
+    private fun createAudioDevice(type: Int): AudioDeviceInfo =
+        AudioDeviceInfoBuilder.newBuilder().setType(type).build()
+
     private fun idle(recorder: Recorder) {
         idleMainLooper()
         recorder.mAudioSource?.let { audioSource ->
@@ -3157,6 +3540,18 @@ class RecorderTest {
                 delegate.release()
             }
         }
+    }
+
+    /**
+     * Makes [AudioDeviceInfo.isSource] reflect the device type, since devices built by
+     * [AudioDeviceInfoBuilder] are never input devices.
+     */
+    @Implements(AudioDeviceInfo::class)
+    class ShadowInputAudioDeviceInfo {
+        @RealObject private lateinit var realAudioDeviceInfo: AudioDeviceInfo
+
+        @Implementation
+        fun isSource(): Boolean = realAudioDeviceInfo.type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
     }
 
     private companion object {

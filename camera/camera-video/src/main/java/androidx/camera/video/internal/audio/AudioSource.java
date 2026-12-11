@@ -19,6 +19,7 @@ package androidx.camera.video.internal.audio;
 import static androidx.camera.video.internal.audio.AudioSource.InternalState.CONFIGURED;
 import static androidx.camera.video.internal.audio.AudioSource.InternalState.RELEASED;
 import static androidx.camera.video.internal.audio.AudioSource.InternalState.STARTED;
+import static androidx.core.util.Preconditions.checkArgument;
 import static androidx.core.util.Preconditions.checkState;
 
 import static java.util.Objects.requireNonNull;
@@ -27,6 +28,7 @@ import static java.util.concurrent.TimeUnit.NANOSECONDS;
 
 import android.Manifest;
 import android.content.Context;
+import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 
@@ -246,6 +248,14 @@ public final class AudioSource {
                 notifySilenced();
             }
         }
+
+        @ExecutedBy("mExecutor")
+        @Override
+        public void onRoutedDeviceChanged(@Nullable AudioDeviceInfo routedDevice) {
+            if (mState == STARTED) {
+                notifyRoutedDevice(routedDevice);
+            }
+        }
     }
 
     /**
@@ -426,6 +436,78 @@ public final class AudioSource {
         mExecutor.execute(() -> muteInternal(muted));
     }
 
+    /**
+     * Sets the preferred input device of the audio source.
+     *
+     * <p>The preference can be changed at any time before the audio source is released, including
+     * while it is started. The routed device is reported by
+     * {@link AudioSourceCallback#onRoutedDeviceChanged(AudioDeviceInfo)}.
+     *
+     * @param device the preferred input device, or {@code null} to use the default routing.
+     */
+    public void setPreferredDevice(@Nullable AudioDeviceInfo device) {
+        mExecutor.execute(() -> {
+            switch (mState) {
+                case CONFIGURED:
+                    // Fall-through
+                case STARTED:
+                    mAudioStream.setPreferredDevice(device);
+                    break;
+                case RELEASED:
+                    Logger.w(TAG, "AudioSource is released. "
+                            + "Calling setPreferredDevice() is a no-op.");
+            }
+        });
+    }
+
+    /**
+     * Sets the preferred microphone direction of the audio source.
+     *
+     * <p>The direction can be changed at any time before the audio source is released, including
+     * while it is started.
+     *
+     * @param direction the preferred microphone direction, one of the
+     * {@link android.media.MicrophoneDirection} constants.
+     */
+    public void setPreferredMicrophoneDirection(int direction) {
+        mExecutor.execute(() -> {
+            switch (mState) {
+                case CONFIGURED:
+                    // Fall-through
+                case STARTED:
+                    mAudioStream.setPreferredMicrophoneDirection(direction);
+                    break;
+                case RELEASED:
+                    Logger.w(TAG, "AudioSource is released. "
+                            + "Calling setPreferredMicrophoneDirection() is a no-op.");
+            }
+        });
+    }
+
+    /**
+     * Sets the preferred microphone field dimension of the audio source.
+     *
+     * <p>The field dimension can be changed at any time before the audio source is released,
+     * including while it is started.
+     *
+     * @param zoom the preferred microphone field dimension, in the range [-1, 1].
+     */
+    public void setPreferredMicrophoneFieldDimension(float zoom) {
+        checkArgument(zoom >= -1f && zoom <= 1f, "zoom " + zoom + " is not in the range [-1, 1].");
+        mExecutor.execute(() -> {
+            switch (mState) {
+                case CONFIGURED:
+                    // Fall-through
+                case STARTED:
+                    mAudioStream.setPreferredMicrophoneFieldDimension(zoom);
+                    break;
+                case RELEASED:
+                    Logger.w(TAG, "AudioSource is released. "
+                            + "Calling setPreferredMicrophoneFieldDimension() is a no-op.");
+            }
+        });
+    }
+
     @ExecutedBy("mExecutor")
     private void muteInternal(boolean muted) {
         switch (mState) {
@@ -588,6 +670,15 @@ public final class AudioSource {
     }
 
     @ExecutedBy("mExecutor")
+    void notifyRoutedDevice(@Nullable AudioDeviceInfo routedDevice) {
+        Executor executor = mCallbackExecutor;
+        AudioSourceCallback callback = mAudioSourceCallback;
+        if (executor != null && callback != null) {
+            executor.execute(() -> callback.onRoutedDeviceChanged(routedDevice));
+        }
+    }
+
+    @ExecutedBy("mExecutor")
     void notifySuspended(boolean isSuspended) {
         Executor executor = mCallbackExecutor;
         AudioSourceCallback callback = mAudioSourceCallback;
@@ -644,6 +735,7 @@ public final class AudioSource {
             mSilentAudioStream.start();
             mLatestFailedStartTimeNs = getCurrentSystemTimeNs();
             notifySilenced();
+            notifyRoutedDevice(null);
         }
         mIsSendingAudio = true;
         sendNextAudio();
@@ -977,5 +1069,13 @@ public final class AudioSource {
          *                     range [0.0, 1.0].
          */
         void onAmplitudeValue(double maxAmplitude);
+
+        /**
+         * The method called when the input device that the audio source is routed to changed.
+         *
+         * @param routedDevice the routed input device, or {@code null} if it is unknown.
+         */
+        default void onRoutedDeviceChanged(@Nullable AudioDeviceInfo routedDevice) {
+        }
     }
 }

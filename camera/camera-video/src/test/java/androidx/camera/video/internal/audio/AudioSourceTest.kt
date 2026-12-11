@@ -16,8 +16,10 @@
 
 package androidx.camera.video.internal.audio
 
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.MediaRecorder
+import android.media.MicrophoneDirection
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.core.impl.utils.executor.CameraXExecutors.ioExecutor
 import androidx.camera.core.impl.utils.futures.Futures.immediateFailedFuture
@@ -38,11 +40,13 @@ import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeUnit.NANOSECONDS
 import org.junit.After
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.internal.DoNotInstrument
+import org.robolectric.shadows.AudioDeviceInfoBuilder
 
 @RunWith(RobolectricTestRunner::class)
 @DoNotInstrument
@@ -322,6 +326,166 @@ class AudioSourceTest {
 
         // Assert: SilentAudioStream is stopped.
         assertThat(audioSource.mSilentAudioStream.isStarted).isFalse()
+    }
+
+    @Test
+    fun setPreferredDevice_isAppliedToAudioStream() {
+        // Arrange.
+        val audioStream = createAudioStream()
+        val audioSource = createAudioSource(audioStreamFactory = { _, _ -> audioStream })
+        val device = createInputDevice()
+
+        // Act.
+        audioSource.setPreferredDevice(device)
+
+        // Assert.
+        audioStream.verifySetPreferredDeviceCall(CallTimes(1), COMMON_TIMEOUT_MS)
+        assertThat(audioStream.preferredDevice).isSameInstanceAs(device)
+    }
+
+    @Test
+    fun setPreferredMicrophoneDirection_beforeStarted_isAppliedToAudioStream() {
+        // Arrange.
+        val audioStream = createAudioStream()
+        val audioSource = createAudioSource(audioStreamFactory = { _, _ -> audioStream })
+
+        // Act.
+        audioSource.setPreferredMicrophoneDirection(
+            MicrophoneDirection.MIC_DIRECTION_AWAY_FROM_USER
+        )
+
+        // Assert.
+        audioStream.verifySetPreferredMicrophoneDirectionCall(CallTimes(1), COMMON_TIMEOUT_MS)
+        assertThat(audioStream.microphoneDirectionHistory)
+            .containsExactly(MicrophoneDirection.MIC_DIRECTION_AWAY_FROM_USER)
+    }
+
+    @Test
+    fun setPreferredMicrophoneDirection_whileStarted_isAppliedToAudioStream() {
+        // Arrange.
+        val audioStream = createAudioStream()
+        val audioSource = createAudioSource(audioStreamFactory = { _, _ -> audioStream })
+        audioSource.start()
+        audioStream.verifyStartCall(CallTimes(1), COMMON_TIMEOUT_MS)
+
+        // Act.
+        audioSource.setPreferredMicrophoneDirection(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+
+        // Assert.
+        audioStream.verifySetPreferredMicrophoneDirectionCall(CallTimes(1), COMMON_TIMEOUT_MS)
+        assertThat(audioStream.microphoneDirectionHistory)
+            .containsExactly(MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER)
+    }
+
+    @Test
+    fun setPreferredMicrophoneFieldDimension_beforeStarted_isAppliedToAudioStream() {
+        // Arrange.
+        val audioStream = createAudioStream()
+        val audioSource = createAudioSource(audioStreamFactory = { _, _ -> audioStream })
+
+        // Act.
+        audioSource.setPreferredMicrophoneFieldDimension(-0.5f)
+
+        // Assert.
+        audioStream.verifySetPreferredMicrophoneFieldDimensionCall(CallTimes(1), COMMON_TIMEOUT_MS)
+        assertThat(audioStream.microphoneFieldDimensionHistory).containsExactly(-0.5f)
+    }
+
+    @Test
+    fun setPreferredMicrophoneFieldDimension_outOfRange_throwsException() {
+        val audioSource = createAudioSource()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            audioSource.setPreferredMicrophoneFieldDimension(Float.NaN)
+        }
+    }
+
+    @Test
+    fun setPreferredMicrophoneFieldDimension_whileStarted_isAppliedToAudioStream() {
+        // Arrange.
+        val audioStream = createAudioStream()
+        val audioSource = createAudioSource(audioStreamFactory = { _, _ -> audioStream })
+        audioSource.start()
+        audioStream.verifyStartCall(CallTimes(1), COMMON_TIMEOUT_MS)
+
+        // Act.
+        audioSource.setPreferredMicrophoneFieldDimension(0.5f)
+
+        // Assert.
+        audioStream.verifySetPreferredMicrophoneFieldDimensionCall(CallTimes(1), COMMON_TIMEOUT_MS)
+        assertThat(audioStream.microphoneFieldDimensionHistory).containsExactly(0.5f)
+    }
+
+    @Test
+    fun setPreferredDevice_whileStarted_isAppliedToAudioStream() {
+        // Arrange.
+        val audioStream = createAudioStream()
+        val audioSource = createAudioSource(audioStreamFactory = { _, _ -> audioStream })
+        audioSource.start()
+        audioStream.verifyStartCall(CallTimes(1), COMMON_TIMEOUT_MS)
+        val device = createInputDevice()
+
+        // Act.
+        audioSource.setPreferredDevice(device)
+
+        // Assert.
+        audioStream.verifySetPreferredDeviceCall(CallTimes(1), COMMON_TIMEOUT_MS)
+        assertThat(audioStream.preferredDevice).isSameInstanceAs(device)
+    }
+
+    @Test
+    fun routedDeviceChangedAfterStopped_isNotNotified() {
+        // Arrange.
+        val audioStream = createAudioStream()
+        val audioSourceCallback = createAudioSourceCallback()
+        val audioSource =
+            createAudioSource(
+                audioStreamFactory = { _, _ -> audioStream },
+                audioSourceCallback = audioSourceCallback,
+                callbackExecutor = CameraXExecutors.directExecutor(),
+            )
+        audioSource.start()
+        audioStream.verifyStartCall(CallTimes(1), COMMON_TIMEOUT_MS)
+        val startedDevice = createInputDevice()
+        audioStream.notifyRoutedDevice(startedDevice)
+        audioSourceCallback.verifyOnRoutedDeviceChanged(CallTimes(1), COMMON_TIMEOUT_MS)
+        audioSource.stop()
+        audioStream.verifyStopCall(CallTimes(1), COMMON_TIMEOUT_MS)
+
+        // Act.
+        audioStream.notifyRoutedDevice(createInputDevice())
+
+        // Assert: once the routed device change is handled on AudioSource's executor, only the
+        // device notified while started is reported.
+        val latch = CountDownLatch(1)
+        audioSource.mExecutor.execute { latch.countDown() }
+        assertThat(latch.await(COMMON_TIMEOUT_MS, TimeUnit.MILLISECONDS)).isTrue()
+        audioSourceCallback.verifyOnRoutedDeviceChanged(CallTimes(1)) {
+            assertThat(it.single()).isSameInstanceAs(startedDevice)
+        }
+    }
+
+    @Test
+    fun routedDeviceChanged_notifiesAudioSourceCallback() {
+        // Arrange.
+        val audioStream = createAudioStream()
+        val audioSourceCallback = createAudioSourceCallback()
+        val audioSource =
+            createAudioSource(
+                audioStreamFactory = { _, _ -> audioStream },
+                audioSourceCallback = audioSourceCallback,
+            )
+        audioSource.start()
+        audioStream.verifyStartCall(CallTimes(1), COMMON_TIMEOUT_MS)
+        val device = createInputDevice()
+
+        // Act.
+        audioStream.notifyRoutedDevice(device)
+
+        // Assert.
+        audioSourceCallback.verifyOnRoutedDeviceChanged(CallTimes(1), COMMON_TIMEOUT_MS) {
+            assertThat(it.single()).isSameInstanceAs(device)
+        }
     }
 
     @Test
@@ -1342,6 +1506,9 @@ class AudioSourceTest {
             .build()
 
     private fun createAudioSourceCallback() = FakeAudioSourceCallback()
+
+    private fun createInputDevice(): AudioDeviceInfo =
+        AudioDeviceInfoBuilder.newBuilder().setType(AudioDeviceInfo.TYPE_USB_DEVICE).build()
 
     private fun verifyBufferContentEquals(
         inputBuffer: FakeInputBuffer,

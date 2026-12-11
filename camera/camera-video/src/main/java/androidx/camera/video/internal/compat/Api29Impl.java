@@ -72,4 +72,16 @@ public final class Api29Impl {
     public static boolean isClientSilenced(@NonNull AudioRecordingConfiguration configuration) {
         return configuration.isClientSilenced();
     }
+
+    /** Sets the preferred microphone direction of an {@link AudioRecord}. */
+    public static boolean setPreferredMicrophoneDirection(@NonNull AudioRecord audioRecord,
+            int direction) {
+        return audioRecord.setPreferredMicrophoneDirection(direction);
+    }
+
+    /** Sets the preferred microphone field dimension of an {@link AudioRecord}. */
+    public static boolean setPreferredMicrophoneFieldDimension(@NonNull AudioRecord audioRecord,
+            float zoom) {
+        return audioRecord.setPreferredMicrophoneFieldDimension(zoom);
+    }
 }

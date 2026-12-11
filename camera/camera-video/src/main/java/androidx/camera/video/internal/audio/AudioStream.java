@@ -16,6 +16,8 @@
 
 package androidx.camera.video.internal.audio;
 
+import android.media.AudioDeviceInfo;
+
 import com.google.auto.value.AutoValue;
 
 import org.jspecify.annotations.NonNull;
@@ -78,6 +80,47 @@ public interface AudioStream {
      */
     void setCallback(@Nullable AudioStreamCallback callback, @Nullable Executor executor);
 
+    /**
+     * Sets the preferred input device of the audio stream.
+     *
+     * <p>The preference can be changed at any time, including while the stream is started. See
+     * {@link android.media.AudioRecord#setPreferredDevice(AudioDeviceInfo)}. The device actually
+     * used is reported by {@link AudioStreamCallback#onRoutedDeviceChanged(AudioDeviceInfo)}.
+     *
+     * <p>The default implementation ignores the preference.
+     *
+     * @param device the preferred input device, or {@code null} to use the default routing.
+     */
+    default void setPreferredDevice(@Nullable AudioDeviceInfo device) {
+    }
+
+    /**
+     * Sets the preferred microphone direction of the audio stream.
+     *
+     * <p>The direction can be changed at any time, including while the stream is started. See
+     * {@link android.media.AudioRecord#setPreferredMicrophoneDirection(int)}.
+     *
+     * <p>The default implementation ignores the direction.
+     *
+     * @param direction the preferred microphone direction, one of the
+     * {@link android.media.MicrophoneDirection} constants.
+     */
+    default void setPreferredMicrophoneDirection(int direction) {
+    }
+
+    /**
+     * Sets the preferred microphone field dimension of the audio stream.
+     *
+     * <p>The field dimension can be changed at any time, including while the stream is started.
+     * See {@link android.media.AudioRecord#setPreferredMicrophoneFieldDimension(float)}.
+     *
+     * <p>The default implementation ignores the field dimension.
+     *
+     * @param zoom the preferred microphone field dimension, in the range [-1, 1].
+     */
+    default void setPreferredMicrophoneFieldDimension(float zoom) {
+    }
+
     /** The information of a read operation. */
     @AutoValue
     abstract class PacketInfo {
@@ -103,6 +146,14 @@ public interface AudioStream {
     interface AudioStreamCallback {
         /** Calls when silence state is changed. */
         default void onSilenceStateChanged(boolean isSilenced) {
+        }
+
+        /**
+         * Calls when the input device that the stream is routed to is changed.
+         *
+         * @param routedDevice the routed input device, or {@code null} if it is unknown.
+         */
+        default void onRoutedDeviceChanged(@Nullable AudioDeviceInfo routedDevice) {
         }
     }
 
