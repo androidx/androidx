@@ -112,7 +112,8 @@ public fun <T : Any> encodeToSavedState(
     configuration: SavedStateConfiguration = SavedStateConfiguration.DEFAULT,
 ): SavedState {
     val result = savedState()
-    SavedStateEncoder(result, configuration).encodeSerializableValue(serializer, value)
+    SavedStateEncoder(result, configuration, isRoot = true)
+        .encodeSerializableValue(serializer, value)
     return result
 }
 
@@ -140,7 +141,8 @@ public fun <T> encodeToSavedState(
     configuration: SavedStateConfiguration = SavedStateConfiguration.DEFAULT,
 ): SavedState {
     val result = savedState()
-    SavedStateEncoder(result, configuration).encodeSerializableValue(serializer, value)
+    SavedStateEncoder(result, configuration, isRoot = true)
+        .encodeSerializableValue(serializer, value)
     return result
 }
 
@@ -154,7 +156,7 @@ public fun <T> encodeToSavedState(
 internal class SavedStateEncoder(
     internal val savedState: SavedState,
     private val configuration: SavedStateConfiguration,
-    internal var isRoot: Boolean = true,
+    internal var isRoot: Boolean,
 ) : AbstractEncoder() {
 
     internal var key: String = "value"
