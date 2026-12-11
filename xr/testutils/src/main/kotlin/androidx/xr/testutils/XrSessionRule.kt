@@ -22,13 +22,16 @@ import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.SessionCreateResult
 import androidx.xr.runtime.SessionCreateSuccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume
+import org.junit.rules.RuleChain
 import org.junit.rules.TestRule
+import org.junit.rules.Timeout
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
 
@@ -45,42 +48,122 @@ public interface XrSessionScope<out T : ComponentActivity> {
 }
 
 /**
- * Creates an [XrSessionRule] that launches a default [ComponentActivity].
+ * Creates an [XrSessionRule] that launches a default [ComponentActivity] and nests the provided
+ * optional rules in [XrSessionRule]'s canonical order.
  *
- * Modeled after Compose's `createComposeRule()`. If your test requires a custom [ComponentActivity]
- * subclass or launch rule, use [createAndroidXrSessionRule] or construct [XrSessionRule] directly.
+ * Modeled after Compose's `createComposeRule()`. Register only the returned [XrSessionRule] with
+ * `@get:Rule`, not any wrapped rules. If your test requires a custom [ComponentActivity] subclass
+ * or launch rule, use [createAndroidXrSessionRule] or construct [XrSessionRule] directly.
+ *
+ * @param fakeHeadTrackingRule optional rule for simulated 6DoF head pose control, or `null`
+ * @param permissionRule optional rule that grants runtime permissions before launch, or `null`
+ * @param screenshotRule optional screenshot rule for golden assertions, or `null`
+ * @param timeoutRule optional innermost per-test timeout (defaults to
+ *   [XrSessionRule.DEFAULT_TIMEOUT_SECONDS] seconds; pass `null` to disable)
+ * @return configured [XrSessionRule] launching a default [ComponentActivity]
  */
-public fun createXrSessionRule():
-    XrSessionRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity> =
-    createAndroidXrSessionRule()
+public fun createXrSessionRule(
+    fakeHeadTrackingRule: FakeHeadTrackingRule? = null,
+    permissionRule: GrantPermissionRule? = null,
+    screenshotRule: XrScreenshotTestRule? = null,
+    timeoutRule: Timeout? = Timeout.seconds(XrSessionRule.DEFAULT_TIMEOUT_SECONDS),
+): XrSessionRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity> =
+    createAndroidXrSessionRule(
+        fakeHeadTrackingRule = fakeHeadTrackingRule,
+        permissionRule = permissionRule,
+        screenshotRule = screenshotRule,
+        timeoutRule = timeoutRule,
+    )
 
 /**
- * Creates an [XrSessionRule] that launches activity class [T] and exposes typed [T] via
- * [XrSessionRule.activity].
+ * Creates an [XrSessionRule] that launches activity class [T], exposes typed [T] via
+ * [XrSessionRule.activity], and nests the provided optional rules in [XrSessionRule]'s canonical
+ * order.
  *
- * Modeled after Compose's `createAndroidComposeRule<A>()`. If your test does not require a specific
+ * Modeled after Compose's `createAndroidComposeRule<A>()`. Register only the returned
+ * [XrSessionRule] with `@get:Rule`, not any wrapped rules. If your test does not require a specific
  * activity subclass, use [createXrSessionRule] instead.
+ *
+ * @param T type of the [ComponentActivity] subclass to launch
+ * @param fakeHeadTrackingRule optional rule for simulated 6DoF head pose control, or `null`
+ * @param permissionRule optional rule that grants runtime permissions before launch, or `null`
+ * @param screenshotRule optional screenshot rule for golden assertions, or `null`
+ * @param timeoutRule optional innermost per-test timeout (defaults to
+ *   [XrSessionRule.DEFAULT_TIMEOUT_SECONDS] seconds; pass `null` to disable)
+ * @return configured [XrSessionRule] launching [T]
  */
-public inline fun <reified T : ComponentActivity> createAndroidXrSessionRule():
-    XrSessionRule<ActivityScenarioRule<T>, T> = createAndroidXrSessionRule(T::class.java)
+public inline fun <reified T : ComponentActivity> createAndroidXrSessionRule(
+    fakeHeadTrackingRule: FakeHeadTrackingRule? = null,
+    permissionRule: GrantPermissionRule? = null,
+    screenshotRule: XrScreenshotTestRule? = null,
+    timeoutRule: Timeout? = Timeout.seconds(XrSessionRule.DEFAULT_TIMEOUT_SECONDS),
+): XrSessionRule<ActivityScenarioRule<T>, T> =
+    createAndroidXrSessionRule(
+        activityClass = T::class.java,
+        fakeHeadTrackingRule = fakeHeadTrackingRule,
+        permissionRule = permissionRule,
+        screenshotRule = screenshotRule,
+        timeoutRule = timeoutRule,
+    )
 
 /**
  * Creates an [XrSessionRule] for [activityClass], modeled after Compose's
- * `createAndroidComposeRule(Class<A>)`.
+ * `createAndroidComposeRule(Class<A>)`, nesting the provided optional rules in [XrSessionRule]'s
+ * canonical order.
+ *
+ * @param T type of the [ComponentActivity] subclass to launch
+ * @param activityClass [ComponentActivity] subclass to launch for each test
+ * @param fakeHeadTrackingRule optional rule for simulated 6DoF head pose control, or `null`
+ * @param permissionRule optional rule that grants runtime permissions before launch, or `null`
+ * @param screenshotRule optional screenshot rule for golden assertions, or `null`
+ * @param timeoutRule optional innermost per-test timeout (defaults to
+ *   [XrSessionRule.DEFAULT_TIMEOUT_SECONDS] seconds; pass `null` to disable)
+ * @return configured [XrSessionRule] launching [activityClass]
  */
 public fun <T : ComponentActivity> createAndroidXrSessionRule(
-    activityClass: Class<T>
+    activityClass: Class<T>,
+    fakeHeadTrackingRule: FakeHeadTrackingRule? = null,
+    permissionRule: GrantPermissionRule? = null,
+    screenshotRule: XrScreenshotTestRule? = null,
+    timeoutRule: Timeout? = Timeout.seconds(XrSessionRule.DEFAULT_TIMEOUT_SECONDS),
 ): XrSessionRule<ActivityScenarioRule<T>, T> =
-    createAndroidXrSessionRule(ActivityScenarioRule(activityClass))
+    createAndroidXrSessionRule(
+        activityRule = ActivityScenarioRule(activityClass),
+        fakeHeadTrackingRule = fakeHeadTrackingRule,
+        permissionRule = permissionRule,
+        screenshotRule = screenshotRule,
+        timeoutRule = timeoutRule,
+    )
 
 /**
  * Creates an [XrSessionRule] backed by a caller-configured [activityRule] (for example, an
- * [ActivityScenarioRule] with a custom launch [android.content.Intent]).
+ * [ActivityScenarioRule] with a custom launch [android.content.Intent]), nesting the provided
+ * optional rules in [XrSessionRule]'s canonical order.
+ *
+ * @param T type of the [ComponentActivity] launched by [activityRule]
+ * @param activityRule rule that launches and tears down [T]
+ * @param fakeHeadTrackingRule optional rule for simulated 6DoF head pose control, or `null`
+ * @param permissionRule optional rule that grants runtime permissions before launch, or `null`
+ * @param screenshotRule optional screenshot rule for golden assertions, or `null`
+ * @param timeoutRule optional innermost per-test timeout (defaults to
+ *   [XrSessionRule.DEFAULT_TIMEOUT_SECONDS] seconds; pass `null` to disable)
+ * @return configured [XrSessionRule] backed by [activityRule]
  */
 public fun <T : ComponentActivity> createAndroidXrSessionRule(
-    activityRule: ActivityScenarioRule<T>
+    activityRule: ActivityScenarioRule<T>,
+    fakeHeadTrackingRule: FakeHeadTrackingRule? = null,
+    permissionRule: GrantPermissionRule? = null,
+    screenshotRule: XrScreenshotTestRule? = null,
+    timeoutRule: Timeout? = Timeout.seconds(XrSessionRule.DEFAULT_TIMEOUT_SECONDS),
 ): XrSessionRule<ActivityScenarioRule<T>, T> =
-    XrSessionRule(activityRule = activityRule, activityProvider = ::getActivityFromTestRule)
+    XrSessionRule(
+        activityRule = activityRule,
+        activityProvider = ::getActivityFromTestRule,
+        fakeHeadTrackingRule = fakeHeadTrackingRule,
+        permissionRule = permissionRule,
+        screenshotRule = screenshotRule,
+        timeoutRule = timeoutRule,
+    )
 
 private fun <T : ComponentActivity> getActivityFromTestRule(rule: ActivityScenarioRule<T>): T {
     var activity: T? = null
@@ -89,8 +172,16 @@ private fun <T : ComponentActivity> getActivityFromTestRule(rule: ActivityScenar
 }
 
 /**
- * Coordinates an [activityRule], creates an XR [Session], and runs instrumentation-thread test
- * helpers.
+ * Coordinates an [activityRule], creates an XR [Session], bundles optional XR [TestRule]s in a
+ * single ordered [RuleChain], and runs instrumentation-thread test helpers.
+ *
+ * ```kotlin
+ * @get:Rule
+ * val sessionRule =
+ *     createXrSessionRule(
+ *         permissionRule = GrantPermissionRule.grant(...),
+ *     )
+ * ```
  *
  * * Modeled after Compose's `AndroidComposeTestRule<R, A>`: swap in a custom [T] via
  *   [createAndroidXrSessionRule], run main-thread XR work via [onMainThread], poll asynchronous
@@ -98,37 +189,75 @@ private fun <T : ComponentActivity> getActivityFromTestRule(rule: ActivityScenar
  * * Domain-specific helpers (such as space mode transitions and `SpatialEnvironment` waits) belong
  *   in extension functions on [XrSessionScope] or [XrSessionRule] in those feature modules so
  *   `:xr:testutils` depends only on `:xr:runtime:runtime`.
- * * Destroying [activity] in [activityRule] triggers [Session] and runtime teardown at the end of
- *   each test.
- * * On devices without the XR spatial feature, skips tests via [Assume.assumeTrue] before launching
- *   [activityRule], keeping rule declaration order independent when paired with
- *   [XrScreenshotTestRule].
+ * * On devices without the XR spatial feature, skips tests via [Assume.assumeTrue] before running
+ *   any wrapped rule (if not already filtered by [XrDeviceTest]), regardless of whether
+ *   [screenshotRule] is provided.
+ * * Non-null rules are applied outermost-to-innermost in the following order (setup runs top-down
+ *   and teardown unwinds bottom-up) so preconditions are in place before launch and outer cleanup
+ *   runs even when a test fails or times out:
+ *     1. [screenshotRule]: keeps SystemUI toasts suppressed across the full activity lifecycle.
+ *     2. [fakeHeadTrackingRule]: fails fast before launching the activity when fake head tracking
+ *        is not enabled, resets head pose to identity before launch, and restores identity pose
+ *        after activity teardown.
+ *     3. [permissionRule]: grants runtime permissions before the activity launches so startup and
+ *        XR [Session] creation see the required permissions.
+ *     4. [activityRule] and XR [Session] lifecycle: launches [T] and creates the [Session] inside
+ *        the prepared environment, then clears session state and destroys [T] before outer rules
+ *        restore device state.
+ *     5. [timeoutRule]: wraps test execution (`@Before`, test body, and `@After`) so a timeout
+ *        interrupts the test without skipping teardown in [activityRule], [fakeHeadTrackingRule],
+ *        or [screenshotRule].
+ * * Null optional rules are skipped. Register only this [XrSessionRule] with `@get:Rule`, not the
+ *   wrapped rules, to avoid running them twice.
  *
- * @param activityRule test rule that launches and tears down [T] (typically an
+ * @param R type of the activity rule backing this rule (for example, [ActivityScenarioRule])
+ * @param T type of the [ComponentActivity] launched by [activityRule]
+ * @property activityRule test rule that launches and tears down [T] (typically an
  *   [ActivityScenarioRule])
- * @param activityProvider retrieves the launched [T] instance from [activityRule]
+ * @property fakeHeadTrackingRule optional rule for simulated 6DoF head pose control, or `null`
+ * @property permissionRule optional rule that grants runtime permissions before launch, or `null`
+ * @property screenshotRule optional screenshot rule for golden assertions, or `null`
+ * @property timeoutRule optional innermost per-test timeout (defaults to [DEFAULT_TIMEOUT_SECONDS]
+ *   seconds; pass `null` to disable)
  */
 public class XrSessionRule<R : TestRule, T : ComponentActivity>
 internal constructor(
     public val activityRule: R,
     private val sessionFactory: suspend (T) -> SessionCreateResult,
     private val activityProvider: (R) -> T,
+    public val fakeHeadTrackingRule: FakeHeadTrackingRule? = null,
+    public val permissionRule: GrantPermissionRule? = null,
+    public val screenshotRule: XrScreenshotTestRule? = null,
+    public val timeoutRule: Timeout? = Timeout.seconds(DEFAULT_TIMEOUT_SECONDS),
 ) : TestRule, XrSessionScope<T> {
 
     /**
-     * Constructs an [XrSessionRule] wrapping [activityRule].
+     * Constructs an [XrSessionRule] wrapping [activityRule] and optional XR rules.
      *
      * @param activityRule test rule that launches and tears down [T] (typically an
      *   [ActivityScenarioRule])
+     * @param fakeHeadTrackingRule optional rule for simulated 6DoF head pose control, or `null`
+     * @param permissionRule optional rule that grants runtime permissions before launch, or `null`
+     * @param screenshotRule optional screenshot rule for golden assertions, or `null`
+     * @param timeoutRule optional innermost per-test timeout (defaults to [DEFAULT_TIMEOUT_SECONDS]
+     *   seconds; pass `null` to disable)
      * @param activityProvider retrieves the launched [T] instance from [activityRule]
      */
     public constructor(
         activityRule: R,
+        fakeHeadTrackingRule: FakeHeadTrackingRule? = null,
+        permissionRule: GrantPermissionRule? = null,
+        screenshotRule: XrScreenshotTestRule? = null,
+        timeoutRule: Timeout? = Timeout.seconds(DEFAULT_TIMEOUT_SECONDS),
         activityProvider: (R) -> T,
     ) : this(
         activityRule = activityRule,
         sessionFactory = { launchedActivity -> Session.create(context = launchedActivity) },
         activityProvider = activityProvider,
+        fakeHeadTrackingRule = fakeHeadTrackingRule,
+        permissionRule = permissionRule,
+        screenshotRule = screenshotRule,
+        timeoutRule = timeoutRule,
     )
 
     private val lock = Any()
@@ -154,8 +283,57 @@ internal constructor(
                 }
             }
 
-    override fun apply(base: Statement, description: Description): Statement =
-        object : Statement() {
+    override fun apply(base: Statement, description: Description): Statement {
+        val sessionLaunchRule = TestRule { innerBase, innerDescription ->
+            val sessionStatement =
+                object : Statement() {
+                    override fun evaluate() {
+                        val launchedActivity = activityProvider(activityRule)
+                        val sessionResult =
+                            runBlocking(Dispatchers.Main.immediate) {
+                                sessionFactory(launchedActivity)
+                            }
+                        if (sessionResult !is SessionCreateSuccess) {
+                            throw AssertionError(
+                                "Expected SessionCreateSuccess from Session.create, " +
+                                    "but got $sessionResult"
+                            )
+                        }
+                        val createdSession = sessionResult.session
+
+                        synchronized(lock) {
+                            activityOrNull = launchedActivity
+                            sessionOrNull = createdSession
+                            isTestRunning = true
+                        }
+
+                        try {
+                            innerBase.evaluate()
+                        } finally {
+                            synchronized(lock) {
+                                isTestRunning = false
+                                activityOrNull = null
+                                sessionOrNull = null
+                            }
+                        }
+                    }
+                }
+            activityRule.apply(sessionStatement, innerDescription)
+        }
+
+        val chain =
+            listOfNotNull(
+                    screenshotRule,
+                    fakeHeadTrackingRule,
+                    permissionRule,
+                    sessionLaunchRule,
+                    timeoutRule,
+                )
+                .fold(RuleChain.emptyRuleChain()) { currentChain, rule ->
+                    currentChain.around(rule)
+                }
+
+        return object : Statement() {
             override fun evaluate() {
                 check(Looper.myLooper() != Looper.getMainLooper()) {
                     "XrSessionRule must run on the instrumentation thread, not the main thread."
@@ -166,44 +344,10 @@ internal constructor(
                         "XrSessionRule cannot evaluate concurrent or nested tests."
                     }
                 }
-
-                val sessionStatement =
-                    object : Statement() {
-                        override fun evaluate() {
-                            val launchedActivity = activityProvider(activityRule)
-                            val sessionResult =
-                                runBlocking(Dispatchers.Main.immediate) {
-                                    sessionFactory(launchedActivity)
-                                }
-                            if (sessionResult !is SessionCreateSuccess) {
-                                throw AssertionError(
-                                    "Expected SessionCreateSuccess from Session.create, " +
-                                        "but got $sessionResult"
-                                )
-                            }
-                            val createdSession = sessionResult.session
-
-                            synchronized(lock) {
-                                activityOrNull = launchedActivity
-                                sessionOrNull = createdSession
-                                isTestRunning = true
-                            }
-
-                            try {
-                                base.evaluate()
-                            } finally {
-                                synchronized(lock) {
-                                    isTestRunning = false
-                                    activityOrNull = null
-                                    sessionOrNull = null
-                                }
-                            }
-                        }
-                    }
-
-                activityRule.apply(sessionStatement, description).evaluate()
+                chain.apply(base, description).evaluate()
             }
         }
+    }
 
     /**
      * Runs [block] on the Android main thread with this [XrSessionScope] as receiver and blocks the
@@ -272,5 +416,10 @@ internal constructor(
             padding = padding,
             autoCrop = autoCrop,
         )
+    }
+
+    public companion object {
+        /** Default per-test timeout duration applied by [timeoutRule], in seconds. */
+        public const val DEFAULT_TIMEOUT_SECONDS: Long = 60L
     }
 }
