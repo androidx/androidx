@@ -279,14 +279,25 @@ class WorkManagerDirectBootTest {
         val doneLatch = CountDownLatch(threadsCount)
         val executors = Executors.newFixedThreadPool(threadsCount)
         val caughtExceptions = CopyOnWriteArrayList<Throwable>()
+        val observedCallers = CopyOnWriteArrayList<WorkManager>()
 
         try {
-            for (request in requests) {
+            requests.forEachIndexed { index, request ->
                 executors.submit {
                     readyLatch.countDown()
                     startLatch.await()
                     try {
-                        wm.enqueue(request).result.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                        // Race the lazy path (getWorkManagerImpl() on the pre-unlock deferred
+                        // wrapper) against the eager path (tryInitializeEagerly() via
+                        // WorkManager.getInstance(Context)).
+                        val caller =
+                            if (index % 2 == 0) {
+                                wm
+                            } else {
+                                WorkManager.getInstance(contextWithConfiguration)
+                            }
+                        observedCallers.add(caller)
+                        caller.enqueue(request).result.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     } catch (t: Throwable) {
                         caughtExceptions.add(t)
                     } finally {
@@ -311,11 +322,17 @@ class WorkManagerDirectBootTest {
         assertNull(initializationException)
         assertTrue(WorkManager.isInitialized())
         assertEquals(1, contextWithConfiguration.configCallCount.get())
+        assertEquals(threadsCount, observedCallers.size)
+        observedCallers.forEach { assertSame(wm, it) }
 
-        val singletonInstance = WorkManager.getInstance(contextWithConfiguration)
+        // Null databaseName confirms Room opened an in-memory DB, ensuring the WorkQuery check
+        // below would fail if concurrent threads had created separate WorkManagerImpl instances.
+        val singletonImpl = WorkManagerImpl.getInstance(contextWithConfiguration)
+        assertNull(singletonImpl.workDatabase.openHelper.databaseName)
+
+        assertSame(wm, WorkManager.getInstance(contextWithConfiguration))
         val recordedWorkInfos =
-            singletonInstance
-                .getWorkInfos(WorkQuery.fromIds(expectedWorkIds))
+            wm.getWorkInfos(WorkQuery.fromIds(expectedWorkIds))
                 .get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         assertEquals(expectedWorkIds.toSet(), recordedWorkInfos.map { it.id }.toSet())
     }
