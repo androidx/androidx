@@ -16,6 +16,7 @@
 
 package androidx.compose.ui.graphics
 
+import android.os.Build
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
@@ -29,6 +30,17 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class MeshGradientRendererTest {
+
+    @Test
+    fun testRendererSelection() {
+        val expected =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                MeshGradientRendererV34Impl::class.java
+            } else {
+                MeshGradientRendererImpl::class.java
+            }
+        assertEquals(expected, MeshGradientRenderer()::class.java)
+    }
 
     @Test
     fun testMeshGradientRendererDraw() {
