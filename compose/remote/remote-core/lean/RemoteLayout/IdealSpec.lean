@@ -29,6 +29,8 @@
     - `RemoteLayout.Containers` — `Collapsible`, `FitBox`, `Box`, `Flow`, `State`, `zOrderHitTest`
     - `RemoteLayout.Animation`  — `EasingFn` (`bounceEasing`, `overshootEasing`), `Track`,
                                   `PresenceTrack`, `IdealComponent`, `StateLayoutDriver`, `IdealTree`
+    - `RemoteLayout.Incremental` — dynamic partial relayout protocol (`mNeedsMeasure`, cache
+                                  guard, dirty-boundary queue, escalation) and producer ordering
 -/
 import RemoteLayout.Arith
 import RemoteLayout.Types
@@ -36,3 +38,4 @@ import RemoteLayout.ModChain
 import RemoteLayout.Linear
 import RemoteLayout.Containers
 import RemoteLayout.Animation
+import RemoteLayout.Incremental

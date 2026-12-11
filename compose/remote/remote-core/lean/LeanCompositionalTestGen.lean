@@ -1847,9 +1847,133 @@ private def genFillParentMaxVectors : Gen (List (String × String × String)) :=
     out := out ++ [(s!"fpm_child_{fmtAxis ax}_{idx}", spec, exp)]
   pure out
 
+
+/-! ### 20. `INCREMENTAL_RELAYOUT`: dynamic partial relayout protocol (`RemoteLayout.Incremental`)
+
+Random nested `Column`/`Box` trees (wrap or exact containers, exact leaves) under an exact root,
+driven through 2–3 frames of leaf/container size edits and extra invalidations. Expected rects are
+the denotational `layoutFull` after every frame; the generator additionally asserts that the
+model's `partialPass` (dirty-boundary queue + escalation) reproduces them, so every vector is an
+executable witness of the incremental protocol's soundness. The model does not specify constraint
+coercion (that is `IdealSpec`'s job), so sizes are chosen such that nothing ever overflows its
+parent, which the generator also asserts. -/
+
+private structure IncNodeSpec where
+  id : Nat
+  parent : Nat
+  kind : String -- "C" column, "B" box, "L" leaf
+  exact : Option (Nat × Nat)
+  deriving Inhabited
+
+private def incFmtExact : Option (Nat × Nat) → String
+  | some (w, h) => s!"{w},{h}"
+  | none => "-,-"
+
+/-- Build a random subtree; returns the node, the flat spec list, and the next free id. -/
+private def genIncSubtree (depth : Nat) (parent : Nat) (nextId : Nat) :
+    Gen (ITree × List IncNodeSpec × Nat) := do
+  match depth with
+  | 0 =>
+    let w ← gPick #[20, 30, 40, 50, 60, 80]
+    let h ← gPick #[10, 15, 20, 25, 30, 40]
+    pure (ITree.leafNode nextId w h, [⟨nextId, parent, "L", some (w, h)⟩], nextId + 1)
+  | d + 1 =>
+    let isLeaf ← gPick #[true, false, false]
+    if isLeaf then
+      let w ← gPick #[20, 30, 40, 50, 60, 80]
+      let h ← gPick #[10, 15, 20, 25, 30, 40]
+      pure (ITree.leafNode nextId w h, [⟨nextId, parent, "L", some (w, h)⟩], nextId + 1)
+    else
+      let kindIsColumn ← gPick #[true, true, false]
+      let kind : IKind := if kindIsColumn then .column else .box
+      -- Only top-level containers may be exact (nested exact containers could overflow); they
+      -- are always large enough for their (≤ 2 × ≤ 2 × 80×40) content.
+      let exact ←
+        if d == 1 then gPick #[none, none, some ((240 : Nat), (200 : Nat)), some (260, 220)]
+        else pure none
+      let nKids ← gPick #[1, 2, 2]
+      let myId := nextId
+      let mut kids : List ITree := []
+      let mut specs : List IncNodeSpec :=
+        [⟨myId, parent, if kindIsColumn then "C" else "B",
+          exact.map fun (w, h) => (w, h)⟩]
+      let mut free := nextId + 1
+      for _ in List.range nKids do
+        let (k, ks, f) ← genIncSubtree d myId free
+        kids := kids ++ [k]
+        specs := specs ++ ks
+        free := f
+      let exactSize : Option NSize := exact.map fun (w, h) => ⟨w, h⟩
+      pure (ITree.node myId kind exactSize true none none kids, specs, free)
+
+private def incFmtRects (rs : List (Nat × NRect)) : String :=
+  String.intercalate ";" (rs.map fun (i, r) => s!"{i},{r.x},{r.y},{r.w},{r.h}")
+
+private def genIncrementalVectors : Gen (List (String × String × String)) := do
+  let mut out : List (String × String × String) := []
+  for idx in List.range 150 do
+    let rootW ← gPick #[400, 480]
+    let rootH ← gPick #[700, 800]
+    let nTop ← gPick #[2, 3]
+    let mut kids : List ITree := []
+    let mut specs : List IncNodeSpec := [⟨0, 0, "C", some (rootW, rootH)⟩]
+    let mut free := 1
+    for _ in List.range nTop do
+      let (k, ks, f) ← genIncSubtree 2 0 free
+      kids := kids ++ [k]
+      specs := specs ++ ks
+      free := f
+    let tree : ITree := .node 0 .column (some ⟨rootW, rootH⟩) true none none kids
+    let editable := specs.filter fun n => n.id != 0 && n.exact.isSome
+    let anyNode := specs.filter fun n => n.id != 0
+    let nFrames ← gPick #[2, 3]
+    let mut st : ITree.IncState := { tree := ITree.fullPass tree, queue := [] }
+    let mut frameSpecs : List String := []
+    let mut frameExps : List String := []
+    let mut ok := true
+    for _ in List.range nFrames do
+      let nEdits ← gPick #[1, 2]
+      let mut edits : List String := []
+      for _ in List.range nEdits do
+        let target ← gPick editable.toArray
+        let (w, h) ←
+          if target.kind == "L" then do
+            let w ← gPick #[20, 30, 40, 50, 60, 70, 80]
+            let h ← gPick #[10, 20, 30, 40]
+            pure (w, h)
+          else gPick #[((240 : Nat), (200 : Nat)), (260, 220), (300, 240)]
+        st := { st with tree := ITree.setExact target.id (some ⟨w, h⟩) st.tree }
+        st := ITree.invalidate target.id st
+        edits := edits ++ [s!"E,{target.id},{w},{h}"]
+      let extra ← gPick #[true, false]
+      if extra then
+        let trig ← gPick anyNode.toArray
+        st := ITree.invalidate trig.id st
+        edits := edits ++ [s!"I,{trig.id}"]
+      let expected := ITree.layoutFull 0 0 st.tree
+      -- No child may overflow its parent (the model does not specify constraint coercion).
+      for n in specs do
+        if n.id != 0 then
+          match expected.lookup n.id, expected.lookup n.parent with
+          | some r, some pr =>
+            if r.x + r.w > pr.x + pr.w || r.y + r.h > pr.y + pr.h then
+              panic! s!"INCREMENTAL_RELAYOUT vector {idx}: node {n.id} overflows its parent"
+          | _, _ => panic! s!"INCREMENTAL_RELAYOUT vector {idx}: missing rect"
+      st := ITree.partialPass st
+      if ITree.presented st != expected.map (fun p => (p.1, some p.2)) then ok := false
+      frameSpecs := frameSpecs ++ [String.intercalate ";" edits]
+      frameExps := frameExps ++ [incFmtRects expected]
+    if !ok then
+      panic! s!"INCREMENTAL_RELAYOUT model unsound on vector {idx}"
+    let treeSpec := String.intercalate ";" (specs.map fun n =>
+      s!"{n.id},{n.parent},{n.kind},{incFmtExact n.exact}")
+    out := out ++ [(s!"incremental_{idx}", s!"{treeSpec}|{String.intercalate "/" frameSpecs}",
+      String.intercalate "/" frameExps)]
+  pure out
+
 def main : IO Unit := do
   let seed : Rng := ⟨20260606⟩
-  let ((mods, lins, cfbs, anims, hits, dens, nests, boxes, flows, draws, scrolls, states, nColls, mfTrees, cVis, visHier, deepColl, intrs, fpms), _) :=
+  let ((mods, lins, cfbs, anims, hits, dens, nests, boxes, flows, draws, scrolls, states, nColls, mfTrees, cVis, visHier, deepColl, intrs, fpms, incs), _) :=
     (do
       let m ← genModChainVectors
       let l ← genLinearVectors
@@ -1870,12 +1994,13 @@ def main : IO Unit := do
       let dc ← genDeepCollapsibleAndEasingVectors
       let iv ← genIntrinsicVectors
       let fp ← genFillParentMaxVectors
-      pure (m, l, c, a, h, d, n, b, f, dr, sc, st, nc, mf, cv, vh, dc, iv, fp)).run seed
+      let inc ← genIncrementalVectors
+      pure (m, l, c, a, h, d, n, b, f, dr, sc, st, nc, mf, cv, vh, dc, iv, fp, inc)).run seed
   let total :=
     mods.length + lins.length + cfbs.length + anims.length + hits.length + dens.length +
     nests.length + boxes.length + flows.length + draws.length + scrolls.length + states.length +
     nColls.length + mfTrees.length + cVis.length + visHier.length + deepColl.length +
-    intrs.length + fpms.length
+    intrs.length + fpms.length + incs.length
   IO.println s!"// GENERATED BY LeanCompositionalTestGen.lean ({total} IdealSpec vectors)"
   let emit (tag : String) (vs : List (String × String × String)) : IO Unit := do
     IO.println s!"BEGIN {tag} {vs.length}"
@@ -1901,3 +2026,4 @@ def main : IO Unit := do
   emit "DEEP_COLLAPSIBLE_AND_EASING" deepColl
   emit "INTRINSIC" intrs
   emit "FILL_PARENT_MAX" fpms
+  emit "INCREMENTAL_RELAYOUT" incs

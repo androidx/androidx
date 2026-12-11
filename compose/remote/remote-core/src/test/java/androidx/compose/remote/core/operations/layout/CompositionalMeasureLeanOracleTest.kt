@@ -70,7 +70,7 @@ import org.mockito.kotlin.whenever
  *
  * Every {@link OracleCase} vector is generated directly by compiling and executing
  * `RemoteLayout/IdealSpec.lean` via `LeanCompositionalTestGen.lean` over exact rational (`Rat`)
- * arithmetic into `src/test/resources/lean_compositional_oracles.txt`. The suite verifies 2,100
+ * arithmetic into `src/test/resources/lean_compositional_oracles.txt`. The suite verifies 2,250
  * targeted and seeded-generated cases across nineteen categories:
  * 1. Compositional modifier chains (`evalModChain`: 250 vectors).
  * 2. Unified axis-polymorphic `RowLayout` / `ColumnLayout` (`measureLinear`: 250 vectors).
@@ -4057,7 +4057,7 @@ class CompositionalMeasureLeanOracleTest {
                 }
             }
             val total = result.values.sumOf { it.size }
-            check(total == 2100) { "Expected 2100 Lean oracle vectors, loaded $total" }
+            check(total == 2250) { "Expected 2250 Lean oracle vectors, loaded $total" }
             return result
         }
     }
