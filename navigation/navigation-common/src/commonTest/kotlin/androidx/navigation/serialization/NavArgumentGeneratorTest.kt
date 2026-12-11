@@ -27,6 +27,8 @@ import kotlin.reflect.typeOf
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.test.fail
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -678,6 +680,50 @@ class NavArgumentGeneratorTest {
                 unknownDefaultValuePresent = false
             }
         assertThat(converted2).containsExactlyInOrder(expected2)
+    }
+
+    @OptIn(ExperimentalUuidApi::class)
+    @Test
+    fun convertToUuidVariants() {
+        @Serializable
+        class TestClass(
+            val id: Uuid,
+            val nullableId: Uuid? = null,
+            val ids: List<Uuid>,
+            val nullableIds: List<Uuid?>,
+            val idArray: Array<Uuid>,
+            val nullableIdArray: Array<Uuid?>,
+        )
+
+        val converted = serializer<TestClass>().generateNavArguments()
+        assertThat(converted)
+            .containsExactlyInOrder(
+                navArgument("id") {
+                    type = InternalNavType.UuidType
+                    nullable = false
+                },
+                navArgument("nullableId") {
+                    type = InternalNavType.UuidNullableType
+                    nullable = true
+                    unknownDefaultValuePresent = true
+                },
+                navArgument("ids") {
+                    type = InternalNavType.UuidListType
+                    nullable = false
+                },
+                navArgument("nullableIds") {
+                    type = InternalNavType.UuidNullableListType
+                    nullable = false
+                },
+                navArgument("idArray") {
+                    type = InternalNavType.UuidArrayType
+                    nullable = false
+                },
+                navArgument("nullableIdArray") {
+                    type = InternalNavType.UuidNullableArrayType
+                    nullable = false
+                },
+            )
     }
 
     @Test

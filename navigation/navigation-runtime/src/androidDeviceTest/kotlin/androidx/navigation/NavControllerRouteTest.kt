@@ -57,6 +57,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.reflect.typeOf
 import kotlin.test.assertFailsWith
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.serializer
@@ -5530,6 +5532,44 @@ class NavControllerRouteTest {
             .isEqualTo("androidx.navigation.NavControllerRouteTest.TestValueClass/{id}")
         val route2 = navController.currentBackStackEntry?.toRoute<TestValueClass>()
         assertThat(route2!!.id).isEqualTo(22)
+    }
+
+    @OptIn(ExperimentalUuidApi::class)
+    @UiThreadTest
+    @Test
+    fun testNavigateWithKotlinUuidWithoutTypeMap() {
+        @Serializable
+        @SerialName("uuid_route")
+        data class UuidArgsRoute(
+            val id: Uuid,
+            val nullableId: Uuid? = null,
+            val ids: List<Uuid> = emptyList(),
+        )
+
+        val u1 = Uuid.parse("550e8400-e29b-41d4-a716-446655440000")
+        val u2 = Uuid.parse("6ba7b810-9dad-11d1-80b4-00c04fd430c8")
+        val navController = createNavController()
+        navController.setLifecycleOwner(TestLifecycleOwner())
+        navController.setViewModelStore(ViewModelStore())
+        navController.graph =
+            navController.createGraph(startDestination = UuidArgsRoute(id = u1)) {
+                test<UuidArgsRoute> { deepLink<UuidArgsRoute>("https://example.com/item") }
+            }
+
+        val entry = navController.currentBackStackEntry!!
+        assertThat(entry.toRoute<UuidArgsRoute>()).isEqualTo(UuidArgsRoute(id = u1))
+        assertThat(entry.savedStateHandle.toRoute<UuidArgsRoute>())
+            .isEqualTo(UuidArgsRoute(id = u1))
+
+        val target = UuidArgsRoute(id = u2, nullableId = u1, ids = listOf(u1, u2))
+        navController.navigate(target)
+        val entry2 = navController.currentBackStackEntry!!
+        assertThat(entry2.toRoute<UuidArgsRoute>()).isEqualTo(target)
+        assertThat(entry2.savedStateHandle.toRoute<UuidArgsRoute>()).isEqualTo(target)
+
+        navController.navigate(Uri.parse("https://example.com/item/$u1?nullableId=$u2&ids=$u1"))
+        val deepLinked = navController.currentBackStackEntry!!.toRoute<UuidArgsRoute>()
+        assertThat(deepLinked).isEqualTo(UuidArgsRoute(id = u1, nullableId = u2, ids = listOf(u1)))
     }
 
     @UiThreadTest
