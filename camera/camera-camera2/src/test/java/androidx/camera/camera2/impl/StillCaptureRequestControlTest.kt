@@ -58,6 +58,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.job
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -692,6 +693,506 @@ class StillCaptureRequestControlTest {
             advanceUntilIdle()
 
             assertThat(fakeCameraGraphSession.submittedRequests).isEmpty()
+        }
+
+    @Test
+    fun inFlightRequestsAreFailedWithCameraClosed_whenResetAndNeverResubmittedOnNewCamera() =
+        runTest(testDispatcher) {
+            val requestFuture = stillCaptureRequestControl.issueCaptureRequests()
+            advanceUntilIdle()
+            assertThat(fakeCameraGraphSession.submittedRequests).hasSize(captureConfigList.size)
+            val oldSubmittedRequests = fakeCameraGraphSession.submittedRequests.toList()
+
+            // Simulate camera removal/unbind (reset) while capture is still in flight with no
+            // terminal callback from CameraPipe.
+            stillCaptureRequestControl.requestControl = null
+            stillCaptureRequestControl.reset()
+            advanceUntilIdle()
+
+            requestFuture.failsWithCameraClosedError()
+            // The awaitAll waiter coroutine must also be cancelled so the closed requestControl is
+            // not retained on @CameraScope's sequentialScope when no terminal callback arrives.
+            assertThat(
+                    fakeUseCaseThreads.sequentialScope.coroutineContext.job.children
+                        .filter { it.isActive }
+                        .toList()
+                )
+                .isEmpty()
+
+            // Late onAborted from old session must not re-enqueue the reset request.
+            oldSubmittedRequests.first().let { request ->
+                request.listeners.forEach { listener -> listener.onAborted(request) }
+            }
+            stillCaptureRequestControl.setNewRequestControl()
+            advanceUntilIdle()
+
+            assertThat(fakeCameraGraphSession.submittedRequests).isEmpty()
+        }
+
+    @Test
+    fun inFlightRequestAwaitingSurfaceSetup_failedImmediatelyOnReset() =
+        runTest(testDispatcher) {
+            val surfaceSetupGate = CompletableDeferred<Boolean>()
+            stillCaptureRequestControl.setNewRequestControl(surfaceSetupGate)
+
+            val requestFuture = stillCaptureRequestControl.issueCaptureRequests()
+            advanceUntilIdle()
+            assertThat(requestFuture.isDone).isFalse()
+
+            stillCaptureRequestControl.reset()
+            advanceUntilIdle()
+            requestFuture.failsWithCameraClosedError()
+
+            surfaceSetupGate.complete(true)
+            advanceUntilIdle()
+            assertThat(fakeCameraGraphSession.submittedRequests).isEmpty()
+        }
+
+    @Test
+    fun inFlightRequestAwaitingFlashModeUpdate_failedImmediatelyOnReset() =
+        runTest(testDispatcher) {
+            val flashUpdateGate = CompletableDeferred<Unit>()
+            fakeState3ARequestControl.addParameterResult = flashUpdateGate
+            flashControl.requestControl = fakeState3ARequestControl
+            flashControl.setFlashAsync(FLASH_MODE_OFF)
+
+            val requestFuture = stillCaptureRequestControl.issueCaptureRequests()
+            advanceUntilIdle()
+            assertThat(requestFuture.isDone).isFalse()
+            assertThat(fakeCameraGraphSession.submittedRequests).isEmpty()
+
+            stillCaptureRequestControl.reset()
+            advanceUntilIdle()
+            requestFuture.failsWithCameraClosedError()
+
+            flashUpdateGate.complete(Unit)
+            advanceUntilIdle()
+            assertThat(fakeCameraGraphSession.submittedRequests).isEmpty()
+        }
+
+    @Test
+    fun newRequestIssuedImmediatelyAfterReset_isNotCancelledByEarlierReset() =
+        runTest(testDispatcher) {
+            val oldFuture = stillCaptureRequestControl.issueCaptureRequests()
+            advanceUntilIdle()
+            assertThat(fakeCameraGraphSession.submittedRequests).hasSize(captureConfigList.size)
+            fakeCameraGraphSession.submittedRequests.clear()
+
+            // Call reset() and immediately issue a new capture before sequentialScope drains.
+            stillCaptureRequestControl.reset()
+            val newFuture = stillCaptureRequestControl.issueCaptureRequests()
+            advanceUntilIdle()
+
+            oldFuture.failsWithCameraClosedError()
+            assertThat(newFuture.isDone).isFalse()
+            assertThat(fakeCameraGraphSession.submittedRequests).hasSize(captureConfigList.size)
+
+            fakeCameraGraphSession.submittedRequests.forEach { request ->
+                request.listeners.forEach { listener ->
+                    listener.onTotalCaptureResult(
+                        FakeRequestMetadata(),
+                        CameraFrameNumber(1),
+                        FakeFrameInfo(),
+                    )
+                }
+            }
+            advanceUntilIdle()
+            newFuture.completes()
+        }
+
+    @Test
+    fun inFlightCaptureAwaitingSurfaceSetup_retriesOnNewCameraWhenOldControlCancelled() =
+        runTest(testDispatcher) {
+            val surfaceSetupGate = CompletableDeferred<Boolean>()
+            stillCaptureRequestControl.setNewRequestControl(surfaceSetupGate)
+
+            val requestFuture = stillCaptureRequestControl.issueCaptureRequests()
+            advanceUntilIdle()
+            assertThat(requestFuture.isDone).isFalse()
+
+            // Simulate a partial rebind installing a new UseCaseCamera before the old control's
+            // awaitSurfaceSetup() throws CancellationException.
+            stillCaptureRequestControl.setNewRequestControl()
+            advanceUntilIdle()
+            assertThat(fakeCameraGraphSession.submittedRequests).isEmpty()
+
+            surfaceSetupGate.cancel()
+            advanceUntilIdle()
+
+            // StillCaptureRequestControl must catch the old control's CancellationException, move
+            // the capture to pending, and immediately retry on the already-installed new camera.
+            assertThat(fakeCameraGraphSession.submittedRequests).hasSize(captureConfigList.size)
+            fakeCameraGraphSession.submittedRequests.forEach { request ->
+                request.listeners.forEach { listener ->
+                    listener.onTotalCaptureResult(
+                        FakeRequestMetadata(),
+                        CameraFrameNumber(7),
+                        FakeFrameInfo(),
+                    )
+                }
+            }
+            advanceUntilIdle()
+            requestFuture.completes()
+        }
+
+    @Test
+    fun pendingRequestDrainedAndAwaitingFlashModeUpdate_failedImmediatelyOnReset() =
+        runTest(testDispatcher) {
+            stillCaptureRequestControl.requestControl = null
+            val requestFuture1 = stillCaptureRequestControl.issueCaptureRequests()
+            val requestFuture2 = stillCaptureRequestControl.issueCaptureRequests()
+            advanceUntilIdle()
+            assertThat(requestFuture1.isDone).isFalse()
+            assertThat(requestFuture2.isDone).isFalse()
+
+            val flashUpdateGate = CompletableDeferred<Unit>()
+            fakeState3ARequestControl.addParameterResult = flashUpdateGate
+            flashControl.requestControl = fakeState3ARequestControl
+            flashControl.setFlashAsync(FLASH_MODE_OFF)
+
+            stillCaptureRequestControl.setNewRequestControl()
+            advanceUntilIdle()
+            assertThat(requestFuture1.isDone).isFalse()
+            assertThat(requestFuture2.isDone).isFalse()
+            assertThat(fakeCameraGraphSession.submittedRequests).isEmpty()
+
+            // reset() must immediately fail all drained pending requests from the reset generation
+            // and finish without blocking on mutex while submitRequest awaits flash mode update.
+            stillCaptureRequestControl.reset()
+            advanceUntilIdle()
+            requestFuture1.failsWithCameraClosedError()
+            requestFuture2.failsWithCameraClosedError()
+            assertThat(
+                    fakeUseCaseThreads.sequentialScope.coroutineContext.job.children.count {
+                        it.isActive
+                    }
+                )
+                .isEqualTo(1)
+
+            flashUpdateGate.complete(Unit)
+            advanceUntilIdle()
+            assertThat(fakeCameraGraphSession.submittedRequests).isEmpty()
+            assertThat(
+                    fakeUseCaseThreads.sequentialScope.coroutineContext.job.children.count {
+                        it.isActive
+                    }
+                )
+                .isEqualTo(0)
+        }
+
+    @Test
+    fun requestIssuedJustBeforeReset_failedWithoutSubmitting() =
+        runTest(testDispatcher) {
+            val requestFuture = stillCaptureRequestControl.issueCaptureRequests()
+            stillCaptureRequestControl.reset()
+            advanceUntilIdle()
+
+            requestFuture.failsWithCameraClosedError()
+            assertThat(fakeCameraGraphSession.submittedRequests).isEmpty()
+        }
+
+    @Test
+    fun captureOnClosedDeferredRequestControl_retriesOnNewCamera() =
+        runTest(testDispatcher) {
+            val closedDeferredControl =
+                DeferredUseCaseCameraRequestControl(
+                    { error("Closed control must not initialize impl") },
+                    fakeUseCaseThreads,
+                )
+            stillCaptureRequestControl.requestControl = closedDeferredControl
+            closedDeferredControl.close()
+
+            val requestFuture = stillCaptureRequestControl.issueCaptureRequests()
+            advanceUntilIdle()
+            assertThat(requestFuture.isDone).isFalse()
+
+            stillCaptureRequestControl.setNewRequestControl()
+            advanceUntilIdle()
+
+            assertThat(fakeCameraGraphSession.submittedRequests).hasSize(captureConfigList.size)
+            fakeCameraGraphSession.submittedRequests.forEach { request ->
+                request.listeners.forEach { listener ->
+                    listener.onTotalCaptureResult(
+                        FakeRequestMetadata(),
+                        CameraFrameNumber(8),
+                        FakeFrameInfo(),
+                    )
+                }
+            }
+            advanceUntilIdle()
+            requestFuture.completes()
+        }
+
+    @Test
+    fun flashUpdateCompletesJustBeforeReset_failedWithoutSubmitting() =
+        runTest(testDispatcher) {
+            val flashUpdateGate = CompletableDeferred<Unit>()
+            fakeState3ARequestControl.addParameterResult = flashUpdateGate
+            flashControl.requestControl = fakeState3ARequestControl
+            flashControl.setFlashAsync(FLASH_MODE_OFF)
+
+            val requestFuture = stillCaptureRequestControl.issueCaptureRequests()
+            advanceUntilIdle()
+            assertThat(fakeCameraGraphSession.submittedRequests).isEmpty()
+
+            // Completing the gate queues submitRequest's resume before reset()'s cancel task on
+            // sequentialScope; the generation check must still prevent submitting after reset().
+            flashUpdateGate.complete(Unit)
+            stillCaptureRequestControl.reset()
+            advanceUntilIdle()
+
+            requestFuture.failsWithCameraClosedError()
+            assertThat(fakeCameraGraphSession.submittedRequests).isEmpty()
+        }
+
+    @Test
+    fun inFlightCaptureAwaitingSurfaceSetup_retriesOnNewCameraWhenOldControlReplaced() =
+        runTest(testDispatcher) {
+            val surfaceSetupGate = CompletableDeferred<Boolean>()
+            stillCaptureRequestControl.setNewRequestControl(surfaceSetupGate)
+
+            val requestFuture = stillCaptureRequestControl.issueCaptureRequests()
+            advanceUntilIdle()
+            assertThat(requestFuture.isDone).isFalse()
+
+            // Install a new camera while the old control's surface setup is still in flight, then
+            // complete the old gate with true; the capture must submit on the new camera instead.
+            val oldCameraGraphSession = fakeCameraGraphSession
+            stillCaptureRequestControl.setNewRequestControl()
+            advanceUntilIdle()
+            assertThat(fakeCameraGraphSession.submittedRequests).isEmpty()
+
+            surfaceSetupGate.complete(true)
+            advanceUntilIdle()
+
+            assertThat(oldCameraGraphSession.submittedRequests).isEmpty()
+            assertThat(fakeCameraGraphSession.submittedRequests).hasSize(captureConfigList.size)
+            fakeCameraGraphSession.submittedRequests.forEach { request ->
+                request.listeners.forEach { listener ->
+                    listener.onTotalCaptureResult(
+                        FakeRequestMetadata(),
+                        CameraFrameNumber(9),
+                        FakeFrameInfo(),
+                    )
+                }
+            }
+            advanceUntilIdle()
+            requestFuture.completes()
+        }
+
+    @Test
+    fun pendingRequestAwaitingSurfaceSetup_notSubmittedToReplacedControlAndSubmittedToNewCamera() =
+        runTest(testDispatcher) {
+            stillCaptureRequestControl.requestControl = null
+            val requestFuture = stillCaptureRequestControl.issueCaptureRequests()
+            advanceUntilIdle()
+            assertThat(requestFuture.isDone).isFalse()
+
+            val surfaceSetupGate1 = CompletableDeferred<Boolean>()
+            stillCaptureRequestControl.setNewRequestControl(surfaceSetupGate1)
+            val oldCameraGraphSession = fakeCameraGraphSession
+            advanceUntilIdle()
+
+            // Replace the camera before gate1 completes; completing gate1 must not drain or submit
+            // the queued request to the replaced control.
+            val surfaceSetupGate2 = CompletableDeferred<Boolean>()
+            stillCaptureRequestControl.setNewRequestControl(surfaceSetupGate2)
+            advanceUntilIdle()
+
+            surfaceSetupGate1.complete(true)
+            advanceUntilIdle()
+            assertThat(oldCameraGraphSession.submittedRequests).isEmpty()
+            assertThat(fakeCameraGraphSession.submittedRequests).isEmpty()
+
+            surfaceSetupGate2.complete(true)
+            advanceUntilIdle()
+            assertThat(fakeCameraGraphSession.submittedRequests).hasSize(captureConfigList.size)
+            fakeCameraGraphSession.submittedRequests.forEach { request ->
+                request.listeners.forEach { listener ->
+                    listener.onTotalCaptureResult(
+                        FakeRequestMetadata(),
+                        CameraFrameNumber(10),
+                        FakeFrameInfo(),
+                    )
+                }
+            }
+            advanceUntilIdle()
+            requestFuture.completes()
+        }
+
+    @Test
+    fun pendingRequestWithClosedDeferredRequestControl_retriesOnNewCamera() =
+        runTest(testDispatcher) {
+            stillCaptureRequestControl.requestControl = null
+            val requestFuture = stillCaptureRequestControl.issueCaptureRequests()
+            advanceUntilIdle()
+            assertThat(requestFuture.isDone).isFalse()
+
+            val closedDeferredControl =
+                DeferredUseCaseCameraRequestControl(
+                    { error("Closed control must not initialize impl") },
+                    fakeUseCaseThreads,
+                )
+            closedDeferredControl.close()
+            stillCaptureRequestControl.requestControl = closedDeferredControl
+            advanceUntilIdle()
+            assertThat(requestFuture.isDone).isFalse()
+
+            stillCaptureRequestControl.setNewRequestControl()
+            advanceUntilIdle()
+
+            assertThat(fakeCameraGraphSession.submittedRequests).hasSize(captureConfigList.size)
+            fakeCameraGraphSession.submittedRequests.forEach { request ->
+                request.listeners.forEach { listener ->
+                    listener.onTotalCaptureResult(
+                        FakeRequestMetadata(),
+                        CameraFrameNumber(11),
+                        FakeFrameInfo(),
+                    )
+                }
+            }
+            advanceUntilIdle()
+            requestFuture.completes()
+        }
+
+    @Test
+    fun pendingRequestDrainedJustBeforeReset_failedWithoutSubmitting() =
+        runTest(testDispatcher) {
+            stillCaptureRequestControl.requestControl = null
+            val requestFuture = stillCaptureRequestControl.issueCaptureRequests()
+            advanceUntilIdle()
+            assertThat(requestFuture.isDone).isFalse()
+
+            // Queue trySubmitPendingRequests() right before reset() so the stale PendingRequest is
+            // drained while result.isActive is still true (before previous.cancel() runs).
+            stillCaptureRequestControl.setNewRequestControl()
+            stillCaptureRequestControl.reset()
+            advanceUntilIdle()
+
+            requestFuture.failsWithCameraClosedError()
+            assertThat(fakeCameraGraphSession.submittedRequests).isEmpty()
+        }
+
+    @Test
+    fun abortedInFlightRequestJustBeforeReset_failedWithCameraClosedAndNeverResubmitted() =
+        runTest(testDispatcher) {
+            val requestFuture = stillCaptureRequestControl.issueCaptureRequests()
+            advanceUntilIdle()
+            assertThat(fakeCameraGraphSession.submittedRequests).hasSize(captureConfigList.size)
+            val oldSubmittedRequests = fakeCameraGraphSession.submittedRequests.toList()
+
+            // Trigger onAborted immediately before reset() so resultDeferred completes with
+            // ERROR_CAMERA_CLOSED and queues the retry coroutine before previous.cancel() runs.
+            oldSubmittedRequests.first().let { request ->
+                request.listeners.forEach { listener -> listener.onAborted(request) }
+            }
+            stillCaptureRequestControl.reset()
+            val surfaceSetupGate = CompletableDeferred<Boolean>()
+            stillCaptureRequestControl.setNewRequestControl(surfaceSetupGate)
+            advanceUntilIdle()
+
+            requestFuture.failsWithCameraClosedError()
+            // Only trySubmitPendingRequests() from the new control should await surfaceSetupGate;
+            // the aborted retry coroutine must exit at the generation guard without retrying.
+            assertThat(
+                    fakeUseCaseThreads.sequentialScope.coroutineContext.job.children.count {
+                        it.isActive
+                    }
+                )
+                .isEqualTo(1)
+
+            surfaceSetupGate.complete(true)
+            advanceUntilIdle()
+            assertThat(fakeCameraGraphSession.submittedRequests).isEmpty()
+            assertThat(
+                    fakeUseCaseThreads.sequentialScope.coroutineContext.job.children.count {
+                        it.isActive
+                    }
+                )
+                .isEqualTo(0)
+        }
+
+    @Test
+    fun abortedCaptureRetryingOnClosedDeferredRequestControl_retriesOnNextCamera() =
+        runTest(testDispatcher) {
+            val requestFuture = stillCaptureRequestControl.issueCaptureRequests()
+            advanceUntilIdle()
+            assertThat(fakeCameraGraphSession.submittedRequests).hasSize(captureConfigList.size)
+            val oldSubmittedRequests = fakeCameraGraphSession.submittedRequests.toList()
+
+            // Install a closed, uninitialized DeferredUseCaseCameraRequestControl before rc1
+            // reports onAborted (simulating rapid partial rebind rc1 -> rc2 -> rc3).
+            val closedDeferredControl =
+                DeferredUseCaseCameraRequestControl(
+                    { error("Closed control must not initialize impl") },
+                    fakeUseCaseThreads,
+                )
+            closedDeferredControl.close()
+            stillCaptureRequestControl.requestControl = closedDeferredControl
+
+            oldSubmittedRequests.first().let { request ->
+                request.listeners.forEach { listener -> listener.onAborted(request) }
+            }
+            advanceUntilIdle()
+            assertThat(requestFuture.isDone).isFalse()
+
+            stillCaptureRequestControl.setNewRequestControl()
+            advanceUntilIdle()
+
+            assertThat(fakeCameraGraphSession.submittedRequests).hasSize(captureConfigList.size)
+            fakeCameraGraphSession.submittedRequests.forEach { request ->
+                request.listeners.forEach { listener ->
+                    listener.onTotalCaptureResult(
+                        FakeRequestMetadata(),
+                        CameraFrameNumber(12),
+                        FakeFrameInfo(),
+                    )
+                }
+            }
+            advanceUntilIdle()
+            requestFuture.completes()
+        }
+
+    @Test
+    fun abortedCaptureRetryingOnNewCamera_awaitsSurfaceSetupAndRetriesIfReplaced() =
+        runTest(testDispatcher) {
+            val requestFuture = stillCaptureRequestControl.issueCaptureRequests()
+            advanceUntilIdle()
+            assertThat(fakeCameraGraphSession.submittedRequests).hasSize(captureConfigList.size)
+            val oldSubmittedRequests = fakeCameraGraphSession.submittedRequests.toList()
+
+            val surfaceSetupGate2 = CompletableDeferred<Boolean>()
+            stillCaptureRequestControl.setNewRequestControl(surfaceSetupGate2)
+            val secondCameraGraphSession = fakeCameraGraphSession
+
+            oldSubmittedRequests.first().let { request ->
+                request.listeners.forEach { listener -> listener.onAborted(request) }
+            }
+            advanceUntilIdle()
+            assertThat(secondCameraGraphSession.submittedRequests).isEmpty()
+
+            // Replace rc2 with rc3 before rc2's surface setup completes; the retry must move to
+            // rc3 instead of submitting onto rc2.
+            stillCaptureRequestControl.setNewRequestControl()
+            advanceUntilIdle()
+            assertThat(fakeCameraGraphSession.submittedRequests).isEmpty()
+
+            surfaceSetupGate2.complete(true)
+            advanceUntilIdle()
+
+            assertThat(secondCameraGraphSession.submittedRequests).isEmpty()
+            assertThat(fakeCameraGraphSession.submittedRequests).hasSize(captureConfigList.size)
+            fakeCameraGraphSession.submittedRequests.forEach { request ->
+                request.listeners.forEach { listener ->
+                    listener.onTotalCaptureResult(
+                        FakeRequestMetadata(),
+                        CameraFrameNumber(13),
+                        FakeFrameInfo(),
+                    )
+                }
+            }
+            advanceUntilIdle()
+            requestFuture.completes()
         }
 
     private fun StillCaptureRequestControl.issueCaptureRequests() =
