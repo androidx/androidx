@@ -47,7 +47,6 @@ private constructor(
      * By default, decoding a [BrushFamily] containing an [InputToolType] with a minimum required
      * version higher than [Version.MAX_SUPPORTED] will fail.
      */
-    @ExperimentalInkCustomBrushApi
     public fun calculateMinimumRequiredVersion(): Version =
         Version.fromInt(InputToolTypeNative.calculateMinimumRequiredVersion(value))
 

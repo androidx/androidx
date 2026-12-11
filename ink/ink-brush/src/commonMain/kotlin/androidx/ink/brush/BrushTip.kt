@@ -405,7 +405,6 @@ private constructor(
      * By default, decoding a [BrushFamily] containing a [BrushTip] with a minimum required version
      * higher than [Version.MAX_SUPPORTED] will fail.
      */
-    @ExperimentalInkCustomBrushApi
     public fun calculateMinimumRequiredVersion(): Version =
         Version.fromInt(BrushTipNative.calculateMinimumRequiredVersion(nativePointer))
 

@@ -23,6 +23,8 @@ open annotation class androidx.ink.brush/ExperimentalInkCustomBrushApi : kotlin/
 }
 
 abstract class androidx.ink.brush.behavior/EasingFunction { // androidx.ink.brush.behavior/EasingFunction|null[0]
+    final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush.behavior/EasingFunction.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
+
     final class CubicBezier : androidx.ink.brush.behavior/EasingFunction { // androidx.ink.brush.behavior/EasingFunction.CubicBezier|null[0]
         constructor <init>(androidx.ink.geometry/Vec, androidx.ink.geometry/Vec) // androidx.ink.brush.behavior/EasingFunction.CubicBezier.<init>|<init>(androidx.ink.geometry.Vec;androidx.ink.geometry.Vec){}[0]
 
@@ -73,6 +75,7 @@ abstract class androidx.ink.brush.behavior/EasingFunction { // androidx.ink.brus
     }
 
     final class StepPosition { // androidx.ink.brush.behavior/EasingFunction.StepPosition|null[0]
+        final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush.behavior/EasingFunction.StepPosition.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
         final fun toString(): kotlin/String // androidx.ink.brush.behavior/EasingFunction.StepPosition.toString|toString(){}[0]
 
         final object Companion { // androidx.ink.brush.behavior/EasingFunction.StepPosition.Companion|null[0]
@@ -109,6 +112,8 @@ abstract class androidx.ink.brush.behavior/Node { // androidx.ink.brush.behavior
     final val inputs // androidx.ink.brush.behavior/Node.inputs|{}inputs[0]
         final fun <get-inputs>(): kotlin.collections/List<androidx.ink.brush.behavior/ValueNode> // androidx.ink.brush.behavior/Node.inputs.<get-inputs>|<get-inputs>(){}[0]
 
+    final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush.behavior/Node.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
+
     final object Companion // androidx.ink.brush.behavior/Node.Companion|null[0]
 }
 
@@ -131,6 +136,7 @@ final class androidx.ink.brush.behavior/BinaryOpNode : androidx.ink.brush.behavi
     final fun toString(): kotlin/String // androidx.ink.brush.behavior/BinaryOpNode.toString|toString(){}[0]
 
     final class BinaryOp { // androidx.ink.brush.behavior/BinaryOpNode.BinaryOp|null[0]
+        final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush.behavior/BinaryOpNode.BinaryOp.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
         final fun toString(): kotlin/String // androidx.ink.brush.behavior/BinaryOpNode.BinaryOp.toString|toString(){}[0]
 
         final object Companion { // androidx.ink.brush.behavior/BinaryOpNode.BinaryOp.Companion|null[0]
@@ -214,6 +220,7 @@ final class androidx.ink.brush.behavior/InterpolationNode : androidx.ink.brush.b
     final fun toString(): kotlin/String // androidx.ink.brush.behavior/InterpolationNode.toString|toString(){}[0]
 
     final class Interpolation { // androidx.ink.brush.behavior/InterpolationNode.Interpolation|null[0]
+        final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush.behavior/InterpolationNode.Interpolation.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
         final fun toString(): kotlin/String // androidx.ink.brush.behavior/InterpolationNode.Interpolation.toString|toString(){}[0]
 
         final object Companion { // androidx.ink.brush.behavior/InterpolationNode.Interpolation.Companion|null[0]
@@ -241,6 +248,7 @@ final class androidx.ink.brush.behavior/NoiseNode : androidx.ink.brush.behavior/
 }
 
 final class androidx.ink.brush.behavior/OutOfRange { // androidx.ink.brush.behavior/OutOfRange|null[0]
+    final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush.behavior/OutOfRange.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
     final fun toString(): kotlin/String // androidx.ink.brush.behavior/OutOfRange.toString|toString(){}[0]
 
     final object Companion { // androidx.ink.brush.behavior/OutOfRange.Companion|null[0]
@@ -276,6 +284,7 @@ final class androidx.ink.brush.behavior/PolarTargetNode : androidx.ink.brush.beh
     final fun toString(): kotlin/String // androidx.ink.brush.behavior/PolarTargetNode.toString|toString(){}[0]
 
     final class PolarTarget { // androidx.ink.brush.behavior/PolarTargetNode.PolarTarget|null[0]
+        final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush.behavior/PolarTargetNode.PolarTarget.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // androidx.ink.brush.behavior/PolarTargetNode.PolarTarget.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // androidx.ink.brush.behavior/PolarTargetNode.PolarTarget.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // androidx.ink.brush.behavior/PolarTargetNode.PolarTarget.toString|toString(){}[0]
@@ -290,6 +299,7 @@ final class androidx.ink.brush.behavior/PolarTargetNode : androidx.ink.brush.beh
 }
 
 final class androidx.ink.brush.behavior/ProgressDomain { // androidx.ink.brush.behavior/ProgressDomain|null[0]
+    final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush.behavior/ProgressDomain.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
     final fun toString(): kotlin/String // androidx.ink.brush.behavior/ProgressDomain.toString|toString(){}[0]
 
     final object Companion { // androidx.ink.brush.behavior/ProgressDomain.Companion|null[0]
@@ -332,6 +342,7 @@ final class androidx.ink.brush.behavior/SourceNode : androidx.ink.brush.behavior
     final fun toString(): kotlin/String // androidx.ink.brush.behavior/SourceNode.toString|toString(){}[0]
 
     final class Source { // androidx.ink.brush.behavior/SourceNode.Source|null[0]
+        final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush.behavior/SourceNode.Source.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
         final fun toString(): kotlin/String // androidx.ink.brush.behavior/SourceNode.Source.toString|toString(){}[0]
 
         final object Companion { // androidx.ink.brush.behavior/SourceNode.Source.Companion|null[0]
@@ -434,6 +445,7 @@ final class androidx.ink.brush.behavior/TargetNode : androidx.ink.brush.behavior
     final fun toString(): kotlin/String // androidx.ink.brush.behavior/TargetNode.toString|toString(){}[0]
 
     final class Target { // androidx.ink.brush.behavior/TargetNode.Target|null[0]
+        final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush.behavior/TargetNode.Target.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
         final fun toString(): kotlin/String // androidx.ink.brush.behavior/TargetNode.Target.toString|toString(){}[0]
 
         final object Companion { // androidx.ink.brush.behavior/TargetNode.Target.Companion|null[0]
@@ -533,6 +545,7 @@ final class androidx.ink.brush/BrushBehavior { // androidx.ink.brush/BrushBehavi
     final val terminalNodes // androidx.ink.brush/BrushBehavior.terminalNodes|{}terminalNodes[0]
         final fun <get-terminalNodes>(): kotlin.collections/List<androidx.ink.brush.behavior/TerminalNode> // androidx.ink.brush/BrushBehavior.terminalNodes.<get-terminalNodes>|<get-terminalNodes>(){}[0]
 
+    final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush/BrushBehavior.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // androidx.ink.brush/BrushBehavior.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // androidx.ink.brush/BrushBehavior.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // androidx.ink.brush/BrushBehavior.toString|toString(){}[0]
@@ -550,6 +563,7 @@ final class androidx.ink.brush/BrushCoat { // androidx.ink.brush/BrushCoat|null[
     final val tip // androidx.ink.brush/BrushCoat.tip|{}tip[0]
         final fun <get-tip>(): androidx.ink.brush/BrushTip // androidx.ink.brush/BrushCoat.tip.<get-tip>|<get-tip>(){}[0]
 
+    final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush/BrushCoat.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
     final fun copy(androidx.ink.brush/BrushTip = ..., kotlin.collections/List<androidx.ink.brush/BrushPaint> = ...): androidx.ink.brush/BrushCoat // androidx.ink.brush/BrushCoat.copy|copy(androidx.ink.brush.BrushTip;kotlin.collections.List<androidx.ink.brush.BrushPaint>){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // androidx.ink.brush/BrushCoat.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // androidx.ink.brush/BrushCoat.hashCode|hashCode(){}[0]
@@ -593,6 +607,8 @@ final class androidx.ink.brush/BrushFamily { // androidx.ink.brush/BrushFamily|n
     final fun toString(): kotlin/String // androidx.ink.brush/BrushFamily.toString|toString(){}[0]
 
     abstract class InputModel { // androidx.ink.brush/BrushFamily.InputModel|null[0]
+        final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush/BrushFamily.InputModel.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
+
         final class SlidingWindowModel : androidx.ink.brush/BrushFamily.InputModel { // androidx.ink.brush/BrushFamily.InputModel.SlidingWindowModel|null[0]
             constructor <init>() // androidx.ink.brush/BrushFamily.InputModel.SlidingWindowModel.<init>|<init>(){}[0]
             constructor <init>(kotlin/Long, kotlin/Int) // androidx.ink.brush/BrushFamily.InputModel.SlidingWindowModel.<init>|<init>(kotlin.Long;kotlin.Int){}[0]
@@ -640,11 +656,13 @@ final class androidx.ink.brush/BrushPaint { // androidx.ink.brush/BrushPaint|nul
     final val textureLayers // androidx.ink.brush/BrushPaint.textureLayers|{}textureLayers[0]
         final fun <get-textureLayers>(): kotlin.collections/List<androidx.ink.brush/BrushPaint.TextureLayer> // androidx.ink.brush/BrushPaint.textureLayers.<get-textureLayers>|<get-textureLayers>(){}[0]
 
+    final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush/BrushPaint.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // androidx.ink.brush/BrushPaint.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // androidx.ink.brush/BrushPaint.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // androidx.ink.brush/BrushPaint.toString|toString(){}[0]
 
     abstract class ColorFunction { // androidx.ink.brush/BrushPaint.ColorFunction|null[0]
+        final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush/BrushPaint.ColorFunction.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
         final fun transformColorIntArgb(kotlin/Int): kotlin/Int // androidx.ink.brush/BrushPaint.ColorFunction.transformColorIntArgb|transformColorIntArgb(kotlin.Int){}[0]
 
         final class OpacityMultiplier : androidx.ink.brush/BrushPaint.ColorFunction { // androidx.ink.brush/BrushPaint.ColorFunction.OpacityMultiplier|null[0]
@@ -683,7 +701,10 @@ final class androidx.ink.brush/BrushPaint { // androidx.ink.brush/BrushPaint|nul
         final val blendMode // androidx.ink.brush/BrushPaint.TextureLayer.blendMode|{}blendMode[0]
             final fun <get-blendMode>(): androidx.ink.brush/BrushPaint.TextureLayer.BlendMode // androidx.ink.brush/BrushPaint.TextureLayer.blendMode.<get-blendMode>|<get-blendMode>(){}[0]
 
+        final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush/BrushPaint.TextureLayer.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
+
         final class BlendMode { // androidx.ink.brush/BrushPaint.TextureLayer.BlendMode|null[0]
+            final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush/BrushPaint.TextureLayer.BlendMode.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
             final fun toString(): kotlin/String // androidx.ink.brush/BrushPaint.TextureLayer.BlendMode.toString|toString(){}[0]
 
             final object Companion { // androidx.ink.brush/BrushPaint.TextureLayer.BlendMode.Companion|null[0]
@@ -715,6 +736,7 @@ final class androidx.ink.brush/BrushPaint { // androidx.ink.brush/BrushPaint|nul
         }
 
         final class SizeUnit { // androidx.ink.brush/BrushPaint.TextureLayer.SizeUnit|null[0]
+            final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush/BrushPaint.TextureLayer.SizeUnit.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
             final fun toString(): kotlin/String // androidx.ink.brush/BrushPaint.TextureLayer.SizeUnit.toString|toString(){}[0]
 
             final object Companion { // androidx.ink.brush/BrushPaint.TextureLayer.SizeUnit.Companion|null[0]
@@ -726,6 +748,7 @@ final class androidx.ink.brush/BrushPaint { // androidx.ink.brush/BrushPaint|nul
         }
 
         final class Wrap { // androidx.ink.brush/BrushPaint.TextureLayer.Wrap|null[0]
+            final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush/BrushPaint.TextureLayer.Wrap.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
             final fun toString(): kotlin/String // androidx.ink.brush/BrushPaint.TextureLayer.Wrap.toString|toString(){}[0]
 
             final object Companion { // androidx.ink.brush/BrushPaint.TextureLayer.Wrap.Companion|null[0]
@@ -810,6 +833,7 @@ final class androidx.ink.brush/BrushPaint { // androidx.ink.brush/BrushPaint|nul
         }
 
         final class Origin { // androidx.ink.brush/BrushPaint.TilingTexture.Origin|null[0]
+            final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush/BrushPaint.TilingTexture.Origin.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
             final fun toString(): kotlin/String // androidx.ink.brush/BrushPaint.TilingTexture.Origin.toString|toString(){}[0]
 
             final object Companion { // androidx.ink.brush/BrushPaint.TilingTexture.Origin.Companion|null[0]
@@ -852,6 +876,7 @@ final class androidx.ink.brush/BrushTip { // androidx.ink.brush/BrushTip|null[0]
     final val slantDegrees // androidx.ink.brush/BrushTip.slantDegrees|{}slantDegrees[0]
         final fun <get-slantDegrees>(): kotlin/Float // androidx.ink.brush/BrushTip.slantDegrees.<get-slantDegrees>|<get-slantDegrees>(){}[0]
 
+    final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush/BrushTip.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
     final fun copy(kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Float = ..., kotlin/Long = ..., kotlin.collections/List<androidx.ink.brush/BrushBehavior> = ...): androidx.ink.brush/BrushTip // androidx.ink.brush/BrushTip.copy|copy(kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Long;kotlin.collections.List<androidx.ink.brush.BrushBehavior>){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // androidx.ink.brush/BrushTip.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // androidx.ink.brush/BrushTip.hashCode|hashCode(){}[0]
@@ -880,6 +905,7 @@ final class androidx.ink.brush/BrushTip { // androidx.ink.brush/BrushTip|null[0]
 }
 
 final class androidx.ink.brush/InputToolType { // androidx.ink.brush/InputToolType|null[0]
+    final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush/InputToolType.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
     final fun toString(): kotlin/String // androidx.ink.brush/InputToolType.toString|toString(){}[0]
 
     final object Companion { // androidx.ink.brush/InputToolType.Companion|null[0]
@@ -895,6 +921,7 @@ final class androidx.ink.brush/InputToolType { // androidx.ink.brush/InputToolTy
 }
 
 final class androidx.ink.brush/SelfOverlap { // androidx.ink.brush/SelfOverlap|null[0]
+    final fun calculateMinimumRequiredVersion(): androidx.ink.brush/Version // androidx.ink.brush/SelfOverlap.calculateMinimumRequiredVersion|calculateMinimumRequiredVersion(){}[0]
     final fun toString(): kotlin/String // androidx.ink.brush/SelfOverlap.toString|toString(){}[0]
 
     final object Companion { // androidx.ink.brush/SelfOverlap.Companion|null[0]

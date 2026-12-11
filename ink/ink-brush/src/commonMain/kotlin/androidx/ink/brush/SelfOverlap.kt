@@ -41,7 +41,6 @@ private constructor(@JvmField internal val value: Int, private val name: String)
      * version higher than [Version.MAX_SUPPORTED] will fail.
      */
     @OptIn(InkInternalOnlyApi::class)
-    @ExperimentalInkCustomBrushApi
     public fun calculateMinimumRequiredVersion(): Version =
         Version.fromInt(SelfOverlapNative.calculateMinimumRequiredVersion(value))
 

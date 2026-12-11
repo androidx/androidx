@@ -176,7 +176,6 @@ private constructor(
      * By default, decoding a [BrushFamily] containing a [BrushPaint] with a minimum required
      * version higher than [Version.MAX_SUPPORTED] will fail.
      */
-    @ExperimentalInkCustomBrushApi
     public fun calculateMinimumRequiredVersion(): Version =
         Version.fromInt(BrushPaintNative.calculateMinimumRequiredVersion(nativePointer))
 
@@ -236,7 +235,6 @@ private constructor(
          * By default, decoding a [BrushFamily] containing a [TextureLayer] with a minimum required
          * version higher than [Version.MAX_SUPPORTED] will fail.
          */
-        @ExperimentalInkCustomBrushApi
         public fun calculateMinimumRequiredVersion(): Version =
             Version.fromInt(TextureLayerNative.calculateMinimumRequiredVersion(nativePointer))
 
@@ -297,7 +295,6 @@ private constructor(
              * By default, decoding a [BrushFamily] containing a [SizeUnit] with a minimum required
              * version higher than [Version.MAX_SUPPORTED] will fail.
              */
-            @ExperimentalInkCustomBrushApi
             public fun calculateMinimumRequiredVersion(): Version =
                 Version.fromInt(BrushPaintNative.getTextureSizeUnitMinimumRequiredVersion(value))
 
@@ -330,7 +327,6 @@ private constructor(
              * By default, decoding a [BrushFamily] containing a [Wrap] with a minimum required
              * version higher than [Version.MAX_SUPPORTED] will fail.
              */
-            @ExperimentalInkCustomBrushApi
             public fun calculateMinimumRequiredVersion(): Version =
                 Version.fromInt(BrushPaintNative.getTextureWrapMinimumRequiredVersion(value))
 
@@ -377,7 +373,6 @@ private constructor(
              * By default, decoding a [BrushFamily] containing a [BlendMode] with a minimum required
              * version higher than [Version.MAX_SUPPORTED] will fail.
              */
-            @ExperimentalInkCustomBrushApi
             public fun calculateMinimumRequiredVersion(): Version =
                 Version.fromInt(BrushPaintNative.getBlendModeMinimumRequiredVersion(value))
 
@@ -896,7 +891,6 @@ private constructor(
              * By default, decoding a [BrushFamily] containing an [Origin] with a minimum required
              * version higher than [Version.MAX_SUPPORTED] will fail.
              */
-            @ExperimentalInkCustomBrushApi
             public fun calculateMinimumRequiredVersion(): Version =
                 Version.fromInt(BrushPaintNative.getTextureOriginMinimumRequiredVersion(value))
 
@@ -1318,7 +1312,6 @@ private constructor(
          * By default, decoding a [BrushFamily] containing a [ColorFunction] with a minimum required
          * version higher than [Version.MAX_SUPPORTED] will fail.
          */
-        @ExperimentalInkCustomBrushApi
         public fun calculateMinimumRequiredVersion(): Version =
             Version.fromInt(ColorFunctionNative.calculateMinimumRequiredVersion(nativePointer))
 

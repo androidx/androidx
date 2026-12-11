@@ -17,7 +17,6 @@
 package androidx.ink.brush.behavior
 
 import androidx.collection.MutableIntObjectMap
-import androidx.ink.brush.ExperimentalInkCustomBrushApi
 import androidx.ink.brush.Version
 import androidx.ink.nativeloader.InkInternalOnlyApi
 import kotlin.jvm.JvmField
@@ -44,7 +43,6 @@ private constructor(@JvmField internal val value: Int, private val name: String)
      * minimum required version higher than [Version.MAX_SUPPORTED] will fail.
      */
     @OptIn(InkInternalOnlyApi::class)
-    @ExperimentalInkCustomBrushApi
     public fun calculateMinimumRequiredVersion(): Version =
         Version.fromInt(OutOfRangeNative.calculateMinimumRequiredVersion(value))
 
