@@ -302,8 +302,8 @@
             horizontalPositioning: CENTER
           - type: BOX
             id: -18
-            x: 1100.0
-            y: 0.0
+            x: 200.0
+            y: 200.0
             width: 10.0
             height: 10.0
             visibility: VISIBLE
@@ -319,7 +319,7 @@
               - type: LayoutComputeOperation
                 list:
                 - {type: DataDynamicListFloat, id: 2097194, values: '[200.0, 200.0,
-                    0.0, 0.0, 0.0, 0.0]'}
+                    10.0, 10.0, 300.0, 200.0]'}
                 - arrayId: 2097194
                   index: {type: Value, value: 0.0}
                   value: {type: Variable, id: 45, value: 200.0}
@@ -650,8 +650,8 @@
             horizontalPositioning: CENTER
           - type: BOX
             id: -18
-            x: 1100.0
-            y: 0.0
+            x: 200.0
+            y: 200.0
             width: 10.0
             height: 10.0
             visibility: VISIBLE
@@ -667,7 +667,7 @@
               - type: LayoutComputeOperation
                 list:
                 - {type: DataDynamicListFloat, id: 2097194, values: '[200.0, 200.0,
-                    0.0, 0.0, 0.0, 0.0]'}
+                    10.0, 10.0, 300.0, 200.0]'}
                 - arrayId: 2097194
                   index: {type: Value, value: 0.0}
                   value: {type: Variable, id: 45, value: 200.0}

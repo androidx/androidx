@@ -121,11 +121,12 @@ class LayoutCoreInfrastructureTest {
 
     @Test
     fun measureBeforePaint_syncsMeasureVersion_andPreservesDefaultWhenHeaderAbsent() {
-        assertThat(LayoutManager.DEFAULT_MEASURE_TYPE).isEqualTo(LayoutManager.ENFORCE_CONSTRAINTS)
+        assertThat(LayoutManager.DEFAULT_MEASURE_TYPE)
+            .isEqualTo(LayoutManager.COMPOSITIONAL_MEASURE)
 
         val emptyDoc = CoreDocument()
         emptyDoc.initFromBuffer(RemoteComposeBuffer())
-        assertThat(emptyDoc.measureVersion).isEqualTo(LayoutManager.ENFORCE_CONSTRAINTS)
+        assertThat(emptyDoc.measureVersion).isEqualTo(LayoutManager.COMPOSITIONAL_MEASURE)
 
         // Document with explicit compositional measure version syncs PaintContext during measure().
         val compBuffer = RemoteComposeBuffer()

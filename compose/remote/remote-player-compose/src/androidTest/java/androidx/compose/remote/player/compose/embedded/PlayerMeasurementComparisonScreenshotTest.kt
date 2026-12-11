@@ -68,6 +68,7 @@ import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
 import androidx.compose.remote.creation.profile.Profile
+import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import androidx.compose.remote.player.compose.ExperimentalRemotePlayerApi
 import androidx.compose.remote.player.compose.RemoteDocumentPlayer
 import androidx.compose.remote.testing.RecordedDocument
@@ -126,7 +127,7 @@ class PlayerMeasurementComparisonScreenshotTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
 
-    private fun profileWithMeasureVersion(measureVersion: Int) =
+    private val legacyV4Profile =
         Profile(
             CoreDocument.DOCUMENT_API_LEVEL,
             RcProfiles.PROFILE_ANDROIDX,
@@ -137,13 +138,12 @@ class PlayerMeasurementComparisonScreenshotTest {
                 RemoteComposeWriter.hTag(Header.DOC_WIDTH, creationDisplayInfo.width),
                 RemoteComposeWriter.hTag(Header.DOC_HEIGHT, creationDisplayInfo.height),
                 RemoteComposeWriter.hTag(Header.DOC_PROFILES, profile.operationsProfiles),
-                RemoteComposeWriter.hTag(Header.FEATURE_MEASURE_VERSION, measureVersion),
+                RemoteComposeWriter.hTag(
+                    Header.FEATURE_MEASURE_VERSION,
+                    LayoutManager.ENFORCE_CONSTRAINTS,
+                ),
             )
         }
-
-    private val legacyV4Profile = profileWithMeasureVersion(LayoutManager.ENFORCE_CONSTRAINTS)
-    private val compositionalV5Profile =
-        profileWithMeasureVersion(LayoutManager.COMPOSITIONAL_MEASURE)
 
     /**
      * Modifier-chain ordering under legacy v4 (`ENFORCE_CONSTRAINTS`), where the View player's
@@ -158,25 +158,25 @@ class PlayerMeasurementComparisonScreenshotTest {
         )
     }
 
-    /** Same modifier-chain ordering cases under v5 (`COMPOSITIONAL_MEASURE`). */
+    /** Same modifier-chain ordering cases under default v5 (`COMPOSITIONAL_MEASURE`). */
     @Test
     fun modifierChainOrdering_compositionalV5() {
         runThreeWayComparison(
             goldenName = "PlayerMeasurementComparison_modifierChainOrdering_compositionalV5",
-            profile = compositionalV5Profile,
+            profile = RcPlatformProfiles.ANDROIDX,
             cases = modifierChainOrderingCases(),
         )
     }
 
     /**
-     * Constraint, offset, drawWithContent, and arrangement edge cases under v5
+     * Constraint, offset, drawWithContent, and arrangement edge cases under default v5
      * (`COMPOSITIONAL_MEASURE`).
      */
     @Test
     fun layoutAndDecoratorEdgeCases_compositionalV5() {
         runThreeWayComparison(
             goldenName = "PlayerMeasurementComparison_layoutAndDecoratorEdgeCases_v5",
-            profile = compositionalV5Profile,
+            profile = RcPlatformProfiles.ANDROIDX,
             cases = layoutAndDecoratorEdgeCases(),
         )
     }
