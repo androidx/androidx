@@ -210,7 +210,7 @@ internal constructor(
                         .addMigrations(dataMigrations)
                         .build()
                 },
-                coroutineDispatcher,
+                Dispatchers.Unconfined,
             )
     }
 
@@ -235,17 +235,18 @@ internal constructor(
          * [GuavaDataStore] will be sequenced by the underlying [DataStore]. It is thread-safe.
          *
          * @param dataStore the DataStore used to create GuavaDataStore
-         * @param coroutineContext the CoroutineContext used to launch the calls to DataStore. The
-         *   default value is [Dispatchers.IO]
+         * @param coroutineContext the CoroutineContext used to launch the calls to DataStore. Its
+         *   dispatcher is overridden with [Dispatchers.Unconfined] since [DataStore] handles its
+         *   own threading internally, while other context elements are preserved.
          * @return the GuavaDataStore created with the provided parameters
          */
         @JvmStatic
         @JvmOverloads
         public fun <T : Any> from(
             dataStore: DataStore<T>,
-            coroutineContext: CoroutineContext = Dispatchers.IO,
+            coroutineContext: CoroutineContext = Dispatchers.Unconfined,
         ): GuavaDataStore<T> {
-            return GuavaDataStore(dataStore, coroutineContext)
+            return GuavaDataStore(dataStore, coroutineContext + Dispatchers.Unconfined)
         }
     }
 }
