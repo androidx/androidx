@@ -19,6 +19,7 @@ package androidx.camera.integration.view
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.UiAutomation
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Matrix
@@ -40,6 +41,7 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.testing.impl.AndroidUtil.isEmulator
+import androidx.camera.testing.impl.activity.EmptyActivity
 import androidx.camera.view.TransformExperimental
 import androidx.camera.view.internal.compat.quirk.DeviceQuirks
 import androidx.camera.view.internal.compat.quirk.SurfaceViewNotCroppedByParentQuirk
@@ -48,7 +50,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import com.google.common.truth.Truth.assertWithMessage
 import java.util.Collections
 import kotlin.math.hypot
@@ -250,8 +254,8 @@ internal object LowLightBoostTestUtil {
      * when screenshots don't include the camera surface (seen on emulators for `SurfaceView`,
      * including after dynamic `SurfaceControl` content rotation in `CameraXViewfinder`), can't be
      * told apart from an output that receives no frames. So a uniform viewfinder skips this check,
-     * with a warning, only if camera capture results confirm the stream is advancing and either the
-     * content for the current host, facing, and surface type hasn't changed since
+     * with a warning, only if camera capture results confirm the stream is advancing and either no
+     * non-uniform content for the current host, facing, and surface type has been observed since
      * [resetViewfinderBaseline], or it is a `SurfaceView` on an emulator. Otherwise, it fails. Each
      * test should call this right after the camera starts, before any transition, to take that
      * baseline.
@@ -275,6 +279,7 @@ internal object LowLightBoostTestUtil {
         val facingKey = if (getStatusText(isActivity).contains("Facing: Front")) "Front" else "Back"
         var previous: IntArray? = null
         var lastSurfaceType: String? = null
+        var sawNonUniformSample = false
         var samples = 0
         var changes = 0
         val start = SystemClock.elapsedRealtime()
@@ -284,6 +289,7 @@ internal object LowLightBoostTestUtil {
             val sample = captureViewfinderPixels(isActivity)
             if (sample != null) {
                 val surfaceType = sample.surfaceType
+                val sampleNonUniform = !isUniform(sample.pixels)
                 if (surfaceType != lastSurfaceType) {
                     // Reset baseline when switching surfaces so TextureView <-> SurfaceView swaps
                     // or earlier frames don't satisfy the check for the newly active surface.
@@ -292,10 +298,14 @@ internal object LowLightBoostTestUtil {
                     }
                     samples = 1
                     changes = 0
+                    sawNonUniformSample = sampleNonUniform
                     previous = sample.pixels
                     lastSurfaceType = surfaceType
                 } else {
                     samples++
+                    if (sampleNonUniform) {
+                        sawNonUniformSample = true
+                    }
                     if (previous != null && !previous.contentEquals(sample.pixels)) {
                         changes++
                     }
@@ -306,7 +316,7 @@ internal object LowLightBoostTestUtil {
                         surfaceType == "SurfaceView" &&
                         samples >= 5 &&
                         changes == 0 &&
-                        isUniform(sample.pixels) &&
+                        !sampleNonUniform &&
                         captureResultCount() - baselineCaptureResultCount >= VIEWFINDER_MIN_CHANGES
                 ) {
                     break
@@ -316,7 +326,12 @@ internal object LowLightBoostTestUtil {
         }
         val surfaceKey = "$hostKey:$facingKey:${lastSurfaceType ?: "Unknown"}"
         if (changes >= VIEWFINDER_MIN_CHANGES) {
-            viewfinderChangedSurfaces.add(surfaceKey)
+            // Only latch this surface as having real lit/textured content when at least one sample
+            // was non-uniform; 1-LSB dark-sensor noise on a covered lens stays uniform and must not
+            // make later uniform samples fail as a broken viewfinder.
+            if (sawNonUniformSample) {
+                viewfinderChangedSurfaces.add(surfaceKey)
+            }
             return
         }
         val lastSample = previous
@@ -650,14 +665,80 @@ internal object LowLightBoostTestUtil {
         isActivity: Boolean,
         timeoutMs: Long = 10000L,
     ): Boolean {
+        val stepTimeoutMs = minOf(3000L, timeoutMs)
         navigateHome(uiDevice)
-        if (waitForActivityStage(isActivity, Stage.STOPPED, timeoutMs = minOf(3000L, timeoutMs))) {
+        if (waitForActivityStage(isActivity, Stage.STOPPED, timeoutMs = stepTimeoutMs)) {
             return true
         }
         // Fallback to keyevent Home if background-activity restrictions ignored the Home intent.
         uiDevice.pressHome()
         uiDevice.waitForIdle()
+        if (waitForActivityStage(isActivity, Stage.STOPPED, timeoutMs = stepTimeoutMs)) {
+            return true
+        }
+        // Unprovisioned devices where HOME resolves to a permission-protected SetupWizard (e.g.
+        // Samsung SecSetupWizard) reject Home navigation; cover the Activity with an opaque
+        // EmptyActivity to drive the same ON_PAUSE / ON_STOP lifecycle transition.
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val coverIntent =
+            Intent(instrumentation.targetContext, EmptyActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+        instrumentation.targetContext.startActivity(coverIntent)
+        uiDevice.waitForIdle()
         return waitForActivityStage(isActivity, Stage.STOPPED, timeoutMs = timeoutMs)
+    }
+
+    /**
+     * Returns the test activity to the foreground (`Stage.RESUMED`) after
+     * [navigateHomeAndWaitStopped], finishing any fallback [EmptyActivity] cover if one was
+     * launched.
+     */
+    internal fun resumeFromBackground(
+        context: Context,
+        uiDevice: UiDevice,
+        resumeIntent: Intent,
+        isActivity: Boolean,
+        timeoutMs: Long = 10000L,
+    ): Boolean {
+        var hadCoverActivity = false
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val preCreate =
+                ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(Stage.PRE_ON_CREATE)
+                    .toSet()
+            findAllNonDestroyedActivities(EmptyActivity::class.java).forEach {
+                hadCoverActivity = true
+                if (it !in preCreate && !it.isFinishing) {
+                    it.finish()
+                }
+            }
+        }
+        if (hadCoverActivity) {
+            uiDevice.waitForIdle()
+            if (
+                waitForActivityStage(
+                    isActivity,
+                    Stage.RESUMED,
+                    timeoutMs = minOf(3000L, timeoutMs),
+                )
+            ) {
+                return true
+            }
+        }
+        context.startActivity(
+            Intent(resumeIntent).apply {
+                // Pair CLEAR_TOP with SINGLE_TOP so any residual/in-flight EmptyActivity above the
+                // test activity is cleared while reusing the existing MainActivity /
+                // LowLightBoostEffectActivity instance via onNewIntent instead of recreating it.
+                flags =
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+        )
+        uiDevice.wait(Until.hasObject(By.pkg(context.packageName).depth(0)), timeoutMs)
+        return waitForActivityStage(isActivity, Stage.RESUMED, timeoutMs = timeoutMs)
     }
 
     internal fun prepareDeviceForActivityLaunch(uiDevice: UiDevice) {
@@ -967,7 +1048,8 @@ internal object LowLightBoostTestUtil {
                                 .toSet()
                         val active =
                             findAllNonDestroyedActivities(LowLightBoostEffectActivity::class.java) +
-                                findAllNonDestroyedActivities(MainActivity::class.java)
+                                findAllNonDestroyedActivities(MainActivity::class.java) +
+                                findAllNonDestroyedActivities(EmptyActivity::class.java)
                         active.forEach {
                             if (it !in preCreate && !it.isFinishing) {
                                 it.finish()
