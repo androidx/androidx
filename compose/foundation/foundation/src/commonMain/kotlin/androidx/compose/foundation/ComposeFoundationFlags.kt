@@ -427,7 +427,7 @@ public object ComposeFoundationFlags {
     // TODO: Remove this flag once it has soaked (b/546240090)
     @field:Suppress("MutableBareField")
     @JvmField
-    public var isTextLookaheadOptimizationEnabled: Boolean = false
+    public var isTextLookaheadOptimizationEnabled: Boolean = true
 
     /**
      * Controls whether [androidx.compose.foundation.text.BasicTextField] validates the saved scroll
