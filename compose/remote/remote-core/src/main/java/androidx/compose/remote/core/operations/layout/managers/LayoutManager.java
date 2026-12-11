@@ -50,6 +50,8 @@ public abstract class LayoutManager extends LayoutComponent implements Measurabl
     private boolean mPriorityOrderFloatCompare = false;
     private int mPriorityOrderOrientation = -1;
     private int mPriorityOrderChildCount = -1;
+    private @Nullable ArrayList<Operation> mVariableOperations = null;
+    private int mVariableOperationsListSize = -1;
 
     /**
      * Precomputes and caches the priority-ordered children list for a collapsible container. Since
@@ -292,18 +294,65 @@ public abstract class LayoutManager extends LayoutComponent implements Measurabl
     /** Updates component variables and applies operations based on measured dimensions. */
     public void updateComponentValues(
             @NonNull PaintContext context, float measuredWidth, float measuredHeight) {
+        boolean hasValues = hasComponentValues();
+        boolean hasDynamic = hasDynamicComputes();
+        if (!hasValues && !hasDynamic) {
+            return;
+        }
         RemoteContext remoteContext = context.getContext();
         Component prev = remoteContext.mLastComponent;
         remoteContext.mLastComponent = this;
-        updateComponentValues(remoteContext, measuredWidth, measuredHeight);
-        for (int i = 0; i < mList.size(); i++) {
-            Operation operation = mList.get(i);
-            if (operation.isDirty() && operation instanceof VariableSupport) {
+        if (hasValues) {
+            updateComponentValues(remoteContext, measuredWidth, measuredHeight);
+        }
+        if (hasDynamic) {
+            applyDirtyVariableOperations(remoteContext);
+        }
+        remoteContext.mLastComponent = prev;
+    }
+
+    /** Re-evaluates dirty {@link VariableSupport} operations in this layout's operation list. */
+    public void flushDirtyVariableOperations(@NonNull RemoteContext remoteContext) {
+        if (!hasDynamicComputes()) {
+            return;
+        }
+        Component prev = remoteContext.mLastComponent;
+        remoteContext.mLastComponent = this;
+        applyDirtyVariableOperations(remoteContext);
+        remoteContext.mLastComponent = prev;
+    }
+
+    private void applyDirtyVariableOperations(@NonNull RemoteContext remoteContext) {
+        ArrayList<Operation> operations = variableOperations();
+        for (int i = 0; i < operations.size(); i++) {
+            Operation operation = operations.get(i);
+            if (operation.isDirty()) {
                 ((VariableSupport) operation).updateVariables(remoteContext);
                 operation.apply(remoteContext);
             }
         }
-        remoteContext.mLastComponent = prev;
+    }
+
+    /**
+     * Returns the {@link VariableSupport} operations of {@link #mList}, in list order, so that the
+     * per-measure dirty flush only visits operations that can be dirty (typically a few
+     * expressions) instead of the whole operation list (modifiers, data, children). Built lazily
+     * and rebuilt if the operation list changes size.
+     */
+    private @NonNull ArrayList<Operation> variableOperations() {
+        ArrayList<Operation> operations = mVariableOperations;
+        if (operations == null || mVariableOperationsListSize != mList.size()) {
+            operations = new ArrayList<>();
+            for (int i = 0; i < mList.size(); i++) {
+                Operation operation = mList.get(i);
+                if (operation instanceof VariableSupport) {
+                    operations.add(operation);
+                }
+            }
+            mVariableOperations = operations;
+            mVariableOperationsListSize = mList.size();
+        }
+        return operations;
     }
 
     /**

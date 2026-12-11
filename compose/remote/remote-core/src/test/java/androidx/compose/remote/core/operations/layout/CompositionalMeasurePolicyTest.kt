@@ -1647,4 +1647,129 @@ class CompositionalMeasurePolicyTest {
         assertThat(dynAligned.layoutY).isWithin(0.01f).of(0f) // max(25, 15) - 25
         assertThat(fixedAligned.layoutY).isWithin(0.01f).of(10f) // max(25, 15) - 15
     }
+
+    @Test
+    fun intermediateContainer_flushesDirtyExpressionsBeforeChildren() {
+        val doc = CoreDocument().apply { setMeasureVersion(LayoutManager.COMPOSITIONAL_MEASURE) }
+        val rc =
+            HeadlessRemoteContext().apply {
+                setDocument(doc)
+                setDensity(1f)
+                mRemoteComposeState.setContext(this)
+                mWidth = 618f
+                mHeight = 400f
+            }
+        val pc =
+            mock<PaintContext> {
+                on { context } doReturn rc
+                on { getDensity() } doReturn 1f
+                on { getDensityBehavior() } doReturn CoreDocument.DENSITY_BEHAVIOR_PIXELS
+                on { getMeasureVersion() } doReturn LayoutManager.COMPOSITIONAL_MEASURE
+            }
+        rc.setPaintContext(pc)
+        val outerWidthId = 51
+        val halfWidthId = 52
+        val cardWidthId = 53
+        val fillWidthId = 54
+        rc.loadFloat(outerWidthId, 1f)
+        rc.loadFloat(halfWidthId, 0.5f)
+        rc.loadFloat(cardWidthId, -25.5f)
+        rc.loadFloat(fillWidthId, 0.25f)
+        val cardWidthMod =
+            WidthModifierOperation(DimensionModifierOperation.Type.EXACT, Utils.asNan(cardWidthId))
+        val fillWidthMod =
+            WidthModifierOperation(DimensionModifierOperation.Type.EXACT, Utils.asNan(fillWidthId))
+        val card =
+            buildBox(
+                5,
+                listOf(
+                    cardWidthMod,
+                    HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 100f),
+                ),
+            )
+        val fill =
+            buildBox(
+                6,
+                listOf(
+                    fillWidthMod,
+                    HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 20f),
+                ),
+            )
+        val fillExpr =
+            FloatExpression(
+                fillWidthId,
+                floatArrayOf(Utils.asNan(halfWidthId), 0.5f, AnimatedFloatExpression.MUL),
+                null,
+            )
+        val trackBox =
+            BoxLayout(null, 4, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP).apply {
+                mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 20f))
+                mList.add(fillExpr)
+                fill.setParent(this)
+                mList.add(fill)
+                inflate()
+            }
+        val halfExpr =
+            FloatExpression(
+                halfWidthId,
+                floatArrayOf(Utils.asNan(outerWidthId), 0.5f, AnimatedFloatExpression.MUL),
+                null,
+            )
+        val cardExpr =
+            FloatExpression(
+                cardWidthId,
+                floatArrayOf(Utils.asNan(halfWidthId), 26f, AnimatedFloatExpression.SUB),
+                null,
+            )
+        val intermediate =
+            ColumnLayout(null, 3, -1, 0f, 0f, 0f, 0f, ColumnLayout.START, ColumnLayout.TOP, 0f)
+                .apply {
+                    mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                    mList.add(HeightModifierOperation(DimensionModifierOperation.Type.WRAP))
+                    mList.add(halfExpr)
+                    mList.add(cardExpr)
+                    card.setParent(this)
+                    trackBox.setParent(this)
+                    mList.add(card)
+                    mList.add(trackBox)
+                    inflate()
+                }
+        val compVal = ComponentValue(ComponentValue.WIDTH, 2, outerWidthId)
+        val outer =
+            ColumnLayout(null, 2, -1, 0f, 0f, 0f, 0f, ColumnLayout.START, ColumnLayout.TOP, 0f)
+                .apply {
+                    mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                    mList.add(HeightModifierOperation(DimensionModifierOperation.Type.WRAP))
+                    mList.add(compVal)
+                    intermediate.setParent(this)
+                    mList.add(intermediate)
+                    inflate()
+                }
+        outer.addComponentValue(compVal)
+        for (expr in listOf(halfExpr, cardExpr, fillExpr)) {
+            expr.registerListening(rc)
+            expr.updateVariables(rc)
+            expr.markNotDirty()
+        }
+        for (mod in listOf(cardWidthMod, fillWidthMod)) {
+            mod.registerListening(rc)
+            mod.updateVariables(rc)
+            mod.markNotDirty()
+        }
+        val root = RootLayoutComponent(-1)
+        root.setDocument(doc)
+        outer.setParent(root)
+        root.mList.add(outer)
+        root.assignIds(-100)
+
+        root.layout(rc)
+
+        assertThat(intermediate.hasComponentValues()).isFalse()
+        assertThat(trackBox.hasComponentValues()).isFalse()
+        assertThat(card.layoutWidth).isWithin(0.01f).of(283f)
+        assertThat(card.width).isWithin(0.01f).of(283f)
+        assertThat(fill.layoutWidth).isWithin(0.01f).of(154.5f)
+        assertThat(fill.width).isWithin(0.01f).of(154.5f)
+    }
 }
