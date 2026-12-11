@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+@file:Suppress("DEPRECATION")
+
 package androidx.compose.material.catalog.library.ui.component
 
 import androidx.compose.foundation.Image
