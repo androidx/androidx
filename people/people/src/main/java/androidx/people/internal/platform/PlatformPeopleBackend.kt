@@ -55,6 +55,11 @@ import kotlinx.coroutines.withContext
  * Backend for the platform People Provider, the `com.android.people` provider available on Android
  * 37.2 and above. The only code in this library that talks to it.
  *
+ * A query failure — a `null` cursor or [IllegalArgumentException] from `ContentResolver` — is
+ * thrown as [IllegalStateException], matching `PlayServicesPeopleBackend`. [SecurityException]
+ * propagates directly. [createInteractionRequest] returns `null` and [notifyChange] and
+ * [requestRefresh] return `false` on provider absence, as their public contracts document.
+ *
  * @param coroutineDispatcher the dispatcher that blocking provider calls run on.
  *
  * TODO(b/562550480): Once the Android 37.2 SDK is in prebuilts, annotate with
@@ -107,13 +112,15 @@ internal class PlatformPeopleBackend(
             }
         val result =
             withContext(coroutineDispatcher) {
-                callProvider {
+                try {
                     context.contentResolver.call(
                         PeopleContractCompat.AUTHORITY_URI,
                         PeopleContractCompat.Intents.METHOD_CREATE_INTERACTION_INTENT,
                         null,
                         extras,
                     )
+                } catch (e: IllegalArgumentException) {
+                    null
                 }
             }
         return result?.let {
@@ -152,9 +159,11 @@ internal class PlatformPeopleBackend(
 
     private suspend fun refresh(extras: Bundle?): Boolean =
         withContext(coroutineDispatcher) {
-            callProvider {
+            try {
                 context.contentResolver.refresh(PeopleContractCompat.AUTHORITY_URI, extras, null)
-            } ?: false
+            } catch (e: IllegalArgumentException) {
+                false
+            }
         }
 
     /**
@@ -194,14 +203,9 @@ internal class PlatformPeopleBackend(
         .distinctUntilChanged()
 
     private fun readDirectories(): List<DirectoryInfo> =
-        queryProvider(PeopleContractCompat.Directory.CONTENT_URI, null)
-            ?.use { it.toDirectories() }
-            .orEmpty()
+        queryProvider(PeopleContractCompat.Directory.CONTENT_URI, null).use { it.toDirectories() }
 
-    /**
-     * Reads [query] from the platform People Provider. A missing cursor means that no directory
-     * answered, so every criterion is reported as unhandled.
-     */
+    /** Reads [query] from the platform People Provider. */
     private fun readPersons(query: PersonQuery): QueryResult<PersonQueryResult> {
         // Nothing to ask: for an empty query, every part of the result is empty.
         if (query.isEmpty()) return QueryResult(failedPersonQueryResultOf(query), null)
@@ -209,20 +213,15 @@ internal class PlatformPeopleBackend(
                 PeopleContractCompat.Persons.CONTENT_URI,
                 query.directoryQueries.toPersonQueryArgs(),
             )
-            ?.use {
+            .use {
                 QueryResult(
                     personQueryResultOf(query, it.toPersonMatches(), it.unhandledPersonQuery()),
                     it.notificationUri(),
                 )
             }
-            // No answer at all: no criterion was evaluated.
-            ?: QueryResult(failedPersonQueryResultOf(query), null)
     }
 
-    /**
-     * Reads [query] from the platform People Provider. A missing cursor means that no directory
-     * answered, so every criterion is reported as unhandled.
-     */
+    /** Reads [query] from the platform People Provider. */
     private fun readGroups(query: GroupQuery): QueryResult<GroupQueryResult> {
         // Nothing to ask: for an empty query, every part of the result is empty.
         if (query.isEmpty()) return QueryResult(failedGroupQueryResultOf(query), null)
@@ -230,32 +229,30 @@ internal class PlatformPeopleBackend(
                 PeopleContractCompat.Groups.CONTENT_URI,
                 query.directoryQueries.toGroupQueryArgs(),
             )
-            ?.use {
+            .use {
                 QueryResult(
                     groupQueryResultOf(query, it.toGroupMatches(), it.unhandledGroupQuery()),
                     it.notificationUri(),
                 )
             }
-            // No answer at all: no criterion was evaluated.
-            ?: QueryResult(failedGroupQueryResultOf(query), null)
-    }
-
-    private fun queryProvider(uri: Uri, queryArgs: Bundle?): Cursor? = callProvider {
-        context.contentResolver.query(uri, null, queryArgs, null)
     }
 
     /**
-     * Runs [block] against the platform People Provider, treating only its absence as no result.
+     * Queries the platform People Provider at [uri] with [queryArgs], throwing
+     * [IllegalStateException] if the provider returns a `null` cursor or `ContentResolver` rejects
+     * the authority with [IllegalArgumentException].
      *
-     * `ContentResolver` reports an unknown authority with [IllegalArgumentException], which is how
-     * a missing platform People Provider surfaces. Any other failure, including [SecurityException]
-     * for a missing `READ_CONTACTS` grant, propagates to the caller.
+     * Any other failure, including [SecurityException] for a missing `READ_CONTACTS` grant,
+     * propagates to the caller directly.
      */
-    private inline fun <T> callProvider(block: () -> T): T? =
+    private fun queryProvider(uri: Uri, queryArgs: Bundle?): Cursor =
         try {
-            block()
+            context.contentResolver.query(uri, null, queryArgs, null)
+                ?: throw IllegalStateException(
+                    "Platform People Provider returned a null cursor for $uri"
+                )
         } catch (e: IllegalArgumentException) {
-            null
+            throw IllegalStateException("Platform People Provider query failed for $uri", e)
         }
 
     private fun Cursor.notificationUri(): Uri? =

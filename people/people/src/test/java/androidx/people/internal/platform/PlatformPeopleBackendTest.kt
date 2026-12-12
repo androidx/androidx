@@ -240,7 +240,16 @@ class PlatformPeopleBackendTest {
     }
 
     @Test
-    fun queryPersons_withoutThePlatformProvider_reportsEveryCriterionAsUnhandled() = runTest {
+    fun queryDirectories_withoutThePlatformProvider_throwsIllegalStateException() = runTest {
+        val backend = PlatformPeopleBackend(context, StandardTestDispatcher(testScheduler))
+
+        val result = runCatching { backend.queryDirectories() }
+
+        assertThat(result.exceptionOrNull()).isInstanceOf(IllegalStateException::class.java)
+    }
+
+    @Test
+    fun queryPersons_withoutThePlatformProvider_throwsIllegalStateException() = runTest {
         val backend = PlatformPeopleBackend(context, StandardTestDispatcher(testScheduler))
         val query = personQuery {
             directory(VOIP) { addPhones(PHONE.number) }
@@ -250,34 +259,32 @@ class PlatformPeopleBackendTest {
             }
         }
 
-        val result = backend.queryPersons(query)
+        val result = runCatching { backend.queryPersons(query) }
 
-        assertThat(result.matches).isEmpty()
-        assertThat(result.unhandledQuery).isEqualTo(query)
+        assertThat(result.exceptionOrNull()).isInstanceOf(IllegalStateException::class.java)
     }
 
     @Test
-    fun observePersons_withoutThePlatformProvider_reportsEveryCriterionAsUnhandled() = runTest {
+    fun observePersons_withoutThePlatformProvider_throwsIllegalStateException() = runTest {
         val backend = PlatformPeopleBackend(context, StandardTestDispatcher(testScheduler))
         val query = personQuery(VOIP) { addPhones(PHONE.number) }
 
-        val result = backend.observePersons(query).first()
+        val result = runCatching { backend.observePersons(query).first() }
 
-        assertThat(result.unhandledQuery).isEqualTo(query)
+        assertThat(result.exceptionOrNull()).isInstanceOf(IllegalStateException::class.java)
     }
 
     @Test
-    fun queryGroups_withoutThePlatformProvider_reportsEveryCriterionAsUnhandled() = runTest {
+    fun queryGroups_withoutThePlatformProvider_throwsIllegalStateException() = runTest {
         val backend = PlatformPeopleBackend(context, StandardTestDispatcher(testScheduler))
         val query = groupQuery {
             directory(CHAT) { addLookupKeys("g1", "g2") }
             directory(VOIP) { addLookupKeys("v1") }
         }
 
-        val result = backend.queryGroups(query)
+        val result = runCatching { backend.queryGroups(query) }
 
-        assertThat(result.matches).isEmpty()
-        assertThat(result.unhandledQuery).isEqualTo(query)
+        assertThat(result.exceptionOrNull()).isInstanceOf(IllegalStateException::class.java)
     }
 
     @Test
