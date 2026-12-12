@@ -16,9 +16,17 @@
 
 package androidx.compose.ui.accessibility
 
+import android.credentials.CredentialOption
+import android.credentials.GetCredentialException
+import android.credentials.GetCredentialRequest
+import android.credentials.GetCredentialResponse
 import android.os.Build.VERSION.SDK_INT
+import android.os.Build.VERSION_CODES.O
 import android.os.Build.VERSION_CODES.P
 import android.os.Build.VERSION_CODES.R
+import android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+import android.os.Bundle
+import android.os.OutcomeReceiver
 import android.view.View
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityEvent.CONTENT_CHANGE_TYPE_UNDEFINED
@@ -27,24 +35,40 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentDataType
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.autofill.FillableData
+import androidx.compose.ui.autofill.createFromText
 import androidx.compose.ui.platform.AndroidComposeView
 import androidx.compose.ui.platform.AndroidComposeViewAccessibilityDelegateCompat
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.CredentialRequestData
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDataType
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.credentialRequest
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.fillableData
+import androidx.compose.ui.semantics.inputText
+import androidx.compose.ui.semantics.onAutofillText
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onFillData
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.TestActivity
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
+import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Correspondence
 import com.google.common.truth.Truth.assertThat
 import org.junit.Ignore
@@ -273,6 +297,127 @@ class WindowContentChangeTest {
                         contentChangeTypes = CONTENT_CHANGE_TYPE_UNDEFINED
                     }
                 )
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = O)
+    @Test
+    fun noWindowContentChangeEvent_whenFillableDataAddedUpdatedOrRemoved() {
+        // 0 = absent, 1 = "a", 2 = distinct instance "a", 3 = "b", 4 = removed
+        var step by mutableIntStateOf(0)
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithAccessibilityEnabled {
+            Box(
+                Modifier.size(10.dp).semantics(mergeDescendants = false) {
+                    contentDescription = "field"
+                    when (step) {
+                        1 -> fillableData = checkNotNull(FillableData.createFromText("a"))
+                        2 -> fillableData = checkNotNull(FillableData.createFromText("a"))
+                        3 -> fillableData = checkNotNull(FillableData.createFromText("b"))
+                    }
+                }
+            )
+        }
+
+        for (nextStep in 1..4) {
+            rule.runOnIdle { step = nextStep }
+            rule.mainClock.advanceTimeBy(accessibilityEventLoopIntervalMs)
+            rule.runOnIdle { assertThat(dispatchedAccessibilityEvents).isEmpty() }
+        }
+    }
+
+    @Test
+    fun noWindowContentChangeEvent_whenInputTextAddedUpdatedOrRemoved() {
+        // 0 = absent, 1 = "a", 2 = "b", 3 = removed
+        var step by mutableIntStateOf(0)
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithAccessibilityEnabled {
+            Box(
+                Modifier.size(10.dp).semantics(mergeDescendants = false) {
+                    contentDescription = "field"
+                    when (step) {
+                        1 -> inputText = AnnotatedString("a")
+                        2 -> inputText = AnnotatedString("b")
+                    }
+                }
+            )
+        }
+
+        for (nextStep in 1..3) {
+            rule.runOnIdle { step = nextStep }
+            rule.mainClock.advanceTimeBy(accessibilityEventLoopIntervalMs)
+            rule.runOnIdle { assertThat(dispatchedAccessibilityEvents).isEmpty() }
+        }
+    }
+
+    @Test
+    fun noWindowContentChangeEvent_whenAutofillMetadataAddedUpdatedOrRemoved() {
+        // 0 = absent, 1 = set, 2 = updated (distinct values & action labels), 3 = removed
+        var step by mutableIntStateOf(0)
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithAccessibilityEnabled {
+            Box(
+                Modifier.size(10.dp).semantics(mergeDescendants = false) {
+                    contentDescription = "field"
+                    when (step) {
+                        1 -> {
+                            contentType = ContentType.Username + ContentType.EmailAddress
+                            contentDataType = ContentDataType.Text
+                            onFillData(label = "fill1") { true }
+                            @Suppress("DEPRECATION") onAutofillText(label = "auto1") { true }
+                        }
+                        2 -> {
+                            contentType = ContentType("custom")
+                            contentDataType = ContentDataType.Toggle
+                            onFillData(label = "fill2") { true }
+                            @Suppress("DEPRECATION") onAutofillText(label = "auto2") { true }
+                        }
+                    }
+                }
+            )
+        }
+
+        for (nextStep in 1..3) {
+            rule.runOnIdle { step = nextStep }
+            rule.mainClock.advanceTimeBy(accessibilityEventLoopIntervalMs)
+            rule.runOnIdle { assertThat(dispatchedAccessibilityEvents).isEmpty() }
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = UPSIDE_DOWN_CAKE)
+    @Test
+    fun noWindowContentChangeEvent_whenCredentialRequestAddedUpdatedOrRemoved() {
+        fun createRequestData(type: String): CredentialRequestData {
+            val option = CredentialOption.Builder(type, Bundle(), Bundle()).build()
+            val request = GetCredentialRequest.Builder(Bundle()).addCredentialOption(option).build()
+            val callback =
+                object : OutcomeReceiver<GetCredentialResponse, GetCredentialException> {
+                    override fun onResult(result: GetCredentialResponse) {}
+
+                    override fun onError(error: GetCredentialException) {}
+                }
+            return CredentialRequestData(request, callback)
+        }
+
+        // 0 = absent, 1 = set, 2 = updated, 3 = removed
+        var step by mutableIntStateOf(0)
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithAccessibilityEnabled {
+            Box(
+                Modifier.size(10.dp).semantics(mergeDescendants = false) {
+                    contentDescription = "field"
+                    when (step) {
+                        1 -> credentialRequest = createRequestData("com.example.TYPE_1")
+                        2 -> credentialRequest = createRequestData("com.example.TYPE_2")
+                    }
+                }
+            )
+        }
+
+        for (nextStep in 1..3) {
+            rule.runOnIdle { step = nextStep }
+            rule.mainClock.advanceTimeBy(accessibilityEventLoopIntervalMs)
+            rule.runOnIdle { assertThat(dispatchedAccessibilityEvents).isEmpty() }
         }
     }
 

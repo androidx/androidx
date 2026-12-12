@@ -18,6 +18,7 @@ package androidx.compose.ui.autofill
 
 import android.os.Build
 import android.view.autofill.AutofillValue
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -212,5 +213,45 @@ class AndroidFillableDataTest {
 
         // Act & Assert
         assertThat(fillableData.getDateMillisOrDefault(defaultValue)).isEqualTo(defaultValue)
+    }
+
+    @Test
+    fun equalsAndHashCode_byUnderlyingAutofillValue() {
+        val textA1 = checkNotNull(FillableData.createFromText(testString))
+        val textA2 = checkNotNull(FillableData.createFromText(testString))
+        val textFromStringBuilder =
+            checkNotNull(FillableData.createFromText(StringBuilder(testString)))
+        val textFromAnnotatedString =
+            checkNotNull(FillableData.createFromText(AnnotatedString(testString)))
+        val textB = checkNotNull(FillableData.createFromText("OTHER"))
+        assertThat(textA1).isEqualTo(textA2)
+        assertThat(textA1.hashCode()).isEqualTo(textA2.hashCode())
+        assertThat(textA1).isEqualTo(textFromStringBuilder)
+        assertThat(textA1.hashCode()).isEqualTo(textFromStringBuilder.hashCode())
+        assertThat(textA1).isEqualTo(textFromAnnotatedString)
+        assertThat(textA1.hashCode()).isEqualTo(textFromAnnotatedString.hashCode())
+        assertThat(textA1).isNotEqualTo(textB)
+
+        val list1 = checkNotNull(FillableData.createFromListIndex(testInt))
+        val list2 = checkNotNull(FillableData.createFromListIndex(testInt))
+        val listOther = checkNotNull(FillableData.createFromListIndex(testInt + 1))
+        assertThat(list1).isEqualTo(list2)
+        assertThat(list1.hashCode()).isEqualTo(list2.hashCode())
+        assertThat(list1).isNotEqualTo(listOther)
+
+        val date1 = checkNotNull(FillableData.createFromDateMillis(testLong))
+        val date2 = checkNotNull(FillableData.createFromDateMillis(testLong))
+        val dateOther = checkNotNull(FillableData.createFromDateMillis(testLong + 1L))
+        assertThat(date1).isEqualTo(date2)
+        assertThat(date1.hashCode()).isEqualTo(date2.hashCode())
+        assertThat(date1).isNotEqualTo(dateOther)
+
+        val boolTrue = checkNotNull(FillableData.createFromBoolean(true))
+        val boolFromAutofillValue =
+            checkNotNull(FillableData.createFromAutofillValue(AutofillValue.forToggle(true)))
+        assertThat(boolTrue).isEqualTo(boolFromAutofillValue)
+        assertThat(boolTrue.hashCode()).isEqualTo(boolFromAutofillValue.hashCode())
+        assertThat(textA1).isNotEqualTo(list1)
+        assertThat(list1).isNotEqualTo(date1)
     }
 }

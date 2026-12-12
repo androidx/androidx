@@ -53,6 +53,21 @@ internal class AndroidFillableData(internal val autofillValue: AutofillValue) : 
     /** The Long data if the backing [AutofillValue] contains a date value, otherwise null. */
     override val dateMillisValue: Long?
         @Suppress("AutoBoxing") get() = if (autofillValue.isDate) autofillValue.dateValue else null
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is AndroidFillableData) return false
+        return autofillValue == other.autofillValue
+    }
+
+    override fun hashCode(): Int =
+        if (autofillValue.isText) {
+            // AutofillValue.equals compares text via toString(), whereas AutofillValue.hashCode
+            // hashes the raw CharSequence (which differs for AnnotatedString / StringBuilder).
+            autofillValue.textValue?.toString().hashCode()
+        } else {
+            autofillValue.hashCode()
+        }
 }
 
 /**

@@ -460,6 +460,28 @@ class AndroidAutofillManagerTest {
 
     @Test
     @SdkSuppress(minSdkVersion = 26)
+    fun autofillManager_notifyFillableDataChanged_sameTextDistinctInstance_notCalled() {
+        var triggerSemanticsInvalidation by mutableStateOf(false)
+
+        rule.setTestContent {
+            Box(
+                Modifier.semantics {
+                        testTag = if (triggerSemanticsInvalidation) "username2" else "username1"
+                        onFillData { true }
+                        fillableData = AndroidFillableData(AutofillValue.forText("1234"))
+                    }
+                    .size(height, width)
+            )
+        }
+
+        rule.runOnIdle { triggerSemanticsInvalidation = true }
+
+        rule.waitForIdle()
+        rule.runOnIdle { verify(am, never()).notifyValueChanged(any(), any(), any()) }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 26)
     fun autofillManager_notifyFillableDataChanged_fromEmpty() {
         var changeText by mutableStateOf(false)
         val initialValue = AutofillValue.forText("")

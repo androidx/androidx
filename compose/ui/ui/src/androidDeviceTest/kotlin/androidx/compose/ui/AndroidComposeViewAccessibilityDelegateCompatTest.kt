@@ -72,6 +72,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.autofill.ContentDataType
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.autofill.FillableData
+import androidx.compose.ui.autofill.createFromText
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -117,7 +121,9 @@ import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.accessibilityClassName
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.contentDataType
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.copyText
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.cutText
@@ -126,17 +132,21 @@ import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.fillableData
 import androidx.compose.ui.semantics.focused
 import androidx.compose.ui.semantics.getTextLayoutResult
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.horizontalScrollAxisRange
+import androidx.compose.ui.semantics.inputText
 import androidx.compose.ui.semantics.inputTextSuggestionState
 import androidx.compose.ui.semantics.isEditable
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.maxTextLength
+import androidx.compose.ui.semantics.onAutofillText
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onFillData
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.pasteText
@@ -692,6 +702,34 @@ class AndroidComposeViewAccessibilityDelegateCompatTest {
                     testTag = tag
                     testTagsAsResourceId = true
                     hideFromAccessibility()
+                }
+            )
+        }
+        val virtualViewId = rule.onNodeWithTag(tag).semanticsId()
+
+        // Act.
+        val info = rule.runOnIdle { androidComposeView.createAccessibilityNodeInfo(virtualViewId) }
+
+        // Assert.
+        rule.runOnIdle { assertThat(info.isImportantForAccessibility).isFalse() }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 24)
+    fun testIsNotImportant_autofillAndInputTextProperties() {
+        // Arrange.
+        rule.setContentWithAccessibilityEnabled {
+            Box(
+                Modifier.size(10.dp).semantics(mergeDescendants = false) {
+                    testTag = tag
+                    inputText = AnnotatedString("raw")
+                    onFillData { true }
+                    @Suppress("DEPRECATION") onAutofillText { true }
+                    contentType = ContentType.Username
+                    contentDataType = ContentDataType.Text
+                    if (SDK_INT >= Build.VERSION_CODES.O) {
+                        fillableData = checkNotNull(FillableData.createFromText("raw"))
+                    }
                 }
             )
         }

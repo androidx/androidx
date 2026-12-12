@@ -324,4 +324,24 @@ class AndroidContentTypeTest {
     fun customContentType_contentHints() {
         assertThat(ContentType("custom").contentHints).containsExactly("custom")
     }
+
+    @Test
+    fun equalsAndHashCode_byHintsInOrder() {
+        assertThat(EmailAddress).isEqualTo(ContentType(AUTOFILL_HINT_EMAIL_ADDRESS))
+        assertThat(EmailAddress.hashCode())
+            .isEqualTo(ContentType(AUTOFILL_HINT_EMAIL_ADDRESS).hashCode())
+
+        val combined1 = Username + EmailAddress
+        val combined2 = Username + EmailAddress
+        val combinedWithDuplicate = Username + EmailAddress + Username
+        val combinedReversed = EmailAddress + Username
+        assertThat(combined1).isEqualTo(combined2)
+        assertThat(combined1.hashCode()).isEqualTo(combined2.hashCode())
+        assertThat(combined1).isEqualTo(combinedWithDuplicate)
+        assertThat(combined1.hashCode()).isEqualTo(combinedWithDuplicate.hashCode())
+        assertThat(Username + Username).isEqualTo(Username)
+        assertThat((Username + Username).hashCode()).isEqualTo(Username.hashCode())
+        assertThat(combined1).isNotEqualTo(combinedReversed)
+        assertThat(combined1).isNotEqualTo(Username)
+    }
 }
