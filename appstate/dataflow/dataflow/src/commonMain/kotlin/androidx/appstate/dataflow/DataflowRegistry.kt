@@ -20,6 +20,7 @@ import androidx.appstate.dataflow.concurrent.ReentrantLock
 import androidx.appstate.dataflow.concurrent.withLock
 import androidx.appstate.transform.DisposableState
 import androidx.appstate.transform.RunnableTransformScope
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.State
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -29,6 +30,7 @@ import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
 import kotlin.reflect.KClass
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -80,10 +82,35 @@ public constructor(
      * deactivated.
      *
      * @param key The [DataKey] identifying the data type and any runtime arguments.
+     * @return a reference-counted [DisposableState] holding the latest data of type [S]
      * @throws IllegalStateException if a reducer that produces the requested state is not
      *   registered in the chain of registries, or if the chain of registries is already disposed.
      */
-    public fun <S : Any> getState(key: DataKey<S>): DisposableState<S> {
+    public fun <S : Any> getState(key: DataKey<S>): DisposableState<S> =
+        getStateInternal(key, initialValue = null)
+
+    /**
+     * Gets a state containing data of type [S] from this registry for the given [key], returning
+     * [initialValue] immediately if the reducer to produce the data is not yet active.
+     *
+     * If a reducer for [key] is already active its current state is returned immediately and
+     * [initialValue] is ignored.
+     *
+     * The returned [DisposableState] might be shared. Calling [DisposableState.dispose] decrements
+     * its reference count in this registry. When all references are disposed, the active reducer is
+     * deactivated.
+     *
+     * @param key The [DataKey] identifying the data type and any runtime arguments.
+     * @param initialValue The initial value to expose before the first asynchronous composition
+     *   completes when activating a new reducer.
+     * @return a reference-counted [DisposableState] holding the latest data of type [S]
+     * @throws IllegalStateException if a reducer that produces the requested state is not
+     *   registered in the chain of registries, or if the chain of registries is already disposed.
+     */
+    public fun <S : Any> getState(key: DataKey<S>, initialValue: S): DisposableState<S> =
+        getStateInternal(key, initialValue = initialValue)
+
+    private fun <S : Any> getStateInternal(key: DataKey<S>, initialValue: S?): DisposableState<S> {
         checkIfDisposed()
         lock.withLock {
             runTransformScope()
@@ -100,7 +127,7 @@ public constructor(
             @Suppress("UNCHECKED_CAST")
             val factory = reducerFactories[key::class] as? Reducer.Factory<DataKey<S>, S>
             if (factory != null) {
-                val newReducer = createActiveReducer(key, factory)
+                val newReducer = createActiveReducer(key, factory, initialValue)
                 actives[key] = newReducer
                 newReducer.references++
                 @Suppress("UNCHECKED_CAST")
@@ -111,7 +138,7 @@ public constructor(
                 )
             }
             if (parent != null) {
-                return parent.getState(key)
+                return parent.getStateInternal(key, initialValue)
             }
             error("No reducer for '$key' was found in the registry.")
         }
@@ -120,14 +147,20 @@ public constructor(
     private fun <S : Any> createActiveReducer(
         key: DataKey<S>,
         factory: Reducer.Factory<DataKey<S>, S>,
+        initialValue: S?,
     ): ActiveReducer {
         val reducer = factory.create()
+        val onUpdate: @Composable () -> S = {
+            withCompositionLocal(LocalDataflowRegistry provides this@DataflowRegistry) {
+                // TODO: Support SavedStateContainer
+                reducer.reduce(key)
+            }
+        }
         val state =
-            transformScope.launchTransform(reducer.initialValue) {
-                withCompositionLocal(LocalDataflowRegistry provides this@DataflowRegistry) {
-                    // TODO: Support SavedStateContainer
-                    reducer.reduce(key)
-                }
+            if (initialValue != null) {
+                transformScope.launchTransform(initialState = initialValue) { onUpdate() }
+            } else {
+                transformScope.launchTransform(onUpdate = onUpdate)
             }
         return ActiveReducer(reducer, state)
     }
@@ -148,7 +181,7 @@ public constructor(
             return
         }
         isTransformStarted = true
-        coroutineScope.launch { transformScope.run() }
+        coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) { transformScope.run() }
     }
 
     /**
@@ -162,8 +195,11 @@ public constructor(
         }
         isDisposed = true
         lock.withLock {
+            val activeReducers = actives.values.toList()
             coroutineScope.cancel()
-            actives.values.forEach { it.disposableState.dispose() }
+            for (i in activeReducers.indices) {
+                activeReducers[i].disposableState.dispose()
+            }
             actives.clear()
         }
     }

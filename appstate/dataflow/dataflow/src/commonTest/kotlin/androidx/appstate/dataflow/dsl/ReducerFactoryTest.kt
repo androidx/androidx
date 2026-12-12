@@ -26,8 +26,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.kruth.assertThat
 import kotlin.test.Test
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class ReducerFactoryTest {
 
@@ -37,13 +41,11 @@ class ReducerFactoryTest {
         val registry =
             DataflowRegistry(
                 coroutineContext = testDispatcher,
-                reducerFactories = mapOf(UsernameKey::class to reducerFactory("") { name }),
+                reducerFactories =
+                    mapOf(UsernameKey::class to reducerFactory { _: UsernameKey -> name }),
             )
 
         val state = registry.getState(UsernameKey)
-        assertThat(state.value).isEqualTo("")
-
-        advance()
         assertThat(state.value).isEqualTo("Alice")
 
         name = "Bob"
@@ -61,41 +63,41 @@ class ReducerFactoryTest {
                 coroutineContext = testDispatcher,
                 reducerFactories =
                     mapOf(
-                        Key1::class to reducerFactory(0) { base },
-                        Key2::class to reducerFactory(0, dataOf(Key1)) { _, a -> a * 2 },
+                        Key1::class to reducerFactory { _: Key1 -> base },
+                        Key2::class to reducerFactory(dataOf(Key1)) { _: Key2, a -> a * 2 },
                         Key3::class to
-                            reducerFactory(0, dataOf(Key1), dataOf(Key2)) { _, a, b -> a + b },
+                            reducerFactory(dataOf(Key1), dataOf(Key2)) { _: Key3, a, b -> a + b },
                         Key4::class to
-                            reducerFactory(0, dataOf(Key1), dataOf(Key2), dataOf(Key3)) { _, a, b, c
-                                ->
+                            reducerFactory(dataOf(Key1), dataOf(Key2), dataOf(Key3)) {
+                                _: Key4,
+                                a,
+                                b,
+                                c ->
                                 a + b + c
                             },
                         Key5::class to
                             reducerFactory(
-                                0,
                                 dataOf(Key1),
                                 dataOf(Key2),
                                 dataOf(Key3),
                                 dataOf(Key4),
-                            ) { _, a, b, c, d ->
+                            ) { _: Key5, a, b, c, d ->
                                 a + b + c + d
                             },
                         SummaryData.Companion::class to
                             reducerFactory(
-                                SummaryData(0),
                                 dataOf(Key1),
                                 dataOf(Key2),
                                 dataOf(Key3),
                                 dataOf(Key4),
                                 dataOf(Key5),
-                            ) { _, a, b, c, d, e ->
+                            ) { _: SummaryData.Companion, a, b, c, d, e ->
                                 SummaryData(a + b + c + d + e)
                             },
                     ),
             )
 
         val summary = registry.getState(SummaryData)
-        advance()
         // Key1=1, Key2=2, Key3=3, Key4=6, Key5=12 -> total = 24
         assertThat(summary.value).isEqualTo(SummaryData(24))
 
@@ -116,15 +118,11 @@ class ReducerFactoryTest {
                 reducerFactories =
                     mapOf(
                         PlayerData.Companion::class to
-                            reducerFactory(PlayerData(isPlaying = false)) {
+                            reducerFactory { _: PlayerData.Companion ->
                                 PlayerData(isPlaying = isPlaying)
                             },
                         AlbumKey::class to
-                            reducerFactory(
-                                initialValue =
-                                    AlbumData(albumId = -1, isPlaying = false, visits = 0),
-                                dep1 = dataOf(PlayerData),
-                            ) { key: AlbumKey, player ->
+                            reducerFactory(dep1 = dataOf(PlayerData)) { key: AlbumKey, player ->
                                 var visits by remember { mutableIntStateOf(1) }
                                 AlbumData(
                                     albumId = key.albumId,
@@ -137,7 +135,6 @@ class ReducerFactoryTest {
 
         val album1 = registry.getState(AlbumKey(albumId = 10))
         val album2 = registry.getState(AlbumKey(albumId = 20))
-        advance()
 
         assertThat(album1.value).isEqualTo(AlbumData(albumId = 10, isPlaying = false, visits = 1))
         assertThat(album2.value).isEqualTo(AlbumData(albumId = 20, isPlaying = false, visits = 1))
@@ -161,8 +158,7 @@ class ReducerFactoryTest {
                 reducerFactories =
                     mapOf(
                         ArtistKey::class to
-                            reducerFactory(initialValue = ArtistData(id = -1, name = "")) {
-                                key: ArtistKey ->
+                            reducerFactory { key: ArtistKey ->
                                 DisposableEffect(key.artistId) {
                                     activeArtistIds.add(key.artistId)
                                     onDispose { activeArtistIds.remove(key.artistId) }
@@ -170,11 +166,9 @@ class ReducerFactoryTest {
                                 ArtistData(id = key.artistId, name = "Artist-${key.artistId}")
                             },
                         AlbumKey::class to
-                            reducerFactory(
-                                initialValue =
-                                    AlbumData(albumId = -1, isPlaying = false, visits = 0),
-                                dep1 = lookupOf(ArtistKey::class),
-                            ) { key: AlbumKey, getArtist ->
+                            reducerFactory(dep1 = lookupOf(ArtistKey::class)) {
+                                key: AlbumKey,
+                                getArtist ->
                                 val artistId = selectedArtistId
                                 val artist =
                                     if (artistId != null) {
@@ -192,7 +186,6 @@ class ReducerFactoryTest {
             )
 
         val album = registry.getState(AlbumKey(albumId = 1))
-        advance()
         assertThat(album.value.visits).isEqualTo(100)
         assertThat(activeArtistIds).containsExactly(100)
 
@@ -222,7 +215,7 @@ class ReducerFactoryTest {
                 reducerFactories =
                     mapOf(
                         UsernameKey::class to
-                            reducerFactory("") {
+                            reducerFactory { _: UsernameKey ->
                                 DisposableEffect(Unit) { onDispose { parentDisposed++ } }
                                 "Alice"
                             }
@@ -236,7 +229,7 @@ class ReducerFactoryTest {
                 reducerFactories =
                     mapOf(
                         GreetingKey::class to
-                            reducerFactory("", dataOf(UsernameKey)) { _, username ->
+                            reducerFactory(dataOf(UsernameKey)) { _: GreetingKey, username ->
                                 DisposableEffect(Unit) { onDispose { childMiddleDisposed++ } }
                                 "Hello, $username!"
                             },
@@ -245,7 +238,6 @@ class ReducerFactoryTest {
             )
 
         val bannerState = childRegistry.getState(BannerKey)
-        advance()
         assertThat(bannerState.value).isEqualTo("[Banner] Hello, Alice!")
         assertThat(parentDisposed).isEqualTo(0)
         assertThat(childMiddleDisposed).isEqualTo(0)
@@ -261,10 +253,109 @@ class ReducerFactoryTest {
         parentRegistry.dispose()
     }
 
+    @Test
+    fun deferredBoundaryWithSynchronousUpstream_resolvesEntireChainInSinglePass() = transformTest {
+        var base by mutableIntStateOf(1)
+        var summaryInvocations = 0
+        var leafInvocations = 0
+
+        val registry =
+            DataflowRegistry(
+                coroutineContext = testDispatcher,
+                reducerFactories =
+                    mapOf(
+                        Key1::class to
+                            reducerFactory { _: Key1 ->
+                                leafInvocations++
+                                base
+                            },
+                        Key2::class to reducerFactory(dataOf(Key1)) { _: Key2, a -> a * 2 },
+                        Key3::class to
+                            reducerFactory(dataOf(Key1), dataOf(Key2)) { _: Key3, a, b -> a + b },
+                        Key4::class to
+                            reducerFactory(dataOf(Key1), dataOf(Key2), dataOf(Key3)) {
+                                _: Key4,
+                                a,
+                                b,
+                                c ->
+                                a + b + c
+                            },
+                        Key5::class to
+                            reducerFactory(
+                                dataOf(Key1),
+                                dataOf(Key2),
+                                dataOf(Key3),
+                                dataOf(Key4),
+                            ) { _: Key5, a, b, c, d ->
+                                a + b + c + d
+                            },
+                        SummaryData.Companion::class to
+                            reducerFactory(
+                                dataOf(Key1),
+                                dataOf(Key2),
+                                dataOf(Key3),
+                                dataOf(Key4),
+                                dataOf(Key5),
+                            ) { _: SummaryData.Companion, a, b, c, d, e ->
+                                summaryInvocations++
+                                SummaryData(a + b + c + d + e)
+                            },
+                    ),
+            )
+
+        // Calling getState with initialValue does not execute any reducer synchronously
+        val summary = registry.getState(SummaryData, initialValue = SummaryData(-1))
+        assertThat(summary.value).isEqualTo(SummaryData(-1))
+        assertThat(summaryInvocations).isEqualTo(0)
+        assertThat(leafInvocations).isEqualTo(0)
+
+        // A single advance resolves all 5 synchronous upstream hops in one pass
+        advance()
+        assertThat(summary.value).isEqualTo(SummaryData(24))
+        assertThat(summaryInvocations).isEqualTo(1)
+        assertThat(leafInvocations).isEqualTo(1)
+
+        base = 2
+        advance()
+        assertThat(summary.value).isEqualTo(SummaryData(48))
+
+        registry.dispose()
+    }
+
+    @Test
+    fun deferredBoundaryOnBackgroundDispatcher_resolvesUpstreamChainAsynchronously() =
+        transformTest {
+            val computed = CompletableDeferred<SummaryData>()
+            val registry =
+                DataflowRegistry(
+                    coroutineContext = Dispatchers.Default,
+                    reducerFactories =
+                        mapOf(
+                            Key1::class to reducerFactory { _: Key1 -> 10 },
+                            Key2::class to reducerFactory(dataOf(Key1)) { _: Key2, a -> a * 3 },
+                            SummaryData.Companion::class to
+                                reducerFactory(dataOf(Key2)) { _: SummaryData.Companion, b ->
+                                    SummaryData(b + 5).also { computed.complete(it) }
+                                },
+                        ),
+                )
+
+            val summary = registry.getState(SummaryData, initialValue = SummaryData(-1))
+            assertThat(summary.value).isEqualTo(SummaryData(-1))
+
+            // Trigger snapshot notification in case an earlier test initialized
+            // GlobalSnapshotManager
+            // with a TestDispatcher.
+            Snapshot.sendApplyNotifications()
+            val result = withContext(Dispatchers.Default) { computed.await() }
+            assertThat(result).isEqualTo(SummaryData(35))
+
+            registry.dispose()
+        }
+
     // Demonstrates @Inject-style class delegation via `by reducerFactory(...)`
     private class DelegatedBannerReducerFactory(prefix: String) :
         Reducer.Factory<BannerKey, String> by reducerFactory(
-            initialValue = "",
             dep1 = dataOf(GreetingKey),
             reduce = { _, greeting -> "$prefix $greeting" },
         )
