@@ -17,7 +17,6 @@
 package androidx.room3.compiler.processing.ksp
 
 import androidx.room3.compiler.processing.XNullability
-import androidx.room3.compiler.processing.rawTypeName
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSAnnotation
@@ -29,36 +28,6 @@ import com.google.devtools.ksp.symbol.KSTypeArgument
 import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.KSTypeReference
 import com.google.devtools.ksp.symbol.Nullability
-import com.google.devtools.ksp.symbol.Variance
-import com.squareup.kotlinpoet.javapoet.JClassName
-
-internal fun KSType.replaceSuspendFunctionTypes(resolver: Resolver): KSType? {
-    if (!isSuspendFunctionType) {
-        return this
-    }
-    // Find the JVM kotlin.jvm.function.FunctionN type that will replace the suspend function and
-    // use that.
-    val functionFQN =
-        (declaration.asJTypeName(resolver).rawTypeName() as JClassName).canonicalName()
-    val functionN = resolver.findClass(functionFQN)?.asType(emptyList())
-    if (functionN == null) {
-        // Couldn't find the function interface, likely not processing for a JVM target.
-        return null
-    }
-    return functionN.replace(
-        buildList {
-            addAll(arguments.dropLast(1))
-            val continuationTypeRef =
-                resolver
-                    .requireType("kotlin.coroutines.Continuation")
-                    .replace(arguments.takeLast(1))
-                    .createTypeReference()
-            add(resolver.getTypeArgument(continuationTypeRef, Variance.INVARIANT))
-            val objTypeRef = resolver.requireType("java.lang.Object").createTypeReference()
-            add(resolver.getTypeArgument(objTypeRef, Variance.INVARIANT))
-        }
-    )
-}
 
 internal fun KSType.replaceTypeAliases(resolver: Resolver): KSType {
     return if (declaration is KSTypeAlias) {

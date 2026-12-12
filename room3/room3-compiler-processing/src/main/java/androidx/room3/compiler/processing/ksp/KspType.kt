@@ -76,9 +76,8 @@ internal abstract class KspType(
         XTypeName(resolveJTypeName(), resolveKTypeName(), nullability)
     }
 
-    private val jvmKsType by lazy { env.resolveWildcards(originalKSType, scope) }
-
-    protected open fun resolveJTypeName() = jvmKsType.asJTypeName(env.resolver)
+    protected open fun resolveJTypeName(): JTypeName =
+        originalKSType.asJTypeName(env.resolver, scope)
 
     protected open fun resolveKTypeName() = ksType.asKTypeName(env.resolver)
 
