@@ -154,11 +154,31 @@ class ViewfinderViewTest(private val implementationMode: ImplementationMode) {
         // After session is closed, surface should still be valid since view is still attached
         assertThat(surface.isValid).isTrue()
 
+        // Ensure the frame triggered by transformView() and its RenderThread / hwuiTask
+        // SurfaceView position update finish before detaching. On Android 9 (API 28),
+        // SurfaceView.onDetachedFromWindow() destroys mSurfaceControl without synchronizing
+        // against updateSurfacePosition_renderWorker(), which can SIGSEGV in
+        // nativeDeferTransactionUntilSurface if detached mid-frame.
+        awaitRenderThreadIdle()
+        assertThat(surface.isValid).isTrue()
+
         detachViewfinder()
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
         // Both view has been detached and session is closed. Surface should be released.
         assertThat(surface.isValid).isFalse()
+    }
+
+    /**
+     * Drains the currently scheduled UI traversal and forces one additional traversal so
+     * RenderThread synchronously completes the previous frame's fences (including async hwuiTask
+     * SurfaceView position updates) before returning.
+     */
+    private suspend fun ViewfinderTestScope.awaitRenderThreadIdle() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.waitForIdleSync()
+        withContext(Dispatchers.Main) { viewfinder.rootView.invalidate() }
+        instrumentation.waitForIdleSync()
     }
 
     @Test
@@ -369,13 +389,17 @@ class ViewfinderViewTest(private val implementationMode: ImplementationMode) {
                 }
             }
             .use { session ->
-                session.surface.drawPreRotatedQuadrants(200, 200, sourceRotation = 90)
-
-                // Verify getBitmap() applies the 90-degree PRE_APPLIED rotation.
+                // Verify getBitmap() applies the 90-degree PRE_APPLIED rotation. Draw on
+                // Dispatchers.Main inside the retry loop (matching assertRendersUpright) so the
+                // draw does not race with API 24 SurfaceView.updateWindow() replacing the Surface
+                // after redrawViewfinder() updates the view translation.
                 assertQuadrantColorsEventually(
                     expected = UPRIGHT_QUADRANT_COLORS,
                     description = "getBitmap() quadrant colors",
                 ) {
+                    withContext(Dispatchers.Main) {
+                        session.surface.drawPreRotatedQuadrants(200, 200, sourceRotation = 90)
+                    }
                     delay(50)
                     withContext(Dispatchers.Main) { viewfinder.bitmap }
                         ?.let { bitmap ->
