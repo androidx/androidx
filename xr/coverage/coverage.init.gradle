@@ -26,6 +26,14 @@
  *   :createXrIntegrationCoverageReport  Integration/androidTest only (.ec)
  *   :createXrCoverageReport             Combined unit + integration (.exec, .ec)
  *
+ * Connected device test tasks (require a compatible adb device; pass --no-configure-on-demand
+ * when invoking directly with ./gradlew so Gradle honors cross-project task serialization):
+ *   :runXrHeadsetIntegrationTestsWithCoverage    Headset xr-integration-tests + XR library androidTests
+ *   :runXrProjectedIntegrationTestsWithCoverage  Projected xr-integration-tests + XR library androidTests
+ *   :runXrIntegrationTestsWithCoverage           All XR integration + library androidTests
+ * Note: :createXrIntegrationCoverageReport aggregates all .ec files present across instrumented XR
+ * build directories (allowing sequential headset + projected runs to combine into integration/).
+ *
  * Optional extra execution data routed by extension (or XR_COVERAGE_EXEC_DIR env var):
  *   -Pxr.coverage.execDir=/path/to/exec_dir
  *   (*.exec routes to unit/combined; *.ec routes to integration/combined.
@@ -33,15 +41,22 @@
  *   ./gradlew --init-script xr/coverage/coverage.init.gradle :createXrIntegrationCoverageReport
  */
 
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
 import org.gradle.api.tasks.testing.Test
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
 import org.gradle.testing.jacoco.tasks.JacocoReport
+
+abstract class XrConnectedDeviceLockService implements BuildService<BuildServiceParameters.None> {}
 
 final String xrJacocoVersion = "0.8.8"
 final String createCombinedReportTaskName = "createXrCoverageReport"
 final String createUnitReportTaskName = "createXrUnitCoverageReport"
 final String createIntegrationReportTaskName = "createXrIntegrationCoverageReport"
 final String runUnitTestsTaskName = "runXrUnitTestsWithCoverage"
+final String runHeadsetIntegrationTestsTaskName = "runXrHeadsetIntegrationTestsWithCoverage"
+final String runProjectedIntegrationTestsTaskName = "runXrProjectedIntegrationTestsWithCoverage"
+final String runAllIntegrationTestsTaskName = "runXrIntegrationTestsWithCoverage"
 
 final List<Map<String, Object>> xrReportSpecs = [
     [
@@ -119,6 +134,14 @@ def shouldInstrumentXrProject = { Project project ->
 // are excluded (which also avoids b/590839974 in :xr:projected:integration-tests:testapp).
 def shouldInstrumentXrApp = { Project project ->
     project.name == "xr-integration-tests"
+}
+
+def isProjectedXrProject = { Project project ->
+    project.path == ":xr:projected" || project.path.startsWith(":xr:projected:")
+}
+
+def hasXrAndroidTestSources = { Project project ->
+    project.layout.projectDirectory.dir("src/androidTest").asFile.exists()
 }
 
 def shouldIncludeInSummary = { Project project ->
@@ -204,6 +227,34 @@ gradle.rootProject { Project root ->
             task.dependsOn(root.tasks.named(createUnitReportTaskName))
         }
 
+        [
+            [
+                taskName: runHeadsetIntegrationTestsTaskName,
+                description:
+                    "Runs headset xr-integration-tests and XR library androidTests on a connected " +
+                        "XR headset and generates :createXrIntegrationCoverageReport.",
+            ],
+            [
+                taskName: runProjectedIntegrationTestsTaskName,
+                description:
+                    "Runs projected xr-integration-tests and XR library androidTests on a " +
+                        "connected API 36+ Projected device and generates " +
+                        ":createXrIntegrationCoverageReport.",
+            ],
+            [
+                taskName: runAllIntegrationTestsTaskName,
+                description:
+                    "Runs all XR xr-integration-tests and XR library androidTests on connected " +
+                        "device(s) and generates :createXrIntegrationCoverageReport.",
+            ],
+        ].each { Map<String, String> integrationSpec ->
+            root.tasks.register(integrationSpec.taskName) { task ->
+                task.group = "Verification"
+                task.description = integrationSpec.description
+                task.dependsOn(root.tasks.named(createIntegrationReportTaskName))
+            }
+        }
+
         // Ensure XR subprojects evaluate even when org.gradle.configureondemand=true.
         root.subprojects.findAll { shouldInstrumentXrProject(it) }.each { sub ->
             root.evaluationDependsOn(sub.path)
@@ -225,8 +276,7 @@ gradle.allprojects { Project sub ->
             // Gate androidTest coverage on src/androidTest existing so JaCoCo 0.8.8 does not
             // instrument empty androidTest APKs in *-testing / scenecore-spatial-core libraries
             // that pull bcprov-jdk18on:1.85 (class file major version 69).
-            boolean hasAndroidTest =
-                sub.layout.projectDirectory.dir("src/androidTest").asFile.exists()
+            boolean hasAndroidTest = hasXrAndroidTestSources(sub)
             androidExt.buildTypes.named("release").configure { bt ->
                 bt.enableUnitTestCoverage = true
                 bt.enableAndroidTestCoverage = hasAndroidTest
@@ -323,5 +373,100 @@ gradle.allprojects { Project sub ->
                 }
             }
         }
+
+        if (shouldInstrumentXrApp(sub)) {
+            sub.pluginManager.withPlugin("com.android.application") {
+                def targetIntegrationTasks = isProjectedXrProject(sub)
+                    ? [runProjectedIntegrationTestsTaskName, runAllIntegrationTestsTaskName]
+                    : [runHeadsetIntegrationTestsTaskName, runAllIntegrationTestsTaskName]
+                targetIntegrationTasks.each { String anchorName ->
+                    if (root.tasks.names.contains(anchorName)) {
+                        root.tasks.named(anchorName).configure { anchor ->
+                            anchor.dependsOn(
+                                sub.tasks.matching { it.name == "connectedDebugAndroidTest" }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        sub.pluginManager.withPlugin("com.android.library") {
+            if (shouldIncludeInSummary(sub) && hasXrAndroidTestSources(sub)) {
+                [
+                    runHeadsetIntegrationTestsTaskName,
+                    runProjectedIntegrationTestsTaskName,
+                    runAllIntegrationTestsTaskName,
+                ].each { String anchorName ->
+                    if (root.tasks.names.contains(anchorName)) {
+                        root.tasks.named(anchorName).configure { anchor ->
+                            anchor.dependsOn(
+                                sub.tasks.matching { it.name == "connectedReleaseAndroidTest" }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Serialize connected device tests (including prepareXrDevice*/restoreXrDevice* hooks) across XR
+// subprojects so org.gradle.parallel=true does not race or reboot a shared device mid-test.
+gradle.projectsEvaluated { Gradle evaluatedGradle ->
+    Project root = evaluatedGradle.rootProject
+    if (root.providers.gradleProperty("org.gradle.unsafe.isolated-projects").orNull == "true") {
+        return
+    }
+    List<Map<String, Object>> deviceEntries = []
+    root.subprojects
+        .findAll { shouldInstrumentXrProject(it) }
+        .sort { it.path }
+        .each { Project sub ->
+            if (shouldInstrumentXrApp(sub) &&
+                sub.pluginManager.hasPlugin("com.android.application")) {
+                deviceEntries.add([project: sub, taskName: "connectedDebugAndroidTest"])
+            } else if (sub.pluginManager.hasPlugin("com.android.library") &&
+                shouldIncludeInSummary(sub) &&
+                hasXrAndroidTestSources(sub)) {
+                deviceEntries.add([project: sub, taskName: "connectedReleaseAndroidTest"])
+            }
+        }
+
+    def deviceLockService = evaluatedGradle.sharedServices.registerIfAbsent(
+        "xrConnectedDeviceLock",
+        XrConnectedDeviceLockService
+    ) { spec ->
+        spec.maxParallelUsages.set(1)
+    }
+
+    List<Object> priorEndTasks = []
+    deviceEntries.each { Map<String, Object> entry ->
+        Project currentProject = entry.project as Project
+        String currentTaskName = entry.taskName as String
+        currentProject.tasks.matching {
+            it.name == currentTaskName ||
+                it.name.startsWith("prepareXrDevice") ||
+                it.name.startsWith("restoreXrDevice") ||
+                it.name.startsWith("clearStagedXrGoldens") ||
+                it.name.startsWith("pullStagedXrGoldens")
+        }.configureEach { task ->
+            task.usesService(deviceLockService)
+        }
+        if (!priorEndTasks.isEmpty()) {
+            List<Object> snapshotPriorTasks = new ArrayList<>(priorEndTasks)
+            currentProject.tasks.matching {
+                it.name == currentTaskName || it.name.startsWith("prepareXrDevice")
+            }.configureEach { task ->
+                snapshotPriorTasks.each { priorTasks ->
+                    task.mustRunAfter(priorTasks)
+                }
+            }
+        }
+        priorEndTasks.add(
+            currentProject.tasks.matching {
+                it.name == currentTaskName || it.name.startsWith("restoreXrDevice")
+            }
+        )
     }
 }
