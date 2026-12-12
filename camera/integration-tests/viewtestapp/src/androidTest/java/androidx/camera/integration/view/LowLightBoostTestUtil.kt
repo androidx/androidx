@@ -1024,23 +1024,26 @@ internal object LowLightBoostTestUtil {
     }
 
     /**
-     * Asserts the Low Light Boost state of the effect created for a new configuration: INACTIVE or
-     * ACTIVE if the camera supports it, and no unexpected ERROR otherwise.
+     * Asserts the Low Light Boost state after a configuration switch or rotation: INACTIVE or
+     * ACTIVE if the camera supports it (allowing automatic session recovery to complete), and no
+     * unexpected ERROR otherwise.
      */
     internal fun assertLlbStateAfterSwitch(isActivity: Boolean, message: String) {
-        assertWithMessage("$message: support check didn't complete: ${getStatusText(isActivity)}")
-            .that(
-                waitForCondition(timeoutMs = 10000L) {
-                    !getStatusText(isActivity).contains("checking...")
-                }
-            )
+        var status = ""
+        val supportChecked =
+            waitForCondition(timeoutMs = 10000L) {
+                status = getStatusText(isActivity)
+                status.contains("Supported: true") || status.contains("Supported: false")
+            }
+        assertWithMessage("$message: support check didn't complete: $status")
+            .that(supportChecked)
             .isTrue()
-        val status = getStatusText(isActivity)
         if (status.contains("Supported: true")) {
+            val reachedEnabledState = waitForLlbEnabledState(isActivity)
             assertWithMessage(
                     "$message: LLB didn't become INACTIVE/ACTIVE: ${getStatusText(isActivity)}"
                 )
-                .that(waitForLlbEnabledState(isActivity))
+                .that(reachedEnabledState)
                 .isTrue()
         } else {
             assertNoUnexpectedLlbError(status, message)

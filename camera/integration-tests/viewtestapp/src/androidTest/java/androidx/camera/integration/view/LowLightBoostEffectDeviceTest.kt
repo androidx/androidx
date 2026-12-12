@@ -1400,8 +1400,8 @@ class LowLightBoostEffectDeviceTest {
                     )
                     .that(waitForStatusContains(isActivity, "Stream: STREAMING"))
                     .isTrue()
-                assertNoUnexpectedLlbError(
-                    getStatusText(isActivity),
+                assertLlbStateAfterSwitch(
+                    isActivity,
                     "$hostLabel [$contextDesc] at $expectedRotStr in $expectedModeStr",
                 )
                 assertPreviewOrientationAndGeometry(
