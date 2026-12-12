@@ -62,7 +62,6 @@ import androidx.xr.scenecore.Scene
 import androidx.xr.scenecore.SurfaceEntity
 import androidx.xr.scenecore.scene
 import androidx.xr.scenecore.testapp.R
-import androidx.xr.scenecore.testapp.common.isMvHevcSupported
 import java.io.File
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.launch
@@ -165,12 +164,12 @@ class SurfaceEntityInteractionActivity : AppCompatActivity() {
 
                 buttonSelectSphere = findViewById(R.id.button_select_360_video)
                 buttonSelectSphere.setOnClickListener { view ->
-                    onSelectedVideoClicked(VideoEnums.GALAXY_360_MVHEVC_BUTTON)
+                    onSelectedVideoClicked(VideoEnums.GALAXY_360_BUTTON)
                 }
 
                 buttonSelectHemisphere = findViewById(R.id.button_select_180_video)
                 buttonSelectHemisphere.setOnClickListener { view ->
-                    onSelectedVideoClicked(VideoEnums.NAVER_180_MVHEVC_BUTTON)
+                    onSelectedVideoClicked(VideoEnums.NAVER_180_BUTTON)
                 }
 
                 buttonDeselectVideo = findViewById(R.id.button_deselect_video)
@@ -204,11 +203,6 @@ class SurfaceEntityInteractionActivity : AppCompatActivity() {
 
                 textViewPointerLogs = findViewById(R.id.textView_pointer_log)
                 textViewPointerLogs.text = ""
-
-                mvHevcNotSupportedText = findViewById(R.id.mv_hevc_not_supported_text)
-                if (!isMvHevcSupported()) {
-                    mvHevcNotSupportedText.visibility = View.VISIBLE
-                }
 
                 updateButtonsEnabled(null, false)
 
@@ -317,10 +311,8 @@ class SurfaceEntityInteractionActivity : AppCompatActivity() {
     private fun updateButtonsEnabled(selectedVideo: VideoEnums?, interactableAttached: Boolean) {
         val isVideoSelected = selectedVideo != null
         buttonSelectQuad.isEnabled = selectedVideo != VideoEnums.BIG_BUCK_BUNNY_BUTTON
-        buttonSelectSphere.isEnabled =
-            isMvHevcSupported() && (selectedVideo != VideoEnums.GALAXY_360_MVHEVC_BUTTON)
-        buttonSelectHemisphere.isEnabled =
-            isMvHevcSupported() && (selectedVideo != VideoEnums.NAVER_180_MVHEVC_BUTTON)
+        buttonSelectSphere.isEnabled = selectedVideo != VideoEnums.GALAXY_360_BUTTON
+        buttonSelectHemisphere.isEnabled = selectedVideo != VideoEnums.NAVER_180_BUTTON
         buttonDeselectVideo.isEnabled = isVideoSelected
 
         switchInteractableAttached.isEnabled = selectedVideo != null
@@ -442,8 +434,8 @@ class SurfaceEntityInteractionActivity : AppCompatActivity() {
 
     enum class VideoEnums {
         BIG_BUCK_BUNNY_BUTTON,
-        GALAXY_360_MVHEVC_BUTTON,
-        NAVER_180_MVHEVC_BUTTON,
+        GALAXY_360_BUTTON,
+        NAVER_180_BUTTON,
     }
 
     data class VideoAttributes(
@@ -623,7 +615,7 @@ class SurfaceEntityInteractionActivity : AppCompatActivity() {
                         canvasShape = SurfaceEntity.Shape.Quad(FloatSize2d(1.0f, 1.0f)),
                         inputHandlerProvider = { _, player -> ClickVideoInputHandler(player) },
                     ),
-                VideoEnums.GALAXY_360_MVHEVC_BUTTON.ordinal to
+                VideoEnums.GALAXY_360_BUTTON.ordinal to
                     VideoAttributes(
                         buttonText = "Play 360 Surface Video",
                         videoPath = "/Download/Galaxy11_VR_3D360.mp4",
@@ -637,9 +629,11 @@ class SurfaceEntityInteractionActivity : AppCompatActivity() {
                             SphericalVideoInputHandler(parent, 15.0f, player)
                         },
                     ),
-                VideoEnums.NAVER_180_MVHEVC_BUTTON.ordinal to
+                VideoEnums.NAVER_180_BUTTON.ordinal to
                     VideoAttributes(
                         buttonText = "Play 180 Surface Video",
+                        // Note: We're adapting a 360 video here because our standard 180 video has
+                        // playback issues in the emulator.
                         videoPath = "/Download/Galaxy11_VR_3D360.mp4",
                         stereoMode = SurfaceEntity.StereoMode.TOP_BOTTOM,
                         protection = SurfaceEntity.SurfaceProtection.NONE,
