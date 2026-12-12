@@ -35,6 +35,7 @@ import androidx.camera.camera2.pipe.Lock3ABehavior
 import androidx.camera.camera2.pipe.Parameters
 import androidx.camera.camera2.pipe.RequestListeners
 import androidx.camera.camera2.pipe.Result3A
+import androidx.camera.camera2.pipe.State3A
 import androidx.camera.camera2.pipe.StreamGraph
 import androidx.camera.camera2.pipe.StreamId
 import androidx.camera.common.CameraFrameNumber
@@ -141,6 +142,9 @@ class FakeCameraGraph(
     override fun stop() {
         throw NotImplementedError("Not used in testing")
     }
+
+    override val state3A: State3A
+        get() = fakeCameraGraphSession.state3A
 
     override fun update3A(
         aeMode: AeMode?,

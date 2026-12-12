@@ -22,12 +22,17 @@ import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.params.MeteringRectangle
 import android.util.Size
 import androidx.camera.camera2.pipe.AeMode
+import androidx.camera.camera2.pipe.AfMode
+import androidx.camera.camera2.pipe.AwbMode
 import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.CameraStream
+import androidx.camera.camera2.pipe.ControlMode
 import androidx.camera.camera2.pipe.Converge3ABehavior
+import androidx.camera.camera2.pipe.FlashMode
 import androidx.camera.camera2.pipe.Lock3ABehavior
 import androidx.camera.camera2.pipe.Request
 import androidx.camera.camera2.pipe.Result3A
+import androidx.camera.camera2.pipe.State3A
 import androidx.camera.camera2.pipe.StreamFormat
 import androidx.camera.camera2.pipe.testing.CameraGraphSimulator
 import androidx.camera.camera2.pipe.testing.CameraPipeSimulator
@@ -36,6 +41,7 @@ import androidx.camera.camera2.pipe.testing.FakeRequestFailure
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
 import androidx.test.core.app.ApplicationProvider
+import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -573,4 +579,108 @@ class CameraGraphCameraControls3ATest {
             assertThat(frameAfterRestart.requestSequence.requiredParameters)
                 .doesNotContainKey(CaptureRequest.CONTROL_AF_TRIGGER)
         }
+
+    @Test
+    fun state3A_returnsDefaultInitiallyAndReflectsUpdateLockUnlock() = testScope.runTest {
+        assertThat(cameraGraph.state3A).isEqualTo(State3A())
+
+        val aeRegion = MeteringRectangle(10, 10, 100, 100, 1)
+        val afRegion = MeteringRectangle(20, 20, 100, 100, 2)
+        val awbRegion = MeteringRectangle(30, 30, 100, 100, 3)
+        val callerAeRegions = mutableListOf(aeRegion)
+        val callerAfRegions = mutableListOf(afRegion)
+        val callerAwbRegions = mutableListOf(awbRegion)
+
+        cameraGraph.update3A(
+            aeMode = AeMode.ON,
+            afMode = AfMode.CONTINUOUS_PICTURE,
+            awbMode = AwbMode.AUTO,
+            controlMode = ControlMode.AUTO,
+            flashMode = FlashMode.TORCH,
+            aeRegions = callerAeRegions,
+            afRegions = callerAfRegions,
+            awbRegions = callerAwbRegions,
+        )
+        advanceUntilIdle()
+
+        // Mutating caller lists after update3A must not corrupt internal 3A state.
+        callerAeRegions.clear()
+        callerAfRegions.clear()
+        callerAwbRegions.clear()
+
+        val afterUpdate = cameraGraph.state3A
+        assertThat(afterUpdate)
+            .isEqualTo(
+                State3A(
+                    aeMode = AeMode.ON,
+                    afMode = AfMode.CONTINUOUS_PICTURE,
+                    awbMode = AwbMode.AUTO,
+                    controlMode = ControlMode.AUTO,
+                    flashMode = FlashMode.TORCH,
+                    aeRegions = listOf(aeRegion),
+                    afRegions = listOf(afRegion),
+                    awbRegions = listOf(awbRegion),
+                )
+            )
+
+        cameraGraph.lock3A(
+            aeLockBehavior = Lock3ABehavior.IMMEDIATE,
+            afLockBehavior = Lock3ABehavior.IMMEDIATE,
+            awbLockBehavior = Lock3ABehavior.IMMEDIATE,
+        )
+        advanceUntilIdle()
+
+        val afterLock = cameraGraph.state3A
+        assertThat(afterLock.aeLock).isTrue()
+        assertThat(afterLock.afLock).isTrue()
+        assertThat(afterLock.awbLock).isTrue()
+        assertThat(afterLock.flashMode).isEqualTo(FlashMode.TORCH)
+
+        cameraGraph.unlock3A(ae = true, af = true, awb = true)
+        advanceUntilIdle()
+
+        val afterUnlock = cameraGraph.state3A
+        assertThat(afterUnlock.aeLock).isFalse()
+        assertThat(afterUnlock.afLock).isFalse()
+        assertThat(afterUnlock.awbLock).isFalse()
+        // Previous snapshot must remain immutable.
+        assertThat(afterLock.aeLock).isTrue()
+        assertThat(afterLock.afLock).isTrue()
+        assertThat(afterLock.awbLock).isTrue()
+    }
+
+    @Test
+    fun sessionState3A_reflectsUpdatesAndThrowsAfterClose() = testScope.runTest {
+        val session = cameraGraph.acquireSession()
+        assertThat(session.state3A).isEqualTo(State3A())
+
+        session.update3A(aeMode = AeMode.ON, flashMode = FlashMode.TORCH)
+        session.lock3A(
+            aeLockBehavior = Lock3ABehavior.IMMEDIATE,
+            afLockBehavior = Lock3ABehavior.IMMEDIATE,
+        )
+
+        assertThat(session.state3A)
+            .isEqualTo(
+                State3A(
+                    aeMode = AeMode.ON,
+                    flashMode = FlashMode.TORCH,
+                    aeLock = true,
+                    afLock = true,
+                )
+            )
+
+        session.close()
+
+        assertThrows<IllegalStateException> { session.state3A }
+        assertThat(cameraGraph.state3A)
+            .isEqualTo(
+                State3A(
+                    aeMode = AeMode.ON,
+                    flashMode = FlashMode.TORCH,
+                    aeLock = true,
+                    afLock = true,
+                )
+            )
+    }
 }

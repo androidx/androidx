@@ -31,6 +31,7 @@ import androidx.camera.camera2.pipe.Lock3ABehavior
 import androidx.camera.camera2.pipe.OutputStatus
 import androidx.camera.camera2.pipe.Request
 import androidx.camera.camera2.pipe.Result3A
+import androidx.camera.camera2.pipe.State3A
 import androidx.camera.camera2.pipe.testing.FakeFrameInfo
 import androidx.camera.camera2.pipe.testing.FakeRequestFailure
 import androidx.camera.camera2.pipe.testing.FakeRequestMetadata
@@ -51,6 +52,7 @@ open class FakeCameraGraphSession : CameraGraph.Session {
     var repeatingRequestSemaphore = Semaphore(0)
     var stopRepeatingSemaphore = Semaphore(0)
     override var repeatingRequest = repeatingRequests.lastOrNull()
+    override var state3A: State3A = State3A()
 
     enum class RequestStatus {
         TOTAL_CAPTURE_DONE,
