@@ -36,7 +36,6 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
-import androidx.annotation.GuardedBy
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraEffect
 import androidx.camera.core.CameraInfo
@@ -80,11 +79,14 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiSelector
 import com.google.common.truth.Truth
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.After
 import org.junit.Assume
@@ -324,6 +326,105 @@ class PreviewViewDeviceTest(private val implName: String, private val cameraConf
         Truth.assertThat(semaphore.tryAcquire(TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)).isTrue()
     }
 
+    @Test
+    fun clickEventHelper_retriesLongPressOffMainThreadAndTriggersTapToFocus() {
+        // Arrange.
+        val layoutReadyLatch = CountDownLatch(1)
+        val tapToFocusCount = AtomicInteger(0)
+        val fakeController: CameraController =
+            object : CameraController(context) {
+                public override fun onTapToFocus(
+                    meteringPointFactory: MeteringPointFactory,
+                    x: Float,
+                    y: Float,
+                ) {
+                    tapToFocusCount.incrementAndGet()
+                }
+
+                public override fun startCamera(): Camera? {
+                    return null
+                }
+            }
+
+        lateinit var previewView: PreviewView
+        val longPressTimeout = ViewConfiguration.getLongPressTimeout().toLong()
+        val attemptCount = AtomicInteger(0)
+        // Each entry is (endActionOrNull, durationMs, clickActionReturnValue):
+        // 1-2: long press (> and == longPressTimeout) -> retry
+        // 3: ACTION_CANCEL -> retry
+        // 4: failed injection (no touch delivered, returns false) -> retry immediately
+        // 5: valid short click returning false (simulates UiObject.click() a11y ack timeout) ->
+        //    must stop without issuing an extra retry (retryCount = 5 allows up to 6 attempts)
+        val clickSteps =
+            listOf(
+                Triple(MotionEvent.ACTION_UP, longPressTimeout + 500L, true),
+                Triple(MotionEvent.ACTION_UP, longPressTimeout, true),
+                Triple(MotionEvent.ACTION_CANCEL, 10L, true),
+                Triple(null, 0L, false),
+                Triple(MotionEvent.ACTION_UP, 10L, false),
+            )
+        lateinit var clickEventHelper: ClickEventHelper
+
+        instrumentation.runOnMainSync {
+            previewView = PreviewView(context)
+            clickEventHelper =
+                ClickEventHelper(previewView) { _ ->
+                    val index = attemptCount.getAndIncrement()
+                    assertWithMessage(
+                            "Click action attempt ${index + 1} must not run on the main thread."
+                        )
+                        .that(Looper.myLooper())
+                        .isNotEqualTo(Looper.getMainLooper())
+                    val (endAction, durationMs, clickAcknowledged) = clickSteps[index]
+                    if (endAction != null) {
+                        instrumentation.runOnMainSync {
+                            val downTime = 1_000L
+                            val centerX = previewView.width / 2f
+                            val centerY = previewView.height / 2f
+                            val downEvent =
+                                MotionEvent.obtain(
+                                    downTime,
+                                    downTime,
+                                    MotionEvent.ACTION_DOWN,
+                                    centerX,
+                                    centerY,
+                                    0,
+                                )
+                            val endEvent =
+                                MotionEvent.obtain(
+                                    downTime,
+                                    downTime + durationMs,
+                                    endAction,
+                                    centerX,
+                                    centerY,
+                                    0,
+                                )
+                            try {
+                                previewView.dispatchTouchEvent(downEvent)
+                                previewView.dispatchTouchEvent(endEvent)
+                            } finally {
+                                downEvent.recycle()
+                                endEvent.recycle()
+                            }
+                        }
+                    }
+                    clickAcknowledged
+                }
+            previewView.setOnTouchListener(clickEventHelper)
+            previewView.controller = fakeController
+            notifyLatchWhenLayoutReady(previewView, layoutReadyLatch)
+            setContentView(previewView)
+        }
+        assertThat(layoutReadyLatch.await(TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)).isTrue()
+
+        // Act: allow 6 attempts total so a spurious retry after step 5 would be caught.
+        clickEventHelper.performSingleClick(uiDevice, retryCount = 5)
+
+        // Assert.
+        assertThat(attemptCount.get()).isEqualTo(clickSteps.size)
+        assertThat(tapToFocusCount.get()).isEqualTo(1)
+    }
+
     /**
      * A helper to perform single click
      *
@@ -335,73 +436,111 @@ class PreviewViewDeviceTest(private val implName: String, private val cameraConf
      * and then onTapToFocus event can't be received. The issue might be recovered in the new
      * UiDevice click actions.
      *
-     * This helper will help to perform the click operation and monitor the motion events to retry
-     * if a long click result is detected.
+     * This helper performs clicks on the calling (non-main) thread and monitors motion events on
+     * the main thread without blocking, retrying off the main thread if a long click or
+     * cancellation is detected.
      */
-    private class ClickEventHelper constructor(private val targetView: View) :
-        View.OnTouchListener {
-        private val lock = Any()
+    private class ClickEventHelper(
+        private val targetView: View,
+        private val clickAction: (UiDevice) -> Boolean = { device ->
+            device
+                .findObject(UiSelector().descriptionContains(targetView.hashCode().toString()))
+                .click()
+        },
+    ) : View.OnTouchListener {
+        private companion object {
+            val ATTEMPT_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(5)
+        }
 
-        @GuardedBy("lock") private var isPerformingClick = false
-        private var uiDevice: UiDevice? = null
-        private var limitedRetryCount = 0
-        private var retriedCounter = 0
+        private enum class TouchOutcome {
+            SHORT_CLICK,
+            LONG_PRESS,
+            CANCELLED,
+        }
+
+        private class Attempt {
+            val latch = CountDownLatch(1)
+            @Volatile var outcome: TouchOutcome? = null
+
+            fun complete(result: TouchOutcome) {
+                outcome = result
+                latch.countDown()
+            }
+        }
+
+        private val isPerformingClick = AtomicBoolean(false)
+        private val currentAttempt = AtomicReference<Attempt?>(null)
 
         override fun onTouch(view: View, event: MotionEvent): Boolean {
             if (view != targetView) {
                 return false
             }
 
-            if (event.action == MotionEvent.ACTION_UP) {
-                val longPressTimeout = ViewConfiguration.getLongPressTimeout()
-
-                // Retries the click action if the UP event forms a incorrect long click operation
-                // and retry counter is still under the limited retry count.
-                if (
-                    event.eventTime - event.downTime > longPressTimeout &&
-                        retriedCounter < limitedRetryCount
-                ) {
-                    retriedCounter++
-                    performSingleClickInternal()
-                    return false
+            val outcome =
+                when {
+                    event.action == MotionEvent.ACTION_UP && event.pointerCount == 1 -> {
+                        // Match PreviewView.onTouchEvent, which treats
+                        // eventTime - downTime >= getLongPressTimeout() as a long press.
+                        val isLongPress =
+                            event.eventTime - event.downTime >=
+                                ViewConfiguration.getLongPressTimeout()
+                        if (isLongPress) TouchOutcome.LONG_PRESS else TouchOutcome.SHORT_CLICK
+                    }
+                    event.action == MotionEvent.ACTION_CANCEL -> TouchOutcome.CANCELLED
+                    else -> null
                 }
 
-                // Resets member variables if incorrect long click operation is not detected or
-                // retry is not allowed any more.
-                uiDevice = null
-                limitedRetryCount = 0
-                retriedCounter = 0
-                synchronized(lock) { isPerformingClick = false }
+            if (outcome != null) {
+                // Complete the active attempt non-blockingly so retries execute on the
+                // instrumentation thread; invoking UiDevice.click() on the main thread deadlocks
+                // InputDispatcher.
+                currentAttempt.getAndSet(null)?.complete(outcome)
             }
 
             return false
         }
 
         /**
-         * Perform single click action with UiDevice and will retry with the specified count when
-         * incorrect long click operation is detected.
+         * Performs a single click action on the calling (non-main) thread and retries up to
+         * [retryCount] times when an incorrect long click, cancellation, or undelivered click is
+         * detected.
          *
          * New single click request will be ignored if the previous request is still performing.
          */
         fun performSingleClick(uiDevice: UiDevice, retryCount: Int = 0) {
-            synchronized(lock) {
-                if (isPerformingClick) {
-                    return
-                } else {
-                    isPerformingClick = true
-                }
+            check(Looper.myLooper() != Looper.getMainLooper()) {
+                "performSingleClick must not be called on the main thread."
             }
-
-            limitedRetryCount = retryCount
-            retriedCounter = 0
-            this.uiDevice = uiDevice
-            performSingleClickInternal()
+            if (!isPerformingClick.compareAndSet(false, true)) {
+                return
+            }
+            try {
+                val maxAttempts = 1 + retryCount.coerceAtLeast(0)
+                repeat(maxAttempts) {
+                    val attempt = Attempt()
+                    currentAttempt.set(attempt)
+                    val clickAcknowledged = clickAction(uiDevice)
+                    val received =
+                        if (clickAcknowledged) {
+                            attempt.latch.await(ATTEMPT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                        } else {
+                            // UiObject.click() uses clickAndSync(), which returns false when
+                            // tapping PreviewView emits no accessibility event even though
+                            // ACTION_UP was already delivered synchronously. Check whether
+                            // onTouch() already recorded an outcome without waiting
+                            // ATTEMPT_TIMEOUT_MS on a genuine injection failure.
+                            attempt.latch.await(0, TimeUnit.MILLISECONDS)
+                        }
+                    currentAttempt.compareAndSet(attempt, null)
+                    if (received && attempt.outcome == TouchOutcome.SHORT_CLICK) {
+                        return
+                    }
+                }
+            } finally {
+                currentAttempt.set(null)
+                isPerformingClick.set(false)
+            }
         }
-
-        private fun performSingleClickInternal() =
-            uiDevice!!
-                .findObject(UiSelector().descriptionContains(targetView.hashCode().toString()))
-                .click()
     }
 
     @Test
