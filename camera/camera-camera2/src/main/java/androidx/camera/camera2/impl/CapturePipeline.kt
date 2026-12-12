@@ -1107,6 +1107,20 @@ constructor(
             frameNumber: CameraFrameNumber,
             requestFailure: RequestFailure,
         ) {
+            // Extensions can report a capture or post-processing failure after onTotalCaptureResult
+            // already completed completeSignal (for example, an internal multi-frame retry failing
+            // after attempt 1 dispatched capture results). Notify CaptureNode via
+            // onCaptureBufferLost so takePicture() fails fast with ERROR_CAPTURE_FAILED instead of
+            // hanging; CaptureNode's request-ID guard drops this if the image already arrived.
+            if (
+                terminalState.compareAndSet(
+                    REQUEST_STATE_RESULT_DELIVERED,
+                    REQUEST_STATE_TERMINAL_FAILURE,
+                )
+            ) {
+                dispatchBufferLost()
+                return
+            }
             failBeforeResult(
                 ImageCaptureException(
                     ERROR_CAPTURE_FAILED,

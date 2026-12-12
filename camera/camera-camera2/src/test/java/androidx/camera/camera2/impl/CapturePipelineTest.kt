@@ -1090,6 +1090,136 @@ class CapturePipelineTest {
     }
 
     @Test
+    fun captureRequestTotalResultThenFailed_dispatchesBufferLostOnce(): Unit = runTest {
+        // Arrange: simulate an extension internal retry failing after attempt 1 already dispatched
+        // onTotalCaptureResult. completeSignal already succeeded, so CaptureNode must still be
+        // notified once via onCaptureBufferLost.
+        val bufferLostIds = mutableListOf<Int>()
+        val captureConfig =
+            CaptureConfig.Builder()
+                .apply {
+                    addSurface(fakeDeferrableSurface)
+                    setId(42)
+                    addCameraCaptureCallback(
+                        object : CameraCaptureCallback() {
+                            override fun onCaptureBufferLost(captureConfigId: Int) {
+                                bufferLostIds.add(captureConfigId)
+                            }
+                        }
+                    )
+                }
+                .build()
+        lateinit var submittedRequest: Request
+        fakeCameraGraphSession.requestHandler = { requests ->
+            submittedRequest = requests.single()
+        }
+
+        // Act.
+        val deferred =
+            capturePipeline
+                .submitStillCaptures(
+                    configs = listOf(captureConfig),
+                    requestTemplate = RequestTemplate(CameraDevice.TEMPLATE_STILL_CAPTURE),
+                    sessionConfigOptions = MutableOptionsBundle.create(),
+                    captureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                    flashMode = ImageCapture.FLASH_MODE_OFF,
+                    flashType = ImageCapture.FLASH_TYPE_ONE_SHOT_FLASH,
+                )
+                .single()
+        assertThat(fakeCameraGraphSession.submitSemaphore.tryAcquire(this)).isTrue()
+
+        val requestMetadata = FakeRequestMetadata()
+        val frameNumber = CameraFrameNumber(1L)
+        val frameInfo = FakeFrameInfo(requestMetadata = requestMetadata)
+        submittedRequest.listeners.forEach {
+            it.onTotalCaptureResult(requestMetadata, frameNumber, frameInfo)
+            it.onComplete(requestMetadata, frameNumber, frameInfo)
+        }
+        advanceUntilIdle()
+        deferred.await()
+
+        // A late failure alone must notify CaptureNode; without the fix this list remains empty.
+        submittedRequest.listeners.forEach {
+            it.onFailed(
+                requestMetadata,
+                frameNumber,
+                FakeRequestFailure(requestMetadata, frameNumber),
+            )
+        }
+        advanceUntilIdle()
+        assertThat(bufferLostIds).containsExactly(42)
+
+        // Duplicate late failures or subsequent onBufferLost must not dispatch a second time.
+        submittedRequest.listeners.forEach {
+            it.onFailed(
+                requestMetadata,
+                frameNumber,
+                FakeRequestFailure(requestMetadata, frameNumber),
+            )
+            it.onBufferLost(requestMetadata, frameNumber, fakeStreamId, OutputId(0))
+        }
+        advanceUntilIdle()
+
+        // Assert.
+        assertThat(bufferLostIds).containsExactly(42)
+    }
+
+    @Test
+    fun captureRequestTotalResultThenBufferLostThenFailed_dispatchesBufferLostOnlyOnce(): Unit =
+        runTest {
+            val bufferLostIds = mutableListOf<Int>()
+            val captureConfig =
+                CaptureConfig.Builder()
+                    .apply {
+                        addSurface(fakeDeferrableSurface)
+                        setId(43)
+                        addCameraCaptureCallback(
+                            object : CameraCaptureCallback() {
+                                override fun onCaptureBufferLost(captureConfigId: Int) {
+                                    bufferLostIds.add(captureConfigId)
+                                }
+                            }
+                        )
+                    }
+                    .build()
+            lateinit var submittedRequest: Request
+            fakeCameraGraphSession.requestHandler = { requests ->
+                submittedRequest = requests.single()
+            }
+
+            val deferred =
+                capturePipeline
+                    .submitStillCaptures(
+                        configs = listOf(captureConfig),
+                        requestTemplate = RequestTemplate(CameraDevice.TEMPLATE_STILL_CAPTURE),
+                        sessionConfigOptions = MutableOptionsBundle.create(),
+                        captureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                        flashMode = ImageCapture.FLASH_MODE_OFF,
+                        flashType = ImageCapture.FLASH_TYPE_ONE_SHOT_FLASH,
+                    )
+                    .single()
+            assertThat(fakeCameraGraphSession.submitSemaphore.tryAcquire(this)).isTrue()
+
+            val requestMetadata = FakeRequestMetadata()
+            val frameNumber = CameraFrameNumber(2L)
+            val frameInfo = FakeFrameInfo(requestMetadata = requestMetadata)
+            submittedRequest.listeners.forEach {
+                it.onTotalCaptureResult(requestMetadata, frameNumber, frameInfo)
+                it.onComplete(requestMetadata, frameNumber, frameInfo)
+                it.onBufferLost(requestMetadata, frameNumber, fakeStreamId, OutputId(0))
+                it.onFailed(
+                    requestMetadata,
+                    frameNumber,
+                    FakeRequestFailure(requestMetadata, frameNumber),
+                )
+            }
+            advanceUntilIdle()
+            deferred.await()
+
+            assertThat(bufferLostIds).containsExactly(43)
+        }
+
+    @Test
     fun lock3AForCaptureStalled_timesOutAndReleasesSessionToSubmitCapture(): Unit = runTest {
         // Arrange: simulate a stalled HAL where lock3AForCapture never completes.
         fakeCameraGraphSession.lock3AForCaptureResult = CompletableDeferred()

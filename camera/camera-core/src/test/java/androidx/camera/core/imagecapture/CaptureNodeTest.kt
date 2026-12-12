@@ -31,10 +31,14 @@ import androidx.camera.core.MetadataImageReader
 import androidx.camera.core.imagecapture.Utils.CROP_RECT
 import androidx.camera.core.imagecapture.Utils.createCameraCaptureResultImageInfo
 import androidx.camera.core.imagecapture.Utils.createCaptureBundle
+import androidx.camera.core.impl.CameraCaptureMetaData
 import androidx.camera.core.impl.ImageInputConfig
 import androidx.camera.core.impl.TagBundle
+import androidx.camera.core.impl.utils.executor.CameraXExecutors.directExecutor
 import androidx.camera.core.impl.utils.executor.CameraXExecutors.mainThreadExecutor
 import androidx.camera.core.impl.utils.futures.Futures
+import androidx.camera.core.internal.CameraCaptureResultImageInfo
+import androidx.camera.testing.fakes.FakeCameraCaptureResult
 import androidx.camera.testing.impl.fakes.FakeImageProxy
 import androidx.camera.testing.impl.fakes.FakeImageReaderProxy
 import androidx.concurrent.futures.CallbackToFutureAdapter
@@ -742,6 +746,188 @@ class CaptureNodeTest {
             takePictureManager.abortRequests()
             imagePipeline.close()
             shadowOf(getMainLooper()).idle()
+        }
+    }
+
+    @Test
+    fun synchronousCaptureFailure_clearsPendingRequestInNoMetadataImageReader() {
+        val node = CaptureNode()
+        val imageReaderProxy = FakeImageReaderProxy(2)
+        val input =
+            CaptureNode.In.of(
+                Size(10, 10),
+                JPEG,
+                listOf(JPEG),
+                /* isVirtualCamera= */ true,
+                { _, _, _, _, _ -> imageReaderProxy },
+            )
+        val output = node.transform(input)
+        try {
+            output.edge.setListener { imagePropagated.add(it.imageProxy) }
+
+            val captureBundleA = createCaptureBundle(intArrayOf(1))
+            val callbackA = FakeTakePictureCallback()
+            val failedFuture =
+                Futures.immediateFailedFuture<Void>(
+                    ImageCaptureException(ImageCapture.ERROR_CAMERA_CLOSED, "aborted", null)
+                )
+            val requestA = FakeProcessingRequest(captureBundleA, callbackA, failedFuture)
+
+            val captureBundleB = createCaptureBundle(intArrayOf(2))
+            val callbackB = FakeTakePictureCallback()
+            val requestB =
+                FakeProcessingRequest(captureBundleB, callbackB, Futures.immediateFuture(null))
+            val tagBundleKeyB = captureBundleB.hashCode().toString()
+            val tagBundleB = TagBundle.create(Pair(tagBundleKeyB, /* stage id */ 2))
+
+            // Act: submit synchronously failed request A, then request B and deliver image B.
+            input.requestEdge.accept(requestA)
+            input.requestEdge.accept(requestB)
+            imageReaderProxy.triggerImageAvailableSync(tagBundleB)
+
+            // Assert: request B succeeds without leaking request A in NoMetadataImageReader.
+            assertThat(callbackA.onImageCapturedCalled).isFalse()
+            assertThat(callbackB.onImageCapturedCalled).isTrue()
+            assertThat(imagePropagated).hasSize(1)
+            assertThat(imagePropagated[0].imageInfo.tagBundle.getTag(tagBundleKeyB)).isEqualTo(2)
+        } finally {
+            node.release()
+        }
+    }
+
+    @Test
+    fun failedRequestWithQueuedNextRequestListener_doesNotBlockNextRequest() {
+        val node = CaptureNode()
+        val imageReaderProxy = FakeImageReaderProxy(2)
+        val input =
+            CaptureNode.In.of(
+                Size(10, 10),
+                JPEG,
+                listOf(JPEG),
+                /* isVirtualCamera= */ false,
+                /* isExtensionEnabled= */ true,
+                { _, _, _, _, _ -> imageReaderProxy },
+                /* postviewSettings= */ null,
+                androidx.camera.core.ColorSpace.UNSPECIFIED,
+            )
+        val output = node.transform(input)
+        try {
+            output.edge.setListener { imagePropagated.add(it.imageProxy) }
+
+            val captureBundleA = createCaptureBundle(intArrayOf(1))
+            val callbackA = FakeTakePictureCallback()
+            lateinit var completerA: CallbackToFutureAdapter.Completer<Void>
+            val captureFutureA =
+                CallbackToFutureAdapter.getFuture<Void> {
+                    completerA = it
+                    "requestA"
+                }
+            val requestA = FakeProcessingRequest(captureBundleA, callbackA, captureFutureA)
+
+            val captureBundleB = createCaptureBundle(intArrayOf(2))
+            val callbackB = FakeTakePictureCallback()
+            val requestB =
+                FakeProcessingRequest(captureBundleB, callbackB, Futures.immediateFuture(null))
+            val tagBundleKeyB = captureBundleB.hashCode().toString()
+
+            // Mimic TakePictureManagerImpl registering its FIFO issueNextRequest listener before
+            // CaptureNode attaches its own captureFuture failure listener.
+            captureFutureA.addListener({ input.requestEdge.accept(requestB) }, directExecutor())
+
+            // Act: accept request A, fail it so request B is submitted re-entrantly before A's
+            // CaptureNode failure listener runs, then deliver image for request B.
+            input.requestEdge.accept(requestA)
+            completerA.setException(
+                ImageCaptureException(ImageCapture.ERROR_CAPTURE_FAILED, "fail", null)
+            )
+            imageReaderProxy.triggerImageAvailable(TagBundle.emptyBundle(), 200L)
+            shadowOf(getMainLooper()).idle()
+
+            // Assert: request B was not blocked or wiped by request A's late failure listener.
+            assertThat(callbackA.onImageCapturedCalled).isFalse()
+            assertThat(callbackB.onImageCapturedCalled).isTrue()
+            assertThat(imagePropagated).hasSize(1)
+            assertThat(imagePropagated[0].imageInfo.tagBundle.getTag(tagBundleKeyB)).isEqualTo(2)
+        } finally {
+            node.release()
+        }
+    }
+
+    @Test
+    fun extensionEnabled_deliversRetriedImageWithDivergentTimestamp() {
+        val node = CaptureNode()
+        val imageReaderProxy = FakeImageReaderProxy(2)
+        val input =
+            CaptureNode.In.of(
+                Size(10, 10),
+                JPEG,
+                listOf(JPEG),
+                /* isVirtualCamera= */ false,
+                /* isExtensionEnabled= */ true,
+                { _, _, _, _, _ -> imageReaderProxy },
+                /* postviewSettings= */ null,
+                androidx.camera.core.ColorSpace.UNSPECIFIED,
+            )
+        val output = node.transform(input)
+        try {
+            output.edge.setListener { imagePropagated.add(it.imageProxy) }
+
+            val captureBundle = createCaptureBundle(intArrayOf(1))
+            val callback = FakeTakePictureCallback()
+            val request =
+                FakeProcessingRequest(captureBundle, callback, Futures.immediateFuture(null))
+            val tagBundleKey = captureBundle.hashCode().toString()
+            val matchingTagBundle = TagBundle.create(Pair(tagBundleKey, /* stage id */ 1))
+
+            // Act: submit request, fire onCaptureStarted + onCaptureCompleted(T1=100L), then
+            // deliver retried JPEG with divergent timestamp T2=500L.
+            input.requestEdge.accept(request)
+            input.cameraCaptureCallback.onCaptureStarted(0)
+            input.cameraCaptureCallback.onCaptureCompleted(
+                0,
+                FakeCameraCaptureResult().apply {
+                    timestamp = 100L
+                    flashState = CameraCaptureMetaData.FlashState.FIRED
+                    tagBundle = matchingTagBundle
+                },
+            )
+            imageReaderProxy.triggerImageAvailable(TagBundle.emptyBundle(), 500L)
+            shadowOf(getMainLooper()).idle()
+
+            // Assert: image is delivered cleanly with T2 timestamp and preserved FlashState.
+            assertThat(callback.onCaptureStarted).isTrue()
+            assertThat(callback.onImageCapturedCalled).isTrue()
+            assertThat(imagePropagated).hasSize(1)
+            assertThat(imagePropagated[0].imageInfo.timestamp).isEqualTo(500L)
+            val resultImageInfo = imagePropagated[0].imageInfo as CameraCaptureResultImageInfo
+            assertThat(resultImageInfo.cameraCaptureResult.flashState)
+                .isEqualTo(CameraCaptureMetaData.FlashState.FIRED)
+        } finally {
+            node.release()
+        }
+    }
+
+    @Test
+    fun extensionEnabledWithoutCustomProvider_usesNoMetadataImageReader() {
+        val node = CaptureNode()
+        val input =
+            CaptureNode.In.of(
+                Size(10, 10),
+                JPEG,
+                listOf(JPEG),
+                /* isVirtualCamera= */ false,
+                /* isExtensionEnabled= */ true,
+                /* imageReaderProxyProvider= */ null,
+                /* postviewSettings= */ null,
+                androidx.camera.core.ColorSpace.UNSPECIFIED,
+            )
+
+        node.transform(input)
+        try {
+            assertThat(requireNotNull(node.mSafeCloseImageReaderProxy).imageReaderProxy)
+                .isInstanceOf(NoMetadataImageReader::class.java)
+        } finally {
+            node.release()
         }
     }
 }

@@ -67,6 +67,7 @@ import androidx.camera.testing.fakes.FakeAppConfig
 import androidx.camera.testing.fakes.FakeCamera
 import androidx.camera.testing.fakes.FakeCameraControl
 import androidx.camera.testing.fakes.FakeCameraInfoInternal
+import androidx.camera.testing.imagecapture.CaptureResult
 import androidx.camera.testing.impl.CameraUtil
 import androidx.camera.testing.impl.CameraXUtil
 import androidx.camera.testing.impl.fakes.FakeCameraConfig
@@ -1534,6 +1535,288 @@ class ImageCaptureTest {
         assertThrows(CameraUseCaseAdapter.CameraException::class.java) {
             cameraUseCaseAdapter.addUseCases(listOf(imageCapture))
         }
+    }
+
+    @Test
+    fun bindImageCapture_withNativeExtensionMode_imagePipelineExpectsNoMetadata() {
+        val imageCapture = createImageCapture(bufferFormat = ImageFormat.JPEG)
+        cameraUseCaseAdapter =
+            CameraUtil.createCameraUseCaseAdapter(
+                ApplicationProvider.getApplicationContext(),
+                CameraSelector.DEFAULT_BACK_CAMERA,
+                FakeCameraConfig(extensionMode = CameraExtensionMode.NIGHT),
+            )
+
+        cameraUseCaseAdapter.addUseCases(listOf(imageCapture))
+
+        assertThat(requireNotNull(imageCapture.imagePipeline).expectsMetadata()).isFalse()
+        // Non-virtual extension cameras must keep the isVirtualCamera pipeline-recreation guard.
+        assertThrows(IllegalStateException::class.java) {
+            imageCapture.updateSuggestedStreamSpec(StreamSpec.builder(resolution).build(), null)
+        }
+    }
+
+    @Test
+    fun onSessionStop_withInFlightExtensionCapture_recreatesPipelineAndIsolatesLateBuffer() {
+        val createdReaders = mutableListOf<FakeImageReaderProxy>()
+        val imageCapture =
+            createImageCapture(
+                bufferFormat = ImageFormat.JPEG,
+                imageReaderProxyProvider = { width, height, imageFormat, queueDepth, usage ->
+                    FakeImageReaderProxy.newInstance(width, height, imageFormat, queueDepth, usage)
+                        .also { createdReaders.add(it) }
+                },
+            )
+        cameraUseCaseAdapter =
+            CameraUtil.createCameraUseCaseAdapter(
+                ApplicationProvider.getApplicationContext(),
+                CameraSelector.DEFAULT_BACK_CAMERA,
+                FakeCameraConfig(extensionMode = CameraExtensionMode.NIGHT),
+            )
+        cameraUseCaseAdapter.addUseCases(listOf(imageCapture))
+        val oldPipeline = requireNotNull(imageCapture.imagePipeline)
+        val oldDeferrableSurface = imageCapture.sessionConfig.surfaces.single()
+        val oldSurface = oldDeferrableSurface.surface.get()
+        assertThat(createdReaders).hasSize(1)
+        val oldReader = createdReaders[0]
+        // Simulate Camera2 holding the old surface open while the prior session drains.
+        oldDeferrableSurface.incrementUseCount()
+        try {
+            var firstError: ImageCaptureException? = null
+            imageCapture.takePicture(
+                mainThreadExecutor(),
+                object : ImageCapture.OnImageCapturedCallback() {
+                    override fun onError(exception: ImageCaptureException) {
+                        firstError = exception
+                    }
+                },
+            )
+            flushAll()
+            assertThat(imageCapture.takePictureManager.hasCapturingRequest()).isTrue()
+
+            // Act: interrupt the in-flight extension capture via session stop.
+            imageCapture.onSessionStop()
+            flushAll()
+
+            // Assert: aborted request fails, pipeline/surface recreated, old reader
+            // deferred-closed.
+            assertThat(firstError?.imageCaptureError).isEqualTo(ImageCapture.ERROR_CAMERA_CLOSED)
+            assertThat(imageCapture.imagePipeline).isNotSameInstanceAs(oldPipeline)
+            val newSurface = imageCapture.sessionConfig.surfaces.single().surface.get()
+            assertThat(newSurface).isNotEqualTo(oldSurface)
+            assertTakePictureManagerHasTheSameSurface(imageCapture)
+            assertThat(createdReaders).hasSize(2)
+            assertThat(oldReader.isClosed).isFalse()
+
+            // Start a second capture after resume and deliver a late buffer while oldReader is
+            // still open with its listener attached.
+            var secondCapturedImage: ImageProxy? = null
+            var secondError: ImageCaptureException? = null
+            imageCapture.takePicture(
+                mainThreadExecutor(),
+                object : ImageCapture.OnImageCapturedCallback() {
+                    override fun onCaptureSuccess(image: ImageProxy) {
+                        secondCapturedImage = image
+                    }
+
+                    override fun onError(exception: ImageCaptureException) {
+                        secondError = exception
+                    }
+                },
+            )
+            flushAll()
+            assertThat(imageCapture.takePictureManager.hasCapturingRequest()).isTrue()
+
+            oldReader.triggerImageAvailable(TagBundle.emptyBundle(), 100L)
+            flushAll()
+
+            // Late buffer from the aborted session must be discarded without affecting capture #2.
+            assertThat(secondCapturedImage).isNull()
+            assertThat(secondError).isNull()
+            assertThat(imageCapture.takePictureManager.hasCapturingRequest()).isTrue()
+        } finally {
+            oldDeferrableSurface.decrementUseCount()
+            flushAll()
+        }
+        // Once Camera2 releases the old surface, the old reader closes cleanly.
+        assertThat(oldReader.isClosed).isTrue()
+    }
+
+    @Test
+    fun onSessionStop_withoutInFlightExtensionCapture_keepsPipeline() {
+        val imageCapture = createImageCapture(bufferFormat = ImageFormat.JPEG)
+        cameraUseCaseAdapter =
+            CameraUtil.createCameraUseCaseAdapter(
+                ApplicationProvider.getApplicationContext(),
+                CameraSelector.DEFAULT_BACK_CAMERA,
+                FakeCameraConfig(extensionMode = CameraExtensionMode.NIGHT),
+            )
+        cameraUseCaseAdapter.addUseCases(listOf(imageCapture))
+        val oldPipeline = requireNotNull(imageCapture.imagePipeline)
+        val oldSurface = imageCapture.sessionConfig.surfaces.single().surface.get()
+
+        imageCapture.onSessionStop()
+        flushAll()
+
+        assertThat(imageCapture.imagePipeline).isSameInstanceAs(oldPipeline)
+        assertThat(imageCapture.sessionConfig.surfaces.single().surface.get()).isEqualTo(oldSurface)
+    }
+
+    @Test
+    fun onSessionStop_withInFlightNonExtensionCapture_keepsPipeline() {
+        val imageCapture =
+            bindImageCapture(
+                ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                imageReaderProxyProvider = getFakeImageReaderProxyProvider(),
+            )
+        val oldPipeline = requireNotNull(imageCapture.imagePipeline)
+        val oldSurface = imageCapture.sessionConfig.surfaces.single().surface.get()
+        imageCapture.takePicture(mainThreadExecutor(), onImageCapturedCallback)
+        flushAll()
+        assertThat(imageCapture.takePictureManager.hasCapturingRequest()).isTrue()
+
+        imageCapture.onSessionStop()
+        flushAll()
+
+        assertThat(imageCapture.imagePipeline).isSameInstanceAs(oldPipeline)
+        assertThat(imageCapture.sessionConfig.surfaces.single().surface.get()).isEqualTo(oldSurface)
+    }
+
+    @Test
+    fun onSessionStop_whenAnotherAdapterEnablesExtension_keepsNonExtensionPipeline() {
+        val nonExtImageCapture = createImageCapture(bufferFormat = ImageFormat.JPEG)
+        cameraUseCaseAdapter =
+            CameraUtil.createCameraUseCaseAdapter(
+                ApplicationProvider.getApplicationContext(),
+                CameraSelector.DEFAULT_BACK_CAMERA,
+            )
+        cameraUseCaseAdapter.addUseCases(listOf(nonExtImageCapture))
+        val oldPipeline = requireNotNull(nonExtImageCapture.imagePipeline)
+        assertThat(oldPipeline.expectsMetadata()).isTrue()
+        nonExtImageCapture.takePicture(mainThreadExecutor(), onImageCapturedCallback)
+        flushAll()
+        assertThat(nonExtImageCapture.takePictureManager.hasCapturingRequest()).isTrue()
+
+        // Simulate a second LifecycleOwner binding an extension session on the same camera,
+        // which overwrites shared CameraInternal.extendedConfig before the first adapter stops.
+        val extensionAdapter =
+            CameraUtil.createCameraUseCaseAdapter(
+                ApplicationProvider.getApplicationContext(),
+                CameraSelector.DEFAULT_BACK_CAMERA,
+                FakeCameraConfig(extensionMode = CameraExtensionMode.NIGHT),
+            )
+        try {
+            extensionAdapter.addUseCases(
+                listOf(createImageCapture(bufferFormat = ImageFormat.JPEG))
+            )
+            nonExtImageCapture.onSessionStop()
+            flushAll()
+
+            assertThat(nonExtImageCapture.imagePipeline).isSameInstanceAs(oldPipeline)
+            assertThat(requireNotNull(nonExtImageCapture.imagePipeline).expectsMetadata()).isTrue()
+        } finally {
+            extensionAdapter.removeAllUseCases()
+            flushAll()
+        }
+    }
+
+    @Test
+    fun onSessionStop_whenAnotherAdapterDisablesExtension_stillRecreatesExtensionPipeline() {
+        val extImageCapture = createImageCapture(bufferFormat = ImageFormat.JPEG)
+        cameraUseCaseAdapter =
+            CameraUtil.createCameraUseCaseAdapter(
+                ApplicationProvider.getApplicationContext(),
+                CameraSelector.DEFAULT_BACK_CAMERA,
+                FakeCameraConfig(extensionMode = CameraExtensionMode.NIGHT),
+            )
+        cameraUseCaseAdapter.addUseCases(listOf(extImageCapture))
+        val oldPipeline = requireNotNull(extImageCapture.imagePipeline)
+        assertThat(oldPipeline.expectsMetadata()).isFalse()
+        extImageCapture.takePicture(mainThreadExecutor(), onImageCapturedCallback)
+        flushAll()
+        assertThat(extImageCapture.takePictureManager.hasCapturingRequest()).isTrue()
+
+        // Simulate a second LifecycleOwner binding a non-extension session on the same camera,
+        // overwriting shared CameraInternal.extendedConfig before the extension adapter stops.
+        val nonExtensionAdapter =
+            CameraUtil.createCameraUseCaseAdapter(
+                ApplicationProvider.getApplicationContext(),
+                CameraSelector.DEFAULT_BACK_CAMERA,
+            )
+        try {
+            nonExtensionAdapter.addUseCases(
+                listOf(createImageCapture(bufferFormat = ImageFormat.JPEG))
+            )
+            extImageCapture.onSessionStop()
+            flushAll()
+
+            assertThat(extImageCapture.imagePipeline).isNotSameInstanceAs(oldPipeline)
+            assertThat(requireNotNull(extImageCapture.imagePipeline).expectsMetadata()).isFalse()
+        } finally {
+            nonExtensionAdapter.removeAllUseCases()
+            flushAll()
+        }
+    }
+
+    @Test
+    fun onSessionStop_reentrantTakePictureInSynchronousOnError_targetsRecreatedPipeline() {
+        val createdReaders = mutableListOf<FakeImageReaderProxy>()
+        val imageCapture =
+            createImageCapture(
+                bufferFormat = ImageFormat.JPEG,
+                imageReaderProxyProvider = { width, height, imageFormat, queueDepth, usage ->
+                    FakeImageReaderProxy.newInstance(width, height, imageFormat, queueDepth, usage)
+                        .also { createdReaders.add(it) }
+                },
+            )
+        cameraUseCaseAdapter =
+            CameraUtil.createCameraUseCaseAdapter(
+                ApplicationProvider.getApplicationContext(),
+                CameraSelector.DEFAULT_BACK_CAMERA,
+                FakeCameraConfig(extensionMode = CameraExtensionMode.NIGHT),
+            )
+        cameraUseCaseAdapter.addUseCases(listOf(imageCapture))
+        val oldPipeline = requireNotNull(imageCapture.imagePipeline)
+
+        var firstError: ImageCaptureException? = null
+        var secondError: ImageCaptureException? = null
+        imageCapture.takePicture(
+            CameraXExecutors.directExecutor(),
+            object : ImageCapture.OnImageCapturedCallback() {
+                override fun onError(exception: ImageCaptureException) {
+                    firstError = exception
+                    // Synchronously retry inside onError during onSessionStop().
+                    imageCapture.takePicture(
+                        mainThreadExecutor(),
+                        object : ImageCapture.OnImageCapturedCallback() {
+                            override fun onError(exception: ImageCaptureException) {
+                                secondError = exception
+                            }
+                        },
+                    )
+                }
+            },
+        )
+        flushAll()
+        assertThat(imageCapture.takePictureManager.hasCapturingRequest()).isTrue()
+
+        imageCapture.onSessionStop()
+        flushAll()
+
+        assertThat(firstError?.imageCaptureError).isEqualTo(ImageCapture.ERROR_CAMERA_CLOSED)
+        assertThat(imageCapture.imagePipeline).isNotSameInstanceAs(oldPipeline)
+        assertThat(createdReaders).hasSize(2)
+        assertThat(imageCapture.takePictureManager.hasCapturingRequest()).isTrue()
+
+        // Failing the re-entrant request via camera control must reach the recreated pipeline and
+        // clear mCapturingRequest rather than wedging TakePictureManager.
+        (camera.cameraControlInternal as FakeCameraControl).completeAllCaptureRequests(
+            CaptureResult.cancelledResult()
+        )
+        flushAll()
+
+        assertThat(secondError?.imageCaptureError).isEqualTo(ImageCapture.ERROR_CAMERA_CLOSED)
+        assertThat(imageCapture.takePictureManager.hasCapturingRequest()).isFalse()
     }
 
     private fun createImageCapture(

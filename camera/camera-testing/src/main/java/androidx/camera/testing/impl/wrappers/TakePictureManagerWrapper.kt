@@ -138,7 +138,6 @@ public class TakePictureManagerWrapper(
         managerDelegate.abortRequests()
     }
 
-    @VisibleForTesting
     override fun hasCapturingRequest(): Boolean = managerDelegate.hasCapturingRequest()
 
     @VisibleForTesting

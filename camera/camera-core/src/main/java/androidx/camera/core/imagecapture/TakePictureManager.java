@@ -79,7 +79,7 @@ public interface TakePictureManager {
     /**
      * Returns whether any capture request is being processed currently.
      */
-    @VisibleForTesting
+    @MainThread
     boolean hasCapturingRequest();
 
     /**
