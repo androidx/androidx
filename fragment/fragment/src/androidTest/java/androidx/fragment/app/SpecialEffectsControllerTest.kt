@@ -16,18 +16,25 @@
 
 package androidx.fragment.app
 
+import android.transition.Fade
+import android.transition.Transition
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.fragment.app.test.EmptyFragmentTestActivity
+import androidx.fragment.test.R
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.testutils.AnimationDurationScaleRule
+import androidx.testutils.waitForExecution
 import androidx.testutils.withActivity
 import androidx.testutils.withUse
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import leakcanary.DetectLeaksAfterTestSuccess
 import org.junit.Ignore
 import org.junit.Rule
@@ -39,6 +46,7 @@ import org.junit.runner.RunWith
 class SpecialEffectsControllerTest {
 
     @get:Rule val rule = DetectLeaksAfterTestSuccess()
+    @get:Rule val animationDurationScaleRule = AnimationDurationScaleRule.create()
 
     @Test
     fun factoryCreateController() {
@@ -561,6 +569,74 @@ class SpecialEffectsControllerTest {
             assertThat(controller.getAwaitingCompletionLifecycleImpact(fragmentStateManager))
                 .isNull()
             assertThat(fragment.lifecycle.currentState).isEqualTo(Lifecycle.State.STARTED)
+        }
+    }
+
+    @MediumTest
+    @Test
+    fun interruptedFrameworkTransitionStoppedDoesNotCrash() {
+        withUse(ActivityScenario.launch(SimpleContainerActivity::class.java)) {
+            animationDurationScaleRule.setAnimationDurationScale(1f)
+            val fm = withActivity { supportFragmentManager }
+
+            val fragment1 = StrictViewFragment(R.layout.scene1)
+            fm.beginTransaction()
+                .setReorderingAllowed(true)
+                .replace(R.id.fragmentContainer, fragment1, "1")
+                .commit()
+            executePendingTransactions()
+
+            val enterStartLatch = CountDownLatch(1)
+            val enterEndLatch = CountDownLatch(1)
+            val fragment2 = StrictViewFragment()
+            fragment2.enterTransition =
+                Fade().apply {
+                    duration = 500
+                    addListener(
+                        object : Transition.TransitionListener {
+                            override fun onTransitionStart(transition: Transition) {
+                                enterStartLatch.countDown()
+                            }
+
+                            override fun onTransitionEnd(transition: Transition) {
+                                enterEndLatch.countDown()
+                            }
+
+                            override fun onTransitionCancel(transition: Transition) {}
+
+                            override fun onTransitionPause(transition: Transition) {}
+
+                            override fun onTransitionResume(transition: Transition) {}
+                        }
+                    )
+                }
+
+            fm.beginTransaction()
+                .setReorderingAllowed(true)
+                .replace(R.id.fragmentContainer, fragment2, "2")
+                .addToBackStack(null)
+                .commit()
+            waitForExecution()
+
+            assertThat(enterStartLatch.await(1000, TimeUnit.MILLISECONDS)).isTrue()
+
+            // Replace fragment2 mid-flight while keeping it on the back stack. Because framework
+            // transitions do not support CancellationSignal, fragment2's merged operation remains
+            // cancelled and awaiting container changes until onTransitionEnd fires.
+            val fragment3 = StrictViewFragment()
+            fm.beginTransaction()
+                .setReorderingAllowed(true)
+                .replace(R.id.fragmentContainer, fragment3, "3")
+                .addToBackStack(null)
+                .commit()
+            executePendingTransactions()
+
+            // Stopping the activity destroys fragment2's view before the framework Fade finishes.
+            moveToState(Lifecycle.State.CREATED)
+            assertThat(fragment2.view).isNull()
+
+            assertThat(enterEndLatch.await(2000, TimeUnit.MILLISECONDS)).isTrue()
+            executePendingTransactions()
         }
     }
 }

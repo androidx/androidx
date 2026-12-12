@@ -302,6 +302,10 @@ internal abstract class SpecialEffectsController(val container: ViewGroup) {
 
     internal fun applyContainerChangesToOperation(operation: Operation) {
         if (operation.isAwaitingContainerChanges) {
+            if (operation.isCanceled && operation.fragment.view == null) {
+                operation.isAwaitingContainerChanges = false
+                return
+            }
             operation.finalState.applyState(operation.fragment.requireView(), container)
             operation.isAwaitingContainerChanges = false
         }
