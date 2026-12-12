@@ -224,17 +224,27 @@ public fun <T : Fragment> AndroidFragment(
         fragmentManager.onContainerAvailable(containerFactory.container)
         @Suppress("UNCHECKED_CAST") updateCallback.value(fragment as T)
         onDispose {
-            val state = fragmentManager.saveFragmentInstanceState(fragment)
-            fragmentState.state.value = state
-            if (removeEvenIfStateIsSaved) {
-                // The Fragment was added when the state was saved and
-                // isStateSaved never became true for the lifetime of this
-                // AndroidFragment, so we unconditionally remove it here
-                fragmentManager.commitNow(allowStateLoss = true) { remove(fragment) }
-            } else if (!fragmentManager.isStateSaved) {
-                // If the state isn't saved, that means that some state change
-                // has removed this Composable from the hierarchy
-                fragmentManager.commitNow { remove(fragment) }
+            // TODO(b/596130234): Reevaluate guard once movableContentOf no longer invokes
+            // onDispose after the hosting ComposeView and its FragmentManager have been destroyed.
+            // Only save state and remove the Fragment if it is still active in this
+            // FragmentManager.
+            if (
+                !fragmentManager.isDestroyed &&
+                    fragment.isAdded &&
+                    fragmentManager.findFragmentById(containerFactory.container.id) === fragment
+            ) {
+                val state = fragmentManager.saveFragmentInstanceState(fragment)
+                fragmentState.state.value = state
+                if (removeEvenIfStateIsSaved) {
+                    // The Fragment was added when the state was saved and
+                    // isStateSaved never became true for the lifetime of this
+                    // AndroidFragment, so we unconditionally remove it here
+                    fragmentManager.commitNow(allowStateLoss = true) { remove(fragment) }
+                } else if (!fragmentManager.isStateSaved) {
+                    // If the state isn't saved, that means that some state change
+                    // has removed this Composable from the hierarchy
+                    fragmentManager.commitNow { remove(fragment) }
+                }
             }
         }
     }
@@ -243,6 +253,8 @@ public fun <T : Fragment> AndroidFragment(
         val fragment = fragmentManager.findFragmentById(containerFactory.container.id)
         if (
             fragment != null &&
+                fragment.isAdded &&
+                !fragmentManager.isDestroyed &&
                 !fragmentManager.isStateSaved &&
                 maxLifecycle.isAtLeast(Lifecycle.State.CREATED)
         ) {
