@@ -159,6 +159,9 @@ internal constructor(
             val device =
                 XrDevice(
                     context,
+                    // getCurrentDevice can't call createProvider, because it isn't a suspend
+                    // function.
+                    @Suppress("DEPRECATION")
                     xrDeviceCapabilityProviderFactory?.create(
                         context,
                         coroutineContext,

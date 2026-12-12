@@ -131,9 +131,7 @@ internal constructor(private val applicationContext: Context) {
      * Creates the [XrDevice] of the device with [deviceId], with a device context of the
      * application and a runtime that runs its own work in [coroutineContext].
      */
-    // TODO(b/584851387): Use XrDeviceCapabilityProviderFactory.createInitialized once it's
-    //  available, so that the runtime of the XrDevice is fully initialized when it's returned.
-    private fun createDevice(deviceId: Int, coroutineContext: CoroutineContext): XrDevice {
+    private suspend fun createDevice(deviceId: Int, coroutineContext: CoroutineContext): XrDevice {
         val deviceContext =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 applicationContext.createDeviceContext(deviceId)
@@ -151,7 +149,7 @@ internal constructor(private val applicationContext: Context) {
                 features,
             )
         val provider =
-            factory?.create(
+            factory?.createProvider(
                 deviceContext,
                 coroutineContext,
                 XrInstanceManager.getProvider(deviceContext),
