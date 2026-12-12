@@ -31,7 +31,6 @@ import androidx.xr.testutils.FakeHeadTrackingRule
 import androidx.xr.testutils.SnapshotXrSpace
 import androidx.xr.testutils.XrScreenshotTestRule
 import androidx.xr.testutils.XrSessionRule
-import androidx.xr.testutils.XrTestRuleSet
 import androidx.xr.testutils.createAndroidXrSessionRule
 import androidx.xr.testutils.performSpatialInteraction
 import kotlin.math.roundToInt
@@ -46,23 +45,23 @@ import org.junit.rules.Timeout
 internal val SPACE_MODE_TIMEOUT = 5.seconds
 
 /**
- * [AndroidComposeTestRule] backed by an [XrTestRuleSet] for Compose XR integration tests.
+ * [AndroidComposeTestRule] backed by an [XrSessionRule] for Compose XR integration tests.
  *
- * Created via [createXrComposeRule] or [createAndroidXrComposeRule]. Passing [XrTestRuleSet] as
+ * Created via [createXrComposeRule] or [createAndroidXrComposeRule]. Passing [XrSessionRule] as
  * `activityRule` keeps this type a `typealias` for [AndroidComposeTestRule] so existing Compose
  * test extensions work without wrapper boilerplate, with the tradeoff that
- * `AndroidComposeUiTestEnvironment.runTest` runs outside [XrTestRuleSet] and `timeoutRule` also
+ * `AndroidComposeUiTestEnvironment.runTest` runs outside [XrSessionRule] and `timeoutRule` also
  * wraps Compose's disposal statement.
  *
  * @param T type of the [ComponentActivity] launched for each test
  */
 internal typealias XrComposeTestRule<T> =
-    AndroidComposeTestRule<XrTestRuleSet<ActivityScenarioRule<T>, T>, T>
+    AndroidComposeTestRule<XrSessionRule<ActivityScenarioRule<T>, T>, T>
 
 /**
- * Creates an [XrComposeTestRule] launching a default [ComponentActivity] inside an [XrTestRuleSet].
+ * Creates an [XrComposeTestRule] launching a default [ComponentActivity] inside an [XrSessionRule].
  *
- * Nests the provided rules in [XrTestRuleSet]'s canonical order so Compose UI and the XR
+ * Nests the provided rules in [XrSessionRule]'s canonical order so Compose UI and the XR
  * [androidx.xr.runtime.Session] share one activity lifecycle. Register only the returned rule with
  * `@get:Rule`, and reach wrapped rules via [sessionRule], [fakeHeadTrackingRule], and
  * [screenshotRule]. Use [createAndroidXrComposeRule] to launch a custom [ComponentActivity]
@@ -72,13 +71,13 @@ internal typealias XrComposeTestRule<T> =
  * @param permissionRule optional rule that grants runtime permissions before launch, or `null`
  * @param screenshotRule optional screenshot rule for golden assertions, or `null`
  * @param timeoutRule optional innermost per-test timeout (defaults to
- *   [XrTestRuleSet.DEFAULT_TIMEOUT_SECONDS] seconds; pass `null` to disable)
+ *   [XrSessionRule.DEFAULT_TIMEOUT_SECONDS] seconds; pass `null` to disable)
  */
 internal fun createXrComposeRule(
     fakeHeadTrackingRule: FakeHeadTrackingRule? = null,
     permissionRule: GrantPermissionRule? = null,
     screenshotRule: XrScreenshotTestRule? = null,
-    timeoutRule: Timeout? = Timeout.seconds(XrTestRuleSet.DEFAULT_TIMEOUT_SECONDS),
+    timeoutRule: Timeout? = Timeout.seconds(XrSessionRule.DEFAULT_TIMEOUT_SECONDS),
 ): XrComposeTestRule<ComponentActivity> =
     createAndroidXrComposeRule(
         fakeHeadTrackingRule,
@@ -88,9 +87,9 @@ internal fun createXrComposeRule(
     )
 
 /**
- * Creates an [XrComposeTestRule] launching activity [T] inside an [XrTestRuleSet].
+ * Creates an [XrComposeTestRule] launching activity [T] inside an [XrSessionRule].
  *
- * Nests the provided rules in [XrTestRuleSet]'s canonical order so Compose UI and the XR
+ * Nests the provided rules in [XrSessionRule]'s canonical order so Compose UI and the XR
  * [androidx.xr.runtime.Session] share one activity lifecycle. Register only the returned rule with
  * `@get:Rule`, and reach wrapped rules via [sessionRule], [fakeHeadTrackingRule], and
  * [screenshotRule]. Use [createXrComposeRule] when a default [ComponentActivity] is sufficient.
@@ -100,18 +99,17 @@ internal fun createXrComposeRule(
  * @param permissionRule optional rule that grants runtime permissions before launch, or `null`
  * @param screenshotRule optional screenshot rule for golden assertions, or `null`
  * @param timeoutRule optional innermost per-test timeout (defaults to
- *   [XrTestRuleSet.DEFAULT_TIMEOUT_SECONDS] seconds; pass `null` to disable)
+ *   [XrSessionRule.DEFAULT_TIMEOUT_SECONDS] seconds; pass `null` to disable)
  */
 internal inline fun <reified T : ComponentActivity> createAndroidXrComposeRule(
     fakeHeadTrackingRule: FakeHeadTrackingRule? = null,
     permissionRule: GrantPermissionRule? = null,
     screenshotRule: XrScreenshotTestRule? = null,
-    timeoutRule: Timeout? = Timeout.seconds(XrTestRuleSet.DEFAULT_TIMEOUT_SECONDS),
+    timeoutRule: Timeout? = Timeout.seconds(XrSessionRule.DEFAULT_TIMEOUT_SECONDS),
 ): XrComposeTestRule<T> =
     createV2AndroidComposeTestRule(
         activityRule =
-            XrTestRuleSet(
-                sessionRule = createAndroidXrSessionRule<T>(),
+            createAndroidXrSessionRule<T>(
                 fakeHeadTrackingRule = fakeHeadTrackingRule,
                 permissionRule = permissionRule,
                 screenshotRule = screenshotRule,
@@ -146,7 +144,7 @@ internal val <T : ComponentActivity> XrComposeTestRule<T>.screenshotRule: XrScre
  */
 internal val <T : ComponentActivity> XrComposeTestRule<T>.sessionRule:
     XrSessionRule<ActivityScenarioRule<T>, T>
-    get() = activityRule.sessionRule
+    get() = activityRule
 
 /**
  * Requests Full Space Mode from the instrumentation thread, asserts [SpaceRequestResult.Success]
