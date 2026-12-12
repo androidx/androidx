@@ -20,6 +20,8 @@ import android.graphics.Color
 import android.os.Build
 import android.util.Size
 import android.view.Surface
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import androidx.camera.testing.impl.RequireForegroundRule
 import androidx.camera.viewfinder.core.ImplementationMode
 import androidx.camera.viewfinder.core.TransformationInfo
@@ -35,6 +37,7 @@ import com.google.common.truth.TruthJUnit.assume
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
@@ -167,6 +170,67 @@ class ViewfinderViewTest(private val implementationMode: ImplementationMode) {
 
         // Both view has been detached and session is closed. Surface should be released.
         assertThat(surface.isValid).isFalse()
+    }
+
+    @Test
+    fun oldSessionClosed_afterReattach_doesNotReleaseSurfaceViewSurface() = runViewfinderTest {
+        assume()
+            .withMessage("Only applies to SurfaceView-backed EXTERNAL implementation.")
+            .that(implementationMode == ImplementationMode.EXTERNAL)
+            .isTrue()
+
+        val oldSessionSurface: Surface
+        val reattachedHolderSurface: Surface
+        withTimeout(REQUEST_TIMEOUT) {
+                withContext(Dispatchers.Main) { viewfinder.requestSurfaceSession(surfaceRequest) }
+            }
+            .use { session ->
+                assertThat(session.surface.isValid).isTrue()
+                oldSessionSurface = session.surface
+                val surfaceView =
+                    withContext(Dispatchers.Main) { viewfinder.getChildAt(0) as SurfaceView }
+
+                awaitRenderThreadIdle()
+                detachViewfinder()
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+                // Reattach the same ViewfinderView while the old session is still open.
+                // SurfaceView reuses its SurfaceHolder.getSurface() instance upon recreation.
+                val surfaceRecreated = CompletableDeferred<Unit>()
+                val callback =
+                    object : SurfaceHolder.Callback {
+                        override fun surfaceCreated(holder: SurfaceHolder) {}
+
+                        override fun surfaceChanged(
+                            holder: SurfaceHolder,
+                            format: Int,
+                            width: Int,
+                            height: Int,
+                        ) {
+                            surfaceRecreated.complete(Unit)
+                        }
+
+                        override fun surfaceDestroyed(holder: SurfaceHolder) {}
+                    }
+                withContext(Dispatchers.Main) { surfaceView.holder.addCallback(callback) }
+                try {
+                    attachViewfinder()
+                    withTimeout(REQUEST_TIMEOUT) { surfaceRecreated.await() }
+                } finally {
+                    withContext(Dispatchers.Main) { surfaceView.holder.removeCallback(callback) }
+                }
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+                reattachedHolderSurface =
+                    withContext(Dispatchers.Main) { surfaceView.holder.surface }
+                assertThat(reattachedHolderSurface.isValid).isTrue()
+            }
+
+        // Closing the stale session must not release the SurfaceView-owned Surface.
+        assertThat(reattachedHolderSurface.isValid).isTrue()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            assertThat(oldSessionSurface.isValid).isFalse()
+        }
     }
 
     /**
