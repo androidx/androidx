@@ -80,6 +80,7 @@ import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.setPreview
 import androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager as CoreWidgetManager
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
+import androidx.glance.adaptive.samples.stepcounter.StepCounterActivity
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -88,7 +89,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 private const val TAG = "AdaptiveDemoActivity"
-private val ContentMaxWidth = 600.dp
+internal val ContentMaxWidth = 600.dp
 
 /**
  * Demo app for Glance Adaptive widgets.
@@ -109,31 +110,7 @@ class AdaptiveDemoActivity : ComponentActivity() {
         ) {
             showWidgetAction(intent)
         }
-        setContent {
-            val darkTheme = isSystemInDarkTheme()
-            SideEffect {
-                WindowCompat.getInsetsController(window, window.decorView).apply {
-                    isAppearanceLightStatusBars = !darkTheme
-                    isAppearanceLightNavigationBars = !darkTheme
-                }
-            }
-            val colorScheme =
-                when {
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && darkTheme ->
-                        dynamicDarkColorScheme(this)
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicLightColorScheme(this)
-                    darkTheme -> darkColorScheme()
-                    else -> lightColorScheme()
-                }
-            MaterialTheme(colorScheme = colorScheme) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background,
-                ) {
-                    DemoScreen()
-                }
-            }
-        }
+        setContent { AdaptiveSamplesTheme { DemoScreen() } }
     }
 
     /** Shows the Quick Actions widget tile or button that [intent] was started from, if any. */
@@ -148,6 +125,39 @@ class AdaptiveDemoActivity : ComponentActivity() {
     }
 }
 
+/** Applies the shared dynamic Material 3 theme and edge-to-edge system bar appearance. */
+@Composable
+internal fun ComponentActivity.AdaptiveSamplesTheme(content: @Composable () -> Unit) {
+    val darkTheme = isSystemInDarkTheme()
+    SideEffect {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !darkTheme
+            isAppearanceLightNavigationBars = !darkTheme
+        }
+    }
+    val colorScheme =
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && darkTheme ->
+                dynamicDarkColorScheme(this)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicLightColorScheme(this)
+            darkTheme -> darkColorScheme()
+            else -> lightColorScheme()
+        }
+    MaterialTheme(colorScheme = colorScheme) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+            content = content,
+        )
+    }
+}
+
+private sealed interface TemplateEntry {
+    val id: String
+    @get:StringRes val titleRes: Int
+    @get:StringRes val subtitleRes: Int
+}
+
 private data class TemplateGroup(
     val id: String,
     @StringRes val titleRes: Int,
@@ -155,18 +165,25 @@ private data class TemplateGroup(
     @StringRes val pickerInstructionsRes: Int,
     val previewPresets: List<WidgetPreviewPreset>,
     val defaultPreviewPreset: WidgetPreviewPreset,
-    val useCases: List<TemplateUseCase>,
+    val useCases: List<TemplateEntry>,
 )
 
+private data class ActivitySampleEntry(
+    override val id: String,
+    @StringRes override val titleRes: Int,
+    @StringRes override val subtitleRes: Int,
+    val activityClass: Class<out ComponentActivity>,
+) : TemplateEntry
+
 private data class TemplateUseCase(
-    val id: String,
-    @StringRes val titleRes: Int,
-    @StringRes val subtitleRes: Int,
+    override val id: String,
+    @StringRes override val titleRes: Int,
+    @StringRes override val subtitleRes: Int,
     val remoteViewsWidgetName: String,
     val remoteComposeWidgetName: String? = null,
     @StringRes val remoteComposeUnavailableReasonRes: Int? = null,
     val buildPayload: () -> GlanceAdaptiveTemplate,
-) {
+) : TemplateEntry {
     /**
      * Returns the string resource explaining why [WidgetBackend.RemoteCompose] cannot be selected
      * on this device, or `null` when RemoteCompose is available for this use case.
@@ -248,7 +265,13 @@ private val DemoTemplateGroups =
                         remoteViewsWidgetName = TrackRemoteViewsWidgetReceiver.WIDGET_NAME,
                         remoteComposeWidgetName = TrackRemoteComposeWidgetReceiver.WIDGET_NAME,
                         buildPayload = { TrackSample.SampleData },
-                    )
+                    ),
+                    ActivitySampleEntry(
+                        id = "track_steps_health_connect",
+                        titleRes = R.string.track_health_connect_use_case_title,
+                        subtitleRes = R.string.track_health_connect_use_case_subtitle,
+                        activityClass = StepCounterActivity::class.java,
+                    ),
                 ),
         ),
         TemplateGroup(
@@ -305,7 +328,7 @@ private fun DemoScreen() {
         previewPublishScope.launch {
             val manager = GlanceAdaptiveWidgetManager(appContext)
             for (group in DemoTemplateGroups) {
-                for (useCase in group.useCases) {
+                for (useCase in group.useCases.filterIsInstance<TemplateUseCase>()) {
                     val preview = useCase.buildPayload()
                     for (widgetName in useCase.previewWidgetNames()) {
                         publishPreviewSafely(manager, widgetName, preview)
@@ -316,7 +339,10 @@ private fun DemoScreen() {
     }
 
     val selectedTemplate = DemoTemplateGroups.find { it.id == selectedTemplateId }
-    val selectedUseCase = selectedTemplate?.useCases?.find { it.id == selectedUseCaseId }
+    val selectedUseCase =
+        selectedTemplate?.useCases?.filterIsInstance<TemplateUseCase>()?.find {
+            it.id == selectedUseCaseId
+        }
 
     BackHandler(enabled = selectedTemplate != null) {
         if (selectedUseCase != null) {
@@ -348,7 +374,13 @@ private fun DemoScreen() {
             UseCasePickerScreen(
                 template = selectedTemplate,
                 onBack = { selectedTemplateId = null },
-                onSelectUseCase = { useCase -> selectedUseCaseId = useCase.id },
+                onSelectUseCase = { entry ->
+                    when (entry) {
+                        is TemplateUseCase -> selectedUseCaseId = entry.id
+                        is ActivitySampleEntry ->
+                            context.startActivity(Intent(context, entry.activityClass))
+                    }
+                },
             )
         }
         else ->
@@ -404,7 +436,7 @@ private fun HomeScreen(
 private fun UseCasePickerScreen(
     template: TemplateGroup,
     onBack: () -> Unit,
-    onSelectUseCase: (TemplateUseCase) -> Unit,
+    onSelectUseCase: (TemplateEntry) -> Unit,
 ) {
     val itemModifier = Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth()
     LazyColumn(
@@ -530,7 +562,7 @@ private fun UseCaseConfigScreen(
 }
 
 @Composable
-private fun ScreenHeader(title: String, onBack: () -> Unit) {
+internal fun ScreenHeader(title: String, onBack: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
