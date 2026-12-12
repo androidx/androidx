@@ -18,14 +18,17 @@ package androidx.fragment.compose
 
 import android.os.Bundle
 import android.view.View
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.compose.material.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -250,6 +253,53 @@ class AndroidFragmentTest {
 
         // Fragment should now be allowed to reach RESUMED
         assertThat(fragment.lifecycle.currentState).isEqualTo(Lifecycle.State.RESUMED)
+    }
+
+    @Test
+    fun multipleComposeViewsWithSameContentDoNotCollide() {
+        val fragments = mutableListOf<FragmentForCompose>()
+        val content: @Composable () -> Unit = {
+            AndroidFragment<FragmentForCompose> { fragments.add(it) }
+        }
+
+        // Two separate ComposeViews in the same Activity sharing the same content lambda
+        // (e.g., RecyclerView items or sibling ComposeViews using a shared Composable) produce
+        // the same currentCompositeKeyHash, so AndroidFragment must generate distinct dynamic
+        // View IDs (0x00000001..0x00ffffff) instead of reusing currentCompositeKeyHash.
+        val activity = testRule.activity
+        lateinit var root: LinearLayout
+        lateinit var composeView1: ComposeView
+        lateinit var composeView2: ComposeView
+        testRule.runOnUiThread {
+            root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+            composeView1 = ComposeView(activity).apply { setContent(content) }
+            composeView2 = ComposeView(activity).apply { setContent(content) }
+            root.addView(composeView1)
+            root.addView(composeView2)
+            activity.setContentView(root)
+        }
+
+        testRule.waitForIdle()
+
+        assertThat(fragments).hasSize(2)
+        assertThat(fragments[0]).isNotSameInstanceAs(fragments[1])
+        val container1 = fragments[0].requireView().parent as View
+        val container2 = fragments[1].requireView().parent as View
+        assertThat(container1.id).isNotEqualTo(container2.id)
+        // Verify both IDs are valid dynamic View IDs without a resource package byte.
+        assertThat(container1.id).isGreaterThan(0)
+        assertThat(container2.id).isGreaterThan(0)
+        assertThat(container1.id ushr 24).isEqualTo(0)
+        assertThat(container2.id ushr 24).isEqualTo(0)
+
+        // Detach both ComposeViews and ensure disposal succeeds without IllegalStateException
+        testRule.runOnUiThread {
+            root.removeView(composeView1)
+            root.removeView(composeView2)
+        }
+        testRule.waitForIdle()
+
+        assertThat(activity.supportFragmentManager.fragments).isEmpty()
     }
 }
 
