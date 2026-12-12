@@ -27,6 +27,7 @@ internal class ProjectedDeviceCapabilityProviderFactory : XrDeviceCapabilityProv
 
     override val requirements: Set<Feature> = setOf(Feature.FULLSTACK, Feature.PROJECTED)
 
+    @Suppress("OVERRIDE_DEPRECATION")
     override fun create(
         context: Context,
         coroutineContext: CoroutineContext,

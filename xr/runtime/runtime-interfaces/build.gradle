@@ -35,6 +35,12 @@ dependencies {
 
     implementation("androidx.annotation:annotation:1.8.1")
     implementation("androidx.lifecycle:lifecycle-common:2.8.7")
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinCoroutinesTest)
+    testImplementation(libs.mockitoCore4)
+    testImplementation(libs.mockitoKotlin4)
+    testImplementation(libs.truth)
 }
 
 

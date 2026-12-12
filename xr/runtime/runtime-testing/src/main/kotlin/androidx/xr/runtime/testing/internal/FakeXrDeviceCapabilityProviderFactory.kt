@@ -32,6 +32,7 @@ internal class FakeXrDeviceCapabilityProviderFactory : XrDeviceCapabilityProvide
 
     override var requirements: Set<Feature> = emptySet()
 
+    @Suppress("OVERRIDE_DEPRECATION")
     override fun create(
         context: Context,
         coroutineContext: CoroutineContext,

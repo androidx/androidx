@@ -32,9 +32,25 @@ public interface XrDeviceCapabilityProviderFactory : Service {
      * @param nativeInstanceProvider the [XrNativeInstanceProvider] if needed for providing native
      *   implementations for capability discovery APIs
      */
+    @Deprecated("Use createProvider, which can wait for the provider's runtime to initialize.")
     public fun create(
         context: Context,
         coroutineContext: CoroutineContext,
         nativeInstanceProvider: XrNativeInstanceProvider? = null,
     ): XrDeviceCapabilityProvider
+
+    /**
+     * Creates an [XrDeviceCapabilityProvider] whose runtime is fully initialized.
+     *
+     * @param context the [Context] used to select an appropriate [XrDeviceCapabilityProvider]
+     * @param coroutineContext the [CoroutineContext] used to execute background operations
+     * @param nativeInstanceProvider the [XrNativeInstanceProvider] if needed for providing native
+     *   implementations for capability discovery APIs
+     */
+    @Suppress("DEPRECATION")
+    public suspend fun createProvider(
+        context: Context,
+        coroutineContext: CoroutineContext,
+        nativeInstanceProvider: XrNativeInstanceProvider? = null,
+    ): XrDeviceCapabilityProvider = create(context, coroutineContext, nativeInstanceProvider)
 }

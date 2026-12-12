@@ -118,8 +118,10 @@ package androidx.xr.runtime.interfaces {
   }
 
   @RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP_PREFIX) public interface XrDeviceCapabilityProviderFactory extends androidx.xr.runtime.interfaces.Service {
-    method public androidx.xr.runtime.interfaces.XrDeviceCapabilityProvider create(android.content.Context context, kotlin.coroutines.CoroutineContext coroutineContext, optional androidx.xr.runtime.interfaces.XrNativeInstanceProvider? nativeInstanceProvider);
-    method @BytecodeOnly public static androidx.xr.runtime.interfaces.XrDeviceCapabilityProvider! create$default(androidx.xr.runtime.interfaces.XrDeviceCapabilityProviderFactory!, android.content.Context!, kotlin.coroutines.CoroutineContext!, androidx.xr.runtime.interfaces.XrNativeInstanceProvider!, int, Object!);
+    method @Deprecated public androidx.xr.runtime.interfaces.XrDeviceCapabilityProvider create(android.content.Context context, kotlin.coroutines.CoroutineContext coroutineContext, optional androidx.xr.runtime.interfaces.XrNativeInstanceProvider? nativeInstanceProvider);
+    method @BytecodeOnly @Deprecated public static androidx.xr.runtime.interfaces.XrDeviceCapabilityProvider! create$default(androidx.xr.runtime.interfaces.XrDeviceCapabilityProviderFactory!, android.content.Context!, kotlin.coroutines.CoroutineContext!, androidx.xr.runtime.interfaces.XrNativeInstanceProvider!, int, Object!);
+    method public default suspend Object? createProvider(android.content.Context context, kotlin.coroutines.CoroutineContext coroutineContext, optional androidx.xr.runtime.interfaces.XrNativeInstanceProvider? nativeInstanceProvider, kotlin.coroutines.Continuation<? super androidx.xr.runtime.interfaces.XrDeviceCapabilityProvider>);
+    method @BytecodeOnly public static Object! createProvider$default(androidx.xr.runtime.interfaces.XrDeviceCapabilityProviderFactory!, android.content.Context!, kotlin.coroutines.CoroutineContext!, androidx.xr.runtime.interfaces.XrNativeInstanceProvider!, kotlin.coroutines.Continuation!, int, Object!);
   }
 
   @RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP_PREFIX) public interface XrNativeInstanceProvider extends androidx.xr.runtime.interfaces.Service {

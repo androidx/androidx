@@ -27,6 +27,7 @@ internal class OpenXrDeviceCapabilityProviderFactory() : XrDeviceCapabilityProvi
 
     override val requirements: Set<Feature> = setOf(Feature.FULLSTACK, Feature.OPEN_XR)
 
+    @Suppress("OVERRIDE_DEPRECATION")
     override fun create(
         context: Context,
         coroutineContext: CoroutineContext,
