@@ -859,18 +859,21 @@ public class EncoderImpl implements Encoder {
     /**
      * Returns whether the codec should be started right before it is released.
      *
-     * <p>This is only needed when the codec has a surface input and has been configured but not
-     * started since the last configuration. A codec that was flushed after end of stream has
-     * been started, so it is excluded.
+     * <p>This is only needed for affected codecs (see
+     * {@link VideoEncoderLeaksThreadOnReleaseWithoutStartQuirk}) that have a surface input and
+     * have been configured but not started since the last configuration. A codec that was flushed
+     * after end of stream has been started, so it is excluded.
      */
     @ExecutedBy("mEncoderExecutor")
     private boolean shouldStartCodecBeforeRelease() {
+        VideoEncoderLeaksThreadOnReleaseWithoutStartQuirk quirk =
+                DeviceQuirks.get(VideoEncoderLeaksThreadOnReleaseWithoutStartQuirk.class);
         return mState == CONFIGURED
                 && mIsCodecConfigured
                 && !mIsFlushedAfterEndOfStream
                 && mEncoderInput instanceof SurfaceInput
-                && DeviceQuirks.get(VideoEncoderLeaksThreadOnReleaseWithoutStartQuirk.class)
-                != null;
+                && quirk != null
+                && quirk.isAffectedCodec(mCodecName);
     }
 
     /**

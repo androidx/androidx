@@ -1010,6 +1010,30 @@ class EncoderImplTest {
 
     @Test
     @Config(sdk = [Config.TARGET_SDK], shadows = [FaultInjectingShadowMediaCodec::class])
+    fun releaseUnstartedCodec2VideoEncoder_startsCodecBeforeRelease() =
+        withVideoEncoder(codecName = "c2.fake.avc.encoder") { videoEncoder, _ ->
+            videoEncoder.release()
+            idle()
+
+            assertNoExceptionOnEncoderExecutor()
+            assertThat(FaultInjectingShadowMediaCodec.startCount).isEqualTo(1)
+            assertThat(videoEncoder.releasedFuture.isDone).isTrue()
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK], shadows = [FaultInjectingShadowMediaCodec::class])
+    fun releaseUnstartedOmxVideoEncoder_skipsStartBeforeRelease() =
+        withVideoEncoder(codecName = "OMX.MTK.VIDEO.ENCODER.AVC") { videoEncoder, _ ->
+            videoEncoder.release()
+            idle()
+
+            assertNoExceptionOnEncoderExecutor()
+            assertThat(FaultInjectingShadowMediaCodec.startCount).isEqualTo(0)
+            assertThat(videoEncoder.releasedFuture.isDone).isTrue()
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK], shadows = [FaultInjectingShadowMediaCodec::class])
     fun errorAndResetIllegalStateException_skipsPreReleaseStartAndCompletesRelease() =
         withVideoEncoder { videoEncoder, videoCallback ->
             videoEncoder.start()
