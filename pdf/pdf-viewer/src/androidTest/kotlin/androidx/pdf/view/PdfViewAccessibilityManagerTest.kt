@@ -449,6 +449,27 @@ class PdfViewAccessibilityManagerTest {
             assertThat(pdfView.lastFastScrollerVisibility).isTrue()
         }
     }
+
+    @Test
+    fun createAccessibilityNodeInfo_staleVirtualViewId_doesNotCrashAndSetsFallbackBounds() =
+        runTest {
+            val pdfViewAccessibilityManager =
+                requireNotNull(pdfView.pdfViewAccessibilityManager) {
+                    "PdfViewAccessibilityManager must not be null."
+                }
+            pdfDocument.waitForLayout(untilPage = 0)
+
+            val provider =
+                requireNotNull(pdfViewAccessibilityManager.getAccessibilityNodeProvider(pdfView))
+            val node = requireNotNull(provider.createAccessibilityNodeInfo(100))
+
+            assertThat(node.contentDescription).isEqualTo("")
+            assertThat(node.isFocusable).isFalse()
+            assertThat(node.isVisibleToUser).isFalse()
+            val screenBounds = android.graphics.Rect()
+            node.getBoundsInScreen(screenBounds)
+            assertThat(screenBounds.isEmpty).isTrue()
+        }
 }
 
 /** Arbitrary fixed ID for PdfView */
