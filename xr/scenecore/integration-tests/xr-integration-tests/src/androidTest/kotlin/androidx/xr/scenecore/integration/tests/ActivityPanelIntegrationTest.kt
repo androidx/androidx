@@ -53,8 +53,11 @@ import androidx.xr.runtime.math.FloatSize2d
 import androidx.xr.runtime.math.FloatSize3d
 import androidx.xr.runtime.math.IntSize2d
 import androidx.xr.runtime.math.Pose
+import androidx.xr.runtime.math.Ray
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.ActivityPanelEntity
+import androidx.xr.scenecore.Entity
+import androidx.xr.scenecore.EntityMoveListener
 import androidx.xr.scenecore.MovableComponent
 import androidx.xr.scenecore.ResizableComponent
 import androidx.xr.scenecore.Space
@@ -70,6 +73,8 @@ import androidx.xr.testutils.waitForSpatialScene
 import androidx.xr.testutils.waitUntil
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Consumer
@@ -846,6 +851,129 @@ class ActivityPanelIntegrationTest {
         }
     }
 
+    @Test
+    fun activityPanel_systemMovableDrag_updatesPoseWhileEmbeddedActivityRemainsResumed() {
+        sessionRule.requestFullSpace()
+
+        val hostActivity = sessionRule.activity
+        val session = sessionRule.session
+        session.scene.mainPanelEntity.setEnabled(false)
+
+        var embeddedActivity: ComponentActivity? = null
+        var monitor: Instrumentation.ActivityMonitor? = null
+
+        try {
+            monitor = registerComponentActivityMonitor()
+
+            val activityPanel = sessionRule.onMainThread {
+                ActivityPanelEntity.create(
+                        session = this.session,
+                        pixelDimensions = INITIAL_PIXEL_SIZE,
+                        name = TEST_PANEL_NAME,
+                        pose = INITIAL_POSE,
+                        parent = this.session.scene.activitySpace,
+                    )
+                    .also { it.startActivity(Intent(activity, ComponentActivity::class.java)) }
+            }
+
+            val captured =
+                waitForEmbeddedComponentActivity(
+                    monitor = monitor,
+                    hostActivity = hostActivity,
+                    onActivityLaunched = { embeddedActivity = it },
+                )
+
+            val liveTickCount = AtomicInteger(0)
+            sessionRule.onMainThread {
+                captured.setContent {
+                    LiveEmbeddedContent(
+                        label = "Movable Embedded Panel",
+                        clicks = 0,
+                        onTick = { liveTickCount.set(it) },
+                        onClick = {},
+                    )
+                }
+            }
+            waitUntil(
+                "Live UI ticker starts on embedded ComponentActivity",
+                timeout = SCENE_TIMEOUT,
+            ) {
+                liveTickCount.get() > 0 &&
+                    sessionRule.onMainThread {
+                        captured.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+                    }
+            }
+
+            val moveEndedLatch = CountDownLatch(1)
+            val movable =
+                MovableComponent.createSystemMovable(session = session, scaleInZ = false).apply {
+                    size = activityPanel.size.to3d()
+                    addMoveListener(
+                        object : EntityMoveListener {
+                            override fun onMoveEnd(
+                                entity: Entity,
+                                finalInputRay: Ray,
+                                finalPose: Pose,
+                                finalScale: Float,
+                                updatedParent: Entity?,
+                            ) {
+                                moveEndedLatch.countDown()
+                            }
+                        }
+                    )
+                }
+            assertThat(activityPanel.addComponent(movable)).isTrue()
+
+            val (initialNode, initialActivitySpace) =
+                waitForActivityPanelNodeWithActivitySpace(
+                    hostActivity = hostActivity,
+                    panelName = TEST_PANEL_NAME,
+                    requireSurfaceBoundsInPixels = true,
+                    requireMovable = true,
+                )
+            val initialLocalPos = initialActivitySpace.transformPointFromWorld(initialNode.position)
+            val initialPose = activityPanel.getPose(Space.ACTIVITY)
+
+            initialNode.performSpatialInteraction { moveNodeBy(Vector3(0.25f, 0.12f, 0f)) }
+
+            assertWithMessage("Timed out waiting for ActivityPanel MovableComponent onMoveEnd")
+                .that(moveEndedLatch.await(SCENE_TIMEOUT.inWholeSeconds, TimeUnit.SECONDS))
+                .isTrue()
+            waitUntil("ActivityPanel pose updates after drag", timeout = SCENE_TIMEOUT) {
+                Vector3.distance(
+                    activityPanel.getPose(Space.ACTIVITY).translation,
+                    initialPose.translation,
+                ) > 0.10f
+            }
+            val (movedNode, movedActivitySpace) =
+                waitForActivityPanelNodeWithActivitySpace(
+                    hostActivity = hostActivity,
+                    panelName = TEST_PANEL_NAME,
+                )
+            val movedLocalPos = movedActivitySpace.transformPointFromWorld(movedNode.position)
+            assertThat(Vector3.distance(movedLocalPos, initialLocalPos)).isGreaterThan(0.10f)
+
+            sessionRule.onMainThread {
+                assertThat(captured.lifecycle.currentState).isEqualTo(Lifecycle.State.RESUMED)
+                assertThat(captured.isFinishing).isFalse()
+                assertThat(captured.isDestroyed).isFalse()
+            }
+            val tickAfterDrag = liveTickCount.get()
+            waitUntil(
+                "Embedded ComponentActivity continues ticking after drag",
+                timeout = SCENE_TIMEOUT,
+            ) {
+                liveTickCount.get() > tickAfterDrag
+            }
+        } finally {
+            cleanUpEmbeddedActivities(
+                hostActivity = hostActivity,
+                embeddedActivities = listOfNotNull(embeddedActivity),
+                monitor = monitor,
+            )
+        }
+    }
+
     private fun registerComponentActivityMonitor(): Instrumentation.ActivityMonitor =
         InstrumentationRegistry.getInstrumentation()
             .addMonitor(ComponentActivity::class.java.name, null, false)
@@ -898,6 +1026,7 @@ class ActivityPanelIntegrationTest {
         panelName: String,
         requireActivityWindowLeash: Boolean = false,
         requireSurfaceBoundsInPixels: Boolean = false,
+        requireMovable: Boolean = false,
     ): Pair<SnapshotXrSpace, SnapshotXrSpace> {
         var found: Pair<SnapshotXrSpace, SnapshotXrSpace>? = null
         waitUntil(
@@ -911,7 +1040,8 @@ class ActivityPanelIntegrationTest {
                     it.isVisible &&
                     it.worldExtents != null &&
                     (!requireActivityWindowLeash || it.isActivityWindowLeash) &&
-                    (!requireSurfaceBoundsInPixels || it.effectiveSurfaceBoundsInPixels != null)
+                    (!requireSurfaceBoundsInPixels || it.effectiveSurfaceBoundsInPixels != null) &&
+                    (!requireMovable || it.isMovable)
             }
             val activitySpaceNode = task?.findNodeByName(ACTIVITY_SPACE_NODE_NAME)
             if (candidate != null && activitySpaceNode != null) {

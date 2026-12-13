@@ -16,9 +16,13 @@
 
 package androidx.xr.scenecore.integration.tests
 
+import android.app.Instrumentation
+import android.content.Intent
 import android.graphics.Color as AndroidColor
+import android.view.View
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
@@ -84,9 +88,9 @@ import org.junit.runner.RunWith
 @LargeTest
 class PanelCoordinateToPoseTest {
 
-    @get:Rule val sessionRule = createXrSessionRule()
+    @get:Rule(order = 0) val sessionRule = createXrSessionRule()
 
-    @get:Rule val globalTimeout: Timeout = Timeout.seconds(60)
+    @get:Rule(order = 1) val globalTimeout: Timeout = Timeout.seconds(60)
 
     private val scene: Scene
         get() = sessionRule.session.scene
@@ -750,6 +754,172 @@ class PanelCoordinateToPoseTest {
         }
     }
 
+    @Test
+    fun activityPanel_withLiveHostedComponentActivity_transformsPixelAndNormalizedCoordinates() {
+        val hostActivity = sessionRule.activity
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        var monitor: Instrumentation.ActivityMonitor? = null
+
+        scene.mainPanelEntity.setEnabled(false)
+        try {
+            monitor = instrumentation.addMonitor(ComponentActivity::class.java.name, null, false)
+            val panelName = "live_hosted_activity_panel_coords"
+            val activityPanel = sessionRule.onMainThread {
+                ActivityPanelEntity.create(
+                        session = session,
+                        pixelDimensions = ACTIVITY_PANEL_PIXELS,
+                        name = panelName,
+                        pose = INTERACTIVE_PANEL_POSE,
+                        parent = scene.activitySpace,
+                    )
+                    .also { it.startActivity(Intent(activity, ComponentActivity::class.java)) }
+            }
+
+            val captured =
+                monitor.waitForActivityWithTimeout(POLL_TIMEOUT.inWholeMilliseconds)
+                    as? ComponentActivity
+                    ?: error("Timed out waiting for embedded ComponentActivity")
+            assertThat(captured).isNotSameInstanceAs(hostActivity)
+            sessionRule.onMainThread {
+                captured.setContentView(
+                    View(captured).apply { setBackgroundColor(AndroidColor.BLUE) }
+                )
+            }
+            waitUntil("Embedded ComponentActivity reaches RESUMED", timeout = POLL_TIMEOUT) {
+                sessionRule.onMainThread {
+                    captured.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+                }
+            }
+            val initialNode =
+                checkNotNull(
+                    waitForSpatialScene(
+                        description = "ActivityPanel '$panelName' settled in CPM",
+                        timeout = SCENE_TIMEOUT,
+                        pollInterval = POLL_INTERVAL,
+                        select = { spatialScene ->
+                            spatialScene.findTaskByActivity(hostActivity)?.findNode {
+                                it.name == panelName &&
+                                    it.isVisible &&
+                                    it.worldExtents != null &&
+                                    it.effectiveSurfaceBoundsInPixels != null
+                            }
+                        },
+                        until = { node ->
+                            val boundsPx = node?.effectiveSurfaceBoundsInPixels
+                            boundsPx != null &&
+                                abs(boundsPx.x - ACTIVITY_PANEL_PIXELS.width) <= PIXEL_TOLERANCE &&
+                                abs(boundsPx.y - ACTIVITY_PANEL_PIXELS.height) <= PIXEL_TOLERANCE
+                        },
+                    )
+                )
+            val initialExtents = checkNotNull(initialNode.worldExtents)
+
+            val density = scene.virtualPixelDensity
+            val initialHalfW =
+                density.convertPixelsToMeters(ACTIVITY_PANEL_PIXELS.width.toFloat()) / 2f
+            val initialHalfH =
+                density.convertPixelsToMeters(ACTIVITY_PANEL_PIXELS.height.toFloat()) / 2f
+            assertThat(activityPanel.size.width / 2f).isWithin(LOCAL_EPSILON).of(initialHalfW)
+            assertThat(activityPanel.size.height / 2f).isWithin(LOCAL_EPSILON).of(initialHalfH)
+            assertVector3(
+                actual =
+                    activityPanel.transformPixelCoordinatesToLocalPosition(
+                        Vector2(ACTIVITY_PANEL_PIXELS.width / 2f, ACTIVITY_PANEL_PIXELS.height / 2f)
+                    ),
+                expected = Vector3.Zero,
+                epsilon = LOCAL_EPSILON,
+            )
+            assertVector3(
+                actual = activityPanel.transformPixelCoordinatesToLocalPosition(Vector2(0f, 0f)),
+                expected = Vector3(-initialHalfW, initialHalfH, 0f),
+                epsilon = LOCAL_EPSILON,
+            )
+            assertVector3(
+                actual =
+                    activityPanel.transformPixelCoordinatesToLocalPosition(
+                        Vector2(
+                            ACTIVITY_PANEL_PIXELS.width.toFloat(),
+                            ACTIVITY_PANEL_PIXELS.height.toFloat(),
+                        )
+                    ),
+                expected = Vector3(initialHalfW, -initialHalfH, 0f),
+                epsilon = LOCAL_EPSILON,
+            )
+            assertVector3(
+                actual =
+                    activityPanel.transformNormalizedCoordinatesToLocalPosition(Vector2(-1f, 1f)),
+                expected = Vector3(-initialHalfW, initialHalfH, 0f),
+                epsilon = LOCAL_EPSILON,
+            )
+            assertVector3(
+                actual =
+                    activityPanel.transformNormalizedCoordinatesToLocalPosition(Vector2(1f, -1f)),
+                expected = Vector3(initialHalfW, -initialHalfH, 0f),
+                epsilon = LOCAL_EPSILON,
+            )
+
+            val resizedPixels =
+                IntSize2d(ACTIVITY_PANEL_PIXELS.width / 2, ACTIVITY_PANEL_PIXELS.height)
+            sessionRule.onMainThread { activityPanel.sizeInPixels = resizedPixels }
+            val resizedNode =
+                checkNotNull(
+                    waitForSpatialScene(
+                        description =
+                            "ActivityPanel '$panelName' CPM bounds updated to $resizedPixels",
+                        timeout = SCENE_TIMEOUT,
+                        pollInterval = POLL_INTERVAL,
+                        select = { spatialScene ->
+                            spatialScene.findTaskByActivity(hostActivity)?.findNode {
+                                it.name == panelName && it.isVisible
+                            }
+                        },
+                        until = { node ->
+                            val boundsPx = node?.effectiveSurfaceBoundsInPixels
+                            val extents = node?.worldExtents
+                            boundsPx != null &&
+                                extents != null &&
+                                abs(boundsPx.x - resizedPixels.width) <= PIXEL_TOLERANCE &&
+                                abs(boundsPx.y - resizedPixels.height) <= PIXEL_TOLERANCE &&
+                                extents.x < initialExtents.x
+                        },
+                    )
+                )
+            val resizedBoundsPx = checkNotNull(resizedNode.effectiveSurfaceBoundsInPixels)
+            assertThat(resizedBoundsPx.x)
+                .isWithin(PIXEL_TOLERANCE)
+                .of(resizedPixels.width.toFloat())
+            assertThat(resizedBoundsPx.y)
+                .isWithin(PIXEL_TOLERANCE)
+                .of(resizedPixels.height.toFloat())
+
+            val resizedHalfW = density.convertPixelsToMeters(resizedPixels.width.toFloat()) / 2f
+            val resizedHalfH = density.convertPixelsToMeters(resizedPixels.height.toFloat()) / 2f
+            assertThat(resizedHalfW).isWithin(LOCAL_EPSILON).of(initialHalfW / 2f)
+            assertThat(activityPanel.size.width / 2f).isWithin(LOCAL_EPSILON).of(resizedHalfW)
+            assertThat(activityPanel.size.height / 2f).isWithin(LOCAL_EPSILON).of(resizedHalfH)
+            assertVector3(
+                actual =
+                    activityPanel.transformPixelCoordinatesToLocalPosition(
+                        Vector2(resizedPixels.width.toFloat(), resizedPixels.height.toFloat())
+                    ),
+                expected = Vector3(resizedHalfW, -resizedHalfH, 0f),
+                epsilon = LOCAL_EPSILON,
+            )
+            assertVector3(
+                actual =
+                    activityPanel.transformNormalizedCoordinatesToLocalPosition(Vector2(1f, -1f)),
+                expected = Vector3(resizedHalfW, -resizedHalfH, 0f),
+                epsilon = LOCAL_EPSILON,
+            )
+            sessionRule.onMainThread {
+                assertThat(captured.lifecycle.currentState).isEqualTo(Lifecycle.State.RESUMED)
+            }
+        } finally {
+            monitor?.let { instrumentation.removeMonitor(it) }
+            sessionRule.finishActivitiesOtherThan()
+        }
+    }
+
     private class InteractiveWidgetHarness(
         val panel: PanelEntity,
         val xyzEntity: GltfModelEntity,
@@ -917,6 +1087,7 @@ class PanelCoordinateToPoseTest {
     private companion object {
         const val LOCAL_EPSILON = 1e-4f
         const val ACTIVITY_EPSILON = 1e-3f
+        const val PIXEL_TOLERANCE = 2f
         const val CUJ_XYZ_WIDGET_SCALE = 0.2f
         const val RESIZE_AFFORDANCE_MARGIN_METERS = 0.02f
         // The TopRight drag by half the panel width nominally doubles the width; 1.3x leaves
