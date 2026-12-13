@@ -679,6 +679,186 @@ class UseCaseManagerTest {
         testSurface.close()
     }
 
+    @Config(minSdk = 34)
+    @Test
+    fun createCameraGraphConfig_withoutColorSpaceCapability_leavesSessionColorSpaceNull() =
+        runTest {
+            initializeUseCaseThreads(this)
+            val useCaseManager = createUseCaseManager()
+            val previewDeferrableSurface = createTestDeferrableSurface(Preview::class.java)
+            try {
+                val outputConfig =
+                    SessionConfig.OutputConfig.builder(previewDeferrableSurface).build()
+                val fakeUseCase =
+                    FakeUseCase().apply {
+                        updateSessionConfigForTesting(
+                            SessionConfig.Builder()
+                                .setTemplateType(TEMPLATE_PREVIEW)
+                                .addOutputConfig(outputConfig)
+                                .setColorSpace(androidx.camera.core.ColorSpace.DISPLAY_P3)
+                                .build()
+                        )
+                    }
+                val sessionConfigAdapter = SessionConfigAdapter(setOf(fakeUseCase))
+
+                val graphConfig =
+                    useCaseManager
+                        .createUseCaseCameraConfig(sessionConfigAdapter, null)
+                        .cameraGraphConfig
+
+                assertThat(graphConfig.sessionColorSpace).isNull()
+            } finally {
+                previewDeferrableSurface.close()
+            }
+        }
+
+    @Config(minSdk = 34)
+    @Test
+    fun createCameraGraphConfig_withColorSpaceCapability_propagatesSessionColorSpace() = runTest {
+        initializeUseCaseThreads(this)
+        val useCaseManager = createColorSpaceCapableUseCaseManager()
+        val previewDeferrableSurface = createTestDeferrableSurface(Preview::class.java)
+        try {
+            val outputConfig = SessionConfig.OutputConfig.builder(previewDeferrableSurface).build()
+            val fakeUseCase =
+                FakeUseCase().apply {
+                    updateSessionConfigForTesting(
+                        SessionConfig.Builder()
+                            .setTemplateType(TEMPLATE_PREVIEW)
+                            .addOutputConfig(outputConfig)
+                            .setColorSpace(androidx.camera.core.ColorSpace.DISPLAY_P3)
+                            .build()
+                    )
+                }
+            val sessionConfigAdapter = SessionConfigAdapter(setOf(fakeUseCase))
+
+            val graphConfig =
+                useCaseManager
+                    .createUseCaseCameraConfig(sessionConfigAdapter, null)
+                    .cameraGraphConfig
+
+            assertThat(graphConfig.sessionColorSpace)
+                .isEqualTo(androidx.camera.camera2.pipe.CameraColorSpace.DISPLAY_P3)
+        } finally {
+            previewDeferrableSurface.close()
+        }
+    }
+
+    @Config(minSdk = 34)
+    @Test
+    fun createCameraGraphConfig_camera2InteropColorSpace_overridesSessionColorSpace() = runTest {
+        initializeUseCaseThreads(this)
+        val useCaseManager = createColorSpaceCapableUseCaseManager()
+        val previewDeferrableSurface = createTestDeferrableSurface(Preview::class.java)
+        try {
+            val outputConfig = SessionConfig.OutputConfig.builder(previewDeferrableSurface).build()
+            val interopOptions =
+                androidx.camera.core.impl.MutableOptionsBundle.create().apply {
+                    insertOption(
+                        Camera2ImplConfig.SESSION_COLOR_SPACE_OPTION,
+                        androidx.camera.core.ColorSpace.SRGB.namedOrdinal,
+                    )
+                }
+            val fakeUseCase =
+                FakeUseCase().apply {
+                    updateSessionConfigForTesting(
+                        SessionConfig.Builder()
+                            .setTemplateType(TEMPLATE_PREVIEW)
+                            .addOutputConfig(outputConfig)
+                            .setColorSpace(androidx.camera.core.ColorSpace.DISPLAY_P3)
+                            .addImplementationOptions(interopOptions)
+                            .build()
+                    )
+                }
+            val sessionConfigAdapter = SessionConfigAdapter(setOf(fakeUseCase))
+
+            val graphConfig =
+                useCaseManager
+                    .createUseCaseCameraConfig(sessionConfigAdapter, null)
+                    .cameraGraphConfig
+
+            assertThat(graphConfig.sessionColorSpace)
+                .isEqualTo(androidx.camera.camera2.pipe.CameraColorSpace.SRGB)
+        } finally {
+            previewDeferrableSurface.close()
+        }
+    }
+
+    @Config(minSdk = 34)
+    @Test
+    fun createCameraGraphConfig_withUnspecifiedColorSpace_leavesSessionColorSpaceNull() = runTest {
+        initializeUseCaseThreads(this)
+        val useCaseManager = createColorSpaceCapableUseCaseManager()
+        val previewDeferrableSurface = createTestDeferrableSurface(Preview::class.java)
+        try {
+            val outputConfig = SessionConfig.OutputConfig.builder(previewDeferrableSurface).build()
+            val fakeUseCase =
+                FakeUseCase().apply {
+                    updateSessionConfigForTesting(
+                        SessionConfig.Builder()
+                            .setTemplateType(TEMPLATE_PREVIEW)
+                            .addOutputConfig(outputConfig)
+                            .setColorSpace(androidx.camera.core.ColorSpace.UNSPECIFIED)
+                            .build()
+                    )
+                }
+            val sessionConfigAdapter = SessionConfigAdapter(setOf(fakeUseCase))
+
+            val graphConfig =
+                useCaseManager
+                    .createUseCaseCameraConfig(sessionConfigAdapter, null)
+                    .cameraGraphConfig
+
+            assertThat(graphConfig.sessionColorSpace).isNull()
+        } finally {
+            previewDeferrableSurface.close()
+        }
+    }
+
+    @Config(maxSdk = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun createCameraGraphConfig_belowApi34_leavesSessionColorSpaceNull() = runTest {
+        initializeUseCaseThreads(this)
+        val useCaseManager = createColorSpaceCapableUseCaseManager()
+        val previewDeferrableSurface = createTestDeferrableSurface(Preview::class.java)
+        try {
+            val outputConfig = SessionConfig.OutputConfig.builder(previewDeferrableSurface).build()
+            val fakeUseCase =
+                FakeUseCase().apply {
+                    updateSessionConfigForTesting(
+                        SessionConfig.Builder()
+                            .setTemplateType(TEMPLATE_PREVIEW)
+                            .addOutputConfig(outputConfig)
+                            .setColorSpace(androidx.camera.core.ColorSpace.DISPLAY_P3)
+                            .build()
+                    )
+                }
+            val sessionConfigAdapter = SessionConfigAdapter(setOf(fakeUseCase))
+
+            val graphConfig =
+                useCaseManager
+                    .createUseCaseCameraConfig(sessionConfigAdapter, null)
+                    .cameraGraphConfig
+
+            assertThat(graphConfig.sessionColorSpace).isNull()
+        } finally {
+            previewDeferrableSurface.close()
+        }
+    }
+
+    private fun createColorSpaceCapableUseCaseManager(): UseCaseManager =
+        createUseCaseManager(
+            characteristicsMap =
+                mapOf(
+                    CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP to streamConfigurationMap,
+                    CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES to
+                        intArrayOf(
+                            CameraCharacteristics
+                                .REQUEST_AVAILABLE_CAPABILITIES_COLOR_SPACE_PROFILES
+                        ),
+                )
+        )
+
     @Config(maxSdk = 32)
     @Test
     fun createCameraGraphConfig_underTiramisu_notSetDynamicRangeToGraphConfig() = runTest {
@@ -2699,6 +2879,42 @@ class UseCaseManagerTest {
 
     @Test
     @Config(shadows = [TestShadowWindowManager::class])
+    fun meteringRepeatingColorSpaceUpdates_whenImageCaptureReboundWithDifferentColorSpace() =
+        runTest {
+            initializeUseCaseThreads(this)
+            val useCaseManager = createFpsUseCaseManager()
+            val imageCaptureUnspecified =
+                createImageCaptureWithStreamSpec(
+                    colorSpace = androidx.camera.core.ColorSpace.UNSPECIFIED
+                )
+
+            useCaseManager.attach(listOf(imageCaptureUnspecified))
+            useCaseManager.activate(imageCaptureUnspecified)
+            val meteringRepeating =
+                useCaseManager
+                    .getRunningUseCasesForTest()
+                    .filterIsInstance<MeteringRepeating>()
+                    .single()
+            assertThat(meteringRepeating.sessionConfig.colorSpace)
+                .isEqualTo(androidx.camera.core.ColorSpace.UNSPECIFIED)
+            val initialSurface = meteringRepeating.sessionConfig.surfaces.single()
+
+            // Re-binding an ImageCapture with SRGB updates MeteringRepeating's session colorSpace.
+            val imageCaptureSrgb =
+                createImageCaptureWithStreamSpec(colorSpace = androidx.camera.core.ColorSpace.SRGB)
+            useCaseManager.attach(listOf(imageCaptureSrgb))
+            useCaseManager.activate(imageCaptureSrgb)
+            useCaseManager.detach(listOf(imageCaptureUnspecified))
+
+            assertThat(meteringRepeating.attachedStreamSpec?.colorSpace)
+                .isEqualTo(androidx.camera.core.ColorSpace.SRGB)
+            assertThat(meteringRepeating.sessionConfig.colorSpace)
+                .isEqualTo(androidx.camera.core.ColorSpace.SRGB)
+            assertThat(initialSurface.terminationFuture.isDone).isTrue()
+        }
+
+    @Test
+    @Config(shadows = [TestShadowWindowManager::class])
     fun meteringRepeatingResolutionUpdatesBidirectionally_acrossPartialRebind() = runTest {
         initializeUseCaseThreads(this)
         val useCaseManager = createFpsUseCaseManager()
@@ -2971,7 +3187,8 @@ class UseCaseManagerTest {
     }
 
     private fun createImageCaptureWithStreamSpec(
-        frameRateRange: Range<Int> = StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED
+        frameRateRange: Range<Int> = StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED,
+        colorSpace: androidx.camera.core.ColorSpace = androidx.camera.core.ColorSpace.UNSPECIFIED,
     ): ImageCapture =
         createImageCapture(activate = false).apply {
             bindToCamera(
@@ -2986,6 +3203,7 @@ class UseCaseManagerTest {
             updateSuggestedStreamSpec(
                 StreamSpec.builder(Size(4000, 3000))
                     .setExpectedFrameRateRange(frameRateRange)
+                    .setColorSpace(colorSpace)
                     .build(),
                 null,
             )

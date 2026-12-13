@@ -540,12 +540,15 @@ constructor(
                     if (
                         meteringRepeating.attachedStreamSpec?.dynamicRange !=
                             targetSpec.dynamicRange ||
-                            meteringRepeating.attachedSurfaceResolution != targetSpec.resolution
+                            meteringRepeating.attachedSurfaceResolution != targetSpec.resolution ||
+                            meteringRepeating.attachedStreamSpec?.colorSpace !=
+                                targetSpec.colorSpace
                     ) {
                         meteringRepeating.setupSession(
                             targetSpec.dynamicRange,
                             targetSpec.expectedFrameRateRange,
                             targetSpec.resolution,
+                            targetSpec.colorSpace,
                         )
                     }
                 }
@@ -816,6 +819,7 @@ constructor(
             resolvedSpec.dynamicRange,
             resolvedSpec.expectedFrameRateRange,
             resolvedSpec.resolution,
+            resolvedSpec.colorSpace,
         )
         activeUseCases.add(meteringRepeating)
         attach(listOf(meteringRepeating))

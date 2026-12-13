@@ -48,6 +48,7 @@ import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.CameraGraph.OperatingMode
 import androidx.camera.camera2.pipe.CameraGraph.RepeatingRequestRequirementsBeforeCapture.CompletionBehavior.AT_LEAST
 import androidx.camera.camera2.pipe.CameraMetadata
+import androidx.camera.camera2.pipe.CameraMetadata.Companion.supportsColorSpaceProfiles
 import androidx.camera.camera2.pipe.CameraStream
 import androidx.camera.camera2.pipe.InputStream
 import androidx.camera.camera2.pipe.OutputStream
@@ -346,20 +347,27 @@ constructor(
 
         var sessionColorSpace: androidx.camera.camera2.pipe.CameraColorSpace? = null
         if (Build.VERSION.SDK_INT >= 34) {
-            val colorSpaceInt =
+            val interopColorSpaceInt =
                 sessionConfig?.toCamera2ImplConfig()?.getColorSpace(null)
                     ?: sessionConfig?.repeatingCaptureConfig?.implementationOptions?.let {
                         Camera2ImplConfig(it).getColorSpace(null)
                     }
-            if (
-                colorSpaceInt != null &&
-                    colorSpaceInt >= 0 &&
-                    colorSpaceInt < android.graphics.ColorSpace.Named.values().size
-            ) {
+            val sessionColorSpaceInt =
+                if (!isExtensions && cameraMetadata?.supportsColorSpaceProfiles == true) {
+                    sessionConfig
+                        ?.colorSpace
+                        ?.takeIf { it != androidx.camera.core.ColorSpace.UNSPECIFIED }
+                        ?.namedOrdinal
+                } else {
+                    null
+                }
+            val colorSpaceInt = interopColorSpaceInt ?: sessionColorSpaceInt
+            val named = colorSpaceInt?.let {
+                android.graphics.ColorSpace.Named.entries.getOrNull(it)
+            }
+            if (named != null) {
                 sessionColorSpace =
-                    androidx.camera.camera2.pipe.CameraColorSpace.fromColorSpaceNamed(
-                        android.graphics.ColorSpace.Named.values()[colorSpaceInt]
-                    )
+                    androidx.camera.camera2.pipe.CameraColorSpace.fromColorSpaceNamed(named)
             }
         }
 

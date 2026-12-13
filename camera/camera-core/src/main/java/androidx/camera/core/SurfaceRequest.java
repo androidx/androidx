@@ -103,6 +103,7 @@ public final class SurfaceRequest {
     private final Size mResolution;
 
     private final @NonNull DynamicRange mDynamicRange;
+    private final @NonNull ColorSpace mColorSpace;
 
     private final Range<Integer> mExpectedFrameRate;
     private final CameraInternal mCamera;
@@ -166,7 +167,7 @@ public final class SurfaceRequest {
             @NonNull Range<Integer> expectedFrameRate,
             @NonNull Runnable onInvalidated) {
         this(resolution, camera, true, dynamicRange, DEFAULT_SESSION_TYPE,
-                expectedFrameRate, onInvalidated);
+                expectedFrameRate, ColorSpace.UNSPECIFIED, onInvalidated);
     }
 
     /**
@@ -182,6 +183,25 @@ public final class SurfaceRequest {
             int sessionType,
             @NonNull Range<Integer> expectedFrameRate,
             @NonNull Runnable onInvalidated) {
+        this(resolution, camera, isPrimary, dynamicRange, sessionType, expectedFrameRate,
+                ColorSpace.UNSPECIFIED, onInvalidated);
+    }
+
+    /**
+     * Creates a new surface request with the given resolution, {@link Camera}, dynamic range,
+     * session type, expected frame rate, session {@link ColorSpace}, and whether it's primary or
+     * secondary camera.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public SurfaceRequest(
+            @NonNull Size resolution,
+            @NonNull CameraInternal camera,
+            boolean isPrimary,
+            @NonNull DynamicRange dynamicRange,
+            int sessionType,
+            @NonNull Range<Integer> expectedFrameRate,
+            @NonNull ColorSpace colorSpace,
+            @NonNull Runnable onInvalidated) {
         super();
         mResolution = resolution;
         mCamera = camera;
@@ -191,6 +211,7 @@ public final class SurfaceRequest {
         mDynamicRange = dynamicRange;
         mSessionType = sessionType;
         mExpectedFrameRate = expectedFrameRate;
+        mColorSpace = colorSpace;
 
         // To ensure concurrency and ordering, operations are chained. Completion can only be
         // triggered externally by the top-level completer (mSurfaceCompleter). The other future
@@ -366,6 +387,26 @@ public final class SurfaceRequest {
      */
     public @NonNull DynamicRange getDynamicRange() {
         return mDynamicRange;
+    }
+
+    /**
+     * Returns the {@link ColorSpace} expected to be used with the requested surface.
+     *
+     * <p>When a session color space is configured via
+     * {@link SessionConfig.Builder#setColorSpace(ColorSpace)}, custom OpenGL or Vulkan
+     * {@link Preview.SurfaceProvider} implementations can inspect this value to configure their
+     * rendering pipeline (for example, using {@code EGL_GL_COLORSPACE_DISPLAY_P3_PASSTHROUGH_EXT}
+     * when rendering {@link ColorSpace#DISPLAY_P3} frames to a wide-gamut window surface).
+     *
+     * <p>If no color space was explicitly configured on the session, this returns
+     * {@link ColorSpace#UNSPECIFIED}.
+     *
+     * @return The configured session {@link ColorSpace}, or {@link ColorSpace#UNSPECIFIED}.
+     */
+    // TODO: b/561876511 - Make this public
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public @NonNull ColorSpace getColorSpace() {
+        return mColorSpace;
     }
 
     /** Returns the session type associated with the surface request. */

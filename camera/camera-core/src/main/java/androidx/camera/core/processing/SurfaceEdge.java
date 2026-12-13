@@ -268,6 +268,7 @@ public class SurfaceEdge {
                 mStreamSpec.getDynamicRange(),
                 mStreamSpec.getSessionType(),
                 mStreamSpec.getExpectedFrameRateRange(),
+                mStreamSpec.getColorSpace(),
                 () -> mainThreadExecutor().execute(() -> {
                     if (!mIsClosed) {
                         invalidate();
