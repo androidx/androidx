@@ -83,6 +83,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
 import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 
@@ -101,19 +102,21 @@ import org.junit.runner.RunWith
 @XrDeviceTest
 class InteractableComponentTest {
 
-    @get:Rule(order = 0) val sessionRule = createXrSessionRule()
+    private val sessionRule = createXrSessionRule(timeoutRule = null)
 
     // Ensure embedded activities are finished outside the Timeout rule window before sessionRule
     // destroys the host activity (b/584286729).
-    @get:Rule(order = 1)
-    val embeddedActivityCleanupRule =
-        object : ExternalResource() {
-            override fun after() {
-                sessionRule.finishActivitiesOtherThan()
-            }
-        }
-
-    @get:Rule(order = 2) val timeout: Timeout = Timeout.seconds(30)
+    @get:Rule
+    val ruleChain: RuleChain =
+        RuleChain.outerRule(sessionRule)
+            .around(
+                object : ExternalResource() {
+                    override fun after() {
+                        sessionRule.finishActivitiesOtherThan()
+                    }
+                }
+            )
+            .around(Timeout.seconds(30))
 
     @Before
     fun setUp() {

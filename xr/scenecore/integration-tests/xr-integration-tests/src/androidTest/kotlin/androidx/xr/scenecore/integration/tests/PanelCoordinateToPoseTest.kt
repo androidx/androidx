@@ -63,7 +63,6 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 
 /**
@@ -88,9 +87,7 @@ import org.junit.runner.RunWith
 @LargeTest
 class PanelCoordinateToPoseTest {
 
-    @get:Rule(order = 0) val sessionRule = createXrSessionRule()
-
-    @get:Rule(order = 1) val globalTimeout: Timeout = Timeout.seconds(60)
+    @get:Rule val sessionRule = createXrSessionRule()
 
     private val scene: Scene
         get() = sessionRule.session.scene

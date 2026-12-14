@@ -49,11 +49,15 @@ import org.junit.runner.RunWith
 @XrDeviceTest
 class FieldOfViewVisibilityHeadTrackingTest {
 
-    @get:Rule(order = 0) val fakeHeadTrackingRule = FakeHeadTrackingRule()
+    @get:Rule
+    val sessionRule =
+        createXrSessionRule(
+            fakeHeadTrackingRule = FakeHeadTrackingRule(),
+            timeoutRule = Timeout.seconds(120),
+        )
 
-    @get:Rule(order = 1) val sessionRule = createXrSessionRule()
-
-    @get:Rule(order = 2) val timeout: Timeout = Timeout.seconds(120)
+    private val fakeHeadTrackingRule: FakeHeadTrackingRule
+        get() = checkNotNull(sessionRule.fakeHeadTrackingRule)
 
     private val recorder = SpatialVisibilityRecorder()
     private lateinit var anchors: FovAnchors

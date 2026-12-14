@@ -55,7 +55,6 @@ import java.util.function.Consumer
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
@@ -63,9 +62,7 @@ import org.junit.runner.RunWith
 @XrDeviceTest
 class KeyEntityTest {
 
-    @get:Rule(order = 0) val sessionRule = createXrSessionRule()
-
-    @get:Rule(order = 1) val timeout: Timeout = Timeout.seconds(60)
+    @get:Rule val sessionRule = createXrSessionRule()
 
     @Test
     fun activityPanelKeyEntity_preservesContinuityAcrossHomeAndFullSpace() {

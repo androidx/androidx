@@ -58,7 +58,6 @@ import org.junit.Before
 import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 
 /**
@@ -71,13 +70,14 @@ import org.junit.runner.RunWith
 @XrDeviceTest
 class ScenePoseHitTestIntegrationTest {
 
-    @get:Rule(order = 0)
-    val permissionRule: GrantPermissionRule =
-        GrantPermissionRule.grant(*filterSupportedPermissions("android.permission.HEAD_TRACKING"))
-
-    @get:Rule(order = 1) val sessionRule = createXrSessionRule()
-
-    @get:Rule(order = 2) val timeout: Timeout = Timeout.seconds(60)
+    @get:Rule
+    val sessionRule =
+        createXrSessionRule(
+            permissionRule =
+                GrantPermissionRule.grant(
+                    *filterSupportedPermissions("android.permission.HEAD_TRACKING")
+                )
+        )
 
     @Before
     fun setUp() {

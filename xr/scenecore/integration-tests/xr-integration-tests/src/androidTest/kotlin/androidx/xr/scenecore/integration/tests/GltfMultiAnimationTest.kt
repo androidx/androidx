@@ -51,9 +51,8 @@ import org.junit.runner.RunWith
 @XrDeviceTest
 class GltfMultiAnimationTest {
 
-    @get:Rule(order = 0) val sessionRule = createXrSessionRule()
-
-    @get:Rule(order = 1) val timeout: Timeout = Timeout.seconds(TEST_TIMEOUT_SECONDS)
+    @get:Rule
+    val sessionRule = createXrSessionRule(timeoutRule = Timeout.seconds(TEST_TIMEOUT_SECONDS))
 
     @Before
     fun setUp() {
