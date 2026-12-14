@@ -205,6 +205,8 @@ public class SchemaOperation(
     public val allowedChildren: List<String>? = null,
     public val conditionalSkip: SchemaConditionalSkip? = null,
     public val javaClassName: String? = null,
+    public val isDrawOperation: Boolean = false,
+    public val isLazyDeclaration: Boolean = false,
 ) {
     public val resolvedOpCodeName: String
         get() = opCodeName ?: ID_TO_OPCODE_NAME[id] ?: toScreamingSnakeCase(name)
@@ -276,6 +278,7 @@ public class SchemaField(
     public val conditionalTypes: List<SchemaConditionalType> = emptyList(),
     public val conditionalRoles: List<SchemaConditionalRole> = emptyList(),
     public val resolvedAfter: String? = null,
+    public val isMutated: Boolean = false,
 ) {
     public val effectiveLengthType: String
         get() = lengthType ?: "short"

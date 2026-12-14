@@ -18,6 +18,7 @@ package androidx.compose.remote.generator
 
 import androidx.kruth.assertThat
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -241,5 +242,130 @@ class JsonSchemaParserTest {
             assertThat(err.message)
                 .contains("graphicsLayerConstants['shape']['$constKey'] must be an integer")
         }
+    }
+
+    @Test
+    fun parseAndValidate_operationAndFieldMetadataFlags() {
+        val json =
+            baseSchemaJson(
+                extraTopLevel =
+                    """
+                    "paintCommands": {
+                      "SetColor": {
+                        "id": 1,
+                        "fields": [
+                          { "name": "color", "type": "int", "mutated": true }
+                        ]
+                      }
+                    }
+                    """
+                        .trimIndent(),
+                operationsJson =
+                    """
+                    [
+                      {
+                        "id": 10,
+                        "name": "DrawSample",
+                        "category": "drawing",
+                        "description": "Sample draw op",
+                        "addedVersion": 6,
+                        "isDrawOperation": true,
+                        "isLazyDeclaration": true,
+                        "fields": [
+                          { "name": "flags", "type": "int", "mutated": true },
+                          { "name": "plain", "type": "int" }
+                        ]
+                      },
+                      {
+                        "id": 11,
+                        "name": "DefaultFlagsOp",
+                        "category": "drawing",
+                        "description": "Defaults",
+                        "addedVersion": 6,
+                        "fields": [
+                          { "name": "value", "type": "int" }
+                        ]
+                      }
+                    ]
+                    """
+                        .trimIndent(),
+            )
+
+        assertThat(JsonSchemaParser.validate(JSONObject(json))).isEmpty()
+
+        val schema = parseJson(json)
+        val drawOp = assertNotNull(schema.operationsByName["DrawSample"])
+        assertThat(drawOp.isDrawOperation).isTrue()
+        assertThat(drawOp.isLazyDeclaration).isTrue()
+        assertThat(drawOp.fields[0].isMutated).isTrue()
+        assertThat(drawOp.fields[1].isMutated).isFalse()
+
+        val defaultOp = assertNotNull(schema.operationsByName["DefaultFlagsOp"])
+        assertThat(defaultOp.isDrawOperation).isFalse()
+        assertThat(defaultOp.isLazyDeclaration).isFalse()
+        assertThat(defaultOp.fields[0].isMutated).isFalse()
+
+        val paintCmd = assertNotNull(schema.paintCommands[1])
+        assertThat(paintCmd.fields.single().isMutated).isTrue()
+    }
+
+    @Test
+    fun validate_rejectsNonBooleanOperationAndFieldMetadataFlags() {
+        val badFlags =
+            baseSchemaJson(
+                extraTopLevel =
+                    """
+                    "paintCommands": {
+                      "BadPaint": {
+                        "id": 1,
+                        "fields": [
+                          { "name": "pf", "type": "int", "mutated": "yes" }
+                        ]
+                      }
+                    },
+                    "pathEffects": {
+                      "maxDashIntervals": 16,
+                      "maxNestingDepth": 4,
+                      "types": [
+                        {
+                          "id": 0,
+                          "name": "BadEffect",
+                          "constName": "BAD_EFFECT",
+                          "fields": [
+                            { "name": "ef", "type": "int", "mutated": 0 }
+                          ]
+                        }
+                      ]
+                    }
+                    """
+                        .trimIndent(),
+                operationsJson =
+                    """
+                    [
+                      {
+                        "id": 1,
+                        "name": "BadOp",
+                        "category": "drawing",
+                        "description": "Bad",
+                        "addedVersion": 6,
+                        "isDrawOperation": "yes",
+                        "isLazyDeclaration": 1,
+                        "fields": [
+                          { "name": "f", "type": "int", "mutated": 1 }
+                        ]
+                      }
+                    ]
+                    """
+                        .trimIndent(),
+            )
+
+        assertThat(JsonSchemaParser.validate(JSONObject(badFlags)))
+            .containsExactly(
+                "Operation BadOp field f mutated must be a boolean",
+                "Operation BadOp isDrawOperation must be a boolean",
+                "Operation BadOp isLazyDeclaration must be a boolean",
+                "PaintCommand BadPaint field pf mutated must be a boolean",
+                "PathEffect BadEffect field ef mutated must be a boolean",
+            )
     }
 }
