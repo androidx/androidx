@@ -19,6 +19,7 @@ package androidx.compose.remote.generator
 import androidx.annotation.RestrictTo
 import java.io.InputStream
 import java.io.Reader
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Parser for the RemoteCompose operations JSON schema. */
@@ -512,21 +513,12 @@ public object JsonSchemaParser {
             for (structName in structsObj.keys()) {
                 val structObj = structsObj.getJSONObject(structName)
                 if (structObj.has("fields")) {
-                    val sfArray = structObj.getJSONArray("fields")
-                    val fieldIndexByName =
-                        (0 until sfArray.length()).associate {
-                            sfArray.getJSONObject(it).getString("name") to it
-                        }
-                    for (j in 0 until sfArray.length()) {
-                        validateField(
-                            owner = "Struct $structName",
-                            f = sfArray.getJSONObject(j),
-                            declaredTypes = declaredTypes,
-                            errors = errors,
-                            fieldIndex = j,
-                            fieldIndexByName = fieldIndexByName,
-                        )
-                    }
+                    validateFieldsArray(
+                        owner = "Struct $structName",
+                        fArray = structObj.getJSONArray("fields"),
+                        declaredTypes = declaredTypes,
+                        errors = errors,
+                    )
                 }
             }
         }
@@ -580,21 +572,12 @@ public object JsonSchemaParser {
             }
 
             if (op.has("fields")) {
-                val fArray = op.getJSONArray("fields")
-                val fieldIndexByName =
-                    (0 until fArray.length()).associate {
-                        fArray.getJSONObject(it).getString("name") to it
-                    }
-                for (j in 0 until fArray.length()) {
-                    validateField(
-                        owner = "Operation $name",
-                        f = fArray.getJSONObject(j),
-                        declaredTypes = declaredTypes,
-                        errors = errors,
-                        fieldIndex = j,
-                        fieldIndexByName = fieldIndexByName,
-                    )
-                }
+                validateFieldsArray(
+                    owner = "Operation $name",
+                    fArray = op.getJSONArray("fields"),
+                    declaredTypes = declaredTypes,
+                    errors = errors,
+                )
             }
             if (op.has("sparseCountType")) {
                 val sct = op.getString("sparseCountType")
@@ -716,6 +699,14 @@ public object JsonSchemaParser {
                 if (!pcIds.add(cmdId)) {
                     errors.add("Duplicate paint command ID: $cmdId ($key)")
                 }
+                if (cmdObj.has("fields")) {
+                    validateFieldsArray(
+                        owner = "PaintCommand $key",
+                        fArray = cmdObj.getJSONArray("fields"),
+                        declaredTypes = declaredTypes,
+                        errors = errors,
+                    )
+                }
             }
         }
 
@@ -746,6 +737,14 @@ public object JsonSchemaParser {
                 val cmdId = cmdObj.getInt("id")
                 if (!pathCmdIds.add(cmdId)) {
                     errors.add("Duplicate path command ID: $cmdId ($key)")
+                }
+                if (cmdObj.has("fields")) {
+                    validateFieldsArray(
+                        owner = "PathCommand $key",
+                        fArray = cmdObj.getJSONArray("fields"),
+                        declaredTypes = declaredTypes,
+                        errors = errors,
+                    )
                 }
             }
         }
@@ -794,12 +793,24 @@ public object JsonSchemaParser {
             val peObj = root.getJSONObject("pathEffects")
             val typesArr = peObj.getJSONArray("types")
             val peIds = mutableSetOf<Int>()
+            val pathEffectTypes = declaredTypes + PATH_EFFECT_RECURSIVE_TYPE
             for (i in 0 until typesArr.length()) {
                 val tObj = typesArr.getJSONObject(i)
                 val tId = tObj.getInt("id")
                 val tName = tObj.getString("name")
                 if (!peIds.add(tId)) {
                     errors.add("Duplicate pathEffects type ID: $tId ($tName)")
+                }
+                val tFields = tObj.optJSONArray("fields")
+                if (tFields == null) {
+                    errors.add("PathEffect $tName must specify a fields array")
+                } else {
+                    validateFieldsArray(
+                        owner = "PathEffect $tName",
+                        fArray = tFields,
+                        declaredTypes = pathEffectTypes,
+                        errors = errors,
+                    )
                 }
             }
         }
@@ -883,6 +894,10 @@ public object JsonSchemaParser {
         return errors
     }
 
+    // Path effect definitions can recursively embed child path effects (e.g., Compose/Sum), so
+    // pathEffects.types fields allow this self-recursive type alongside top-level declared types.
+    private const val PATH_EFFECT_RECURSIVE_TYPE = "path_effect"
+
     private val VALID_LENGTH_TYPES = setOf("ubyte", "byte", "ushort", "short", "int")
     private val VALID_PROFILES =
         setOf("baseline", "androidx", "widgets", "oem", "experimental", "deprecated", "reserved")
@@ -899,6 +914,26 @@ public object JsonSchemaParser {
         val low = range.substringBefore("..").toIntOrNull() ?: return false
         val high = range.substringAfter("..", range).toIntOrNull() ?: return false
         return low in 0..31 && high in low..31
+    }
+
+    private fun validateFieldsArray(
+        owner: String,
+        fArray: JSONArray,
+        declaredTypes: Set<String>,
+        errors: MutableList<String>,
+    ) {
+        val fieldIndexByName =
+            (0 until fArray.length()).associate { fArray.getJSONObject(it).getString("name") to it }
+        for (j in 0 until fArray.length()) {
+            validateField(
+                owner = owner,
+                f = fArray.getJSONObject(j),
+                declaredTypes = declaredTypes,
+                errors = errors,
+                fieldIndex = j,
+                fieldIndexByName = fieldIndexByName,
+            )
+        }
     }
 
     private fun validateField(
