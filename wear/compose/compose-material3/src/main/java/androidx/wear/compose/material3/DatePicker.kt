@@ -22,7 +22,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,10 +43,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -259,9 +259,9 @@ public fun DatePicker(
         }
     }
 
-    @Suppress("UnusedBoxWithConstraintsScope")
-    BoxWithConstraints(
-        modifier = modifier.suppressStatusBar().fillMaxSize().alpha(fullyDrawn.value)
+    Box(
+        modifier =
+            modifier.suppressStatusBar().fillMaxSize().graphicsLayer { alpha = fullyDrawn.value }
     ) {
         val heading =
             selectedIndex?.let {

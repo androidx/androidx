@@ -50,11 +50,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.layout
@@ -280,7 +280,10 @@ public fun TimePicker(
         }
     }
 
-    Box(modifier = modifier.suppressStatusBar().fillMaxSize().alpha(fullyDrawn.value)) {
+    Box(
+        modifier =
+            modifier.suppressStatusBar().fillMaxSize().graphicsLayer { alpha = fullyDrawn.value }
+    ) {
 
         // Allow more room for the initial instruction heading under TalkBack
         val maxTextLines = if (selectedElement == TimePickerSelection.None) 2 else 1
