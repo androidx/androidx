@@ -289,7 +289,6 @@ internal constructor(
     internal val clippedTouchBoundsInRoot: Rect
         @OptIn(ExperimentalComposeUiHostApi::class)
         get() {
-            if (isFake) return parent?.clippedTouchBoundsInRoot ?: Rect.Zero
             val semanticsModifierNode = findSemanticsModifierNodeToGetBounds()
             if (semanticsModifierNode == null) {
                 return layoutNode.innerCoordinator.touchBoundsInRoot(
