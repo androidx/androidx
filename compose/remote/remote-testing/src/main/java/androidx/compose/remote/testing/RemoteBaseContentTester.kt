@@ -35,9 +35,7 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
  * Instead of calling [ComposeContentTestRule.setContent] or [ComposeUiTest.setContent] directly,
  * call [setContent] on this tester.
  *
- * Functions whose names start with `setUp` configure [setContent] when it is called with only a
- * composable. Once any `setUp` function has been called, calling the parameterized [setContent]
- * overload throws [IllegalStateException] instead of ignoring the configuration.
+ * Call [setUpSize], [setUpCreation], and [setUpPlayer] before calling [setContent].
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class RemoteBaseContentTester
@@ -47,7 +45,6 @@ private constructor(
 ) {
 
     @Volatile private var isContentSet = false
-    private var hasExplicitSetUp = false
     private var size: Size? = null
     private var creationSetup: CreationSetup? = null
     private var playerSetup: PlayerSetup? = null
@@ -68,8 +65,7 @@ private constructor(
     )
 
     /**
-     * Sets the size at which [setContent] plays the content when it is called with only a
-     * composable.
+     * Sets the size at which [setContent] plays the content.
      *
      * @param size size passed to the configured [Player]
      * @throws IllegalStateException if content has already been set
@@ -77,11 +73,10 @@ private constructor(
     public fun setUpSize(size: Size) {
         checkContentNotSet("setUpSize")
         this.size = size
-        hasExplicitSetUp = true
     }
 
     /**
-     * Configures how [setContent] captures the content when it is called with only a composable.
+     * Configures how [setContent] captures the content.
      *
      * Each call replaces the whole creation configuration, so a parameter that is left out goes
      * back to its default.
@@ -103,24 +98,10 @@ private constructor(
                 onCoreDocumentCreated = onCoreDocumentCreated,
                 composableWrapper = composableWrapper,
             )
-        hasExplicitSetUp = true
-    }
-
-    internal fun setDefaultCreation(
-        creation: Creation,
-        onCoreDocumentCreated: ((CoreDocument) -> Unit)? = null,
-        composableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = { it() },
-    ) {
-        creationSetup =
-            CreationSetup(
-                creation = creation,
-                onCoreDocumentCreated = onCoreDocumentCreated,
-                composableWrapper = composableWrapper,
-            )
     }
 
     /**
-     * Configures how [setContent] plays the content when it is called with only a composable.
+     * Configures how [setContent] plays the content.
      *
      * Each call replaces the whole player configuration, so a parameter that is left out goes back
      * to its default.
@@ -135,103 +116,38 @@ private constructor(
     ) {
         checkContentNotSet("setUpPlayer")
         playerSetup = PlayerSetup(player = player, composableWrapper = composableWrapper)
-        hasExplicitSetUp = true
-    }
-
-    internal fun setDefaultPlayer(player: Player) {
-        playerSetup = PlayerSetup(player = player, composableWrapper = { it() })
     }
 
     /**
      * Captures and plays [composable] as the content of the test host, using the configuration set
-     * with the `setUp` functions.
+     * with [setUpSize], [setUpCreation], and [setUpPlayer].
      *
      * @param composable Remote Compose content to capture and play
      * @throws IllegalStateException if size, creation or player has not been set
      */
     public fun setContent(composable: @RemoteComposable @Composable () -> Unit) {
-        val size = checkNotNull(size) { "setUpSize must be called before setContent(composable)." }
+        val size = checkNotNull(size) { "setUpSize must be called before setContent." }
         val creationSetup =
-            checkNotNull(creationSetup) {
-                "setUpCreation must be called before setContent(composable)."
-            }
+            checkNotNull(creationSetup) { "setUpCreation must be called before setContent." }
         val playerSetup =
-            checkNotNull(playerSetup) {
-                "setUpPlayer must be called before setContent(composable)."
-            }
-        setContentInternal(
-            creation = creationSetup.creation,
-            creationComposableWrapper = creationSetup.composableWrapper,
-            onCoreDocumentCreated = creationSetup.onCoreDocumentCreated,
-            player = playerSetup.player,
-            size = size,
-            playComposableWrapper = playerSetup.composableWrapper,
-            composable = composable,
-        )
-    }
-
-    /**
-     * Captures [composable] via [creation] and renders the resulting document via [player].
-     *
-     * @throws IllegalStateException if any `setUp` function has been called
-     */
-    public fun setContent(
-        creation: Creation,
-        creationComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
-            it()
-        },
-        onCoreDocumentCreated: ((CoreDocument) -> Unit)? = null,
-        player: Player,
-        size: Size,
-        playComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
-            it()
-        },
-        composable: @RemoteComposable @Composable () -> Unit,
-    ) {
-        check(!hasExplicitSetUp) {
-            "Parameterized setContent cannot be combined with setUp functions, because it would " +
-                "ignore the configured setup. Call setContent(composable) instead."
-        }
-        setContentInternal(
-            creation = creation,
-            creationComposableWrapper = creationComposableWrapper,
-            onCoreDocumentCreated = onCoreDocumentCreated,
-            player = player,
-            size = size,
-            playComposableWrapper = playComposableWrapper,
-            composable = composable,
-        )
-    }
-
-    private fun setContentInternal(
-        creation: Creation,
-        creationComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
-            it()
-        },
-        onCoreDocumentCreated: ((CoreDocument) -> Unit)? = null,
-        player: Player,
-        size: Size,
-        playComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
-            it()
-        },
-        composable: @RemoteComposable @Composable () -> Unit,
-    ) {
+            checkNotNull(playerSetup) { "setUpPlayer must be called before setContent." }
         isContentSet = true
         setHostContent {
             val documentState = remember { mutableStateOf<RecordedDocument?>(null) }
             val creationContent: @Composable () -> Unit = {
-                val docState = creation.rememberRemoteDocument(composable = composable)
+                val docState =
+                    creationSetup.creation.rememberRemoteDocument(composable = composable)
                 documentState.value = docState.value
             }
-            creationComposableWrapper(creationContent)
+            creationSetup.composableWrapper(creationContent)
 
             documentState.value?.let {
-                onCoreDocumentCreated?.invoke(it.coreDocument)
+                creationSetup.onCoreDocumentCreated?.invoke(it.coreDocument)
 
                 val playContent: @Composable () -> Unit = {
-                    player.Play(document = it, size = size)
+                    playerSetup.player.Play(document = it, size = size)
                 }
-                playComposableWrapper { playContent() }
+                playerSetup.composableWrapper { playContent() }
             }
         }
     }
@@ -249,10 +165,6 @@ private constructor(
 
     internal fun checkContentNotSet(functionName: String) {
         check(!isContentSet) { "$functionName must be called before setContent." }
-    }
-
-    internal fun markExplicitSetUp() {
-        hasExplicitSetUp = true
     }
 }
 
