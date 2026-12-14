@@ -74,7 +74,7 @@ import androidx.xr.testutils.XrDeviceTest
 import androidx.xr.testutils.performSpatialInteraction
 import androidx.xr.testutils.resetSpatialInteraction
 import androidx.xr.testutils.waitForSettledSpatialTask
-import androidx.xr.testutils.waitForSpatialScene
+import androidx.xr.testutils.waitForSpatialTask
 import androidx.xr.testutils.waitUntil
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -1311,28 +1311,23 @@ class SpatialContinuityTest {
      * visible, and exposes a visible task window leash with world extents in CPM.
      */
     private fun waitForHomeSpaceTaskNode(hostActivity: Activity): SnapshotXrSpace {
-        return checkNotNull(
-            waitForSpatialScene(
-                description = "Activity settled in Home Space with visible task window",
-                timeout = SCENE_TIMEOUT,
-                select = { scene ->
-                    val task =
-                        scene.findTaskByActivity(hostActivity) ?: return@waitForSpatialScene null
-                    if (
-                        !task.isFullSpace &&
-                            task.isSettled(
-                                expectedMainPanelVisible = true,
-                                requireFullSpace = false,
-                            )
-                    ) {
-                        resolveTaskWindowNode(task)
-                    } else {
-                        null
-                    }
-                },
-                until = { it != null },
-            )
-        )
+        return waitForSpatialTask(
+            description = "Activity settled in Home Space with visible task window",
+            activity = hostActivity,
+            timeout = SCENE_TIMEOUT,
+        ) { task ->
+            if (
+                !task.isFullSpace &&
+                    task.isSettled(
+                        expectedMainPanelVisible = true,
+                        requireFullSpace = false,
+                    )
+            ) {
+                task.mainWindowLeash?.takeIf { it.isRendered }
+            } else {
+                null
+            }
+        }
     }
 
     /**
@@ -1368,25 +1363,20 @@ class SpatialContinuityTest {
         expectedWorldPos: Vector3,
         tolerance: Float = CPM_POSE_TOLERANCE_METERS,
     ): SnapshotXrSpace {
-        return checkNotNull(
-            waitForSpatialScene(
-                description =
-                    "${hostActivity.javaClass.simpleName} panel inherits continuity pose " +
-                        "$expectedWorldPos (within ${tolerance}m)",
-                timeout = SCENE_TIMEOUT,
-                select = { scene ->
-                    val task =
-                        scene.findTaskByActivity(hostActivity) ?: return@waitForSpatialScene null
-                    if (!task.isSettled(expectedEmbeddedPanelCount = 1, requireFullSpace = true)) {
-                        return@waitForSpatialScene null
-                    }
-                    visibleEmbeddedPanelNodes(task).singleOrNull()
-                },
-                until = { node ->
-                    node != null && (node.position - expectedWorldPos).length <= tolerance
-                },
-            )
-        )
+        return waitForSpatialTask(
+            description =
+                "${hostActivity.javaClass.simpleName} panel inherits continuity pose " +
+                    "$expectedWorldPos (within ${tolerance}m)",
+            activity = hostActivity,
+            timeout = SCENE_TIMEOUT,
+        ) { task ->
+            if (!task.isSettled(expectedEmbeddedPanelCount = 1, requireFullSpace = true)) {
+                return@waitForSpatialTask null
+            }
+            visibleEmbeddedPanelNodes(task).singleOrNull()?.takeIf { node ->
+                (node.position - expectedWorldPos).length <= tolerance
+            }
+        }
     }
 
     /**
@@ -1401,37 +1391,30 @@ class SpatialContinuityTest {
         expectedWorldPos: Vector3? = null,
         expectedWorldTolerance: Float = CPM_POSE_TOLERANCE_METERS,
     ): SnapshotXrSpace {
-        return checkNotNull(
-            waitForSpatialScene(
-                description =
-                    if (expectedWorldPos != null) {
-                        "Embedded panel leash in CPM aligned with SceneCore Entity pose and " +
-                            "$expectedWorldPos (within ${expectedWorldTolerance}m)"
-                    } else {
-                        "Embedded panel leash in CPM aligned with SceneCore Entity pose"
-                    },
-                timeout = SCENE_TIMEOUT,
-                select = { scene ->
-                    val task =
-                        scene.findTaskByActivity(hostActivity) ?: return@waitForSpatialScene null
-                    if (!task.isSettled(requireFullSpace = true)) return@waitForSpatialScene null
-                    val originNode =
-                        findActiveActivitySpaceOriginNode(task) ?: return@waitForSpatialScene null
-                    val entityActivityPos = readEntityPoseInActivitySpace(entity).translation
-                    val entityWorldPos = originNode.transformPointToWorld(entityActivityPos)
-                    visibleEmbeddedPanelNodes(task)
-                        .minByOrNull { (it.position - entityWorldPos).length }
-                        ?.takeIf { node ->
-                            (node.position - entityWorldPos).length <
-                                ENTITY_CPM_MATCH_TOLERANCE_METERS &&
-                                (expectedWorldPos == null ||
-                                    (node.position - expectedWorldPos).length <=
-                                        expectedWorldTolerance)
-                        }
+        return waitForSpatialTask(
+            description =
+                if (expectedWorldPos != null) {
+                    "Embedded panel leash in CPM aligned with SceneCore Entity pose and " +
+                        "$expectedWorldPos (within ${expectedWorldTolerance}m)"
+                } else {
+                    "Embedded panel leash in CPM aligned with SceneCore Entity pose"
                 },
-                until = { it != null },
-            )
-        )
+            activity = hostActivity,
+            timeout = SCENE_TIMEOUT,
+        ) { task ->
+            if (!task.isSettled(requireFullSpace = true)) return@waitForSpatialTask null
+            val originNode =
+                findActiveActivitySpaceOriginNode(task) ?: return@waitForSpatialTask null
+            val entityActivityPos = readEntityPoseInActivitySpace(entity).translation
+            val entityWorldPos = originNode.transformPointToWorld(entityActivityPos)
+            visibleEmbeddedPanelNodes(task)
+                .minByOrNull { (it.position - entityWorldPos).length }
+                ?.takeIf { node ->
+                    (node.position - entityWorldPos).length < ENTITY_CPM_MATCH_TOLERANCE_METERS &&
+                        (expectedWorldPos == null ||
+                            (node.position - expectedWorldPos).length <= expectedWorldTolerance)
+                }
+        }
     }
 
     /**
@@ -1442,27 +1425,24 @@ class SpatialContinuityTest {
         hostActivity: Activity,
         entity: Entity,
     ): SnapshotXrSpace {
-        return checkNotNull(
-            waitForSpatialScene(
-                description = "Main panel leash in CPM aligned with SpatialMainPanel Entity pose",
-                timeout = SCENE_TIMEOUT,
-                select = { scene ->
-                    val task =
-                        scene.findTaskByActivity(hostActivity) ?: return@waitForSpatialScene null
-                    if (!task.isSettled(expectedMainPanelVisible = true, requireFullSpace = true)) {
-                        return@waitForSpatialScene null
-                    }
-                    val originNode =
-                        findActiveActivitySpaceOriginNode(task) ?: return@waitForSpatialScene null
-                    val entityActivityPos = readEntityPoseInActivitySpace(entity).translation
-                    val expectedWorldPos = originNode.transformPointToWorld(entityActivityPos)
-                    resolveTaskWindowNode(task)?.takeIf {
-                        (it.position - expectedWorldPos).length < ENTITY_CPM_MATCH_TOLERANCE_METERS
-                    }
-                },
-                until = { it != null },
-            )
-        )
+        return waitForSpatialTask(
+            description = "Main panel leash in CPM aligned with SpatialMainPanel Entity pose",
+            activity = hostActivity,
+            timeout = SCENE_TIMEOUT,
+        ) { task ->
+            if (!task.isSettled(expectedMainPanelVisible = true, requireFullSpace = true)) {
+                return@waitForSpatialTask null
+            }
+            val originNode =
+                findActiveActivitySpaceOriginNode(task) ?: return@waitForSpatialTask null
+            val entityActivityPos = readEntityPoseInActivitySpace(entity).translation
+            val expectedWorldPos = originNode.transformPointToWorld(entityActivityPos)
+            task.mainWindowLeash
+                ?.takeIf { it.isRendered }
+                ?.takeIf {
+                    (it.position - expectedWorldPos).length < ENTITY_CPM_MATCH_TOLERANCE_METERS
+                }
+        }
     }
 
     /**
@@ -1470,21 +1450,16 @@ class SpatialContinuityTest {
      * (ensuring `ReformOptions` has attached before injecting drag input).
      */
     private fun waitForMovableEmbeddedPanelNode(hostActivity: Activity): SnapshotXrSpace {
-        return checkNotNull(
-            waitForSpatialScene(
-                description = "Embedded panel becomes movable in CPM before dragging",
-                timeout = SCENE_TIMEOUT,
-                select = { scene ->
-                    val task =
-                        scene.findTaskByActivity(hostActivity) ?: return@waitForSpatialScene null
-                    if (!task.isSettled(expectedEmbeddedPanelCount = 1, requireFullSpace = true)) {
-                        return@waitForSpatialScene null
-                    }
-                    visibleEmbeddedPanelNodes(task).singleOrNull()?.takeIf { it.isMovable }
-                },
-                until = { it != null },
-            )
-        )
+        return waitForSpatialTask(
+            description = "Embedded panel becomes movable in CPM before dragging",
+            activity = hostActivity,
+            timeout = SCENE_TIMEOUT,
+        ) { task ->
+            if (!task.isSettled(expectedEmbeddedPanelCount = 1, requireFullSpace = true)) {
+                return@waitForSpatialTask null
+            }
+            visibleEmbeddedPanelNodes(task).singleOrNull()?.takeIf { it.isMovable }
+        }
     }
 
     /**
@@ -1505,21 +1480,19 @@ class SpatialContinuityTest {
         usedSpatialInteraction = true
         movableNode.performSpatialInteraction { moveNodeBy(delta = delta) }
         composeTestRule.waitForIdle()
-        waitForSpatialScene(
+        waitForSpatialTask(
             description =
                 "Embedded panel moved by at least ${minShiftMeters}m from $initialPosition",
+            activity = activity,
             timeout = SCENE_TIMEOUT,
-            select = { scene ->
-                val task = scene.findTaskByActivity(activity) ?: return@waitForSpatialScene null
-                if (!task.isSettled(expectedEmbeddedPanelCount = 1, requireFullSpace = true)) {
-                    return@waitForSpatialScene null
-                }
-                visibleEmbeddedPanelNodes(task).singleOrNull()?.takeIf {
-                    (it.position - initialPosition).length >= minShiftMeters
-                }
-            },
-            until = { it != null },
-        )
+        ) { task ->
+            if (!task.isSettled(expectedEmbeddedPanelCount = 1, requireFullSpace = true)) {
+                return@waitForSpatialTask null
+            }
+            visibleEmbeddedPanelNodes(task).singleOrNull()?.takeIf {
+                (it.position - initialPosition).length >= minShiftMeters
+            }
+        }
         composeTestRule.waitForIdle()
         // Allow MovableNode.onMoveEnd -> CorePanelEntity placement -> Node.subscribeToTransform ->
         // XrExtensions.setSpatialContinuityHint IPC to settle in WMShell before starting a
@@ -1544,60 +1517,51 @@ class SpatialContinuityTest {
             if (windowNode.isMovable || windowNode.moveAffordanceNodes.any { it.isVisible }) {
                 windowNode
             } else {
-                checkNotNull(
-                    waitForSpatialScene(
-                        description = "Home Space window move affordance attached in CPM",
-                        timeout = SCENE_TIMEOUT,
-                        select = { scene ->
-                            val task =
-                                scene.findTaskByActivity(activity)
-                                    ?: return@waitForSpatialScene null
-                            if (
-                                task.isFullSpace ||
-                                    !task.isSettled(
-                                        expectedMainPanelVisible = true,
-                                        requireFullSpace = false,
-                                    )
-                            ) {
-                                return@waitForSpatialScene null
-                            }
-                            resolveTaskWindowNode(task)?.takeIf { node ->
-                                node.isMovable || node.moveAffordanceNodes.any { it.isVisible }
-                            }
-                        },
-                        until = { it != null },
-                    )
-                )
+                waitForSpatialTask(
+                    description = "Home Space window move affordance attached in CPM",
+                    activity = activity,
+                    timeout = SCENE_TIMEOUT,
+                ) { task ->
+                    if (
+                        task.isFullSpace ||
+                            !task.isSettled(
+                                expectedMainPanelVisible = true,
+                                requireFullSpace = false,
+                            )
+                    ) {
+                        return@waitForSpatialTask null
+                    }
+                    task.mainWindowLeash
+                        ?.takeIf { it.isRendered }
+                        ?.takeIf { node ->
+                            node.isMovable || node.moveAffordanceNodes.any { it.isVisible }
+                        }
+                }
             }
         val initialPosition = movableWindowNode.position
         usedSpatialInteraction = true
         movableWindowNode.performSpatialInteraction { moveNodeBy(delta = delta) }
         composeTestRule.waitForIdle()
         val movedNode =
-            checkNotNull(
-                waitForSpatialScene(
-                    description =
-                        "Home Space window moved by at least ${minShiftMeters}m from $initialPosition",
-                    timeout = SCENE_TIMEOUT,
-                    select = { scene ->
-                        val task =
-                            scene.findTaskByActivity(activity) ?: return@waitForSpatialScene null
-                        if (
-                            task.isFullSpace ||
-                                !task.isSettled(
-                                    expectedMainPanelVisible = true,
-                                    requireFullSpace = false,
-                                )
-                        ) {
-                            return@waitForSpatialScene null
-                        }
-                        resolveTaskWindowNode(task)?.takeIf {
-                            (it.position - initialPosition).length >= minShiftMeters
-                        }
-                    },
-                    until = { it != null },
-                )
-            )
+            waitForSpatialTask(
+                description =
+                    "Home Space window moved by at least ${minShiftMeters}m from $initialPosition",
+                activity = activity,
+                timeout = SCENE_TIMEOUT,
+            ) { task ->
+                if (
+                    task.isFullSpace ||
+                        !task.isSettled(
+                            expectedMainPanelVisible = true,
+                            requireFullSpace = false,
+                        )
+                ) {
+                    return@waitForSpatialTask null
+                }
+                task.mainWindowLeash
+                    ?.takeIf { it.isRendered }
+                    ?.takeIf { (it.position - initialPosition).length >= minShiftMeters }
+            }
         composeTestRule.waitForIdle()
         return movedNode
     }
@@ -1719,14 +1683,6 @@ class SpatialContinuityTest {
         task.embeddedWindowLeashes.filter {
             it.isVisible && it.isActive && it.effectiveSurfaceBoundsInMeters != null
         }
-
-    /**
-     * Resolves the visible top-level task window leash with world extents for [task], preferring
-     * `taskWindowLeash` over `topLevelWindowLeashes`.
-     */
-    private fun resolveTaskWindowNode(task: SnapshotXrSpace): SnapshotXrSpace? =
-        task.taskWindowLeash?.takeIf { it.isVisible && it.worldExtents != null }
-            ?: task.topLevelWindowLeashes.firstOrNull { it.isVisible && it.worldExtents != null }
 
     private fun assertVector3Within(
         actual: Vector3,

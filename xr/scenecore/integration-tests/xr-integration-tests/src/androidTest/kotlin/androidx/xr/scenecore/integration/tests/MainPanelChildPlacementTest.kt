@@ -35,7 +35,7 @@ import androidx.xr.testutils.SnapshotXrSpace
 import androidx.xr.testutils.XrDeviceTest
 import androidx.xr.testutils.createXrSessionRule
 import androidx.xr.testutils.performSpatialInteraction
-import androidx.xr.testutils.waitForSpatialScene
+import androidx.xr.testutils.waitForSpatialTask
 import androidx.xr.testutils.waitUntil
 import com.google.common.truth.Truth.assertThat
 import java.nio.file.Paths
@@ -147,17 +147,12 @@ class MainPanelChildPlacementTest {
     }
 
     private fun awaitMovableMainPanelNode(): SnapshotXrSpace =
-        checkNotNull(
-            waitForSpatialScene(
-                description = "movable main panel",
-                select = { scene ->
-                    scene.findTaskByActivity(sessionRule.activity)?.let { task ->
-                        task.findNode { it.name == MAIN_PANEL_NODE_NAME } ?: task.taskWindowLeash
-                    }
-                },
-                until = { it != null && it.isMovable && it.worldExtents != null },
-            )
-        )
+        waitForSpatialTask(
+            description = "movable main panel",
+            activity = sessionRule.activity,
+        ) { task ->
+            task.mainWindowLeash?.takeIf { it.isRendered && it.isMovable }
+        }
 
     private companion object {
         // From the testapp, except that the "Dragons!" panel is moved right so that it does not

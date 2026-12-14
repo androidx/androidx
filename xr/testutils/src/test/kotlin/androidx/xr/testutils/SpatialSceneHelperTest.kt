@@ -477,4 +477,277 @@ class SpatialSceneHelperTest {
         )
         assertTrue(summary.contains("rootNodes=1"))
     }
+
+    @Test
+    fun spatialNode_isRendered_whenVisibleWithBounds_returnsTrue() {
+        val renderedPanel =
+            SnapshotXrSpace(
+                name = "panel-visible",
+                id = 1,
+                depth = 1,
+                isVisible = true,
+                surfaceBoundsInMeters = Vector2(1.0f, 0.8f),
+            )
+
+        val rendered = renderedPanel.isRendered
+
+        assertTrue(rendered)
+    }
+
+    @Test
+    fun spatialNode_isRendered_whenHidden_returnsFalse() {
+        val hiddenPanel =
+            SnapshotXrSpace(
+                name = "panel-hidden",
+                id = 2,
+                depth = 1,
+                isVisible = false,
+                surfaceBoundsInMeters = Vector2(1.0f, 0.8f),
+            )
+
+        val rendered = hiddenPanel.isRendered
+
+        assertFalse(rendered)
+    }
+
+    @Test
+    fun spatialNode_isRendered_withoutWorldExtents_returnsFalse() {
+        val noBoundsNode = SnapshotXrSpace(name = "empty-node", id = 3, depth = 1, isVisible = true)
+
+        val rendered = noBoundsNode.isRendered
+
+        assertFalse(rendered)
+    }
+
+    @Test
+    fun spatialNode_mainWindowLeash_prefersTaskWindowOverEmbeddedLeashes() {
+        val taskRoot = SnapshotXrSpace(name = "space-root-task-7", id = 1, depth = 0)
+        val embeddedLeash =
+            SnapshotXrSpace(
+                name = "embedded-panel",
+                id = 2,
+                depth = 1,
+                isEmbeddedWindowLeash = true,
+                isVisible = true,
+                surfaceBoundsInMeters = Vector2(1.0f, 0.8f),
+            )
+        val taskLeash = SnapshotXrSpace(name = "task-window-container", id = 3, depth = 1)
+        val taskWindowChild = SnapshotXrSpace(name = "window-task-7", id = 4, depth = 2)
+        taskLeash.addChild(taskWindowChild)
+        taskRoot.addChild(embeddedLeash)
+        taskRoot.addChild(taskLeash)
+
+        val selected = taskRoot.mainWindowLeash
+
+        assertEquals(taskLeash, selected)
+    }
+
+    @Test
+    fun spatialNode_mainWindowLeash_returnsStandaloneMainPanelLeashNode() {
+        val taskRoot = SnapshotXrSpace(name = "space-root-task-7", id = 1, depth = 0)
+        val embeddedLeash =
+            SnapshotXrSpace(
+                name = "embedded-panel",
+                id = 2,
+                depth = 1,
+                isEmbeddedWindowLeash = true,
+                isVisible = true,
+                surfaceBoundsInMeters = Vector2(1.0f, 0.8f),
+            )
+        val mainPanelLeash =
+            SnapshotXrSpace(
+                name = "MainPanelAndTaskWindowLeashNode",
+                id = 3,
+                depth = 1,
+                isVisible = true,
+                surfaceBoundsInMeters = Vector2(1.2f, 0.9f),
+            )
+        taskRoot.addChild(embeddedLeash)
+        taskRoot.addChild(mainPanelLeash)
+
+        val selected = taskRoot.mainWindowLeash
+
+        assertEquals(mainPanelLeash, selected)
+    }
+
+    @Test
+    fun spatialNode_mainWindowLeash_prefersRenderedOverVisibleWithoutBoundsTaskWindowLeash() {
+        val taskRoot = SnapshotXrSpace(name = "space-root-task-7", id = 1, depth = 0)
+        val visibleOnlyTaskLeash =
+            SnapshotXrSpace(name = "visible-task-leash", id = 2, depth = 1, isVisible = true)
+        visibleOnlyTaskLeash.addChild(
+            SnapshotXrSpace(name = "window-task-7-old", id = 3, depth = 2)
+        )
+        val renderedTaskLeash =
+            SnapshotXrSpace(
+                name = "rendered-task-leash",
+                id = 4,
+                depth = 1,
+                isVisible = true,
+                surfaceBoundsInMeters = Vector2(1.2f, 0.9f),
+            )
+        renderedTaskLeash.addChild(SnapshotXrSpace(name = "window-task-7-new", id = 5, depth = 2))
+        taskRoot.addChild(visibleOnlyTaskLeash)
+        taskRoot.addChild(renderedTaskLeash)
+
+        val selected = taskRoot.mainWindowLeash
+
+        assertEquals(renderedTaskLeash, selected)
+    }
+
+    @Test
+    fun spatialNode_mainWindowLeash_prefersVisibleOverHiddenTaskWindowLeash() {
+        val taskRoot = SnapshotXrSpace(name = "space-root-task-7", id = 1, depth = 0)
+        val hiddenTaskLeash =
+            SnapshotXrSpace(name = "hidden-task-leash", id = 2, depth = 1, isVisible = false)
+        hiddenTaskLeash.addChild(SnapshotXrSpace(name = "window-task-7-old", id = 3, depth = 2))
+        val visibleOnlyTaskLeash =
+            SnapshotXrSpace(name = "visible-task-leash", id = 4, depth = 1, isVisible = true)
+        visibleOnlyTaskLeash.addChild(
+            SnapshotXrSpace(name = "window-task-7-new", id = 5, depth = 2)
+        )
+        taskRoot.addChild(hiddenTaskLeash)
+        taskRoot.addChild(visibleOnlyTaskLeash)
+
+        val selected = taskRoot.mainWindowLeash
+
+        assertEquals(visibleOnlyTaskLeash, selected)
+    }
+
+    @Test
+    fun spatialNode_mainWindowLeash_whenOnlyEmbeddedLeashesExist_returnsNull() {
+        val taskRoot = SnapshotXrSpace(name = "space-root-task-8", id = 10, depth = 0)
+        val embeddedPanel =
+            SnapshotXrSpace(
+                name = "embedded-panel",
+                id = 11,
+                depth = 1,
+                isEmbeddedWindowLeash = true,
+                isVisible = true,
+                surfaceBoundsInMeters = Vector2(1.0f, 0.8f),
+            )
+        taskRoot.addChild(embeddedPanel)
+
+        val selected = taskRoot.mainWindowLeash
+
+        assertNull(selected)
+    }
+
+    @Test
+    fun spatialNode_mainWindowLeash_whenOnlyActivityWindowLeashesExist_returnsNull() {
+        val taskRoot = SnapshotXrSpace(name = "space-root-task-8", id = 10, depth = 0)
+        val activityLeash =
+            SnapshotXrSpace(
+                name = "activity-window-container",
+                id = 11,
+                depth = 1,
+                isVisible = true,
+                surfaceBoundsInMeters = Vector2(1.0f, 0.8f),
+            )
+        activityLeash.addChild(SnapshotXrSpace(name = "task-8-window", id = 12, depth = 2))
+        taskRoot.addChild(activityLeash)
+
+        val selected = taskRoot.mainWindowLeash
+
+        assertNull(selected)
+    }
+
+    @Test
+    fun spatialNode_mainWindowLeash_prefersHiddenMainPanelOverRenderedActivityWindowLeash() {
+        val taskRoot = SnapshotXrSpace(name = "space-root-task-8", id = 10, depth = 0)
+        val hiddenMainPanelLeash =
+            SnapshotXrSpace(
+                name = "MainPanelAndTaskWindowLeashNode",
+                id = 11,
+                depth = 1,
+                isVisible = false,
+            )
+        val activityLeash =
+            SnapshotXrSpace(
+                name = "activity-window-container",
+                id = 12,
+                depth = 1,
+                isVisible = true,
+                surfaceBoundsInMeters = Vector2(1.0f, 0.8f),
+            )
+        activityLeash.addChild(SnapshotXrSpace(name = "task-8-window", id = 13, depth = 2))
+        taskRoot.addChild(hiddenMainPanelLeash)
+        taskRoot.addChild(activityLeash)
+
+        val selected = taskRoot.mainWindowLeash
+
+        assertEquals(hiddenMainPanelLeash, selected)
+    }
+
+    @Test
+    fun spatialNode_mainWindowLeash_ignoresEmbeddedActivityPanelWithOtherTaskId() {
+        val taskRoot = SnapshotXrSpace(name = "space-root-task-8", id = 10, depth = 0)
+        val activityPanelLeash =
+            SnapshotXrSpace(
+                name = "ActivityPanel-591da36e-4b21-4e7c-9213-bda54618d1e4",
+                id = 11,
+                depth = 1,
+                isVisible = true,
+                surfaceBoundsInMeters = Vector2(1.0f, 0.8f),
+            )
+        activityPanelLeash.addChild(SnapshotXrSpace(name = "window-task-999", id = 12, depth = 2))
+        taskRoot.addChild(activityPanelLeash)
+
+        assertNull(taskRoot.mainWindowLeash)
+
+        val hiddenMainPanelLeash =
+            SnapshotXrSpace(
+                name = "MainPanelAndTaskWindowLeashNode",
+                id = 13,
+                depth = 1,
+                isVisible = false,
+            )
+        taskRoot.addChild(hiddenMainPanelLeash)
+
+        assertEquals(hiddenMainPanelLeash, taskRoot.mainWindowLeash)
+    }
+
+    @Test
+    fun spatialNode_isSettled_usesMainWindowLeashVisibilityInsteadOfEmbeddedActivityPanel() {
+        val taskRoot =
+            SnapshotXrSpace(
+                name = "space-root-task-8",
+                id = 10,
+                depth = 0,
+                isVisible = true,
+                isActive = true,
+            )
+        val spatialTransform =
+            SnapshotXrSpace(
+                name = "space-transform-spatial-8",
+                id = 11,
+                depth = 1,
+                isVisible = true,
+                isActive = true,
+            )
+        val activityPanelLeash =
+            SnapshotXrSpace(
+                name = "ActivityPanel-591da36e-4b21-4e7c-9213-bda54618d1e4",
+                id = 12,
+                depth = 2,
+                isVisible = true,
+                surfaceBoundsInMeters = Vector2(1.0f, 0.8f),
+            )
+        activityPanelLeash.addChild(
+            SnapshotXrSpace(name = "window-task-999", id = 13, depth = 3, isVisible = true)
+        )
+        val hiddenMainPanel =
+            SnapshotXrSpace(
+                name = "MainPanelAndTaskWindowLeashNode",
+                id = 14,
+                depth = 2,
+                isVisible = false,
+            )
+        spatialTransform.addChild(activityPanelLeash)
+        spatialTransform.addChild(hiddenMainPanel)
+        taskRoot.addChild(spatialTransform)
+
+        assertFalse(taskRoot.isSettled(expectedMainPanelVisible = true))
+        assertTrue(taskRoot.isSettled(expectedMainPanelVisible = false))
+    }
 }

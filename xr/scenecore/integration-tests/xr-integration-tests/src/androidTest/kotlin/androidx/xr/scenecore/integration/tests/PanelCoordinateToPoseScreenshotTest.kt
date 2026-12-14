@@ -38,7 +38,7 @@ import androidx.xr.testutils.XrDeviceTest
 import androidx.xr.testutils.XrScreenshotTestRule
 import androidx.xr.testutils.assertAgainstGolden
 import androidx.xr.testutils.createXrSessionRule
-import androidx.xr.testutils.waitForSpatialScene
+import androidx.xr.testutils.waitForSpatialTask
 import java.nio.file.Paths
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
@@ -197,35 +197,29 @@ class PanelCoordinateToPoseScreenshotTest {
     private fun awaitVisiblePanelAndGltfSubspace(
         expectedAspectRatio: Float? = null
     ): SnapshotXrSpace =
-        checkNotNull(
-            waitForSpatialScene(
-                description = "off-center panel '$PANEL_NAME' and glTF subspace to become visible",
-                timeout = SCENE_TIMEOUT,
-                pollInterval = POLL_INTERVAL,
-                select = { spatialScene ->
-                    val task = spatialScene.findTaskByActivity(sessionRule.activity)
-                    val leash = task?.embeddedWindowLeashes?.firstOrNull { it.name == PANEL_NAME }
-                    val extents = leash?.worldExtents
-                    if (
-                        task != null &&
-                            task.isFullSpace &&
-                            task.taskWindowLeash?.isVisible != true &&
-                            task.subspaceNodes.count { it.isVisible } == 1 &&
-                            leash != null &&
-                            leash.isVisible &&
-                            extents != null &&
-                            (expectedAspectRatio == null ||
-                                abs(extents.x / extents.y - expectedAspectRatio) <=
-                                    ASPECT_RATIO_TOLERANCE)
-                    ) {
-                        leash
-                    } else {
-                        null
-                    }
-                },
-                until = { it != null },
-            )
-        )
+        waitForSpatialTask(
+            description = "off-center panel '$PANEL_NAME' and glTF subspace to become visible",
+            activity = sessionRule.activity,
+            timeout = SCENE_TIMEOUT,
+            pollInterval = POLL_INTERVAL,
+        ) { task ->
+            val leash =
+                task.embeddedWindowLeashes.firstOrNull { it.name == PANEL_NAME && it.isRendered }
+            val extents = leash?.worldExtents
+            if (
+                task.isFullSpace &&
+                    task.taskWindowLeash?.isVisible != true &&
+                    task.subspaceNodes.count { it.isVisible } == 1 &&
+                    leash != null &&
+                    extents != null &&
+                    (expectedAspectRatio == null ||
+                        abs(extents.x / extents.y - expectedAspectRatio) <= ASPECT_RATIO_TOLERANCE)
+            ) {
+                leash
+            } else {
+                null
+            }
+        }
 
     private companion object {
         const val PANEL_NAME = "screenshotCoordPanel"

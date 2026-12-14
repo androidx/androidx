@@ -51,7 +51,7 @@ import androidx.xr.testutils.XrSessionRule
 import androidx.xr.testutils.createXrSessionRule
 import androidx.xr.testutils.performSpatialInteraction
 import androidx.xr.testutils.resetSpatialInteraction
-import androidx.xr.testutils.waitForSpatialScene
+import androidx.xr.testutils.waitForSpatialTask
 import androidx.xr.testutils.waitUntil
 import com.google.common.truth.Truth.assertThat
 import java.nio.file.Paths
@@ -791,27 +791,25 @@ class PanelCoordinateToPoseTest {
                 }
             }
             val initialNode =
-                checkNotNull(
-                    waitForSpatialScene(
-                        description = "ActivityPanel '$panelName' settled in CPM",
-                        timeout = SCENE_TIMEOUT,
-                        pollInterval = POLL_INTERVAL,
-                        select = { spatialScene ->
-                            spatialScene.findTaskByActivity(hostActivity)?.findNode {
-                                it.name == panelName &&
-                                    it.isVisible &&
-                                    it.worldExtents != null &&
-                                    it.effectiveSurfaceBoundsInPixels != null
-                            }
-                        },
-                        until = { node ->
-                            val boundsPx = node?.effectiveSurfaceBoundsInPixels
+                waitForSpatialTask(
+                    description = "ActivityPanel '$panelName' settled in CPM",
+                    activity = hostActivity,
+                    timeout = SCENE_TIMEOUT,
+                    pollInterval = POLL_INTERVAL,
+                ) { task ->
+                    task
+                        .findNode {
+                            it.name == panelName &&
+                                it.isRendered &&
+                                it.effectiveSurfaceBoundsInPixels != null
+                        }
+                        ?.takeIf { node ->
+                            val boundsPx = node.effectiveSurfaceBoundsInPixels
                             boundsPx != null &&
                                 abs(boundsPx.x - ACTIVITY_PANEL_PIXELS.width) <= PIXEL_TOLERANCE &&
                                 abs(boundsPx.y - ACTIVITY_PANEL_PIXELS.height) <= PIXEL_TOLERANCE
-                        },
-                    )
-                )
+                        }
+                }
             val initialExtents = checkNotNull(initialNode.worldExtents)
 
             val density = scene.virtualPixelDensity
@@ -862,28 +860,24 @@ class PanelCoordinateToPoseTest {
                 IntSize2d(ACTIVITY_PANEL_PIXELS.width / 2, ACTIVITY_PANEL_PIXELS.height)
             sessionRule.onMainThread { activityPanel.sizeInPixels = resizedPixels }
             val resizedNode =
-                checkNotNull(
-                    waitForSpatialScene(
-                        description =
-                            "ActivityPanel '$panelName' CPM bounds updated to $resizedPixels",
-                        timeout = SCENE_TIMEOUT,
-                        pollInterval = POLL_INTERVAL,
-                        select = { spatialScene ->
-                            spatialScene.findTaskByActivity(hostActivity)?.findNode {
-                                it.name == panelName && it.isVisible
-                            }
-                        },
-                        until = { node ->
-                            val boundsPx = node?.effectiveSurfaceBoundsInPixels
-                            val extents = node?.worldExtents
+                waitForSpatialTask(
+                    description = "ActivityPanel '$panelName' CPM bounds updated to $resizedPixels",
+                    activity = hostActivity,
+                    timeout = SCENE_TIMEOUT,
+                    pollInterval = POLL_INTERVAL,
+                ) { task ->
+                    task
+                        .findNode { it.name == panelName && it.isVisible }
+                        ?.takeIf { node ->
+                            val boundsPx = node.effectiveSurfaceBoundsInPixels
+                            val extents = node.worldExtents
                             boundsPx != null &&
                                 extents != null &&
                                 abs(boundsPx.x - resizedPixels.width) <= PIXEL_TOLERANCE &&
                                 abs(boundsPx.y - resizedPixels.height) <= PIXEL_TOLERANCE &&
                                 extents.x < initialExtents.x
-                        },
-                    )
-                )
+                        }
+                }
             val resizedBoundsPx = checkNotNull(resizedNode.effectiveSurfaceBoundsInPixels)
             assertThat(resizedBoundsPx.x)
                 .isWithin(PIXEL_TOLERANCE)
@@ -1059,26 +1053,21 @@ class PanelCoordinateToPoseTest {
         activity: ComponentActivity,
         panelName: String,
     ): SnapshotXrSpace =
-        checkNotNull(
-            waitForSpatialScene(
-                description = "resizable spatial panel '$panelName' with settled extents",
-                timeout = SCENE_TIMEOUT,
-                pollInterval = POLL_INTERVAL,
-                select = { spatialScene ->
-                    spatialScene.findTaskByActivity(activity)?.embeddedWindowLeashes?.firstOrNull {
-                        it.name == panelName
-                    }
-                },
-                until = { node ->
-                    // A new panel fades in, so also wait until it and its surface are visible.
-                    node != null &&
-                        node.isResizable &&
-                        node.worldExtents != null &&
-                        node.hasVisibleAlpha() &&
-                        node.primarySurfaceNode?.hasVisibleAlpha() != false
-                },
-            )
-        )
+        waitForSpatialTask(
+            description = "resizable spatial panel '$panelName' with settled extents",
+            activity = activity,
+            timeout = SCENE_TIMEOUT,
+            pollInterval = POLL_INTERVAL,
+        ) { task ->
+            task.embeddedWindowLeashes.firstOrNull { node ->
+                // A new panel fades in, so also wait until it and its surface are visible.
+                node.name == panelName &&
+                    node.isResizable &&
+                    node.worldExtents != null &&
+                    node.hasVisibleAlpha() &&
+                    node.primarySurfaceNode?.hasVisibleAlpha() != false
+            }
+        }
 
     /** Whether this node's `computedAlpha` is above zero, treating a missing value as visible. */
     private fun SnapshotXrSpace.hasVisibleAlpha(): Boolean =
