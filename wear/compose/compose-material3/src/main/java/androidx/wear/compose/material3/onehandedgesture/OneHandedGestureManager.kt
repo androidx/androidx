@@ -19,9 +19,14 @@ package androidx.wear.compose.material3.onehandedgesture
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Resources
+import android.hardware.display.DisplayManager
+import android.os.Handler
+import android.os.Looper
+import android.view.Display
 import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.DrawableRes
+import androidx.annotation.VisibleForTesting
 import androidx.collection.MutableIntObjectMap
 import androidx.collection.intListOf
 import androidx.collection.mutableIntObjectMapOf
@@ -31,6 +36,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.AndroidUiDispatcher
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.center
 import androidx.compose.ui.unit.toOffset
@@ -48,9 +54,12 @@ import com.google.wear.input.GestureInputManager
 import java.util.function.Consumer
 import kotlin.collections.mutableMapOf
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /**
@@ -60,7 +69,10 @@ import kotlinx.coroutines.launch
 internal val LocalOneHandedGestureManager: ProvidableCompositionLocal<OneHandedGestureManager> =
     compositionLocalWithComputedDefaultOf {
         if (cachedGestureManager == null) {
-            cachedGestureManager = OneHandedGestureManagerImpl()
+            cachedGestureManager =
+                OneHandedGestureManagerImpl(
+                    displayMonitor = DisplayMonitorImpl(LocalContext.currentValue)
+                )
         }
         cachedGestureManager!!
     }
@@ -181,6 +193,17 @@ internal interface OneHandedGestureManager {
     fun notifyIndicatorShown(gestureConfiguration: OneHandedGestureConfiguration)
 
     /**
+     * Runs the gesture indicator animation [block].
+     *
+     * The [block] is not run if the display is not on (e.g. in ambient mode or with the screen
+     * off), and it is cancelled if the display leaves the on state while it is running, as the user
+     * can't see the indicator. In both cases this function returns normally.
+     *
+     * @param block The indicator animation.
+     */
+    suspend fun runIndicator(block: suspend CoroutineScope.() -> Unit)
+
+    /**
      * Retrieves the gesture indicator data for the specified [OneHandedGestureConfiguration].
      *
      * @param gestureConfiguration The [OneHandedGestureConfiguration] to look up.
@@ -209,6 +232,7 @@ internal interface OneHandedGestureManager {
 }
 
 internal class OneHandedGestureManagerImpl(
+    private val displayMonitor: DisplayMonitor,
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + AndroidUiDispatcher.Main),
     val gestureInputManager: SdkGestureInputManager = SdkGestureInputManagerImpl(),
 ) : OneHandedGestureManager {
@@ -243,6 +267,7 @@ internal class OneHandedGestureManagerImpl(
                         isOverlayProvider = { config ->
                             indicatorRegistry[config]?.indicator?.isFloating ?: false
                         },
+                        isDisplayOn = { displayMonitor.isDisplayOn },
                     )
                 },
             )
@@ -326,10 +351,41 @@ internal class OneHandedGestureManagerImpl(
     }
 
     override fun notifyIndicatorShown(gestureConfiguration: OneHandedGestureConfiguration) {
+        // An indicator that finished while the display was not on (e.g. in ambient mode) was not
+        // seen by the user, so it must not count towards the indicator display limits.
+        if (!displayMonitor.isDisplayOn) {
+            return
+        }
+
         gestureInputManager.notifyIndicatorShown(
             gestureConfiguration.gestureId,
             toSdkGestureAction(gestureConfiguration.action),
         )
+    }
+
+    override suspend fun runIndicator(block: suspend CoroutineScope.() -> Unit) {
+        // Don't show the indicator when the display is not on (e.g. in ambient mode).
+        if (!displayMonitor.isDisplayOn) {
+            return
+        }
+
+        coroutineScope {
+            ensureActive()
+            val indicatorJob = launch(start = CoroutineStart.LAZY, block = block)
+            val unregister = displayMonitor.registerDisplayOffHandler { indicatorJob.cancel() }
+            try {
+                // Re-check after registering in case the display turned off before the listener
+                // was registered.
+                if (!displayMonitor.isDisplayOn) {
+                    indicatorJob.cancel()
+                    return@coroutineScope
+                }
+                indicatorJob.start()
+                indicatorJob.join()
+            } finally {
+                unregister()
+            }
+        }
     }
 
     override fun getRegisteredGestureIndicator(
@@ -371,6 +427,7 @@ internal class GestureRegistry(
     private val scope: CoroutineScope,
     private val gestureInputManager: SdkGestureInputManager,
     private val isOverlayProvider: (OneHandedGestureConfiguration) -> Boolean,
+    private val isDisplayOn: () -> Boolean,
 ) {
     val numberOfRegisteredGestures: Int
         get() = registeredGestures.size
@@ -504,6 +561,12 @@ internal class GestureRegistry(
             prioritizedGestures.fastForEach { gesture ->
                 delay(maxOf(0L, gesture.showIndicatorDelayMillis - elapsedMillis))
                 elapsedMillis = gesture.showIndicatorDelayMillis
+
+                // Don't query or show the indicator while the user can't see it (e.g. in ambient
+                // mode), so that it isn't counted as shown.
+                if (!isDisplayOn()) {
+                    return@fastForEach
+                }
 
                 val gestureConfig = gesture.gestureConfiguration
                 // Check whether to show the indicator, based on whether it is an
@@ -889,6 +952,100 @@ internal class SdkGestureInputManagerImpl : SdkGestureInputManager {
             }
         } catch (t: Throwable) {}
         gestureInputManagerAttemptedToBeCreated = true
+    }
+}
+
+/**
+ * Monitors whether the display is currently on.
+ *
+ * The display is taken to be 'On' when it is not in ambient mode and the screen is not off.
+ */
+internal interface DisplayMonitor {
+    /** Whether the display is currently on. */
+    val isDisplayOn: Boolean
+
+    /**
+     * Registers [handler] to be invoked when display changes are observed while [isDisplayOn] is
+     * `false` (for example, in ambient mode, when the screen is off, or when the display is
+     * suspended). May be invoked multiple times while [isDisplayOn] remains `false`, so [handler]
+     * must be idempotent.
+     *
+     * @return A callback that unregisters the listener.
+     */
+    fun registerDisplayOffHandler(handler: () -> Unit): () -> Unit
+}
+
+/**
+ * [DisplayMonitor] backed by [DisplayManager] and [DisplayManager.DisplayListener].
+ *
+ * Monitors [Display.DEFAULT_DISPLAY] (Wear devices have a single default display). Considers the
+ * display on while the device is fully awake or in interactive doze, and not on in ambient mode,
+ * when the screen is off, or when the display is suspended. Defaults to `true` when the display
+ * state is unknown, unavailable, or unrecognized.
+ */
+internal class DisplayMonitorImpl
+@VisibleForTesting
+constructor(
+    private val getDisplayState: () -> Int?,
+    private val registerDisplayListener: ((DisplayManager.DisplayListener, Handler) -> Unit)?,
+    private val unregisterDisplayListener: (DisplayManager.DisplayListener) -> Unit,
+) : DisplayMonitor {
+    constructor(
+        context: Context
+    ) : this(
+        displayManager =
+            ContextCompat.getSystemService(
+                context.applicationContext ?: context,
+                DisplayManager::class.java,
+            )
+    )
+
+    private constructor(
+        displayManager: DisplayManager?
+    ) : this(
+        getDisplayState = { displayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.state },
+        registerDisplayListener =
+            displayManager?.let { manager ->
+                { listener, handler -> manager.registerDisplayListener(listener, handler) }
+            },
+        unregisterDisplayListener = { listener ->
+            displayManager?.unregisterDisplayListener(listener)
+        },
+    )
+
+    private val mainHandler: Handler by
+        lazy(LazyThreadSafetyMode.SYNCHRONIZED) { Handler(Looper.getMainLooper()) }
+
+    override val isDisplayOn: Boolean
+        get() =
+            when (getDisplayState()) {
+                Display.STATE_OFF,
+                Display.STATE_DOZE,
+                Display.STATE_DOZE_SUSPEND,
+                Display.STATE_ON_SUSPEND -> false
+                else -> true
+            }
+
+    /**
+     * Dispatches [handler] callbacks on the main thread, so callbacks may race with off-main-thread
+     * unregistration.
+     */
+    override fun registerDisplayOffHandler(handler: () -> Unit): () -> Unit {
+        val registerFn = registerDisplayListener ?: return {}
+        val listener =
+            object : DisplayManager.DisplayListener {
+                override fun onDisplayAdded(displayId: Int) {}
+
+                override fun onDisplayRemoved(displayId: Int) {}
+
+                override fun onDisplayChanged(displayId: Int) {
+                    if (displayId == Display.DEFAULT_DISPLAY && !isDisplayOn) {
+                        handler()
+                    }
+                }
+            }
+        registerFn(listener, mainHandler)
+        return { unregisterDisplayListener(listener) }
     }
 }
 

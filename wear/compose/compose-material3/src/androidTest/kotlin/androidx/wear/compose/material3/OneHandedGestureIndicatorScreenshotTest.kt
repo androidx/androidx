@@ -42,6 +42,7 @@ import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.material3.internal.Icons
 import androidx.wear.compose.material3.internal.LocalWristOrientation
 import androidx.wear.compose.material3.internal.WristOrientation
+import androidx.wear.compose.material3.onehandedgesture.DisplayMonitor
 import androidx.wear.compose.material3.onehandedgesture.GestureHintDrawable
 import androidx.wear.compose.material3.onehandedgesture.INDICATOR_ANIMATION_START_DELAY_MILLIS
 import androidx.wear.compose.material3.onehandedgesture.LocalOneHandedGestureManager
@@ -237,7 +238,14 @@ class OneHandedGestureIndicatorScreenshotTest {
         rule.setContentWithTheme {
             scope = rememberCoroutineScope()
             val gestureManager =
-                remember(scope) { OneHandedGestureManagerImpl(scope, SdkGestureInputManagerMock()) }
+                remember(scope) {
+                    OneHandedGestureManagerImpl(
+                        scope = scope,
+                        gestureInputManager = SdkGestureInputManagerMock(),
+                        // Don't depend on whether the device screen is on.
+                        displayMonitor = AlwaysOnDisplayMonitor,
+                    )
+                }
 
             CompositionLocalProvider(
                 LocalLayoutDirection provides layoutDirection,
@@ -257,6 +265,12 @@ class OneHandedGestureIndicatorScreenshotTest {
             screenshotRule,
             testTagNode = rule.onAllNodes(hasTestTag(TEST_TAG), true).onFirst(),
         )
+    }
+
+    private object AlwaysOnDisplayMonitor : DisplayMonitor {
+        override val isDisplayOn: Boolean = true
+
+        override fun registerDisplayOffHandler(handler: () -> Unit): () -> Unit = {}
     }
 
     private class SdkGestureInputManagerMock : SdkGestureInputManager {
