@@ -17,6 +17,7 @@
 package androidx.compose.remote.generator
 
 import androidx.kruth.assertThat
+import kotlin.test.assertFailsWith
 import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -157,5 +158,88 @@ class JsonSchemaParserTest {
                 "PathEffect MissingFieldsEffect must specify a fields array",
                 "PathEffect NonArrayFieldsEffect must specify a fields array",
             )
+    }
+
+    @Test
+    fun parseAndValidate_graphicsLayerConstants() {
+        val withConstants =
+            baseSchemaJson(
+                extraTopLevel =
+                    """
+                    "graphicsLayerConstants": {
+                      "shape": { "RECTANGLE": 0, "CIRCLE": 1 },
+                      "tileMode": { "CLAMP": 0 }
+                    }
+                    """
+                        .trimIndent()
+            )
+        assertThat(JsonSchemaParser.validate(JSONObject(withConstants))).isEmpty()
+
+        val schema = parseJson(withConstants)
+        assertThat(schema.graphicsLayerConstants["shape"])
+            .isEqualTo(mapOf("RECTANGLE" to 0, "CIRCLE" to 1))
+        assertThat(schema.graphicsLayerConstants["tileMode"]).isEqualTo(mapOf("CLAMP" to 0))
+
+        assertThat(parseJson(baseSchemaJson()).graphicsLayerConstants).isEmpty()
+    }
+
+    @Test
+    fun validate_rejectsMalformedGraphicsLayerConstants() {
+        val nonObjectTopLevel = baseSchemaJson(extraTopLevel = "\"graphicsLayerConstants\": [1, 2]")
+        assertThat(JsonSchemaParser.validate(JSONObject(nonObjectTopLevel)))
+            .containsExactly("graphicsLayerConstants must be an object")
+
+        val badConstants =
+            baseSchemaJson(
+                extraTopLevel =
+                    """
+                    "graphicsLayerConstants": {
+                      "notAnObject": 42,
+                      "shape": {
+                        "FRACTIONAL": 1.5,
+                        "STRING_VAL": "1",
+                        "BOOL_VAL": true
+                      }
+                    }
+                    """
+                        .trimIndent()
+            )
+        assertThat(JsonSchemaParser.validate(JSONObject(badConstants)))
+            .containsExactly(
+                "graphicsLayerConstants['notAnObject'] must be an object",
+                "graphicsLayerConstants['shape']['FRACTIONAL'] must be an integer",
+                "graphicsLayerConstants['shape']['STRING_VAL'] must be an integer",
+                "graphicsLayerConstants['shape']['BOOL_VAL'] must be an integer",
+            )
+    }
+
+    @Test
+    fun parseString_rejectsNonIntegerGraphicsLayerConstants() {
+        for ((constKey, badValue) in
+            listOf(
+                "FRACTIONAL" to "1.5",
+                "STRING_VAL" to "\"42\"",
+                "BOOL_VAL" to "true",
+                "OVERFLOW" to "3000000000",
+            )) {
+            val json =
+                baseSchemaJson(
+                    extraTopLevel =
+                        """
+                        "graphicsLayerConstants": {
+                          "shape": { "$constKey": $badValue }
+                        }
+                        """
+                            .trimIndent()
+                )
+            val err =
+                assertFailsWith<IllegalArgumentException>(
+                    "Expected failure for graphicsLayerConstants['shape']['$constKey'] = $badValue"
+                ) {
+                    JsonSchemaParser.parseString(json)
+                }
+            assertThat(err.message)
+                .contains("graphicsLayerConstants['shape']['$constKey'] must be an integer")
+        }
     }
 }

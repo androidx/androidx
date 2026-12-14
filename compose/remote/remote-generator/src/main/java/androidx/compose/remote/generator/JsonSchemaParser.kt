@@ -190,6 +190,8 @@ public object JsonSchemaParser {
             }
         }
 
+        val graphicsLayerConstants = parseGraphicsLayerConstants(root)
+
         val idEncoding =
             if (root.has("idEncoding")) {
                 val obj = root.getJSONObject("idEncoding")
@@ -465,6 +467,7 @@ public object JsonSchemaParser {
             animationSpec = animationSpec,
             pathEffects = pathEffects,
             reservedOpcodes = reservedOpcodes,
+            graphicsLayerConstants = graphicsLayerConstants,
         )
     }
 
@@ -824,14 +827,7 @@ public object JsonSchemaParser {
             var prevResId = -1
             for (i in 0 until resArr.length()) {
                 val rObj = resArr.getJSONObject(i)
-                val rawId = rObj.opt("id")
-                val rId: Int? =
-                    when (rawId) {
-                        is Int -> rawId
-                        is Long ->
-                            if (rawId in Int.MIN_VALUE..Int.MAX_VALUE) rawId.toInt() else null
-                        else -> null
-                    }
+                val rId = extractExactIntOrNull(rObj.opt("id"))
                 val rName = rObj.opt("name") as? String
                 if (rId == null) {
                     errors.add("Reserved opcode at index $i must specify an integer id")
@@ -890,6 +886,9 @@ public object JsonSchemaParser {
                 }
             }
         }
+
+        // 11. Graphics layer constants validation
+        validateGraphicsLayerConstants(root, errors)
 
         return errors
     }
@@ -1212,4 +1211,54 @@ public object JsonSchemaParser {
             resolvedAfter = resolvedAfter,
         )
     }
+
+    private fun parseGraphicsLayerConstants(root: JSONObject): Map<String, Map<String, Int>> {
+        if (!root.has("graphicsLayerConstants")) return emptyMap()
+        val graphicsLayerConstants = linkedMapOf<String, Map<String, Int>>()
+        val glObj = root.getJSONObject("graphicsLayerConstants")
+        for (groupKey in glObj.keys()) {
+            val groupObj = glObj.getJSONObject(groupKey)
+            val entries = linkedMapOf<String, Int>()
+            for (constKey in groupObj.keys()) {
+                val raw = groupObj.opt(constKey)
+                entries[constKey] =
+                    extractExactIntOrNull(raw)
+                        ?: throw IllegalArgumentException(
+                            "graphicsLayerConstants['$groupKey']['$constKey'] " +
+                                "must be an integer, got $raw"
+                        )
+            }
+            graphicsLayerConstants[groupKey] = entries
+        }
+        return graphicsLayerConstants
+    }
+
+    private fun validateGraphicsLayerConstants(root: JSONObject, errors: MutableList<String>) {
+        if (!root.has("graphicsLayerConstants")) return
+        val glObj = root.optJSONObject("graphicsLayerConstants")
+        if (glObj == null) {
+            errors.add("graphicsLayerConstants must be an object")
+            return
+        }
+        for (groupKey in glObj.keys()) {
+            val groupObj = glObj.optJSONObject(groupKey)
+            if (groupObj == null) {
+                errors.add("graphicsLayerConstants['$groupKey'] must be an object")
+                continue
+            }
+            for (constKey in groupObj.keys()) {
+                if (extractExactIntOrNull(groupObj.opt(constKey)) == null) {
+                    val path = "graphicsLayerConstants['$groupKey']['$constKey']"
+                    errors.add("$path must be an integer")
+                }
+            }
+        }
+    }
+
+    private fun extractExactIntOrNull(raw: Any?): Int? =
+        when (raw) {
+            is Int -> raw
+            is Long -> if (raw in Int.MIN_VALUE..Int.MAX_VALUE) raw.toInt() else null
+            else -> null
+        }
 }

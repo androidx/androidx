@@ -157,6 +157,14 @@
       "type": "object",
       "additionalProperties": { "type": "integer" }
     },
+    "graphicsLayerConstants": {
+      "type": "object",
+      "description": "Named integer constant groups for graphics layer properties.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": { "type": "integer" }
+      }
+    },
     "reservedOpcodes": {
       "type": "array",
       "items": {
