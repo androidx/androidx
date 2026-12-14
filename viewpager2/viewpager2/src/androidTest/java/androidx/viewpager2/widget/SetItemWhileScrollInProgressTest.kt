@@ -211,7 +211,7 @@ class SetItemWhileScrollInProgressTest(private val config: TestConfig) : BaseTes
     }
 
     private fun RecordingCallback.assertStateEventsDoNotRepeat() {
-        stateEvents.zipWithNext { a, b ->
+        val _ = stateEvents.zipWithNext { a, b ->
             assertThat("State transition to same state found", a.state, not(equalTo(b.state)))
         }
     }
