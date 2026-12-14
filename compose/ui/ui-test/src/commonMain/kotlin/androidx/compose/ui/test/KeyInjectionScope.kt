@@ -82,7 +82,10 @@ public interface KeyInjectionScope : InjectionScope {
     /**
      * Sends a key down event for the given [key].
      *
-     * If the given key is already down, an [IllegalStateException] will be thrown.
+     * Key events are sent to the focused node, so if nothing is focused, an [AssertionError] will
+     * be thrown, unless the given key is a focus navigation key (like [Key.Tab] or the arrow keys)
+     * or a modifier key. If the given key is already down, an [IllegalStateException] will be
+     * thrown.
      *
      * @param key The key to be pressed down.
      */
@@ -122,6 +125,7 @@ internal class KeyInjectionScopeImpl(private val baseScope: MultiModalInjectionS
 
     // TODO(b/233186704) Find out why KeyEvents not registered when injected together in batches.
     override fun keyDown(key: Key) {
+        checkKeyDownReachesFocusedNode(key)
         inputDispatcher.enqueueKeyDown(key)
         inputDispatcher.flush()
     }
@@ -132,7 +136,55 @@ internal class KeyInjectionScopeImpl(private val baseScope: MultiModalInjectionS
     }
 
     override fun isKeyDown(key: Key): Boolean = inputDispatcher.isKeyDown(key)
+
+    /**
+     * Key events are sent to the focused node in the root that contains the target node, so if
+     * nothing is focused there, they would be dropped without any error.
+     */
+    private fun checkKeyDownReachesFocusedNode(key: Key) {
+        if (key.canBeSentWithoutFocus || baseScope.hasFocusInRoot()) return
+        throw AssertionError(
+            "Cannot send key down event for $key, because nothing is focused in the Compose " +
+                "hierarchy that contains the target node. Key events go to the focused node, not " +
+                "to the node that performKeyInput is called on, so this event would be dropped. " +
+                "Request focus first, for example with requestFocus(), or start the test in " +
+                "keyboard mode with ComposeUiTestConfig(inputMode = InputMode.Keyboard)."
+        )
+    }
 }
+
+/**
+ * Keys that can be sent when nothing is focused. These are the keys that can move focus into the
+ * content when nothing is focused (see `KeyEvent.toFocusDirection()` in
+ * `FocusInteropUtils.android.kt`). Keys for `FocusDirection.Enter` and `FocusDirection.Exit` are
+ * left out on purpose, since they can't move focus into the content.
+ */
+private val Key.canBeSentWithoutFocus: Boolean
+    get() =
+        when (this) {
+            Key.Tab,
+            Key.DirectionUp,
+            Key.DirectionDown,
+            Key.DirectionLeft,
+            Key.DirectionRight,
+            Key.PageUp,
+            Key.PageDown,
+            Key.NavigateNext,
+            Key.NavigatePrevious,
+            Key.ShiftLeft,
+            Key.ShiftRight,
+            Key.CtrlLeft,
+            Key.CtrlRight,
+            Key.AltLeft,
+            Key.AltRight,
+            Key.MetaLeft,
+            Key.MetaRight,
+            Key.Function,
+            Key.CapsLock,
+            Key.NumLock,
+            Key.ScrollLock -> true
+            else -> false
+        }
 
 /**
  * Holds down the given [key] for the given [pressDurationMillis] by sending a key down event,
