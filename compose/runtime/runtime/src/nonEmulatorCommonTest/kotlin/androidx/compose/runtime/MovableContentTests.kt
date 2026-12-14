@@ -2277,6 +2277,62 @@ class MovableContentTests {
         validate { DeferredSubcompose { Text("Item 0") } }
         objects.forEachIndexed { index, it -> assertEquals(index < 2, it.isLive) }
     }
+
+    @Test // b/594801869
+    fun moveWhileInsertingGroupBeforeRememberObserver() = compositionTest {
+        var inMain by mutableStateOf(true)
+        var showExtra by mutableStateOf(false)
+        val obj1 = RememberedObject()
+        val obj2 = RememberedObject()
+        val content = movableContentOf {
+            Text("Base")
+            if (showExtra) {
+                Text("Extra 1")
+                use(remember { obj1 })
+                Text("Extra 2")
+                use(remember { obj2 })
+            }
+        }
+        compose {
+            if (inMain) {
+                Text("Padding")
+                content()
+            } else {
+                DeferredSubcompose { content() }
+            }
+        }
+        validate {
+            if (inMain) {
+                Text("Padding")
+                Text("Base")
+                if (showExtra) {
+                    Text("Extra 1")
+                    Text("Extra 2")
+                }
+            } else {
+                DeferredSubcompose {
+                    Text("Base")
+                    if (showExtra) {
+                        Text("Extra 1")
+                        Text("Extra 2")
+                    }
+                }
+            }
+        }
+
+        inMain = false
+        showExtra = true
+        expectChanges()
+        revalidate()
+        assertTrue(obj1.isLive)
+        assertTrue(obj2.isLive)
+
+        showExtra = false
+        expectChanges()
+        revalidate()
+        assertFalse(obj1.isLive)
+        assertFalse(obj2.isLive)
+    }
 }
 
 @Stable
