@@ -82,11 +82,11 @@ import javax.crypto.Mac;
  * not need to be invoked during activity/fragment creation.
  *
  * <p>Note that if multiple instances of {@code BiometricPrompt} are created within a single
- * Fragment or Activity, only the callback registered with the last created instance will be
- * saved and receive authentication results. This behavior can lead to unexpected results if
- * multiple independent biometric authentication flows are attempted within the same Fragment or
- * Activity. It is highly recommended to avoid creating multiple BiometricPrompt instances in
- * this scenario.
+ * Fragment or Activity, only the callback registered with the last created instance will be saved
+ * and receive authentication results. This behavior can lead to unexpected results if multiple
+ * independent biometric authentication flows are attempted within the same Fragment or Activity. It
+ * is highly recommended to avoid creating multiple {@link BiometricPrompt} instances in this
+ * scenario.
  */
 public class BiometricPrompt implements BiometricConstants {
     private static final String TAG = "BiometricPromptCompat";

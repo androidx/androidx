@@ -214,7 +214,7 @@ public class BiometricManager {
          * The requirements to trigger Identity Check are as follows:
          * <ol>
          * <li>User must have enabled the toggle for Identity Check in settings </li>
-         * <li>User must have enrollments for at least one BIOMETRIC_STRONG sensor</li>
+         * <li>User must have enrollments for at least one {@code BIOMETRIC_STRONG} sensor</li>
          * <li>The device is determined to be in a high risk environment, for example if it is
          * outside of the user's trusted locations or fails to meet similar conditions</li>
          * <li>The Identity Check requirements bit must be true</li>
@@ -222,7 +222,7 @@ public class BiometricManager {
          * </p>
          *
          * <p>
-         * If all the above conditions are satisfied, only BIOMETRIC_STRONG sensors will be
+         * If all the above conditions are satisfied, only {@code BIOMETRIC_STRONG} sensors will be
          * eligible for authentication, and device credential fallback will be dropped.
          *  <p>
          * For backward compatibility: If identity check isn't supported on the current
@@ -230,9 +230,8 @@ public class BiometricManager {
          * <ul>
          * <li>a. if there are other allowed authenticators bits, identity check will be ignored and
          * use the others for authentication;</li>
-         * <li>b. if IDENTITY_CHECK is the only allowed authenticators bit, identity check will be
-         * ignored and the default authenticator will be used.</li>
-         * </ul>
+         * <li>b. if {@code IDENTITY_CHECK} is the only allowed authenticators bit, identity check
+         *      will be ignored and the default authenticator will be used.</li> </ul>
          */
         @RequiresPermission(SET_BIOMETRIC_DIALOG_ADVANCED)
         int IDENTITY_CHECK = 1 << 16;
