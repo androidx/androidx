@@ -55,6 +55,8 @@ import android.graphics.drawable.AnimatedVectorDrawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextPaint;
@@ -1772,7 +1774,34 @@ public final class ProtoLayoutInflater {
             view.setClipToOutline(true);
         } else {
             drawable.setCornerRadii(radii);
+            // Outline clipping is skipped for asymmetric corners (see b/400718592), so mask the
+            // foreground ripple directly to match the background shape (see b/596711046).
+            applyRippleMask(view, radii);
         }
+    }
+
+    /**
+     * Masks {@code view}'s foreground ripple to the given asymmetric corner {@code radii}.
+     *
+     * <p>This only applies to {@link RippleDrawable} foregrounds that already have an {@code
+     * android.R.id.mask} layer; other foreground drawable types and unbounded ripples without a
+     * mask layer are left unchanged.
+     */
+    private static void applyRippleMask(@NonNull View view, float[] radii) {
+        Drawable foreground = view.getForeground();
+        if (!(foreground instanceof RippleDrawable)) {
+            return;
+        }
+        RippleDrawable ripple = (RippleDrawable) foreground;
+        if (ripple.findDrawableByLayerId(android.R.id.mask) == null) {
+            return;
+        }
+        ripple = (RippleDrawable) ripple.mutate();
+        GradientDrawable mask = new GradientDrawable();
+        // RippleDrawable only reads mask alpha; any opaque color works (unset stays transparent).
+        mask.setColor(Color.WHITE);
+        mask.setCornerRadii(radii);
+        ripple.setDrawableByLayerId(android.R.id.mask, mask);
     }
 
     private void setCornerRadiusToArray(
@@ -1963,6 +1992,8 @@ public final class ProtoLayoutInflater {
             view.setTag(R.id.element_metadata_tag, tagData);
         }
 
+        // Must run before applyBackground so applyCornerToBackground can mask the ripple
+        // foreground.
         if (modifiers.hasClickable()) {
             applyClickable(view, wrapper, modifiers.getClickable(), /* extendTouchTarget= */ true);
         }
