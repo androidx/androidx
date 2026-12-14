@@ -34,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -247,7 +246,7 @@ public fun Slider(
                     } else {
                         currentStep.toFloat() / (steps + 1).toFloat()
                     }
-                val valueRatio by
+                val valueRatio =
                     animateFloatAsState(
                         targetValue = targetRatio,
                         animationSpec =
@@ -1020,15 +1019,16 @@ internal fun Modifier.drawProgressBar(
     selectedBarSeparatorColor: State<Color>,
     unselectedBarSeparatorColor: State<Color>,
     visibleSegments: Int,
-    valueRatio: Float,
+    valueRatio: State<Float>,
     direction: LayoutDirection,
     segmented: Boolean,
 ): Modifier = drawWithContent {
+    val ratio = valueRatio.value
     val barWidthInPx =
-        if (segmented && valueRatio > 0f) {
-            (size.width + 2 * BAR_SEPARATOR_RADIUS.toPx()) * valueRatio + SEGMENT_BAR_PADDING.toPx()
+        if (segmented && ratio > 0f) {
+            (size.width + 2 * BAR_SEPARATOR_RADIUS.toPx()) * ratio + SEGMENT_BAR_PADDING.toPx()
         } else {
-            size.width * valueRatio
+            size.width * ratio
         }
 
     drawUnselectedProgressBar(unselectedBarColor.value, barWidthInPx, direction)
@@ -1039,7 +1039,7 @@ internal fun Modifier.drawProgressBar(
 
     for (separator in 1 until visibleSegments) {
         val color =
-            if (separator.toFloat() / visibleSegments.toFloat() <= valueRatio) {
+            if (separator.toFloat() / visibleSegments.toFloat() <= ratio) {
                 selectedBarSeparatorColor.value
             } else {
                 unselectedBarSeparatorColor.value
