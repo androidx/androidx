@@ -115,7 +115,11 @@ class FrameRateTest {
         assertTrue(composeView.getChildAt(0).requestedFrameRate.isNaN())
     }
 
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    // ViewGroup.setRequestedFrameRate is a no-op on Android 15 QPR2 (BP1A) while
+    // toolkit_viewgroup_set_requested_frame_rate_api is disabled (enabled in API 36 / Baklava),
+    // so assertions on composeView.requestedFrameRate require BAKLAVA while plain-View
+    // frameRateCategoryView (getChildAt(0)) assertions stay on VANILLA_ICE_CREAM. b/596208313
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
     @Test
     fun testSetFrameRate120() {
 
@@ -144,8 +148,8 @@ class FrameRateTest {
         assertEquals(FrameRateCategory.High.value, composeView.getChildAt(0).requestedFrameRate)
     }
 
-    @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @Test
     fun testFrameRateCombined() {
 
         lateinit var composeView: AndroidComposeView
@@ -158,7 +162,9 @@ class FrameRateTest {
         rule.onNodeWithTag("frameRateTag").performClick()
         rule.waitUntil(1000) {
             FrameRateCategory.High.value == composeView.getChildAt(0).requestedFrameRate &&
-                composeView.requestedFrameRate == 80f
+                // ViewGroup.setRequestedFrameRate no-ops on API 35 BP1A (b/596208313).
+                (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA ||
+                    composeView.requestedFrameRate == 80f)
         }
     }
 
@@ -178,8 +184,8 @@ class FrameRateTest {
         }
     }
 
-    @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @Test
     fun testFrameRateContentResizing() {
 
         lateinit var composeView: AndroidComposeView
@@ -192,12 +198,15 @@ class FrameRateTest {
         rule.onNodeWithTag("ContentResizing").performClick()
         rule.waitUntil(1000) {
             FrameRateCategory.High.value == composeView.getChildAt(0).requestedFrameRate &&
-                frameRate == composeView.requestedFrameRate
+                // ViewGroup.setRequestedFrameRate no-ops on API 35 BP1A (b/596208313).
+                (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA ||
+                    frameRate == composeView.requestedFrameRate)
         }
     }
 
+    // ViewGroup.setRequestedFrameRate no-ops on API 35 BP1A (b/596208313).
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     fun testLazyColumnDemo() {
 
         lateinit var composeView: AndroidComposeView
@@ -215,8 +224,9 @@ class FrameRateTest {
         }
     }
 
+    // ViewGroup.setRequestedFrameRate no-ops on API 35 BP1A (b/596208313).
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
     fun testMovableContent() {
 
         lateinit var composeView: AndroidComposeView
