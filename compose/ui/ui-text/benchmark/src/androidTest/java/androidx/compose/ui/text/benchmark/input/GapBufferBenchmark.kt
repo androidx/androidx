@@ -91,7 +91,7 @@ class GapBufferBenchmark(val initText: InitialText) {
                 PartialGapBuffer(initText.text).apply { replace(5, 10, "Android") }
             }
 
-            buffer.toString()
+            val _ = buffer.toString()
         }
     }
 }
