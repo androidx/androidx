@@ -1180,9 +1180,6 @@ class BackupRestoreControllerImplTest {
         assertEquals(
             listOf(
                 "dumpsys package $PACKAGE",
-                "bmgr enabled",
-                "bmgr list transports",
-                "settings get secure backup_enable_testing_flows",
                 "settings get secure backup_testing_flows_type",
             ),
             device.commands,
@@ -1457,9 +1454,6 @@ class BackupRestoreControllerImplTest {
             listOf(
                 "input keyevent KEYCODE_HOME",
                 "date +%s",
-                "bmgr enabled",
-                "bmgr list transports",
-                "settings get secure backup_enable_testing_flows",
                 "settings get secure backup_testing_flows_type",
                 "restore",
                 "logcat -d -t 1700000000.000",
@@ -1979,12 +1973,9 @@ class BackupRestoreControllerImplTest {
     }
 
     @Test
-    fun performBackupRestoresDeviceBackupSettingsWhenTimedOut() = runTest {
+    fun performBackupRestoresTestingFlowsTypeWhenTimedOut() = runTest {
         device.onShell { command ->
             when (command) {
-                "bmgr enabled" -> shellOutput("Backup Manager currently disabled\n")
-                "bmgr list transports" -> shellOutput("    $LOCAL_TRANSPORT\n  * $GMS_TRANSPORT\n")
-                "settings get secure backup_enable_testing_flows" -> shellOutput("0\n")
                 "settings get secure backup_testing_flows_type" -> shellOutput("null\n")
                 else -> null
             }
@@ -2008,23 +1999,17 @@ class BackupRestoreControllerImplTest {
 
         assertEquals(
             listOf(
-                "bmgr transport '$GMS_TRANSPORT'",
-                "settings put secure backup_enable_testing_flows 0",
                 "settings delete secure backup_testing_flows_type",
-                "bmgr enable false",
                 "am force-stop $PACKAGE",
             ),
-            device.commands.takeLast(5),
+            device.commands.takeLast(2),
         )
     }
 
     @Test
-    fun performRestoreRestoresDeviceBackupSettingsWhenCancelled() = runTest {
+    fun performRestoreRestoresTestingFlowsTypeWhenCancelled() = runTest {
         device.onShell { command ->
             when (command) {
-                "bmgr enabled" -> shellOutput("Backup Manager currently enabled\n")
-                "bmgr list transports" -> shellOutput("    $LOCAL_TRANSPORT\n  * $GMS_TRANSPORT\n")
-                "settings get secure backup_enable_testing_flows" -> shellOutput("0\n")
                 "settings get secure backup_testing_flows_type" -> shellOutput("1\n")
                 else -> null
             }
@@ -2057,13 +2042,8 @@ class BackupRestoreControllerImplTest {
         job.cancelAndJoin()
 
         assertEquals(
-            listOf(
-                "bmgr transport '$GMS_TRANSPORT'",
-                "settings put secure backup_enable_testing_flows 0",
-                "settings put secure backup_testing_flows_type 1",
-                "bmgr enable true",
-            ),
-            device.commands.takeLast(4),
+            "settings put secure backup_testing_flows_type 1",
+            device.commands.last(),
         )
     }
 
@@ -2177,13 +2157,10 @@ class BackupRestoreControllerImplTest {
                 publishedKeys,
             )
 
-            // 2. Retry times out: original pre-attempt-1 settings snapshot is restored.
+            // 2. Retry times out: original pre-attempt-1 testing-flows type is restored.
             var timeoutAttempts = 0
             device.onShell { cmd ->
                 when (cmd) {
-                    "bmgr enabled" -> shellOutput("Backup Manager currently enabled\n")
-                    "bmgr list transports" -> shellOutput("  * $GMS_TRANSPORT\n")
-                    "settings get secure backup_enable_testing_flows" -> shellOutput("null\n")
                     "settings get secure backup_testing_flows_type" -> shellOutput("null\n")
                     else -> null
                 }
@@ -2217,18 +2194,9 @@ class BackupRestoreControllerImplTest {
 
             assertEquals(2, timeoutAttempts)
             assertTrue(
-                device.commands.contains("bmgr transport '$GMS_TRANSPORT'"),
-                "${device.commands}",
-            )
-            assertTrue(
-                device.commands.contains("settings delete secure backup_enable_testing_flows"),
-                "${device.commands}",
-            )
-            assertTrue(
                 device.commands.contains("settings delete secure backup_testing_flows_type"),
                 "${device.commands}",
             )
-            assertTrue(device.commands.contains("bmgr enable true"), "${device.commands}")
         }
 
     @Test

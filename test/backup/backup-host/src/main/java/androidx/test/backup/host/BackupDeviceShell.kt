@@ -559,101 +559,49 @@ internal class BackupDeviceShell(
     }
 
     /**
-     * Snapshot of the device backup settings that Google Play services testing flows mutate.
-     *
-     * Any field that could not be read from the device is null and left untouched on restore.
+     * Reads `backup_testing_flows_type`, the secure setting that `backup-restore` mutates without
+     * restoring on teardown. Returns null if the setting cannot be read.
      */
-    data class TestingFlowSettings(
-        val bmgrEnabled: Boolean?,
-        val selectedTransport: String?,
-        val enableTestingFlows: SecureSettingState?,
-        val testingFlowsType: SecureSettingState?,
-    )
-
-    /** Reads the device backup settings mutated by Google Play services testing flows. */
-    suspend fun readTestingFlowSettings(): TestingFlowSettings =
-        TestingFlowSettings(
-            bmgrEnabled = readBestEffort("bmgr enabled") { readBmgrEnabled() },
-            selectedTransport =
-                readBestEffort("bmgr list transports") { listBackupTransports().selected },
-            enableTestingFlows =
-                readBestEffort(SETTING_ENABLE_TESTING_FLOWS) {
-                    readSecureSetting(SETTING_ENABLE_TESTING_FLOWS)
-                },
-            testingFlowsType =
-                readBestEffort(SETTING_TESTING_FLOWS_TYPE) {
-                    readSecureSetting(SETTING_TESTING_FLOWS_TYPE)
-                },
-        )
-
-    /**
-     * Restores the device backup settings captured in [settings] on a best-effort basis.
-     *
-     * Each step runs independently so a failure in one command does not skip restoring the rest.
-     */
-    suspend fun restoreTestingFlowSettings(settings: TestingFlowSettings) {
-        // Restore transport and testing-flow flags before disabling bmgr, mirroring teardown order.
-        settings.selectedTransport?.let { transport ->
-            runBestEffort("restore backup transport $transport") {
-                exec("bmgr transport ${quote(transport)}")
-            }
-        }
-        restoreSecureSetting(SETTING_ENABLE_TESTING_FLOWS, settings.enableTestingFlows)
-        restoreSecureSetting(SETTING_TESTING_FLOWS_TYPE, settings.testingFlowsType)
-        settings.bmgrEnabled?.let { enabled ->
-            runBestEffort("restore bmgr enabled=$enabled") { exec("bmgr enable $enabled") }
-        }
-    }
-
-    private suspend fun readBmgrEnabled(): Boolean? =
-        when (exec("bmgr enabled").stdout.trim()) {
-            "Backup Manager currently enabled" -> true
-            "Backup Manager currently disabled" -> false
-            else -> null
-        }
-
-    private suspend fun readSecureSetting(key: String): SecureSettingState? {
-        val output = exec("settings get secure ${quoteIfNeeded(key)}")
-        if (output.exitCode != 0) return null
-        val value = output.stdout.trim()
-        return when {
-            value.isEmpty() -> null
-            value == "null" -> SecureSettingState.Unset
-            else -> SecureSettingState.Value(value)
-        }
-    }
-
-    private suspend fun restoreSecureSetting(key: String, state: SecureSettingState?) {
-        when (state) {
-            null -> return
-            SecureSettingState.Unset ->
-                runBestEffort("delete secure setting $key") {
-                    exec("settings delete secure ${quoteIfNeeded(key)}")
-                }
-            is SecureSettingState.Value ->
-                runBestEffort("restore secure setting $key") {
-                    exec("settings put secure ${quoteIfNeeded(key)} ${quoteIfNeeded(state.value)}")
-                }
-        }
-    }
-
-    private suspend inline fun <T> readBestEffort(label: String, block: () -> T?): T? =
+    suspend fun readTestingFlowsType(): SecureSettingState? =
         try {
-            block()
+            val output = exec("settings get secure $SETTING_TESTING_FLOWS_TYPE")
+            if (output.exitCode != 0) {
+                null
+            } else {
+                val value = output.stdout.trim()
+                when {
+                    value.isEmpty() -> null
+                    value == "null" -> SecureSettingState.Unset
+                    else -> SecureSettingState.Value(value)
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logger.warning("Failed to read $label on $serialNumber: ${e.message}")
+            logger.warning(
+                "Failed to read $SETTING_TESTING_FLOWS_TYPE on $serialNumber: ${e.message}"
+            )
             null
         }
 
-    private suspend inline fun runBestEffort(label: String, block: () -> Unit) {
+    /** Restores `backup_testing_flows_type` to [state] on a best-effort basis. */
+    suspend fun restoreTestingFlowsType(state: SecureSettingState?) {
+        val (action, command) =
+            when (state) {
+                null -> return
+                SecureSettingState.Unset ->
+                    "delete secure setting $SETTING_TESTING_FLOWS_TYPE" to
+                        "settings delete secure $SETTING_TESTING_FLOWS_TYPE"
+                is SecureSettingState.Value ->
+                    "restore secure setting $SETTING_TESTING_FLOWS_TYPE" to
+                        "settings put secure $SETTING_TESTING_FLOWS_TYPE ${quoteIfNeeded(state.value)}"
+            }
         try {
-            block()
+            exec(command)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logger.warning("Failed to $label on $serialNumber: ${e.message}")
+            logger.warning("Failed to $action on $serialNumber: ${e.message}")
         }
     }
 
@@ -1066,7 +1014,6 @@ internal class BackupDeviceShell(
         internal val BOOT_POLL_INTERVAL = 500.milliseconds
 
         private const val PROP_BOOT_COMPLETED = "sys.boot_completed"
-        private const val SETTING_ENABLE_TESTING_FLOWS = "backup_enable_testing_flows"
         private const val SETTING_TESTING_FLOWS_TYPE = "backup_testing_flows_type"
 
         /**

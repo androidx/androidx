@@ -954,38 +954,37 @@ class BackupDeviceShellTest {
     }
 
     @Test
-    fun readAndRestoreTestingFlowSettingsRoundTripsSetAndUnsetValues() = runBlocking {
+    fun readAndRestoreTestingFlowsTypeRoundTripsSetAndUnsetValues() = runBlocking {
         device.onShell { command ->
             when (command) {
-                "bmgr enabled" -> shellOutput("Backup Manager currently disabled\n")
-                "bmgr list transports" -> shellOutput("    $LOCAL_TRANSPORT\n  * $GMS_TRANSPORT\n")
-                "settings get secure backup_enable_testing_flows" -> shellOutput("0\n")
                 "settings get secure backup_testing_flows_type" -> shellOutput("null\n")
                 else -> null
             }
         }
 
-        val snapshot = shell.readTestingFlowSettings()
-        assertEquals(
-            BackupDeviceShell.TestingFlowSettings(
-                bmgrEnabled = false,
-                selectedTransport = GMS_TRANSPORT,
-                enableTestingFlows = BackupDeviceShell.SecureSettingState.Value("0"),
-                testingFlowsType = BackupDeviceShell.SecureSettingState.Unset,
-            ),
-            snapshot,
-        )
+        val unsetState = shell.readTestingFlowsType()
+        assertEquals(BackupDeviceShell.SecureSettingState.Unset, unsetState)
+        shell.restoreTestingFlowsType(unsetState)
 
-        shell.restoreTestingFlowSettings(snapshot)
+        device.onShell { command ->
+            when (command) {
+                "settings get secure backup_testing_flows_type" -> shellOutput("1\n")
+                else -> null
+            }
+        }
+
+        val valueState = shell.readTestingFlowsType()
+        assertEquals(BackupDeviceShell.SecureSettingState.Value("1"), valueState)
+        shell.restoreTestingFlowsType(valueState)
 
         assertEquals(
             listOf(
-                "bmgr transport '$GMS_TRANSPORT'",
-                "settings put secure backup_enable_testing_flows 0",
+                "settings get secure backup_testing_flows_type",
                 "settings delete secure backup_testing_flows_type",
-                "bmgr enable false",
+                "settings get secure backup_testing_flows_type",
+                "settings put secure backup_testing_flows_type 1",
             ),
-            device.commands.takeLast(4),
+            device.commands,
         )
     }
 
