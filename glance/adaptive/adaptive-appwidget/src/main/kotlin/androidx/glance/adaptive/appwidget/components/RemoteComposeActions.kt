@@ -16,6 +16,7 @@
 
 package androidx.glance.adaptive.appwidget.components
 
+import android.app.PendingIntent
 import android.util.Log
 import androidx.compose.remote.creation.compose.action.rememberPendingIntentAction
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
@@ -41,6 +42,11 @@ private const val TAG = "RemoteComposeActions"
  */
 internal class RemoteComposeActions(private val widgetName: String? = null) {
 
+    // Deduplicate PendingIntents created within a single render pass (for example, when an
+    // AdaptiveRail emits its primary action in both the expanded rail and its collapsed FAB
+    // overlay) without retaining global state across updates.
+    private val pendingIntentCache = HashMap<GlanceAdaptiveAction, PendingIntent>()
+
     /**
      * Whether a component with [action] runs it when tapped: [action] is not `null`, and it is not
      * a [GlanceAdaptiveAction.CallbackAction] with no widget name to deliver it to.
@@ -61,10 +67,16 @@ internal class RemoteComposeActions(private val widgetName: String? = null) {
             return this
         }
         val remoteAction = rememberPendingIntentAction { context ->
-            // Only a callback reads the widget name.
-            // TODO(b/580007927): Also pass widgetId to toPendingIntent once the renderer is given
-            //  the widget instance it renders for.
-            action.toPendingIntent(context, widgetName.orEmpty())
+            val appContext = context.applicationContext ?: context
+            val resolvedWidgetName = widgetName.orEmpty()
+            synchronized(pendingIntentCache) {
+                pendingIntentCache[action]
+                    ?: action
+                        // Only a callback reads the widget name; widgetId stays null until
+                        // TemplateRenderer receives the widget instance it renders for.
+                        .toPendingIntent(appContext, resolvedWidgetName)
+                        .also { pendingIntentCache[action] = it }
+            }
         }
         return clickable(remoteAction)
     }

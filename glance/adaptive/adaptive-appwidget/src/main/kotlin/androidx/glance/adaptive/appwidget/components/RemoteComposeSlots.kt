@@ -28,18 +28,32 @@ import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.RemoteText
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
+import androidx.compose.remote.creation.compose.modifier.RemoteRole
+import androidx.compose.remote.creation.compose.modifier.RemoteVisibility
 import androidx.compose.remote.creation.compose.modifier.background
+import androidx.compose.remote.creation.compose.modifier.clip
+import androidx.compose.remote.creation.compose.modifier.contentDescription
+import androidx.compose.remote.creation.compose.modifier.heightIn
+import androidx.compose.remote.creation.compose.modifier.role
+import androidx.compose.remote.creation.compose.modifier.semantics
 import androidx.compose.remote.creation.compose.modifier.size
+import androidx.compose.remote.creation.compose.modifier.visibility
+import androidx.compose.remote.creation.compose.modifier.widthIn
+import androidx.compose.remote.creation.compose.state.RemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteColor
+import androidx.compose.remote.creation.compose.state.RemoteEnum
 import androidx.compose.remote.creation.compose.state.createThemedRemoteColor
 import androidx.compose.remote.creation.compose.state.lerp
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
+import androidx.compose.remote.creation.compose.state.ri
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.remote.creation.compose.state.toRemoteTextUnit
 import androidx.compose.remote.creation.compose.text.RemoteFontWeight
+import androidx.compose.remote.creation.compose.text.RemoteTextDecoration
 import androidx.compose.remote.creation.compose.text.RemoteTextOverflow
+import androidx.compose.remote.creation.compose.text.RemoteTextStyle
 import androidx.compose.remote.creation.compose.vector.RemoteVectorPainter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -49,6 +63,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.glance.adaptive.appwidget.components.ring.RingDefaults
+import androidx.glance.adaptive.core.slots.TemplateText
+import kotlin.enums.enumEntries
 
 /*
  * Building blocks shared by the RemoteCompose slot components and the Information Matrix layouts
@@ -256,7 +272,15 @@ internal object RemoteComposeFonts {
     val Bold: RemoteFontWeight = RemoteFontWeight.Bold
     val SemiBold: RemoteFontWeight = RemoteFontWeight(DESIGN_SEMIBOLD_WEIGHT)
     val Medium: RemoteFontWeight = RemoteFontWeight.Medium
+    val Regular: RemoteFontWeight = RemoteFontWeight.Normal
 }
+
+/**
+ * Returns [RemoteTextDecoration.LineThrough] when [TemplateText.isStruckThrough] is `true`, or
+ * `null` otherwise.
+ */
+internal fun TemplateText.remoteTextDecoration(): RemoteTextDecoration? =
+    if (isStruckThrough) RemoteTextDecoration.LineThrough else null
 
 /**
  * Draws a [RemoteText] ellipsized at its end, matching `GlanceAdaptiveAppwidgetRemoteviews.Text` in
@@ -271,6 +295,7 @@ internal fun SlotText(
     color: RemoteColor,
     modifier: RemoteModifier = RemoteModifier,
     maxLines: Int = 1,
+    textDecoration: RemoteTextDecoration? = null,
 ) {
     RemoteText(
         text = text.rs,
@@ -280,6 +305,12 @@ internal fun SlotText(
         fontWeight = fontWeight,
         overflow = RemoteTextOverflow.Ellipsis,
         maxLines = maxLines,
+        style =
+            if (textDecoration != null) {
+                RemoteTextStyle(textDecoration = textDecoration)
+            } else {
+                RemoteTextStyle.Default
+            },
     )
 }
 
@@ -291,15 +322,45 @@ internal fun RemoteVectorGlyph(
     size: Dp,
     tint: RemoteColor,
     modifier: RemoteModifier = RemoteModifier,
+    contentDescription: String? = null,
 ) {
     val vector = RemoteImageVector.vectorResource(icon)
+    val semanticsModifier =
+        if (contentDescription != null) {
+            RemoteModifier.semantics {
+                this.contentDescription = contentDescription.rs
+                role = RemoteRole.Image
+            }
+        } else {
+            RemoteModifier
+        }
     RemoteBox(
         modifier =
             modifier
+                .then(semanticsModifier)
                 .size(size.rdp)
                 .registerDynamicColor(tint)
                 .background(RemoteVectorPainter(vector, tintColor = tint))
     )
+}
+
+/**
+ * Attaches optional [description] and [RemoteRole.Button] (when [tappable] is `true`) semantics to
+ * this modifier, returning `this` unchanged when neither applies.
+ */
+internal fun RemoteModifier.buttonSemantics(
+    tappable: Boolean,
+    description: String? = null,
+): RemoteModifier {
+    if (!tappable && description == null) return this
+    return semantics {
+        if (description != null) {
+            contentDescription = description.rs
+        }
+        if (tappable) {
+            role = RemoteRole.Button
+        }
+    }
 }
 
 /**
@@ -311,3 +372,63 @@ internal fun RemoteModifier.registerDynamicColor(color: RemoteColor): RemoteModi
     if (color.constantValueOrNull != null) return this
     return background(lerp(color, Color.Transparent.rc, 1f.rf))
 }
+
+private const val COLLAPSE_UNBOUNDED_DP = 10_000f
+
+/**
+ * Canonical home-screen lower bounds (in DP) matching
+ * [androidx.glance.adaptive.core.selection.WidthTier.fromDp] and
+ * [androidx.glance.adaptive.core.selection.HeightTier.fromDp], for RemoteCompose live-resize
+ * expressions evaluated against `RemoteConfiguration.windowWidth` and `windowHeight`.
+ */
+internal object RemoteComposeTierBreakpoints {
+    const val W2_MIN_WIDTH_DP: Float = 132f
+    const val W3_MIN_WIDTH_DP: Float = 220f
+    const val W4_MIN_WIDTH_DP: Float = 308f
+    const val H2_MIN_HEIGHT_DP: Float = 110f
+    const val H3_MIN_HEIGHT_DP: Float = 154f
+    const val H4_MIN_HEIGHT_DP: Float = 220f
+}
+
+/**
+ * Collapses this element vertically (marking it [RemoteVisibility.Gone] and clamping its maximum
+ * height to `0.dp`) whenever [visible] evaluates to `false` on the host player.
+ *
+ * Prepending [visibility] and [heightIn] ahead of `this` guarantees both operations run before any
+ * width or height modifier short-circuits modifier variable updates during measure. Do not pass a
+ * receiver modifier that already sets [heightIn] (wrap in a `RemoteBox` instead), because
+ * `LayoutComponent` inflation keeps only the last `heightIn` constraint in the chain.
+ */
+internal fun RemoteModifier.collapseHeightWhenNot(visible: RemoteBoolean): RemoteModifier {
+    visible.constantValueOrNull?.let { isVisible -> if (isVisible) return this }
+    return RemoteModifier.visibility(visible.toRemoteVisibility())
+        .heightIn(max = visible.select(COLLAPSE_UNBOUNDED_DP.rdp, 0.rdp))
+        .clip()
+        .then(this)
+}
+
+/**
+ * Collapses this element in both dimensions (marking it [RemoteVisibility.Gone] and clamping its
+ * maximum width and height to `0.dp`) whenever [visible] evaluates to `false` on the host player,
+ * so a hidden child inside a `RemoteRow` does not hold the row open horizontally or vertically.
+ *
+ * Prepending [visibility], [widthIn], and [heightIn] ahead of `this` guarantees all operations run
+ * before any width or height modifier short-circuits modifier variable updates during measure. Do
+ * not pass a receiver modifier that already sets [widthIn] or [heightIn] (wrap in a `RemoteBox`
+ * instead), because `LayoutComponent` inflation keeps only the last dimension constraint per axis.
+ */
+internal fun RemoteModifier.collapseWhenNot(visible: RemoteBoolean): RemoteModifier {
+    visible.constantValueOrNull?.let { isVisible -> if (isVisible) return this }
+    val maxBound = visible.select(COLLAPSE_UNBOUNDED_DP.rdp, 0.rdp)
+    return RemoteModifier.visibility(visible.toRemoteVisibility())
+        .widthIn(max = maxBound)
+        .heightIn(max = maxBound)
+        .clip()
+        .then(this)
+}
+
+private fun RemoteBoolean.toRemoteVisibility(): RemoteEnum<RemoteVisibility> =
+    RemoteEnum(
+        select(RemoteVisibility.Visible.ordinal.ri, RemoteVisibility.Gone.ordinal.ri),
+        enumEntries<RemoteVisibility>(),
+    )

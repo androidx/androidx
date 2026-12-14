@@ -28,6 +28,7 @@ import androidx.compose.remote.creation.compose.layout.RemoteRow
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.clip
+import androidx.compose.remote.creation.compose.modifier.fillMaxHeight
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.modifier.fillMaxWidth
 import androidx.compose.remote.creation.compose.modifier.height
@@ -36,7 +37,9 @@ import androidx.compose.remote.creation.compose.modifier.padding
 import androidx.compose.remote.creation.compose.modifier.width
 import androidx.compose.remote.creation.compose.modifier.widthIn
 import androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape
+import androidx.compose.remote.creation.compose.state.RemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteColor
+import androidx.compose.remote.creation.compose.state.RemoteConfiguration
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.text.RemoteFontWeight
@@ -48,16 +51,24 @@ import androidx.compose.ui.unit.dp
 import androidx.glance.adaptive.appwidget.components.RemoteComposeActions
 import androidx.glance.adaptive.appwidget.components.RemoteComposeFonts
 import androidx.glance.adaptive.appwidget.components.RemoteComposePalette
+import androidx.glance.adaptive.appwidget.components.RemoteComposeTierBreakpoints
 import androidx.glance.adaptive.appwidget.components.SlotText
+import androidx.glance.adaptive.appwidget.components.actionrail.ActionRailDefaults
+import androidx.glance.adaptive.appwidget.components.actionrail.TrailingActionRail
 import androidx.glance.adaptive.appwidget.components.badge.Content
+import androidx.glance.adaptive.appwidget.components.collapseHeightWhenNot
+import androidx.glance.adaptive.appwidget.components.collapseWhenNot
 import androidx.glance.adaptive.appwidget.components.graph.Content
 import androidx.glance.adaptive.appwidget.components.graph.GraphDefaults
 import androidx.glance.adaptive.appwidget.components.icon.Content
 import androidx.glance.adaptive.appwidget.components.iconbutton.CompactHeaderPillContent
 import androidx.glance.adaptive.appwidget.components.iconbutton.Content
 import androidx.glance.adaptive.appwidget.components.iconbutton.IconButtonDefaults
+import androidx.glance.adaptive.appwidget.components.list.Content
+import androidx.glance.adaptive.appwidget.components.remoteTextDecoration
 import androidx.glance.adaptive.appwidget.components.ring.Content
 import androidx.glance.adaptive.appwidget.components.text.SupportingContent
+import androidx.glance.adaptive.appwidget.matrix.CardQuickActions
 import androidx.glance.adaptive.appwidget.matrix.MatrixBulbContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixContent
@@ -189,48 +200,152 @@ private fun MatrixCard(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
             card.primary != null ||
             card.secondary != null ||
             card.trailing != null
+    val rail = card.quickActions as? CardQuickActions.AdaptiveRail
+    val showActionRail =
+        if (rail != null) {
+            RemoteConfiguration.windowWidth.isGreaterThanOrEqualTo(
+                RemoteComposeTierBreakpoints.W3_MIN_WIDTH_DP.rdp
+            ) and
+                RemoteConfiguration.windowHeight.isGreaterThanOrEqualTo(
+                    RemoteComposeTierBreakpoints.H3_MIN_HEIGHT_DP.rdp
+                )
+        } else {
+            null
+        }
+    val collapseHeaderInH1 = card.liveResize?.collapseHeaderInCompactHeight == true
+    val hideHeaderWhenRailVisible = rail?.hideHeader == true
+    val collapseTrailingThreshold = card.liveResize?.collapseHeaderTrailingBelowWidthDp
+    val headerIsTrailingOnly =
+        card.leading == null &&
+            card.primary == null &&
+            card.secondary == null &&
+            card.trailing != null
+    var showHeader: RemoteBoolean? = null
+    if (hasHeader) {
+        if (collapseHeaderInH1) {
+            val notH1 =
+                RemoteConfiguration.windowHeight.isGreaterThanOrEqualTo(
+                    RemoteComposeTierBreakpoints.H2_MIN_HEIGHT_DP.rdp
+                )
+            showHeader = showHeader?.let { it and notH1 } ?: notH1
+        }
+        if (hideHeaderWhenRailVisible) {
+            val noRail = !showActionRail!!
+            showHeader = showHeader?.let { it and noRail } ?: noRail
+        }
+        if (headerIsTrailingOnly && collapseTrailingThreshold != null) {
+            val wideEnough =
+                RemoteConfiguration.windowWidth.isGreaterThanOrEqualTo(
+                    collapseTrailingThreshold.rdp
+                )
+            showHeader = showHeader?.let { it and wideEnough } ?: wideEnough
+        }
+    }
+    val cardSurfaceModifier =
+        RemoteModifier.fillMaxSize()
+            .clip(RemoteRoundedCornerShape(cornerRadius.rdp))
+            .background(RemoteComposePalette.widgetBackground)
+            .padding(card.padding.rdp)
 
     // Wrap in a container so widgetBackground's ColorTheme is emitted inside a LayoutComponent
     // rather than directly under RootLayoutComponent, where RemoteCompose players skip dirty
     // ColorThemes on light-mode cold start.
     RemoteBox(modifier = RemoteModifier.fillMaxSize()) {
-        RemoteColumn(
-            modifier =
-                RemoteModifier.fillMaxSize()
-                    .clip(RemoteRoundedCornerShape(cornerRadius.rdp))
-                    .background(RemoteComposePalette.widgetBackground)
-                    .padding(card.padding.rdp),
-            verticalArrangement = RemoteArrangement.Center,
-            horizontalAlignment = RemoteAlignment.CenterHorizontally,
-        ) {
-            if (hasHeader) {
+        if (rail == null) {
+            CardColumnContent(
+                taps = taps,
+                card = card,
+                hasHeader = hasHeader,
+                showHeader = showHeader,
+                modifier = cardSurfaceModifier,
+            )
+        } else {
+            // Place the action rail full-height beside the card column (header + hero) so buttons
+            // align with the card's top padding and never crush under a header.
+            RemoteRow(
+                modifier = cardSurfaceModifier,
+                verticalAlignment = RemoteAlignment.Top,
+            ) {
+                CardColumnContent(
+                    taps = taps,
+                    card = card,
+                    hasHeader = hasHeader,
+                    showHeader = showHeader,
+                    modifier = RemoteModifier.weight(1f.rf).fillMaxHeight(),
+                )
+                // Wrap the collapsing rail row in a sibling box so its showActionRail expressions
+                // emit after CardColumnContent (which may materialize shared window-size terms
+                // first for showHeader) instead of hoisting into the parent RemoteRow before it.
+                RemoteBox(modifier = RemoteModifier.fillMaxHeight()) {
+                    RemoteRow(
+                        modifier = RemoteModifier.fillMaxHeight().collapseWhenNot(showActionRail!!),
+                        verticalAlignment = RemoteAlignment.Top,
+                    ) {
+                        RemoteBox(modifier = RemoteModifier.width(ActionRailDefaults.Spacing.rdp))
+                        TrailingActionRail(rail.actions, taps)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@RemoteComposable
+@Composable
+private fun CardColumnContent(
+    taps: RemoteComposeActions,
+    card: ResolvedMatrixCard,
+    hasHeader: Boolean,
+    showHeader: RemoteBoolean?,
+    modifier: RemoteModifier,
+) {
+    RemoteColumn(
+        modifier = modifier,
+        verticalArrangement = RemoteArrangement.Center,
+        horizontalAlignment = RemoteAlignment.CenterHorizontally,
+    ) {
+        if (hasHeader) {
+            if (showHeader != null) {
+                RemoteColumn(
+                    modifier = RemoteModifier.fillMaxWidth().collapseHeightWhenNot(showHeader),
+                    horizontalAlignment = RemoteAlignment.CenterHorizontally,
+                ) {
+                    Header(taps, card)
+                    if (card.hero != null) {
+                        RemoteBox(modifier = RemoteModifier.height(card.slotSpacing.rdp))
+                    }
+                }
+            } else {
                 Header(taps, card)
             }
+        }
 
-            val hero = card.hero
-            val hasActions = card.actions.isNotEmpty()
-            if (hero != null) {
-                // The gaps either side of the hero are its padding, so it still absorbs all the
-                // slack.
-                RemoteBox(
-                    modifier =
-                        RemoteModifier.weight(1f.rf)
-                            .fillMaxWidth()
-                            .padding(
-                                top = if (hasHeader) card.slotSpacing.rdp else 0.rdp,
-                                bottom = if (hasActions) card.slotSpacing.rdp else 0.rdp,
-                            ),
-                    contentAlignment = RemoteAlignment.Center,
-                ) {
-                    hero.Content(card.tiers)
-                }
-            } else if (hasActions) {
-                RemoteBox(modifier = RemoteModifier.weight(1f.rf).fillMaxWidth())
+        val hero = card.hero
+        val hasActions = card.actions.isNotEmpty()
+        if (hero != null) {
+            // The gaps either side of the hero are its padding, so it still absorbs all the slack.
+            // When showHeader != null, the header wrapper owns its own bottom gap so both collapse
+            // cleanly together.
+            RemoteBox(
+                modifier =
+                    RemoteModifier.weight(1f.rf)
+                        .fillMaxWidth()
+                        .padding(
+                            top =
+                                if (hasHeader && showHeader == null) card.slotSpacing.rdp
+                                else 0.rdp,
+                            bottom = if (hasActions) card.slotSpacing.rdp else 0.rdp,
+                        ),
+                contentAlignment = RemoteAlignment.Center,
+            ) {
+                hero.Content(taps, card.tiers)
             }
+        } else if (hasActions) {
+            RemoteBox(modifier = RemoteModifier.weight(1f.rf).fillMaxWidth())
+        }
 
-            if (hasActions) {
-                ActionRow(taps, card.actions)
-            }
+        if (hasActions) {
+            ActionRow(taps, card.actions)
         }
     }
 }
@@ -322,10 +437,7 @@ private fun CompactRowHeader(taps: RemoteComposeActions, card: ResolvedMatrixCar
                 )
             }
         }
-        card.trailing?.let { trailing ->
-            RemoteBox(modifier = RemoteModifier.width(MatrixDefaults.HeaderSpacing.rdp))
-            trailing.Content(taps, card.trailingSize, card.tiers, card.compactTrailingPill)
-        }
+        card.trailing?.let { trailing -> HeaderTrailingSlot(taps, card, trailing) }
     }
 }
 
@@ -365,10 +477,30 @@ private fun RowHeader(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
                 color = RemoteComposePalette.primary,
             )
         }
-        card.trailing?.let { trailing ->
+        card.trailing?.let { trailing -> HeaderTrailingSlot(taps, card, trailing) }
+    }
+}
+
+@RemoteComposable
+@Composable
+private fun HeaderTrailingSlot(
+    taps: RemoteComposeActions,
+    card: ResolvedMatrixCard,
+    trailing: TrailingComponent,
+) {
+    val minWidthDp = card.liveResize?.collapseHeaderTrailingBelowWidthDp
+    if (minWidthDp != null) {
+        val showTrailing = RemoteConfiguration.windowWidth.isGreaterThanOrEqualTo(minWidthDp.rdp)
+        RemoteRow(
+            modifier = RemoteModifier.collapseWhenNot(showTrailing),
+            verticalAlignment = RemoteAlignment.CenterVertically,
+        ) {
             RemoteBox(modifier = RemoteModifier.width(MatrixDefaults.HeaderSpacing.rdp))
             trailing.Content(taps, card.trailingSize, card.tiers, card.compactTrailingPill)
         }
+    } else {
+        RemoteBox(modifier = RemoteModifier.width(MatrixDefaults.HeaderSpacing.rdp))
+        trailing.Content(taps, card.trailingSize, card.tiers, card.compactTrailingPill)
     }
 }
 
@@ -461,6 +593,7 @@ private fun PrimaryComponent.PrimaryContent(
                 fontSize = fontSize,
                 fontWeight = fontWeight,
                 color = color,
+                textDecoration = remoteTextDecoration(),
             )
     }
 }
@@ -485,6 +618,7 @@ private fun SecondaryComponent.SecondaryContent(
                 fontWeight = RemoteComposeFonts.Medium,
                 color = color,
                 modifier = modifier,
+                textDecoration = remoteTextDecoration(),
             )
         }
     }
@@ -529,15 +663,13 @@ private fun TrailingComponent.Content(
 
 @RemoteComposable
 @Composable
-private fun HeroComponent.Content(tiers: SizeTiers) {
+private fun HeroComponent.Content(taps: RemoteComposeActions, tiers: SizeTiers) {
     when (this) {
         is Graph -> Content(GraphDefaults.barSpacing(tiers))
         is IconGrid -> {
             // Drawn in QuickActionsTemplate follow-up (b/580007927).
         }
-        is ItemList -> {
-            // Drawn in ListTemplate follow-up (b/586433578).
-        }
+        is ItemList -> Content(taps, tiers)
     }
 }
 

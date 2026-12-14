@@ -28,6 +28,7 @@ import androidx.compose.remote.creation.compose.modifier.role
 import androidx.compose.remote.creation.compose.modifier.semantics
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.shapes.RemoteCircleShape
+import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.runtime.Composable
@@ -40,15 +41,22 @@ import androidx.glance.adaptive.core.slots.Icon
  * Draws the icon for the leading slot, [size] across — the RemoteCompose counterpart of
  * [Icon.buildRemoteViews].
  *
- * When [Icon.contained] is `true`, the glyph is drawn in a filled circle [size] across, tinted with
- * [RemoteComposePalette.onSecondaryContainer], as the design draws the Quick Actions header's brand
- * icon. When `false`, the icon is the glyph alone, tinted with [RemoteComposePalette.primary].
+ * When [Icon.contained] is `true`, the glyph is drawn in a filled circle [size] across (colored
+ * with [containerColor]), tinted with [RemoteComposePalette.onSecondaryContainer], as the design
+ * draws the Quick Actions header's brand icon and contained list item badges. When `false`, the
+ * icon is the glyph alone, tinted with [RemoteComposePalette.primary].
  *
  * @param size Edge length the matrix gives the icon.
+ * @param containerColor Background fill color used when [Icon.contained] is `true`.
+ * @param glyphSize Inner glyph edge length used when [Icon.contained] is `true`.
  */
 @RemoteComposable
 @Composable
-internal fun Icon.Content(size: Dp) {
+internal fun Icon.Content(
+    size: Dp,
+    containerColor: RemoteColor = RemoteComposePalette.surfaceContainerHighest,
+    glyphSize: Dp = size * IconDefaults.ContainedGlyphRatio,
+) {
     val description = contentDescription
     val semanticsModifier =
         if (description != null) {
@@ -72,15 +80,12 @@ internal fun Icon.Content(size: Dp) {
 
     RemoteBox(
         modifier =
-            semanticsModifier
-                .size(size.rdp)
-                .clip(RemoteCircleShape)
-                .background(RemoteComposePalette.surfaceContainerHighest),
+            semanticsModifier.size(size.rdp).clip(RemoteCircleShape).background(containerColor),
         contentAlignment = RemoteAlignment.Center,
     ) {
         RemoteVectorGlyph(
             icon = icon,
-            size = size * IconDefaults.ContainedGlyphRatio,
+            size = glyphSize,
             tint = RemoteComposePalette.onSecondaryContainer,
         )
     }
