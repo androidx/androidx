@@ -20,9 +20,12 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageFormat
 import android.os.Looper
+import androidx.camera.core.imagecapture.RequestWithCallback
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.testing.fakes.FakeAppConfig
+import androidx.camera.testing.fakes.FakeCameraControl
+import androidx.camera.testing.imagecapture.CaptureResult
 import androidx.camera.testing.impl.fakes.FakeImageInfo
 import androidx.camera.testing.impl.fakes.FakeImageProxy
 import androidx.camera.testing.impl.fakes.FakeLifecycleOwner
@@ -30,10 +33,18 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
 import java.io.File
+import java.util.Collections
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -54,6 +65,7 @@ class ImageCaptureExtTest {
         ImageCapture.OutputFileOptions.Builder(File("fake_path")).build()
     private lateinit var cameraProvider: ProcessCameraProvider
     private lateinit var imageCapture: ImageCapture
+    private val backgroundExecutors = mutableListOf<ExecutorService>()
 
     @Before
     fun setup() {
@@ -81,12 +93,25 @@ class ImageCaptureExtTest {
 
     @After
     fun tearDown() {
-        if (::cameraProvider.isInitialized) {
-            cameraProvider.shutdownAsync()[10, TimeUnit.SECONDS]
-        }
+        try {
+            if (::cameraProvider.isInitialized) {
+                cameraProvider.shutdownAsync()[10, TimeUnit.SECONDS]
+            }
 
-        // Process any pending looper updates to prevent leaks
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
+            // Process any pending looper updates to prevent leaks
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+        } finally {
+            val unterminated = mutableListOf<ExecutorService>()
+            backgroundExecutors.forEach {
+                it.shutdown()
+                if (!it.awaitTermination(5, TimeUnit.SECONDS)) {
+                    it.shutdownNow()
+                    unterminated.add(it)
+                }
+            }
+            backgroundExecutors.clear()
+            assertThat(unterminated).isEmpty()
+        }
     }
 
     @Test
@@ -167,6 +192,24 @@ class ImageCaptureExtTest {
         assertThat(callbackCalled).isTrue()
 
         takePictureAsync.cancel()
+    }
+
+    @Test
+    fun takePicture_inMemory_dispatchesCaptureStartedToCallerDispatcher() {
+        verifyOnCaptureStartedDispatchedToCallerDispatcher { onCaptureStarted ->
+            imageCapture.takePicture(onCaptureStarted = onCaptureStarted)
+        }
+    }
+
+    @Test
+    fun takePicture_inMemory_multiThreadedDispatcher_onCaptureStartedCompletesBeforeReturn() {
+        val imageProxy = FakeImageProxy(FakeImageInfo())
+        verifyOnCaptureStartedCompletesBeforeTakePictureReturns(
+            takePictureCall = { onCaptureStarted ->
+                imageCapture.takePicture(onCaptureStarted = onCaptureStarted)
+            },
+            triggerFinalResult = { request -> request.onFinalResult(imageProxy) },
+        )
     }
 
     @Test
@@ -335,5 +378,132 @@ class ImageCaptureExtTest {
         assertThat(resultBitmap).isSameInstanceAs(bitmap)
 
         takePictureAsync.cancel()
+    }
+
+    @Test
+    fun takePicture_onDisk_dispatchesCaptureStartedToCallerDispatcher() {
+        verifyOnCaptureStartedDispatchedToCallerDispatcher { onCaptureStarted ->
+            imageCapture.takePicture(
+                outputFileOptions = fakeOutputFileOptions,
+                onCaptureStarted = onCaptureStarted,
+            )
+        }
+    }
+
+    @Test
+    fun takePicture_onDisk_multiThreadedDispatcher_onCaptureStartedCompletesBeforeReturn() {
+        val outputFileResults = ImageCapture.OutputFileResults(null, ImageFormat.JPEG)
+        verifyOnCaptureStartedCompletesBeforeTakePictureReturns(
+            takePictureCall = { onCaptureStarted ->
+                imageCapture.takePicture(
+                    outputFileOptions = fakeOutputFileOptions,
+                    onCaptureStarted = onCaptureStarted,
+                )
+            },
+            triggerFinalResult = { request -> request.onFinalResult(outputFileResults) },
+        )
+    }
+
+    private fun verifyOnCaptureStartedDispatchedToCallerDispatcher(
+        takePictureCall: suspend (onCaptureStarted: () -> Unit) -> Any
+    ) {
+        // Arrange.
+        val executor =
+            Executors.newSingleThreadExecutor { Thread(it, "CaptureStartedDispatcher") }
+                .also { backgroundExecutors.add(it) }
+        val dispatcherThread =
+            executor.submit<Thread> { Thread.currentThread() }.get(5, TimeUnit.SECONDS)
+        val dispatcher = executor.asCoroutineDispatcher()
+        val callbackThread = AtomicReference<Thread?>()
+        val callbackLatch = CountDownLatch(1)
+
+        // Act.
+        val takePictureAsync =
+            CoroutineScope(dispatcher).async {
+                takePictureCall {
+                    callbackThread.set(Thread.currentThread())
+                    callbackLatch.countDown()
+                }
+            }
+        try {
+            // Wait for the coroutine start block on `dispatcher` to post `takePicture(...)` to
+            // main.
+            executor.submit {}.get(5, TimeUnit.SECONDS)
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            val capturingRequest = requireNotNull(imageCapture.takePictureManager.capturingRequest)
+            capturingRequest.onCaptureStarted()
+
+            // Assert.
+            assertThat(callbackLatch.await(5, TimeUnit.SECONDS)).isTrue()
+            assertThat(callbackThread.get()).isSameInstanceAs(dispatcherThread)
+            assertThat(callbackThread.get()).isNotSameInstanceAs(Looper.getMainLooper().thread)
+        } finally {
+            takePictureAsync.cancel()
+        }
+    }
+
+    private fun verifyOnCaptureStartedCompletesBeforeTakePictureReturns(
+        takePictureCall: suspend (onCaptureStarted: () -> Unit) -> Any,
+        triggerFinalResult: (RequestWithCallback) -> Unit,
+    ) {
+        // Arrange.
+        val executor = Executors.newFixedThreadPool(2).also { backgroundExecutors.add(it) }
+        val dispatcher = executor.asCoroutineDispatcher()
+        val events = Collections.synchronizedList(mutableListOf<String>())
+        val startedEntered = CountDownLatch(1)
+        val releaseStarted = CountDownLatch(1)
+        val resultReturned = CountDownLatch(1)
+        val startedFinished = AtomicBoolean(false)
+        val startedCompletedBeforeReturn = AtomicBoolean(false)
+
+        // Act.
+        val takePictureAsync =
+            CoroutineScope(dispatcher).async(start = CoroutineStart.UNDISPATCHED) {
+                val result = takePictureCall {
+                    events.add("onCaptureStarted:enter")
+                    startedEntered.countDown()
+                    assertThat(releaseStarted.await(5, TimeUnit.SECONDS)).isTrue()
+                    startedFinished.set(true)
+                    events.add("onCaptureStarted:exit")
+                }
+                startedCompletedBeforeReturn.set(startedFinished.get())
+                events.add("takePicture:return")
+                resultReturned.countDown()
+                result
+            }
+        try {
+            val capturingRequest = requireNotNull(imageCapture.takePictureManager.capturingRequest)
+            capturingRequest.onCaptureStarted()
+            assertThat(startedEntered.await(5, TimeUnit.SECONDS)).isTrue()
+
+            // Trigger final result immediately while thread 1 is blocked inside onCaptureStarted.
+            capturingRequest.onImageCaptured()
+            triggerFinalResult(capturingRequest)
+
+            // Drain thread 2 with two probe tasks (covering both continuation.resume and the
+            // resumed coroutine hop) to confirm final result is queued, not dispatched, and
+            // delegatingCallback.dispose() has not run yet.
+            assertThat(executor.submit<Boolean> { true }.get(5, TimeUnit.SECONDS)).isTrue()
+            assertThat(executor.submit<Boolean> { true }.get(5, TimeUnit.SECONDS)).isTrue()
+            assertThat(resultReturned.count).isEqualTo(1)
+            assertThat(events).containsExactly("onCaptureStarted:enter")
+
+            // Unblock onCaptureStarted and verify it finishes before takePicture returns.
+            releaseStarted.countDown()
+            assertThat(resultReturned.await(5, TimeUnit.SECONDS)).isTrue()
+            assertThat(startedCompletedBeforeReturn.get()).isTrue()
+            assertThat(events)
+                .containsExactly(
+                    "onCaptureStarted:enter",
+                    "onCaptureStarted:exit",
+                    "takePicture:return",
+                )
+                .inOrder()
+        } finally {
+            releaseStarted.countDown()
+            (FakeAppConfig.getBackCamera().cameraControlInternal as FakeCameraControl)
+                .completeAllCaptureRequests(CaptureResult.successfulResult())
+            takePictureAsync.cancel()
+        }
     }
 }

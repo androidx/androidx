@@ -95,16 +95,7 @@ public class RequestWithCallback implements TakePictureCallback {
         }
         mIsStarted = true;
 
-        ImageCapture.OnImageCapturedCallback inMemoryCallback =
-                mTakePictureRequest.getInMemoryCallback();
-        if (inMemoryCallback != null) {
-            inMemoryCallback.onCaptureStarted();
-        }
-
-        ImageCapture.OnImageSavedCallback onDiskCallback = mTakePictureRequest.getOnDiskCallback();
-        if (onDiskCallback != null) {
-            onDiskCallback.onCaptureStarted();
-        }
+        mTakePictureRequest.onCaptureStarted();
     }
 
     @MainThread
