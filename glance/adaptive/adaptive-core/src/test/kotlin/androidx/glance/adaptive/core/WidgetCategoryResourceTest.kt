@@ -30,22 +30,35 @@ import org.robolectric.annotation.Config
 class WidgetCategoryResourceTest {
 
     @Test
-    fun categoryAllKnownResource_matchesPlatformCategoryBitmask() {
+    @Config(sdk = [35])
+    fun categoryAllKnownResource_sdk35_includesHomeScreenAndKeyguard() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val allKnown =
             context.resources.getInteger(R.integer.glance_adaptive_widget_category_all_known)
 
         val expectedBitmask =
             AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN or
-                AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD or
-                WIDGET_CATEGORY_XR
+                AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD
 
         assertThat(allKnown).isEqualTo(expectedBitmask)
-        assertThat(allKnown).isEqualTo(0x13)
+        assertThat(allKnown).isEqualTo(0x03)
     }
 
-    private companion object {
-        // SDK 38 constants, not yet available in AndroidX
-        const val WIDGET_CATEGORY_XR = 16 // 0x10
+    @Test
+    @Config(sdk = [37])
+    fun categoryAllKnownResource_sdk37_includesHomeScreenAndKeyguard() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val allKnown =
+            context.resources.getInteger(R.integer.glance_adaptive_widget_category_all_known)
+
+        val expectedBitmask =
+            AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN or
+                AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD
+
+        assertThat(allKnown).isEqualTo(expectedBitmask)
+        assertThat(allKnown).isEqualTo(0x03)
     }
+
+    // TODO(b/596931242): Add a @Config(sdk = [38]) test verifying that values-v38 resolves to
+    //  0x13 (HOME_SCREEN | KEYGUARD | WIDGET_CATEGORY_XR) once Robolectric supports SDK 38.
 }
