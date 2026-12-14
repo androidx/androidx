@@ -97,10 +97,10 @@ public fun rememberPullRefreshState(
 
 /**
  * A state object that can be used in conjunction with [pullRefresh] to add pull-to-refresh
- * behaviour to a scroll component. Based on Android's SwipeRefreshLayout.
+ * behaviour to a scroll component. Based on Android's `SwipeRefreshLayout`.
  *
  * Provides [progress], a float representing how far the user has pulled as a percentage of the
- * refreshThreshold. Values of one or less indicate that the user has not yet pulled past the
+ * `refreshThreshold`. Values of one or less indicate that the user has not yet pulled past the
  * threshold. Values greater than one indicate how far past the threshold the user has pulled.
  *
  * Can be used in conjunction with [pullRefreshIndicatorTransform] to implement Android-like
@@ -125,12 +125,12 @@ internal constructor(
     threshold: Float,
 ) {
     /**
-     * A float representing how far the user has pulled as a percentage of the refreshThreshold.
+     * A float representing how far the user has pulled as a percentage of the `refreshThreshold`.
      *
      * If the component has not been pulled at all, progress is zero. If the pull has reached
      * halfway to the threshold, progress is 0.5f. A value greater than 1 indicates that pull has
-     * gone beyond the refreshThreshold - e.g. a value of 2f indicates that the user has pulled to
-     * two times the refreshThreshold.
+     * gone beyond the `refreshThreshold` - e.g. a value of 2f indicates that the user has pulled to
+     * two times the `refreshThreshold`.
      */
     public val progress: Float
         get() = adjustedDistancePulled / threshold

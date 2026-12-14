@@ -30,8 +30,8 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.ln
 
 /**
- * CompositionLocal containing the [ElevationOverlay] used by [Surface] components. Provide `null`
- * to turn off [ElevationOverlay]s for the children within this CompositionLocal..
+ * `CompositionLocal` containing the [ElevationOverlay] used by [Surface] components. Provide `null`
+ * to turn off [ElevationOverlay]s for the children within this `CompositionLocal`..
  *
  * @see ElevationOverlay
  */
@@ -50,17 +50,17 @@ public val LocalElevationOverlay: ProvidableCompositionLocal<ElevationOverlay?> 
 
 // TODO: make this a fun interface
 /**
- * An ElevationOverlay is an overlay applied to the background color of [Surface] components, used
- * to emphasize elevation in dark theme, where shadows are not as visible. An ElevationOverlay does
- * not replace the shadows drawn by a [Surface], but is used as an additional representation of
+ * An [ElevationOverlay] is an overlay applied to the background color of [Surface] components, used
+ * to emphasize elevation in dark theme, where shadows are not as visible. An [ElevationOverlay]
+ * does not replace the shadows drawn by a [Surface], but is used as an additional representation of
  * elevation.
  *
- * The default ElevationOverlay only applies in dark theme (![Colors.isLight]), in accordance with
+ * The default [ElevationOverlay] only applies in dark theme (![Colors.isLight]), in accordance with
  * the Material specification for
  * [Dark Theme](https://material.io/design/color/dark-theme.html#properties).
  *
  * See [LocalElevationOverlay] to provide your own [ElevationOverlay]. You can provide `null` to
- * have no ElevationOverlay applied.
+ * have no [ElevationOverlay] applied.
  */
 @Deprecated(
     message =
@@ -107,9 +107,9 @@ private fun calculateForegroundColor(backgroundColor: Color, elevation: Dp): Col
 }
 
 /**
- * CompositionLocal containing the current absolute elevation provided by [Surface] components. This
- * absolute elevation is a sum of all the previous elevations. Absolute elevation is only used for
- * calculating elevation overlays in dark theme, and is *not* used for drawing the shadow in a
+ * `CompositionLocal` containing the current absolute elevation provided by [Surface] components.
+ * This absolute elevation is a sum of all the previous elevations. Absolute elevation is only used
+ * for calculating elevation overlays in dark theme, and is *not* used for drawing the shadow in a
  * [Surface]. See [ElevationOverlay] for more information on elevation overlays.
  *
  * @sample androidx.compose.material.samples.AbsoluteElevationSample

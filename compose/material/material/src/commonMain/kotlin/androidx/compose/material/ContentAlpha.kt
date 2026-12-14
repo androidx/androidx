@@ -98,7 +98,7 @@ public object ContentAlpha {
 }
 
 /**
- * CompositionLocal containing the preferred content alpha for a given position in the hierarchy.
+ * `CompositionLocal` containing the preferred content alpha for a given position in the hierarchy.
  * This alpha is used for text and iconography ([Text] and [Icon]) to emphasize / de-emphasize
  * different parts of a component. See the Material guide on
  * [Text Legibility](https://material.io/design/color/text-legibility.html) for more information on

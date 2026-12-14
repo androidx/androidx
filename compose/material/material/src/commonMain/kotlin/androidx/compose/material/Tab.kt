@@ -131,7 +131,7 @@ public fun Tab(
  *
  * ![Tab image](https://developer.android.com/images/reference/androidx/compose/material/tab.png)
  *
- * A LeadingIconTab represents a single page of content using a text label and an icon in front of
+ * A [LeadingIconTab] represents a single page of content using a text label and an icon in front of
  * the label. It represents its selected state by tinting the text label and icon with
  * [selectedContentColor].
  *

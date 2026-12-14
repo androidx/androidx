@@ -71,8 +71,8 @@ import kotlinx.coroutines.launch
  * ![Fixed tabs
  * image](https://developer.android.com/images/reference/androidx/compose/material/fixed-tabs.png)
  *
- * A TabRow contains a row of [Tab]s, and displays an indicator underneath the currently selected
- * tab. A TabRow places its tabs evenly spaced along the entire row, with each tab taking up an
+ * A [TabRow] contains a row of [Tab]s, and displays an indicator underneath the currently selected
+ * tab. A [TabRow] places its tabs evenly spaced along the entire row, with each tab taking up an
  * equal amount of space. See [ScrollableTabRow] for a tab row that does not enforce equal size, and
  * allows scrolling to tabs that do not fit on screen.
  *
@@ -89,8 +89,8 @@ import kotlinx.coroutines.launch
  * @sample androidx.compose.material.samples.FancyTab
  *
  * As well as customizing the tab, you can also provide a custom [indicator], to customize the
- * indicator displayed for a tab. [indicator] will be placed to fill the entire TabRow, so it should
- * internally take care of sizing and positioning the indicator to match changes to
+ * indicator displayed for a tab. [indicator] will be placed to fill the entire [TabRow], so it
+ * should internally take care of sizing and positioning the indicator to match changes to
  * [selectedTabIndex].
  *
  * For example, given an indicator that draws a rounded rectangle near the edges of the [Tab]:
@@ -104,33 +104,33 @@ import kotlinx.coroutines.launch
  *
  * You may also want to use a custom transition, to allow you to dynamically change the appearance
  * of the indicator as it animates between tabs, such as changing its color or size. [indicator] is
- * stacked on top of the entire TabRow, so you just need to provide a custom transition that
- * animates the offset of the indicator from the start of the TabRow. For example, take the
+ * stacked on top of the entire [TabRow], so you just need to provide a custom transition that
+ * animates the offset of the indicator from the start of the [TabRow]. For example, take the
  * following example that uses a transition to animate the offset, width, and color of the same
- * FancyIndicator from before, also adding a physics based 'spring' effect to the indicator in the
+ * `FancyIndicator` from before, also adding a physics based 'spring' effect to the indicator in the
  * direction of motion:
  *
  * @sample androidx.compose.material.samples.FancyAnimatedIndicator
  *
- * We can now just pass this indicator directly to TabRow:
+ * We can now just pass this indicator directly to [TabRow]:
  *
  * @sample androidx.compose.material.samples.FancyIndicatorContainerTabs
  * @param selectedTabIndex the index of the currently selected tab
- * @param modifier optional [Modifier] for this TabRow
- * @param backgroundColor The background color for the TabRow. Use [Color.Transparent] to have no
+ * @param modifier optional [Modifier] for this [TabRow]
+ * @param backgroundColor The background color for the [TabRow]. Use [Color.Transparent] to have no
  *   color.
- * @param contentColor The preferred content color provided by this TabRow to its children. Defaults
- *   to either the matching content color for [backgroundColor], or if [backgroundColor] is not a
- *   color from the theme, this will keep the same value set above this TabRow.
+ * @param contentColor The preferred content color provided by this [TabRow] to its children.
+ *   Defaults to either the matching content color for [backgroundColor], or if [backgroundColor] is
+ *   not a color from the theme, this will keep the same value set above this [TabRow].
  * @param indicator the indicator that represents which tab is currently selected. By default this
  *   will be a [TabRowDefaults.Indicator], using a [TabRowDefaults.tabIndicatorOffset] modifier to
- *   animate its position. Note that this indicator will be forced to fill up the entire TabRow, so
- *   you should use [TabRowDefaults.tabIndicatorOffset] or similar to animate the actual drawn
+ *   animate its position. Note that this indicator will be forced to fill up the entire [TabRow],
+ *   so you should use [TabRowDefaults.tabIndicatorOffset] or similar to animate the actual drawn
  *   indicator inside this space, and provide an offset from the start.
- * @param divider the divider displayed at the bottom of the TabRow. This provides a layer of
- *   separation between the TabRow and the content displayed underneath.
- * @param tabs the tabs inside this TabRow. Typically this will be multiple [Tab]s. Each element
- *   inside this lambda will be measured and placed evenly across the TabRow, each taking up equal
+ * @param divider the divider displayed at the bottom of the [TabRow]. This provides a layer of
+ *   separation between the [TabRow] and the content displayed underneath.
+ * @param tabs the tabs inside this [TabRow]. Typically this will be multiple [Tab]s. Each element
+ *   inside this lambda will be measured and placed evenly across the [TabRow], each taking up equal
  *   space.
  */
 @Deprecated(
@@ -203,32 +203,31 @@ public fun TabRow(
  * ![Scrollable tabs
  * image](https://developer.android.com/images/reference/androidx/compose/material/scrollable-tabs.png)
  *
- * A ScrollableTabRow contains a row of [Tab]s, and displays an indicator underneath the currently
- * selected tab. A ScrollableTabRow places its tabs offset from the starting edge, and allows
+ * A [ScrollableTabRow] contains a row of [Tab]s, and displays an indicator underneath the currently
+ * selected tab. A [ScrollableTabRow] places its tabs offset from the starting edge, and allows
  * scrolling to tabs that are placed off screen. For a fixed tab row that does not allow scrolling,
  * and evenly places its tabs, see [TabRow].
  *
  * @param selectedTabIndex the index of the currently selected tab
- * @param modifier optional [Modifier] for this ScrollableTabRow
- * @param backgroundColor The background color for the ScrollableTabRow. Use [Color.Transparent] to
- *   have no color.
- * @param contentColor The preferred content color provided by this ScrollableTabRow to its
+ * @param modifier optional [Modifier] for this [ScrollableTabRow]
+ * @param backgroundColor The background color for the [ScrollableTabRow]. Use [Color.Transparent]
+ *   to have no color.
+ * @param contentColor The preferred content color provided by this [ScrollableTabRow] to its
  *   children. Defaults to either the matching content color for [backgroundColor], or if
  *   [backgroundColor] is not a color from the theme, this will keep the same value set above this
- *   ScrollableTabRow.
- * @param edgePadding the padding between the starting and ending edge of ScrollableTabRow, and the
- *   tabs inside the ScrollableTabRow. This padding helps inform the user that this tab row can be
- *   scrolled, unlike a [TabRow].
+ *   [ScrollableTabRow].
+ * @param edgePadding the padding between the starting and ending edge of [ScrollableTabRow], and
+ *   the tabs inside the [ScrollableTabRow]. This padding helps inform the user that this tab row
+ *   can be scrolled, unlike a [TabRow].
  * @param indicator the indicator that represents which tab is currently selected. By default this
  *   will be a [TabRowDefaults.Indicator], using a [TabRowDefaults.tabIndicatorOffset] modifier to
  *   animate its position. Note that this indicator will be forced to fill up the entire
- *   ScrollableTabRow, so you should use [TabRowDefaults.tabIndicatorOffset] or similar to animate
+ *   [ScrollableTabRow], so you should use [TabRowDefaults.tabIndicatorOffset] or similar to animate
  *   the actual drawn indicator inside this space, and provide an offset from the start.
- * @param divider the divider displayed at the bottom of the ScrollableTabRow. This provides a layer
- *   of separation between the ScrollableTabRow and the content displayed underneath.
- * @param tabs the tabs inside this ScrollableTabRow. Typically this will be multiple [Tab]s. Each
- *   element inside this lambda will be measured and placed evenly across the TabRow, each taking up
- *   equal space.
+ * @param divider the divider displayed at the bottom of the [ScrollableTabRow]. This provides a
+ *   layer of separation between the [ScrollableTabRow] and the content displayed underneath.
+ * @param tabs the tabs inside this [ScrollableTabRow]. Typically this will be multiple [Tab]s. Each
+ *   element inside this lambda will be measured and placed sequentially starting at [edgePadding].
  */
 @Deprecated(
     message =
@@ -367,7 +366,7 @@ public class TabPosition internal constructor(public val left: Dp, public val wi
     }
 }
 
-/** Contains default implementations and values used for TabRow. */
+/** Contains default implementations and values used for [TabRow]. */
 @Deprecated(
     message =
         "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
