@@ -46,8 +46,9 @@ import androidx.xr.scenecore.scene
 import androidx.xr.testutils.XrDeviceTest
 import androidx.xr.testutils.createXrSessionRule
 import androidx.xr.testutils.filterSupportedPermissions
-import androidx.xr.testutils.waitForSpatialScene
 import androidx.xr.testutils.waitUntil
+import androidx.xr.testutils.waitUntilNotNull
+import androidx.xr.testutils.waitUntilSpatialTask
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.nio.file.Paths
@@ -105,9 +106,7 @@ class ScenePoseHitTestIntegrationTest {
                 origin = Vector3.Zero,
                 direction = Vector3(0f, 0f, -1f),
                 hitTestFilter = ScenePose.HitTestFilter.SELF_SCENE,
-            ) {
-                it.isIntersection()
-            }!!
+            )
 
         assertThat(hit.surfaceType).isEqualTo(HitTestResult.SurfaceType.PLANE)
         assertThat(hit.distance).isWithin(POSITION_TOLERANCE).of(2.0f)
@@ -173,10 +172,9 @@ class ScenePoseHitTestIntegrationTest {
                 origin = Vector3.Zero,
                 direction = Vector3(0f, 0f, -1f),
             ) {
-                it.isIntersection() &&
-                    it!!.surfaceNormal != null &&
+                it.surfaceNormal != null &&
                     (it.surfaceNormal!! - expectedTiltedNormal).length < NORMAL_TOLERANCE
-            }!!
+            }
 
         assertThat(tiltedHit.surfaceType).isEqualTo(HitTestResult.SurfaceType.PLANE)
         assertVector3(tiltedHit.hitPosition, Vector3(0f, 0f, -2.0f), POSITION_TOLERANCE)
@@ -202,19 +200,11 @@ class ScenePoseHitTestIntegrationTest {
         mainPanel.setPose(Pose(Vector3(0f, 0f, mainZ), Quaternion.Identity), Space.ACTIVITY)
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
-        checkNotNull(
-            waitForSpatialScene(
-                description = "visible main panel SpatialNode with worldExtents",
-                select = { scene ->
-                    val task = scene.findTaskByActivity(sessionRule.activity)
-                    (task?.findNodeByName(MAIN_PANEL_NODE_NAME) ?: task?.taskWindowLeash)?.takeIf {
-                        it.isVisible && it.worldExtents != null
-                    }
-                },
-                until = { it != null },
-            )
-        ) {
-            "Expected visible main panel SpatialNode with worldExtents"
+        waitUntilSpatialTask(
+            description = "visible main panel SpatialNode with worldExtents",
+            activity = sessionRule.activity,
+        ) { task ->
+            task.mainWindowLeash?.isRendered == true
         }
 
         val rayOrigin = Vector3(0f, 0f, 1.0f)
@@ -226,9 +216,8 @@ class ScenePoseHitTestIntegrationTest {
                 origin = rayOrigin,
                 direction = Vector3(0f, 0f, -1f),
             ) {
-                it.isIntersection() &&
-                    kotlin.math.abs(it!!.hitPosition.z - mainZ) < MAIN_PANEL_HIT_TOLERANCE
-            }!!
+                kotlin.math.abs(it.hitPosition.z - mainZ) < MAIN_PANEL_HIT_TOLERANCE
+            }
 
         // TODO(b/584956584): Tighten back to SurfaceType.PLANE once WM's
         // ActivityRecordInputSink child node (IsContent2d() == false) no longer wins
@@ -266,9 +255,8 @@ class ScenePoseHitTestIntegrationTest {
                 origin = rayOrigin,
                 direction = Vector3(0f, 0f, -1f),
             ) {
-                it.isIntersection() &&
-                    kotlin.math.abs(it!!.hitPosition.z - (-1.5f)) < POSITION_TOLERANCE
-            }!!
+                kotlin.math.abs(it.hitPosition.z - (-1.5f)) < POSITION_TOLERANCE
+            }
 
         assertThat(nearHit.surfaceType).isEqualTo(HitTestResult.SurfaceType.PLANE)
         assertThat(nearHit.distance).isGreaterThan(mainPanelHit.distance)
@@ -283,9 +271,8 @@ class ScenePoseHitTestIntegrationTest {
                 origin = rayOrigin,
                 direction = Vector3(0f, 0f, -1f),
             ) {
-                it.isIntersection() &&
-                    kotlin.math.abs(it!!.hitPosition.z - (-3.0f)) < POSITION_TOLERANCE
-            }!!
+                kotlin.math.abs(it.hitPosition.z - (-3.0f)) < POSITION_TOLERANCE
+            }
 
         assertThat(farHitAfterDisable.surfaceType).isEqualTo(HitTestResult.SurfaceType.PLANE)
         assertThat(farHitAfterDisable.distance).isGreaterThan(nearHit.distance)
@@ -304,9 +291,8 @@ class ScenePoseHitTestIntegrationTest {
                 origin = rayOrigin,
                 direction = Vector3(0f, 0f, -1f),
             ) {
-                it.isIntersection() &&
-                    kotlin.math.abs(it!!.hitPosition.z - (-1.5f)) < POSITION_TOLERANCE
-            }!!
+                kotlin.math.abs(it.hitPosition.z - (-1.5f)) < POSITION_TOLERANCE
+            }
 
         assertThat(nearHitAfterReenable.distance).isLessThan(farHitAfterDisable.distance)
         assertThat(nearHitAfterReenable.distance).isWithin(POSITION_TOLERANCE).of(nearHit.distance)
@@ -343,19 +329,11 @@ class ScenePoseHitTestIntegrationTest {
         mainPanel.setPose(Pose(Vector3(0f, 0f, mainZ), Quaternion.Identity), Space.ACTIVITY)
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
-        checkNotNull(
-            waitForSpatialScene(
-                description = "visible main panel SpatialNode with worldExtents",
-                select = { scene ->
-                    val task = scene.findTaskByActivity(sessionRule.activity)
-                    (task?.findNodeByName(MAIN_PANEL_NODE_NAME) ?: task?.taskWindowLeash)?.takeIf {
-                        it.isVisible && it.worldExtents != null
-                    }
-                },
-                until = { it != null },
-            )
-        ) {
-            "Expected visible main panel SpatialNode with worldExtents"
+        waitUntilSpatialTask(
+            description = "visible main panel SpatialNode with worldExtents",
+            activity = sessionRule.activity,
+        ) { task ->
+            task.mainWindowLeash?.isRendered == true
         }
 
         val mainPanelHit =
@@ -365,9 +343,8 @@ class ScenePoseHitTestIntegrationTest {
                 origin = Vector3(0f, 0f, 1.0f),
                 direction = Vector3(0f, 0f, -1f),
             ) {
-                it.isIntersection() &&
-                    kotlin.math.abs(it!!.hitPosition.z - mainZ) < MAIN_PANEL_HIT_TOLERANCE
-            }!!
+                kotlin.math.abs(it.hitPosition.z - mainZ) < MAIN_PANEL_HIT_TOLERANCE
+            }
 
         assertThat(mainPanelHit.surfaceType).isEqualTo(HitTestResult.SurfaceType.PLANE)
     }
@@ -390,9 +367,7 @@ class ScenePoseHitTestIntegrationTest {
             origin = Vector3.Zero,
             direction = Vector3(0f, 0f, -1f),
             hitTestFilter = ScenePose.HitTestFilter.SELF_SCENE,
-        ) {
-            it.isIntersection()
-        }
+        )
 
         var securityException: SecurityException? = null
         try {
@@ -437,9 +412,7 @@ class ScenePoseHitTestIntegrationTest {
             scenePose = activitySpace,
             origin = Vector3.Zero,
             direction = Vector3(0f, 0f, -1f),
-        ) {
-            it.isIntersection()
-        }
+        )
 
         val lateralMiss =
             hitTestBlocking(
@@ -471,15 +444,12 @@ class ScenePoseHitTestIntegrationTest {
                 parent = activitySpace,
             )
         }
-        waitForSpatialScene(
+        waitUntilSpatialTask(
             description = "visible uncollided GltfModelEntity subspace node",
-            select = { scene -> scene.findTaskByActivity(sessionRule.activity) },
-            until = { task ->
-                task?.subspaceNodes?.any {
-                    it.name.startsWith(GLTF_SUBSPACE_PREFIX) && it.isVisible
-                } == true
-            },
-        )
+            activity = sessionRule.activity,
+        ) { task ->
+            task.subspaceNodes.any { it.name.startsWith(GLTF_SUBSPACE_PREFIX) && it.isVisible }
+        }
         val targetCenterInActivity = gltfEntity.transformPositionTo(Vector3.Zero, activitySpace)
         val rayDir = targetCenterInActivity.toNormalized()
 
@@ -514,17 +484,13 @@ class ScenePoseHitTestIntegrationTest {
             scenePose = activitySpace,
             origin = Vector3.Zero,
             direction = Vector3(0f, 0f, -1f),
-        ) {
-            it.isIntersection()
-        }
+        )
         waitForHitTest(
             description = "childPanel registered in scene",
             scenePose = activitySpace,
             origin = Vector3(1.5f, 0f, 0f),
             direction = Vector3(0f, 0f, -1f),
-        ) {
-            it.isIntersection()
-        }
+        )
 
         // Ray from parentPanel's local frame into childPanel at local (1.5, 0, -1.0).
         val parentToChildHit =
@@ -651,9 +617,7 @@ class ScenePoseHitTestIntegrationTest {
                 scenePose = headScenePose,
                 origin = Vector3.Zero,
                 direction = Vector3(0f, 0f, -1f),
-            ) {
-                it.isIntersection()
-            }!!
+            )
 
         assertThat(headHit.surfaceType).isEqualTo(HitTestResult.SurfaceType.PLANE)
         assertThat(headHit.distance.isFinite()).isTrue()
@@ -691,9 +655,8 @@ class ScenePoseHitTestIntegrationTest {
                 origin = Vector3.Zero,
                 direction = Vector3(0f, 0f, -1f),
             ) {
-                it.isIntersection() &&
-                    kotlin.math.abs(it!!.hitPosition.z - (-1.5f)) < TRACKED_TOLERANCE
-            }!!
+                kotlin.math.abs(it.hitPosition.z - (-1.5f)) < TRACKED_TOLERANCE
+            }
 
         assertThat(viewpointHit.surfaceType).isEqualTo(HitTestResult.SurfaceType.PLANE)
         assertThat(viewpointHit.distance.isFinite()).isTrue()
@@ -736,9 +699,7 @@ class ScenePoseHitTestIntegrationTest {
                 scenePose = activitySpace,
                 origin = Vector3.Zero,
                 direction = rayDir,
-            ) {
-                it.isIntersection()
-            }!!
+            )
 
         assertThat(hitWithCollider.surfaceType).isEqualTo(HitTestResult.SurfaceType.OBJECT)
         assertThat(hitWithCollider.distance.isFinite()).isTrue()
@@ -771,9 +732,7 @@ class ScenePoseHitTestIntegrationTest {
                 scenePose = session.scene.activitySpace,
                 origin = Vector3.Zero,
                 direction = Vector3(0f, 0f, -1f),
-            ) {
-                it.isIntersection()
-            }!!
+            )
 
         assertThat(hit.distance).isWithin(POSITION_TOLERANCE).of(2.0f)
     }
@@ -794,19 +753,17 @@ class ScenePoseHitTestIntegrationTest {
         origin: Vector3,
         direction: Vector3,
         hitTestFilter: Int = ScenePose.HitTestFilter.SELF_SCENE,
-        predicate: (HitTestResult?) -> Boolean,
-    ): HitTestResult? {
-        var latestResult: HitTestResult? = null
-        waitUntil(
+        predicate: (HitTestResult) -> Boolean = { true },
+    ): HitTestResult =
+        waitUntilNotNull(
             description = description,
             timeout = 5000.milliseconds,
             pollInterval = 50.milliseconds,
         ) {
-            latestResult = hitTestBlocking(scenePose, origin, direction, hitTestFilter)
-            predicate(latestResult)
+            hitTestBlocking(scenePose, origin, direction, hitTestFilter)?.takeIf {
+                it.isIntersection() && predicate(it)
+            }
         }
-        return latestResult
-    }
 
     private fun hitTestBlocking(
         scenePose: ScenePose,

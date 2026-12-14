@@ -609,6 +609,13 @@ constructor(
         }
 
     /**
+     * Whether this space is visible in the compositor scene graph ([isVisible]) and has non-null 3D
+     * [worldExtents].
+     */
+    public val isRendered: Boolean
+        get() = isVisible && worldExtents != null
+
+    /**
      * Whether this space represents an active, visible toast or mirror overlay in the compositor.
      */
     internal val isVisibleToastOverlay: Boolean
@@ -713,6 +720,38 @@ constructor(
     public val topLevelWindowLeashes: List<SnapshotXrSpace>
         get() = findNodes { it.isTopLevelWindowLeash }
 
+    /**
+     * The primary task or main-panel window leash container for this task/subtree, preferring
+     * rendered ([isRendered]) then visible ([isVisible]) candidates while excluding floating
+     * embedded panels ([isEmbeddedWindowLeash]) and embedded Activity panels
+     * ([isActivityWindowLeash]).
+     */
+    public val mainWindowLeash: SnapshotXrSpace?
+        get() {
+            val ownTaskPrefix = if (taskId != -1) "window-task-$taskId" else null
+            val mainPanelCandidates = findNodes {
+                !it.isEmbeddedWindowLeash &&
+                    !it.isActivityWindowLeash &&
+                    it.name == "MainPanelAndTaskWindowLeashNode"
+            }
+            val taskLeashCandidates = findNodes { node ->
+                !node.isEmbeddedWindowLeash &&
+                    !node.isActivityWindowLeash &&
+                    node.name != "MainPanelAndTaskWindowLeashNode" &&
+                    if (ownTaskPrefix != null) {
+                        node.children.any {
+                            it.name == ownTaskPrefix || it.name.startsWith("$ownTaskPrefix-")
+                        }
+                    } else {
+                        node.isTaskWindowLeash
+                    }
+            }
+            val candidates = mainPanelCandidates + taskLeashCandidates
+            return candidates.firstOrNull { it.isRendered }
+                ?: candidates.firstOrNull { it.isVisible }
+                ?: candidates.firstOrNull()
+        }
+
     /** All 3D subspace nodes (`hasSubspace=true`) in this subtree. */
     public val subspaceNodes: List<SnapshotXrSpace>
         get() = findNodes { it.hasSubspace }
@@ -771,7 +810,7 @@ constructor(
      * @param expectedEmbeddedPanelCount Expected number of visible [embeddedWindowLeashes] with
      *   non-null [effectiveSurfaceBoundsInMeters], or `null` to not constrain the embedded panel
      *   count.
-     * @param expectedMainPanelVisible Expected visibility of [taskWindowLeash], or `null` to not
+     * @param expectedMainPanelVisible Expected visibility of [mainWindowLeash], or `null` to not
      *   constrain the main panel visibility.
      * @param requireFullSpace Whether the task must be in Full Space Mode ([isFullSpace]).
      */
@@ -799,7 +838,7 @@ constructor(
 
         if (
             expectedMainPanelVisible != null &&
-                (taskWindowLeash?.isVisible == true) != expectedMainPanelVisible
+                (mainWindowLeash?.isVisible == true) != expectedMainPanelVisible
         ) {
             return false
         }

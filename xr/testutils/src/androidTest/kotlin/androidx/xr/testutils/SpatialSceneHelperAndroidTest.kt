@@ -945,18 +945,14 @@ class SpatialSceneHelperAndroidTest {
                         }
                     }
                     composeTestRule.waitForIdle()
-                    waitForSpatialScene(
+                    waitUntilSpatialTask(
                         description = "leaked entities reflected in CPM task tree",
+                        activity = composeTestRule.activity,
                         timeout = 3.seconds,
                         pollInterval = 50.milliseconds,
-                        select = { captured ->
-                            val task = captured.findTaskByActivity(composeTestRule.activity)
-                            expectedNames.count { name ->
-                                task?.findNode { it.name == name } != null
-                            }
-                        },
-                        until = { count -> count == expectedNames.size },
-                    )
+                    ) { task ->
+                        expectedNames.all { name -> task.findNode { it.name == name } != null }
+                    }
                 }
         } catch (expected: AssertionError) {
             leakFailure = expected
@@ -991,16 +987,14 @@ class SpatialSceneHelperAndroidTest {
                 }
             }
             composeTestRule.waitForIdle()
-            waitForSpatialScene(
+            waitUntilSpatialTask(
                 description = "scoped entities reflected in CPM task tree",
+                activity = composeTestRule.activity,
                 timeout = 3.seconds,
                 pollInterval = 50.milliseconds,
-                select = { captured ->
-                    val task = captured.findTaskByActivity(composeTestRule.activity)
-                    expectedNames.count { name -> task?.findNode { it.name == name } != null }
-                },
-                until = { count -> count == expectedNames.size },
-            )
+            ) { task ->
+                expectedNames.all { name -> task.findNode { it.name == name } != null }
+            }
         } finally {
             composeTestRule.runOnUiThread {
                 createdEntities.forEach { entity -> entity.parent = null }
