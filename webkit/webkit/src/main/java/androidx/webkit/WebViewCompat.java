@@ -37,6 +37,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import androidx.annotation.AnyThread;
+import androidx.annotation.CheckResult;
 import androidx.annotation.IntDef;
 import androidx.annotation.IntRange;
 import androidx.annotation.ReplaceWith;
@@ -73,6 +74,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.Executor;
@@ -1948,23 +1950,27 @@ public class WebViewCompat {
      *
      * <p>Restore the state with {@link #restoreState(WebView, byte[])}.
      *
+     * <p>The returned state is in an unspecified format and should only be passed to
+     * {@link #restoreState(WebView, byte[])}. It isn't encrypted and may contain sensitive data,
+     * such as URLs and form data, so it should be stored securely.
+     *
      * @param webView             the {@link WebView} whose state is to be serialized.
      * @param maxSizeBytes        the maximum size (in bytes) that the returned state can be. If the
-     *                            WebView contains more state, history entries further back will
-     *                            not be saved.
+     *                            WebView contains more state, some state (such as history entries)
+     *                            will be left out.
      * @param includeForwardState whether to include entries that can only be reached through going
      *                            forward in history (such as through {@link WebView#goForward()}).
      *                            Some apps don't give the user a way to go forward, so won't need
      *                            to save the forward history.
      * @return the serialized state, or {@code null} if there is nothing to save (the WebView hasn't
-     *     committed a navigation yet) or the state doesn't fit in {@code maxSizeBytes}.
+     *     committed a navigation yet), the state doesn't fit in {@code maxSizeBytes}, or the
+     *     WebView has been destroyed.
      * @throws IllegalArgumentException if {@code maxSizeBytes} is less than 1.
      * @throws UnsupportedOperationException if the
      *     {@link WebViewFeature#SERIALIZE_STATE} feature is not supported.
      *     This should be checked before use with {@link WebViewFeature#isFeatureSupported}.
      * @see #restoreState(WebView, byte[])
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @RequiresFeature(name = WebViewFeature.SERIALIZE_STATE,
             enforcement = "androidx.webkit.WebViewFeature#isFeatureSupported")
     @UiThread
@@ -1986,7 +1992,8 @@ public class WebViewCompat {
 
     /**
      * Restores the navigation state of the provided WebView from a byte array returned by
-     * {@link #serializeState(WebView, int, boolean)}.
+     * {@link #serializeState(WebView, int, boolean)}. If this returns {@code true}, the WebView
+     * starts loading the current entry of the restored history.
      *
      * <p>As with {@link WebView#restoreState(Bundle)}, this must be called before the WebView has
      * loaded anything.
@@ -2004,11 +2011,12 @@ public class WebViewCompat {
      *     This should be checked before use with {@link WebViewFeature#isFeatureSupported}.
      * @see #serializeState(WebView, int, boolean)
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @RequiresFeature(name = WebViewFeature.SERIALIZE_STATE,
             enforcement = "androidx.webkit.WebViewFeature#isFeatureSupported")
     @UiThread
+    @CheckResult
     public static boolean restoreState(@NonNull WebView webView, byte @NonNull [] state) {
+        Objects.requireNonNull(state);
         ApiFeature.NoFramework feature = WebViewFeatureInternal.SERIALIZE_STATE;
         if (feature.isSupportedByWebView()) {
             checkThread(webView);

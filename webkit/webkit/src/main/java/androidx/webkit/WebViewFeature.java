@@ -1156,7 +1156,6 @@ public class WebViewFeature {
      * {@link WebViewCompat#serializeState(WebView, int, boolean)} and
      * {@link WebViewCompat#restoreState(WebView, byte[])}.
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public static final String SERIALIZE_STATE = "SERIALIZE_STATE";
 
     /**
