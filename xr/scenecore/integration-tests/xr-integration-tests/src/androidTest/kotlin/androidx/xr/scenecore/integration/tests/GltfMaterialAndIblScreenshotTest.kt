@@ -46,9 +46,10 @@ import org.junit.runner.RunWith
  * skyboxes.
  *
  * Follows the XR Screenshot Testing architecture:
- * 1. Uses [createXrSessionRule] ([XrSessionRule]) to run serially on the instrumentation thread and
- *    configure the scene with SceneCore APIs (Full Space Mode via [requestFullSpace],
- *    `preferredPassthroughOpacity = 0.0f`, IBL skybox preference, and hidden 2D main panel).
+ * 1. Uses [createXrSessionRule] ([XrSessionRule]) to manage the activity, XR
+ *    [androidx.xr.runtime.Session], and per-test timeout while configuring the scene with SceneCore
+ *    APIs (Full Space Mode via [requestFullSpace], `preferredPassthroughOpacity = 0.0f`, IBL skybox
+ *    preference, and hidden 2D main panel).
  * 2. Waits for async environment/passthrough state via [waitForSpatialEnvironmentSettled] and scene
  *    graph readiness via [waitUntil] + [captureSpatialScene], then captures the stabilized 3D
  *    compositor viewport via [XrSessionRule.captureToBitmap].
@@ -60,9 +61,11 @@ import org.junit.runner.RunWith
 @LargeTest
 class GltfMaterialAndIblScreenshotTest {
 
-    @get:Rule val screenshotRule = XrScreenshotTestRule(GOLDEN_PATH)
+    @get:Rule
+    val sessionRule = createXrSessionRule(screenshotRule = XrScreenshotTestRule(GOLDEN_PATH))
 
-    @get:Rule val sessionRule = createXrSessionRule()
+    private val screenshotRule: XrScreenshotTestRule
+        get() = checkNotNull(sessionRule.screenshotRule)
 
     @Before
     fun setUp() {

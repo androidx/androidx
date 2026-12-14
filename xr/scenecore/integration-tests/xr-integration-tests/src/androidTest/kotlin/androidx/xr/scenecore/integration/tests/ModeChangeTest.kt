@@ -72,7 +72,6 @@ import kotlin.time.Duration.Companion.seconds
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 
 // TODO(b/584749603): Automate the CUJ steps that launch Settings with
@@ -99,9 +98,7 @@ import org.junit.runner.RunWith
 @XrDeviceTest
 class ModeChangeTest {
 
-    @get:Rule(order = 0) val sessionRule = createAndroidXrSessionRule<FullSpaceStartActivity>()
-
-    @get:Rule(order = 1) val timeout: Timeout = Timeout.seconds(60)
+    @get:Rule val sessionRule = createAndroidXrSessionRule<FullSpaceStartActivity>()
 
     private val scene: Scene
         get() = sessionRule.session.scene

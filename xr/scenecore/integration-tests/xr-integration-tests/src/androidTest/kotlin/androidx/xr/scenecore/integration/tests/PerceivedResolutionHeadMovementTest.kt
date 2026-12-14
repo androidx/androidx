@@ -56,13 +56,16 @@ import org.junit.runner.RunWith
 @XrDeviceTest(include = [XrDeviceConfig.PHYSICAL_DEVICE])
 class PerceivedResolutionHeadMovementTest {
 
-    @get:Rule(order = 0) val fakeHeadTrackingRule = FakeHeadTrackingRule()
+    @get:Rule
+    val sessionRule =
+        createXrSessionRule(
+            fakeHeadTrackingRule = FakeHeadTrackingRule(),
+            permissionRule =
+                GrantPermissionRule.grant(*filterSupportedPermissions(HEAD_TRACKING_PERMISSION)),
+        )
 
-    @get:Rule(order = 1)
-    val permissionRule: GrantPermissionRule =
-        GrantPermissionRule.grant(*filterSupportedPermissions(HEAD_TRACKING_PERMISSION))
-
-    @get:Rule(order = 2) val sessionRule = createXrSessionRule()
+    private val fakeHeadTrackingRule: FakeHeadTrackingRule
+        get() = checkNotNull(sessionRule.fakeHeadTrackingRule)
 
     @Before
     fun setUp() {

@@ -86,11 +86,12 @@ import org.junit.runner.RunWith
 @XrDeviceTest
 class PerceivedResolutionTest {
 
-    @get:Rule(order = 0)
-    val permissionRule: GrantPermissionRule =
-        GrantPermissionRule.grant(*filterSupportedPermissions(HEAD_TRACKING_PERMISSION))
-
-    @get:Rule(order = 1) val sessionRule = createXrSessionRule()
+    @get:Rule
+    val sessionRule =
+        createXrSessionRule(
+            permissionRule =
+                GrantPermissionRule.grant(*filterSupportedPermissions(HEAD_TRACKING_PERMISSION))
+        )
 
     @Before
     fun setUp() {

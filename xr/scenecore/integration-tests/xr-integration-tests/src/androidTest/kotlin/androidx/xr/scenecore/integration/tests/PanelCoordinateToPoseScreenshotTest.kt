@@ -46,7 +46,6 @@ import kotlin.time.Duration.Companion.seconds
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 
 /**
@@ -64,13 +63,18 @@ import org.junit.runner.RunWith
 @LargeTest
 class PanelCoordinateToPoseScreenshotTest {
 
-    @get:Rule(order = 0) val fakeHeadTrackingRule = FakeHeadTrackingRule()
+    @get:Rule
+    val sessionRule =
+        createXrSessionRule(
+            fakeHeadTrackingRule = FakeHeadTrackingRule(),
+            screenshotRule = XrScreenshotTestRule(GOLDEN_PATH),
+        )
 
-    @get:Rule(order = 1) val screenshotRule = XrScreenshotTestRule(GOLDEN_PATH)
+    private val fakeHeadTrackingRule: FakeHeadTrackingRule
+        get() = checkNotNull(sessionRule.fakeHeadTrackingRule)
 
-    @get:Rule(order = 2) val sessionRule = createXrSessionRule()
-
-    @get:Rule val globalTimeout: Timeout = Timeout.seconds(60)
+    private val screenshotRule: XrScreenshotTestRule
+        get() = checkNotNull(sessionRule.screenshotRule)
 
     @Before
     fun setUp() {

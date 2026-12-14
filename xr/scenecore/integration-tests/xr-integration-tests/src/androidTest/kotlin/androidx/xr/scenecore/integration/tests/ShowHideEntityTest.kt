@@ -39,6 +39,7 @@ import com.google.common.truth.Truth.assertThat
 import java.nio.file.Paths
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 
 /**
@@ -50,9 +51,9 @@ import org.junit.runner.RunWith
 @LargeTest
 class ShowHideEntityTest {
 
-    @get:Rule val sessionRule = createXrSessionRule()
+    @get:Rule val sessionRule = createXrSessionRule(timeoutRule = Timeout.seconds(30))
 
-    @Test(timeout = 30_000L)
+    @Test
     @XrDeviceTest
     @RequiresSpatialApi(SpatialApiVersions.SPATIAL_API_V2)
     fun setEnabled_activitySpace_hidesAndUnhidesAllPanelsAndModels() {
@@ -168,7 +169,7 @@ class ShowHideEntityTest {
         }
     }
 
-    @Test(timeout = 30_000L)
+    @Test
     @XrDeviceTest
     fun setEnabled_mainPanelEntity_hidesAndUnhidesAllPanels() {
         sessionRule.requestFullSpace()
@@ -227,7 +228,7 @@ class ShowHideEntityTest {
         }
     }
 
-    @Test(timeout = 30_000L)
+    @Test
     @XrDeviceTest
     fun setEnabled_panelHierarchy_togglesParentAndChildrenIndividually() {
         sessionRule.requestFullSpace()
@@ -345,7 +346,7 @@ class ShowHideEntityTest {
         }
     }
 
-    @Test(timeout = 30_000L)
+    @Test
     @XrDeviceTest
     @RequiresSpatialApi(SpatialApiVersions.SPATIAL_API_V2)
     fun setEnabled_gltfHierarchy_togglesParentAndChildrenIndividually() {
@@ -464,7 +465,7 @@ class ShowHideEntityTest {
         }
     }
 
-    @Test(timeout = 30_000L)
+    @Test
     @XrDeviceTest
     fun setEnabled_parentVisibilityChange_maintainsChildLocalHiddenState() {
         sessionRule.requestFullSpace()
@@ -526,7 +527,7 @@ class ShowHideEntityTest {
         }
     }
 
-    @Test(timeout = 30_000L)
+    @Test
     @XrDeviceTest
     @RequiresSpatialApi(SpatialApiVersions.SPATIAL_API_V2)
     fun setPose_whileChildGltfHidden_maintainsRelativeSpacingWhenUnhidden() {
@@ -627,7 +628,7 @@ class ShowHideEntityTest {
         }
     }
 
-    @Test(timeout = 30_000L)
+    @Test
     @XrDeviceTest
     fun setEnabled_mainPanelAndActivitySpaceInHomeSpaceMode_updatesLocalEnabledState() {
         sessionRule.requestFullSpace()
