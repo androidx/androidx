@@ -139,7 +139,6 @@ public fun CircularProgressIndicator(
         with(LocalDensity.current) { Stroke(width = strokeWidth.toPx(), cap = CircularStrokeCap) }
 
     val infiniteTransition = rememberInfiniteTransition()
-    // A global rotation that does a 360 degrees rotation in 6 seconds.
     val globalRotation =
         infiniteTransition.animateFloat(
             initialValue = 0f,
@@ -147,7 +146,6 @@ public fun CircularProgressIndicator(
             animationSpec = circularIndeterminateGlobalRotationAnimationSpec,
         )
 
-    // An additional rotation that moves by 90 degrees in 500ms and then rest for 1 second.
     val additionalRotation =
         infiniteTransition.animateFloat(
             initialValue = 0f,
@@ -155,8 +153,6 @@ public fun CircularProgressIndicator(
             animationSpec = circularIndeterminateRotationAnimationSpec,
         )
 
-    // Indicator progress animation that will be changing the progress up and down as the indicator
-    // rotates.
     val progressAnimation =
         infiniteTransition.animateFloat(
             initialValue = CircularIndeterminateMinProgress,

@@ -122,11 +122,16 @@ class CircularProgressIndicatorTest {
                 CircularProgressIndicator(
                     progress = { 0f },
                     modifier = Modifier.testTag(IndicatorTag).fillMaxSize(),
+                    trackColor = Color.Red,
                 )
             }
         }
 
-        rule.onNodeWithTag(IndicatorTag).assertWidthIsEqualTo(100.dp).assertHeightIsEqualTo(100.dp)
+        rule
+            .onNodeWithTag(IndicatorTag)
+            .assertWidthIsEqualTo(100.dp)
+            .assertHeightIsEqualTo(100.dp)
+            .assertLeftEdgeColor(Color.Red)
     }
 
     @Test
