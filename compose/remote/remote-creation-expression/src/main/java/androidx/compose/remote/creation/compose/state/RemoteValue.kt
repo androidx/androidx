@@ -258,20 +258,7 @@ internal abstract class BaseRemoteValue<T : Any>(initialCacheKey: RemoteStateCac
      * @param visitor The visitor that inspects each node.
      * @return The result of visiting this node.
      */
-    open fun <R> accept(visitor: RemoteStateVisitor<R>): R =
-        cacheKey.accept(visitor, mutableMapOf())
-
-    /**
-     * Traverses this [BaseRemoteValue] expression DAG using the provided [visitor].
-     *
-     * @param memo A memoization map to ensure shared DAG nodes are visited once.
-     * @param visitor The visitor that inspects each node.
-     * @return The result of visiting this node.
-     */
-    open fun <R> accept(
-        memo: MutableMap<RemoteStateCacheKey, R>,
-        visitor: RemoteStateVisitor<R>,
-    ): R = cacheKey.accept(visitor, memo)
+    open fun <R> accept(visitor: RemoteStateVisitor<R>): R = cacheKey.accept(visitor)
 
     /**
      * Returns a new or cached id for this [RemoteValue] within the [RemoteComposeCreationState].
