@@ -27,7 +27,7 @@ package androidx.activity.result
  */
 public interface ActivityResultRegistryOwner {
     /**
-     * Returns the ActivityResultRegistry of the provider.
+     * Returns the [ActivityResultRegistry] of the provider.
      *
      * @return The activity result registry of the provider.
      */

@@ -580,11 +580,12 @@ public open class ComponentActivity() :
      * [defaultViewModelCreationExtras].
      *
      * For exported activities (activities that can be launched by external applications), this
-     * returns `null` by default to prevent untrusted intent extras from populating ViewModel saved
-     * state. For non-exported activities, this returns `intent?.extras`.
+     * returns `null` by default to prevent untrusted intent extras from populating
+     * [androidx.lifecycle.ViewModel] saved state. For non-exported activities, this returns
+     * `intent?.extras`.
      *
-     * Override this property to explicitly pass or validate intent extras for ViewModels created by
-     * this Activity.
+     * Override this property to explicitly pass or validate intent extras for
+     * [androidx.lifecycle.ViewModel]s created by this Activity.
      */
     public open val defaultViewModelArgs: Bundle?
         @Suppress("NullableCollection") /* align with Intent.extras */

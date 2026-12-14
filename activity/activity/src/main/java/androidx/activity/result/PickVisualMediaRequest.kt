@@ -317,9 +317,9 @@ public class PickVisualMediaRequest internal constructor() {
         }
 
         /**
-         * Build the PickVisualMediaRequest specified by this builder.
+         * Build the [PickVisualMediaRequest] specified by this builder.
          *
-         * @return the newly constructed PickVisualMediaRequest.
+         * @return the newly constructed [PickVisualMediaRequest].
          */
         public fun build(): PickVisualMediaRequest =
             PickVisualMediaRequest().apply {

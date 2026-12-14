@@ -84,7 +84,7 @@ public class ActivityResult(
 }
 
 /**
- * Destructuring declaration for [ActivityResult] to provide the requestCode
+ * Destructuring declaration for [ActivityResult] to provide the `requestCode`
  *
  * @return the resultCode of the [ActivityResult]
  */
