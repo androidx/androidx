@@ -128,4 +128,5 @@ internal val PUBLIC_FEATURE_UNHIDE_CLS =
         WF.WEB_MESSAGE_SHARED_ARRAY_BUFFER to "https://crrev.com/c/8578575",
         WF.WEBVIEW_NAVIGATE_REFERRER to "https://crrev.com/c/8836142",
         WF.HEADER_INTERCEPTOR to "https://crrev.com/c/8816455",
+        WF.SERIALIZE_STATE to "https://crrev.com/c/8960411",
     )
