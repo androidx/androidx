@@ -23,7 +23,6 @@ import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.RemoteRow
-import androidx.compose.remote.creation.compose.layout.RemoteText
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.fillMaxWidth
@@ -34,6 +33,8 @@ import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rs
+import androidx.compose.remote.creation.compose.state.rsp
+import androidx.compose.remote.creation.compose.text.RemoteTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.xr.glimmer.demos.remote.ComposableDemo
 import androidx.xr.glimmer.demos.remote.DemoCategory
 import androidx.xr.glimmer.remote.RemoteGlimmerTheme
+import androidx.xr.glimmer.remote.RemoteText
 import androidx.xr.glimmer.remote.surface
 
 internal val RemoteThemeDemos =
@@ -50,6 +52,7 @@ internal val RemoteThemeDemos =
         "Remote Theme",
         listOf(
             ComposableDemo("Colors") { ThemeDemo("colors.rc") { ColorsDemo() } },
+            ComposableDemo("Typography") { ThemeDemo("typography.rc") { TypographyDemo() } },
             ComposableDemo("Shapes") { ThemeDemo("shapes.rc") { ShapesDemo() } },
         ),
     )
@@ -134,8 +137,43 @@ private fun ShapeItem(name: String, shape: RemoteShape) {
     ) {
         RemoteText(
             text = name.rs,
-            color = Color.White.rc,
             style = RemoteGlimmerTheme.typography.caption,
+        )
+    }
+}
+
+@Composable
+@RemoteComposable
+private fun TypographyDemo() {
+    val typography = RemoteGlimmerTheme.typography
+    RemoteColumn(
+        modifier =
+            RemoteModifier.padding(vertical = RemoteGlimmerTheme.componentSpacingValues.extraLarge),
+        verticalArrangement =
+            RemoteArrangement.spacedBy(RemoteGlimmerTheme.componentSpacingValues.large),
+    ) {
+        TypeItem("titleLarge", style = typography.titleLarge)
+        TypeItem("titleMedium", style = typography.titleMedium)
+        TypeItem("titleSmall", style = typography.titleSmall)
+        TypeItem("bodyLarge", style = typography.bodyLarge)
+        TypeItem("bodyMedium", style = typography.bodyMedium)
+        TypeItem("bodySmall", style = typography.bodySmall)
+        TypeItem("caption", style = typography.caption)
+    }
+}
+
+@Composable
+@RemoteComposable
+private fun TypeItem(name: String, style: RemoteTextStyle) {
+    RemoteColumn(verticalArrangement = RemoteArrangement.spacedBy(6.rdp)) {
+        RemoteText(text = name.rs, style = style)
+        val typeInformation =
+            "${style.fontSize?.constantValueOrNull?.toInt()}sp / " +
+                "${style.lineHeight?.constantValueOrNull?.toInt()}sp • " +
+                "${style.fontWeight?.weight?.constantValueOrNull?.toInt()}"
+        RemoteText(
+            text = typeInformation.rs,
+            fontSize = 16.rsp,
         )
     }
 }

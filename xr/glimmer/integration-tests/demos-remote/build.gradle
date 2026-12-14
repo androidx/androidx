@@ -42,6 +42,7 @@ dependencies {
     implementation(project(":compose:remote:remote-player-core"))
     implementation(project(":compose:remote:remote-player-view"))
     implementation(project(":compose:remote:remote-creation"))
+    implementation(project(":compose:remote:remote-player-compose-testutils"))
 
     // Pinned deps for auxiliary libs.
     implementation("androidx.activity:activity-compose:1.13.0")

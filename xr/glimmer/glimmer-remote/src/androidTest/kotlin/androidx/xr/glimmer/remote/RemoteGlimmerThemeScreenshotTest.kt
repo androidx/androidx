@@ -25,7 +25,6 @@ import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.RemoteRow
-import androidx.compose.remote.creation.compose.layout.RemoteText
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.fillMaxWidth
@@ -40,6 +39,8 @@ import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
+import androidx.compose.remote.creation.compose.state.rsp
+import androidx.compose.remote.creation.compose.text.RemoteTextStyle
 import androidx.compose.remote.player.compose.RcPlayerTestRule
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -84,6 +85,27 @@ class RemoteGlimmerThemeScreenshotTest {
             }
         }
         composeTestRule.assertRootAgainstGolden("glimmerTheme_colors", screenshotRule)
+    }
+
+    @Test
+    fun typography() {
+        composeTestRule.setRemoteGlimmerThemeContent(context) {
+            val typography = RemoteGlimmerTheme.typography
+            RemoteColumn(
+                modifier = RemoteModifier.padding(RemoteGlimmerTheme.componentSpacingValues.medium),
+                verticalArrangement =
+                    RemoteArrangement.spacedBy(RemoteGlimmerTheme.componentSpacingValues.large),
+            ) {
+                TypeItem("titleLarge", style = typography.titleLarge)
+                TypeItem("titleMedium", style = typography.titleMedium)
+                TypeItem("titleSmall", style = typography.titleSmall)
+                TypeItem("bodyLarge", style = typography.bodyLarge)
+                TypeItem("bodyMedium", style = typography.bodyMedium)
+                TypeItem("bodySmall", style = typography.bodySmall)
+                TypeItem("caption", style = typography.caption)
+            }
+        }
+        composeTestRule.assertRootAgainstGolden("glimmerTheme_typography", screenshotRule)
     }
 
     @Test
@@ -162,6 +184,22 @@ class RemoteGlimmerThemeScreenshotTest {
 
     @Composable
     @RemoteComposable
+    private fun TypeItem(name: String, style: RemoteTextStyle) {
+        RemoteColumn {
+            RemoteText(text = name.rs, style = style)
+            val typeInformation =
+                "${style.fontSize?.constantValueOrNull?.toInt()}sp / " +
+                    "${style.lineHeight?.constantValueOrNull?.toInt()}sp • " +
+                    "${style.fontWeight?.weight?.constantValueOrNull?.toInt()}"
+            RemoteText(
+                text = typeInformation.rs,
+                fontSize = 16.rsp,
+            )
+        }
+    }
+
+    @Composable
+    @RemoteComposable
     private fun ShapeItem(name: String, shape: RemoteShape) {
         RemoteBox(
             modifier = RemoteModifier.fillMaxWidth().height(120.rdp).surface(shape = shape),
@@ -169,7 +207,6 @@ class RemoteGlimmerThemeScreenshotTest {
         ) {
             RemoteText(
                 text = name.rs,
-                color = Color.White.rc,
                 style = RemoteGlimmerTheme.typography.caption,
             )
         }

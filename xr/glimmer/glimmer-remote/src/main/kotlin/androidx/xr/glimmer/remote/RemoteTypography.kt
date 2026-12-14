@@ -16,8 +16,11 @@
 
 package androidx.xr.glimmer.remote
 
+import androidx.compose.remote.creation.compose.state.RemoteTextUnit
+import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rsp
 import androidx.compose.remote.creation.compose.text.RemoteFontFamily
+import androidx.compose.remote.creation.compose.text.RemoteFontVariation
 import androidx.compose.remote.creation.compose.text.RemoteFontWeight
 import androidx.compose.remote.creation.compose.text.RemoteTextStyle
 import androidx.compose.runtime.Immutable
@@ -25,6 +28,13 @@ import androidx.compose.runtime.Immutable
 /**
  * The Remote Compose Glimmer type scale includes a range of contrasting styles that support the
  * needs of your product and its content.
+ *
+ * By default, the styles don't set a [RemoteFontFamily]: the text uses the default font family of
+ * the player. Each style sets its weight twice: as [RemoteTextStyle.fontWeight] and as the `wght`
+ * axis in [RemoteTextStyle.fontVariationSettings]. Variable fonts, take their weight from the
+ * `wght` axis and ignore [RemoteTextStyle.fontWeight], so change the weight with
+ * [RemoteFontVariation.weight]. [RemoteTextStyle.fontWeight] is only used by fonts that don't
+ * support the `wght` axis. See [RemoteText] for details.
  *
  * @property titleLarge titleLarge is the largest title, and is typically reserved for emphasized
  *   text that is shorter in length.
@@ -58,7 +68,9 @@ private constructor(
      *
      * @param defaultFontFamily the default [RemoteFontFamily] to be used for [RemoteTextStyle]s
      *   provided in this constructor. This default will be used if the [RemoteFontFamily] on the
-     *   [RemoteTextStyle] is `null`.
+     *   [RemoteTextStyle] is `null`. If `null`, the player default font family is used for such
+     *   [RemoteTextStyle]s. Note that a font family is written to the document by name only: the
+     *   player must be able to resolve it, otherwise the player default font family is used.
      * @param titleLarge titleLarge is the largest title, and is typically reserved for emphasized
      *   text that is shorter in length.
      * @param titleMedium titleMedium is the second largest title, and is typically reserved for
@@ -144,74 +156,68 @@ private constructor(
     }
 }
 
-/** Contains the default style values used by [RemoteTypography]. */
+/**
+ * Contains the default style values used by [RemoteTypography].
+ *
+ * The styles don't set a [RemoteFontFamily], so the text uses the default font family of the
+ * player. The styles set the font size, line height, weight, and font variation settings. The
+ * weight is set both as [RemoteTextStyle.fontWeight] and as the `wght` axis: if the font is a
+ * variable font, the axes take precedence, otherwise [RemoteTextStyle.fontWeight] is used. To
+ * customize them, use [RemoteTextStyle.copy]. Note that a new
+ * [RemoteTextStyle.fontVariationSettings] replaces all the default axes. See [RemoteTypography] and
+ * [RemoteText] for details.
+ */
 public object RemoteTypographyDefaults {
 
     /** Default [RemoteTextStyle] for [RemoteTypography.titleLarge]. */
     public val TitleLarge: RemoteTextStyle =
-        RemoteTextStyle(
-            fontWeight = RemoteFontWeight(750),
-            fontSize = 30.rsp,
-            lineHeight = 36.rsp,
-            letterSpacing = DefaultLetterSpacing,
-        )
+        defaultTextStyle(weight = 750, fontSize = 30.rsp, lineHeight = 36.rsp)
 
     /** Default [RemoteTextStyle] for [RemoteTypography.titleMedium]. */
     public val TitleMedium: RemoteTextStyle =
-        RemoteTextStyle(
-            fontWeight = RemoteFontWeight(750),
-            fontSize = 24.rsp,
-            lineHeight = 28.rsp,
-            letterSpacing = DefaultLetterSpacing,
-        )
+        defaultTextStyle(weight = 750, fontSize = 24.rsp, lineHeight = 28.rsp)
 
     /** Default [RemoteTextStyle] for [RemoteTypography.titleSmall]. */
     public val TitleSmall: RemoteTextStyle =
-        RemoteTextStyle(
-            fontWeight = RemoteFontWeight(750),
-            fontSize = 20.rsp,
-            lineHeight = 28.rsp,
-            letterSpacing = DefaultLetterSpacing,
-        )
+        defaultTextStyle(weight = 750, fontSize = 20.rsp, lineHeight = 28.rsp)
 
     /** Default [RemoteTextStyle] for [RemoteTypography.bodyLarge]. */
     public val BodyLarge: RemoteTextStyle =
-        RemoteTextStyle(
-            fontWeight = RemoteFontWeight(520),
-            fontSize = 30.rsp,
-            lineHeight = 36.rsp,
-            letterSpacing = DefaultLetterSpacing,
-        )
+        defaultTextStyle(weight = 520, fontSize = 30.rsp, lineHeight = 36.rsp)
 
     /** Default [RemoteTextStyle] for [RemoteTypography.bodyMedium]. */
     public val BodyMedium: RemoteTextStyle =
-        RemoteTextStyle(
-            fontWeight = RemoteFontWeight(520),
-            fontSize = 24.rsp,
-            lineHeight = 36.rsp,
-            letterSpacing = DefaultLetterSpacing,
-        )
+        defaultTextStyle(weight = 520, fontSize = 24.rsp, lineHeight = 36.rsp)
 
     /** Default [RemoteTextStyle] for [RemoteTypography.bodySmall]. */
     public val BodySmall: RemoteTextStyle =
-        RemoteTextStyle(
-            fontWeight = RemoteFontWeight(520),
-            fontSize = 20.rsp,
-            lineHeight = 28.rsp,
-            letterSpacing = DefaultLetterSpacing,
-        )
+        defaultTextStyle(weight = 520, fontSize = 20.rsp, lineHeight = 28.rsp)
 
     /** Default [RemoteTextStyle] for [RemoteTypography.caption]. */
     public val Caption: RemoteTextStyle =
-        RemoteTextStyle(
-            fontWeight = RemoteFontWeight(650),
-            fontSize = 18.rsp,
-            lineHeight = 24.rsp,
-            letterSpacing = DefaultLetterSpacing,
-        )
+        defaultTextStyle(weight = 650, fontSize = 18.rsp, lineHeight = 24.rsp)
 }
 
-private val DefaultLetterSpacing = 0.rsp
+private fun defaultTextStyle(
+    weight: Int,
+    fontSize: RemoteTextUnit,
+    lineHeight: RemoteTextUnit,
+): RemoteTextStyle =
+    RemoteTextStyle(
+        fontWeight = RemoteFontWeight(weight),
+        fontSize = fontSize,
+        lineHeight = lineHeight,
+        letterSpacing = 0.rsp,
+        fontVariationSettings =
+            RemoteFontVariation.Settings(
+                RemoteFontVariation.grade(0f.rf),
+                RemoteFontVariation.weight(weight.toFloat().rf),
+                RemoteFontVariation.slant(0f.rf),
+                RemoteFontVariation.width(100f.rf),
+                RemoteFontVariation.opticalSizing(9f.rf),
+                RemoteFontVariation.Setting("ROND", 100f.rf),
+            ),
+    )
 
 /**
  * Uses [default] as the [RemoteFontFamily] for [this] [RemoteTextStyle] if no [RemoteFontFamily] is

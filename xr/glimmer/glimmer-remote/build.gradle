@@ -31,6 +31,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime:2.10.0")
 
     testImplementation(project(":compose:remote:remote-core"))
+    testImplementation(project(":compose:remote:remote-core-testutils"))
     testImplementation(project(":compose:remote:remote-player-compose"))
     testImplementation(project(":compose:remote:remote-player-compose-testutils"))
     testImplementation(project(":compose:remote:remote-player-core"))

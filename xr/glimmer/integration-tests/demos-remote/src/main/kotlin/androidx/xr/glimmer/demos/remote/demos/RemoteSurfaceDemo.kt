@@ -26,7 +26,6 @@ import androidx.compose.remote.creation.compose.layout.RemoteArrangement
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
-import androidx.compose.remote.creation.compose.layout.RemoteText
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.fillMaxWidth
 import androidx.compose.remote.creation.compose.modifier.onTouchCancel
@@ -36,12 +35,10 @@ import androidx.compose.remote.creation.compose.modifier.padding
 import androidx.compose.remote.creation.compose.state.MutableRemoteBoolean
 import androidx.compose.remote.creation.compose.state.MutableRemoteInt
 import androidx.compose.remote.creation.compose.state.rb
-import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rememberNamedRemoteBoolean
 import androidx.compose.remote.creation.compose.state.ri
 import androidx.compose.remote.creation.compose.state.rs
-import androidx.compose.remote.creation.compose.state.rsp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -50,12 +47,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.xr.glimmer.Button
 import androidx.xr.glimmer.Text
 import androidx.xr.glimmer.demos.remote.ComposableDemo
 import androidx.xr.glimmer.demos.remote.DemoCategory
+import androidx.xr.glimmer.remote.RemoteGlimmerTheme
+import androidx.xr.glimmer.remote.RemoteText
 import androidx.xr.glimmer.remote.surface
 
 internal val RemoteSurfaceDemos =
@@ -72,42 +70,48 @@ internal val RemoteSurfaceDemos =
 @Composable
 private fun StaticSurfacesDemo() {
     val documentBytes by rememberRemoteDocumentState {
-        RemoteColumn(
-            verticalArrangement = RemoteArrangement.spacedBy(24.rdp),
-            modifier = RemoteModifier.padding(2.rdp),
-        ) {
-            ListItem(
-                text = "Enabled",
-                modifier =
-                    RemoteModifier.surface(
-                        enabled = true.rb,
-                        focused = false.rb,
-                        pressed = false.rb,
-                    ),
-            )
-            ListItem(
-                text = "Focused",
-                modifier =
-                    RemoteModifier.surface(
-                        enabled = true.rb,
-                        focused = true.rb,
-                        pressed = false.rb,
-                    ),
-            )
-            ListItem(
-                text = "Pressed",
-                modifier =
-                    RemoteModifier.surface(enabled = true.rb, focused = true.rb, pressed = true.rb),
-            )
-            ListItem(
-                text = "Disabled",
-                modifier =
-                    RemoteModifier.surface(
-                        enabled = false.rb,
-                        focused = false.rb,
-                        pressed = false.rb,
-                    ),
-            )
+        RemoteGlimmerTheme {
+            RemoteColumn(
+                verticalArrangement = RemoteArrangement.spacedBy(24.rdp),
+                modifier = RemoteModifier.padding(2.rdp),
+            ) {
+                ListItem(
+                    text = "Enabled",
+                    modifier =
+                        RemoteModifier.surface(
+                            enabled = true.rb,
+                            focused = false.rb,
+                            pressed = false.rb,
+                        ),
+                )
+                ListItem(
+                    text = "Focused",
+                    modifier =
+                        RemoteModifier.surface(
+                            enabled = true.rb,
+                            focused = true.rb,
+                            pressed = false.rb,
+                        ),
+                )
+                ListItem(
+                    text = "Pressed",
+                    modifier =
+                        RemoteModifier.surface(
+                            enabled = true.rb,
+                            focused = true.rb,
+                            pressed = true.rb,
+                        ),
+                )
+                ListItem(
+                    text = "Disabled",
+                    modifier =
+                        RemoteModifier.surface(
+                            enabled = false.rb,
+                            focused = false.rb,
+                            pressed = false.rb,
+                        ),
+                )
+            }
         }
     }
 
@@ -120,26 +124,31 @@ private fun StaticSurfacesDemo() {
 @Composable
 private fun PlayerStateSurfacesDemo() {
     val documentBytes by rememberRemoteDocumentState {
-        val focusedIndex = remember { MutableRemoteInt(0) }
-        RemoteColumn(
-            verticalArrangement = RemoteArrangement.spacedBy(24.rdp),
-            modifier = RemoteModifier.padding(2.rdp),
-        ) {
-            repeat(2) { index ->
-                val pressed = remember { MutableRemoteBoolean(false) }
-                ListItem(
-                    text = "Button ${index + 1}",
-                    modifier =
-                        RemoteModifier.onTouchDown(
-                                combinedAction(
-                                    valueChangeAction(focusedIndex, index.ri),
-                                    valueChangeAction(pressed, true.rb),
+        RemoteGlimmerTheme {
+            val focusedIndex = remember { MutableRemoteInt(0) }
+            RemoteColumn(
+                verticalArrangement = RemoteArrangement.spacedBy(24.rdp),
+                modifier = RemoteModifier.padding(2.rdp),
+            ) {
+                repeat(2) { index ->
+                    val pressed = remember { MutableRemoteBoolean(false) }
+                    ListItem(
+                        text = "Button ${index + 1}",
+                        modifier =
+                            RemoteModifier.onTouchDown(
+                                    combinedAction(
+                                        valueChangeAction(focusedIndex, index.ri),
+                                        valueChangeAction(pressed, true.rb),
+                                    )
                                 )
-                            )
-                            .onTouchUp(valueChangeAction(pressed, false.rb))
-                            .onTouchCancel(valueChangeAction(pressed, false.rb))
-                            .surface(pressed = pressed, focused = focusedIndex.isEqualTo(index.ri)),
-                )
+                                .onTouchUp(valueChangeAction(pressed, false.rb))
+                                .onTouchCancel(valueChangeAction(pressed, false.rb))
+                                .surface(
+                                    pressed = pressed,
+                                    focused = focusedIndex.isEqualTo(index.ri),
+                                ),
+                    )
+                }
             }
         }
     }
@@ -157,17 +166,19 @@ private fun PlayerStateSurfacesDemo() {
 private fun HostStateSurfaceDemo() {
     val remoteBooleanName = "Surface focused state"
     val documentBytes: ByteArray? by rememberRemoteDocumentState {
-        // TODO: b/574504841 - The animation doesn't work when flips from `true` to `false`.
-        val remoteFocused =
-            rememberNamedRemoteBoolean(name = remoteBooleanName, defaultValue = false)
-        RemoteColumn(
-            verticalArrangement = RemoteArrangement.spacedBy(24.rdp),
-            modifier = RemoteModifier.padding(2.rdp),
-        ) {
-            ListItem(
-                text = "Focused by the host",
-                modifier = RemoteModifier.surface(focused = remoteFocused),
-            )
+        RemoteGlimmerTheme {
+            // TODO: b/574504841 - The animation doesn't work when flips from `true` to `false`.
+            val remoteFocused =
+                rememberNamedRemoteBoolean(name = remoteBooleanName, defaultValue = false)
+            RemoteColumn(
+                verticalArrangement = RemoteArrangement.spacedBy(24.rdp),
+                modifier = RemoteModifier.padding(2.rdp),
+            ) {
+                ListItem(
+                    text = "Focused by the host",
+                    modifier = RemoteModifier.surface(focused = remoteFocused),
+                )
+            }
         }
     }
 
@@ -190,24 +201,26 @@ private fun HostStateSurfaceDemo() {
 @Composable
 private fun HostActionSurfaceDemo() {
     val documentBytes: ByteArray? by rememberRemoteDocumentState {
-        val pressed = remember { MutableRemoteBoolean(false) }
-        RemoteColumn(
-            verticalArrangement = RemoteArrangement.spacedBy(24.rdp),
-            modifier = RemoteModifier.padding(2.rdp),
-        ) {
-            ListItem(
-                text = "Click me",
-                modifier =
-                    RemoteModifier.onTouchDown(valueChangeAction(pressed, true.rb))
-                        .onTouchUp(
-                            combinedAction(
-                                valueChangeAction(pressed, false.rb),
-                                hostAction("onSurfaceClick".rs),
+        RemoteGlimmerTheme {
+            val pressed = remember { MutableRemoteBoolean(false) }
+            RemoteColumn(
+                verticalArrangement = RemoteArrangement.spacedBy(24.rdp),
+                modifier = RemoteModifier.padding(2.rdp),
+            ) {
+                ListItem(
+                    text = "Click me",
+                    modifier =
+                        RemoteModifier.onTouchDown(valueChangeAction(pressed, true.rb))
+                            .onTouchUp(
+                                combinedAction(
+                                    valueChangeAction(pressed, false.rb),
+                                    hostAction("onSurfaceClick".rs),
+                                )
                             )
-                        )
-                        .onTouchCancel(valueChangeAction(pressed, false.rb))
-                        .surface(pressed = pressed, focused = true.rb),
-            )
+                            .onTouchCancel(valueChangeAction(pressed, false.rb))
+                            .surface(pressed = pressed, focused = true.rb),
+                )
+            }
         }
     }
 
@@ -226,11 +239,8 @@ private fun HostActionSurfaceDemo() {
 @RemoteComposable
 private fun ListItem(text: String, modifier: RemoteModifier) {
     RemoteBox(modifier) {
-        // TODO: b/560193421 - Replace once the real text is ready.
         RemoteText(
             text = text.rs,
-            color = Color.White.rc,
-            fontSize = 24.rsp,
             modifier = RemoteModifier.fillMaxWidth().padding(20.rdp),
         )
     }
