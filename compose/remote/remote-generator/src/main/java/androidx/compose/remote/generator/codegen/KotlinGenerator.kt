@@ -94,8 +94,10 @@ public class KotlinGenerator(private val schema: OperationSchema) {
 
     public fun generateAstNodes(): String {
         val fileBuilder = newFileBuilder("RemoteOperations")
+        fileBuilder.addType(buildOperationCategorySpec())
         fileBuilder.addType(buildDocumentNodeSpec())
         fileBuilder.addType(buildOperationNodeSpec())
+        fileBuilder.addType(buildComponentNodeSpec())
 
         for ((_, structDef) in schema.structs) {
             fileBuilder.addType(buildStructTypeSpec(structDef))
@@ -173,6 +175,22 @@ public class KotlinGenerator(private val schema: OperationSchema) {
             )
             .build()
 
+    private fun buildOperationCategorySpec(): TypeSpec {
+        val builder =
+            TypeSpec.enumBuilder("OperationCategory")
+                .addKdoc(
+                    "%L",
+                    "High-level schema category of an [OperationNode], derived from " +
+                        "`operations.json`.",
+                )
+                .addAnnotation(RESTRICT_TO_ANNOTATION)
+                .addModifiers(KModifier.PUBLIC)
+        for (entry in OPERATION_CATEGORY_ENUM_NAMES) {
+            builder.addEnumConstant(entry)
+        }
+        return builder.build()
+    }
+
     private fun buildOperationNodeSpec(): TypeSpec {
         val kdoc =
             """
@@ -236,6 +254,36 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                 }
                 .build()
 
+        val categoryProp =
+            PropertySpec.builder("category", OPERATION_CATEGORY_CLASS, KModifier.PUBLIC)
+                .addKdoc("%L", "Schema category for this operation.")
+                .addAnnotation(RESTRICT_TO_GET_ANNOTATION)
+                .getter(
+                    FunSpec.getterBuilder()
+                        .addStatement("return %T.OTHER", OPERATION_CATEGORY_CLASS)
+                        .build()
+                )
+                .build()
+        val isDrawOperationProp =
+            PropertySpec.builder("isDrawOperation", BOOLEAN, KModifier.PUBLIC)
+                .addKdoc(
+                    "%L",
+                    "Returns `true` if this operation emits pixels using the active paint state.",
+                )
+                .addAnnotation(RESTRICT_TO_GET_ANNOTATION)
+                .getter(FunSpec.getterBuilder().addStatement("return false").build())
+                .build()
+        val isLazyDeclarationProp =
+            PropertySpec.builder("isLazyDeclaration", BOOLEAN, KModifier.PUBLIC)
+                .addKdoc(
+                    "%L",
+                    "Returns `true` if this operation is a lazily hoisted declaration or " +
+                        "path-append node rather than an imperative timeline/layout step.",
+                )
+                .addAnnotation(RESTRICT_TO_GET_ANNOTATION)
+                .getter(FunSpec.getterBuilder().addStatement("return false").build())
+                .build()
+
         return TypeSpec.interfaceBuilder("OperationNode")
             .addKdoc("%L", kdoc)
             .addModifiers(KModifier.PUBLIC, KModifier.SEALED)
@@ -256,6 +304,9 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                     .getter(FunSpec.getterBuilder().addStatement("return false").build())
                     .build()
             )
+            .addProperty(categoryProp)
+            .addProperty(isDrawOperationProp)
+            .addProperty(isLazyDeclarationProp)
             .addType(hiddenSpec)
             .addType(
                 TypeSpec.companionObjectBuilder()
@@ -265,6 +316,119 @@ public class KotlinGenerator(private val schema: OperationSchema) {
             )
             .build()
     }
+
+    private fun buildComponentNodeSpec(): TypeSpec =
+        TypeSpec.interfaceBuilder("ComponentNode")
+            .addKdoc(
+                "%L",
+                "An [OperationNode] that opens a layout or leaf UI component (such as " +
+                    "`BoxLayout`, `CoreText`, or `ImageLayout`).\n\n" +
+                    "Exposes the component and animation IDs uniformly across component " +
+                    "operations, including those that declare them as optional sparse parameters.",
+            )
+            .addAnnotation(RESTRICT_TO_ANNOTATION)
+            .addModifiers(KModifier.PUBLIC, KModifier.SEALED)
+            .addSuperinterface(OPERATION_NODE_CLASS)
+            .addProperty(
+                PropertySpec.builder("layoutComponentId", INT, KModifier.PUBLIC)
+                    .addKdoc("%L", "Component ID declared by this component, or `-1` if unset.")
+                    .build()
+            )
+            .addProperty(
+                PropertySpec.builder("layoutAnimationId", INT, KModifier.PUBLIC)
+                    .addKdoc(
+                        "%L",
+                        "Animation ID declared by this component, or `-1` if unset or if this " +
+                            "component kind does not carry one.",
+                    )
+                    .getter(FunSpec.getterBuilder().addStatement("return -1").build())
+                    .build()
+            )
+            .addFunction(
+                FunSpec.builder("withComponentIds")
+                    .addKdoc(
+                        "%L",
+                        "Returns a copy of this [ComponentNode] with [componentId] and " +
+                            "[animationId] updated where supported.",
+                    )
+                    .addModifiers(KModifier.PUBLIC, KModifier.ABSTRACT)
+                    .addParameter(
+                        ParameterSpec.builder("componentId", INT)
+                            .defaultValue("layoutComponentId")
+                            .build()
+                    )
+                    .addParameter(
+                        ParameterSpec.builder("animationId", INT)
+                            .defaultValue("layoutAnimationId")
+                            .build()
+                    )
+                    .returns(COMPONENT_NODE_CLASS)
+                    .build()
+            )
+            .build()
+
+    private fun addComponentNodeMembers(
+        builder: TypeSpec.Builder,
+        op: SchemaOperation,
+        props: List<AstProperty>,
+        classTypeName: ClassName,
+    ) {
+        check(op.restrictToLibraryGroup) {
+            "Component operation ${op.name} must have restrictToLibraryGroup = true to implement " +
+                "@RestrictTo ComponentNode"
+        }
+        val componentId =
+            props.firstOrNull { it.name == "componentId" }
+                ?: error("Component operation ${op.name} must declare a componentId property")
+        val animationId = props.firstOrNull { it.name == "animationId" }
+        builder.addSuperinterface(COMPONENT_NODE_CLASS)
+        builder.addProperty(buildUnsetDefaultedIdPropertySpec("layoutComponentId", componentId))
+        animationId?.let { anim ->
+            builder.addProperty(buildUnsetDefaultedIdPropertySpec("layoutAnimationId", anim))
+        }
+        val compExpr =
+            if (componentId.isNullable) {
+                "if (componentId == layoutComponentId) this.componentId " +
+                    "else componentId.takeIf { it != -1 }"
+            } else {
+                "componentId"
+            }
+        val copyFun =
+            FunSpec.builder("withComponentIds")
+                .addModifiers(KModifier.OVERRIDE)
+                .addParameter("componentId", INT)
+                .addParameter("animationId", INT)
+                .returns(classTypeName)
+        if (animationId != null) {
+            val animExpr =
+                if (animationId.isNullable) {
+                    "if (animationId == layoutAnimationId) this.animationId " +
+                        "else animationId.takeIf { it != -1 }"
+                } else {
+                    "animationId"
+                }
+            copyFun.addStatement(
+                "return copy(componentId = %L, animationId = %L)",
+                compExpr,
+                animExpr,
+            )
+        } else {
+            copyFun.addStatement("return copy(componentId = %L)", compExpr)
+        }
+        builder.addFunction(copyFun.build())
+    }
+
+    private fun buildUnsetDefaultedIdPropertySpec(name: String, source: AstProperty): PropertySpec =
+        PropertySpec.builder(name, INT, KModifier.OVERRIDE)
+            .getter(
+                FunSpec.getterBuilder()
+                    .addStatement(
+                        if (source.isNullable) "return %L ?: -1" else "return %L",
+                        sanitizeIdentifier(source.name),
+                    )
+                    .build()
+            )
+            .build()
 
     private fun buildStructTypeSpec(structDef: SchemaStruct): TypeSpec {
         val className = structDef.name
@@ -313,7 +477,11 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                     }
                 }
                 .addModifiers(KModifier.PUBLIC)
-                .addSuperinterface(OPERATION_NODE_CLASS)
+                .apply {
+                    if (op.name !in COMPONENT_OPERATION_NAMES) {
+                        addSuperinterface(OPERATION_NODE_CLASS)
+                    }
+                }
 
         configurePrimaryConstructorAndProperties(builder, props)
 
@@ -343,6 +511,54 @@ public class KotlinGenerator(private val schema: OperationSchema) {
             builder.addProperty(
                 PropertySpec.builder("isContainerEnd", BOOLEAN, KModifier.OVERRIDE)
                     .getter(FunSpec.getterBuilder().addStatement("return true").build())
+                    .build()
+            )
+        }
+        if (op.isDrawOperation) {
+            builder.addProperty(
+                PropertySpec.builder("isDrawOperation", BOOLEAN, KModifier.OVERRIDE)
+                    .apply {
+                        if (!op.restrictToLibraryGroup) {
+                            addAnnotation(RESTRICT_TO_GET_ANNOTATION)
+                        }
+                    }
+                    .getter(FunSpec.getterBuilder().addStatement("return true").build())
+                    .build()
+            )
+        }
+        if (op.isLazyDeclaration) {
+            builder.addProperty(
+                PropertySpec.builder("isLazyDeclaration", BOOLEAN, KModifier.OVERRIDE)
+                    .apply {
+                        if (!op.restrictToLibraryGroup) {
+                            addAnnotation(RESTRICT_TO_GET_ANNOTATION)
+                        }
+                    }
+                    .getter(FunSpec.getterBuilder().addStatement("return true").build())
+                    .build()
+            )
+        }
+        if (op.name in COMPONENT_OPERATION_NAMES) {
+            addComponentNodeMembers(builder, op, props, classTypeName)
+        }
+        val categoryEnumName = mapOperationCategory(op.category)
+        if (categoryEnumName != "OTHER") {
+            builder.addProperty(
+                PropertySpec.builder("category", OPERATION_CATEGORY_CLASS, KModifier.OVERRIDE)
+                    .apply {
+                        if (!op.restrictToLibraryGroup) {
+                            addAnnotation(RESTRICT_TO_GET_ANNOTATION)
+                        }
+                    }
+                    .getter(
+                        FunSpec.getterBuilder()
+                            .addStatement(
+                                "return %T.%L",
+                                OPERATION_CATEGORY_CLASS,
+                                categoryEnumName,
+                            )
+                            .build()
+                    )
                     .build()
             )
         }
@@ -2060,7 +2276,74 @@ public class KotlinGenerator(private val schema: OperationSchema) {
 
         val DOCUMENT_NODE_CLASS: ClassName = ClassName(DOCUMENT_PACKAGE, "DocumentNode")
         val OPERATION_NODE_CLASS: ClassName = ClassName(DOCUMENT_PACKAGE, "OperationNode")
+        val COMPONENT_NODE_CLASS: ClassName = ClassName(DOCUMENT_PACKAGE, "ComponentNode")
+
+        /**
+         * Operations that open a layout or leaf UI component and implement `ComponentNode`.
+         *
+         * `operations.json` has no flag for this: `LayoutContent` and `CanvasContent` also declare
+         * a component ID and open a container, but they are content scopes inside a component
+         * rather than components themselves.
+         */
+        val COMPONENT_OPERATION_NAMES: Set<String> =
+            setOf(
+                "RootLayout",
+                "BoxLayout",
+                "FitBoxLayout",
+                "RowLayout",
+                "ColumnLayout",
+                "CollapsibleRow",
+                "CollapsibleColumn",
+                "FlowLayout",
+                "CanvasLayout",
+                "StateLayout",
+                "Custom",
+                "CoreText",
+                "TextLayout",
+                "ImageLayout",
+                "TextInputLayout",
+                "RcDocLayout",
+                "ComponentStart",
+            )
+        val OPERATION_CATEGORY_CLASS: ClassName = ClassName(DOCUMENT_PACKAGE, "OperationCategory")
         val WIRE_BUFFER_CLASS: ClassName = ClassName(DOCUMENT_PACKAGE, "WireBuffer")
+
+        private val OPERATION_CATEGORY_ENUM_NAMES =
+            listOf(
+                "DOCUMENT_PROTOCOL",
+                "DATA",
+                "CANVAS",
+                "MODIFIER",
+                "LAYOUT",
+                "LOGIC_AND_EXPRESSIONS",
+                "ACTIONS_AND_EVENTS",
+                "MATRIX",
+                "PAINT_AND_STYLES",
+                "TEXT",
+                "ANIMATION_AND_PARTICLES",
+                "ACCESSIBILITY",
+                "OTHER",
+            )
+
+        fun mapOperationCategory(schemaCategory: String): String =
+            when (schemaCategory) {
+                "Document Protocol Operations",
+                "Protocol Operations" -> "DOCUMENT_PROTOCOL"
+                "Data Operations" -> "DATA"
+                "Canvas Operations" -> "CANVAS"
+                "Modifier Operations" -> "MODIFIER"
+                "Layout Operations",
+                "Layout Managers" -> "LAYOUT"
+                "Logic & Expressions Operations" -> "LOGIC_AND_EXPRESSIONS"
+                "Actions & Events Operations" -> "ACTIONS_AND_EVENTS"
+                "Matrix Operations" -> "MATRIX"
+                "Paint & Styles Operations" -> "PAINT_AND_STYLES"
+                "Text Operations" -> "TEXT"
+                "Animation & Particles Operations" -> "ANIMATION_AND_PARTICLES"
+                "Accessibility Operations" -> "ACCESSIBILITY"
+                else -> "OTHER"
+            }
+
         val REMOTE_DOCUMENT_CLASS: ClassName = ClassName(DOCUMENT_PACKAGE, "RemoteDocument")
         val DOCUMENT_HEADER_CLASS: ClassName = ClassName(DOCUMENT_PACKAGE, "DocumentHeader")
         val MAYBE_VARIABLE_FLOAT_CLASS: ClassName =
@@ -2068,6 +2351,12 @@ public class KotlinGenerator(private val schema: OperationSchema) {
 
         val RESTRICT_TO_ANNOTATION: AnnotationSpec =
             AnnotationSpec.builder(RestrictTo::class)
+                .addMember("%T.Scope.LIBRARY_GROUP", RestrictTo::class)
+                .build()
+
+        val RESTRICT_TO_GET_ANNOTATION: AnnotationSpec =
+            AnnotationSpec.builder(RestrictTo::class)
+                .useSiteTarget(AnnotationSpec.UseSiteTarget.GET)
                 .addMember("%T.Scope.LIBRARY_GROUP", RestrictTo::class)
                 .build()
 

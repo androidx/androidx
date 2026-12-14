@@ -22,6 +22,24 @@ package androidx.compose.remote.document
 import androidx.annotation.RestrictTo
 import java.util.Objects
 
+/** High-level schema category of an [OperationNode], derived from `operations.json`. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public enum class OperationCategory {
+    DOCUMENT_PROTOCOL,
+    DATA,
+    CANVAS,
+    MODIFIER,
+    LAYOUT,
+    LOGIC_AND_EXPRESSIONS,
+    ACTIONS_AND_EVENTS,
+    MATRIX,
+    PAINT_AND_STYLES,
+    TEXT,
+    ANIMATION_AND_PARTICLES,
+    ACCESSIBILITY,
+    OTHER,
+}
+
 /** Root AST node in a RemoteCompose document. */
 public sealed interface DocumentNode {
     private class Hidden : DocumentNode
@@ -47,6 +65,24 @@ public sealed interface OperationNode : DocumentNode {
         get() = false
 
     public val isContainerEnd: Boolean
+        get() = false
+
+    /** Schema category for this operation. */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public val category: OperationCategory
+        get() = OperationCategory.OTHER
+
+    /** Returns `true` if this operation emits pixels using the active paint state. */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public val isDrawOperation: Boolean
+        get() = false
+
+    /**
+     * Returns `true` if this operation is a lazily hoisted declaration or path-append node rather
+     * than an imperative timeline/layout step.
+     */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public val isLazyDeclaration: Boolean
         get() = false
 
     private class Hidden : OperationNode {
@@ -82,6 +118,35 @@ public sealed interface OperationNode : DocumentNode {
                 else -> null
             }
     }
+}
+
+/**
+ * An [OperationNode] that opens a layout or leaf UI component (such as `BoxLayout`, `CoreText`, or
+ * `ImageLayout`).
+ *
+ * Exposes the component and animation IDs uniformly across component operations, including those
+ * that declare them as optional sparse parameters.
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public sealed interface ComponentNode : OperationNode {
+    /** Component ID declared by this component, or `-1` if unset. */
+    public val layoutComponentId: Int
+
+    /**
+     * Animation ID declared by this component, or `-1` if unset or if this component kind does not
+     * carry one.
+     */
+    public val layoutAnimationId: Int
+        get() = -1
+
+    /**
+     * Returns a copy of this [ComponentNode] with [componentId] and [animationId] updated where
+     * supported.
+     */
+    public fun withComponentIds(
+        componentId: Int = layoutComponentId,
+        animationId: Int = layoutAnimationId,
+    ): ComponentNode
 }
 
 /**
@@ -283,6 +348,9 @@ public class HeaderNode(
     override val profiles: List<String>
         get() = Companion.profiles
 
+    override val category: OperationCategory
+        get() = OperationCategory.DOCUMENT_PROTOCOL
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is HeaderNode) return false
@@ -383,6 +451,9 @@ public class DrawCircleNode(
     override val profiles: List<String>
         get() = Companion.profiles
 
+    override val category: OperationCategory
+        get() = OperationCategory.CANVAS
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is DrawCircleNode) return false
@@ -442,6 +513,9 @@ public class FloatExpressionNode(
 
     override val profiles: List<String>
         get() = Companion.profiles
+
+    override val category: OperationCategory
+        get() = OperationCategory.LOGIC_AND_EXPRESSIONS
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -537,6 +611,9 @@ public class BitmapDataNode(
 
     override val profiles: List<String>
         get() = Companion.profiles
+
+    override val category: OperationCategory
+        get() = OperationCategory.DATA
 
     public val width: Int
         get() = widthAndType and 0xFFFF
@@ -634,6 +711,9 @@ public class TextDataNode(
     override val profiles: List<String>
         get() = Companion.profiles
 
+    override val category: OperationCategory
+        get() = OperationCategory.TEXT
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is TextDataNode) return false
@@ -687,6 +767,9 @@ public class BitmapFontDataNode(
 
     override val profiles: List<String>
         get() = Companion.profiles
+
+    override val category: OperationCategory
+        get() = OperationCategory.TEXT
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -771,6 +854,9 @@ constructor(
 
     override val profiles: List<String>
         get() = Companion.profiles
+
+    override val category: OperationCategory
+        get() = OperationCategory.LOGIC_AND_EXPRESSIONS
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -862,6 +948,9 @@ constructor(
     override val isContainer: Boolean
         get() = true
 
+    override val category: OperationCategory
+        get() = OperationCategory.LOGIC_AND_EXPRESSIONS
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is ConditionalOperationsNode) return false
@@ -937,6 +1026,9 @@ public class BitmapTextMeasureNode(
 
     override val profiles: List<String>
         get() = Companion.profiles
+
+    override val category: OperationCategory
+        get() = OperationCategory.TEXT
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -1032,6 +1124,9 @@ public class ContainerEndNode : OperationNode {
     override val isContainerEnd: Boolean
         get() = true
 
+    override val category: OperationCategory
+        get() = OperationCategory.LAYOUT
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is ContainerEndNode) return false
@@ -1079,6 +1174,9 @@ public class TextStyleNode(
 
     override val profiles: List<String>
         get() = Companion.profiles
+
+    override val category: OperationCategory
+        get() = OperationCategory.TEXT
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true

@@ -69,7 +69,9 @@ import androidx.compose.remote.generator.codegen.RustGenerator
 import androidx.compose.remote.generator.codegen.SwiftGenerator
 import androidx.compose.remote.generator.codegen.TypeScriptGenerator
 import java.io.File
+import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Modifier
+import java.net.URLClassLoader
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
@@ -1601,6 +1603,400 @@ class RemoteComposeGeneratorTest {
         assertTrue("Expected opcodeValidator check in WireBufferOperationSink", firstCheck >= 0)
         val secondCheck = sinkCode.indexOf(validatorCheck, firstCheck + validatorCheck.length)
         assertTrue("Expected opcodeValidator check in NodeListOperationSink", secondCheck > 0)
+    }
+
+    private fun extractGeneratedClassBody(code: String, className: String): String {
+        val start = code.indexOf("public class $className")
+        assertTrue("Missing class $className", start >= 0)
+        val closeBrace = code.indexOf("\n}", start + 1)
+        assertTrue("Missing closing brace for $className", closeBrace >= 0)
+        return code.substring(start, closeBrace + 2)
+    }
+
+    private fun subsetSchema(vararg opNames: String): OperationSchema {
+        val full = loadSchema()
+        val selected = opNames.map { name ->
+            checkNotNull(full.operationsByName[name]) { "Missing op $name" }
+        }
+        return OperationSchema(
+            schemaVersion = full.schemaVersion,
+            targetApiLevel = full.targetApiLevel,
+            types = full.types,
+            categories = full.categories,
+            operations = selected,
+        )
+    }
+
+    private fun compileAndRunGeneratedKotlin(
+        sources: Map<String, String>,
+        entryClass: String = "androidx.compose.remote.document.TestHarness",
+    ) {
+        val tmpDir = Files.createTempDirectory("remote-gen-kotlin-test").toFile()
+        try {
+            val srcDir = File(tmpDir, "src").apply { mkdirs() }
+            val classesDir = File(tmpDir, "classes").apply { mkdirs() }
+            val sourceFiles = sources.map { (name, content) ->
+                File(srcDir, name).apply {
+                    parentFile?.mkdirs()
+                    writeText(content)
+                }
+            }
+            val compilerClasspath =
+                checkNotNull(System.getProperty("remote.generator.kotlinCompilerClasspath")) {
+                    "Missing remote.generator.kotlinCompilerClasspath system property"
+                }
+            val javaBin = File(System.getProperty("java.home"), "bin/java").absolutePath
+            val command = buildList {
+                add(javaBin)
+                add("-cp")
+                add(compilerClasspath)
+                add("org.jetbrains.kotlin.cli.jvm.K2JVMCompiler")
+                add("-d")
+                add(classesDir.absolutePath)
+                add("-classpath")
+                add(System.getProperty("java.class.path"))
+                add("-no-stdlib")
+                add("-no-reflect")
+                sourceFiles.forEach { add(it.absolutePath) }
+            }
+            val process = ProcessBuilder(command).redirectErrorStream(true).start()
+            val compilerOutput = process.inputStream.bufferedReader().readText()
+            val exitCode = process.waitFor()
+            assertEquals("Generated Kotlin failed to compile:\n$compilerOutput", 0, exitCode)
+            URLClassLoader(arrayOf(classesDir.toURI().toURL()), javaClass.classLoader).use { loader
+                ->
+                val clazz = loader.loadClass(entryClass)
+                val method = clazz.getMethod("run")
+                try {
+                    method.invoke(null)
+                } catch (e: InvocationTargetException) {
+                    throw e.targetException
+                }
+            }
+        } finally {
+            tmpDir.deleteRecursively()
+        }
+    }
+
+    private fun generatedAstStubSource(): String =
+        """
+        package androidx.compose.remote.document
+
+        @JvmInline
+        public value class MaybeVariableFloat(public val rawBits: Int) {
+            public fun toFloat(): Float = Float.fromBits(rawBits)
+            public companion object {
+                public fun fromRawBits(bits: Int): MaybeVariableFloat = MaybeVariableFloat(bits)
+                public fun fromFloat(v: Float): MaybeVariableFloat = MaybeVariableFloat(v.toRawBits())
+            }
+        }
+
+        public class WireBuffer {
+            public var index: Int = 0
+            public fun remaining(): Int = 0
+            public fun skip(n: Int) {}
+            public fun readByte(): Int = 0
+            public fun readUnsignedByte(): Int = 0
+            public fun readShort(): Int = 0
+            public fun readUnsignedShort(): Int = 0
+            public fun readInt(): Int = 0
+            public fun readLong(): Long = 0L
+            public fun readFloat(): Float = 0f
+            public fun readBoolean(): Boolean = false
+            public fun readUTF8(): String = ""
+            public fun readBuffer(): ByteArray = ByteArray(0)
+            public fun readFloatArray(): FloatArray = FloatArray(0)
+            public fun readIntArray(): IntArray = IntArray(0)
+            public fun readShortArray(): ShortArray = ShortArray(0)
+            public fun writeByte(v: Int) {}
+            public fun writeShort(v: Int) {}
+            public fun writeInt(v: Int) {}
+            public fun writeLong(v: Long) {}
+            public fun writeFloat(v: Float) {}
+            public fun writeBoolean(v: Boolean) {}
+            public fun writeUTF8(v: String) {}
+            public fun writeBuffer(v: ByteArray) {}
+            public fun writeBytes(v: ByteArray, offset: Int = 0, length: Int = v.size) {}
+        }
+        """
+            .trimIndent()
+
+    @Test
+    fun testOperationMetadataBaseDeclarationsEmitted() {
+        val astCode = KotlinGenerator(loadSchema()).generateAstNodes()
+
+        assertTrue(astCode.contains("public enum class OperationCategory"))
+        assertTrue(astCode.contains("public sealed interface ComponentNode : OperationNode"))
+        assertTrue(astCode.contains("@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)"))
+        assertTrue(astCode.contains("public val category: OperationCategory"))
+        assertTrue(astCode.contains("public val isDrawOperation: Boolean"))
+        assertTrue(astCode.contains("public val isLazyDeclaration: Boolean"))
+    }
+
+    @Test
+    fun testOperationCategoryMappingCoversAllSchemaCategories() {
+        val schema = loadSchema()
+        val otherCategories = setOf("Miscellaneous Operations", "Operations")
+        for (op in schema.operations) {
+            val mapped = KotlinGenerator.mapOperationCategory(op.category)
+            if (op.category in otherCategories) {
+                assertEquals("OTHER", mapped)
+            } else {
+                assertTrue(
+                    "Unexpected OTHER category for ${op.name} (${op.category})",
+                    mapped != "OTHER",
+                )
+            }
+        }
+        assertEquals("OTHER", KotlinGenerator.mapOperationCategory("Unknown Future Category"))
+    }
+
+    @Test
+    fun testDrawAndLazyOperationMetadataOverrides() {
+        val astCode = KotlinGenerator(loadSchema()).generateAstNodes()
+
+        val drawCircleBody = extractGeneratedClassBody(astCode, "DrawCircleNode(")
+        assertTrue(drawCircleBody.contains("override val isDrawOperation: Boolean"))
+        assertTrue(drawCircleBody.contains("OperationCategory.CANVAS"))
+        assertFalse(drawCircleBody.contains("override val isLazyDeclaration"))
+
+        val floatExprBody = extractGeneratedClassBody(astCode, "FloatExpressionNode(")
+        assertTrue(floatExprBody.contains("override val isLazyDeclaration: Boolean"))
+        assertTrue(floatExprBody.contains("OperationCategory.LOGIC_AND_EXPRESSIONS"))
+    }
+
+    @Test
+    fun testComponentNodeImplementationsCoverComponentOperations() {
+        val schema = loadSchema()
+        val astCode = KotlinGenerator(schema).generateAstNodes()
+
+        for (opName in KotlinGenerator.COMPONENT_OPERATION_NAMES) {
+            assertNotNull(
+                "Component op $opName missing from schema",
+                schema.operationsByName[opName],
+            )
+            val body = extractGeneratedClassBody(astCode, "${opName}Node(")
+            assertTrue("${opName}Node must implement ComponentNode", body.contains("ComponentNode"))
+            assertTrue(body.contains("override val layoutComponentId: Int"))
+            assertTrue(body.contains("override fun withComponentIds("))
+        }
+
+        val rootLayoutBody = extractGeneratedClassBody(astCode, "RootLayoutNode(")
+        assertFalse(rootLayoutBody.contains("override val layoutAnimationId"))
+        assertTrue(rootLayoutBody.contains("copy(componentId = componentId)"))
+
+        val boxLayoutBody = extractGeneratedClassBody(astCode, "BoxLayoutNode(")
+        assertTrue(boxLayoutBody.contains(") : ComponentNode"))
+        assertFalse(boxLayoutBody.contains(": OperationNode, ComponentNode"))
+        assertTrue(boxLayoutBody.contains("override val layoutAnimationId: Int"))
+        assertTrue(
+            boxLayoutBody.contains("copy(componentId = componentId, animationId = animationId)")
+        )
+
+        val coreTextBody = extractGeneratedClassBody(astCode, "CoreTextNode(")
+        assertTrue(coreTextBody.contains("componentId ?: -1"))
+        assertTrue(coreTextBody.contains("animationId ?: -1"))
+        assertTrue(coreTextBody.contains("componentId.takeIf { it != -1 }"))
+        assertTrue(coreTextBody.contains("animationId.takeIf { it != -1 }"))
+    }
+
+    @Test
+    fun testPublicOperationMetadataOverridesAreLibraryGroupRestricted() {
+        val baseSchema = loadSchema()
+        val drawCircle = checkNotNull(baseSchema.operationsByName["DrawCircle"])
+        val floatExpr = checkNotNull(baseSchema.operationsByName["FloatExpression"])
+        val publicDraw =
+            SchemaOperation(
+                id = drawCircle.id,
+                name = drawCircle.name,
+                category = drawCircle.category,
+                description = drawCircle.description,
+                addedVersion = drawCircle.addedVersion,
+                isContainer = drawCircle.isContainer,
+                isContainerEnd = drawCircle.isContainerEnd,
+                closedBy = drawCircle.closedBy,
+                fields = drawCircle.fields,
+                extensions = drawCircle.extensions,
+                profiles = drawCircle.profiles,
+                restrictToLibraryGroup = false,
+                isDrawOperation = true,
+            )
+        val publicLazy =
+            SchemaOperation(
+                id = floatExpr.id,
+                name = floatExpr.name,
+                category = floatExpr.category,
+                description = floatExpr.description,
+                addedVersion = floatExpr.addedVersion,
+                isContainer = floatExpr.isContainer,
+                isContainerEnd = floatExpr.isContainerEnd,
+                closedBy = floatExpr.closedBy,
+                fields = floatExpr.fields,
+                extensions = floatExpr.extensions,
+                profiles = floatExpr.profiles,
+                restrictToLibraryGroup = false,
+                isLazyDeclaration = true,
+            )
+        val schema =
+            OperationSchema(
+                schemaVersion = baseSchema.schemaVersion,
+                targetApiLevel = baseSchema.targetApiLevel,
+                types = baseSchema.types,
+                categories = baseSchema.categories,
+                operations = listOf(publicDraw, publicLazy),
+            )
+        val astCode = KotlinGenerator(schema).generateAstNodes()
+
+        val drawBody = extractGeneratedClassBody(astCode, "DrawCircleNode(")
+        assertTrue(
+            drawBody.contains(
+                "@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)\n    override val isDrawOperation"
+            )
+        )
+        assertTrue(
+            drawBody.contains(
+                "@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)\n    override val category"
+            )
+        )
+
+        val lazyBody = extractGeneratedClassBody(astCode, "FloatExpressionNode(")
+        assertTrue(
+            lazyBody.contains(
+                "@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)\n    override val isLazyDeclaration"
+            )
+        )
+        assertTrue(
+            lazyBody.contains(
+                "@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)\n    override val category"
+            )
+        )
+        // Verify extractGeneratedClassBody stopped at the class closing brace for the last class.
+        assertFalse(lazyBody.contains("private fun floatArrayRawEquals"))
+    }
+
+    @Test
+    fun testPublicComponentOperationRejectedByGenerator() {
+        val baseSchema = loadSchema()
+        val rootLayout = checkNotNull(baseSchema.operationsByName["RootLayout"])
+        val publicRoot =
+            SchemaOperation(
+                id = rootLayout.id,
+                name = rootLayout.name,
+                category = rootLayout.category,
+                description = rootLayout.description,
+                addedVersion = rootLayout.addedVersion,
+                isContainer = rootLayout.isContainer,
+                isContainerEnd = rootLayout.isContainerEnd,
+                closedBy = rootLayout.closedBy,
+                fields = rootLayout.fields,
+                extensions = rootLayout.extensions,
+                profiles = rootLayout.profiles,
+                restrictToLibraryGroup = false,
+            )
+        val schema =
+            OperationSchema(
+                schemaVersion = baseSchema.schemaVersion,
+                targetApiLevel = baseSchema.targetApiLevel,
+                types = baseSchema.types,
+                categories = baseSchema.categories,
+                operations = listOf(publicRoot),
+            )
+        try {
+            KotlinGenerator(schema).generateAstNodes()
+            fail("Expected IllegalStateException for public component operation")
+        } catch (expected: IllegalStateException) {
+            assertTrue(expected.message.orEmpty().contains("restrictToLibraryGroup"))
+        }
+    }
+
+    @Test
+    fun testComponentNodeRuntimeBehavior() {
+        val subset = subsetSchema("RootLayout", "BoxLayout", "CoreText")
+        val astCode = KotlinGenerator(subset).generateAstNodes()
+        val harness =
+            """
+            package androidx.compose.remote.document
+
+            object TestHarness {
+                @JvmStatic
+                fun run() {
+                    val root = RootLayoutNode(componentId = 10)
+                    check(root.layoutComponentId == 10)
+                    check(root.layoutAnimationId == -1)
+                    val rootUpdated = root.withComponentIds(componentId = 20, animationId = 99)
+                    check(rootUpdated.componentId == 20)
+                    check(rootUpdated.layoutAnimationId == -1)
+
+                    val box = BoxLayoutNode(
+                        componentId = 1,
+                        animationId = 2,
+                        horizontalPositioning = 0,
+                        verticalPositioning = 0,
+                    )
+                    check(box.layoutComponentId == 1)
+                    check(box.layoutAnimationId == 2)
+                    val boxUpdated = box.withComponentIds(componentId = 11, animationId = 22)
+                    check(boxUpdated.componentId == 11)
+                    check(boxUpdated.animationId == 22)
+                    val boxDefault = (box as ComponentNode).withComponentIds(componentId = 33)
+                    check(boxDefault.layoutComponentId == 33)
+                    check(boxDefault.layoutAnimationId == 2)
+
+                    val unsetText = CoreTextNode(textId = 5)
+                    check(unsetText.layoutComponentId == -1)
+                    check(unsetText.layoutAnimationId == -1)
+                    val assignedText = unsetText.withComponentIds(componentId = 42, animationId = 7)
+                    check(assignedText.componentId == 42)
+                    check(assignedText.animationId == 7)
+                    val clearedText = assignedText.withComponentIds(componentId = -1, animationId = -1)
+                    check(clearedText.componentId == null)
+                    check(clearedText.animationId == null)
+
+                    // Preserving an explicit -1 when the ID is unchanged.
+                    val explicitMinusOne = CoreTextNode(textId = 5, componentId = -1, animationId = -1)
+                    check(explicitMinusOne.layoutComponentId == -1)
+                    check(explicitMinusOne.layoutAnimationId == -1)
+                    val preserved = explicitMinusOne.withComponentIds(componentId = -1, animationId = 9)
+                    check(preserved.componentId == -1)
+                    check(preserved.animationId == 9)
+                }
+            }
+            """
+                .trimIndent()
+        compileAndRunGeneratedKotlin(
+            mapOf(
+                "Stubs.kt" to generatedAstStubSource(),
+                "RemoteOperations.kt" to astCode,
+                "TestHarness.kt" to harness,
+            )
+        )
+    }
+
+    @Test
+    fun testNonComponentContainerOperationsOmitComponentNode() {
+        val schema = loadSchema()
+        val astCode = KotlinGenerator(schema).generateAstNodes()
+
+        val nonComponentContainerIds = setOf("LayoutContent", "CanvasContent")
+        for (nonComponent in nonComponentContainerIds) {
+            val body = extractGeneratedClassBody(astCode, "${nonComponent}Node(")
+            assertFalse(
+                "${nonComponent}Node must not implement ComponentNode",
+                body.contains("ComponentNode"),
+            )
+        }
+
+        val containerOpsWithComponentId =
+            schema.operations
+                .filter { op ->
+                    op.isContainer && op.astProperties.any { it.name == "componentId" }
+                }
+                .map { it.name }
+                .toSet()
+        assertEquals(
+            KotlinGenerator.COMPONENT_OPERATION_NAMES + nonComponentContainerIds,
+            containerOpsWithComponentId,
+        )
     }
 
     @Test
