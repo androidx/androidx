@@ -85,6 +85,12 @@ private class SchemaValidator(private val root: JsonObject) {
     private val operationNames = mutableSetOf<String>()
     private val operationOpCodeNames = mutableSetOf<String>()
 
+    /**
+     * Upper-cased wire type of each tag the Header operation supports, or null for a tag whose type
+     * is not a valid one. The map itself stays null while no Header declares any tags.
+     */
+    private var headerTagTypes: Map<String, String?>? = null
+
     @OptIn(ExperimentalSerializationApi::class)
     fun validate(): List<String> {
         for (key in root.keys - SchemaDto.serializer().descriptor.elementNames.toSet()) {
@@ -136,6 +142,7 @@ private class SchemaValidator(private val root: JsonObject) {
             for (type in effects.types) checkFields("PathEffect ${type.name}", type.fields, types)
         }
         checkReservedOpcodes()
+        checkHeaderTagSections()
         return errors
     }
 
@@ -255,6 +262,7 @@ private class SchemaValidator(private val root: JsonObject) {
                 "Container operation $name must specify closedBy"
             }
             checkFields(owner, op.fields)
+            if (name == "Header") op.extensions?.supportedTags?.let(::checkHeaderTags)
             for (param in op.sparseParameters.orEmpty()) checkSparseParam(name, param)
             op.conditionalSkip?.let { checkConditionalSkip(owner, it, op.fields) }
             val isSparse = op.encoding == "sparse"
@@ -274,6 +282,78 @@ private class SchemaValidator(private val root: JsonObject) {
             ensure(op.closedBy == null || op.closedBy in operationNames) {
                 "Operation ${op.name} references non-existent closedBy '${op.closedBy}'"
             }
+        }
+    }
+
+    private fun checkHeaderTags(tags: List<TagDto>) {
+        val types = mutableMapOf<String, String?>()
+        val namedTags = mutableListOf<TagDto>()
+        for ((index, tag) in tags.withIndex()) {
+            if (tag.name.isBlank()) {
+                errors.add("Header.extensions.supportedTags[$index] must specify a non-blank name")
+                continue
+            }
+            namedTags.add(tag)
+            val type =
+                tag.type.ifBlank { "int" }.uppercase().takeIf { it in VALID_HEADER_TAG_TYPES }
+            ensure(type != null) {
+                "Header supportedTag '${tag.name}' has invalid type '${tag.type}'"
+            }
+            if (tag.name in types) {
+                errors.add("Duplicate Header.extensions.supportedTags name: '${tag.name}'")
+            } else {
+                types[tag.name] = type
+            }
+        }
+        checkUniqueIds("Header.extensions.supportedTags", namedTags, { it.tag }, { it.name })
+        headerTagTypes = types
+    }
+
+    /**
+     * Returns the wire type the Header operation declares for tag [name]. Returns null when that
+     * type is invalid, or when there are no Header tags to compare against. A tag that is missing
+     * from the declared ones is reported against [owner].
+     */
+    private fun headerTagType(owner: String, name: String): String? {
+        val types = headerTagTypes ?: return null
+        ensure(name in types) { "$owner does not match any Header.extensions.supportedTags entry" }
+        return types[name]
+    }
+
+    private fun checkHeaderTagSections() {
+        section(SchemaDto::headerTagExpectedTypes)?.forEach { (tag, type) ->
+            val owner = "headerTagExpectedTypes['$tag']"
+            if (type !in VALID_HEADER_TAG_TYPES) {
+                errors.add("$owner has invalid type '$type'")
+            } else {
+                val declared = headerTagType(owner, tag)
+                ensure(declared == null || declared == type) {
+                    "$owner ('$type') disagrees with " +
+                        "Header.extensions.supportedTags type '$declared'"
+                }
+            }
+        }
+        val domains = entries(SchemaDto::headerTagDomains) { "headerTagDomains['$it']" }
+        for ((tag, domain) in domains) {
+            val owner = "headerTagDomains['$tag']"
+            val declared = headerTagType(owner, tag)
+            ensure(declared == null || declared == "INT") {
+                "$owner targets non-INT header tag (type '$declared')"
+            }
+            checkDomain(owner, domain)
+        }
+    }
+
+    private fun checkDomain(owner: String, domain: ValueDomainDto?) {
+        if (domain == null) return
+        val domainOwner = "$owner domain"
+        checkOneOf(domainOwner, "floatBits", domain.floatBits, VALID_FLOAT_BITS)
+        val hasRangeOrValues = domain.range != null || domain.values.isNotEmpty()
+        ensure(domain.floatBits != null || hasRangeOrValues) {
+            "$domainOwner must specify range, values, or floatBits"
+        }
+        ensure(domain.floatBits == null || !hasRangeOrValues) {
+            "$domainOwner cannot combine floatBits with range or values"
         }
     }
 
@@ -454,12 +534,16 @@ private class SchemaValidator(private val root: JsonObject) {
     }
 }
 
+internal val VALID_HEADER_TAG_TYPES: Set<String> = setOf("INT", "FLOAT", "LONG", "STRING")
+internal val VALID_FLOAT_BITS: Set<String> = setOf("NUMBERS", "VARIABLES")
+
 /** The DTO behind the object that schema.json describes at each path; a test compares keys. */
 internal val SCHEMA_JSON_DTOS: Map<String, SerialDescriptor> =
     mapOf(
         "" to SchemaDto.serializer().descriptor,
         "properties/operations/items" to OperationDto.serializer().descriptor,
         "definitions/field" to FieldDto.serializer().descriptor,
+        "definitions/valueDomain" to ValueDomainDto.serializer().descriptor,
     )
 
 private val REQUIRED_TOP_LEVEL_KEYS =
@@ -474,6 +558,7 @@ private val JSON_INTEGER = Regex("-?(0|[1-9][0-9]*)")
 private val JSON_NUMBER = Regex("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?")
 private val HEX_INTEGER = Regex("([-~]?)0[xX]([0-9a-fA-F]+)")
 private val BIT_RANGE = Regex("([0-9]{1,2})(?:\\.\\.([0-9]{1,2}))?")
+private const val CANONICAL_NAN_BITS = 0x7FC00000
 
 /** Parses "low..high" or a single bit index; returns null unless it lies within bits 0..31. */
 private fun bitRangeOrNull(range: String): IntRange? {
@@ -607,6 +692,13 @@ private fun readInteger(value: JsonPrimitive, bits: Int, allowHex: Boolean): Lon
     return if (isAccepted) parseInteger(value.content, bits) else null
 }
 
+/** Parses "start..end" where both bounds are integer tokens and start does not exceed end. */
+private fun domainRangeOrNull(range: String): IntRange? {
+    val bounds = range.split("..").map { parseInteger(it, 32)?.toInt() }
+    val (start, end) = bounds.takeIf { it.size == 2 } ?: return null
+    return if (start != null && end != null && start <= end) start..end else null
+}
+
 private typealias StrictInt = @Serializable(with = StrictIntSerializer::class) Int
 
 private typealias StrictBoolean = @Serializable(with = StrictBooleanSerializer::class) Boolean
@@ -616,6 +708,10 @@ private typealias StrictFloat = @Serializable(with = StrictFloatSerializer::clas
 private typealias IntOrHex = @Serializable(with = IntOrHexSerializer::class) Int
 
 private typealias LongOrHex = @Serializable(with = LongOrHexSerializer::class) Long
+
+private typealias IntOrHexOrNan = @Serializable(with = IntOrHexOrNanSerializer::class) Int
+
+private typealias DomainRange = @Serializable(with = DomainRangeSerializer::class) IntRange
 
 private typealias PrimitiveAsString =
     @Serializable(with = PrimitiveAsStringSerializer::class) String
@@ -673,6 +769,21 @@ private object StrictFloatSerializer :
         },
     )
 
+private object IntOrHexOrNanSerializer :
+    TokenSerializer<Int>(
+        "32-bit integer, hex string or \"canonicalNan\"",
+        { value ->
+            val isNan = value.isString && value.content == "canonicalNan"
+            if (isNan) CANONICAL_NAN_BITS else readInteger(value, 32, true)?.toInt()
+        },
+    )
+
+private object DomainRangeSerializer :
+    TokenSerializer<IntRange>(
+        "\"start..end\" range of 32-bit integers",
+        { if (it.isString) domainRangeOrNull(it.content) else null },
+    )
+
 private object PrimitiveAsStringSerializer :
     TokenSerializer<String>("string, number or boolean", { it.content })
 
@@ -701,6 +812,8 @@ private data class SchemaDto(
     val pathCommands: Map<String, PathCommandDto> = emptyMap(),
     val systemVariables: List<SystemVarDto> = emptyList(),
     val headerConstants: Map<String, Map<String, IntOrHex>> = emptyMap(),
+    val headerTagExpectedTypes: Map<String, String> = emptyMap(),
+    val headerTagDomains: Map<String, ValueDomainDto> = emptyMap(),
     val visibilityConstants: Map<String, IntOrHex> = emptyMap(),
     val graphicsLayerConstants: Map<String, Map<String, StrictInt>> = emptyMap(),
     val idEncoding: IdEncodingDto? = null,
@@ -735,6 +848,8 @@ private data class SchemaDto(
             pathEffects = pathEffects?.toSchemaPathEffects(),
             reservedOpcodes = reservedOpcodes.map { it.toSchemaReservedOpcode() },
             graphicsLayerConstants = graphicsLayerConstants,
+            headerTagExpectedTypes = headerTagExpectedTypes,
+            headerTagDomains = headerTagDomains.mapValues { it.value.toSchemaValueDomain() },
         )
 }
 
@@ -1029,13 +1144,13 @@ private data class OperationDto(
 private data class ExtensionDto(
     val type: String = "",
     val tagType: String = "short",
-    val supportedTags: List<TagDto> = emptyList(),
+    val supportedTags: List<TagDto>? = null,
 ) {
     fun toSchemaExtension(): SchemaExtension =
         SchemaExtension(
             type = type,
             tagType = tagType,
-            supportedTags = supportedTags.map { it.toSchemaTag() },
+            supportedTags = supportedTags.orEmpty().map { it.toSchemaTag() },
         )
 }
 
@@ -1047,7 +1162,24 @@ private data class TagDto(
     val description: String = "",
 ) {
     fun toSchemaTag(): SchemaTag =
-        SchemaTag(name = name, tag = tag, type = type, description = description)
+        SchemaTag(name = name, tag = tag, type = type.ifBlank { "int" }, description = description)
+}
+
+@Serializable
+private data class ValueDomainDto(
+    val range: DomainRange? = null,
+    val values: List<IntOrHexOrNan> = emptyList(),
+    val floatBits: String? = null,
+    val note: String? = null,
+) {
+    fun toSchemaValueDomain(): SchemaValueDomain =
+        SchemaValueDomain(
+            rangeStart = range?.first,
+            rangeEnd = range?.last,
+            values = values,
+            floatBits = floatBits,
+            note = note,
+        )
 }
 
 @Serializable

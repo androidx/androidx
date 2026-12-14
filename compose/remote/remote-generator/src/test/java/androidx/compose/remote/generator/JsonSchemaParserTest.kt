@@ -25,6 +25,7 @@ import kotlinx.serialization.descriptors.elementNames
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
@@ -828,5 +829,506 @@ class JsonSchemaParserTest {
                 "Operation DupEmpty: Expected 32-bit integer, got \"\" " +
                     "at $.operations[3].addedVersion",
             )
+    }
+
+    @Test
+    fun parseAndValidate_headerTagExpectedTypes() {
+        val json =
+            headerSchemaJson(
+                """
+                [
+                  { "name": "DOC_WIDTH", "tag": 5, "type": "int", "description": "w" },
+                  { "name": "DOC_DENSITY", "tag": 7, "type": "float", "description": "d" },
+                  { "name": "DOC_TIME", "tag": 19, "type": "long", "description": "t" },
+                  { "name": "DOC_DESC", "tag": 9, "type": "string", "description": "s" }
+                ]
+                """
+                    .trimIndent(),
+                """
+                "headerTagExpectedTypes": {
+                  "DOC_WIDTH": "INT",
+                  "DOC_DENSITY": "FLOAT",
+                  "DOC_TIME": "LONG",
+                  "DOC_DESC": "STRING"
+                }
+                """
+                    .trimIndent(),
+            )
+
+        assertThat(JsonSchemaParser.validate(json)).isEmpty()
+        assertThat(parseJson(json).headerTagExpectedTypes)
+            .isEqualTo(
+                mapOf(
+                    "DOC_WIDTH" to "INT",
+                    "DOC_DENSITY" to "FLOAT",
+                    "DOC_TIME" to "LONG",
+                    "DOC_DESC" to "STRING",
+                )
+            )
+    }
+
+    @Test
+    fun parseAndValidate_headerTagDomainsRangeAndValues() {
+        val json =
+            headerSchemaJson(
+                """
+                [
+                  {
+                    "name": "FEATURE_MEASURE_VERSION", "tag": 17,
+                    "type": "int", "description": "m"
+                  },
+                  { "name": "DOC_FLAGS", "tag": 32, "type": "int", "description": "f" },
+                  { "name": "DOC_FLOAT_BITS", "tag": 33, "type": "int", "description": "fb" }
+                ]
+                """
+                    .trimIndent(),
+                """
+                "headerTagDomains": {
+                  "FEATURE_MEASURE_VERSION": {
+                    "range": "0..5",
+                    "note": "policy index"
+                  },
+                  "DOC_FLAGS": {
+                    "values": [
+                      0, "0x10", "0X20", "0x80000000",
+                      "-0x2", "-0x80000000", "~0xFF", "canonicalNan"
+                    ]
+                  },
+                  "DOC_FLOAT_BITS": {
+                    "floatBits": "NUMBERS"
+                  }
+                }
+                """
+                    .trimIndent(),
+            )
+
+        assertThat(JsonSchemaParser.validate(json)).isEmpty()
+        val schema = parseJson(json)
+        val measureDomain = assertNotNull(schema.headerTagDomains["FEATURE_MEASURE_VERSION"])
+        assertThat(measureDomain.rangeStart).isEqualTo(0)
+        assertThat(measureDomain.rangeEnd).isEqualTo(5)
+        assertThat(measureDomain.note).isEqualTo("policy index")
+
+        val flagsDomain = assertNotNull(schema.headerTagDomains["DOC_FLAGS"])
+        assertThat(flagsDomain.values)
+            .containsExactly(
+                0,
+                0x10,
+                0x20,
+                Int.MIN_VALUE,
+                -2,
+                Int.MIN_VALUE,
+                0xFF.inv(),
+                0x7FC00000,
+            )
+            .inOrder()
+        assertThat(flagsDomain.floatBits).isNull()
+
+        val floatBitsDomain = assertNotNull(schema.headerTagDomains["DOC_FLOAT_BITS"])
+        assertThat(floatBitsDomain.floatBits).isEqualTo("NUMBERS")
+    }
+
+    private fun headerTagDomainJson(domain: String): String =
+        baseSchemaJson(extraTopLevel = "\"headerTagDomains\": { \"T\": $domain }")
+
+    @Test
+    fun parseAndValidate_rejectMalformedDomainValues() {
+        val badValues =
+            listOf(
+                "\"0x100000000\"",
+                "\"0x-1\"",
+                "\"0x+1\"",
+                "\"-0x80000001\"",
+                "\"~\"",
+                "\"~canonicalNan\"",
+                "\"CanonicalNan\"",
+                "\"   \"",
+                "\"42\"",
+                "\"+3\"",
+                "\" 7 \"",
+                "\"~~5\"",
+                "\"4294967295\"",
+                "4294967295",
+                "1.5",
+                "true",
+            )
+        for (value in badValues) {
+            val json = headerTagDomainJson("{ \"values\": [0, $value] }")
+            assertThat(JsonSchemaParser.validate(json))
+                .containsExactly(
+                    "headerTagDomains['T']: Expected 32-bit integer, hex string or " +
+                        "\"canonicalNan\", got $value at $.headerTagDomains.T.values[1]"
+                )
+            assertFailsWith<SerializationException> { parseJson(json) }
+        }
+    }
+
+    @Test
+    fun parseAndValidate_rejectMalformedDomainRanges() {
+        val badRanges =
+            listOf(
+                "\"10..5\"",
+                "\"0..0xFFFFFFFF\"",
+                "\"0..canonicalNan\"",
+                "\"0..5..10\"",
+                "\"0...5\"",
+                "\"..5\"",
+                "\"notarange\"",
+                "\"5\"",
+                "\"0 .. 5\"",
+                "5",
+            )
+        for (range in badRanges) {
+            val json = headerTagDomainJson("{ \"range\": $range }")
+            assertThat(JsonSchemaParser.validate(json))
+                .containsExactly(
+                    "headerTagDomains['T']: Expected \"start..end\" range of 32-bit integers, " +
+                        "got $range at $.headerTagDomains.T.range"
+                )
+            assertFailsWith<SerializationException> { parseJson(json) }
+        }
+    }
+
+    @Test
+    fun parseAndValidate_acceptValidDomainRanges() {
+        val goodRanges =
+            mapOf(
+                "0..0" to 0..0,
+                "-3..0" to -3..0,
+                "-0x80000000..0x7FFFFFFF" to Int.MIN_VALUE..Int.MAX_VALUE,
+                "~0xFF..0X10" to 0xFF.inv()..0x10,
+            )
+        for ((range, expected) in goodRanges) {
+            val json = headerTagDomainJson("{ \"range\": \"$range\" }")
+            assertThat(JsonSchemaParser.validate(json)).isEmpty()
+            val domain = assertNotNull(parseJson(json).headerTagDomains["T"])
+            assertThat(domain.rangeStart).isEqualTo(expected.first)
+            assertThat(domain.rangeEnd).isEqualTo(expected.last)
+        }
+    }
+
+    @Test
+    fun parseAndValidate_rejectCanonicalNanOutsideValueDomains() {
+        val nanConstant =
+            baseSchemaJson(extraTopLevel = "\"visibilityConstants\": { \"V\": \"canonicalNan\" }")
+        assertThat(JsonSchemaParser.validate(nanConstant)).hasSize(1)
+        assertFailsWith<SerializationException> { parseJson(nanConstant) }
+    }
+
+    @Test
+    fun schemaValueDomain_enforcesRangeInvariants() {
+        assertFailsWith<IllegalArgumentException> {
+            SchemaValueDomain(rangeStart = 10, rangeEnd = 5)
+        }
+        assertFailsWith<IllegalArgumentException> { SchemaValueDomain(rangeStart = 1) }
+        assertFailsWith<IllegalArgumentException> { SchemaValueDomain(rangeEnd = 5) }
+    }
+
+    /** A schema whose Header operation declares [tagsJson] as its supported tags. */
+    private fun headerSchemaJson(tagsJson: String, extraTopLevel: String = ""): String =
+        baseSchemaJson(
+            operationsJson =
+                """
+                [
+                  {
+                    "id": 0,
+                    "name": "Header",
+                    "extensions": {
+                      "type": "tagged",
+                      "tagType": "short",
+                      "supportedTags": $tagsJson
+                    }
+                  }
+                ]
+                """
+                    .trimIndent(),
+            extraTopLevel = extraTopLevel,
+        )
+
+    @Test
+    fun validate_crossChecksHeaderTagExpectedTypesAndDomains() {
+        val tags =
+            """
+            [
+              { "name": "DOC_WIDTH", "tag": 5, "type": "int" },
+              { "name": "DOC_DENSITY", "tag": 7, "type": "float" }
+            ]
+            """
+                .trimIndent()
+        val badHeaderSchema =
+            headerSchemaJson(
+                tags,
+                """
+                "headerTagExpectedTypes": {
+                  "DOC_X": "BOOLEAN",
+                  "UNKNOWN_TAG": "INT",
+                  "DOC_WIDTH": "FLOAT",
+                  "DOC_DENSITY": "FLOAT"
+                },
+                "headerTagDomains": {
+                  "UNKNOWN_TAG": { "floatBits": "bogus" },
+                  "DOC_DENSITY": { "range": "0..5" },
+                  "DOC_WIDTH": { "floatBits": "VARIABLES" }
+                }
+                """
+                    .trimIndent(),
+            )
+        assertThat(JsonSchemaParser.validate(badHeaderSchema))
+            .containsExactly(
+                "headerTagExpectedTypes['DOC_X'] has invalid type 'BOOLEAN'",
+                "headerTagExpectedTypes['UNKNOWN_TAG'] does not match any " +
+                    "Header.extensions.supportedTags entry",
+                "headerTagExpectedTypes['DOC_WIDTH'] ('FLOAT') disagrees with " +
+                    "Header.extensions.supportedTags type 'INT'",
+                "headerTagDomains['UNKNOWN_TAG'] does not match any " +
+                    "Header.extensions.supportedTags entry",
+                "headerTagDomains['UNKNOWN_TAG'] domain has invalid floatBits 'bogus'",
+                "headerTagDomains['DOC_DENSITY'] targets non-INT header tag (type 'FLOAT')",
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun validate_rejectsHeaderTagReferencesWhenSupportedTagsEmpty() {
+        val references =
+            """
+            "headerTagExpectedTypes": { "GHOST": "INT" },
+            "headerTagDomains": { "GHOST": { "range": "0..1" } }
+            """
+                .trimIndent()
+        assertThat(JsonSchemaParser.validate(headerSchemaJson("[]", references)))
+            .containsExactly(
+                "headerTagExpectedTypes['GHOST'] does not match any " +
+                    "Header.extensions.supportedTags entry",
+                "headerTagDomains['GHOST'] does not match any " +
+                    "Header.extensions.supportedTags entry",
+            )
+    }
+
+    @Test
+    fun validate_skipsHeaderTagCrossCheckWhenHeaderOrSupportedTagsAbsent() {
+        val references =
+            """
+            "headerTagExpectedTypes": { "GHOST": "INT" },
+            "headerTagDomains": { "GHOST": { "range": "0..1" } }
+            """
+                .trimIndent()
+        assertThat(JsonSchemaParser.validate(baseSchemaJson(extraTopLevel = references))).isEmpty()
+        val headerWithoutTags =
+            baseSchemaJson(
+                operationsJson = """[{ "id": 0, "name": "Header", "extensions": {} }]""",
+                extraTopLevel = references,
+            )
+        assertThat(JsonSchemaParser.validate(headerWithoutTags)).isEmpty()
+    }
+
+    @Test
+    fun parseAndValidate_rejectMalformedHeaderTagSections() {
+        val malformed =
+            mapOf(
+                "\"headerTagExpectedTypes\": []" to "headerTagExpectedTypes: ",
+                "\"headerTagExpectedTypes\": { \"T\": 123 }" to "headerTagExpectedTypes: ",
+                "\"headerTagExpectedTypes\": { \"T\": [\"INT\"] }" to "headerTagExpectedTypes: ",
+                "\"headerTagDomains\": []" to "headerTagDomains: ",
+                "\"headerTagDomains\": { \"T\": \"not_an_object\" }" to "headerTagDomains['T']: ",
+                "\"headerTagDomains\": { \"T\": { \"typo\": 1 } }" to "headerTagDomains['T']: ",
+                "\"headerTagDomains\": { \"T\": { \"values\": 1 } }" to "headerTagDomains['T']: ",
+                "\"headerTagDomains\": { \"T\": { \"floatBits\": 4 } }" to
+                    "headerTagDomains['T']: ",
+                "\"headerTagDomains\": { \"T\": { \"note\": 123 } }" to "headerTagDomains['T']: ",
+            )
+        for ((section, errorPrefix) in malformed) {
+            val json = baseSchemaJson(extraTopLevel = section)
+            assertThat(JsonSchemaParser.validate(json).single()).startsWith(errorPrefix)
+            assertFailsWith<SerializationException> { parseJson(json) }
+        }
+    }
+
+    @Test
+    fun validate_malformedHeaderTagDomainDoesNotHideNeighborChecks() {
+        val mixed =
+            baseSchemaJson(
+                extraTopLevel =
+                    """
+                    "headerTagDomains": {
+                      "BAD": { "typo": 1 },
+                      "ALSO_BAD": { "floatBits": "bogus" }
+                    }
+                    """
+                        .trimIndent()
+            )
+        val mixedErrors = JsonSchemaParser.validate(mixed)
+        assertThat(mixedErrors).hasSize(2)
+        assertThat(mixedErrors[0]).startsWith("headerTagDomains['BAD']: ")
+        assertThat(mixedErrors[1])
+            .isEqualTo("headerTagDomains['ALSO_BAD'] domain has invalid floatBits 'bogus'")
+    }
+
+    @Test
+    fun parseAndValidate_headerTagWithoutTypeDefaultsToInt() {
+        val json =
+            headerSchemaJson(
+                """
+                [
+                  { "name": "IMPLICIT_INT_TAG", "tag": 1 },
+                  { "name": "BLANK_TYPE_TAG", "tag": 2, "type": "   " },
+                  { "name": "FLOAT_TAG", "tag": 3, "type": "Float" }
+                ]
+                """
+                    .trimIndent(),
+                """
+                "headerTagExpectedTypes": {
+                  "IMPLICIT_INT_TAG": "INT",
+                  "BLANK_TYPE_TAG": "INT",
+                  "FLOAT_TAG": "FLOAT"
+                },
+                "headerTagDomains": {
+                  "IMPLICIT_INT_TAG": { "range": "0..1" },
+                  "BLANK_TYPE_TAG": { "range": "0..1" }
+                }
+                """
+                    .trimIndent(),
+            )
+        assertThat(JsonSchemaParser.validate(json)).isEmpty()
+        val tags = assertNotNull(parseJson(json).operationsByName["Header"]?.extensions)
+        assertThat(tags.supportedTags.map { it.type })
+            .containsExactly("int", "int", "Float")
+            .inOrder()
+    }
+
+    @Test
+    fun validate_implicitIntHeaderTagDisagreeingWithExpectedType() {
+        val disagreeing =
+            headerSchemaJson(
+                """[{ "name": "IMPLICIT_INT_TAG", "tag": 1 }]""",
+                """
+                "headerTagExpectedTypes": { "IMPLICIT_INT_TAG": "FLOAT" }
+                """
+                    .trimIndent(),
+            )
+        assertThat(JsonSchemaParser.validate(disagreeing))
+            .containsExactly(
+                "headerTagExpectedTypes['IMPLICIT_INT_TAG'] ('FLOAT') disagrees with " +
+                    "Header.extensions.supportedTags type 'INT'"
+            )
+    }
+
+    @Test
+    fun parseAndValidate_rejectMalformedHeaderExtensions() {
+        val malformedExtensions =
+            listOf(
+                "\"not_an_object\"",
+                "{ \"supportedTags\": \"not_an_array\" }",
+                "{ \"supportedTags\": [\"not_an_object\"] }",
+                "{ \"supportedTags\": [{ \"name\": \"T\" }] }",
+                "{ \"supportedTags\": [{ \"tag\": 1 }] }",
+                "{ \"supportedTags\": [{ \"name\": \"T\", \"tag\": \"x\" }] }",
+                "{ \"supportedTags\": [{ \"name\": 42, \"tag\": 1 }] }",
+                "{ \"supportedTags\": [{ \"name\": \"T\", \"tag\": 1, \"type\": 7 }] }",
+                "{ \"supportedTags\": [{ \"name\": \"T\", \"tag\": 1, \"description\": 7 }] }",
+                "{ \"supportedTags\": [{ \"name\": \"T\", \"tag\": 1, \"bogus\": true }] }",
+                "{ \"tagType\": 5 }",
+                "{ \"type\": 5 }",
+                "{ \"bogus\": true }",
+            )
+        // The Header operation gets no special treatment: the same input fails on any operation,
+        // and it fails in the parser as well as in the validator.
+        for (opName in listOf("Header", "Other")) {
+            for (extensions in malformedExtensions) {
+                val json =
+                    baseSchemaJson(
+                        operationsJson =
+                            """[{ "id": 0, "name": "$opName", "extensions": $extensions }]"""
+                    )
+                assertThat(JsonSchemaParser.validate(json).single())
+                    .startsWith("Operation $opName: ")
+                assertFailsWith<SerializationException> { parseJson(json) }
+            }
+        }
+    }
+
+    @Test
+    fun validate_checksHeaderSupportedTagNamesTypesAndIds() {
+        val json =
+            headerSchemaJson(
+                """
+                [
+                  { "name": "   ", "tag": 2, "type": "int" },
+                  { "name": "UNSUPPORTED", "tag": 4, "type": "boolean" },
+                  { "name": "DOC_WIDTH", "tag": 5, "type": "int" },
+                  { "name": "DOC_WIDTH", "tag": 6, "type": "float" },
+                  { "name": "DOC_DUP_ID", "tag": 5, "type": "int" }
+                ]
+                """
+                    .trimIndent(),
+                """
+                "headerTagExpectedTypes": { "DOC_WIDTH": "INT", "UNSUPPORTED": "INT" },
+                "headerTagDomains": { "UNSUPPORTED": { "range": "0..1" } }
+                """
+                    .trimIndent(),
+            )
+        assertThat(JsonSchemaParser.validate(json))
+            .containsExactly(
+                "Header.extensions.supportedTags[0] must specify a non-blank name",
+                "Header supportedTag 'UNSUPPORTED' has invalid type 'boolean'",
+                "Duplicate Header.extensions.supportedTags name: 'DOC_WIDTH'",
+                "Duplicate Header.extensions.supportedTags ID: 5 (DOC_DUP_ID)",
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun validate_rejectsEmptyAndConflictingValueDomains() {
+        val json =
+            headerSchemaJson(
+                """
+                [
+                  { "name": "EMPTY", "tag": 1, "type": "int" },
+                  { "name": "NOTE_ONLY", "tag": 2, "type": "int" },
+                  { "name": "RANGE_AND_BITS", "tag": 3, "type": "int" },
+                  { "name": "VALUES_AND_BITS", "tag": 4, "type": "int" }
+                ]
+                """
+                    .trimIndent(),
+                """
+                "headerTagDomains": {
+                  "EMPTY": {},
+                  "NOTE_ONLY": { "note": "only a note" },
+                  "RANGE_AND_BITS": { "range": "0..5", "floatBits": "NUMBERS" },
+                  "VALUES_AND_BITS": { "values": [1, 2], "floatBits": "VARIABLES" }
+                }
+                """
+                    .trimIndent(),
+            )
+        assertThat(JsonSchemaParser.validate(json))
+            .containsExactly(
+                "headerTagDomains['EMPTY'] domain must specify range, values, or floatBits",
+                "headerTagDomains['NOTE_ONLY'] domain must specify range, values, or floatBits",
+                "headerTagDomains['RANGE_AND_BITS'] domain cannot combine floatBits " +
+                    "with range or values",
+                "headerTagDomains['VALUES_AND_BITS'] domain cannot combine floatBits " +
+                    "with range or values",
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun schemaJson_closedVocabulariesMatchParserConstants() {
+        val schemaJson = loadSchemaJson()
+        val properties = schemaJson.getValue("properties").jsonObject
+        val definitions = schemaJson.getValue("definitions").jsonObject
+
+        fun JsonObject.enumSet(vararg path: String): Set<String> {
+            var current = this
+            for (segment in path.dropLast(1)) {
+                current = current.getValue(segment).jsonObject
+            }
+            return current.getValue(path.last()).jsonArray.map { it.jsonPrimitive.content }.toSet()
+        }
+
+        assertThat(VALID_HEADER_TAG_TYPES)
+            .isEqualTo(properties.enumSet("headerTagExpectedTypes", "additionalProperties", "enum"))
+        assertThat(VALID_FLOAT_BITS)
+            .isEqualTo(definitions.enumSet("valueDomain", "properties", "floatBits", "enum"))
     }
 }
