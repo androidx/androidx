@@ -7,6 +7,15 @@ var browserDisconnectTimeoutInMs = testTimeoutInMs + 5000
 config.set({
   // https://karma-runner.github.io/6.4/config/configuration-file.html
     browserDisconnectTimeout: browserDisconnectTimeoutInMs,
+    // Match Karma's ping and socket timeouts to the disconnect timeout so slow tests
+    // don't disconnect before they finish. See b/593042403.
+    pingTimeout: browserDisconnectTimeoutInMs,
+    browserNoActivityTimeout: browserDisconnectTimeoutInMs,
+    browserSocketTimeout: browserDisconnectTimeoutInMs,
+    // Keep using HTTP polling so Karma doesn't upgrade to WebSocket mid-run, which can
+    // deliver test results out of order and crash the Kotlin reporter. Don't use
+    // ['websocket'] alone because Karma always connects with polling first.
+    transports: ['polling'],
     processKillTimeout: testTimeoutInMs,
     concurrency: 1,
     client: {
