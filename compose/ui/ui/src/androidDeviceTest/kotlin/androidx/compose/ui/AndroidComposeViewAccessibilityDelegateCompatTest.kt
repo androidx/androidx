@@ -64,6 +64,7 @@ import androidx.compose.material.Switch
 import androidx.compose.material.Text
 import androidx.compose.material.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -71,6 +72,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Size
@@ -2076,6 +2078,119 @@ class AndroidComposeViewAccessibilityDelegateCompatTest {
             assertThat(bounds.height()).isGreaterThan(0)
             assertThat(bounds.width()).isGreaterThan(0)
             assertThat(secondTextInfo.isVisibleToUser).isFalse()
+        }
+    }
+
+    @Test
+    @OptIn(ExperimentalComposeUiApi::class)
+    fun testOffScreenNode_insideClickableMergingContainer_included() {
+        assumeTrue(ComposeUiFlags.isAccessibilityShouldIncludeOffscreenChildrenEnabled)
+        rule.setContentWithAccessibilityEnabled {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                Column(Modifier.size(100.dp).verticalScroll(rememberScrollState())) {
+                    Box(Modifier.size(100.dp, 75.dp))
+                    // Clickable merging parent (like a Button), only 75-100 is visible.
+                    Box(Modifier.size(50.dp).clickable {}.testTag(tag)) {
+                        // Text at 105-125 is fully offscreen.
+                        BasicText(
+                            "text",
+                            Modifier.size(50.dp, 20.dp).align(Alignment.BottomCenter),
+                        )
+                    }
+                }
+            }
+        }
+
+        val buttonId = rule.onNodeWithTag(tag).semanticsId()
+        val textId = rule.onNodeWithText("text", useUnmergedTree = true).semanticsId()
+        val bounds = Rect(0, 0, 0, 0)
+        rule.runOnIdle {
+            val buttonInfo = androidComposeView.createAccessibilityNodeInfo(buttonId)
+            assertThat(buttonInfo.childCount).isAtLeast(1)
+
+            val textInfo = androidComposeView.createAccessibilityNodeInfo(textId)
+            assertThat(textInfo.text.toString()).isEqualTo("text")
+            assertThat(textInfo.isVisibleToUser).isFalse()
+            textInfo.getBoundsInScreen(bounds)
+            assertThat(bounds.height()).isGreaterThan(0)
+            assertThat(bounds.width()).isGreaterThan(0)
+        }
+    }
+
+    @Test
+    @OptIn(ExperimentalComposeUiApi::class)
+    fun testPartiallyVisibleNode_insideClickableMergingContainer_visibleToUser() {
+        assumeTrue(ComposeUiFlags.isAccessibilityShouldIncludeOffscreenChildrenEnabled)
+        rule.setContentWithAccessibilityEnabled {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                Column(Modifier.size(100.dp).verticalScroll(rememberScrollState())) {
+                    Box(Modifier.size(100.dp, 75.dp))
+                    // Clickable merging parent (like a Button), only 75-100 is visible.
+                    Box(Modifier.size(50.dp).clickable {}.testTag(tag)) {
+                        // Text at 90-110 is partially visible (90-100).
+                        BasicText(
+                            "text",
+                            Modifier.size(50.dp, 20.dp).align(Alignment.Center),
+                        )
+                    }
+                }
+            }
+        }
+
+        val textId = rule.onNodeWithText("text", useUnmergedTree = true).semanticsId()
+        val bounds = Rect(0, 0, 0, 0)
+        rule.runOnIdle {
+            val textInfo = androidComposeView.createAccessibilityNodeInfo(textId)
+            assertThat(textInfo.text.toString()).isEqualTo("text")
+            assertThat(textInfo.isVisibleToUser).isTrue()
+            textInfo.getBoundsInScreen(bounds)
+            assertThat(bounds.height()).isGreaterThan(0)
+            assertThat(bounds.width()).isGreaterThan(0)
+        }
+    }
+
+    @Test
+    @OptIn(ExperimentalComposeUiApi::class)
+    fun testOffScreenNode_insideClipToBoundsContainerAtScrollEdge_included() {
+        assumeTrue(ComposeUiFlags.isAccessibilityShouldIncludeOffscreenChildrenEnabled)
+        rule.setContentWithAccessibilityEnabled {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                Box(Modifier.height(200.dp)) {
+                    Column(Modifier.size(100.dp).verticalScroll(rememberScrollState())) {
+                        Box(Modifier.size(100.dp, 84.dp))
+                        // Merging card at y 84-164. Only its top 16dp sliver (84-100) is visible.
+                        Box(
+                            Modifier.size(100.dp, 80.dp)
+                                .semantics(mergeDescendants = true) {}
+                                .testTag(tag)
+                        ) {
+                            // Intermediate clipToBounds() container (isImportantForBounds = false)
+                            // with top padding matching the visible sliver, so its inner content
+                            // starts right at the scroll edge (y = 100).
+                            Column(
+                                Modifier.size(100.dp, 80.dp).clipToBounds().padding(top = 16.dp)
+                            ) {
+                                BasicText("text", Modifier.size(100.dp, 20.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val cardId = rule.onNodeWithTag(tag).semanticsId()
+        val textId = rule.onNodeWithText("text", useUnmergedTree = true).semanticsId()
+        val bounds = Rect(0, 0, 0, 0)
+        rule.runOnIdle {
+            val cardInfo = androidComposeView.createAccessibilityNodeInfo(cardId)
+            assertThat(cardInfo.childCount).isAtLeast(1)
+
+            val textInfo = androidComposeView.createAccessibilityNodeInfo(textId)
+            assertThat(textInfo.text.toString()).isEqualTo("text")
+            assertThat(textInfo.isVisibleToUser).isFalse()
+            textInfo.getBoundsInScreen(bounds)
+            assertThat(bounds.height()).isGreaterThan(0)
+            assertThat(bounds.width()).isGreaterThan(0)
         }
     }
 
