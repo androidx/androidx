@@ -119,12 +119,18 @@ class SessionTest {
     }
 
     @Test
-    fun create_initializesSessionConnector() {
+    fun init_initializesSessionConnector() {
         activityController.create()
+        val sessionConnector = StubScene()
 
-        underTest = createSession()
+        underTest =
+            Session(
+                activity,
+                sessionConnectors = listOf(sessionConnector),
+                runtimes = listOf(StubPerceptionRuntime()),
+                lifecycleOwner = activity,
+            )
 
-        val sessionConnector = getStubSessionConnector()
         assertThat(sessionConnector.isInitialized).isTrue()
         assertThat(sessionConnector.initializedRuntimes).isEqualTo(underTest.runtimes)
     }
@@ -144,6 +150,32 @@ class SessionTest {
 
         assertThat(result).isInstanceOf(SessionCreateSuccess::class.java)
         assertThat((result as SessionCreateSuccess).session).isNotNull()
+    }
+
+    @Test
+    fun create_withActivityAndNoSceneRuntime_doesNotAttachScene() {
+        activityController.create()
+
+        underTest = createSession()
+
+        assertThat(underTest.runtimes).isNotEmpty()
+        assertThat(underTest.sessionConnectors).isEmpty()
+    }
+
+    @Test
+    fun create_withApplicationContext_doesNotAttachScene() {
+        activityController.create()
+
+        val result = runBlocking {
+            Session.create(
+                context = activity.applicationContext,
+                coroutineContext = testDispatcher,
+                lifecycleOwner = activity,
+            )
+        }
+
+        val session = (result as SessionCreateSuccess).session
+        assertThat(session.sessionConnectors).isEmpty()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -868,8 +900,15 @@ class SessionTest {
     @Test
     fun destroy_closesSessionConnector() {
         activityController.create()
-        underTest = createSession()
-        val sessionConnector = getStubSessionConnector()
+        val sessionConnector = StubScene()
+        underTest =
+            Session(
+                activity,
+                sessionConnectors = listOf(sessionConnector),
+                coroutineScope = kotlinx.coroutines.test.TestScope(testDispatcher),
+                lifecycleOwner = activity,
+            )
+        activity.lifecycle.addObserver(underTest.lifecycleObserver)
 
         activityController.destroy()
 
@@ -1017,10 +1056,6 @@ class SessionTest {
 
     private fun getStubRuntime(): StubPerceptionRuntime {
         return underTest.runtimes.filterIsInstance<StubPerceptionRuntime>().first()
-    }
-
-    private fun getStubSessionConnector(): StubSessionConnector {
-        return underTest.sessionConnectors.filterIsInstance<StubSessionConnector>().first()
     }
 
     private fun getStubStateExtender(): StubStateExtender {

@@ -270,6 +270,7 @@ public constructor(
             perceptionRuntime?.let { runtimes.add(it) }
 
             // Scene and Rendering runtimes are only supported with Activity contexts.
+            var sceneRuntime: JxrRuntime? = null
             if (context is Activity) {
                 val sceneRuntimeFactory =
                     selectProvider(
@@ -280,7 +281,7 @@ public constructor(
                         features,
                     )
 
-                val sceneRuntime =
+                sceneRuntime =
                     if (!unscaledGravityAlignedActivitySpace) {
                         sceneRuntimeFactory?.create(context, unscaledGravityAlignedActivitySpace)
                     } else {
@@ -306,14 +307,12 @@ public constructor(
 
             val stateExtenders = loadProviders(StateExtender::class.java, STATE_EXTENDER_PROVIDERS)
 
-            // Scene is only supported with Activity contexts.
+            // Scene is the only SessionConnector, and it needs a scene runtime.
             val sessionConnectors =
-                loadProviders(SessionConnector::class.java, SESSION_CONNECTOR_PROVIDERS).filter {
-                    if (it.javaClass.name == "androidx.xr.scenecore.Scene") {
-                        context is Activity
-                    } else {
-                        true
-                    }
+                if (sceneRuntime != null) {
+                    loadProviders(SessionConnector::class.java, SESSION_CONNECTOR_PROVIDERS)
+                } else {
+                    emptyList()
                 }
 
             val session =
@@ -399,12 +398,9 @@ public constructor(
                 "androidx.xr.arcore.testing.internal.FakeStateExtender",
                 "androidx.xr.runtime.StubStateExtender",
             )
+
         private val SESSION_CONNECTOR_PROVIDERS =
-            listOf(
-                "androidx.xr.scenecore.Scene",
-                "androidx.xr.runtime.testing.FakeSessionConnector",
-                "androidx.xr.runtime.StubSessionConnector",
-            )
+            listOf("androidx.xr.scenecore.Scene", "androidx.xr.runtime.StubScene")
 
         private val SESSION_RESULT_PROVIDERS =
             listOf("androidx.xr.runtime.testing.internal.FakeSessionResultProviderFactory")

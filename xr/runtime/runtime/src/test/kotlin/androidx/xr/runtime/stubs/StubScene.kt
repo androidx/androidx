@@ -18,8 +18,12 @@ package androidx.xr.runtime
 
 import androidx.xr.runtime.internal.JxrRuntime
 
-/** Stub implementation of [SessionConnector] for testing purposes. */
-internal class StubSessionConnector : SessionConnector {
+/**
+ * Stub implementation of SceneCore's `Scene` [SessionConnector] for testing purposes.
+ *
+ * Like `Scene`, [Session.create] only attaches it to sessions that have a scene runtime.
+ */
+internal class StubScene : SessionConnector {
 
     internal var isInitialized: Boolean = false
     internal var isClosed: Boolean = false
