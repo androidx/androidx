@@ -37,6 +37,7 @@ import androidx.compose.remote.document.mvf
 internal class PaintTracker {
     var force: Boolean = false
     var isChanged: Boolean = false
+    var pendingForceSync: Boolean = false
     var remoteColor: RemoteColor? = null
     var colorValue: Int = -1
     var colorIsId: Boolean = false
@@ -56,8 +57,34 @@ internal class PaintTracker {
     var fontVariationSettings: RemoteFontVariation.Settings? = null
 
     fun reset(force: Boolean) {
-        this.force = force
-        this.isChanged = force
+        val effectiveForce = force || pendingForceSync
+        pendingForceSync = false
+        this.force = effectiveForce
+        this.isChanged = effectiveForce
+    }
+
+    /** Clears all tracked paint state so the next draw re-emits its complete paint bundle. */
+    fun invalidate() {
+        pendingForceSync = true
+        force = true
+        isChanged = true
+        remoteColor = null
+        colorValue = -1
+        colorIsId = false
+        strokeWidth = (-1f).mvf
+        textSize = (-1f).mvf
+        strokeCap = -1
+        strokeJoin = -1
+        style = -1
+        typefaceId = -1
+        typefaceWeight = -1
+        typefaceIsItalic = false
+        colorFilter = null
+        blendMode = null
+        filterQuality = null
+        shader = null
+        usingShaderMatrix = true
+        fontVariationSettings = null
     }
 
     private inline fun updateIfChanged(newValue: Any?, currentValue: Any?, update: () -> Unit) {
@@ -249,6 +276,8 @@ internal class PaintTracker {
             }
             isChanged = true
         }
+
+        pendingForceSync = false
     }
 
     private fun getTypefaceId(
