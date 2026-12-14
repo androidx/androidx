@@ -62,7 +62,7 @@ public class MemorySnapshot private constructor(private val procStatus: ProcStat
          * memory-efficient and threadsafe (can be called concurrently from any thread).
          *
          * @return an immutable [MemorySnapshot] instance reflecting current memory state, or `null`
-         *   if the kernel memory stats cannot be read or both `VmRSS` and `VmSize` are unavailable.
+         *   if the kernel memory stats cannot be read or either `VmRSS` or `VmSize` is unavailable.
          *   A `null` return value here indicates a persistent error and subsequent calling of this
          *   method is not recommended.
          */
@@ -81,9 +81,10 @@ public class MemorySnapshot private constructor(private val procStatus: ProcStat
          * @sample androidx.core.os.captureProcessMemorySnapshotSample
          * @param pid the process ID to capture, or `0` for the calling process.
          * @return an immutable [MemorySnapshot] instance reflecting current memory state, or `null`
-         *   if capture fails (for example, if the target process has already terminated or kernel
-         *   memory statistics cannot be read).
-         * @throws IllegalArgumentException if [pid] is negative or does not belong to the calling
+         *   if capture fails (for example, if the target process has already terminated, kernel
+         *   memory statistics cannot be read, either `VmRSS` or `VmSize` is unavailable for the
+         *   calling process, or [rssBytes] is unavailable for another process).
+         * @throws IllegalArgumentException if `pid` is negative or does not belong to the calling
          *   application.
          */
         @JvmStatic
