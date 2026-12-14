@@ -43,7 +43,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
- * ActionMenuView is a presentation of a series of menu options as a View. It provides
+ * {@link ActionMenuView} is a presentation of a series of menu options as a View. It provides
  * several top level options as action buttons while spilling remaining options over as
  * items in an overflow menu. This allows applications to present packs of actions inline with
  * specific or repeating content.
@@ -633,9 +633,9 @@ public class ActionMenuView extends LinearLayoutCompat implements MenuBuilder.It
     }
 
     /**
-     * Returns the Menu object that this ActionMenuView is currently presenting.
+     * Returns the Menu object that this {@link ActionMenuView} is currently presenting.
      *
-     * <p>Applications should use this method to obtain the ActionMenuView's Menu object
+     * <p>Applications should use this method to obtain the {@link ActionMenuView}'s Menu object
      * and inflate or add content to it as necessary.</p>
      *
      * @return the Menu presented by this view

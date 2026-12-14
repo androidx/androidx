@@ -44,12 +44,12 @@ public abstract class ActionMode {
     private boolean mTitleOptionalHint;
 
     /**
-     * Set a tag object associated with this ActionMode.
+     * Set a tag object associated with this {@link ActionMode}.
      *
      * <p>Like the tag available to views, this allows applications to associate arbitrary
-     * data with an ActionMode for later reference.
+     * data with an {@link ActionMode} for later reference.
      *
-     * @param tag Tag to associate with this ActionMode
+     * @param tag Tag to associate with this {@link ActionMode}
      *
      * @see #getTag()
      */
@@ -58,12 +58,12 @@ public abstract class ActionMode {
     }
 
     /**
-     * Retrieve the tag object associated with this ActionMode.
+     * Retrieve the tag object associated with this {@link ActionMode}.
      *
      * <p>Like the tag available to views, this allows applications to associate arbitrary
-     * data with an ActionMode for later reference.
+     * data with an {@link ActionMode} for later reference.
      *
-     * @return Tag associated with this ActionMode
+     * @return Tag associated with this {@link ActionMode}
      *
      * @see #setTag(Object)
      */
@@ -208,7 +208,7 @@ public abstract class ActionMode {
     public abstract View getCustomView();
 
     /**
-     * Returns a {@link MenuInflater} with the ActionMode's context.
+     * Returns a {@link MenuInflater} with the {@link ActionMode}'s context.
      */
     public abstract MenuInflater getMenuInflater();
 

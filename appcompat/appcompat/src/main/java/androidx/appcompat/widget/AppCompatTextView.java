@@ -68,16 +68,14 @@ import java.util.concurrent.Future;
  * {@link androidx.appcompat.R.attr#backgroundTint} and
  * {@link androidx.appcompat.R.attr#backgroundTintMode}.</li>
  * <li>Supports auto-sizing via {@link androidx.core.widget.TextViewCompat} by allowing to instruct
- * a {@link TextView} to let the size of the text expand or contract automatically to fill its
- * layout based on the TextView's characteristics and boundaries. The style attributes associated
- * with auto-sizing are
- * {@link androidx.appcompat.R.attr#autoSizeTextType},
- * {@link androidx.appcompat.R.attr#autoSizeMinTextSize},
- * {@link androidx.appcompat.R.attr#autoSizeMaxTextSize},
- * {@link androidx.appcompat.R.attr#autoSizeStepGranularity} and
- * {@link androidx.appcompat.R.attr#autoSizePresetSizes}, all of which work back to
- * {@link VERSION_CODES#ICE_CREAM_SANDWICH Ice Cream Sandwich}.</li>
- * </ul>
+ *      a {@link TextView} to let the size of the text expand or contract automatically to fill its
+ *      layout based on the {@link TextView}'s characteristics and boundaries. The style attributes
+ *      associated with auto-sizing are {@link androidx.appcompat.R.attr#autoSizeTextType},
+ *      {@link androidx.appcompat.R.attr#autoSizeMinTextSize},
+ *      {@link androidx.appcompat.R.attr#autoSizeMaxTextSize},
+ *      {@link androidx.appcompat.R.attr#autoSizeStepGranularity} and
+ *      {@link androidx.appcompat.R.attr#autoSizePresetSizes}, all of which work back to
+ *      {@link VERSION_CODES#ICE_CREAM_SANDWICH Ice Cream Sandwich}.</li> </ul>
  *
  * <p>This will automatically be used when you use {@link TextView} in your layouts
  * and the top-level activity / dialog is provided by
@@ -534,7 +532,8 @@ public class AppCompatTextView extends TextView implements TintableBackgroundVie
     /**
      * Apply the text layout parameter.
      *
-     * Update the TextView parameters to be compatible with {@link PrecomputedTextCompat.Params}.
+     * Update the {@link TextView} parameters to be compatible with
+     * {@link PrecomputedTextCompat.Params}.
      *
      * @see PrecomputedTextCompat
      */
@@ -543,10 +542,10 @@ public class AppCompatTextView extends TextView implements TintableBackgroundVie
     }
 
     /**
-     * Sets the PrecomputedTextCompat to the TextView.
+     * Sets the {@link PrecomputedTextCompat} to the {@link TextView}.
      *
-     * If the given PrecomputeTextCompat is not compatible with textView, throws an
-     * IllegalArgumentException.
+     * If the given {@code PrecomputeTextCompat} is not compatible with textView, throws an
+     * {@link IllegalArgumentException}.
      *
      * @param precomputed the precomputed text
      * @throws IllegalArgumentException if precomputed text is not compatible with textView.
@@ -607,8 +606,9 @@ public class AppCompatTextView extends TextView implements TintableBackgroundVie
      * Set the precomputed text future.
      *
      * This method sets future of the precomputed text instead of immediately applying text to the
-     * TextView. Anything layout related property changes, text size, typeface, letter spacing, etc
-     * after this method call will causes IllegalArgumentException during View measurement.
+     * {@link TextView}. Anything layout related property changes, text size, typeface, letter
+     * spacing, etc after this method call will causes {@link IllegalArgumentException} during View
+     * measurement.
      *
      * See {@link PrecomputedTextCompat#getTextFuture} for more detail.
      *

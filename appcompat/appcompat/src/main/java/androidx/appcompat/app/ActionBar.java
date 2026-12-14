@@ -74,7 +74,7 @@ import java.lang.annotation.RetentionPolicy;
  * in place of their standard title text.</p>
  *
  * <p>From your activity, you can retrieve an instance of {@link ActionBar} by calling {@link
- * AppCompatActivity#getSupportActionBar()}  getSupportActionBar()}.</p>
+ * AppCompatActivity#getSupportActionBar()}.</p>
  *
  * <p>In some cases, the action bar may be overlayed by another bar that enables contextual actions,
  * using an {@link ActionMode}. For example, when the user selects one or more items in
@@ -426,8 +426,8 @@ public abstract class ActionBar {
      * Set display options. This changes all display option bits at once. To change
      * a limited subset of display options, see {@link #setDisplayOptions(int, int)}.
      *
-     * @param options A combination of the bits defined by the DISPLAY_ constants
-     *                defined in ActionBar.
+     * @param options A combination of the bits defined by the {@code DISPLAY_} constants
+     *                defined in {@link ActionBar}.
      */
     public abstract void setDisplayOptions(@DisplayOptions int options);
 
@@ -435,10 +435,10 @@ public abstract class ActionBar {
      * Set selected display options. Only the options specified by mask will be changed.
      * To change all display option bits at once, see {@link #setDisplayOptions(int)}.
      *
-     * <p>Example: setDisplayOptions(0, DISPLAY_SHOW_HOME) will disable the
-     * {@link #DISPLAY_SHOW_HOME} option.
-     * setDisplayOptions(DISPLAY_SHOW_HOME, DISPLAY_SHOW_HOME | DISPLAY_USE_LOGO)
-     * will enable {@link #DISPLAY_SHOW_HOME} and disable {@link #DISPLAY_USE_LOGO}.
+     * <p>Example: {@code setDisplayOptions(0, ActionBar.DISPLAY_SHOW_HOME)} will disable the
+     * {@link #DISPLAY_SHOW_HOME} option. {@code setDisplayOptions(ActionBar.DISPLAY_SHOW_HOME,
+     * ActionBar.DISPLAY_SHOW_HOME | ActionBar.DISPLAY_USE_LOGO)} will enable
+     * {@link #DISPLAY_SHOW_HOME} and disable {@link #DISPLAY_USE_LOGO}.
      *
      * @param options A combination of the bits defined by the DISPLAY_ constants
      *                defined in ActionBar.
@@ -450,7 +450,7 @@ public abstract class ActionBar {
      * Set whether to display the activity logo rather than the activity icon.
      * A logo is often a wider, more detailed image.
      *
-     * <p>To set several display options at once, see the setDisplayOptions methods.
+     * <p>To set several display options at once, see the {@link #setDisplayOptions} methods.
      *
      * @param useLogo true to use the activity logo, false to use the activity icon.
      *
@@ -463,7 +463,7 @@ public abstract class ActionBar {
      * Set whether to include the application home affordance in the action bar.
      * Home is presented as either an activity icon or logo.
      *
-     * <p>To set several display options at once, see the setDisplayOptions methods.
+     * <p>To set several display options at once, see the {@link #setDisplayOptions} methods.
      *
      * @param showHome true to show home, false otherwise.
      *
@@ -477,7 +477,7 @@ public abstract class ActionBar {
      * Set this to true if selecting "home" returns up by a single level in your UI
      * rather than back to the top level or front page.
      *
-     * <p>To set several display options at once, see the setDisplayOptions methods.
+     * <p>To set several display options at once, see the {@link #setDisplayOptions} methods.
      *
      * @param showHomeAsUp true to show the user that selecting home will return one
      *                     level up rather than to the top level of the app.
@@ -490,7 +490,7 @@ public abstract class ActionBar {
     /**
      * Set whether an activity title/subtitle should be displayed.
      *
-     * <p>To set several display options at once, see the setDisplayOptions methods.
+     * <p>To set several display options at once, see the {@link #setDisplayOptions} methods.
      *
      * @param showTitle true to display a title/subtitle if present.
      * @see #setDisplayOptions(int)
@@ -501,7 +501,7 @@ public abstract class ActionBar {
     /**
      * Set whether a custom view should be displayed, if set.
      *
-     * <p>To set several display options at once, see the setDisplayOptions methods.
+     * <p>To set several display options at once, see the {@link #setDisplayOptions} methods.
      *
      * @param showCustom true if the currently set custom view should be displayed, false otherwise.
      *
@@ -511,7 +511,7 @@ public abstract class ActionBar {
     public abstract void setDisplayShowCustomEnabled(boolean showCustom);
 
     /**
-     * Set the ActionBar's background. This will be used for the primary
+     * Set the {@link ActionBar}'s background. This will be used for the primary
      * action bar.
      *
      * @param d Background drawable
@@ -521,7 +521,7 @@ public abstract class ActionBar {
     public abstract void setBackgroundDrawable(@Nullable Drawable d);
 
     /**
-     * Set the ActionBar's stacked background. This will appear
+     * Set the {@link ActionBar}'s stacked background. This will appear
      * in the second row/stacked bar on some devices and configurations.
      *
      * @param d Background drawable for the stacked row
@@ -529,7 +529,7 @@ public abstract class ActionBar {
     public void setStackedBackgroundDrawable(Drawable d) { }
 
     /**
-     * Set the ActionBar's split background. This will appear in
+     * Set the {@link ActionBar}'s split background. This will appear in
      * the split action bar containing menu-provided action buttons
      * on some devices and configurations.
      * <p>You can enable split action bar with {@link android.R.attr#uiOptions}
@@ -544,20 +544,20 @@ public abstract class ActionBar {
     public abstract View getCustomView();
 
     /**
-     * Returns the current ActionBar title in standard mode.
+     * Returns the current {@link ActionBar} title in standard mode.
      * Returns null if {@link #getNavigationMode()} would not return
      * {@link #NAVIGATION_MODE_STANDARD}.
      *
-     * @return The current ActionBar title or null.
+     * @return The current {@link ActionBar} title or null.
      */
     public abstract @Nullable CharSequence getTitle();
 
     /**
-     * Returns the current ActionBar subtitle in standard mode.
+     * Returns the current {@link ActionBar} subtitle in standard mode.
      * Returns null if {@link #getNavigationMode()} would not return
      * {@link #NAVIGATION_MODE_STANDARD}.
      *
-     * @return The current ActionBar subtitle or null.
+     * @return The current {@link ActionBar} subtitle or null.
      */
     public abstract @Nullable CharSequence getSubtitle();
 
@@ -774,40 +774,40 @@ public abstract class ActionBar {
     public abstract int getTabCount();
 
     /**
-     * Retrieve the current height of the ActionBar.
+     * Retrieve the current height of the {@link ActionBar}.
      *
-     * @return The ActionBar's height
+     * @return The {@link ActionBar}'s height
      */
     public abstract int getHeight();
 
     /**
-     * Show the ActionBar if it is not currently showing.
-     * If the window hosting the ActionBar does not have the feature
+     * Show the {@link ActionBar} if it is not currently showing.
+     * If the window hosting the {@link ActionBar} does not have the feature
      * {@link Window#FEATURE_ACTION_BAR_OVERLAY} it will resize application
      * content to fit the new space available.
      *
-     * <p>If you are hiding the ActionBar through
+     * <p>If you are hiding the {@link ActionBar} through
      * {@link View#SYSTEM_UI_FLAG_FULLSCREEN View.SYSTEM_UI_FLAG_FULLSCREEN},
      * you should not call this function directly.
      */
     public abstract void show();
 
     /**
-     * Hide the ActionBar if it is currently showing.
-     * If the window hosting the ActionBar does not have the feature
+     * Hide the {@link ActionBar} if it is currently showing.
+     * If the window hosting the {@link ActionBar} does not have the feature
      * {@link Window#FEATURE_ACTION_BAR_OVERLAY} it will resize application
      * content to fit the new space available.
      *
      * <p>Instead of calling this function directly, you can also cause an
-     * ActionBar using the overlay feature to hide through
+     * {@link ActionBar} using the overlay feature to hide through
      * {@link View#SYSTEM_UI_FLAG_FULLSCREEN View.SYSTEM_UI_FLAG_FULLSCREEN}.
-     * Hiding the ActionBar through this system UI flag allows you to more
+     * Hiding the {@link ActionBar} through this system UI flag allows you to more
      * seamlessly hide it in conjunction with other screen decorations.
      */
     public abstract void hide();
 
     /**
-     * Returns <code>true</code> if the ActionBar is showing, <code>false</code> otherwise.
+     * Returns <code>true</code> if the {@link ActionBar} is showing, <code>false</code> otherwise.
      */
     public abstract boolean isShowing();
 

@@ -65,7 +65,7 @@ import androidx.core.view.ActionProvider;
  * intent:</p>
  *
  * <ol>
- * <li>Get a reference to the ShareActionProvider by calling {@link
+ * <li>Get a reference to the {@link ShareActionProvider} by calling {@link
  * android.view.MenuItem#getActionProvider getActionProvider()} and
  * passing the share action's {@link android.view.MenuItem}. For
  * example:

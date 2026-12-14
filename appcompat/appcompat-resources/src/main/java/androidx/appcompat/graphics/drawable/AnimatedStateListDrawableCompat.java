@@ -118,12 +118,13 @@ public class AnimatedStateListDrawableCompat extends StateListDrawableCompat
     }
 
     /**
-     * Creates an AnimatedStateListDrawableCompat.
+     * Creates an {@link AnimatedStateListDrawableCompat}.
      *
      * @param context context to inflate against
-     * @param resId the resource ID for AnimatedStateListDrawable object.
-     * @param theme the theme to apply, may be null.
-     * @return a new AnimatedStateListDrawableCompat or null if parsing error is found.
+     * @param resId the resource ID for {@link AnimatedStateListDrawableCompat} object.
+     * @param theme the theme to apply, may be {@code null}.
+     * @return a new {@link AnimatedStateListDrawableCompat} or {@code null} if parsing error is
+     *         found.
      */
     public static @Nullable AnimatedStateListDrawableCompat create(
             @NonNull Context context,
@@ -153,9 +154,9 @@ public class AnimatedStateListDrawableCompat extends StateListDrawableCompat
     }
 
     /**
-     * Create a AnimatedStateListDrawableCompat from inside an XML document using an optional
-     * {@link Resources.Theme}. Called on a parser positioned at a tag in an XML
-     * document, tries to create an AnimatedStateListDrawableCompat from that tag.
+     * Create a {@link AnimatedStateListDrawableCompat} from inside an XML document using an
+     * optional {@link Resources.Theme}. Called on a parser positioned at a tag in an XML
+     * document, tries to create an {@link AnimatedStateListDrawableCompat} from that tag.
      */
     public static @NonNull AnimatedStateListDrawableCompat createFromXmlInner(
             @NonNull Context context,

@@ -31,7 +31,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
- * An extension of SpinnerAdapter that is capable of inflating drop-down views
+ * An extension of {@link SpinnerAdapter} that is capable of inflating drop-down views
  * against a different theme than normal views.
  * <p>
  * Classes that implement this interface should use the theme provided to

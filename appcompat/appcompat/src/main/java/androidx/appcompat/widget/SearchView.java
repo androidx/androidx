@@ -94,7 +94,7 @@ import java.util.WeakHashMap;
  * user to pick a suggestion or result to launch into.
  *
  * <p>
- * When the SearchView is used in an {@link ActionBar}
+ * When the {@link SearchView} is used in an {@link ActionBar}
  * as an action view, it's collapsed by default, so you must provide an icon for the action.
  * </p>
  * <p>
@@ -211,12 +211,12 @@ public class SearchView extends LinearLayoutCompat implements CollapsibleActionV
          * keyboard or due to pressing a submit button.
          * The listener can override the standard behavior by returning true
          * to indicate that it has handled the submit request. Otherwise return false to
-         * let the SearchView handle the submission by launching any associated intent.
+         * let the {@link SearchView} handle the submission by launching any associated intent.
          *
          * @param query the query text that is to be submitted
          *
          * @return true if the query has been handled by the listener, false to let the
-         * SearchView perform the default action.
+         * {@link SearchView} perform the default action.
          */
         boolean onQueryTextSubmit(String query);
 
@@ -234,7 +234,7 @@ public class SearchView extends LinearLayoutCompat implements CollapsibleActionV
     public interface OnCloseListener {
 
         /**
-         * The user is attempting to close the SearchView.
+         * The user is attempting to close the {@link SearchView}.
          *
          * @return true if the listener wants to override the default behavior of clearing the
          * text field and dismissing it, false otherwise.
@@ -243,8 +243,8 @@ public class SearchView extends LinearLayoutCompat implements CollapsibleActionV
     }
 
     /**
-     * Callback interface for selection events on suggestions. These callbacks
-     * are only relevant when a SearchableInfo has been specified by {@link #setSearchableInfo}.
+     * Callback interface for selection events on suggestions. These callbacks are only relevant
+     * when a {@link SearchableInfo} has been specified by {@link #setSearchableInfo}.
      */
     public interface OnSuggestionListener {
 
@@ -402,12 +402,12 @@ public class SearchView extends LinearLayoutCompat implements CollapsibleActionV
     }
 
     /**
-     * Sets the SearchableInfo for this SearchView. Properties in the SearchableInfo are used
-     * to display labels, hints, suggestions, create intents for launching search results screens
-     * and controlling other affordances such as a voice button.
+     * Sets the {@link SearchableInfo} for this {@link SearchView}. Properties in the
+     * {@link SearchableInfo} are used to display labels, hints, suggestions, create intents for
+     * launching search results screens and controlling other affordances such as a voice button.
      *
-     * @param searchable a SearchableInfo can be retrieved from the SearchManager, for a specific
-     * activity or a global search provider.
+     * @param searchable a {@link SearchableInfo} can be retrieved from the SearchManager, for a
+     *   specific activity or a global search provider.
      */
     public void setSearchableInfo(SearchableInfo searchable) {
         mSearchable = searchable;
@@ -509,19 +509,19 @@ public class SearchView extends LinearLayoutCompat implements CollapsibleActionV
     }
 
     /**
-     * Sets a listener for user actions within the SearchView.
+     * Sets a listener for user actions within the {@link SearchView}.
      *
      * @param listener the listener object that receives callbacks when the user performs
-     * actions in the SearchView such as clicking on buttons or typing a query.
+     * actions in the {@link SearchView} such as clicking on buttons or typing a query.
      */
     public void setOnQueryTextListener(OnQueryTextListener listener) {
         mOnQueryChangeListener = listener;
     }
 
     /**
-     * Sets a listener to inform when the user closes the SearchView.
+     * Sets a listener to inform when the user closes the {@link SearchView}.
      *
-     * @param listener the listener to call when the user closes the SearchView.
+     * @param listener the listener to call when the user closes the {@link SearchView}.
      */
     public void setOnCloseListener(OnCloseListener listener) {
         mOnCloseListener = listener;
@@ -664,14 +664,14 @@ public class SearchView extends LinearLayoutCompat implements CollapsibleActionV
     }
 
     /**
-     * Iconifies or expands the SearchView. Any query text is cleared when iconified. This is
-     * a temporary state and does not override the default iconified state set by
-     * {@link #setIconifiedByDefault(boolean)}. If the default state is iconified, then
-     * a false here will only be valid until the user closes the field. And if the default
-     * state is expanded, then a true here will only clear the text field and not close it.
+     * Iconifies or expands the {@link SearchView}. Any query text is cleared when iconified. This
+     * is a temporary state and does not override the default iconified state set by
+     * {@link #setIconifiedByDefault(boolean)}. If the default state is iconified, then a false
+     * here will only be valid until the user closes the field. And if the default state is
+     * expanded, then a true here will only clear the text field and not close it.
      *
-     * @param iconify a true value will collapse the SearchView to an icon, while a false will
-     * expand it.
+     * @param iconify a true value will collapse the {@link SearchView} to an icon, while a false
+     *   will expand it.
      */
     public void setIconified(boolean iconify) {
         if (iconify) {
@@ -682,9 +682,9 @@ public class SearchView extends LinearLayoutCompat implements CollapsibleActionV
     }
 
     /**
-     * Returns the current iconified state of the SearchView.
+     * Returns the current iconified state of the {@link SearchView}.
      *
-     * @return true if the SearchView is currently iconified, false if the search field is
+     * @return true if the {@link SearchView} is currently iconified, false if the search field is
      * fully visible.
      */
     public boolean isIconified() {
@@ -692,9 +692,9 @@ public class SearchView extends LinearLayoutCompat implements CollapsibleActionV
     }
 
     /**
-     * Enables showing a submit button when the query is non-empty. In cases where the SearchView
-     * is being used to filter the contents of the current activity and doesn't launch a separate
-     * results activity, then the submit button should be disabled.
+     * Enables showing a submit button when the query is non-empty. In cases where the
+     * {@link SearchView} is being used to filter the contents of the current activity and doesn't
+     * launch a separate results activity, then the submit button should be disabled.
      *
      * @param enabled true to show a submit button for submitting queries, false if a submit
      * button is not required.
@@ -714,12 +714,12 @@ public class SearchView extends LinearLayoutCompat implements CollapsibleActionV
     }
 
     /**
-     * Specifies if a query refinement button should be displayed alongside each suggestion
-     * or if it should depend on the flags set in the individual items retrieved from the
-     * suggestions provider. Clicking on the query refinement button will replace the text
-     * in the query text field with the text from the suggestion. This flag only takes effect
-     * if a SearchableInfo has been specified with {@link #setSearchableInfo(SearchableInfo)}
-     * and not when using a custom adapter.
+     * Specifies if a query refinement button should be displayed alongside each suggestion or if it
+     * should depend on the flags set in the individual items retrieved from the suggestions
+     * provider. Clicking on the query refinement button will replace the text in the query text
+     * field with the text from the suggestion. This flag only takes effect if a
+     * {@link SearchableInfo} has been specified with {@link #setSearchableInfo(SearchableInfo)} and
+     * not when using a custom adapter.
      *
      * @param enable true if all items should have a query refinement button, false if only
      * those items that have a query refinement flag set should have the button.
@@ -744,8 +744,8 @@ public class SearchView extends LinearLayoutCompat implements CollapsibleActionV
     }
 
     /**
-     * You can set a custom adapter if you wish. Otherwise the default adapter is used to
-     * display the suggestions from the suggestions provider associated with the SearchableInfo.
+     * You can set a custom adapter if you wish. Otherwise the default adapter is used to display
+     * the suggestions from the suggestions provider associated with the {@link SearchableInfo}.
      *
      * @see #setSearchableInfo(SearchableInfo)
      */

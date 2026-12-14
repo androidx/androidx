@@ -217,7 +217,7 @@ public class ListPopupWindow implements ShowableListMenu {
     public static final int INPUT_METHOD_NOT_NEEDED = PopupWindow.INPUT_METHOD_NOT_NEEDED;
 
     /**
-     * Create a new, empty popup window capable of displaying items from a ListAdapter.
+     * Create a new, empty popup window capable of displaying items from a {@link ListAdapter}.
      * Backgrounds should be set using {@link #setBackgroundDrawable(Drawable)}.
      *
      * @param context Context used for contained views.
@@ -227,7 +227,7 @@ public class ListPopupWindow implements ShowableListMenu {
     }
 
     /**
-     * Create a new, empty popup window capable of displaying items from a ListAdapter.
+     * Create a new, empty popup window capable of displaying items from a {@link ListAdapter}.
      * Backgrounds should be set using {@link #setBackgroundDrawable(Drawable)}.
      *
      * @param context Context used for contained views.
@@ -238,7 +238,7 @@ public class ListPopupWindow implements ShowableListMenu {
     }
 
     /**
-     * Create a new, empty popup window capable of displaying items from a ListAdapter.
+     * Create a new, empty popup window capable of displaying items from a {@link ListAdapter}.
      * Backgrounds should be set using {@link #setBackgroundDrawable(Drawable)}.
      *
      * @param context Context used for contained views.
@@ -251,7 +251,7 @@ public class ListPopupWindow implements ShowableListMenu {
     }
 
     /**
-     * Create a new, empty popup window capable of displaying items from a ListAdapter.
+     * Create a new, empty popup window capable of displaying items from a {@link ListAdapter}.
      * Backgrounds should be set using {@link #setBackgroundDrawable(Drawable)}.
      *
      * @param context Context used for contained views.
@@ -960,7 +960,7 @@ public class ListPopupWindow implements ShowableListMenu {
 
     /**
      * Filter key down events. By forwarding key down events to this function,
-     * views using non-modal ListPopupWindow can have it handle key selection of items.
+     * views using non-modal {@link ListPopupWindow} can have it handle key selection of items.
      *
      * @param keyCode keyCode param passed to the host view's onKeyDown
      * @param event event param passed to the host view's onKeyDown
@@ -1056,7 +1056,7 @@ public class ListPopupWindow implements ShowableListMenu {
 
     /**
      * Filter key up events. By forwarding key up events to this function,
-     * views using non-modal ListPopupWindow can have it handle key selection of items.
+     * views using non-modal {@link ListPopupWindow} can have it handle key selection of items.
      *
      * @param keyCode keyCode param passed to the host view's onKeyUp
      * @param event event param passed to the host view's onKeyUp
@@ -1080,7 +1080,7 @@ public class ListPopupWindow implements ShowableListMenu {
 
     /**
      * Filter pre-IME key events. By forwarding {@link View#onKeyPreIme(int, KeyEvent)}
-     * events to this function, views using ListPopupWindow can have it dismiss the popup
+     * events to this function, views using {@link ListPopupWindow} can have it dismiss the popup
      * when the back key is pressed.
      *
      * @param keyCode keyCode param passed to the host view's onKeyPreIme

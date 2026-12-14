@@ -16,25 +16,25 @@
 
 <resources>
 
-    <!-- AppCompat theme (day/night vesion) for activities. -->
+    <!-- AppCompat theme (day/night version) for activities. -->
     <style name="Theme.AppCompat.DayNight" parent="Theme.AppCompat.Light" />
 
-    <!-- Variant of AppCompat.DayNight that has a solid (opaque) action bar
+    <!-- Variant of {@code AppCompat.DayNight} that has a solid (opaque) action bar
          with an inverse color profile. The dark action bar sharply stands out against
          the light content (when applicable).  -->
     <style name="Theme.AppCompat.DayNight.DarkActionBar" parent="Theme.AppCompat.Light.DarkActionBar" />
 
-    <!-- Variant of AppCompat.DayNight with no action bar.  -->
+    <!-- Variant of {@code AppCompat.DayNight} with no action bar.  -->
     <style name="Theme.AppCompat.DayNight.NoActionBar" parent="Theme.AppCompat.Light.NoActionBar" />
 
-    <!-- AppCompat theme (day/night vesion) for dialog windows and activities,
-         which is used by the {@candroidx.appcompat.app.app.Dialog} class. This changes
+    <!-- AppCompat theme (day/night version) for dialog windows and activities,
+         which is used by the {@link androidx.appcompat.app.AppCompatDialog} class. This changes
          the window to be floating (not fill the entire screen), and puts a
          frame around its contents. You can set this theme on an activity if
          you would like to make an activity that looks like a Dialog. -->
     <style name="Theme.AppCompat.DayNight.Dialog" parent="Theme.AppCompat.Light.Dialog" />
 
-    <!-- Variant of Theme.AppCompat.DayNight.Dialog that has a nice minimum width for
+    <!-- Variant of {@code Theme.AppCompat.DayNight.Dialog} that has a nice minimum width for
          a regular dialog. -->
     <style name="Theme.AppCompat.DayNight.Dialog.MinWidth" parent="Theme.AppCompat.Light.Dialog.MinWidth" />
 
@@ -44,13 +44,13 @@
     <style name="Theme.AppCompat.DayNight.DialogWhenLarge" parent="Theme.AppCompat.Light.DialogWhenLarge" />
 
     <!-- AppCompat user theme for alert dialog windows, which is used by the
-         {@candroidx.appcompat.app.app.AlertDialog} class. -->
+         {@link androidx.appcompat.app.AlertDialog} class. -->
     <style name="Theme.AppCompat.DayNight.Dialog.Alert" parent="Theme.AppCompat.Light.Dialog.Alert" />
 
-    <!-- Variant of ThemeOverlay.AppCompat which switches to light/dark based on the night mode. -->
+    <!-- Variant of {@code ThemeOverlay.AppCompat} which switches to light/dark based on the night mode. -->
     <style name="ThemeOverlay.AppCompat.DayNight" parent="ThemeOverlay.AppCompat.Light" />
 
-    <!-- Variant of ThemeOverlay.AppCompat.ActionBar which switches to light/dark based on the night mode. -->
+    <!-- Variant of {@code ThemeOverlay.AppCompat.ActionBar} which switches to light/dark based on the night mode. -->
     <style name="ThemeOverlay.AppCompat.DayNight.ActionBar">
         <item name="colorControlNormal">?android:attr/textColorPrimary</item>
         <item name="searchViewStyle">@style/Widget.AppCompat.SearchView.ActionBar</item>

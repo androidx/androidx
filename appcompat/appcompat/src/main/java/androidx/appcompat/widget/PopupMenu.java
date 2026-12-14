@@ -218,7 +218,7 @@ public class PopupMenu {
     }
 
     /**
-     * Inflate a menu resource into this PopupMenu. This is equivalent to
+     * Inflate a menu resource into this {@link PopupMenu}. This is equivalent to
      * calling {@code popupMenu.getMenuInflater().inflate(menuRes, popupMenu.getMenu())}.
      *
      * @param menuRes Menu resource to inflate
