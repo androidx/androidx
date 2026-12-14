@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.tokens.FabBaselineTokens
 import androidx.compose.material3.tokens.FabLargeTokens
@@ -61,10 +60,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.lerp
@@ -96,6 +98,7 @@ import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.fastAny
@@ -538,10 +541,22 @@ private fun ToggleFloatingActionButton(
                 }
             }
         val shape =
-            remember(density, checkedProgress, containerCornerRadius) {
-                GenericShape { size, _ ->
-                    val radius = with(density) { containerCornerRadius(checkedProgress()).toPx() }
-                    addRoundRect(RoundRect(size.toRect(), CornerRadius(radius)))
+            remember(checkedProgress, containerCornerRadius) {
+                object : Shape {
+                    override fun createOutline(
+                        size: Size,
+                        layoutDirection: LayoutDirection,
+                        density: Density,
+                    ): Outline {
+                        val radius =
+                            with(density) { containerCornerRadius(checkedProgress()).toPx() }
+                                .coerceIn(0f, (size.minDimension / 2f).coerceAtLeast(0f))
+                        return if (radius == 0f) {
+                            Outline.Rectangle(size.toRect())
+                        } else {
+                            Outline.Rounded(RoundRect(size.toRect(), CornerRadius(radius)))
+                        }
+                    }
                 }
             }
         Box(

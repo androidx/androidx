@@ -16,6 +16,8 @@
 
 package androidx.compose.material3
 
+import android.os.Build
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +39,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.key.Key
@@ -48,6 +52,7 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isFocusable
 import androidx.compose.ui.test.isToggleable
@@ -62,6 +67,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
+import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -413,6 +419,71 @@ class FloatingActionButtonMenuTest {
             .isEqualTo(initialMenuBounds)
         assertThat(rule.onNodeWithTag("secondary_fab").getUnclippedBoundsInRoot())
             .isEqualTo(initialSecondaryBounds)
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun toggleFab_collapsed_noWhiteLineBetweenButtonAndShadow() {
+        rule.setContent {
+            Box(Modifier.fillMaxSize().background(Color.White).testTag("container")) {
+                FloatingActionButtonMenu(
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                    expanded = false,
+                    button = {
+                        ToggleFloatingActionButton(
+                            checked = false,
+                            onCheckedChange = {},
+                            modifier = Modifier.testTag("fab"),
+                            containerColor =
+                                ToggleFloatingActionButtonDefaults.containerColor(
+                                    initialColor = Color.Red,
+                                    finalColor = Color.Blue,
+                                ),
+                        ) {}
+                    },
+                ) {}
+            }
+        }
+        rule.waitForIdle()
+
+        val pixelMap = rule.onNodeWithTag("container").captureToImage().toPixelMap()
+        val fabBounds = rule.onNodeWithTag("fab").fetchSemanticsNode().boundsInRoot
+        val centerX = ((fabBounds.left + fabBounds.right) / 2f).toInt()
+        val cornerX = (fabBounds.right - fabBounds.width * 0.15f).toInt()
+
+        for (x in listOf(centerX, cornerX)) {
+            // Find the lowest row in column x that contains button color (red > blue).
+            var lastButtonY = fabBounds.bottom.toInt() - 1
+            while (
+                lastButtonY > fabBounds.top.toInt() &&
+                    pixelMap[x, lastButtonY].red - pixelMap[x, lastButtonY].blue <= 0.2f
+            ) {
+                lastButtonY--
+            }
+            while (
+                lastButtonY + 1 < pixelMap.height &&
+                    pixelMap[x, lastButtonY + 1].red - pixelMap[x, lastButtonY + 1].blue > 0.2f
+            ) {
+                lastButtonY++
+            }
+
+            // Inspect shadow pixels immediately below the button's bottom edge.
+            val shadowSlice =
+                (lastButtonY + 1 until minOf(lastButtonY + 25, pixelMap.height)).map { y ->
+                    y to pixelMap[x, y]
+                }
+            val minShadowBlue = shadowSlice.minOf { it.second.blue }
+            val minShadowY = shadowSlice.first { it.second.blue == minShadowBlue }.first
+            // Verify a shadow is actually rendered below the button.
+            assertThat(minShadowBlue).isLessThan(0.95f)
+
+            // There should be no bright/unshadowed gap between the button and the darkest shadow.
+            for ((y, color) in shadowSlice) {
+                if (y < minShadowY) {
+                    assertThat(color.blue).isAtMost(minShadowBlue + 0.05f)
+                }
+            }
+        }
     }
 
     @Composable
