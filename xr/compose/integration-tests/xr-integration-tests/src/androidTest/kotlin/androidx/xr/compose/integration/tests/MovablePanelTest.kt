@@ -16,7 +16,6 @@
 
 package androidx.xr.compose.integration.tests
 
-import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
@@ -27,14 +26,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.xr.compose.platform.SpatialConfiguration
 import androidx.xr.compose.spatial.Subspace
 import androidx.xr.compose.subspace.SpatialMainPanel
 import androidx.xr.compose.subspace.SpatialPanel
@@ -62,7 +59,6 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import org.junit.After
-import org.junit.Assume
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -92,15 +88,10 @@ import org.junit.runner.RunWith
 @XrDeviceTest
 class MovablePanelTest {
 
-    @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val composeTestRule = createXrComposeRule()
 
     @Before
     fun setUp() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        Assume.assumeTrue(
-            "XR spatial environment is not supported on this device/emulator",
-            SpatialConfiguration.hasXrSpatialFeature(context),
-        )
         resetSpatialInteraction()
     }
 

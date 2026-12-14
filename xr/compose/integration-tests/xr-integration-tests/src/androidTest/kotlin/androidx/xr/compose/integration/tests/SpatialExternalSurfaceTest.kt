@@ -23,7 +23,6 @@ import android.graphics.Rect
 import android.media.MediaPlayer
 import android.os.SystemClock
 import android.view.Surface
-import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Button
@@ -38,16 +37,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.ComposeTestRule
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.xr.compose.platform.LocalSession
 import androidx.xr.compose.platform.LocalSpatialCapabilities
-import androidx.xr.compose.platform.SpatialConfiguration
 import androidx.xr.compose.spatial.Subspace
 import androidx.xr.compose.subspace.SpatialExternalSurface
 import androidx.xr.compose.subspace.SpatialExternalSurfaceHemisphere
@@ -88,7 +84,6 @@ import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -135,39 +130,31 @@ import org.junit.runner.RunWith
 @XrDeviceTest
 class SpatialExternalSurfaceTest {
 
-    @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val composeTestRule = createXrComposeRule()
 
     private lateinit var appContext: Context
     private var showSubspace by mutableStateOf(true)
-    private val activeSessionRef = AtomicReference<Session?>(null)
 
     @Before
     fun setUp() {
         appContext = InstrumentationRegistry.getInstrumentation().targetContext
         showSubspace = true
-        activeSessionRef.set(null)
-        assumeTrue(
-            "XR spatial environment is not supported on this device/emulator",
-            SpatialConfiguration.hasXrSpatialFeature(appContext),
-        )
     }
 
     /**
-     * Installs Compose content wrapped in a controllable [showSubspace] gate, transitions the host
-     * [ComponentActivity] from Home Space Mode into Full Space Mode (`isSpatialUiEnabled == true`)
-     * so 3D [Subspace] and [SurfaceEntity] nodes are visually rendered by the XR compositor, and
-     * captures the active [Session] for clean teardown in [tearDownSubspaceAndVideo].
+     * Installs Compose content wrapped in a controllable [showSubspace] gate and transitions the
+     * host activity from Home Space Mode into Full Space Mode (`isSpatialUiEnabled == true`) so 3D
+     * [Subspace] and [SurfaceEntity] nodes are visually rendered by the XR compositor.
      */
     private fun setSubspaceContent(content: @Composable () -> Unit) {
         showSubspace = true
         val spatialUiReady = AtomicBoolean(false)
+        val session = composeTestRule.sessionRule.session
         composeTestRule.setContent {
             val spatialCapabilities = LocalSpatialCapabilities.current
-            val session = LocalSession.current
-            activeSessionRef.set(session)
             spatialUiReady.set(spatialCapabilities.isSpatialUiEnabled)
-            LaunchedEffect(session, spatialCapabilities.isSpatialUiEnabled) {
-                if (session != null && spatialCapabilities.isSpatialUiEnabled) {
+            LaunchedEffect(spatialCapabilities.isSpatialUiEnabled) {
+                if (spatialCapabilities.isSpatialUiEnabled) {
                     val _ = runCatching {
                         session.scene.spatialEnvironment.preferredPassthroughOpacity = 0.0f
                     }
@@ -199,11 +186,8 @@ class SpatialExternalSurfaceTest {
         }
 
         val _ = runCatching {
-            composeTestRule.runOnUiThread {
-                val session = activeSessionRef.getAndSet(null)
-                val surfaceEntities =
-                    session?.scene?.getEntitiesOfType(SurfaceEntity::class.java).orEmpty()
-                surfaceEntities.forEach { entity ->
+            composeTestRule.sessionRule.onMainThread {
+                session.scene.getEntitiesOfType(SurfaceEntity::class.java).forEach { entity ->
                     val _ = runCatching { entity.dispose() }
                 }
             }
@@ -665,7 +649,7 @@ class SpatialExternalSurfaceTest {
      */
     @Test
     fun spatialExternalSurface_imageAssetRendering_rendersBitmapSuccessfully() {
-        val imageSession = ImageRenderSession(appContext, activeSessionRef)
+        val imageSession = ImageRenderSession(appContext, composeTestRule.sessionRule.session)
         var isVisible by mutableStateOf(true)
 
         try {
@@ -940,10 +924,7 @@ class SpatialExternalSurfaceTest {
      */
     @OptIn(ExperimentalSurfaceEntityPixelDimensionsApi::class)
     @Suppress("DEPRECATION", "RestrictedApiAndroidX")
-    private class ImageRenderSession(
-        private val context: Context,
-        private val sessionRef: AtomicReference<Session?>,
-    ) {
+    private class ImageRenderSession(private val context: Context, private val session: Session) {
         val surface = AtomicReference<Surface?>(null)
         val destroyedSurface = AtomicReference<Surface?>(null)
         private val imageRendered = AtomicBoolean(false)
@@ -959,8 +940,7 @@ class SpatialExternalSurfaceTest {
                             "Failed to decode asset $EARTH_IMAGE_ASSET"
                         }
                     }
-                val surfaceEntities =
-                    sessionRef.get()?.scene?.getEntitiesOfType(SurfaceEntity::class.java).orEmpty()
+                val surfaceEntities = session.scene.getEntitiesOfType(SurfaceEntity::class.java)
                 val matchingEntity =
                     surfaceEntities.firstOrNull { it.getSurface() == createdSurface }
                         ?: surfaceEntities.lastOrNull()
