@@ -39,6 +39,7 @@ public class OperationSchema(
     public val animationSpec: SchemaAnimationSpec? = null,
     public val pathEffects: SchemaPathEffects? = null,
     public val reservedOpcodes: List<SchemaReservedOpcode> = emptyList(),
+    public val graphicsLayerConstants: Map<String, Map<String, Int>> = emptyMap(),
 ) {
     public val operationsById: Map<Int, SchemaOperation> = operations.associateBy { it.id }
     public val operationsByName: Map<String, SchemaOperation> = operations.associateBy { it.name }
