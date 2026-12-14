@@ -127,7 +127,9 @@ internal constructor(
             require(requiresApiLevel(26) { !path.isAbsolute }) {
                 "ImageBasedLightingAsset.createFromZip() expects a path relative to `assets/`, received absolute path $path."
             }
-            return createFromZip(session, session.renderingRuntime, path.toString())
+            return loadOnMainThread {
+                createFromZip(session, session.renderingRuntime, path.toString())
+            }
         }
 
         /**
@@ -148,10 +150,12 @@ internal constructor(
         @JvmStatic
         public suspend fun createFromZip(session: Session, uri: Uri): ImageBasedLightingAsset {
             requireZipPath(uri.path)
-            return createImageBasedLightingAsset(
-                session,
-                session.renderingRuntime.loadExrImageByAssetName(uri.toString()),
-            )
+            return loadOnMainThread {
+                createImageBasedLightingAsset(
+                    session,
+                    session.renderingRuntime.loadExrImageByAssetName(uri.toString()),
+                )
+            }
         }
 
         /**

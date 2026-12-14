@@ -94,7 +94,7 @@ internal constructor(
             require(requiresApiLevel(26) { !path.isAbsolute }) {
                 "GltfModel.create() expects a path relative to `assets/`, received absolute path $path."
             }
-            return create(session.renderingRuntime, path.toString())
+            return loadOnMainThread { create(session.renderingRuntime, path.toString()) }
         }
 
         /**
@@ -108,8 +108,9 @@ internal constructor(
          */
         @MainThread
         @JvmStatic
-        public suspend fun create(session: Session, uri: Uri): GltfModel =
+        public suspend fun create(session: Session, uri: Uri): GltfModel = loadOnMainThread {
             create(session.renderingRuntime, uri.toString())
+        }
 
         /**
          * Public factory for a GltfModel, where the glTF is asynchronously loaded.

@@ -85,7 +85,9 @@ internal constructor(
             require(!File(path.toString()).isAbsolute) {
                 "Texture.create() expects a path relative to `assets/`, received absolute path $path."
             }
-            return createAsync(session.renderingRuntime, path.toString(), session)
+            return loadOnMainThread {
+                createAsync(session.renderingRuntime, path.toString(), session)
+            }
         }
     }
 }
