@@ -147,8 +147,9 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                 .build()
         )
 
-        fileBuilder.addFunction(buildSaveToByteArrayFunSpec())
-        fileBuilder.addFunction(buildSaveToBufferFunSpec())
+        fileBuilder.addFunction(buildToByteArrayFunSpec())
+        fileBuilder.addFunction(buildWriteToBufferFunSpec())
+        fileBuilder.addFunction(buildMeasureByteSizeFunSpec())
         fileBuilder.addFunction(buildDocumentNodeWriteFunSpec())
         fileBuilder.addFunction(buildOperationNodeWriteFunSpec())
         fileBuilder.addType(buildRemoteDocumentSerializerSpec())
@@ -2604,11 +2605,17 @@ public class KotlinGenerator(private val schema: OperationSchema) {
             .addStatement("return result")
             .build()
 
-    private fun buildSaveToByteArrayFunSpec(): FunSpec =
-        FunSpec.builder("save")
+    private fun buildToByteArrayFunSpec(): FunSpec =
+        FunSpec.builder("toByteArray")
             .addKdoc(
                 "%L",
-                "Serializes this [RemoteDocument] into a newly allocated byte array.",
+                "Serializes this [RemoteDocument] into a newly allocated byte array.\n\n" +
+                    "@param targetApiLevel wire protocol API level to serialize for " +
+                    "(defaults to 8)\n" +
+                    "@param compress if `true`, DEFLATE-compresses the operation payload " +
+                    "with header property [DocumentHeader.COMPRESS]\n" +
+                    "@throws IllegalArgumentException if [compress] is `true` and either " +
+                    "[targetApiLevel] or [DocumentHeader.apiLevel] is below 8",
             )
             .addAnnotation(JvmOverloads::class)
             .addModifiers(KModifier.PUBLIC)
@@ -2621,12 +2628,12 @@ public class KotlinGenerator(private val schema: OperationSchema) {
             .addParameter(ParameterSpec.builder("compress", BOOLEAN).defaultValue("false").build())
             .returns(BYTE_ARRAY)
             .addStatement("val buffer = %T()", WIRE_BUFFER_CLASS)
-            .addStatement("save(buffer, targetApiLevel, compress)")
+            .addStatement("writeTo(buffer, targetApiLevel, compress)")
             .addStatement("return buffer.cloneBytes()")
             .build()
 
-    private fun buildSaveToBufferFunSpec(): FunSpec =
-        FunSpec.builder("save")
+    private fun buildWriteToBufferFunSpec(): FunSpec =
+        FunSpec.builder("writeTo")
             .addKdoc("%L", "Serializes this [RemoteDocument] into an existing [buffer].")
             .addModifiers(KModifier.INTERNAL)
             .receiver(REMOTE_DOCUMENT_CLASS)
@@ -2638,6 +2645,13 @@ public class KotlinGenerator(private val schema: OperationSchema) {
             )
             .addParameter(ParameterSpec.builder("compress", BOOLEAN).defaultValue("false").build())
             .beginControlFlow("if (compress)")
+            .beginControlFlow("require(targetApiLevel >= 8 && header.apiLevel >= 8)")
+            .addStatement(
+                "%L",
+                "\"Compression requires API level 8+ \" +\n" +
+                    "\"(targetApiLevel=\$targetApiLevel, header.apiLevel=\${header.apiLevel})\"",
+            )
+            .endControlFlow()
             .addStatement("val compressedProps = LinkedHashMap(header.properties)")
             .addStatement(
                 "compressedProps[%T.COMPRESS] = %T.COMPRESSION_DEFLATE",
@@ -2645,11 +2659,10 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                 DOCUMENT_HEADER_CLASS,
             )
             .addStatement("val compressedHeader = header.copy(properties = compressedProps)")
-            .addStatement("val effectiveLevel = targetApiLevel.coerceAtLeast(7)")
-            .addStatement("compressedHeader.write(buffer, effectiveLevel)")
+            .addStatement("compressedHeader.write(buffer, targetApiLevel)")
             .addStatement("val nodesBuffer = %T()", WIRE_BUFFER_CLASS)
             .beginControlFlow("for (node in nodes)")
-            .addStatement("node.write(nodesBuffer, effectiveLevel)")
+            .addStatement("node.write(nodesBuffer, targetApiLevel)")
             .endControlFlow()
             .addStatement("val uncompressedBytes = nodesBuffer.cloneBytes()")
             .addComment("Reserved opcode 0x77 marks the start of the compressed stream")
@@ -2671,11 +2684,46 @@ public class KotlinGenerator(private val schema: OperationSchema) {
             .addStatement("deflater.end()")
             .endControlFlow()
             .nextControlFlow("else")
-            .addStatement("header.write(buffer, targetApiLevel)")
+            .addStatement(
+                "val uncompressedHeader = if (%T.COMPRESS in header.properties) " +
+                    "header.copy(properties = header.properties - %T.COMPRESS) else header",
+                DOCUMENT_HEADER_CLASS,
+                DOCUMENT_HEADER_CLASS,
+            )
+            .addStatement("uncompressedHeader.write(buffer, targetApiLevel)")
             .beginControlFlow("for (node in nodes)")
             .addStatement("node.write(buffer, targetApiLevel)")
             .endControlFlow()
             .endControlFlow()
+            .build()
+
+    private fun buildMeasureByteSizeFunSpec(): FunSpec =
+        FunSpec.builder("measureByteSize")
+            .addKdoc(
+                "%L",
+                "Computes the serialized wire byte size of this [RemoteDocument] for\n" +
+                    "[targetApiLevel] without allocating a backing output array.\n\n" +
+                    "@param targetApiLevel wire protocol API level to measure for " +
+                    "(defaults to 8)\n" +
+                    "@param compress if `true`, measures the DEFLATE-compressed wire size\n" +
+                    "@return total serialized wire size in bytes\n" +
+                    "@throws IllegalArgumentException if [compress] is `true` and either " +
+                    "[targetApiLevel] or [DocumentHeader.apiLevel] is below 8",
+            )
+            .addAnnotation(RESTRICT_TO_ANNOTATION)
+            .addAnnotation(JvmOverloads::class)
+            .addModifiers(KModifier.PUBLIC)
+            .receiver(REMOTE_DOCUMENT_CLASS)
+            .addParameter(
+                ParameterSpec.builder("targetApiLevel", INT)
+                    .defaultValue("%L", "DEFAULT_DOCUMENT_API_LEVEL")
+                    .build()
+            )
+            .addParameter(ParameterSpec.builder("compress", BOOLEAN).defaultValue("false").build())
+            .returns(INT)
+            .addStatement("val buffer = %T.counting()", WIRE_BUFFER_CLASS)
+            .addStatement("writeTo(buffer, targetApiLevel, compress)")
+            .addStatement("return buffer.size()")
             .build()
 
     private fun buildDocumentNodeWriteFunSpec(): FunSpec =
@@ -2745,7 +2793,7 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                         ParameterSpec.builder("compress", BOOLEAN).defaultValue("false").build()
                     )
                     .returns(BYTE_ARRAY)
-                    .addStatement("return document.save(targetApiLevel, compress)")
+                    .addStatement("return document.toByteArray(targetApiLevel, compress)")
                     .build()
             )
             .addFunction(
@@ -2762,7 +2810,7 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                     .addParameter(
                         ParameterSpec.builder("compress", BOOLEAN).defaultValue("false").build()
                     )
-                    .addStatement("document.save(buffer, targetApiLevel, compress)")
+                    .addStatement("document.writeTo(buffer, targetApiLevel, compress)")
                     .build()
             )
             .addFunction(

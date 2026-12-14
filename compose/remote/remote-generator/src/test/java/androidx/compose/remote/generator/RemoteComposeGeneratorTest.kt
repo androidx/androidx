@@ -2282,6 +2282,171 @@ class RemoteComposeGeneratorTest {
     }
 
     @Test
+    fun testWriterSerializationToByteArrayAndCompressionGuards() {
+        val writerCode = KotlinGenerator(loadSchema()).generateWriterNodes()
+
+        assertTrue(writerCode.contains("public fun RemoteDocument.toByteArray("))
+        assertTrue(writerCode.contains("internal fun RemoteDocument.writeTo("))
+        assertFalse(writerCode.contains("fun RemoteDocument.save("))
+        assertTrue(writerCode.contains("require(targetApiLevel >= 8 && header.apiLevel >= 8)"))
+        assertFalse(writerCode.contains("coerceAtLeast(7)"))
+        assertTrue(writerCode.contains("header.properties - DocumentHeader.COMPRESS"))
+        assertFalse(writerCode.contains("[DEFAULT_DOCUMENT_API_LEVEL]"))
+        assertTrue(writerCode.contains("document.toByteArray(targetApiLevel, compress)"))
+        assertTrue(writerCode.contains("document.writeTo(buffer, targetApiLevel, compress)"))
+    }
+
+    @Test
+    fun testWriterCompressionRequiresApiLevel8AtRuntime() {
+        val subset = subsetSchema("DrawCircle")
+        val gen = KotlinGenerator(subset)
+        val astCode = gen.generateAstNodes()
+        val writerCode = gen.generateWriterNodes()
+        val writerStubs =
+            """
+            package androidx.compose.remote.document
+
+            import java.io.ByteArrayOutputStream
+
+            @JvmInline
+            public value class MaybeVariableFloat(public val rawBits: Int) {
+                public fun toFloat(): Float = Float.fromBits(rawBits)
+                public companion object {
+                    public fun fromRawBits(bits: Int): MaybeVariableFloat = MaybeVariableFloat(bits)
+                    public fun fromFloat(v: Float): MaybeVariableFloat =
+                        MaybeVariableFloat(v.toRawBits())
+                    public fun literal(v: Float): MaybeVariableFloat =
+                        MaybeVariableFloat(v.toRawBits())
+                }
+            }
+
+            public class WireBuffer private constructor(private val counting: Boolean) {
+                public constructor() : this(false)
+
+                private val out = ByteArrayOutputStream()
+                private var count = 0
+
+                public fun readByte(): Int = 0
+                public fun readShort(): Int = 0
+                public fun readInt(): Int = 0
+                public fun readFloat(): Float = 0f
+                public fun start(opcode: Int) {
+                    writeByte(opcode)
+                }
+                public fun writeByte(v: Int) {
+                    count += 1
+                    if (!counting) out.write(v and 0xFF)
+                }
+                public fun writeInt(v: Int) {
+                    count += 4
+                    if (!counting) {
+                        out.write((v ushr 24) and 0xFF)
+                        out.write((v ushr 16) and 0xFF)
+                        out.write((v ushr 8) and 0xFF)
+                        out.write(v and 0xFF)
+                    }
+                }
+                public fun writeFloat(v: Float) { writeInt(v.toRawBits()) }
+                public fun write(bytes: ByteArray) {
+                    count += bytes.size
+                    if (!counting) out.write(bytes)
+                }
+                public fun cloneBytes(): ByteArray = out.toByteArray()
+                public fun size(): Int = count
+
+                public companion object {
+                    public fun counting(): WireBuffer = WireBuffer(true)
+                }
+            }
+
+            public data class DocumentHeader(
+                public val apiLevel: Int,
+                public val properties: Map<Short, Any> = emptyMap(),
+            ) {
+                public fun write(buffer: WireBuffer, targetApiLevel: Int) {
+                    buffer.writeInt(apiLevel)
+                    buffer.writeInt(properties.size)
+                }
+
+                public companion object {
+                    public const val COMPRESS: Short = 1
+                    public const val COMPRESSION_DEFLATE: Int = 1
+                }
+            }
+
+            public class RemoteDocument(
+                public val header: DocumentHeader,
+                public val nodes: List<DocumentNode>,
+            )
+
+            internal fun visitMaybeVariableFloat(v: MaybeVariableFloat, action: (Int) -> Unit) {}
+            internal fun remapMaybeVariableFloat(
+                v: MaybeVariableFloat,
+                transform: (Int) -> Int,
+            ): MaybeVariableFloat = v
+            """
+                .trimIndent()
+        val harness =
+            """
+            package androidx.compose.remote.document
+
+            object TestHarness {
+                @JvmStatic
+                fun run() {
+                    val node = DrawCircleNode(
+                        centerX = MaybeVariableFloat.fromFloat(10f),
+                        centerY = MaybeVariableFloat.fromFloat(20f),
+                        radius = MaybeVariableFloat.fromFloat(5f),
+                    )
+                    val docApi7 = RemoteDocument(DocumentHeader(apiLevel = 7), listOf(node))
+                    val docApi8 = RemoteDocument(DocumentHeader(apiLevel = 8), listOf(node))
+
+                    var threwForHeader7 = false
+                    try {
+                        docApi7.toByteArray(targetApiLevel = 8, compress = true)
+                    } catch (_: IllegalArgumentException) {
+                        threwForHeader7 = true
+                    }
+                    check(threwForHeader7)
+
+                    var threwForTarget7 = false
+                    try {
+                        docApi8.toByteArray(targetApiLevel = 7, compress = true)
+                    } catch (_: IllegalArgumentException) {
+                        threwForTarget7 = true
+                    }
+                    check(threwForTarget7)
+
+                    val compressed = docApi8.toByteArray(targetApiLevel = 8, compress = true)
+                    check(compressed.isNotEmpty())
+                    check(
+                        docApi8.measureByteSize(targetApiLevel = 8, compress = true) ==
+                            compressed.size
+                    )
+                }
+            }
+            """
+                .trimIndent()
+        compileAndRunGeneratedKotlin(
+            mapOf(
+                "WriterStubs.kt" to writerStubs,
+                "RemoteOperations.kt" to astCode,
+                "RemoteOperationsWriter.kt" to writerCode,
+                "TestHarness.kt" to harness,
+            )
+        )
+    }
+
+    @Test
+    fun testWriterMeasureByteSizeUsesCountingWireBuffer() {
+        val writerCode = KotlinGenerator(loadSchema()).generateWriterNodes()
+
+        assertTrue(writerCode.contains("public fun RemoteDocument.measureByteSize("))
+        assertTrue(writerCode.contains("WireBuffer.counting()"))
+        assertTrue(writerCode.contains("writeTo(buffer, targetApiLevel, compress)"))
+    }
+
+    @Test
     fun testCppReaderOnlyAndUnknownOpcodeFailure() {
         val compilerCandidates =
             listOfNotNull(

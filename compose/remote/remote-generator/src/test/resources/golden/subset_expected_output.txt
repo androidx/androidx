@@ -1495,36 +1495,48 @@ private fun floatArrayRawHashCode(a: FloatArray?): Int {
 
 package androidx.compose.remote.document
 
+import androidx.annotation.RestrictTo
 import java.util.zip.Deflater
 
 internal const val DEFAULT_DOCUMENT_API_LEVEL: Int = 8
 
-/** Serializes this [RemoteDocument] into a newly allocated byte array. */
+/**
+ * Serializes this [RemoteDocument] into a newly allocated byte array.
+ *
+ * @param targetApiLevel wire protocol API level to serialize for (defaults to 8)
+ * @param compress if `true`, DEFLATE-compresses the operation payload with header property
+ *   [DocumentHeader.COMPRESS]
+ * @throws IllegalArgumentException if [compress] is `true` and either [targetApiLevel] or
+ *   [DocumentHeader.apiLevel] is below 8
+ */
 @JvmOverloads
-public fun RemoteDocument.save(
+public fun RemoteDocument.toByteArray(
     targetApiLevel: Int = DEFAULT_DOCUMENT_API_LEVEL,
     compress: Boolean = false,
 ): ByteArray {
     val buffer = WireBuffer()
-    save(buffer, targetApiLevel, compress)
+    writeTo(buffer, targetApiLevel, compress)
     return buffer.cloneBytes()
 }
 
 /** Serializes this [RemoteDocument] into an existing [buffer]. */
-internal fun RemoteDocument.save(
+internal fun RemoteDocument.writeTo(
     buffer: WireBuffer,
     targetApiLevel: Int = DEFAULT_DOCUMENT_API_LEVEL,
     compress: Boolean = false,
 ) {
     if (compress) {
+        require(targetApiLevel >= 8 && header.apiLevel >= 8) {
+            "Compression requires API level 8+ " +
+                "(targetApiLevel=$targetApiLevel, header.apiLevel=${header.apiLevel})"
+        }
         val compressedProps = LinkedHashMap(header.properties)
         compressedProps[DocumentHeader.COMPRESS] = DocumentHeader.COMPRESSION_DEFLATE
         val compressedHeader = header.copy(properties = compressedProps)
-        val effectiveLevel = targetApiLevel.coerceAtLeast(7)
-        compressedHeader.write(buffer, effectiveLevel)
+        compressedHeader.write(buffer, targetApiLevel)
         val nodesBuffer = WireBuffer()
         for (node in nodes) {
-            node.write(nodesBuffer, effectiveLevel)
+            node.write(nodesBuffer, targetApiLevel)
         }
         val uncompressedBytes = nodesBuffer.cloneBytes()
         // Reserved opcode 0x77 marks the start of the compressed stream
@@ -1546,11 +1558,36 @@ internal fun RemoteDocument.save(
             deflater.end()
         }
     } else {
-        header.write(buffer, targetApiLevel)
+        val uncompressedHeader =
+            if (DocumentHeader.COMPRESS in header.properties)
+                header.copy(properties = header.properties - DocumentHeader.COMPRESS)
+            else header
+        uncompressedHeader.write(buffer, targetApiLevel)
         for (node in nodes) {
             node.write(buffer, targetApiLevel)
         }
     }
+}
+
+/**
+ * Computes the serialized wire byte size of this [RemoteDocument] for [targetApiLevel] without
+ * allocating a backing output array.
+ *
+ * @param targetApiLevel wire protocol API level to measure for (defaults to 8)
+ * @param compress if `true`, measures the DEFLATE-compressed wire size
+ * @return total serialized wire size in bytes
+ * @throws IllegalArgumentException if [compress] is `true` and either [targetApiLevel] or
+ *   [DocumentHeader.apiLevel] is below 8
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+@JvmOverloads
+public fun RemoteDocument.measureByteSize(
+    targetApiLevel: Int = DEFAULT_DOCUMENT_API_LEVEL,
+    compress: Boolean = false,
+): Int {
+    val buffer = WireBuffer.counting()
+    writeTo(buffer, targetApiLevel, compress)
+    return buffer.size()
 }
 
 /** Serializes a [DocumentNode] into [buffer]. */
@@ -1594,7 +1631,7 @@ internal object RemoteDocumentSerializer {
         document: RemoteDocument,
         targetApiLevel: Int = DEFAULT_DOCUMENT_API_LEVEL,
         compress: Boolean = false,
-    ): ByteArray = document.save(targetApiLevel, compress)
+    ): ByteArray = document.toByteArray(targetApiLevel, compress)
 
     /** Serializes [document] into [buffer]. */
     internal fun write(
@@ -1603,7 +1640,7 @@ internal object RemoteDocumentSerializer {
         targetApiLevel: Int = DEFAULT_DOCUMENT_API_LEVEL,
         compress: Boolean = false,
     ) {
-        document.save(buffer, targetApiLevel, compress)
+        document.writeTo(buffer, targetApiLevel, compress)
     }
 
     /** Serializes [node] into [buffer]. */
