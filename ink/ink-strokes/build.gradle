@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import androidx.build.AndroidXConfig
 import androidx.build.SoftwareType
 import androidx.build.PlatformIdentifier
 
@@ -52,8 +53,15 @@ androidXMultiplatform {
             implementation(libs.truth)
         }
 
-        androidDeviceTest.dependencies {
-            implementation(libs.testRunner)
+        create("androidTest").dependsOn(jvmAndAndroidTest)
+
+        androidHostTest.dependsOn(androidTest)
+
+        androidDeviceTest {
+            dependsOn(androidTest)
+            dependencies {
+                implementation(libs.testRunner)
+            }
         }
     }
 }
@@ -66,9 +74,11 @@ androidx {
     usePlatformSpecificCacheForJvmTests = true
 }
 
-// TODO: b/374774638 - Run tests on host as well as device.
-afterEvaluate {
-    project.tasks.named("testAndroidHostTest").configure {
-        it.enabled = false
+def jvmNativePrebuilts = files(new File(AndroidXConfig.getPrebuiltsRoot(project), "androidx/ink/jvm"))
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.hostTests.values().forEach { hostTest ->
+            hostTest.configureTestTask { it.classpath += jvmNativePrebuilts }
+        }
     }
 }

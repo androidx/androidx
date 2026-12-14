@@ -25,6 +25,8 @@ plugins {
 }
 
 def prebuiltsRoot = AndroidXConfig.getPrebuiltsRoot(project)
+def jvmPrebuiltsDir = new File(prebuiltsRoot, "androidx/ink/jvm")
+def jvmNativePrebuilts = files(jvmPrebuiltsDir)
 def nativePrebuiltsDir = new File(prebuiltsRoot, "androidx/ink/native").path
 def nativeHeadersDir = new File(nativePrebuiltsDir, "headers").path
 
@@ -67,7 +69,7 @@ androidXMultiplatform {
     }
 
     jvmMain {
-      resources.srcDir(new File(prebuiltsRoot, "androidx/ink/jvm"))
+      resources.srcDir(jvmPrebuiltsDir)
     }
 
     commonTest.dependencies {
@@ -79,10 +81,16 @@ androidXMultiplatform {
       implementation(libs.junit)
     }
 
-    androidDeviceTest.dependencies {
-      implementation(libs.testExtJunit)
-      implementation(libs.testRunner)
+    create("androidTest") {
+      dependsOn(jvmAndAndroidTest)
+      dependencies {
+        implementation(libs.testExtJunit)
+        implementation(libs.testRunner)
+      }
     }
+
+    androidHostTest.dependsOn(androidTest)
+    androidDeviceTest.dependsOn(androidTest)
   }
 }
 
@@ -91,6 +99,9 @@ androidComponents {
     variant.sources.jniLibs.addStaticSourceDirectory(
             new File(prebuiltsRoot, "androidx/ink/android").absolutePath
     )
+    variant.hostTests.values().forEach { hostTest ->
+      hostTest.configureTestTask { it.classpath += jvmNativePrebuilts }
+    }
   }
 }
 
@@ -99,12 +110,6 @@ androidx {
     type = SoftwareType.PUBLISHED_LIBRARY
     inceptionYear = "2024"
     description = "Native dependencies for Ink"
+    enableRobolectric()
     usePlatformSpecificCacheForJvmTests = true
-}
-
-// TODO: b/374774638 - Run tests on host as well as device.
-afterEvaluate {
-    project.tasks.named("testAndroidHostTest").configure {
-        it.enabled = false
-    }
 }

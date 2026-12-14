@@ -20,17 +20,19 @@ import androidx.annotation.RestrictTo
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.Locale
+import kotlin.concurrent.Volatile
 
 /**
  * Native code loader for Android and JVM.
  *
- * Supporting both in a single loader is helpful because Android code is run on JVM for Android host
- * tests.
+ * Supporting both in a single loader lets Android code load the host-platform library when executed
+ * on a non-Android JVM (such as Android host tests), provided the host library resources are on the
+ * test classpath.
  */
 @InkInternalOnlyApi
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 actual public object NativeLoader {
-    private var loaded = false
+    @Volatile private var loaded = false
 
     private val osName: String
         get() = System.getProperty("os.name")?.lowercase(Locale.US) ?: error("Cannot read osName")
@@ -47,6 +49,9 @@ actual public object NativeLoader {
                 else -> error("Unsupported platform: $osName, $osArch")
             }
 
+    private fun isDalvik(): Boolean =
+        "dalvik".equals(System.getProperty("java.vm.name"), ignoreCase = true)
+
     actual public fun load() {
         // Fast bail-out before grabbing a lock if we don't need to.
         if (loaded) return
@@ -54,21 +59,31 @@ actual public object NativeLoader {
         synchronized(this) {
             // Double-check in the synchronized block in case something got there after first check.
             if (loaded) return
-            // On the JVM we need to find the correct libink library file in the JAR resources, copy
-            // it
-            // out to a tempfile, and load it directly.
-            //
-            // See NativeLibraryLoader under sqlite/sqlite-bundled for a similar system.
-            val tempFile = Files.createTempFile("libink.so", null).apply { toFile().deleteOnExit() }
-            val resourcePath = "$platform/libink.so"
-            checkNotNull(NativeLoader::class.java.classLoader!!.getResourceAsStream(resourcePath)) {
-                    "Could not find resource $resourcePath"
-                }
-                .use { resourceStream ->
-                    Files.copy(resourceStream, tempFile, StandardCopyOption.REPLACE_EXISTING)
-                }
-            System.load(tempFile.toFile().canonicalPath)
+            if (isDalvik()) {
+                System.loadLibrary("ink")
+            } else {
+                loadFromClasspathResource()
+            }
             loaded = true
         }
+    }
+
+    // Only called on non-Android JVMs (when !isDalvik()), so java.nio.file.Files is available even
+    // though Android minSdk is below 26.
+    @Suppress("NewApi")
+    private fun loadFromClasspathResource() {
+        // On the JVM we need to find the correct libink library file in the classpath resources,
+        // copy it out to a tempfile, and load it directly.
+        //
+        // See NativeLibraryLoader under sqlite/sqlite-bundled for a similar system.
+        val tempFile = Files.createTempFile("libink.so", null).apply { toFile().deleteOnExit() }
+        val resourcePath = "$platform/libink.so"
+        checkNotNull(NativeLoader::class.java.classLoader!!.getResourceAsStream(resourcePath)) {
+                "Could not find resource $resourcePath"
+            }
+            .use { resourceStream ->
+                Files.copy(resourceStream, tempFile, StandardCopyOption.REPLACE_EXISTING)
+            }
+        @Suppress("UnsafeDynamicallyLoadedCode") System.load(tempFile.toFile().canonicalPath)
     }
 }

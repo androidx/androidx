@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import androidx.build.AndroidXConfig
 import androidx.build.IosMetalHelper
 import androidx.build.SoftwareType
 import androidx.build.PlatformIdentifier
@@ -57,16 +58,27 @@ androidXMultiplatform {
             implementation(project(":ink:ink-storage"))
         }
 
-        androidDeviceTest.dependencies {
-            implementation(libs.testExtJunit)
-            implementation(libs.testRules)
-            implementation(libs.testRunner)
-            implementation(libs.espressoCore)
-            implementation(libs.junit)
-            implementation(libs.testParameterInjector)
-	    implementation(libs.truth)
-            implementation("androidx.core:core-ktx:1.15.0")
-            implementation(project(":test:screenshot:screenshot"))
+        create("androidTest") {
+            dependsOn(commonTest)
+            dependencies {
+                implementation(libs.junit)
+                implementation(libs.testExtJunit)
+                implementation(libs.testRunner)
+                implementation(libs.truth)
+            }
+        }
+
+        androidHostTest.dependsOn(androidTest)
+
+        androidDeviceTest {
+            dependsOn(androidTest)
+            dependencies {
+                implementation(libs.espressoCore)
+                implementation(libs.testParameterInjector)
+                implementation(libs.testRules)
+                implementation("androidx.core:core-ktx:1.15.0")
+                implementation(project(":test:screenshot:screenshot"))
+            }
         }
     }
 }
@@ -98,8 +110,19 @@ androidx {
     inceptionYear = "2024"
     description = "Display beautiful strokes"
     addGoldenImageAssets()
+    enableRobolectric()
+    usePlatformSpecificCacheForJvmTests = true
     deviceTests {
         maxShardCount = 1
+    }
+}
+
+def jvmNativePrebuilts = files(new File(AndroidXConfig.getPrebuiltsRoot(project), "androidx/ink/jvm"))
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.hostTests.values().forEach { hostTest ->
+            hostTest.configureTestTask { it.classpath += jvmNativePrebuilts }
+        }
     }
 }
 

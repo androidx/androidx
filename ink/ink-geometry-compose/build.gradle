@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import androidx.build.AndroidXConfig
 import androidx.build.SoftwareType
 import androidx.build.PlatformIdentifier
 
@@ -39,21 +40,32 @@ androidXMultiplatform {
             implementation("androidx.compose.ui:ui-graphics:1.0.0")
         }
 
-        androidDeviceTest.dependencies {
-            implementation(project(":ink:ink-geometry"))
-            implementation("androidx.compose.ui:ui-geometry:1.0.0")
-            implementation("androidx.compose.ui:ui-graphics:1.0.0")
+        create("androidTest") {
+            dependsOn(commonTest)
+            dependencies {
+                implementation(project(":ink:ink-geometry"))
+                implementation("androidx.compose.ui:ui-geometry:1.0.0")
+                implementation("androidx.compose.ui:ui-graphics:1.0.0")
 
-            implementation(libs.testExtJunit)
-            implementation(libs.testRules)
-            implementation(libs.testRunner)
-            implementation(libs.espressoCore)
-            implementation(libs.junit)
-            implementation(libs.kotlinTest)
-            implementation(libs.mockitoCore4)
-            implementation(libs.mockitoKotlin4)
-            implementation(libs.dexmakerMockito)
-            implementation(libs.truth)
+                implementation(libs.junit)
+                implementation(libs.kotlinTest)
+                implementation(libs.testExtJunit)
+                implementation(libs.testRunner)
+                implementation(libs.truth)
+            }
+        }
+
+        androidHostTest.dependsOn(androidTest)
+
+        androidDeviceTest {
+            dependsOn(androidTest)
+            dependencies {
+                implementation(libs.dexmakerMockito)
+                implementation(libs.espressoCore)
+                implementation(libs.mockitoCore4)
+                implementation(libs.mockitoKotlin4)
+                implementation(libs.testRules)
+            }
         }
     }
 }
@@ -63,7 +75,18 @@ androidx {
     type = SoftwareType.PUBLISHED_LIBRARY_ONLY_USED_BY_KOTLIN_CONSUMERS
     inceptionYear = "2025"
     description = "Create rich interactions with strokes"
+    enableRobolectric()
+    usePlatformSpecificCacheForJvmTests = true
     deviceTests {
         maxShardCount = 1
+    }
+}
+
+def jvmNativePrebuilts = files(new File(AndroidXConfig.getPrebuiltsRoot(project), "androidx/ink/jvm"))
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.hostTests.values().forEach { hostTest ->
+            hostTest.configureTestTask { it.classpath += jvmNativePrebuilts }
+        }
     }
 }

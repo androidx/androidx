@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import androidx.build.AndroidXConfig
 import androidx.build.SoftwareType
 import androidx.build.PlatformIdentifier
 
@@ -50,20 +51,38 @@ androidXMultiplatform {
             implementation("androidx.lifecycle:lifecycle-runtime:2.10.0")
         }
 
-        androidDeviceTest.dependencies {
-            implementation(libs.testExtJunit)
-            implementation(libs.testRules)
-            implementation(libs.testRunner)
-            implementation(libs.espressoCore)
-            implementation(libs.junit)
-            implementation(libs.kotlinTest)
-            implementation(libs.kotlinCoroutinesTest)
-            implementation(libs.mockitoCore)
-            implementation(libs.mockitoKotlin)
-            implementation(libs.dexmakerMockito)
-            implementation(libs.truth)
-            implementation(project(":ink:ink-authoring:ink-authoring-samples"))
-            implementation(project(":test:screenshot:screenshot"))
+        create("androidTest") {
+            dependsOn(commonTest)
+            dependencies {
+                implementation(libs.espressoCore)
+                implementation(libs.junit)
+                implementation(libs.kotlinCoroutinesTest)
+                implementation(libs.kotlinTest)
+                implementation(libs.testExtJunit)
+                implementation(libs.testRules)
+                implementation(libs.testRunner)
+                implementation(libs.truth)
+                implementation(project(":ink:ink-authoring:ink-authoring-samples"))
+            }
+        }
+
+        androidHostTest {
+            dependsOn(androidTest)
+            dependencies {
+                implementation(libs.byteBuddy)
+                implementation(libs.mockitoCore4)
+                implementation(libs.mockitoKotlin4)
+            }
+        }
+
+        androidDeviceTest {
+            dependsOn(androidTest)
+            dependencies {
+                implementation(libs.dexmakerMockito)
+                implementation(libs.mockitoCore)
+                implementation(libs.mockitoKotlin)
+                implementation(project(":test:screenshot:screenshot"))
+            }
         }
     }
 }
@@ -75,4 +94,15 @@ androidx {
     description = "Author beautiful strokes"
     samples(project(":ink:ink-authoring:ink-authoring-samples"))
     addGoldenImageAssets()
+    enableRobolectric()
+    usePlatformSpecificCacheForJvmTests = true
+}
+
+def jvmNativePrebuilts = files(new File(AndroidXConfig.getPrebuiltsRoot(project), "androidx/ink/jvm"))
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.hostTests.values().forEach { hostTest ->
+            hostTest.configureTestTask { it.classpath += jvmNativePrebuilts }
+        }
+    }
 }
