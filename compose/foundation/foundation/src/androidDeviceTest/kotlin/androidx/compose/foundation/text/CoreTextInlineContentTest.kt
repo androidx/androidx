@@ -28,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -52,7 +51,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,25 +63,10 @@ class CoreTextInlineContentTest {
 
     @get:Rule val rule = createComposeRule()
 
-    private var previousBasicTextInlineContentOptimizationEnabled = true
-    private var previousTextLookaheadOptimizationEnabled = true
-
-    @OptIn(ExperimentalFoundationApi::class)
-    @Before
-    fun setUp() {
-        previousBasicTextInlineContentOptimizationEnabled =
-            ComposeFoundationFlags.isBasicTextInlineContentOptimizationEnabled
-        previousTextLookaheadOptimizationEnabled =
-            ComposeFoundationFlags.isTextLookaheadOptimizationEnabled
-    }
-
     @OptIn(ExperimentalFoundationApi::class)
     @After
     fun tearDown() {
-        ComposeFoundationFlags.isBasicTextInlineContentOptimizationEnabled =
-            previousBasicTextInlineContentOptimizationEnabled
-        ComposeFoundationFlags.isTextLookaheadOptimizationEnabled =
-            previousTextLookaheadOptimizationEnabled
+        ComposeFoundationFlags.isBasicTextInlineContentOptimizationEnabled = true
     }
 
     private val fontSize = 10
@@ -251,7 +234,6 @@ class CoreTextInlineContentTest {
     @Test
     fun inlineContent_withFlagDisabled_placesCorrectly() {
         ComposeFoundationFlags.isBasicTextInlineContentOptimizationEnabled = false
-        ComposeFoundationFlags.isTextLookaheadOptimizationEnabled = false
         rule.setContent { TestContent(predicate = "aaa", suffix = "bbb") }
 
         expectInlineContentPosition(left = fontSize * 3, right = fontSize * 3)
@@ -291,12 +273,8 @@ class CoreTextInlineContentTest {
         expectInlineContentPosition(left = fontSize * 3, right = fontSize * 3)
     }
 
-    @OptIn(ExperimentalFoundationApi::class)
     @Test
     fun inlineContent_ellipsizedInLookaheadThenVisibleInApproach_placesWithoutCrash() {
-        // Approach only re-lays out text wider than lookahead when lookahead text optimization is
-        // disabled; when enabled, TextAnnotatedStringNode reuses lookahead constraints.
-        ComposeFoundationFlags.isTextLookaheadOptimizationEnabled = false
         var approachWidth by mutableStateOf(fontSize * 3)
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 1f)) {
@@ -345,76 +323,6 @@ class CoreTextInlineContentTest {
         rule.waitForIdle()
         approachWidth = fontSize * 10
         rule.waitForIdle()
-
-        expectInlineContentPosition(left = fontSize * 4, right = fontSize * 2)
-    }
-
-    @OptIn(ExperimentalFoundationApi::class)
-    @Test
-    fun inlineContent_ellipsizedInLookahead_staysUnplacedInApproachAndPlacesWhenLookaheadWidens() {
-        ComposeFoundationFlags.isTextLookaheadOptimizationEnabled = true
-        var lookaheadWidth by mutableStateOf(fontSize * 3)
-        var approachWidth by mutableStateOf(fontSize * 3)
-        var boxPlaced = false
-        rule.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 1f)) {
-                val inlineTextContent =
-                    InlineTextContent(
-                        placeholder =
-                            Placeholder(
-                                fontSize.sp,
-                                fontSize.sp,
-                                PlaceholderVerticalAlign.AboveBaseline,
-                            )
-                    ) {
-                        Box(
-                            modifier =
-                                Modifier.fillMaxSize().testTag("box").onGloballyPositioned {
-                                    boxPlaced = true
-                                }
-                        )
-                    }
-
-                LookaheadScope {
-                    Box(
-                        modifier =
-                            Modifier.layout { measurable, _ ->
-                                val width = if (isLookingAhead) lookaheadWidth else approachWidth
-                                val placeable =
-                                    measurable.measure(
-                                        Constraints(maxWidth = width, maxHeight = 100)
-                                    )
-                                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-                            }
-                    ) {
-                        BasicText(
-                            text =
-                                buildAnnotatedString {
-                                    append("aaaa")
-                                    appendInlineContent("box")
-                                    append("bb")
-                                },
-                            modifier = Modifier.testTag("text"),
-                            style = textStyle,
-                            inlineContent = mapOf("box" to inlineTextContent),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
-
-        rule.waitForIdle()
-        assertThat(boxPlaced).isFalse()
-
-        approachWidth = fontSize * 10
-        rule.waitForIdle()
-        assertThat(boxPlaced).isFalse()
-
-        lookaheadWidth = fontSize * 10
-        rule.waitForIdle()
-        assertThat(boxPlaced).isTrue()
 
         expectInlineContentPosition(left = fontSize * 4, right = fontSize * 2)
     }
