@@ -122,7 +122,7 @@ public fun <T : Any> rememberSaveable(
  *
  * @sample androidx.compose.runtime.saveable.samples.RememberSaveableWithMutableState
  *
- * If the value inside the MutableState can be stored inside the Bundle it would be saved and
+ * If the value inside the [MutableState] can be stored inside the Bundle it would be saved and
  * restored automatically, otherwise you will need to provide a custom [Saver] implementation via an
  * overload with which has `stateSaver` param.
  *
@@ -157,7 +157,7 @@ public fun <T : Any> rememberSaveable(vararg inputs: Any?, init: () -> T): T {
  *
  * @sample androidx.compose.runtime.saveable.samples.RememberSaveableWithMutableState
  *
- * If the value inside the MutableState can be stored inside the Bundle it would be saved and
+ * If the value inside the [MutableState] can be stored inside the Bundle it would be saved and
  * restored automatically, otherwise you will need to provide a custom [Saver] implementation via an
  * overload with which has `stateSaver` param.
  *

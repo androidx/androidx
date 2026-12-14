@@ -23,11 +23,11 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 
 /**
- * This annotation is applied to functions on the LiveLiteral classes created by the Compose
+ * This annotation is applied to functions on the `LiveLiteral` classes created by the Compose
  * Compiler. It is intended to be used to provide information useful to tooling.
  *
  * @param key The unique identifier for the literal.
- * @param offset The startOffset of the literal in the source file at the time of compilation.
+ * @param offset The `startOffset` of the literal in the source file at the time of compilation.
  */
 @ComposeCompilerApi
 @Target(AnnotationTarget.FUNCTION)
@@ -35,10 +35,10 @@ import androidx.compose.runtime.mutableStateOf
 public annotation class LiveLiteralInfo(val key: String, val offset: Int)
 
 /**
- * This annotation is applied to LiveLiteral classes by the Compose Compiler. It is intended to be
+ * This annotation is applied to `LiveLiteral` classes by the Compose Compiler. It is intended to be
  * used to provide information useful to tooling.
  *
- * @param file The file path of the file the associate LiveLiterals class was produced for
+ * @param file The file path of the file the associate `LiveLiteral`s class was produced for
  */
 @ComposeCompilerApi
 @Target(AnnotationTarget.CLASS)

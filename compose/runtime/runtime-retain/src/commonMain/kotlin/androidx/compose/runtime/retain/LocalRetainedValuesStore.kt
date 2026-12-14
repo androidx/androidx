@@ -32,15 +32,15 @@ import androidx.compose.runtime.withCompositionLocal
 
 /**
  * The [RetainedValuesStore] in which [retain] values will be tracked in. Since a
- * RetainedValuesStore controls retention scenarios and signals when to start and end the retention
- * of objects removed from composition, a composition hierarchy may have several
- * RetainedValuesStores to introduce retention periods to specific pieces of content.
+ * [RetainedValuesStore] controls retention scenarios and signals when to start and end the
+ * retention of objects removed from composition, a composition hierarchy may have several
+ * [RetainedValuesStore]s to introduce retention periods to specific pieces of content.
  *
  * The default implementation is a [ForgetfulRetainedValuesStore] that causes [retain] to behave the
  * same as [remember]. On Android, a lifecycle-aware [RetainedValuesStore] is installed at the root
  * of the composition that retains values across configuration changes.
  *
- * If this CompositionLocal is updated, all values previously returned by [retain] will be adopted
+ * If this `CompositionLocal` is updated, all values previously returned by [retain] will be adopted
  * to the new store and will follow the new store's retention lifecycle.
  *
  * Always prefer [LocalRetainedValuesStoreProvider] to setting this local directly. This local is

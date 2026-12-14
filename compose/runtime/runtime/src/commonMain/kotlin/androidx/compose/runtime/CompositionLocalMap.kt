@@ -30,13 +30,13 @@ public sealed interface CompositionLocalMap {
      * set at this point in the hierarchy, its default value will be used.
      *
      * For [non-static CompositionLocals][compositionLocalOf], this function will return the latest
-     * value of the CompositionLocal, which might change over time across the same instance of the
-     * CompositionLocalMap. Reads done in this way are not tracked in the snapshot system.
+     * value of the [CompositionLocal], which might change over time across the same instance of the
+     * [CompositionLocalMap]. Reads done in this way are not tracked in the snapshot system.
      *
      * For [static CompositionLocals][staticCompositionLocalOf], this function returns the value at
-     * the time of creation of the CompositionLocalMap. When a static CompositionLocal is
-     * reassigned, the entire composition hierarchy is recomposed and a new CompositionLocalMap is
-     * created with the updated value of the static CompositionLocal.
+     * the time of creation of the [CompositionLocalMap]. When a static [CompositionLocal] is
+     * reassigned, the entire composition hierarchy is recomposed and a new [CompositionLocalMap] is
+     * created with the updated value of the static [CompositionLocal].
      */
     public operator fun <T> get(key: CompositionLocal<T>): T
 

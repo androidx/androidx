@@ -39,7 +39,7 @@ public interface SaveableStateRegistry {
      * in which they were registered matters.
      *
      * Say we registered two providers for the key. One provides "1", second provides "2".
-     * [performSave] in this case will have listOf("1", "2) as a value for the key in the map. And
+     * [performSave] in this case will have `listOf("1", "2)` as a value for the key in the map. And
      * later, when the registry will be recreated with the previously saved values, the first
      * execution of [consumeRestored] would consume "1" and the second one "2".
      *
@@ -93,7 +93,7 @@ public fun SaveableStateRegistry(
     canBeSaved: (Any) -> Boolean,
 ): SaveableStateRegistry = SaveableStateRegistryImpl(container = container, canBeSaved = canBeSaved)
 
-/** CompositionLocal with a current [SaveableStateRegistry] instance. */
+/** `CompositionLocal` with a current [SaveableStateRegistry] instance. */
 public val LocalSaveableStateRegistry: ProvidableCompositionLocal<SaveableStateRegistry?> =
     staticCompositionLocalOf<SaveableStateRegistry?> { null }
 

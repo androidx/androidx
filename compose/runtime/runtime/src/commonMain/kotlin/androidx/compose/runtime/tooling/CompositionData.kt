@@ -108,7 +108,7 @@ public interface CompositionGroup : CompositionData {
 public interface CompositionInstance {
     /**
      * The parent composition instance, if the instance is part of a sub-composition. If this is the
-     * root of a composition (such as the content of a ComposeView), then [parent] will be `null`.
+     * root of a composition (such as the content of a `ComposeView`), then [parent] will be `null`.
      */
     public val parent: CompositionInstance?
 

@@ -21,8 +21,8 @@ package androidx.compose.runtime.tooling
 public interface IdentifiableRecomposeScope {
     /**
      * A value that identifies a scope independently of movement caused by recompositions. This is
-     * the same identity value as returned by identity of the CompositionGroup that contains the
-     * RecomposeScope.
+     * the same identity value as returned by identity of the [CompositionGroup] that contains the
+     * `RecomposeScope`.
      */
     public val identity: Any?
 }

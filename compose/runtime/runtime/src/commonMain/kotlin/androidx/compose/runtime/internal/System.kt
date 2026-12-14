@@ -20,8 +20,8 @@ package androidx.compose.runtime.internal
  * Returns the hash code for the given object that is unique across all currently allocated objects.
  * The hash code for the null reference is zero.
  *
- * Can be negative, and near Int.MAX_VALUE, so it can overflow if used as part of calculations. For
- * example, don't use this:
+ * Can be negative, and near [Int.MAX_VALUE], so it can overflow if used as part of calculations.
+ * For example, don't use this:
  * ```
  * val comparison = identityHashCode(midVal) - identityHashCode(leftVal)
  * if (comparison < 0) ...

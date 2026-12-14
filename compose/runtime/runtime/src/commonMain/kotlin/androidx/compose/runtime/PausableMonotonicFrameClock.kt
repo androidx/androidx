@@ -34,7 +34,7 @@ public class PausableMonotonicFrameClock(private val frameClock: MonotonicFrameC
 
     /**
      * `true` if this clock is currently [paused][pause] or `false` if this clock is currently
-     * [resumed][resume]. A PausableMonotonicFrameClock is not paused at construction time.
+     * [resumed][resume]. A [PausableMonotonicFrameClock] is not paused at construction time.
      */
     public val isPaused: Boolean
         get() = !latch.isOpen

@@ -135,7 +135,7 @@ public class RetainedValuesStoreRegistry {
 
 /**
  * Returns a [retain]ed instance of a new [RetainedValuesStoreRegistry]. A
- * RetainedValuesStoreRegistry is a container of [RetainedValuesStore]s that allows a parent
+ * [RetainedValuesStoreRegistry] is a container of [RetainedValuesStore]s that allows a parent
  * composable to have children with different retention lifecycles. See
  * [RetainedValuesStoreRegistry] for more information on how to use this class, including a sample.
  *

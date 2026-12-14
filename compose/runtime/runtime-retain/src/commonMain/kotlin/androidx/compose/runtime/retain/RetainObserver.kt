@@ -51,7 +51,7 @@ public interface RetainObserver {
      *
      * If the composition is abandoned and the associated [RetainedValuesStore] is currently
      * retaining exited values, the value will be retained and may be used in a future (successful)
-     * composition. This is the only scenario in which it is possible for a RetainObserver to
+     * composition. This is the only scenario in which it is possible for a [RetainObserver] to
      * experience a lifecycle of Retained -> Retired without receiving any calls to
      * [onEnteredComposition].
      *
@@ -69,7 +69,7 @@ public interface RetainObserver {
      *
      * This callback has the same ordering guarantees as
      * [RememberObserver.onRemembered][androidx.compose.runtime.RememberObserver.onRemembered],
-     * relative both to other RetainObservers and other
+     * relative both to other [RetainObserver]s and other
      * [RememberObserver][androidx.compose.runtime.RememberObserver] instances. This function can be
      * called multiple times and will be invoked only after [onRetained] or [onExitedComposition].
      *
@@ -88,7 +88,7 @@ public interface RetainObserver {
      * This callback is invoked in the opposite order as [onEnteredComposition] and has the same
      * ordering guarantees as
      * [RememberObserver.onForgotten][androidx.compose.runtime.RememberObserver.onForgotten],
-     * relative both to other RetainObservers and other
+     * relative both to other [RetainObserver]s and other
      * [RememberObserver][androidx.compose.runtime.RememberObserver] instances.
      *
      * This callback is always invoked on the current applier thread. It will match the last thread
@@ -112,11 +112,11 @@ public interface RetainObserver {
      *
      * Implementations of this method can be used to release resources held by the instance.
      *
-     * This callback does not guarantee any relative ordering among other RetainObserver instances.
-     * Similarly, because the timing of a retainment period comes with no guarantees, there could be
-     * an arbitrary delay between [onExitedComposition] and when this method is called — anywhere
-     * between immediately after exiting the composition, a single frame later, or indefinitely
-     * later.
+     * This callback does not guarantee any relative ordering among other [RetainObserver]
+     * instances. Similarly, because the timing of a retainment period comes with no guarantees,
+     * there could be an arbitrary delay between [onExitedComposition] and when this method is
+     * called — anywhere between immediately after exiting the composition, a single frame later, or
+     * indefinitely later.
      *
      * This callback may execute on any thread. By default in Compose UI, this callback always
      * executes on the main thread. If a value is retired because it left composition and its scope

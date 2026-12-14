@@ -17,7 +17,7 @@
 package androidx.compose.runtime.annotation
 
 /**
- * RememberInComposition is used by an associated lint check to enforce that a marked constructor,
+ * [RememberInComposition] is used by an associated lint check to enforce that a marked constructor,
  * function, or property getter is not called directly within composition. This should be used to
  * mark APIs that:
  * - Return stateful / mutable objects that should be reused across compositions
