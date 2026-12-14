@@ -2823,7 +2823,7 @@ class RemoteComposeGeneratorTest {
         val headerPropsField = headerOp.fields.first { it.name == "properties" }
         assertEquals("majorVersion >= 65536", headerPropsField.presentIf)
         assertEquals(1000, headerPropsField.maxLength)
-        assertEquals(27, headerOp.extensions!!.supportedTags.size)
+        assertEquals(28, headerOp.extensions!!.supportedTags.size)
         val headerPropStruct = schema.structs["HeaderProperty"]!!
         assertEquals(
             "0..5",
