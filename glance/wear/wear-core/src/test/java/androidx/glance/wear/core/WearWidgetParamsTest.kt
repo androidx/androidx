@@ -509,4 +509,117 @@ class WearWidgetParamsTest {
         assertThat(restoredParams.rendererVersion.supportedOperations)
             .isEqualTo(RendererVersion.SAFE_FALLBACK_SUPPORTED_OPERATIONS)
     }
+
+    @Test
+    fun copy_noOverrides_returnsSameInstance() {
+        val original =
+            WearWidgetParams(
+                instanceId = WidgetInstanceId("ns", 123),
+                containerType = ContainerInfo.CONTAINER_TYPE_SMALL,
+                widthDp = 200.5f,
+                heightDp = 300.25f,
+                horizontalPaddingDp = 9f,
+                verticalPaddingDp = 8f,
+                cornerRadiusDp = 16f,
+                rendererVersion = RendererVersion.SAFE_FALLBACK_VERSION,
+            )
+
+        val copied = original.copy()
+
+        assertThat(copied).isSameInstanceAs(original)
+    }
+
+    @Test
+    fun copy_sameValues_returnsSameInstance() {
+        val original =
+            WearWidgetParams(
+                instanceId = WidgetInstanceId("ns", 123),
+                containerType = ContainerInfo.CONTAINER_TYPE_SMALL,
+                widthDp = 200.5f,
+                heightDp = 300.25f,
+                horizontalPaddingDp = 9f,
+                verticalPaddingDp = 8f,
+                cornerRadiusDp = 16f,
+                rendererVersion = RendererVersion.SAFE_FALLBACK_VERSION,
+            )
+
+        val copied =
+            original.copy(
+                instanceId = WidgetInstanceId("ns", 123),
+                rendererVersion = RendererVersion.SAFE_FALLBACK_VERSION,
+            )
+
+        assertThat(copied).isSameInstanceAs(original)
+    }
+
+    @Test
+    fun copy_overridesRendererVersion_preservesOtherFields() {
+        val original =
+            WearWidgetParams(
+                instanceId = WidgetInstanceId("ns", 123),
+                containerType = ContainerInfo.CONTAINER_TYPE_SMALL,
+                widthDp = 200.5f,
+                heightDp = 300.25f,
+                horizontalPaddingDp = 9f,
+                verticalPaddingDp = 8f,
+                cornerRadiusDp = 16f,
+                rendererVersion = RendererVersion.SAFE_FALLBACK_VERSION,
+            )
+
+        val copied = original.copy(rendererVersion = RendererVersion.MAX_RENDERER_VERSION)
+
+        assertThat(copied)
+            .isEqualTo(
+                WearWidgetParams(
+                    instanceId = WidgetInstanceId("ns", 123),
+                    containerType = ContainerInfo.CONTAINER_TYPE_SMALL,
+                    widthDp = 200.5f,
+                    heightDp = 300.25f,
+                    horizontalPaddingDp = 9f,
+                    verticalPaddingDp = 8f,
+                    cornerRadiusDp = 16f,
+                    rendererVersion = RendererVersion.MAX_RENDERER_VERSION,
+                )
+            )
+    }
+
+    @Test
+    fun copy_overridesEachFieldIndividually_updatesOnlySpecifiedField() {
+        fun params(
+            instanceId: WidgetInstanceId = WidgetInstanceId("ns", 123),
+            @ContainerInfo.ContainerType containerType: Int = ContainerInfo.CONTAINER_TYPE_SMALL,
+            widthDp: Float = 200.5f,
+            heightDp: Float = 300.25f,
+            horizontalPaddingDp: Float = 9f,
+            verticalPaddingDp: Float = 8f,
+            cornerRadiusDp: Float = 16f,
+            rendererVersion: RendererVersion = RendererVersion.SAFE_FALLBACK_VERSION,
+        ) =
+            WearWidgetParams(
+                instanceId = instanceId,
+                containerType = containerType,
+                widthDp = widthDp,
+                heightDp = heightDp,
+                horizontalPaddingDp = horizontalPaddingDp,
+                verticalPaddingDp = verticalPaddingDp,
+                cornerRadiusDp = cornerRadiusDp,
+                rendererVersion = rendererVersion,
+            )
+
+        val original = params()
+
+        val newId = WidgetInstanceId("other", 456)
+        assertThat(original.copy(instanceId = newId)).isEqualTo(params(instanceId = newId))
+        assertThat(original.copy(containerType = ContainerInfo.CONTAINER_TYPE_LARGE))
+            .isEqualTo(params(containerType = ContainerInfo.CONTAINER_TYPE_LARGE))
+        assertThat(original.copy(widthDp = 180f)).isEqualTo(params(widthDp = 180f))
+        assertThat(original.copy(heightDp = 120f)).isEqualTo(params(heightDp = 120f))
+        assertThat(original.copy(horizontalPaddingDp = 12f))
+            .isEqualTo(params(horizontalPaddingDp = 12f))
+        assertThat(original.copy(verticalPaddingDp = 14f))
+            .isEqualTo(params(verticalPaddingDp = 14f))
+        assertThat(original.copy(cornerRadiusDp = 32f)).isEqualTo(params(cornerRadiusDp = 32f))
+        assertThat(original.copy(rendererVersion = RendererVersion.MAX_RENDERER_VERSION))
+            .isEqualTo(params(rendererVersion = RendererVersion.MAX_RENDERER_VERSION))
+    }
 }

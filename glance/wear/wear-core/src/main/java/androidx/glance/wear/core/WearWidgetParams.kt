@@ -67,6 +67,42 @@ public constructor(
     public val rendererVersion: RendererVersion = RendererVersion.SAFE_FALLBACK_VERSION,
 ) {
 
+    /** Returns a copy of this [WearWidgetParams], optionally overriding any properties. */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun copy(
+        instanceId: WidgetInstanceId = this.instanceId,
+        @ContainerInfo.ContainerType containerType: Int = this.containerType,
+        @Dimension(unit = Dimension.DP) widthDp: Float = this.widthDp,
+        @Dimension(unit = Dimension.DP) heightDp: Float = this.heightDp,
+        @Dimension(unit = Dimension.DP) horizontalPaddingDp: Float = this.horizontalPaddingDp,
+        @Dimension(unit = Dimension.DP) verticalPaddingDp: Float = this.verticalPaddingDp,
+        @Dimension(unit = Dimension.DP) cornerRadiusDp: Float = this.cornerRadiusDp,
+        rendererVersion: RendererVersion = this.rendererVersion,
+    ): WearWidgetParams =
+        if (
+            instanceId == this.instanceId &&
+                containerType == this.containerType &&
+                widthDp == this.widthDp &&
+                heightDp == this.heightDp &&
+                horizontalPaddingDp == this.horizontalPaddingDp &&
+                verticalPaddingDp == this.verticalPaddingDp &&
+                cornerRadiusDp == this.cornerRadiusDp &&
+                rendererVersion == this.rendererVersion
+        ) {
+            this
+        } else {
+            WearWidgetParams(
+                instanceId = instanceId,
+                containerType = containerType,
+                widthDp = widthDp,
+                heightDp = heightDp,
+                horizontalPaddingDp = horizontalPaddingDp,
+                verticalPaddingDp = verticalPaddingDp,
+                cornerRadiusDp = cornerRadiusDp,
+                rendererVersion = rendererVersion,
+            )
+        }
+
     /** Converts this object to [androidx.glance.wear.parcel.WearWidgetRequestParcel]. */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public fun toParcel(): WearWidgetRequestParcel {

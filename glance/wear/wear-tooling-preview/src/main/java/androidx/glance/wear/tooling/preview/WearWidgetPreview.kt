@@ -187,21 +187,3 @@ public fun WearWidgetPreview(
         useBaselineHostVersion = useBaselineHostVersion,
     )
 }
-
-private fun WearWidgetParams.copy(
-    rendererVersion: RendererVersion = this.rendererVersion
-): WearWidgetParams =
-    if (this.rendererVersion == rendererVersion) {
-        this
-    } else {
-        WearWidgetParams(
-            instanceId = instanceId,
-            containerType = containerType,
-            widthDp = widthDp,
-            heightDp = heightDp,
-            horizontalPaddingDp = horizontalPaddingDp,
-            verticalPaddingDp = verticalPaddingDp,
-            cornerRadiusDp = cornerRadiusDp,
-            rendererVersion = rendererVersion,
-        )
-    }
