@@ -28,8 +28,13 @@ import androidx.compose.runtime.Composable
  */
 public interface Reducer<in K : DataKey<*>, out S : Any> {
 
-    /** Composable function that computes the latest data for [key]. */
-    @Composable public fun reduce(key: K): S
+    /**
+     * Composable function executed within a [ReducerScope] that computes the latest data for [key].
+     *
+     * @param key the [DataKey] identifying the data to produce.
+     * @return the latest data of type [S] computed for [key].
+     */
+    @Composable public fun ReducerScope.reduce(key: K): S
 
     /** Factory for creating a [Reducer]. */
     public fun interface Factory<in K : DataKey<*>, out S : Any> {

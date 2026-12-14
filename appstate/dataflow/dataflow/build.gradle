@@ -50,6 +50,7 @@ androidXMultiplatform {
                 api(libs.kotlinCoroutinesCore)
                 api("androidx.compose.runtime:runtime:1.11.2")
                 api(project(":appstate:transform:transform"))
+                implementation("androidx.annotation:annotation:1.9.1")
             }
         }
 
@@ -59,6 +60,7 @@ androidXMultiplatform {
                 implementation(libs.kotlinCoroutinesTest)
                 implementation(project(":appstate:transform:transform-testing"))
                 implementation(project(":kruth:kruth"))
+                implementation("androidx.collection:collection:1.7.0")
             }
         }
 

@@ -17,11 +17,15 @@
 package androidx.appstate.dataflow
 
 import androidx.appstate.transform.testing.transformTest
+import androidx.collection.intListOf
+import androidx.collection.mutableIntListOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.kruth.assertThat
 import androidx.kruth.assertThrows
@@ -52,7 +56,9 @@ class DataflowRegistryTest {
                             Reducer.Factory {
                                 object : Reducer<DataKey<TestData>, TestData> {
                                     @Composable
-                                    override fun reduce(key: DataKey<TestData>): TestData {
+                                    override fun ReducerScope.reduce(
+                                        key: DataKey<TestData>
+                                    ): TestData {
                                         reduceCount++
                                         return TestData(sourceCount)
                                     }
@@ -106,7 +112,9 @@ class DataflowRegistryTest {
                             Reducer.Factory {
                                 object : Reducer<DataKey<TestData>, TestData> {
                                     @Composable
-                                    override fun reduce(key: DataKey<TestData>): TestData {
+                                    override fun ReducerScope.reduce(
+                                        key: DataKey<TestData>
+                                    ): TestData {
                                         return TestData(sourceCount)
                                     }
                                 }
@@ -134,21 +142,24 @@ class DataflowRegistryTest {
                         UsernameKey::class to
                             Reducer.Factory {
                                 object : Reducer<UsernameKey, String> {
-                                    @Composable override fun reduce(key: UsernameKey) = "Alice"
+                                    @Composable
+                                    override fun ReducerScope.reduce(key: UsernameKey) = "Alice"
                                 }
                             },
                         RecentItemsKey::class to
                             Reducer.Factory {
                                 object : Reducer<RecentItemsKey, List<String>> {
                                     @Composable
-                                    override fun reduce(key: RecentItemsKey) = listOf("a", "b")
+                                    override fun ReducerScope.reduce(key: RecentItemsKey) =
+                                        listOf("a", "b")
                                 }
                             },
                         FeaturedItemsKey::class to
                             Reducer.Factory {
                                 object : Reducer<FeaturedItemsKey, List<String>> {
                                     @Composable
-                                    override fun reduce(key: FeaturedItemsKey) = listOf("x", "y")
+                                    override fun ReducerScope.reduce(key: FeaturedItemsKey) =
+                                        listOf("x", "y")
                                 }
                             },
                     ),
@@ -238,7 +249,9 @@ class DataflowRegistryTest {
                                 createCount++
                                 object : Reducer<DataKey<TestData>, TestData> {
                                     @Composable
-                                    override fun reduce(key: DataKey<TestData>): TestData {
+                                    override fun ReducerScope.reduce(
+                                        key: DataKey<TestData>
+                                    ): TestData {
                                         DisposableEffect(Unit) { onDispose { disposeCount++ } }
                                         return TestData(sourceCount)
                                     }
@@ -316,7 +329,7 @@ class DataflowRegistryTest {
                         Reducer.Factory {
                             object : Reducer<DataKey<TestData>, TestData> {
                                 @Composable
-                                override fun reduce(key: DataKey<TestData>): TestData {
+                                override fun ReducerScope.reduce(key: DataKey<TestData>): TestData {
                                     reduceCount++
                                     return TestData(42)
                                 }
@@ -369,6 +382,530 @@ class DataflowRegistryTest {
         registry.dispose()
     }
 
+    @Test
+    fun sendEvent_matchExactOrSubtype() = transformTest {
+        val received = mutableListOf<ParentEvent>()
+        val registry =
+            getTestRegistry(
+                testDispatcher,
+                mapOf(
+                    TestData.Companion::class to
+                        Reducer.Factory {
+                            object : Reducer<DataKey<TestData>, TestData> {
+                                @Composable
+                                override fun ReducerScope.reduce(key: DataKey<TestData>): TestData {
+                                    var total by remember { mutableIntStateOf(0) }
+                                    EventEffect<ParentEvent> { event ->
+                                        received.add(event)
+                                        total += event.value
+                                    }
+                                    return TestData(total)
+                                }
+                            }
+                        }
+                ),
+            )
+
+        val state = registry.getState(TestData)
+        advance()
+
+        val parentEvent = ParentEvent(2)
+        val childEvent = ChildSubEvent(5)
+        registry.sendEvent(TestData, parentEvent)
+        registry.sendEvent(TestData, childEvent)
+        advance()
+
+        assertThat(received).containsExactly(parentEvent, childEvent).inOrder()
+        assertThat(state.value).isEqualTo(TestData(7))
+        registry.dispose()
+    }
+
+    @Test
+    fun eventEffect_withKClass_handlesMatchingEvent() = transformTest {
+        val received = mutableListOf<ParentEvent>()
+        val registry =
+            getTestRegistry(
+                testDispatcher,
+                mapOf(
+                    TestData.Companion::class to
+                        Reducer.Factory {
+                            object : Reducer<DataKey<TestData>, TestData> {
+                                @Composable
+                                override fun ReducerScope.reduce(key: DataKey<TestData>): TestData {
+                                    var total by remember { mutableIntStateOf(0) }
+                                    EventEffect(ParentEvent::class) { event ->
+                                        received.add(event)
+                                        total += event.value
+                                    }
+                                    return TestData(total)
+                                }
+                            }
+                        }
+                ),
+            )
+
+        val state = registry.getState(TestData)
+        advance()
+
+        val parentEvent = ParentEvent(3)
+        val childEvent = ChildSubEvent(4)
+        registry.sendEvent(TestData, parentEvent)
+        registry.sendEvent(TestData, childEvent)
+        registry.sendEvent(TestData, UnrelatedEvent)
+        advance()
+
+        assertThat(received).containsExactly(parentEvent, childEvent).inOrder()
+        assertThat(state.value).isEqualTo(TestData(7))
+        registry.dispose()
+    }
+
+    @Test
+    fun sendEvent_withInitialValue_handlesOnlyAfterInitialComposition() = transformTest {
+        val received = mutableListOf<ParentEvent>()
+        val registry =
+            getTestRegistry(
+                testDispatcher,
+                mapOf(
+                    TestData.Companion::class to
+                        Reducer.Factory {
+                            object : Reducer<DataKey<TestData>, TestData> {
+                                @Composable
+                                override fun ReducerScope.reduce(key: DataKey<TestData>): TestData {
+                                    var total by remember { mutableIntStateOf(0) }
+                                    EventEffect<ParentEvent> { event ->
+                                        received.add(event)
+                                        total += event.value
+                                    }
+                                    return TestData(total)
+                                }
+                            }
+                        }
+                ),
+            )
+
+        val state = registry.getState(TestData, initialValue = TestData(-1))
+        assertThat(state.value).isEqualTo(TestData(-1))
+
+        // Before initial asynchronous composition completes, no handler is registered yet.
+        registry.sendEvent(TestData, ParentEvent(5))
+        assertThat(received).isEmpty()
+        assertThat(state.value).isEqualTo(TestData(-1))
+
+        // Complete initial composition, then send an event.
+        advance()
+        assertThat(state.value).isEqualTo(TestData(0))
+        assertThat(received).isEmpty()
+
+        val afterCompositionEvent = ParentEvent(7)
+        registry.sendEvent(TestData, afterCompositionEvent)
+        advance()
+        assertThat(received).containsExactly(afterCompositionEvent)
+        assertThat(state.value).isEqualTo(TestData(7))
+        registry.dispose()
+    }
+
+    @Test
+    fun sendEvent_prioritizesExactMatchOverSupertype() = transformTest {
+        val calls = mutableListOf<String>()
+        val registry =
+            getTestRegistry(
+                testDispatcher,
+                mapOf(
+                    TestData.Companion::class to
+                        Reducer.Factory {
+                            object : Reducer<DataKey<TestData>, TestData> {
+                                @Composable
+                                override fun ReducerScope.reduce(key: DataKey<TestData>): TestData {
+                                    EventEffect<ParentEvent> { calls.add("parent:${it.value}") }
+                                    EventEffect<ChildSubEvent> { calls.add("child:${it.value}") }
+                                    return TestData(0)
+                                }
+                            }
+                        }
+                ),
+            )
+
+        registry.getState(TestData)
+        advance()
+
+        registry.sendEvent(TestData, ChildSubEvent(1))
+        registry.sendEvent(TestData, ParentEvent(2))
+        registry.sendEvent(TestData, GrandChildSubEvent(3))
+        // ChildEvent hits exact match; ParentEvent hits exact match; GrandChildEvent has no exact
+        // match so it falls back to the first matching supertype registered (ParentEvent).
+        assertThat(calls).containsExactly("child:1", "parent:2", "parent:3").inOrder()
+        registry.dispose()
+    }
+
+    @Test
+    fun sendEvent_handledByFirstRegisteredDuplicateHandler() = transformTest {
+        val calls = mutableListOf<String>()
+        val registry =
+            getTestRegistry(
+                testDispatcher,
+                mapOf(
+                    TestData.Companion::class to
+                        Reducer.Factory {
+                            object : Reducer<DataKey<TestData>, TestData> {
+                                @Composable
+                                override fun ReducerScope.reduce(key: DataKey<TestData>): TestData {
+                                    EventEffect<ParentEvent> { calls.add("first") }
+                                    EventEffect<ParentEvent> { calls.add("second") }
+                                    return TestData(0)
+                                }
+                            }
+                        }
+                ),
+            )
+
+        registry.getState(TestData)
+        advance()
+
+        registry.sendEvent(TestData, ParentEvent(1))
+        assertThat(calls).containsExactly("first")
+        registry.dispose()
+    }
+
+    @Test
+    fun sendEvent_unhandledEvent_doesNotInvokeHandlers() = transformTest {
+        var handledCount = 0
+        val registry =
+            getTestRegistry(
+                testDispatcher,
+                mapOf(
+                    TestData.Companion::class to
+                        Reducer.Factory {
+                            object : Reducer<DataKey<TestData>, TestData> {
+                                @Composable
+                                override fun ReducerScope.reduce(key: DataKey<TestData>): TestData {
+                                    EventEffect<ParentEvent> { handledCount++ }
+                                    return TestData(0)
+                                }
+                            }
+                        }
+                ),
+            )
+
+        registry.getState(TestData)
+        advance()
+
+        registry.sendEvent(TestData, UnrelatedEvent)
+        assertThat(handledCount).isEqualTo(0)
+        registry.dispose()
+    }
+
+    @Test
+    fun sendEvent_inactiveOrUnregisteredKey_doesNotActivateReducer() = transformTest {
+        var createCount = 0
+        var handledCount = 0
+        val registry =
+            getTestRegistry(
+                testDispatcher,
+                mapOf(
+                    TestData.Companion::class to
+                        Reducer.Factory {
+                            createCount++
+                            object : Reducer<DataKey<TestData>, TestData> {
+                                @Composable
+                                override fun ReducerScope.reduce(key: DataKey<TestData>): TestData {
+                                    EventEffect<ParentEvent> { handledCount++ }
+                                    return TestData(0)
+                                }
+                            }
+                        }
+                ),
+            )
+
+        registry.sendEvent(TestData, ParentEvent(1))
+        assertThat(createCount).isEqualTo(0)
+        assertThat(handledCount).isEqualTo(0)
+        registry.sendEvent(UnregisteredKey, ParentEvent(1))
+        assertThat(handledCount).isEqualTo(0)
+        registry.dispose()
+    }
+
+    @Test
+    fun sendEvent_delegatesToParentRegistry() = transformTest {
+        val parentRegistry =
+            getTestRegistry(
+                testDispatcher,
+                mapOf(
+                    TestData.Companion::class to
+                        Reducer.Factory {
+                            object : Reducer<DataKey<TestData>, TestData> {
+                                @Composable
+                                override fun ReducerScope.reduce(key: DataKey<TestData>): TestData {
+                                    var total by remember { mutableIntStateOf(0) }
+                                    EventEffect<ParentEvent> { total += it.value }
+                                    return TestData(total)
+                                }
+                            }
+                        }
+                ),
+            )
+        val childRegistry =
+            DataflowRegistry(
+                coroutineContext = testDispatcher,
+                parent = parentRegistry,
+                reducerFactories = emptyMap(),
+            )
+        val secondChildRegistry =
+            DataflowRegistry(
+                coroutineContext = testDispatcher,
+                parent = parentRegistry,
+                reducerFactories = emptyMap(),
+            )
+
+        childRegistry.sendEvent(TestData, ParentEvent(1))
+
+        val state = childRegistry.getState(TestData)
+        advance()
+        assertThat(state.value).isEqualTo(TestData(0))
+
+        childRegistry.sendEvent(TestData, ParentEvent(5))
+        advance()
+        assertThat(state.value).isEqualTo(TestData(5))
+
+        // A disposed child registry does not dispatch even while the parent registry remains active
+        secondChildRegistry.dispose()
+        secondChildRegistry.sendEvent(TestData, ParentEvent(2))
+        parentRegistry.sendEvent(TestData, ParentEvent(3))
+        advance()
+        assertThat(state.value).isEqualTo(TestData(8))
+
+        // Once the parent registry is disposed, delegating through an active child has no effect
+        parentRegistry.dispose()
+        childRegistry.sendEvent(TestData, ParentEvent(4))
+        assertThat(state.value).isEqualTo(TestData(8))
+        childRegistry.dispose()
+    }
+
+    @Test
+    fun sendEvent_refreshesCapturedLambdaOnRecompositionWithoutReordering() = transformTest {
+        var multiplier by mutableIntStateOf(1)
+        val calls = mutableIntListOf()
+        val registry =
+            getTestRegistry(
+                testDispatcher,
+                mapOf(
+                    TestData.Companion::class to
+                        Reducer.Factory {
+                            object : Reducer<DataKey<TestData>, TestData> {
+                                @Composable
+                                override fun ReducerScope.reduce(key: DataKey<TestData>): TestData {
+                                    val currentMultiplier = multiplier
+                                    EventEffect<ParentEvent> {
+                                        calls.add(it.value * currentMultiplier)
+                                    }
+                                    EventEffect<ParentEvent> { calls.add(-1) }
+                                    return TestData(currentMultiplier)
+                                }
+                            }
+                        }
+                ),
+            )
+
+        registry.getState(TestData)
+        advance()
+
+        registry.sendEvent(TestData, ParentEvent(3))
+        multiplier = 10
+        advance()
+        registry.sendEvent(TestData, ParentEvent(3))
+
+        assertThat(calls).isEqualTo(intListOf(3, 30))
+        registry.dispose()
+    }
+
+    @Test
+    fun sendEvent_conditionalHandler_unregistersWhenLeavingComposition() = transformTest {
+        var enabled by mutableStateOf(true)
+        var count = 0
+        val registry =
+            getTestRegistry(
+                testDispatcher,
+                mapOf(
+                    TestData.Companion::class to
+                        Reducer.Factory {
+                            object : Reducer<DataKey<TestData>, TestData> {
+                                @Composable
+                                override fun ReducerScope.reduce(key: DataKey<TestData>): TestData {
+                                    if (enabled) {
+                                        EventEffect<ParentEvent> { count += it.value }
+                                    }
+                                    return TestData(0)
+                                }
+                            }
+                        }
+                ),
+            )
+
+        registry.getState(TestData)
+        advance()
+
+        registry.sendEvent(TestData, ParentEvent(4))
+        assertThat(count).isEqualTo(4)
+
+        enabled = false
+        advance()
+
+        registry.sendEvent(TestData, ParentEvent(4))
+        assertThat(count).isEqualTo(4)
+        registry.dispose()
+    }
+
+    @Test
+    fun sendEvent_afterStateOrRegistryDispose_stopsHandlingImmediately() = transformTest {
+        var handledCount = 0
+        val registry =
+            getTestRegistry(
+                testDispatcher,
+                mapOf(
+                    TestData.Companion::class to
+                        Reducer.Factory {
+                            object : Reducer<DataKey<TestData>, TestData> {
+                                @Composable
+                                override fun ReducerScope.reduce(key: DataKey<TestData>): TestData {
+                                    EventEffect<ParentEvent> { handledCount++ }
+                                    return TestData(0)
+                                }
+                            }
+                        }
+                ),
+            )
+
+        val state = registry.getState(TestData)
+        advance()
+        registry.sendEvent(TestData, ParentEvent(1))
+        assertThat(handledCount).isEqualTo(1)
+
+        // Immediately stops receiving events once the last reference is disposed, even before
+        // advance() runs composition cleanup.
+        state.dispose()
+        registry.sendEvent(TestData, ParentEvent(1))
+        assertThat(handledCount).isEqualTo(1)
+
+        registry.getState(TestData)
+        advance()
+        registry.sendEvent(TestData, ParentEvent(1))
+        assertThat(handledCount).isEqualTo(2)
+
+        registry.dispose()
+        registry.sendEvent(TestData, ParentEvent(1))
+        assertThat(handledCount).isEqualTo(2)
+    }
+
+    @Test
+    fun sendEvent_parameterizedKeys_isolatesHandlers() = transformTest {
+        val handledBy = mutableIntListOf()
+        val registry =
+            getTestRegistry(
+                testDispatcher,
+                mapOf(
+                    ParameterizedTestKey::class to
+                        Reducer.Factory {
+                            object : Reducer<ParameterizedTestKey, TestData> {
+                                @Composable
+                                override fun ReducerScope.reduce(
+                                    key: ParameterizedTestKey
+                                ): TestData {
+                                    EventEffect<ParentEvent> { handledBy.add(key.count) }
+                                    return TestData(key.count)
+                                }
+                            }
+                        }
+                ),
+            )
+
+        registry.getState(ParameterizedTestKey(10))
+        registry.getState(ParameterizedTestKey(20))
+        advance()
+
+        registry.sendEvent(ParameterizedTestKey(20), ParentEvent(1))
+        assertThat(handledBy).isEqualTo(intListOf(20))
+        registry.dispose()
+    }
+
+    @Test
+    fun sendEvent_fromReducerScope_doesNotDispatchToSelf() = transformTest {
+        val log = mutableListOf<String>()
+        lateinit var dispatchFromScope: (Any) -> Unit
+        val registry =
+            getTestRegistry(
+                testDispatcher,
+                mapOf(
+                    TestData.Companion::class to
+                        Reducer.Factory {
+                            object : Reducer<DataKey<TestData>, TestData> {
+                                @Composable
+                                override fun ReducerScope.reduce(key: DataKey<TestData>): TestData {
+                                    EventEffect<ParentEvent> { event ->
+                                        log.add("parent:${event.value}")
+                                        sendEvent(ParentEvent(event.value + 1))
+                                        sendEvent(FollowUpEvent(event.value * 2))
+                                    }
+                                    EventEffect<FollowUpEvent> { event ->
+                                        log.add("followup:${event.value}")
+                                    }
+                                    LaunchedEffect(Unit) {
+                                        sendEvent(ParentEvent(5))
+                                        sendEvent(FollowUpEvent(10))
+                                    }
+                                    dispatchFromScope = { event -> sendEvent(event) }
+                                    return TestData(0)
+                                }
+                            }
+                        }
+                ),
+            )
+
+        registry.getState(TestData)
+        advance()
+
+        // LaunchedEffect calls to ReducerScope.sendEvent must not invoke this reducer's handlers.
+        assertThat(log).isEmpty()
+
+        // Callback calls to ReducerScope.sendEvent must not invoke this reducer's handlers.
+        dispatchFromScope(ParentEvent(3))
+        dispatchFromScope(FollowUpEvent(6))
+        assertThat(log).isEmpty()
+
+        // Registry-level sendEvent delivers to this reducer, while its internal sendEvent calls
+        // neither recurse nor invoke sibling handlers on the same reducer.
+        registry.sendEvent(TestData, ParentEvent(3))
+        assertThat(log).containsExactly("parent:3")
+        registry.dispose()
+    }
+
+    @Test
+    fun sendEvent_arbitraryAnyType_dispatchesWithoutMarkerInterface() = transformTest {
+        val received = mutableListOf<String>()
+        val registry =
+            getTestRegistry(
+                testDispatcher,
+                mapOf(
+                    TestData.Companion::class to
+                        Reducer.Factory {
+                            object : Reducer<DataKey<TestData>, TestData> {
+                                @Composable
+                                override fun ReducerScope.reduce(key: DataKey<TestData>): TestData {
+                                    EventEffect<String> { event -> received.add(event) }
+                                    return TestData(0)
+                                }
+                            }
+                        }
+                ),
+            )
+
+        registry.getState(TestData)
+        advance()
+
+        registry.sendEvent(TestData, "hello")
+        registry.sendEvent(TestData, 123)
+        assertThat(received).containsExactly("hello")
+        registry.dispose()
+    }
+
     private fun getTestRegistry(
         testDispatcher: TestDispatcher,
         reducerFactories: Map<KClass<out DataKey<*>>, Reducer.Factory<*, *>> =
@@ -394,17 +931,27 @@ class DataflowRegistryTest {
 
     private data object UnregisteredKey : DataKey<String>
 
+    private open class ParentEvent(val value: Int)
+
+    private open class ChildSubEvent(value: Int) : ParentEvent(value)
+
+    private class GrandChildSubEvent(value: Int) : ChildSubEvent(value)
+
+    private data class FollowUpEvent(val value: Int)
+
+    private data object UnrelatedEvent
+
     private class TestReducer(private val value: TestData = TestData(0)) :
         Reducer<DataKey<TestData>, TestData> {
         @Composable
-        override fun reduce(key: DataKey<TestData>): TestData {
+        override fun ReducerScope.reduce(key: DataKey<TestData>): TestData {
             return value
         }
     }
 
     private class ParameterizedTestReducer : Reducer<ParameterizedTestKey, TestData> {
         @Composable
-        override fun reduce(key: ParameterizedTestKey): TestData {
+        override fun ReducerScope.reduce(key: ParameterizedTestKey): TestData {
             return TestData(key.count)
         }
     }
