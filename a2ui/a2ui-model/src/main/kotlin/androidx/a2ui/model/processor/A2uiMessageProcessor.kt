@@ -65,7 +65,7 @@ public interface A2uiMessageProcessor {
      * Suspends and continuously processes all incoming messages queued by [processMessage].
      *
      * This method acts as the engine's main processing loop. It should be launched within a
-     * coroutine scope tied to the host application's lifecycle (such as a ViewModel). If this
+     * coroutine scope tied to the host application's lifecycle (such as a `ViewModel`). If this
      * method is not running, any messages passed to [processMessage] will remain queued.
      *
      * When the calling coroutine scope is cancelled, the processing loop will gracefully terminate.

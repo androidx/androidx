@@ -83,11 +83,11 @@ public class A2uiClientEventMessage(
 /**
  * Represents a client-side execution or validation error reported to the server.
  *
- * @property code An error category identifier (such as "VALIDATION_FAILED" or "RUNTIME_ERROR").
+ * @property code An error category identifier (such as "`VALIDATION_FAILED`" or "`RUNTIME_ERROR`").
  * @property surfaceId The unique ID of the surface where the error occurred.
  * @property message A human-readable description of the error.
  * @property context A map containing custom properties and error context (such as the target path).
- *   For validation errors ("VALIDATION_FAILED"), this map must contain exactly the "path" key
+ *   For validation errors ("`VALIDATION_FAILED`"), this map must contain exactly the "path" key
  *   (whose value must be a non-null String) and absolutely nothing else. For other errors, it is
  *   open-ended.
  */

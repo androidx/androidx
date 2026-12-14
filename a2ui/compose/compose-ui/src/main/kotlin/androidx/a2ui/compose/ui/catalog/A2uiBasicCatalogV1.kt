@@ -1057,7 +1057,7 @@ public class A2uiBasicCatalogV1(
      * * `weight` (Number, optional): The relative weight of this component within a Row or Column.
      *   This is similar to the CSS 'flex-grow' property. May only be set when the component is a
      *   direct descendant of a Row or Column. See [WeightProperty].
-     * * `children` (ChildList, required): Defines the children, accepting either an array of
+     * * `children` (`ChildList`, required): Defines the children, accepting either an array of
      *   strings for a fixed set of children, or a template object to generate children from a data
      *   list.
      * * `justify` (String Enum, optional): Defines the arrangement of children along the main axis
@@ -1221,7 +1221,7 @@ public class A2uiBasicCatalogV1(
      * * `weight` (Number, optional): The relative weight of this component within a Row or Column.
      *   This is similar to the CSS 'flex-grow' property. May only be set when the component is a
      *   direct descendant of a Row or Column. See [WeightProperty].
-     * * `children` (ChildList, required): Defines the children, accepting either an array of
+     * * `children` (`ChildList`, required): Defines the children, accepting either an array of
      *   strings for a fixed set of children, or a template object to generate children from a data
      *   list.
      * * `justify` (String Enum, optional): Defines the arrangement of children along the main axis
@@ -1384,8 +1384,8 @@ public class A2uiBasicCatalogV1(
      * * `weight` (Number, optional): The relative weight of this component within a Row or Column.
      *   This is similar to the CSS 'flex-grow' property. May only be set when the component is a
      *   direct descendant of a Row or Column. See [WeightProperty].
-     * * `children` (ChildList, required): Defines the children. Use an array of strings for a fixed
-     *   set of children, or a template object to generate children from a data list.
+     * * `children` (`ChildList`, required): Defines the children. Use an array of strings for a
+     *   fixed set of children, or a template object to generate children from a data list.
      * * `direction` (String Enum, optional): The direction in which the list items are laid out.
      *   Valid options: `"vertical"`, `"horizontal"`. Defaults to `"vertical"`.
      * * `align` (String Enum, optional): Defines the alignment of children along the cross axis.
@@ -1601,8 +1601,8 @@ public class A2uiBasicCatalogV1(
      * * `weight` (Number, optional): The relative weight of this component within a Row or Column.
      *   This is similar to the CSS 'flex-grow' property. May only be set when the component is a
      *   direct descendant of a Row or Column. See [WeightProperty].
-     * * `tabs` (NestedObjectList, required): An array of objects, where each object defines a tab
-     *   with a `title` (Dynamic String) and a `child` (ComponentId) component ID.
+     * * `tabs` (`NestedObjectList`, required): An array of objects, where each object defines a tab
+     *   with a `title` (Dynamic String) and a `child` (`ComponentId`) component ID.
      */
     public interface Tabs : A2uiComponent {
         override val name: String
@@ -2345,8 +2345,8 @@ public class A2uiBasicCatalogV1(
      * * `variant` (String Enum, optional): A hint for how the choice picker should be displayed and
      *   behave. Valid options: `"multipleSelection"`, `"mutuallyExclusive"`. Defaults to
      *   `"mutuallyExclusive"`.
-     * * `options` (NestedObjectList, required): The list of available options to choose from. Each
-     *   item defines `label` (Dynamic String, required) and `value` (String, required).
+     * * `options` (`NestedObjectList`, required): The list of available options to choose from.
+     *   Each item defines `label` (Dynamic String, required) and `value` (String, required).
      * * `value` (Dynamic String List, required): The list of currently selected values. This should
      *   be bound to a string array in the data model.
      * * `displayStyle` (String Enum, optional): The display style of the component. Valid options:

@@ -30,7 +30,7 @@ import androidx.annotation.RestrictTo
  * Interface to open a URL.
  *
  * The implementation of this interface should be provided by the platform (e.g., using Android's
- * Intent.ACTION_VIEW).
+ * [android.content.Intent.ACTION_VIEW]).
  */
 public fun interface A2uiUrlOpener {
     /**
