@@ -170,7 +170,7 @@ fun DeviceConfigurationOverrideUiMode() {
         DeviceConfigurationOverride.UiMode(Configuration.UI_MODE_TYPE_CAR)
     ) {
         // will be Configuration.UI_MODE_TYPE_CAR
-        LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK
+        val _ = LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK
     }
 }
 

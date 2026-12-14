@@ -107,7 +107,7 @@ open public class RFloat : Number {
     }
 
     public fun flush(): RFloat {
-        toFloat()
+        val _ = toFloat()
         return this
     }
 

@@ -138,7 +138,7 @@ fun ButtonGroupWithCustomItemSample() {
                 },
                 menuContent = {
                     DropdownMenuItem(
-                        leadingIcon = { checkedIcons[index] },
+                        leadingIcon = { Icon(checkedIcons[index], contentDescription = null) },
                         text = { Text(label) },
                         onClick = {},
                         interactionSource = interactionSources[index],

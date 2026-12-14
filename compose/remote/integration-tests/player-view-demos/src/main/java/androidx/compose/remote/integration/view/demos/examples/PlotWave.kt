@@ -353,7 +353,7 @@ private fun RemoteComposeContextAndroid.axis(
     val xRange = maxX - minX
     val yRange = maxY - minY
     yRange.flush()
-    xRange.toFloat()
+    val _ = xRange.toFloat()
 
     val majorStepX = niceIncrement(xRange, 3)
     val insertX = 100f

@@ -279,10 +279,11 @@ internal class AndroidAutofillManager(
                         ?.action
                         ?.invoke(AnnotatedString(AutofillApi26Helper.textValue(value).toString()))
                 // Try to use the `onFillData` action
-                semanticsConfig
-                    .getOrNull(SemanticsActions.OnFillData)
-                    ?.action
-                    ?.invoke(AndroidFillableData(value))
+                val _ =
+                    semanticsConfig
+                        .getOrNull(SemanticsActions.OnFillData)
+                        ?.action
+                        ?.invoke(AndroidFillableData(value))
             }
         }
     }

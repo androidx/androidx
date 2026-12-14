@@ -1586,7 +1586,7 @@ internal open class RcScopeImpl(internal val writer: RemoteComposeWriter) : RcSc
         val scope = RcActionScopeImpl()
         scope.block()
         val actions = scope.build(writer)
-        actions.map { writer.addAction(it) }
+        actions.forEach { writer.addAction(it) }
         writer.endRunActions()
     }
 

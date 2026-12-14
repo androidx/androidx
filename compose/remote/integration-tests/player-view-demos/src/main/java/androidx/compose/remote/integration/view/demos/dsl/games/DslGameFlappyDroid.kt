@@ -48,8 +48,6 @@ import androidx.compose.remote.creation.profile.RcPlatformProfiles
 @Suppress("RestrictedApiAndroidX")
 fun dslGameFlappyDroid(): ByteArray {
     return createRcBuffer(RcProfile(RcPlatformProfiles.ANDROIDX)) {
-        floatArrayOf()
-
         Box(modifier = Modifier.fillMaxSize()) {
             Canvas(modifier = Modifier.fillMaxSize().onClick {}) {
                 val w = componentWidth()
