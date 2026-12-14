@@ -132,6 +132,9 @@ public class SolverVariable implements Comparable<SolverVariable> {
         mType = type;
     }
 
+    /**
+     * @param type the type of the variable
+     */
     public SolverVariable(Type type, String prefix) {
         mType = type;
         if (INTERNAL_DEBUG) {

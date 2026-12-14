@@ -204,6 +204,10 @@ public class ConstraintWidgetContainer extends WidgetContainer {
         super(width, height);
     }
 
+    /**
+     * @param width width of the layout
+     * @param height height of the layout
+     */
     public ConstraintWidgetContainer(String debugName, int width, int height) {
         super(width, height);
         setDebugName(debugName);
