@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import androidx.build.AndroidXConfig
 import androidx.build.SoftwareType
 import androidx.build.PlatformIdentifier
 
@@ -45,16 +46,27 @@ androidXMultiplatform {
       implementation(project(":kruth:kruth"))
     }
 
-    androidDeviceTest.dependencies {
-      implementation(libs.espressoCore)
-      implementation(libs.junit)
-      implementation(libs.testExtJunit)
-      implementation(libs.testRules)
-      implementation(libs.testRunner)
-      implementation(libs.truth)
-      implementation("androidx.graphics:graphics-path:1.0.1")
-      implementation(project(":ink:ink-brush"))
-      implementation(project(":ink:ink-strokes"))
+    create("androidTest") {
+      dependsOn(jvmAndAndroidTest)
+      dependencies {
+        implementation(libs.junit)
+        implementation(libs.testExtJunit)
+        implementation(libs.testRunner)
+        implementation(libs.truth)
+        implementation(project(":ink:ink-brush"))
+        implementation(project(":ink:ink-strokes"))
+      }
+    }
+
+    androidHostTest.dependsOn(androidTest)
+
+    androidDeviceTest {
+      dependsOn(androidTest)
+      dependencies {
+        implementation(libs.espressoCore)
+        implementation(libs.testRules)
+        implementation("androidx.graphics:graphics-path:1.0.1")
+      }
     }
   }
 }
@@ -64,12 +76,15 @@ androidx {
     type = SoftwareType.PUBLISHED_LIBRARY
     inceptionYear = "2024"
     description = "Create beautiful strokes"
+    enableRobolectric()
     usePlatformSpecificCacheForJvmTests = true
 }
 
-// TODO: b/374774638 - Run tests on host as well as device.
-afterEvaluate {
-    project.tasks.named("testAndroidHostTest").configure {
-        it.enabled = false
+def jvmNativePrebuilts = files(new File(AndroidXConfig.getPrebuiltsRoot(project), "androidx/ink/jvm"))
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.hostTests.values().forEach { hostTest ->
+            hostTest.configureTestTask { it.classpath += jvmNativePrebuilts }
+        }
     }
 }
