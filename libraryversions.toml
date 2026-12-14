@@ -353,7 +353,7 @@ WEAR_WATCHFACE = "1.4.0-alpha01"
 
 WEAR_WATCHFACEPUSH = "1.0.0-rc01"
 
-WEB = "1.0.0-alpha02"
+WEB = "1.0.0-alpha03"
 
 WEBGPU = "1.0.0-alpha06"
 
