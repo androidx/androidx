@@ -29,6 +29,7 @@ import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
+import org.gradle.api.provider.ProviderFactory
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
@@ -50,6 +51,8 @@ abstract class FtlRunner : DefaultTask() {
     }
 
     @get:Inject abstract val execOperations: ExecOperations
+
+    @get:Inject abstract val providers: ProviderFactory
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
@@ -154,14 +157,6 @@ abstract class FtlRunner : DefaultTask() {
                 "gs://androidx-ftl-test-results/github-ci-action/placeholderApp/" +
                     "1297efeb51398f19a36588c7f43d0463d4ff7c7501c4d8579fb03db54156e6c9.apk"
             }
-        try {
-            execOperations.printCommandAndExec { it.commandLine("gcloud", "--version") }
-        } catch (_: Exception) {
-            throw Exception(
-                "Missing gcloud, please follow go/androidx-onboarding#remote-build-cache to set it up"
-            )
-        }
-
         val filterList = buildList {
             if (className.isPresent) add("class ${className.get()}")
             if (packageName.isPresent) add("package ${packageName.get()}")
@@ -189,6 +184,61 @@ abstract class FtlRunner : DefaultTask() {
             } else {
                 false
             }
+
+        if (instrumentInPcc) {
+            val exitCode =
+                FtlApiRunner()
+                    .run(
+                        FtlRunConfig(
+                            project = "androidx-dev-prod",
+                            resultsBucket = "gs://androidx-dev-prod-test-results",
+                            appApk = appApkPath,
+                            testApk = testApkPath,
+                            devices = devices.map { "model=$it,locale=en_US,orientation=portrait" },
+                            testTargets = filterList,
+                            instrumentInPrivateComputeCore = true,
+                            envVars =
+                                instrumentationArgs.orNull
+                                    ?.split(",")
+                                    ?.filter { it.isNotBlank() }
+                                    .orEmpty(),
+                            directoriesToPull =
+                                if (shouldPull) {
+                                    listOf(
+                                        "/sdcard/Android/data/${apkPackageName.get()}/cache/androidx_screenshots"
+                                    )
+                                } else {
+                                    emptyList()
+                                },
+                            testTimeout = testTimeout.orNull ?: "900s",
+                            shardCount = shardCount.orNull,
+                            accessToken = providers.environmentVariable("ACCESS_TOKEN").orNull,
+                            credentialsPath =
+                                providers
+                                    .environmentVariable("GOOGLE_APPLICATION_CREDENTIALS")
+                                    .orNull,
+                            proxyUrl =
+                                listOf("HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy")
+                                    .firstNotNullOfOrNull {
+                                        providers.environmentVariable(it).orNull?.takeIf { v ->
+                                            v.isNotBlank()
+                                        }
+                                    },
+                        )
+                    )
+            if (exitCode != 0) {
+                throw RuntimeException("FTL test matrix failed with exit code $exitCode")
+            }
+            return
+        }
+
+        try {
+            execOperations.printCommandAndExec { it.commandLine("gcloud", "--version") }
+        } catch (_: Exception) {
+            throw Exception(
+                "Missing gcloud, please follow go/androidx-onboarding#remote-build-cache to set it up"
+            )
+        }
 
         val needsBeta = shardCount.isPresent
         execOperations.printCommandAndExec {
@@ -223,7 +273,6 @@ abstract class FtlRunner : DefaultTask() {
                     if (shardCount.isPresent) shardCount.get() else null,
                     if (instrumentationArgs.isPresent) "--environment-variables" else null,
                     if (instrumentationArgs.isPresent) instrumentationArgs.get() else null,
-                    if (instrumentInPcc) "--instrument-in-private-compute-core=true" else null,
                 ) + getDeviceArguments()
             )
         }
