@@ -65,10 +65,10 @@ class RemoteStateTest {
         var configurableWidthId = 0
         var configurableWidth2Id = 0
 
-        setContent(
-            remoteCreationDisplayInfo =
-                createRemoteCreationDisplayInfo(ApplicationProvider.getApplicationContext())
-        ) {
+        setUpDisplayInfo(
+            createRemoteCreationDisplayInfo(ApplicationProvider.getApplicationContext())
+        )
+        setContent {
             RemoteColumn(modifier = RemoteModifier.size(100.rdp)) {
                 val creationState = LocalRemoteComposeCreationState.current
 
@@ -110,10 +110,10 @@ class RemoteStateTest {
         var namedId1 = 0
         var namedId2 = 0
 
-        setContent(
-            remoteCreationDisplayInfo =
-                createRemoteCreationDisplayInfo(ApplicationProvider.getApplicationContext())
-        ) {
+        setUpDisplayInfo(
+            createRemoteCreationDisplayInfo(ApplicationProvider.getApplicationContext())
+        )
+        setContent {
             RemoteColumn(modifier = RemoteModifier.size(100.rdp)) {
                 val valString = "Hello".rs
 

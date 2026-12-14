@@ -37,41 +37,90 @@ import kotlinx.coroutines.test.TestResult
 /**
  * Provides a scope with Remote Compose content playback helpers.
  *
- * Call [setContent] with a [RemoteCreationDisplayInfo] instead of instantiating
- * [RemoteContentTester] manually.
+ * Call [setUpDisplayInfo] (and optionally [setUpCreation] and [setUpPlayer]) to configure the
+ * scope, then call [setContent] with a composable instead of instantiating [RemoteContentTester]
+ * manually:
+ * ```
+ * runRemoteComposeUiTest {
+ *     setUpDisplayInfo(RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160))
+ *     setUpCreation(profile = profile)
+ *     setUpPlayer(player = player)
+ *     setContent { RemoteBox(modifier = RemoteModifier.fillMaxSize()) }
+ * }
+ * ```
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public open class RemoteComposeUiTest internal constructor(composeTest: ComposeUiTest) {
 
     internal val tester: RemoteContentTester = RemoteContentTester(composeTest)
 
-    /** Captures and plays [composable] as the content of the test host. */
-    public fun setContent(
-        remoteCreationDisplayInfo: RemoteCreationDisplayInfo,
+    /**
+     * Sets the display info that [setContent] uses to capture the content and size the player.
+     *
+     * @param remoteCreationDisplayInfo display info used to capture the content and whose width and
+     *   height in dp become the player size
+     * @throws IllegalStateException if content has already been set
+     */
+    public fun setUpDisplayInfo(remoteCreationDisplayInfo: RemoteCreationDisplayInfo) {
+        tester.setUpDisplayInfo(remoteCreationDisplayInfo)
+    }
+
+    /**
+     * Configures how [setContent] captures the content.
+     *
+     * Each call replaces the whole creation configuration, so a parameter that is left out goes
+     * back to its default.
+     *
+     * @param profile [Profile] used to capture the content
+     * @param writerEvents [RemoteWriterEvents] used to capture the content
+     * @param clock [RemoteClock] used to capture the content
+     * @param onCoreDocumentCreated callback invoked with the captured [CoreDocument]
+     * @param composableWrapper wrapper composable invoked around the capture of the content
+     * @throws IllegalStateException if content has already been set
+     */
+    public fun setUpCreation(
         profile: Profile = RcPlatformProfiles.ANDROIDX,
         writerEvents: RemoteWriterEvents = RemoteWriterEvents(),
         clock: RemoteClock = RemoteClock.SYSTEM,
-        creationComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
-            it()
-        },
         onCoreDocumentCreated: ((CoreDocument) -> Unit)? = null,
-        player: RemoteBaseContentTester.Player = DefaultContentPlayer,
-        playComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
-            it()
-        },
-        composable: @RemoteComposable @Composable () -> Unit,
+        composableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = { it() },
     ) {
-        tester.setContent(
-            remoteCreationDisplayInfo = remoteCreationDisplayInfo,
+        tester.setUpCreation(
             profile = profile,
             writerEvents = writerEvents,
             clock = clock,
-            creationComposableWrapper = creationComposableWrapper,
             onCoreDocumentCreated = onCoreDocumentCreated,
-            player = player,
-            playComposableWrapper = playComposableWrapper,
-            composable = composable,
+            composableWrapper = composableWrapper,
         )
+    }
+
+    /**
+     * Configures how [setContent] plays the content.
+     *
+     * Each call replaces the whole player configuration, so a parameter that is left out goes back
+     * to its default.
+     *
+     * @param player [RemoteBaseContentTester.Player] used to render the captured document; receives
+     *   the width and height in dp of the display info set with [setUpDisplayInfo]
+     * @param composableWrapper wrapper composable invoked around the player content
+     * @throws IllegalStateException if content has already been set
+     */
+    public fun setUpPlayer(
+        player: RemoteBaseContentTester.Player = DefaultContentPlayer,
+        composableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = { it() },
+    ) {
+        tester.setUpPlayer(player = player, composableWrapper = composableWrapper)
+    }
+
+    /**
+     * Captures and plays [composable] as the content of the test host, using the configuration set
+     * with [setUpDisplayInfo], [setUpCreation] and [setUpPlayer].
+     *
+     * @param composable Remote Compose content to capture and play
+     * @throws IllegalStateException if [setUpDisplayInfo] has not been called
+     */
+    public fun setContent(composable: @RemoteComposable @Composable () -> Unit) {
+        tester.setContent(composable)
     }
 }
 

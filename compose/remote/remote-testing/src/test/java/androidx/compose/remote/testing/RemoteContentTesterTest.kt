@@ -31,6 +31,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertFailsWith
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -78,6 +79,100 @@ class RemoteContentTesterTest {
         assertThat(bitmap.width).isEqualTo(130)
         assertThat(bitmap.height).isEqualTo(90)
         assertThat(bitmap.getPixel(65, 45)).isEqualTo(Color.Yellow.toArgb())
+    }
+
+    @Test
+    fun setContent_withConfiguredDisplayInfo_rendersAndCaptures() {
+        contentTester.setUpDisplayInfo(
+            RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
+        )
+
+        contentTester.setContent {
+            RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
+        }
+
+        val bitmap = contentTester.captureRootToImage().asAndroidBitmap()
+        assertThat(bitmap.width).isEqualTo(120)
+        assertThat(bitmap.height).isEqualTo(80)
+        assertThat(bitmap.getPixel(60, 40)).isEqualTo(Color.Red.toArgb())
+    }
+
+    @Test
+    fun setContent_parameterizedAfterSetUpDisplayInfo_throwsIllegalStateException() {
+        val displayInfo = RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
+        contentTester.setUpDisplayInfo(displayInfo)
+
+        val exception =
+            assertFailsWith<IllegalStateException> {
+                contentTester.setContent(displayInfo) {
+                    RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
+                }
+            }
+
+        assertThat(exception).hasMessageThat().contains("cannot be combined")
+    }
+
+    @Test
+    fun setContent_parameterizedAfterSetUpPlayer_throwsIllegalStateException() {
+        val displayInfo = RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
+        contentTester.setUpPlayer()
+
+        val exception =
+            assertFailsWith<IllegalStateException> {
+                contentTester.setContent(displayInfo) {
+                    RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
+                }
+            }
+
+        assertThat(exception).hasMessageThat().contains("cannot be combined")
+    }
+
+    @Test
+    fun setContent_parameterizedAfterSetUpCreation_throwsIllegalStateException() {
+        val displayInfo = RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
+        contentTester.setUpCreation()
+
+        val exception =
+            assertFailsWith<IllegalStateException> {
+                contentTester.setContent(displayInfo) {
+                    RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
+                }
+            }
+
+        assertThat(exception).hasMessageThat().contains("cannot be combined")
+    }
+
+    @Test
+    fun setUpDisplayInfo_calledDuringSetContent_throwsIllegalStateException() {
+        val displayInfo = RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
+        var callbackException: IllegalStateException? = null
+
+        contentTester.setContent(
+            remoteCreationDisplayInfo = displayInfo,
+            onCoreDocumentCreated = {
+                callbackException = assertFailsWith { contentTester.setUpDisplayInfo(displayInfo) }
+            },
+        ) {
+            RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
+        }
+        contentTester.captureRootToImage()
+
+        assertThat(callbackException).hasMessageThat().contains("setUpDisplayInfo")
+    }
+
+    @Test
+    @Config(qualifiers = "420dpi")
+    fun setContent_withHighDensityDisplayInfo_playsAtLogicalDpSize() {
+        contentTester.setContent(
+            RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 420)
+        ) {
+            RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
+        }
+
+        val bitmap = contentTester.captureRootToImage().asAndroidBitmap()
+        assertThat(bitmap.width).isEqualTo(120)
+        assertThat(bitmap.height).isEqualTo(80)
+        assertThat(bitmap.getPixel(60, 40)).isEqualTo(Color.Red.toArgb())
     }
 }
 

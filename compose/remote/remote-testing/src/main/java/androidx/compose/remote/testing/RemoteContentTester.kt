@@ -17,20 +17,28 @@
 package androidx.compose.remote.testing
 
 import androidx.annotation.RestrictTo
+import androidx.compose.foundation.layout.size
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.RemoteClock
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.RemoteWriterEvents
+import androidx.compose.remote.creation.compose.capture.heightDp
+import androidx.compose.remote.creation.compose.capture.widthDp
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
+import androidx.compose.remote.player.compose.ExperimentalRemotePlayerApi
+import androidx.compose.remote.player.compose.RemoteComposePlayerFlags
 import androidx.compose.remote.player.compose.RemoteDocumentPlayer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /**
  * Tests Remote Compose content creation and playback in [ComposeContentTestRule] or
@@ -38,10 +46,21 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
  *
  * Instead of calling [ComposeContentTestRule.setContent] or [ComposeUiTest.setContent] directly,
  * call [setContent] on this tester.
+ *
+ * Functions whose names start with `setUp` configure [setContent] when it is called with only a
+ * composable. Once any `setUp` function has been called, calling the parameterized [setContent]
+ * overload throws [IllegalStateException] instead of ignoring the configuration.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class RemoteContentTester
 internal constructor(internal val baseTester: RemoteBaseContentTester) {
+
+    private var displayInfo: RemoteCreationDisplayInfo? = null
+    private var creationConfig: CreationConfig = CreationConfig()
+
+    init {
+        baseTester.setDefaultPlayer(DefaultContentPlayer)
+    }
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public constructor(
@@ -50,7 +69,98 @@ internal constructor(internal val baseTester: RemoteBaseContentTester) {
 
     public constructor(composeTest: ComposeUiTest) : this(RemoteBaseContentTester(composeTest))
 
-    /** Captures and plays [composable] as the content of the test host. */
+    /**
+     * Sets the display info that [setContent] uses to capture the content and size the player when
+     * it is called with only a composable.
+     *
+     * @param remoteCreationDisplayInfo display info used to capture the content and whose width and
+     *   height in dp become the player size
+     * @throws IllegalStateException if content has already been set
+     */
+    public fun setUpDisplayInfo(remoteCreationDisplayInfo: RemoteCreationDisplayInfo) {
+        baseTester.checkContentNotSet("setUpDisplayInfo")
+        displayInfo = remoteCreationDisplayInfo
+        baseTester.setUpSize(
+            Size(
+                remoteCreationDisplayInfo.widthDp.value,
+                remoteCreationDisplayInfo.heightDp.value,
+            )
+        )
+    }
+
+    /**
+     * Configures how [setContent] captures the content when it is called with only a composable.
+     *
+     * Each call replaces the whole creation configuration, so a parameter that is left out goes
+     * back to its default.
+     *
+     * @param profile [Profile] used to capture the content
+     * @param writerEvents [RemoteWriterEvents] used to capture the content
+     * @param clock [RemoteClock] used to capture the content
+     * @param onCoreDocumentCreated callback invoked with the captured [CoreDocument]
+     * @param composableWrapper wrapper composable invoked around the capture of the content
+     * @throws IllegalStateException if content has already been set
+     */
+    public fun setUpCreation(
+        profile: Profile = RcPlatformProfiles.ANDROIDX,
+        writerEvents: RemoteWriterEvents = RemoteWriterEvents(),
+        clock: RemoteClock = RemoteClock.SYSTEM,
+        onCoreDocumentCreated: ((CoreDocument) -> Unit)? = null,
+        composableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = { it() },
+    ) {
+        baseTester.checkContentNotSet("setUpCreation")
+        creationConfig =
+            CreationConfig(
+                profile = profile,
+                writerEvents = writerEvents,
+                clock = clock,
+                onCoreDocumentCreated = onCoreDocumentCreated,
+                composableWrapper = composableWrapper,
+            )
+        baseTester.markExplicitSetUp()
+    }
+
+    /**
+     * Configures how [setContent] plays the content when it is called with only a composable. See
+     * [RemoteBaseContentTester.setUpPlayer].
+     */
+    public fun setUpPlayer(
+        player: RemoteBaseContentTester.Player = DefaultContentPlayer,
+        composableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = { it() },
+    ) {
+        baseTester.setUpPlayer(player = player, composableWrapper = composableWrapper)
+    }
+
+    /**
+     * Captures and plays [composable] as the content of the test host, using the configuration set
+     * with [setUpDisplayInfo], [setUpCreation] and [setUpPlayer]. See
+     * [RemoteBaseContentTester.setContent].
+     */
+    public fun setContent(composable: @RemoteComposable @Composable () -> Unit) {
+        val configuredDisplayInfo =
+            checkNotNull(displayInfo) {
+                "setUpDisplayInfo must be called before setContent(composable)."
+            }
+        val config = creationConfig
+        baseTester.setDefaultCreation(
+            creation =
+                DefaultContentCreation(
+                    remoteCreationDisplayInfo = configuredDisplayInfo,
+                    profile = config.profile,
+                    writerEvents = config.writerEvents,
+                    clock = config.clock,
+                ),
+            onCoreDocumentCreated = config.onCoreDocumentCreated,
+            composableWrapper = config.composableWrapper,
+        )
+        baseTester.setContent(composable)
+    }
+
+    /**
+     * Captures and plays [composable] as the content of the test host.
+     *
+     * @throws IllegalStateException if any `setUp` function has been called
+     */
     public fun setContent(
         remoteCreationDisplayInfo: RemoteCreationDisplayInfo,
         profile: Profile = RcPlatformProfiles.ANDROIDX,
@@ -79,14 +189,23 @@ internal constructor(internal val baseTester: RemoteBaseContentTester) {
             player = player,
             size =
                 Size(
-                    remoteCreationDisplayInfo.width.toFloat(),
-                    remoteCreationDisplayInfo.height.toFloat(),
+                    remoteCreationDisplayInfo.widthDp.value,
+                    remoteCreationDisplayInfo.heightDp.value,
                 ),
             playComposableWrapper = playComposableWrapper,
             composable = composable,
         )
     }
 }
+
+/** Creation configuration that [RemoteContentTester.setUpCreation] stores for `setContent`. */
+private class CreationConfig(
+    val profile: Profile = RcPlatformProfiles.ANDROIDX,
+    val writerEvents: RemoteWriterEvents = RemoteWriterEvents(),
+    val clock: RemoteClock = RemoteClock.SYSTEM,
+    val onCoreDocumentCreated: ((CoreDocument) -> Unit)? = null,
+    val composableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = { it() },
+)
 
 internal class DefaultContentCreation(
     private val remoteCreationDisplayInfo: RemoteCreationDisplayInfo,
@@ -108,12 +227,19 @@ internal class DefaultContentCreation(
 }
 
 internal object DefaultContentPlayer : RemoteBaseContentTester.Player {
+    @OptIn(ExperimentalRemotePlayerApi::class)
     @Composable
     override fun Play(document: RecordedDocument, size: Size) {
         RemoteDocumentPlayer(
             document = document.coreDocument,
-            documentWidth = size.width.toInt(),
-            documentHeight = size.height.toInt(),
+            documentWidth = size.width.roundToInt(),
+            documentHeight = size.height.roundToInt(),
+            modifier =
+                if (RemoteComposePlayerFlags.shouldPlayerWrapContentSize) {
+                    Modifier
+                } else {
+                    Modifier.size(size.width.dp, size.height.dp)
+                },
         )
     }
 }
