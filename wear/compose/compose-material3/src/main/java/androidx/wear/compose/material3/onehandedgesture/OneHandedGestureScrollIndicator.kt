@@ -58,6 +58,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -236,9 +237,7 @@ public class OneHandedGestureScrollIndicatorState @RememberInComposition constru
             // animation
             val gestureIndicator =
                 gestureManager.getRegisteredGestureIndicator(gestureConfiguration)
-            gestureIndicator?.let { indicator ->
-                gestureManager.runIndicator { performAnimation(indicator) }
-            }
+            gestureIndicator?.let { coroutineScope { performAnimation(it) } }
         }
     }
 
