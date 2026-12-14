@@ -52,7 +52,7 @@ import java.lang.reflect.Method
  * [android.os.Debug.startMethodTracing]. In particular, it enables tracing of events that occur
  * across multiple processes.
  *
- * For information see [Overview of system tracing]({@docRoot}studio/profile/systrace/).
+ * For information see <a href="{@docRoot}studio/profile/systrace/">Overview of system tracing</a>.
  */
 public actual object Trace {
 

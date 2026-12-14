@@ -258,8 +258,8 @@ public interface LifecycleCameraProvider : CameraProvider {
      * To set up concurrent camera, call [availableConcurrentCameraInfos] to get the list of
      * available combinations of concurrent cameras. Each sub-list contains the [CameraInfo]s for a
      * combination of cameras that can be operated concurrently. Each camera can have its own
-     * [UseCase]s and [LifecycleOwner]. See
-     * [CameraX lifecycles]({@docRoot}training/camerax/architecture#lifecycles)
+     * [UseCase]s and [LifecycleOwner]. See <a
+     * href="{@docRoot}training/camerax/architecture#lifecycles">CameraX lifecycles</a>
      *
      * There are two modes:
      * 1. Non-Composition mode: These [SingleCameraConfig]s have different preview and video capture
