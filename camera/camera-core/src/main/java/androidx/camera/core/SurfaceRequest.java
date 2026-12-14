@@ -78,8 +78,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * <li>If the connection is established, the surface requester can get the {@link Surface} through
  * {@link #getDeferrableSurface()} and start to send frame data.
  * <li>If for some reason the provided {@link Surface} is no longer valid (e.g. when the
- * SurfaceView destroys its surface due to page being slid out in ViewPager2), the surface
- * provider can use {@link #invalidate()} method to inform the surface requester and the
+ * {@link SurfaceView} destroys its surface due to page being slid out in {@code ViewPager2}), the
+ * surface provider can use {@link #invalidate()} method to inform the surface requester and the
  * established connection will be closed.
  * <li>The surface requester will re-send a new {@code SurfaceRequest} to establish a new
  * connection.
@@ -539,8 +539,8 @@ public final class SurfaceRequest {
      * <p>This may be called in the case where the application may be shutting down and a
      * surface will never be produced to fulfill the request.
      *
-     * <p>This should always be called as soon as it is known that the request will not
-     * be fulfilled. Failure to complete the SurfaceRequest via {@code willNotProvideSurface()}
+     * <p>This should always be called as soon as it is known that the request will not be
+     * fulfilled. Failure to complete the {@link SurfaceRequest} via {@code willNotProvideSurface()}
      * or {@link #provideSurface(Surface, Executor, Consumer)} may cause long delays in shutting
      * down the camera.
      *
@@ -595,21 +595,21 @@ public final class SurfaceRequest {
      * Invalidates the previously provided {@link Surface} to provide a new {@link Surface}.
      *
      * <p>Call this method to inform the surface requester that the previously provided
-     * {@link Surface} is no longer valid (e.g. when the SurfaceView destroys its surface due to
-     * page being slid out in ViewPager2) and should re-send a {@link SurfaceRequest} to obtain a
-     * new {@link Surface}.
+     * {@link Surface} is no longer valid (e.g. when the {@link SurfaceView} destroys its surface
+     * due to page being slid out in {@code ViewPager2}) and should re-send a
+     * {@link SurfaceRequest} to obtain a new {@link Surface}.
      *
      * <p>Calling this method will cause the camera to be reconfigured. The app should call this
      * method when the surface provider is ready to provide a new {@link Surface}. (e.g. a
-     * SurfaceView's surface is created when its window is visible.)
+     * {@link SurfaceView}'s surface is created when its window is visible.)
      *
      * <p>If the provided {@link Surface} was already invalidated, invoking this method will return
      * {@code false}, and will have no effect. The surface requester will not be notified again, so
      * there will not be another {@link SurfaceRequest}.
      *
      * <p>Calling this method without {@link #provideSurface(Surface, Executor, Consumer)}
-     * (regardless of whether @link #willNotProvideSurface()} has been called) will still trigger
-     * the surface requester to re-send a {@link SurfaceRequest}.
+     * (regardless of whether {@link #willNotProvideSurface()} has been called) will still
+     * trigger the surface requester to re-send a {@link SurfaceRequest}.
      *
      * <p>Since calling this method also means that the {@link SurfaceRequest} will not be
      * fulfilled, if the {@link SurfaceRequest} has not responded, it will respond as if calling
@@ -887,7 +887,7 @@ public final class SurfaceRequest {
      * {@link SurfaceRequest#provideSurface}. The info is based on the camera sensor rotation,
      * preview target rotation and the {@link ViewPort} associated with the {@link Preview}. The
      * application of the info depends on the source of the {@link Surface}. For detailed example,
-     * please check out the source code of PreviewView in androidx.camera.view artifact.
+     * please check out the source code of {@code PreviewView} in androidx.camera.view artifact.
      *
      * <p> The info is also needed to transform coordinates across use cases. In a face detection
      * example, one common scenario is running a face detection algorithm against a
@@ -953,7 +953,7 @@ public final class SurfaceRequest {
          * without needing this value. For {@link SurfaceView}, it automatically corrects the
          * preview to match the display rotation. For {@link TextureView}, the only additional
          * rotation needed is the display rotation. For detailed example, please check out the
-         * source code of PreviewView in androidx.camera .view artifact.
+         * source code of {@code PreviewView} in androidx.camera .view artifact.
          *
          * @return The rotation in degrees which will be a value in {0, 90, 180, 270}.
          * @see Preview#setTargetRotation(int)

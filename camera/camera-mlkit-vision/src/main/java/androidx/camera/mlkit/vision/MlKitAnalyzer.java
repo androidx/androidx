@@ -108,15 +108,16 @@ public class MlKitAnalyzer implements ImageAnalysis.Analyzer {
      *
      * <p>The list of detectors will be invoked sequentially in order.
      *
-     * <p>When the targetCoordinateSystem is {@link ImageAnalysis#COORDINATE_SYSTEM_ORIGINAL}, the
-     * output coordinate system is defined by ML Kit, which is the buffer with rotation applied. For
-     * example, if {@link ImageProxy#getHeight()} is {@code h} and the rotation is 90°, (0, 0) in
-     * the result maps to the pixel (0, h) in the original buffer.
+     * <p>When the {@code targetCoordinateSystem} is
+     * {@link ImageAnalysis#COORDINATE_SYSTEM_ORIGINAL}, the output coordinate system is defined by
+     * ML Kit, which is the buffer with rotation applied. For example, if
+     * {@link ImageProxy#getHeight()} is {@code h} and the rotation is 90°, (0, 0) in the result
+     * maps to the pixel (0, h) in the original buffer.
      *
      * <p>The constructor throws {@link IllegalArgumentException} if
-     * {@code Detector#getDetectorType()} is TYPE_SEGMENTATION and {@code targetCoordinateSystem}
-     * is COORDINATE_SYSTEM_ORIGINAL. Currently ML Kit does not support transformation with
-     * segmentation.
+     * {@code Detector#getDetectorType()} is {@code TYPE_SEGMENTATION} and
+     * {@code targetCoordinateSystem} is {@link ImageAnalysis#COORDINATE_SYSTEM_ORIGINAL}.
+     * Currently ML Kit does not support transformation with segmentation.
      *
      * @param detectors              list of ML Kit {@link Detector}.
      * @param targetCoordinateSystem e.g. {@link ImageAnalysis#COORDINATE_SYSTEM_ORIGINAL}

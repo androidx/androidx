@@ -196,7 +196,7 @@ import java.util.concurrent.atomic.AtomicReference;
  *
  * <p>Once the recorder is attached to a video source as a {@link VideoOutput}, e.g. using it to
  * create a {@link VideoCapture} by calling {@link VideoCapture#withOutput(VideoOutput)}, a new
- * recording can be generated with one of the prepareRecording methods, such as
+ * recording can be generated with one of the {@code prepareRecording} methods, such as
  * {@link #prepareRecording(Context, MediaStoreOutputOptions)}. The {@link PendingRecording} class
  * then can be used to adjust per-recording settings and to start the recording. It also requires
  * passing a listener to {@link PendingRecording#start(Executor, Consumer)} to
@@ -3751,7 +3751,7 @@ public final class Recorder implements VideoOutput {
      *
      * <p>{@link VideoCapabilities} provides methods to query supported dynamic ranges and
      * qualities. This information can be used for things like checking if HDR is supported for
-     * configuring VideoCapture to record HDR video.
+     * configuring {@link VideoCapture} to record HDR video.
      *
      * <p>The source of the returned {@link VideoCapabilities} is
      * {@link #VIDEO_CAPABILITIES_SOURCE_CAMCORDER_PROFILE}. To get a {@link VideoCapabilities}
@@ -3772,7 +3772,7 @@ public final class Recorder implements VideoOutput {
      *
      * <p>{@link VideoCapabilities} provides methods to query supported dynamic ranges and
      * qualities. This information can be used for things like checking if HDR is supported for
-     * configuring VideoCapture to record HDR video.
+     * configuring {@link VideoCapture} to record HDR video.
      *
      * <p>This method provides an aggregated view of the combined capabilities of the
      * selected camera and the device's video encoder for the specified format. It allows
@@ -3802,7 +3802,7 @@ public final class Recorder implements VideoOutput {
      *
      * <p>{@link VideoCapabilities} provides methods to query supported dynamic ranges and
      * qualities. This information can be used for things like checking if HDR is supported for
-     * configuring VideoCapture to record HDR video.
+     * configuring {@link VideoCapture} to record HDR video.
      *
      * <p>The possible video capabilities sources include
      * {@link #VIDEO_CAPABILITIES_SOURCE_CAMCORDER_PROFILE} and
@@ -4791,19 +4791,19 @@ public final class Recorder implements VideoOutput {
          * Sets the video aspect ratio of this Recorder.
          *
          * <p>The final video resolution will be based on the input aspect ratio and the
-         * QualitySelector in {@link #setQualitySelector(QualitySelector)}. Both settings will be
+         * {@link QualitySelector} in {@link #setQualitySelector(QualitySelector)}. Both settings will be
          * respected. For example, if the aspect ratio is 4:3 and the preferred quality in
-         * QualitySelector is HD, then a HD quality resolution with 4:3 aspect ratio such as
+         * {@link QualitySelector} is HD, then a HD quality resolution with 4:3 aspect ratio such as
          * 1280x960 or 960x720 will be used. CameraX will choose an appropriate one depending on
          * the resolutions supported by the camera and the codec capabilities. With this setting,
          * no other aspect ratios (such as 16:9) will be used, nor any other qualities (such as
          * UHD, FHD and SD). If no resolution with the settings can be found, it will fail to
-         * bind VideoCapture. Therefore, a recommended way is to provide a flexible
-         * QualitySelector if there is no specific video quality requirement, such as the setting
+         * bind {@link VideoCapture}. Therefore, a recommended way is to provide a flexible
+         * {@link QualitySelector} if there is no specific video quality requirement, such as the setting
          * in {@link Recorder#DEFAULT_QUALITY_SELECTOR}.
          *
          * <p>The default value is {@link AspectRatio#RATIO_DEFAULT}. If no aspect ratio is set, the
-         * selected resolution will be based only on the QualitySelector.
+         * selected resolution will be based only on the {@link QualitySelector}.
          *
          * @param aspectRatio the aspect ratio. Possible values are {@link AspectRatio#RATIO_4_3}
          *                    and {@link AspectRatio#RATIO_16_9}.

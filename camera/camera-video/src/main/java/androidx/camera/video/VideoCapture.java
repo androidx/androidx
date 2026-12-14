@@ -167,18 +167,18 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * A use case that provides camera stream suitable for video application.
  *
- * <p>VideoCapture is used to create a camera stream suitable for a video application such as
- * recording a high-quality video to a file. The camera stream is used by the extended classes of
- * {@link VideoOutput}.
- * {@link #withOutput(VideoOutput)} can be used to create a VideoCapture instance associated with
- * the given VideoOutput. Take {@link Recorder} as an example,
+ * <p>{@link VideoCapture} is used to create a camera stream suitable for a video application such
+ * as recording a high-quality video to a file. The camera stream is used by the extended classes of
+ * {@link VideoOutput}. {@link #withOutput(VideoOutput)} can be used to create a
+ * {@link VideoCapture} instance associated with the given {@link VideoOutput}. Take
+ * {@link Recorder} as an example,
  * <pre>{@code
  *         VideoCapture<Recorder> videoCapture
  *                 = VideoCapture.withOutput(new Recorder.Builder().build());
  * }</pre>
  * Then {@link #getOutput()} can retrieve the Recorder instance.
  *
- * @param <T> the type of VideoOutput
+ * @param <T> the type of {@link VideoOutput}
  */
 public final class VideoCapture<T extends VideoOutput> extends UseCase {
     private static final String TAG = "VideoCapture";
@@ -208,7 +208,7 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
     private @Nullable MediaInfo mResolvedMediaInfo;
 
     /**
-     * Create a VideoCapture associated with the given {@link VideoOutput}.
+     * Create a {@link VideoCapture} associated with the given {@link VideoOutput}.
      *
      * @throws NullPointerException if {@code videoOutput} is null.
      */
@@ -227,10 +227,10 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
     }
 
     /**
-     * Gets the {@link VideoOutput} associated with this VideoCapture.
+     * Gets the {@link VideoOutput} associated with this {@link VideoCapture}.
      *
      * @return the value provided to {@link #withOutput(VideoOutput)} used to create this
-     * VideoCapture.
+     * {@link VideoCapture}.
      */
     @SuppressWarnings("unchecked")
     public @NonNull T getOutput() {
@@ -240,7 +240,7 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
     /**
      * Returns the desired rotation of the output video.
      *
-     * <p>The rotation can be set prior to constructing a VideoCapture using
+     * <p>The rotation can be set prior to constructing a {@link VideoCapture} using
      * {@link VideoCapture.Builder#setTargetRotation(int)} or dynamically by calling
      * {@link VideoCapture#setTargetRotation(int)}.
      * If not set, the target rotation defaults to the value of {@link Display#getRotation()} of
@@ -255,10 +255,10 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
     }
 
     /**
-     * Returns the target frame rate range, in frames per second, for the associated VideoCapture
-     * use case.
+     * Returns the target frame rate range, in frames per second, for the associated
+     * {@link VideoCapture} use case.
      *
-     * <p>The target frame rate can be set prior to constructing a VideoCapture using
+     * <p>The target frame rate can be set prior to constructing a {@link VideoCapture} using
      * {@link VideoCapture.Builder#setTargetFrameRate(Range)}
      * If not set, the target frame rate defaults to the value of
      * {@link StreamSpec#FRAME_RATE_RANGE_UNSPECIFIED}
@@ -1946,11 +1946,11 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
     }
 
     /**
-     * Finds the Quality with the size closest to the target size based on area.
+     * Finds the {@link Quality} with the size closest to the target size based on area.
      *
-     * @param sizeMap The map of Quality to a list of Size.
+     * @param sizeMap The map of {@link Quality} to a list of Size.
      * @param targetSize The target size to compare against.
-     * @return The Quality with the closest size, or `null` if no match is found.
+     * @return The {@link Quality} with the closest size, or {@code null} if no match is found.
      */
     private static @Nullable Quality findNearestSizeFor(
             @NonNull Map<Quality, List<Size>> sizeMap, @NonNull Size targetSize) {
@@ -2418,8 +2418,8 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
         }
 
         /**
-         * Sets the target frame rate range in frames per second for the associated VideoCapture
-         * use case.
+         * Sets the target frame rate range in frames per second for the associated
+         * {@link VideoCapture} use case.
          *
          * <p>This target will be used as a part of the heuristics for the algorithm that determines
          * the final frame rate range and resolution of all concurrently bound use cases.
@@ -2464,28 +2464,28 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
          * <table>
          * <tr> <th id="rb">Preview</th> <th id="rb">VideoCapture</th>   <th id="rb">Result</th>
          * </tr>
-         * <tr> <td>ON</td> <td>ON</td> <td>Both Preview and VideoCapture will be stabilized,
-         * VideoCapture quality might be worse than only VideoCapture stabilized</td>
+         * <tr> <td>ON</td> <td>ON</td> <td>Both {@link Preview} and {@link VideoCapture} will be
+         * stabilized, {@link VideoCapture} quality might be worse than only {@link VideoCapture}
+         * stabilized</td> </tr>
+         * <tr> <td>ON</td> <td>OFF</td> <td>None of {@link Preview} and {@link VideoCapture}
+         * will be stabilized</td> </tr>
+         * <tr> <td>ON</td> <td>NOT SPECIFIED</td> <td>Both {@link Preview} and
+         * {@link VideoCapture} will be stabilized</td> </tr>
+         * <tr> <td>OFF</td> <td>ON</td> <td>None of {@link Preview} and {@link VideoCapture}
+         * will be stabilized</td> </tr>
+         * <tr> <td>OFF</td> <td>OFF</td> <td>None of {@link Preview} and {@link VideoCapture} will
+         * be stabilized</td>  </tr>
+         * <tr> <td>OFF</td> <td>NOT SPECIFIED</td> <td>None of {@link Preview} and
+         * {@link VideoCapture} will be stabilized</td> </tr>
+         * <tr> <td>NOT SPECIFIED</td> <td>ON</td> <td>Only {@link VideoCapture} will be stabilized,
+         * {@link Preview} might be stabilized depending on devices</td>
          * </tr>
-         * <tr> <td>ON</td> <td>OFF</td> <td>None of Preview and VideoCapture will be
-         * stabilized</td>  </tr>
-         * <tr> <td>ON</td> <td>NOT SPECIFIED</td> <td>Both Preview and VideoCapture will be
-         * stabilized</td>  </tr>
-         * <tr> <td>OFF</td> <td>ON</td> <td>None of Preview and VideoCapture will be
-         * stabilized</td>  </tr>
-         * <tr> <td>OFF</td> <td>OFF</td> <td>None of Preview and VideoCapture will be
-         * stabilized</td>  </tr>
-         * <tr> <td>OFF</td> <td>NOT SPECIFIED</td> <td>None of Preview and VideoCapture will be
-         * stabilized</td>  </tr>
-         * <tr> <td>NOT SPECIFIED</td> <td>ON</td> <td>Only VideoCapture will be stabilized,
-         * Preview might be stabilized depending on devices</td>
-         * </tr>
-         * <tr> <td>NOT SPECIFIED</td> <td>OFF</td> <td>None of Preview and VideoCapture will be
-         * stabilized</td>  </tr>
+         * <tr> <td>NOT SPECIFIED</td> <td>OFF</td> <td>None of {@link Preview} and
+         * {@link VideoCapture} will be stabilized</td> </tr>
          * </table><br>
          *
-         * @param enabled True if enabled, otherwise false.
-         * @return the current Builder.
+         * @param enabled {@code true} if enabled, otherwise {@code false}.
+         * @return the current {@link Builder}.
          *
          * @see VideoCapabilities#isStabilizationSupported()
          * @see Preview.Builder#setPreviewStabilizationEnabled(boolean)

@@ -29,7 +29,6 @@ import android.media.Image;
 import android.os.Build;
 
 import androidx.annotation.RequiresApi;
-
 import androidx.camera.common.ImagePlane;
 import androidx.camera.common.ImageWrapper;
 
@@ -171,15 +170,15 @@ public interface ImageProxy extends ImageWrapper, AutoCloseable {
     /**
      * Returns the android {@link Image}.
      *
-     * <p>If the ImageProxy is a wrapper for an android {@link Image}, it will return the
-     * {@link Image}. It is possible for an ImageProxy to wrap something that isn't an
+     * <p>If the {@link ImageProxy} is a wrapper for an android {@link Image}, it will return the
+     * {@link Image}. It is possible for an {@link ImageProxy} to wrap something that isn't an
      * {@link Image}. If that's the case then it will return null.
      *
-     * <p>The returned image should not be closed by the application. Instead it should be closed by
-     * the ImageProxy, which happens, for example, on return from the {@link ImageAnalysis.Analyzer}
-     * function.  Destroying the {@link ImageAnalysis} will close the underlying
-     * {@link android.media.ImageReader}.  So an {@link Image} obtained with this method will behave
-     * as such.
+     * <p>The returned image should not be closed by the application. Instead it should be closed
+     * by the {@link ImageProxy}, which happens, for example, on return from the
+     * {@link ImageAnalysis.Analyzer} function. Destroying the {@link ImageAnalysis} will close the
+     * underlying {@link android.media.ImageReader}. So an {@link Image} obtained with this method
+     * will behave as such.
      *
      * @return the android image.
      * @see android.media.Image#close()

@@ -178,7 +178,7 @@ constructor(
          * Sets whether to use auto rotation.
          *
          * When enabled, CameraX will monitor the device motion sensor and set the target rotation
-         * for VideoCapture.
+         * for [VideoCapture].
          */
         public fun setAutoRotationEnabled(autoRotationEnabled: Boolean): Builder {
             this.isAutoRotationEnabled = autoRotationEnabled

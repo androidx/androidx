@@ -57,9 +57,9 @@ public interface ImageInfo {
      *
      * <p> The target rotation is set at the time the image capture was requested.
      *
-     * <p> The correct orientation of the image is dependent upon the producer of the image. For
-     * example, if the {@link ImageProxy} that contains this instance of ImageInfo is produced
-     * by an {@link ImageCapture}, then the rotation will be determined by
+     * <p>The correct orientation of the image is dependent upon the producer of the image. For
+     * example, if the {@link ImageProxy} that contains this instance of {@link ImageInfo} is
+     * produced by an {@link ImageCapture}, then the rotation will be determined by
      * {@link ImageCapture#setTargetRotation(int)} or
      * {@link ImageCapture.Builder#setTargetRotation(int)}.
      *
@@ -87,7 +87,7 @@ public interface ImageInfo {
      * calculated using rotation degrees.
      *
      * If {@link ImageAnalysis.Builder#setOutputImageRotationEnabled} is set to true, the
-     * ImageAnalysis pipeline will apply the rotation to the image buffer and
+     * {@link ImageAnalysis} pipeline will apply the rotation to the image buffer and
      * {@link ImageInfo#getRotationDegrees()} will always return 0. In this case, the transform
      * matrix cannot be calculated.
      *

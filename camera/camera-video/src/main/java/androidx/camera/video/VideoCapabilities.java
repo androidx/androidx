@@ -31,7 +31,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * VideoCapabilities is used to query video recording capabilities on the device.
+ * {@link VideoCapabilities} is used to query video recording capabilities on the device.
  *
  * <p>Take {@link Recorder} as an example, the supported {@link DynamicRange}s can be queried with
  * the following code:
@@ -64,7 +64,7 @@ public interface VideoCapabilities {
      * Gets all supported qualities for the input dynamic range.
      *
      * <p>The returned list is sorted by quality size from largest to smallest. For the qualities in
-     * the returned list, with the same input dynamicRange,
+     * the returned list, with the same input {@code dynamicRange},
      * {@link #isQualitySupported(Quality, DynamicRange)} will return {@code true}.
      *
      * <p>When the {@code dynamicRange} is not fully specified, e.g.
@@ -80,7 +80,7 @@ public interface VideoCapabilities {
      * {@link Quality#HIGHEST} corresponds to {@link Quality#UHD}, which is the highest quality,
      * and {@link Quality#LOWEST} corresponds to {@link Quality#HD}.
      *
-     * @param dynamicRange the dynamicRange.
+     * @param dynamicRange the {@code dynamicRange}.
      * @return a list of supported qualities sorted by size from large to small.
      */
     @NonNull List<Quality> getSupportedQualities(@NonNull DynamicRange dynamicRange);
@@ -114,13 +114,12 @@ public interface VideoCapabilities {
      * Returns if video stabilization is supported on the device. Video stabilization can be
      * turned on via {@link VideoCapture.Builder#setVideoStabilizationEnabled(boolean)}.
      *
-     * <p>Not all recording sizes or frame rates may be supported for
-     * stabilization by a device that reports stabilization support. It is guaranteed
-     * that an output targeting a MediaRecorder or MediaCodec will be stabilized if
-     * the recording resolution is less than or equal to 1920 x 1080 (width less than
-     * or equal to 1920, height less than or equal to 1080), and the recording
-     * frame rate is less than or equal to 30fps. At other sizes, the video stabilization will
-     * not take effect.
+     * <p>Not all recording sizes or frame rates may be supported for stabilization by a device
+     * that reports stabilization support. It is guaranteed that an output targeting a
+     * {@link android.media.MediaRecorder} or {@link android.media.MediaCodec} will be stabilized
+     * if the recording resolution is less than or equal to 1920 x 1080 (width less than or equal
+     * to 1920, height less than or equal to 1080), and the recording frame rate is less than or
+     * equal to 30fps. At other sizes, the video stabilization will not take effect.
      *
      * @return true if {@link CaptureRequest#CONTROL_VIDEO_STABILIZATION_MODE_ON} is supported,
      * otherwise false.

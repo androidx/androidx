@@ -77,8 +77,8 @@ public interface CameraControl {
      * <p>Cancellation of the returned future is a no-op.
      *
      * <p>When the torch is enabled, the torch will remain enabled during photo capture regardless
-     * of the flashMode setting. When the torch is disabled, flash will function as the flash mode
-     * set by either {@link ImageCapture#setFlashMode(int)} or
+     * of the {@code flashMode} setting. When the torch is disabled, flash will function as the
+     * flash mode set by either {@link ImageCapture#setFlashMode(int)} or
      * {@link ImageCapture.Builder#setFlashMode(int)}.
      *
      * <p>Torch and low-light boost (see {@link #enableLowLightBoostAsync(boolean)}) are mutually
@@ -259,11 +259,11 @@ public interface CameraControl {
     @NonNull ListenableFuture<Void> setZoomRatio(float ratio);
 
     /**
-     * Sets current zoom by a linear zoom value ranging from 0f to 1.0f. LinearZoom 0f represents
-     * the minimum zoom while linearZoom 1.0f represents the maximum zoom. The advantage of
-     * linearZoom is that it ensures the field of view (FOV) varies linearly with the linearZoom
-     * value, for use with slider UI elements (while {@link #setZoomRatio(float)} works well
-     * for pinch-zoom gestures).
+     * Sets current zoom by a linear zoom value ranging from 0f to 1.0f. Linear zoom {@code 0f}
+     * represents the minimum zoom while {@code linearZoom} {@code 1.0f} represents the maximum
+     * zoom. The advantage of {@code linearZoom} is that it ensures the field of view (FOV) varies
+     * linearly with the {@code linearZoom} value, for use with slider UI elements (while
+     * {@link #setZoomRatio(float)} works well for pinch-zoom gestures).
      *
      * <p>It modifies both current {@code zoomRatio} and {@code linearZoom} in
      * {@link CameraInfo#getZoomState()}, so if apps are observing {@code zoomRatio} or
@@ -274,9 +274,9 @@ public interface CameraControl {
      *
      * <p>The returned {@link ListenableFuture} fails in the following cases:
      * <ul>
-     * <li>{@link IllegalArgumentException} if the linearZoom is not in the range {@code [0..1]}.
-     * The current linearZoom and zoomRatio are not modified. It is the application's duty to
-     * clamp the linearZoom within {@code [0..1]}.
+     * <li>{@link IllegalArgumentException} if the {@code linearZoom} is not in the range
+     *      {@code [0..1]}. The current {@code linearZoom} and {@code zoomRatio} are not modified.
+     *      It is the application's duty to clamp the {@code linearZoom} within {@code [0..1]}.
      * <li>{@link IllegalStateException} if zoom is not supported by the current session
      * configuration.
      * <li>{@link OperationCanceledException} if a newer zoom value is set or the camera is closed

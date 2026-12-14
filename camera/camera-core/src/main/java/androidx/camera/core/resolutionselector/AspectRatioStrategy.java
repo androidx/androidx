@@ -35,8 +35,8 @@ import java.lang.annotation.RetentionPolicy;
  * The aspect ratio strategy defines the sequence of aspect ratios that are used to select the
  * best size for a particular image.
  *
- * <p>Applications can create a {@link ResolutionSelector} with a proper AspectRatioStrategy to
- * choose a resolution that matches the preferred aspect ratio.
+ * <p>Applications can create a {@link ResolutionSelector} with a proper
+ * {@link AspectRatioStrategy} to choose a resolution that matches the preferred aspect ratio.
  *
  * <p>By default, CameraX supports the common 4:3 and 16:9 aspect ratio settings. Some devices may
  * offer additional output sizes. To access these, you'll need to create a
@@ -48,10 +48,10 @@ public final class AspectRatioStrategy {
      * CameraX doesn't fall back to select sizes of any other aspect ratio when this fallback
      * rule is used.
      *
-     * <p>Note that an AspectRatioStrategy with more restricted settings may result in that no
-     * resolution can be selected to use. Applications will receive
+     * <p>Note that an {@link AspectRatioStrategy} with more restricted settings may result in that
+     * no resolution can be selected to use. Applications will receive
      * {@link IllegalArgumentException} when binding the {@link UseCase}s with such kind of
-     * AspectRatioStrategy.
+     * {@link AspectRatioStrategy}.
      */
     public static final int FALLBACK_RULE_NONE = 0;
     /**
@@ -101,8 +101,8 @@ public final class AspectRatioStrategy {
     private final int mFallbackRule;
 
     /**
-     * Creates a new AspectRatioStrategy instance, configured with the specified preferred aspect
-     * ratio and fallback rule.
+     * Creates a new {@link AspectRatioStrategy} instance, configured with the specified preferred
+     * aspect ratio and fallback rule.
      *
      * <p>OEMs might make the width or height of the supported output sizes be mod 16 aligned for
      * performance reasons. This means that the device might support 1920x1088 instead of
@@ -115,7 +115,7 @@ public final class AspectRatioStrategy {
      * resolution being available, as an {@link IllegalArgumentException} may be thrown when
      * calling
      * {@link androidx.camera.lifecycle.ProcessCameraProvider#bindToLifecycle(LifecycleOwner, CameraSelector, UseCase...)}
-     * to bind {@link UseCase}s with the AspectRatioStrategy specified in the
+     * to bind {@link UseCase}s with the {@link AspectRatioStrategy} specified in the
      * {@link ResolutionSelector}.
      *
      * @param preferredAspectRatio the preferred aspect ratio to select first which can be either

@@ -22,15 +22,15 @@ import java.util.concurrent.atomic.AtomicInteger
 /**
  * Utility for tracking and generating fake [CameraId] instances for testing.
  *
- * Generated camera IDs are prefixed with "FakeCamera-" to ensure they are non-numerical. This helps
- * identify code that incorrectly assumes camera IDs are parsable as integers (e.g., assuming camera
- * ID "0" can be parsed to `0`).
+ * Generated camera IDs are prefixed with `"FakeCamera-"` to ensure they are non-numerical. This
+ * helps identify code that incorrectly assumes camera IDs are parsable as integers (e.g., assuming
+ * camera ID "0" can be parsed to `0`).
  */
 public object FakeCameraIds {
     private val fakeCameraIds = AtomicInteger(0)
 
     /**
-     * A default fake [CameraId] instance ("FakeCamera-default").
+     * A default fake [CameraId] instance (`"FakeCamera-default"`).
      *
      * Use this when a test only needs a single camera ID and uniqueness across different components
      * is not required.
@@ -42,7 +42,7 @@ public object FakeCameraIds {
     /**
      * Generates a new, unique fake [CameraId].
      *
-     * The generated ID will have the format "FakeCamera-{index}", where index is a monotonically
+     * The generated ID will have the format `"FakeCamera-{index}"`, where index is a monotonically
      * increasing integer starting from 0.
      *
      * @return A unique [CameraId] instance.

@@ -165,13 +165,13 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * A use case for taking a picture.
  *
- * <p>This class is designed for basic picture taking. It provides takePicture() functions to take
- * a picture to memory or save to a file, and provides image metadata.  Pictures are taken in
+ * <p>This class is designed for basic picture taking. It provides {@code takePicture()} functions
+ * to take a picture to memory or save to a file, and provides image metadata. Pictures are taken in
  * automatic mode after focus has converged. The flash mode can additionally be set by the
  * application.
  *
  * <p>TakePicture returns immediately and a listener is called to provide the results after the
- * capture completes. Multiple calls to takePicture will take pictures sequentially starting
+ * capture completes. Multiple calls to {@code takePicture} will take pictures sequentially starting
  * after the previous picture is captured.
  *
  * <p>Note that focus and exposure metering regions can be controlled via {@link Preview}.
@@ -187,7 +187,7 @@ public final class ImageCapture extends UseCase {
     /**
      * An unknown error occurred.
      *
-     * <p>See message parameter in onError callback or log for more details.
+     * <p>See message parameter in {@code onError} callback or log for more details.
      */
     public static final int ERROR_UNKNOWN = 0;
     /**
@@ -207,35 +207,36 @@ public final class ImageCapture extends UseCase {
     public static final int ERROR_CAMERA_CLOSED = 3;
 
     /**
-     * An error indicating this ImageCapture is not bound to a valid camera.
+     * An error indicating this {@link ImageCapture} is not bound to a valid camera.
      */
     public static final int ERROR_INVALID_CAMERA = 4;
 
     /**
      * Optimizes capture pipeline to prioritize image quality over latency. When the capture
-     * mode is set to MAX_QUALITY, images may take longer to capture.
+     * mode is set to {@link #CAPTURE_MODE_MAXIMIZE_QUALITY}, images may take longer to capture.
      */
     public static final int CAPTURE_MODE_MAXIMIZE_QUALITY = 0;
     /**
      * Optimizes capture pipeline to prioritize latency over image quality. When the capture
-     * mode is set to MIN_LATENCY, images may capture faster but the image quality may be
-     * reduced.
+     * mode is set to {@link #CAPTURE_MODE_MINIMIZE_LATENCY}, images may capture faster but the
+     * image quality may be reduced.
      */
     public static final int CAPTURE_MODE_MINIMIZE_LATENCY = 1;
     /**
-     * Optimizes capture pipeline to have better latency while keeping good image quality. When
-     * the capture mode is set to ZERO_SHUTTER_LAG, the latency between the shutter button is
-     * clicked and the picture is taken is expected to be minimized, compared with other capture
-     * modes.
+     * Optimizes capture pipeline to have better latency while keeping good image quality. When the
+     * capture mode is set to {@link #CAPTURE_MODE_ZERO_SHUTTER_LAG}, the latency between the
+     * shutter button is clicked and the picture is taken is expected to be minimized, compared
+     * with other capture modes.
      *
-     * <p> ZERO_SHUTTER_LAG mode is aiming to provide the minimum latency for instant capture. It
-     * caches intermediate results and deliver the one with the closest timestamp when
-     * {@link ImageCapture#takePicture(OutputFileOptions, Executor, OnImageSavedCallback)}
-     * is invoked.
+     * <p> {@link #CAPTURE_MODE_ZERO_SHUTTER_LAG} mode is aiming to provide the minimum latency for
+     * instant capture. It caches intermediate results and deliver the one with the closest
+     * timestamp when
+     * {@link ImageCapture#takePicture(OutputFileOptions, Executor, OnImageSavedCallback)} is
+     * invoked.
      *
      * <p> {@link CameraInfo#isZslSupported()} can be used to query the device capability to
      * support this mode or not. However, this mode also depends on use cases configuration and
-     * flash mode settings. If VideoCapture is bound or flash mode is not OFF or
+     * flash mode settings. If {@code VideoCapture} is bound or flash mode is not OFF or
      * OEM Extension is ON, this mode will be disabled automatically.
      */
     @ExperimentalZeroShutterLag
@@ -662,26 +663,26 @@ public final class ImageCapture extends UseCase {
      * add capture latency, so applications should use {@link #FLASH_MODE_OFF}.
      *
      * <p>When the torch is enabled via {@link CameraControl#enableTorch(boolean)}, the torch
-     * will remain enabled during photo capture regardless of flashMode setting. When
+     * will remain enabled during photo capture regardless of {@code flashMode} setting. When
      * the torch is disabled, flash will function as specified by {@code setFlashMode(int)}.
      *
      * <p>On some LEGACY devices like Samsung A3, taking pictures with {@link #FLASH_MODE_AUTO}
      * mode could cause a crash. To workaround this CameraX will disable the auto flash behavior
      * internally on devices that have this issue.
      *
-     * <p>If {@link #FLASH_MODE_SCREEN} is set, a {@link ScreenFlash} implementation
-     * must be set via {@link #setScreenFlash(ScreenFlash)} before calling this
-     * API. Trying to use {@link #FLASH_MODE_SCREEN} without a {@code ScreenFlash} instance set or
-     * with a non-front camera will result in an {@link IllegalArgumentException}. It is the
-     * application's responsibility to change flashMode while switching the camera in case it
-     * leads to a non-supported case (e.g. switching to rear camera while FLASH_MODE_SCREEN is
-     * still on).
+     * <p>If {@link #FLASH_MODE_SCREEN} is set, a {@link ScreenFlash} implementation must be set
+     * via {@link #setScreenFlash(ScreenFlash)} before calling this API. Trying to use
+     * {@link #FLASH_MODE_SCREEN} without a {@code ScreenFlash} instance set or with a non-front
+     * camera will result in an {@link IllegalArgumentException}. It is the application's
+     * responsibility to change {@code flashMode} while switching the camera in case it leads to a
+     * non-supported case (e.g. switching to rear camera while {@link #FLASH_MODE_SCREEN} is still
+     * on).
      *
      * @param flashMode the flash mode. Value is {@link #FLASH_MODE_AUTO}, {@link #FLASH_MODE_ON},
      *                  {@link #FLASH_MODE_SCREEN} or {@link #FLASH_MODE_OFF}.
      *
-     * @throws IllegalArgumentException If flash mode is invalid or FLASH_MODE_SCREEN is used
-     *                                  without a {@code ScreenFlash} instance or front camera.
+     * @throws IllegalArgumentException If flash mode is invalid or {@link #FLASH_MODE_SCREEN} is
+     *   used without a {@code ScreenFlash} instance or front camera.
      */
     public void setFlashMode(@FlashMode int flashMode) {
         Logger.d(TAG, "setFlashMode: flashMode = " + flashMode);
@@ -786,7 +787,7 @@ public final class ImageCapture extends UseCase {
     /**
      * Returns the desired rotation of the output image.
      *
-     * <p>The rotation can be set prior to constructing an ImageCapture using
+     * <p>The rotation can be set prior to constructing an {@link ImageCapture} using
      * {@link ImageCapture.Builder#setTargetRotation(int)} or dynamically by calling
      * {@link ImageCapture#setTargetRotation(int)}. The rotation of an image taken is
      * determined by the rotation value set at the time image capture is initiated, such as when
@@ -806,8 +807,8 @@ public final class ImageCapture extends UseCase {
     /**
      * Sets the desired rotation of the output image.
      *
-     * <p>This will affect the EXIF rotation metadata in images saved by takePicture calls and the
-     * {@link ImageInfo#getRotationDegrees()} value of the {@link ImageProxy} returned by
+     * <p>This will affect the EXIF rotation metadata in images saved by {@link #takePicture} calls
+     * and the {@link ImageInfo#getRotationDegrees()} value of the {@link ImageProxy} returned by
      * {@link OnImageCapturedCallback}. These will be set to be the rotation, which if applied to
      * the output image data, will make the image match target rotation specified here.
      *
@@ -837,8 +838,8 @@ public final class ImageCapture extends UseCase {
      * context.getSystemService(WindowManager.class).getDefaultDisplay().getRotation();
      * }</pre>
      *
-     * <p>takePicture uses the target rotation at the time it begins executing (which may be delayed
-     * waiting on a previous takePicture call to complete).
+     * <p>{@link #takePicture} uses the target rotation at the time it begins executing (which may
+     * be delayed waiting on a previous {@link #takePicture} call to complete).
      *
      * @param rotation Target rotation of the output image, expressed as one of
      *                 {@link Surface#ROTATION_0}, {@link Surface#ROTATION_90},
@@ -872,9 +873,9 @@ public final class ImageCapture extends UseCase {
     /**
      * Returns the set capture mode.
      *
-     * <p>This is set when constructing an ImageCapture using
+     * <p>This is set when constructing an {@link ImageCapture} using
      * {@link ImageCapture.Builder#setCaptureMode(int)}. This is static for an instance of
-     * ImageCapture.
+     * {@link ImageCapture}.
      */
     @CaptureMode
     public int getCaptureMode() {
@@ -884,11 +885,12 @@ public final class ImageCapture extends UseCase {
     /**
      * Returns the JPEG quality setting.
      *
-     * <p>This is set when constructing an ImageCapture using
+     * <p>This is set when constructing an {@link ImageCapture} using
      * {@link ImageCapture.Builder#setJpegQuality(int)}. If not set, a default value will be set
      * according to the capture mode setting. JPEG compression quality 95 is set for
      * {@link #CAPTURE_MODE_MINIMIZE_LATENCY} and 100 is set for
-     * {@link #CAPTURE_MODE_MAXIMIZE_QUALITY}. This is static for an instance of ImageCapture.
+     * {@link #CAPTURE_MODE_MAXIMIZE_QUALITY}. This is static for an instance of
+     * {@link ImageCapture}.
      */
     @IntRange(from = 1, to = 100)
     public int getJpegQuality() {
@@ -950,7 +952,7 @@ public final class ImageCapture extends UseCase {
     /**
      * Returns the resolution selector setting.
      *
-     * <p>This setting is set when constructing an ImageCapture using
+     * <p>This setting is set when constructing an {@link ImageCapture} using
      * {@link Builder#setResolutionSelector(ResolutionSelector)}.
      */
     public @Nullable ResolutionSelector getResolutionSelector() {
@@ -1068,8 +1070,8 @@ public final class ImageCapture extends UseCase {
     }
 
     /**
-     * Returns {@link ImageCaptureCapabilities} to query ImageCapture capability of the given
-     * {@link CameraInfo}.
+     * Returns {@link ImageCaptureCapabilities} to query {@link ImageCapture} capability of the
+     * given {@link CameraInfo}.
      *
      * <p>Some capabilities are only exposed on Extensions-enabled cameras. To get the correct
      * capabilities when Extensions are enabled, you need to pass the {@link CameraInfo} from the
@@ -1790,7 +1792,7 @@ public final class ImageCapture extends UseCase {
      * {@link ImageCaptureLatencyEstimate#UNDEFINED_IMAGE_CAPTURE_LATENCY}, it means that the
      * camera HAL doesn't provide latency information. In this case, this method will
      * consistently return {@link ImageCaptureLatencyEstimate#UNDEFINED_IMAGE_CAPTURE_LATENCY}
-     * for the current camera configuration, as long as the UseCase and camera configuration
+     * for the current camera configuration, as long as the {@link UseCase} and camera configuration
      * remain unchanged (e.g., extensions mode and camera settings are kept the same).
      */
     public @NonNull ImageCaptureLatencyEstimate getRealtimeCaptureLatencyEstimate() {
@@ -2015,15 +2017,15 @@ public final class ImageCapture extends UseCase {
          * it match the currently configured target rotation.
          *
          * <p>For example, if the current target rotation is set to the display rotation,
-         * rotationDegrees is the rotation to apply to the image to match the display orientation.
-         * A rotation of 90 degrees would mean rotating the image 90 degrees clockwise produces an
-         * image that will match the display orientation.
+         * {@code rotationDegrees} is the rotation to apply to the image to match the display
+         * orientation. A rotation of 90 degrees would mean rotating the image 90 degrees clockwise
+         * produces an image that will match the display orientation.
          *
          * <p>See also {@link ImageCapture.Builder#setTargetRotation(int)} and
          * {@link #setTargetRotation(int)}.
          *
          * <p>Timestamps are in nanoseconds and monotonic and can be compared to timestamps from
-         * images produced from UseCases bound to the same camera instance.  More detail is
+         * images produced from {@link UseCase}s bound to the same camera instance.  More detail is
          * available depending on the implementation.  For example with CameraX using a
          * {@link androidx.camera.camera2} implementation additional detail can be found in
          * {@link android.hardware.camera2.CameraDevice} documentation.
@@ -2461,8 +2463,9 @@ public final class ImageCapture extends UseCase {
         /**
          * Returns true if {@link #setReversedHorizontal} has been called.
          *
-         * <p> CameraController's default behavior is mirroring the picture when front camera is
-         * used. This method is used to check if reverseHorizontal is set explicitly by the app.
+         * <p> {@code CameraController}'s default behavior is mirroring the picture when front
+         * camera is used. This method is used to check if reverseHorizontal is set explicitly by
+         * the app.
          */
         @RestrictTo(Scope.LIBRARY_GROUP)
         public boolean isReversedHorizontalSet() {
@@ -2727,7 +2730,7 @@ public final class ImageCapture extends UseCase {
         }
 
         /**
-         * Sets the flashMode.
+         * Sets the {@code flashMode}.
          *
          * <p>If not set, the flash mode will default to {@link #FLASH_MODE_OFF}.
          *
@@ -3014,8 +3017,8 @@ public final class ImageCapture extends UseCase {
          * {@link OnImageSavedCallback#onPostviewBitmapAvailable(Bitmap)} will be called.
          *
          * <p>By default the largest available postview size that is smaller or equal to the
-         * ImagaeCapture size will be used to configure the postview. The {@link ResolutionSelector}
-         * can also be used to select a specific size via
+         * {@link ImageCapture} size will be used to configure the postview. The
+         * {@link ResolutionSelector} can also be used to select a specific size via
          * {@link #setPostviewResolutionSelector(ResolutionSelector)}.
          *
          * <p>You can query the postview capability by invoking
@@ -3075,7 +3078,7 @@ public final class ImageCapture extends UseCase {
         /**
          * Set the {@link ResolutionSelector} to select the postview size from the available
          * postview sizes. These available postview sizes are smaller or equal to the
-         * ImageCapture size. You can implement the
+         * {@link ImageCapture} size. You can implement the
          * {@link androidx.camera.core.resolutionselector.ResolutionFilter} and set it to the
          * {@link ResolutionSelector} to get the list of available sizes and determine which size
          * to use.
@@ -3185,9 +3188,9 @@ public final class ImageCapture extends UseCase {
          *
          * <p>If not set, the output format will default to {@link #OUTPUT_FORMAT_JPEG}.
          *
-         * <p>An {@link IllegalArgumentException} will be thrown when binding the UseCase if the
-         * specified output format is not supported. Please note that the supported output formats
-         * might be changed when Extensions is enabled.
+         * <p>An {@link IllegalArgumentException} will be thrown when binding the {@link UseCase}
+         * if the specified output format is not supported. Please note that the supported output
+         * formats might be changed when Extensions is enabled.
          *
          * @param outputFormat The output image format. Value is {@link #OUTPUT_FORMAT_JPEG} or
          *                     {@link #OUTPUT_FORMAT_JPEG_ULTRA_HDR} or {@link #OUTPUT_FORMAT_RAW}.

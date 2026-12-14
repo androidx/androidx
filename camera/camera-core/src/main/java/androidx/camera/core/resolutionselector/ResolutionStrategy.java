@@ -33,8 +33,8 @@ import java.lang.annotation.RetentionPolicy;
 /**
  * The resolution strategy defines the resolution selection sequence to select the best size.
  *
- * <p>Applications can create a {@link ResolutionSelector} with a proper ResolutionStrategy to
- * choose the preferred resolution.
+ * <p>Applications can create a {@link ResolutionSelector} with a proper {@link ResolutionStrategy}
+ * to choose the preferred resolution.
  */
 public final class ResolutionStrategy {
     /**
@@ -101,8 +101,8 @@ public final class ResolutionStrategy {
     }
 
     /**
-     * Creates a new ResolutionStrategy instance, configured with the specified bound size and
-     * fallback rule.
+     * Creates a new {@link ResolutionStrategy} instance, configured with the specified bound size
+     * and fallback rule.
      *
      * <p>If the resolution candidate list contains the bound size and the bound size can fulfill
      * all resolution selector settings, CameraX can also select the specified bound size as the
@@ -113,7 +113,7 @@ public final class ResolutionStrategy {
      * resolution being available, as an {@link IllegalArgumentException} may be thrown when
      * calling
      * {@link androidx.camera.lifecycle.ProcessCameraProvider#bindToLifecycle(LifecycleOwner, CameraSelector, UseCase...)}
-     * to bind {@link UseCase}s with the ResolutionStrategy specified in the
+     * to bind {@link UseCase}s with the {@link ResolutionStrategy} specified in the
      * {@link ResolutionSelector}.
      * <ul>
      *     <li> {@link #FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER}

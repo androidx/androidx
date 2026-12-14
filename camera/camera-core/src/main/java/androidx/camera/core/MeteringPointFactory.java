@@ -64,9 +64,9 @@ public abstract class MeteringPointFactory {
     }
 
     /**
-     * Returns default point size. It is the default size of the MeteringPoint width and height
-     * (ranging from 0 to 1) which is a (normalized) percentage of the sensor width/height (or crop
-     * region width/height if crop region is set).
+     * Returns default point size. It is the default size of the {@link MeteringPoint} width and
+     * height (ranging from 0 to 1) which is a (normalized) percentage of the sensor width/height
+     * (or crop region width/height if crop region is set).
      *
      * @see MeteringPoint#getSize()
      */

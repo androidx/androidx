@@ -39,10 +39,10 @@ public interface Camera {
      * Returns the {@link CameraControl} for the {@link Camera}.
      *
      * <p>The {@link CameraControl} provides various asynchronous operations like zoom, focus and
-     * metering. {@link CameraControl} is ready to start operations immediately after use cases
-     * are bound to the {@link Camera}. When all {@link UseCase}s are unbound, or when camera is
-     * closing or closed because lifecycle onStop happens, the {@link CameraControl} will reject
-     * all operations.
+     * metering. {@link CameraControl} is ready to start operations immediately after use cases are
+     * bound to the {@link Camera}. When all {@link UseCase}s are unbound, or when camera is
+     * closing or closed because lifecycle {@code onStop} happens, the {@link CameraControl} will
+     * reject all operations.
      *
      * <p>Each method of {@link CameraControl} returns a {@link ListenableFuture} which apps can
      * use to check the asynchronous result. If the operation is not allowed in current state,

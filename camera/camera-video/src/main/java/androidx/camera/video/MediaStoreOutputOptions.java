@@ -30,7 +30,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A class providing options for storing output to MediaStore.
+ * A class providing options for storing output to {@link MediaStore}.
  *
  * <p>Example:
  *
@@ -73,7 +73,7 @@ public final class MediaStoreOutputOptions extends OutputOptions {
     }
 
     /**
-     * Gets the ContentResolver instance.
+     * Gets the {@link ContentResolver} instance.
      *
      * @see Builder#Builder(ContentResolver, Uri)
      */
@@ -132,8 +132,8 @@ public final class MediaStoreOutputOptions extends OutputOptions {
         /**
          * Creates a builder of the {@link MediaStoreOutputOptions} with media store options.
          *
-         * <p>The ContentResolver can be obtained by app {@link Context#getContentResolver()
-         * context} and is used to access to MediaStore.
+         * <p>The {@link ContentResolver} can be obtained by app {@link Context#getContentResolver()
+         * context} and is used to access to {@link MediaStore}.
          *
          * <p>{@link MediaStore} class provides APIs to obtain the collection URI. A collection
          * URI corresponds to a storage volume on the device shared storage. A common collection
@@ -148,7 +148,7 @@ public final class MediaStoreOutputOptions extends OutputOptions {
          * collection, and the content values set by {@link #setContentValues} will also be
          * written to this row.
          *
-         * @param contentResolver the ContentResolver instance.
+         * @param contentResolver the {@link ContentResolver} instance.
          * @param collectionUri the URI of the collection to insert into.
          */
         public Builder(@NonNull ContentResolver contentResolver, @NonNull Uri collectionUri) {
@@ -169,7 +169,7 @@ public final class MediaStoreOutputOptions extends OutputOptions {
          * {@link MediaStore.Video.VideoColumns}.
          * When recording a video, a corresponding video row will be created in the input
          * collection, and this content values will also be written to this row. If a key is not
-         * defined in the MediaStore, the corresponding value will be ignored.
+         * defined in the {@link MediaStore}, the corresponding value will be ignored.
          *
          * <p>If not set, defaults to {@link #EMPTY_CONTENT_VALUES}.
          *

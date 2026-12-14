@@ -24,7 +24,7 @@ import androidx.camera.camera2.pipe.CameraPipe
 import androidx.camera.core.CameraXConfig
 import androidx.camera.core.impl.CameraThreadConfig
 
-/** Convenience class for generating a pre-populated CameraPipe based [CameraXConfig]. */
+/** Convenience class for generating a pre-populated `CameraPipe` based [CameraXConfig]. */
 public class Camera2Config private constructor() {
     @RestrictTo(RestrictTo.Scope.LIBRARY)
     public class DefaultProvider : CameraXConfig.Provider {
@@ -34,13 +34,15 @@ public class Camera2Config private constructor() {
     }
 
     public companion object {
-        /** Creates a [CameraXConfig] containing a default CameraPipe implementation for CameraX. */
+        /**
+         * Creates a [CameraXConfig] containing a default `CameraPipe` implementation for CameraX.
+         */
         @JvmStatic
         public fun defaultConfig(): CameraXConfig {
             return from()
         }
 
-        /** Creates a [CameraXConfig] using a pre-existing [CameraPipe] instance. */
+        /** Creates a [CameraXConfig] using a pre-existing `CameraPipe` instance. */
         @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
         @JvmStatic
         public fun from(

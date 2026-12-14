@@ -46,7 +46,7 @@ import java.util.concurrent.TimeUnit;
  * mode is a combination of flags consisting of {@link #FLAG_AF}, {@link #FLAG_AE}, and
  * {@link #FLAG_AWB}. This combination indicates whether the {@link MeteringPoint} is
  * used to set an AF(Auto Focus) region, AE(Auto Exposure) region or AWB(Auto White Balance) region.
- * The default meteringMode is {@link #FLAG_AF} | {@link #FLAG_AE} | {@link #FLAG_AWB} which
+ * The default {@code meteringMode} is {@link #FLAG_AF} | {@link #FLAG_AE} | {@link #FLAG_AWB} which
  * means the point is used for all AF/AE/AWB regions. Apps can set the proper metering mode to
  * optionally exclude some 3A regions. Multiple regions for specific 3A types are also supported
  * via {@link Builder#addPoint(MeteringPoint)} or {@link Builder#addPoint(MeteringPoint, int)}.
@@ -266,7 +266,7 @@ public final class FocusMeteringAction {
         }
 
         /**
-         * Creates a Builder from a {@link MeteringPoint} and MeteringMode.
+         * Creates a Builder from a {@link MeteringPoint} and {@code meteringMode}.
          *
          * <p>Metering mode is a combination of flags consisting of {@link #FLAG_AF},
          * {@link #FLAG_AE}, and {@link #FLAG_AWB}. This combination indicates whether the
@@ -314,7 +314,7 @@ public final class FocusMeteringAction {
         }
 
         /**
-         * Adds another {@link MeteringPoint} with specified meteringMode.
+         * Adds another {@link MeteringPoint} with specified {@code meteringMode}.
          *
          * <p>Metering mode is a combination of flags consisting of {@link #FLAG_AF},
          * {@link #FLAG_AE}, and {@link #FLAG_AWB}. This combination indicates whether the

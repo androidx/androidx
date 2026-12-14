@@ -25,12 +25,12 @@ import androidx.camera.core.CameraControl;
  *
  * <p>Applications can leverage the
  * {@link ExtensionsManager#getCameraExtensionsControl(CameraControl)} method to acquire a
- * CameraExtensionsControl object to manage extension-related settings.
+ * {@link CameraExtensionsControl} object to manage extension-related settings.
  */
 public interface CameraExtensionsControl {
     /**
      * Sets the extension strength for the extension mode associated with the
-     * CameraExtensionsControl.
+     * {@link CameraExtensionsControl}.
      *
      * <p>Strength equal to 0 means that the extension must not apply any post-processing and
      * return a regular captured frame. Strength equal to 100 is the default level of

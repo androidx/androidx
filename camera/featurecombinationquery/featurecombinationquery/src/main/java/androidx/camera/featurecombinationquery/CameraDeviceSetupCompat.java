@@ -57,8 +57,8 @@ public interface CameraDeviceSetupCompat {
      * {@link android.hardware.camera2.params.OutputConfiguration} with a concrete surface from
      * {@link android.media.ImageReader#newInstance} that matches the desired final surface instead.
      *
-     * <p>Following are examples of some common final surfaces, and how ImageReader can be used to
-     * query them:
+     * <p>Following are examples of some common final surfaces, and how
+     * {@link android.media.ImageReader} can be used to query them:
      * <ul>
      * <li> {@code SurfaceTexture.class}:
      * <pre>

@@ -172,9 +172,9 @@ public interface RetryPolicy {
     }
 
     /**
-     * A builder class for customizing RetryPolicy behavior.
+     * A builder class for customizing {@link RetryPolicy} behavior.
      *
-     * <p>Use the {@link #Builder(RetryPolicy)} to modify existing RetryPolicy instances,
+     * <p>Use the {@link #Builder(RetryPolicy)} to modify existing {@link RetryPolicy} instances,
      * typically starting with the predefined options like {@link RetryPolicy#DEFAULT} or
      * {@link RetryPolicy#RETRY_UNAVAILABLE_CAMERA}. The most common use is to set a custom timeout.
      *
@@ -231,7 +231,7 @@ public interface RetryPolicy {
     /**
      * Provides insights into the current execution state of the camera initialization process.
      *
-     * <p>The ExecutionState empowers app developers to make informed decisions about retry
+     * <p>The {@link ExecutionState} empowers app developers to make informed decisions about retry
      * strategies and fine-tune timeout settings. It also facilitates comprehensive app-level
      * logging for tracking initialization success/failure rates and overall camera performance.
      *
@@ -330,20 +330,20 @@ public interface RetryPolicy {
         private static final long MINI_DELAY_MILLIS = 100L;
         private static final long DEFAULT_DELAY_MILLIS = 500L;
 
-        /** A RetryConfig indicating that no further retries should be attempted. */
+        /** A {@link RetryConfig} indicating that no further retries should be attempted. */
         public static final @NonNull RetryConfig NOT_RETRY = new RetryConfig(false, 0L);
 
         /**
-         * A RetryConfig indicating that the initialization should be retried after the default
-         * delay (determined by {@link #getDefaultRetryDelayInMillis()}). This delay provides
-         * sufficient time for typical device recovery processes, balancing retry efficiency
-         * and minimizing user wait time.
+         * A {@link RetryConfig} indicating that the initialization should be retried after the
+         * default delay (determined by {@link #getDefaultRetryDelayInMillis()}). This delay
+         * provides sufficient time for typical device recovery processes, balancing retry
+         * efficiency and minimizing user wait time.
          */
         public static final @NonNull RetryConfig DEFAULT_DELAY_RETRY = new RetryConfig(true);
 
         /**
-         * A RetryConfig indicating that the initialization should be retried after a minimum
-         * delay of 100 milliseconds.
+         * A {@link RetryConfig} indicating that the initialization should be retried after a
+         * minimum delay of 100 milliseconds.
          *
          * This short delay serves two purposes:
          * <ul>
@@ -407,7 +407,7 @@ public interface RetryPolicy {
          * @param completeWithoutFailure Indicates whether to skip retries and not fail the
          *                               initialization. This is a flag for legacy behavior to
          *                               avoid failing the initialization task for minor issues.
-         *                               When this flag is set to true, `shouldRetry` must be
+         *                               When this flag is set to true, {@code shouldRetry} must be
          *                               false.
          */
         private RetryConfig(boolean shouldRetry, long delayInMillis,

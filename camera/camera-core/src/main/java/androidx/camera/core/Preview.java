@@ -489,16 +489,17 @@ public final class Preview extends UseCase {
     }
 
     /**
-     * Sets a {@link SurfaceProvider} to provide a {@link Surface} for Preview.
+     * Sets a {@link SurfaceProvider} to provide a {@link Surface} for {@link Preview}.
      *
-     * <p> Setting the provider will signal to the camera that the use case is ready to receive
-     * data. If the provider is removed by calling this again with a {@code null} SurfaceProvider
-     * then the camera will stop producing data for this Preview instance.
+     * <p>Setting the provider will signal to the camera that the use case is ready to receive
+     * data. If the provider is removed by calling this again with a {@code null}
+     * {@link SurfaceProvider} then the camera will stop producing data for this {@link Preview}
+     * instance.
      *
-     * @param executor        on which the surfaceProvider will be invoked.
-     * @param surfaceProvider SurfaceProvider that provides a {@link Surface} for Preview. This
-     *                        will replace the previous SurfaceProvider set either this method or
-     *                        {@link #setSurfaceProvider(SurfaceProvider)}.
+     * @param executor on which the surfaceProvider will be invoked.
+     * @param surfaceProvider {@link SurfaceProvider} that provides a {@link Surface} for
+     *   {@link Preview}. This will replace the previous {@link SurfaceProvider} set either this
+     *   method or {@link #setSurfaceProvider(SurfaceProvider)}.
      */
     @UiThread
     public void setSurfaceProvider(@NonNull Executor executor,
@@ -546,15 +547,16 @@ public final class Preview extends UseCase {
     }
 
     /**
-     * Sets a {@link SurfaceProvider} to provide a {@link Surface} for Preview.
+     * Sets a {@link SurfaceProvider} to provide a {@link Surface} for {@link Preview}.
      *
      * <p> Setting the provider will signal to the camera that the use case is ready to receive
      * data. The provider will be triggered on main thread. If the provider is removed by calling
-     * this again with a {@code null} SurfaceProvider then the camera will stop producing data for
-     * this Preview instance.
+     * this again with a {@code null} {@link SurfaceProvider} then the camera will stop producing
+     * data for this {@link Preview} instance.
      *
-     * @param surfaceProvider SurfaceProvider that provides a {@link Surface} for Preview. This
-     *                        will replace the previous SurfaceProvider set either this method or
+     * @param surfaceProvider {@link SurfaceProvider} that provides a {@link Surface} for
+     *                        {@link Preview}. This will replace the previous
+     *                        {@link SurfaceProvider} set either this method or
      *                        {@link #setSurfaceProvider(Executor, SurfaceProvider)}.
      */
     @UiThread
@@ -1388,28 +1390,31 @@ public final class Preview extends UseCase {
          * <table>
          * <tr> <th id="rb">Preview</th> <th id="rb">VideoCapture</th>   <th id="rb">Result</th>
          * </tr>
-         * <tr> <td>ON</td> <td>ON</td> <td>Both Preview and VideoCapture will be stabilized,
-         * VideoCapture quality might be worse than only VideoCapture stabilized</td>
+         * <tr> <td>ON</td> <td>ON</td> <td>Both {@link Preview} and
+         * {@link androidx.camera.video.VideoCapture} will be stabilized,
+         * {@link androidx.camera.video.VideoCapture} quality might be worse than only
+         * {@link androidx.camera.video.VideoCapture} stabilized</td>
          * </tr>
-         * <tr> <td>ON</td> <td>OFF</td> <td>None of Preview and VideoCapture will be
-         * stabilized</td>  </tr>
-         * <tr> <td>ON</td> <td>NOT SPECIFIED</td> <td>Both Preview and VideoCapture will be
-         * stabilized</td>  </tr>
-         * <tr> <td>OFF</td> <td>ON</td> <td>None of Preview and VideoCapture will be
-         * stabilized</td>  </tr>
-         * <tr> <td>OFF</td> <td>OFF</td> <td>None of Preview and VideoCapture will be
-         * stabilized</td>  </tr>
-         * <tr> <td>OFF</td> <td>NOT SPECIFIED</td> <td>None of Preview and VideoCapture will be
-         * stabilized</td>  </tr>
-         * <tr> <td>NOT SPECIFIED</td> <td>ON</td> <td>Only VideoCapture will be stabilized,
-         * Preview might be stabilized depending on devices</td>
+         * <tr> <td>ON</td> <td>OFF</td> <td>None of {@link Preview} and
+         * {@link androidx.camera.video.VideoCapture} will be stabilized</td>  </tr>
+         * <tr> <td>ON</td> <td>NOT SPECIFIED</td> <td>Both {@link Preview} and
+         * {@link androidx.camera.video.VideoCapture} will be stabilized</td> </tr>
+         * <tr> <td>OFF</td> <td>ON</td> <td>None of {@link Preview} and
+         * {@link androidx.camera.video.VideoCapture} will be stabilized</td>  </tr>
+         * <tr> <td>OFF</td> <td>OFF</td> <td>None of {@link Preview} and
+         * {@link androidx.camera.video.VideoCapture} will be stabilized</td> </tr>
+         * <tr> <td>OFF</td> <td>NOT SPECIFIED</td> <td>None of {@link Preview} and
+         * {@link androidx.camera.video.VideoCapture} will be stabilized</td>  </tr>
+         * <tr> <td>NOT SPECIFIED</td> <td>ON</td> <td>Only
+         * {@link androidx.camera.video.VideoCapture} will be stabilized,
+         * {@link Preview} might be stabilized depending on devices</td>
          * </tr>
-         * <tr> <td>NOT SPECIFIED</td> <td>OFF</td> <td>None of Preview and VideoCapture will be
-         * stabilized</td>  </tr>
+         * <tr> <td>NOT SPECIFIED</td> <td>OFF</td> <td>None of {@link Preview} and
+         * {@link androidx.camera.video.VideoCapture} will be stabilized</td>  </tr>
          * </table><br>
          *
-         * @param enabled True if enable, otherwise false.
-         * @return the current Builder.
+         * @param enabled {@code true} if enable, otherwise {@code false}.
+         * @return the current {@link Builder}.
          * @see PreviewCapabilities#isStabilizationSupported()
          */
         public @NonNull Builder setPreviewStabilizationEnabled(boolean enabled) {
