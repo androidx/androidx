@@ -52,7 +52,7 @@ public fun <S : Any> UiContent(
 ) {
     val disposableState = remember(key, registry) { registry.getState(key, initialValue) }
     DisposableEffect(disposableState) { onDispose { disposableState.dispose() } }
-    val uiContentScope = remember(key, registry) { UiContentScope(key, registry) }
+    val uiContentScope = remember(key, registry) { UiContentScopeImpl(key, registry) }
     uiContentScope.content(disposableState.value)
 }
 
@@ -61,11 +61,7 @@ public fun <S : Any> UiContent(
  * associated with the subscribed [DataKey].
  */
 @Stable
-public class UiContentScope
-internal constructor(
-    private val key: DataKey<*>,
-    private val registry: DataflowRegistry,
-) {
+public interface UiContentScope {
     /**
      * Synchronously dispatches [event] starting at the active reducer for this [UiContent]'s
      * [DataKey] in the [DataflowRegistry].
@@ -74,7 +70,15 @@ internal constructor(
      *
      * @param event the event to dispatch.
      */
-    public fun sendEvent(event: Any) {
+    public fun sendEvent(event: Any)
+}
+
+@Stable
+internal class UiContentScopeImpl(
+    private val key: DataKey<*>,
+    private val registry: DataflowRegistry,
+) : UiContentScope {
+    override fun sendEvent(event: Any) {
         registry.sendEvent(key, event)
     }
 }
