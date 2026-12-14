@@ -63,6 +63,7 @@ import android.graphics.Rect;
 import android.graphics.drawable.AnimatedVectorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Build.VERSION;
 import android.os.Build.VERSION_CODES;
 import android.os.Looper;
@@ -5882,6 +5883,78 @@ public class ProtoLayoutInflaterTest {
         assertThat(background).isInstanceOf(GradientDrawable.class);
         float[] radii = ((GradientDrawable) background).getCornerRadii();
         assertThat(Arrays.equals(radii, rValues)).isTrue();
+    }
+
+    @Test
+    public void inflate_clickableBoxWithAsymmetricalCorners_masksRippleToCornerRadii() {
+        float[] rValues = new float[] {1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f};
+        Corner corner =
+                Corner.newBuilder()
+                        .setTopLeftRadius(
+                                CornerRadius.newBuilder().setX(dp(rValues[0])).setY(dp(rValues[1])))
+                        .setTopRightRadius(
+                                CornerRadius.newBuilder().setX(dp(rValues[2])).setY(dp(rValues[3])))
+                        .setBottomRightRadius(
+                                CornerRadius.newBuilder().setX(dp(rValues[4])).setY(dp(rValues[5])))
+                        .setBottomLeftRadius(
+                                CornerRadius.newBuilder().setX(dp(rValues[6])).setY(dp(rValues[7])))
+                        .build();
+        Action action = Action.newBuilder().setLoadAction(LoadAction.newBuilder()).build();
+        LayoutElement asymBox =
+                LayoutElement.newBuilder()
+                        .setBox(
+                                Box.newBuilder()
+                                        .setWidth(expand())
+                                        .setHeight(expand())
+                                        .setModifiers(
+                                                Modifiers.newBuilder()
+                                                        .setClickable(
+                                                                Clickable.newBuilder()
+                                                                        .setId("asym")
+                                                                        .setOnClick(action))
+                                                        .setBackground(
+                                                                ModifiersProto.Background
+                                                                        .newBuilder()
+                                                                        .setCorner(corner))))
+                        .build();
+        LayoutElement plainBox =
+                LayoutElement.newBuilder()
+                        .setBox(
+                                Box.newBuilder()
+                                        .setWidth(expand())
+                                        .setHeight(expand())
+                                        .setModifiers(
+                                                Modifiers.newBuilder()
+                                                        .setClickable(
+                                                                Clickable.newBuilder()
+                                                                        .setId("plain")
+                                                                        .setOnClick(action))))
+                        .build();
+        LayoutElement root =
+                LayoutElement.newBuilder()
+                        .setBox(
+                                Box.newBuilder()
+                                        .setWidth(expand())
+                                        .setHeight(expand())
+                                        .addContents(asymBox)
+                                        .addContents(plainBox))
+                        .build();
+
+        FrameLayout rootLayout = renderer(fingerprintedLayout(root)).inflate();
+        ViewGroup container = (ViewGroup) rootLayout.getChildAt(0);
+
+        Drawable asymForeground = container.getChildAt(0).getForeground();
+        assertThat(asymForeground).isInstanceOf(RippleDrawable.class);
+        Drawable mask = ((RippleDrawable) asymForeground).findDrawableByLayerId(android.R.id.mask);
+        assertThat(mask).isInstanceOf(GradientDrawable.class);
+        assertThat(((GradientDrawable) mask).getCornerRadii()).isEqualTo(rValues);
+
+        // Verify mutate() kept the mask from leaking into other clickable views' shared state.
+        Drawable plainForeground = container.getChildAt(1).getForeground();
+        assertThat(plainForeground).isInstanceOf(RippleDrawable.class);
+        Drawable plainMask =
+                ((RippleDrawable) plainForeground).findDrawableByLayerId(android.R.id.mask);
+        assertThat(plainMask).isNotSameInstanceAs(mask);
     }
 
     @Test
