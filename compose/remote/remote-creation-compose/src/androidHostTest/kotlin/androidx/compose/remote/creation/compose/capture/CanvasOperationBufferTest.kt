@@ -17,11 +17,16 @@
 package androidx.compose.remote.creation.compose.capture
 
 import androidx.compose.remote.core.RcPlatformServices
+import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.compose.state.MutableRemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.cacheKey
 import androidx.compose.remote.creation.compose.state.rf
+import androidx.compose.remote.creation.profile.RcPlatformProfiles
+import androidx.compose.remote.document.MaybeVariableFloat
+import androidx.compose.remote.document.RemoteDocumentWriter
+import androidx.compose.remote.document.mvf
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -219,5 +224,373 @@ class CanvasOperationBufferTest {
             assertThat(id2).isNotEqualTo(-1)
             assertThat(id2).isLessThan(id1)
         }
+    }
+
+    private class RecordingDocumentWriter(
+        private val delegate: RemoteDocumentWriter =
+            RemoteComposeWriterAdapter(
+                RemoteComposeWriterAndroid(100, 100, "", RcPlatformServices.None)
+            )
+    ) : RemoteDocumentWriter by delegate {
+        val events = mutableListOf<String>()
+
+        override fun save() {
+            events.add("save")
+            delegate.save()
+        }
+
+        override fun restore() {
+            events.add("restore")
+            delegate.restore()
+        }
+
+        override fun translate(dx: MaybeVariableFloat, dy: MaybeVariableFloat) {
+            events.add("translate(${dx.floatValue},${dy.floatValue})")
+            delegate.translate(dx, dy)
+        }
+
+        override fun drawRect(
+            left: MaybeVariableFloat,
+            top: MaybeVariableFloat,
+            right: MaybeVariableFloat,
+            bottom: MaybeVariableFloat,
+        ) {
+            events.add("drawRect")
+            delegate.drawRect(left, top, right, bottom)
+        }
+    }
+
+    private fun createRecordingState(writer: RecordingDocumentWriter): RemoteComposeCaptureState =
+        RemoteComposeCaptureState(
+            creationDisplayInfo = RemoteCreationDisplayInfo(100, 100, 160, 1.0f),
+            profile = RcPlatformProfiles.ANDROIDX,
+            writer = writer,
+        )
+
+    @Test
+    fun restoreOrEmit_atZeroSaveCount_emitsRawRestore() {
+        val writer = RecordingDocumentWriter()
+        val creationState = createRecordingState(writer)
+        val buffer = CanvasOperationBuffer(enableOptimizations = true)
+
+        assertThat(buffer.saveCount).isEqualTo(0)
+        buffer.restoreOrEmit()
+        assertThat(buffer.saveCount).isEqualTo(0)
+
+        buffer.flush(creationState)
+        assertThat(writer.events).containsExactly("restore").inOrder()
+    }
+
+    @Test
+    fun restoreOrEmit_withOpenSave_closesScopeWithoutRawRestore() {
+        val writer = RecordingDocumentWriter()
+        val creationState = createRecordingState(writer)
+        val buffer = CanvasOperationBuffer(enableOptimizations = true)
+
+        buffer.save()
+        assertThat(buffer.saveCount).isEqualTo(1)
+        buffer.restoreOrEmit()
+        assertThat(buffer.saveCount).isEqualTo(0)
+
+        // Empty save/restore block is discarded by optimizer.
+        buffer.flush(creationState)
+        assertThat(writer.events).isEmpty()
+    }
+
+    private fun recordTranslatedDrawRect(buffer: CanvasOperationBuffer, dx: Float) {
+        buffer.recordRenderingOp(CanvasOp.Transform(PendingOp.Translate(dx.rf, 0f.rf)))
+        buffer.recordRenderingOp(CanvasOp.Draw { it.drawRect(0f.mvf, 0f.mvf, 10f.mvf, 10f.mvf) })
+    }
+
+    @Test
+    fun flush_default_elidesClosedTrailingSaveScope() {
+        val writer = RecordingDocumentWriter()
+        val buffer = CanvasOperationBuffer(enableOptimizations = true)
+        buffer.save()
+        recordTranslatedDrawRect(buffer, dx = 10f)
+        buffer.restore()
+
+        buffer.flush(createRecordingState(writer))
+
+        assertThat(writer.events).containsExactly("translate(10.0,0.0)", "drawRect").inOrder()
+    }
+
+    @Test
+    fun flush_preserveTrailingSaveRestore_keepsClosedTrailingSaveScope() {
+        val writer = RecordingDocumentWriter()
+        val buffer = CanvasOperationBuffer(enableOptimizations = true)
+        buffer.save()
+        recordTranslatedDrawRect(buffer, dx = 10f)
+        buffer.restore()
+
+        buffer.flush(createRecordingState(writer), preserveTrailingSaveRestore = true)
+
+        assertThat(writer.events)
+            .containsExactly("save", "translate(10.0,0.0)", "drawRect", "restore")
+            .inOrder()
+    }
+
+    @Test
+    fun flush_preserveTrailingSaveRestore_unwrapsNestedOpenSaveChain() {
+        val writer = RecordingDocumentWriter()
+        val creationState = createRecordingState(writer)
+        val buffer = CanvasOperationBuffer(enableOptimizations = true)
+
+        // Open outer save, closed inner save, open inner save.
+        buffer.save()
+        buffer.recordRenderingOp(CanvasOp.Transform(PendingOp.Translate(10f.rf, 0f.rf)))
+        buffer.save()
+        recordTranslatedDrawRect(buffer, dx = 5f)
+        buffer.restore()
+        buffer.save()
+        buffer.recordRenderingOp(CanvasOp.Transform(PendingOp.Translate(20f.rf, 0f.rf)))
+
+        buffer.flush(creationState, preserveTrailingSaveRestore = true)
+
+        assertThat(buffer.saveCount).isEqualTo(2)
+        assertThat(buffer.initialSpanSaveCount).isEqualTo(2)
+        assertThat(buffer.currentSaveRestoreNode).isNull()
+        assertThat(writer.events)
+            .containsExactly(
+                "save",
+                "translate(10.0,0.0)",
+                "save",
+                "translate(5.0,0.0)",
+                "drawRect",
+                "restore",
+                "save",
+                "translate(20.0,0.0)",
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun flush_preserveTrailingSaveRestore_allowsDeferredRestoreAcrossFlushBoundary() {
+        val writer = RecordingDocumentWriter()
+        val creationState = createRecordingState(writer)
+        val buffer = CanvasOperationBuffer(enableOptimizations = true)
+
+        buffer.save()
+        buffer.save()
+        buffer.flush(creationState, preserveTrailingSaveRestore = true)
+        writer.events.clear()
+
+        // Deferred drawing + restores across the flush boundary.
+        buffer.recordRenderingOp(CanvasOp.Draw { it.drawRect(0f.mvf, 0f.mvf, 5f.mvf, 5f.mvf) })
+        buffer.restoreOrEmit()
+        assertThat(buffer.saveCount).isEqualTo(1)
+        assertThat(buffer.initialSpanSaveCount).isEqualTo(1)
+        buffer.restoreOrEmit()
+        assertThat(buffer.saveCount).isEqualTo(0)
+        assertThat(buffer.initialSpanSaveCount).isEqualTo(0)
+
+        // Subsequent save/restore after returning to depth 0 uses normal SaveRestore nodes.
+        buffer.save()
+        buffer.restoreOrEmit()
+
+        buffer.flush(creationState, preserveTrailingSaveRestore = true)
+        assertThat(writer.events).containsExactly("drawRect", "restore", "restore").inOrder()
+    }
+
+    @Test
+    fun flush_preserveTrailingSaveRestore_openSaveEndingWithClosedSavePreservesInnerRestore() {
+        val writer = RecordingDocumentWriter()
+        val creationState = createRecordingState(writer)
+        val buffer = CanvasOperationBuffer(enableOptimizations = true)
+
+        buffer.save()
+        buffer.save()
+        buffer.recordRenderingOp(CanvasOp.Transform(PendingOp.Translate(5f.rf, 0f.rf)))
+        buffer.recordRenderingOp(CanvasOp.Draw { it.drawRect(0f.mvf, 0f.mvf, 10f.mvf, 10f.mvf) })
+        buffer.restore()
+
+        buffer.flush(creationState, preserveTrailingSaveRestore = true)
+        assertThat(buffer.saveCount).isEqualTo(1)
+        assertThat(writer.events)
+            .containsExactly("save", "save", "translate(5.0,0.0)", "drawRect", "restore")
+            .inOrder()
+    }
+
+    @Test
+    fun unwrapOpenSaveRestoreChain_whenNoOpenSave_isNoOp() {
+        val buffer = CanvasOperationBuffer(enableOptimizations = true)
+        buffer.recordRenderingOp(CanvasOp.Draw {})
+        buffer.unwrapOpenSaveRestoreChain()
+        assertThat(buffer.currentSaveRestoreNode).isNull()
+        assertThat(buffer.spanTreeRoot.operations).hasSize(1)
+    }
+
+    @Test
+    fun flush_preserveTrailingSaveRestore_hoistsCommonSubexpressionsInsideOpenSave() {
+        val writer = RecordingDocumentWriter()
+        val creationState = createRecordingState(writer)
+        val buffer = CanvasOperationBuffer(enableOptimizations = true)
+
+        val v1 = MutableRemoteFloat(1f)
+        val v2 = MutableRemoteFloat(2f)
+        val sharedExpr = v1 + v2
+
+        buffer.save()
+        val op1 =
+            buffer.recordRenderingOp(
+                CanvasOp.Draw { it.drawRect(0f.mvf, 0f.mvf, 10f.mvf, 10f.mvf) }
+            )
+        buffer.addRoots(op1, sharedExpr)
+        val op2 =
+            buffer.recordRenderingOp(
+                CanvasOp.Draw { it.drawRect(0f.mvf, 0f.mvf, 20f.mvf, 20f.mvf) }
+            )
+        buffer.addRoots(op2, sharedExpr)
+
+        buffer.flush(creationState, preserveTrailingSaveRestore = true)
+
+        assertThat(creationState.remoteVariableToId.getOrDefault(sharedExpr.cacheKey, -1))
+            .isNotEqualTo(-1)
+        assertThat(writer.events).containsExactly("save", "drawRect", "drawRect").inOrder()
+    }
+
+    @Test
+    fun restoreOrEmit_insideChildSpan_doesNotClobberInitialSpanSaveCount() {
+        for (enableOptimizations in listOf(false, true)) {
+            val writer = RecordingDocumentWriter()
+            val creationState = createRecordingState(writer)
+            val buffer = CanvasOperationBuffer(enableOptimizations = enableOptimizations)
+
+            buffer.save()
+            buffer.recordRenderingOp(CanvasOp.Transform(PendingOp.Translate(10f.rf, 0f.rf)))
+            val childSpan = buffer.recordInChildSpan {
+                buffer.restoreOrEmit()
+                buffer.save()
+            }
+            buffer.recordRenderingOp(
+                CanvasOp.DrawConditionally(RemoteBoolean(true), childSpan) { w, cs ->
+                    childSpan.record(w, cs)
+                }
+            )
+            buffer.restore()
+            buffer.recordRenderingOp(
+                CanvasOp.Draw { it.drawRect(0f.mvf, 0f.mvf, 10f.mvf, 10f.mvf) }
+            )
+
+            buffer.flush(creationState)
+            assertThat(writer.events)
+                .containsExactly(
+                    "save",
+                    "translate(10.0,0.0)",
+                    "restore",
+                    "save",
+                    "restore",
+                    "drawRect",
+                )
+                .inOrder()
+        }
+    }
+
+    @Test
+    fun restore_afterPreserveTrailingFlush_decrementsInitialSpanSaveCount() {
+        val writer = RecordingDocumentWriter()
+        val creationState = createRecordingState(writer)
+        val buffer = CanvasOperationBuffer(enableOptimizations = true)
+
+        buffer.save()
+        buffer.save()
+        buffer.flush(creationState, preserveTrailingSaveRestore = true)
+        assertThat(buffer.saveCount).isEqualTo(2)
+        assertThat(buffer.initialSpanSaveCount).isEqualTo(2)
+
+        writer.events.clear()
+        buffer.restore()
+
+        assertThat(buffer.saveCount).isEqualTo(1)
+        assertThat(buffer.initialSpanSaveCount).isEqualTo(1)
+        buffer.flush(creationState, preserveTrailingSaveRestore = true)
+        assertThat(writer.events).containsExactly("restore").inOrder()
+    }
+
+    @Test
+    fun restoreToCount_afterPreserveTrailingFlush_clampsInitialSpanSaveCountAndReenablesElision() {
+        val writer = RecordingDocumentWriter()
+        val creationState = createRecordingState(writer)
+        val buffer = CanvasOperationBuffer(enableOptimizations = true)
+
+        buffer.save()
+        buffer.save()
+        buffer.flush(creationState, preserveTrailingSaveRestore = true)
+        writer.events.clear()
+
+        buffer.restoreToCount(0)
+        assertThat(buffer.saveCount).isEqualTo(0)
+        assertThat(buffer.initialSpanSaveCount).isEqualTo(0)
+
+        // Subsequent empty save/restore at depth 0 must use normal SaveRestore nodes and be
+        // elided rather than emitting raw save/restore.
+        buffer.save()
+        buffer.restore()
+
+        buffer.flush(creationState, preserveTrailingSaveRestore = true)
+        assertThat(writer.events).containsExactly("restore", "restore").inOrder()
+    }
+
+    @Test
+    fun flush_preserveTrailingSaveRestore_withOptimizationsDisabled_unwrapsWithoutClosingRestore() {
+        val writer = RecordingDocumentWriter()
+        val creationState = createRecordingState(writer)
+        val buffer = CanvasOperationBuffer(enableOptimizations = false)
+
+        buffer.save()
+        recordTranslatedDrawRect(buffer, dx = 10f)
+
+        buffer.flush(creationState, preserveTrailingSaveRestore = true)
+
+        assertThat(buffer.saveCount).isEqualTo(1)
+        assertThat(buffer.initialSpanSaveCount).isEqualTo(1)
+        assertThat(writer.events)
+            .containsExactly("save", "translate(10.0,0.0)", "drawRect")
+            .inOrder()
+    }
+
+    @Test
+    fun flush_preserveTrailingSaveRestore_preservesTrailingTransformAfterClosedSave() {
+        val writer = RecordingDocumentWriter()
+        val creationState = createRecordingState(writer)
+        val buffer = CanvasOperationBuffer(enableOptimizations = true)
+
+        buffer.save()
+        recordTranslatedDrawRect(buffer, dx = 5f)
+        buffer.restore()
+        buffer.recordRenderingOp(CanvasOp.Transform(PendingOp.Translate(20f.rf, 0f.rf)))
+
+        buffer.flush(creationState, preserveTrailingSaveRestore = true)
+
+        assertThat(writer.events)
+            .containsExactly(
+                "save",
+                "translate(5.0,0.0)",
+                "drawRect",
+                "restore",
+                "translate(20.0,0.0)",
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun flush_preserveTrailingSaveRestore_supportsConsecutiveMidScopeFlushes() {
+        val writer = RecordingDocumentWriter()
+        val creationState = createRecordingState(writer)
+        val buffer = CanvasOperationBuffer(enableOptimizations = true)
+
+        buffer.save()
+        buffer.recordRenderingOp(CanvasOp.Transform(PendingOp.Translate(3f.rf, 0f.rf)))
+        buffer.flush(creationState, preserveTrailingSaveRestore = true)
+        assertThat(buffer.saveCount).isEqualTo(1)
+        assertThat(writer.events).containsExactly("save", "translate(3.0,0.0)").inOrder()
+
+        writer.events.clear()
+        buffer.recordRenderingOp(CanvasOp.Draw { it.drawRect(0f.mvf, 0f.mvf, 4f.mvf, 4f.mvf) })
+        buffer.restoreOrEmit()
+        buffer.flush(creationState, preserveTrailingSaveRestore = true)
+        assertThat(buffer.saveCount).isEqualTo(0)
+        assertThat(buffer.initialSpanSaveCount).isEqualTo(0)
+        assertThat(writer.events).containsExactly("drawRect", "restore").inOrder()
     }
 }

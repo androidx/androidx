@@ -888,9 +888,85 @@ internal class CanvasOperationBuffer(val enableOptimizations: Boolean = false) {
         } else if (globalSaveCounter > 0) {
             recordRenderingOp(CanvasOp.Draw { it.restore() })
             globalSaveCounter--
+            if (insertPoint === spanTreeRoot && initialSpanSaveCount > globalSaveCounter) {
+                initialSpanSaveCount = globalSaveCounter
+            }
         } else {
             throw IllegalStateException("Underflow in restore - more restores than saves")
         }
+    }
+
+    /**
+     * Restores the canvas state from the previous [save] call, or emits a raw `restore()` operation
+     * directly when [saveCount] is already `0`.
+     */
+    public fun restoreOrEmit() {
+        if (globalSaveCounter > 0) {
+            restore()
+        } else {
+            recordRenderingOp(CanvasOp.Draw { it.restore() })
+        }
+    }
+
+    /**
+     * Unwraps any currently open [CanvasOp.SaveRestore] chain into standalone `save()` operations
+     * followed by their recorded children so flushing mid-scope does not synthesize closing
+     * `restore()` operations.
+     */
+    internal fun unwrapOpenSaveRestoreChain() {
+        if (currentSaveRestoreNode == null) return
+        val openPath = buildList {
+            var curr = currentSaveRestoreNode
+            while (curr != null) {
+                add(curr)
+                curr = curr.parent
+            }
+        }
+            .asReversed()
+        val rootSave = openPath.first()
+        val rootSpanOp =
+            checkNotNull(rootSave.spanOp) {
+                "Open SaveRestore node is not registered in the current span"
+            }
+        val rootSpan = rootSpanOp.idealSpan
+        val rootIdx = rootSpan.operations.indexOf(rootSpanOp)
+        check(rootSpan === insertPoint && rootIdx >= 0) {
+            "Open SaveRestore node is not registered in the current span"
+        }
+        val unwrappedOps = buildList {
+            fun unwrapAt(depth: Int) {
+                val node = openPath[depth]
+                val openChild = openPath.getOrNull(depth + 1)
+                add(CanvasOp.Draw { it.save() })
+                for (childIdx in node.children.indices) {
+                    val child = node.children[childIdx]
+                    if (child === openChild) {
+                        unwrapAt(depth + 1)
+                    } else {
+                        add(child)
+                    }
+                }
+            }
+            unwrapAt(0)
+        }
+        rootSave.children.clear()
+        rootSave.hasDrawCalls = false
+        rootSave.elisionMode = CanvasOp.ElisionMode.DISCARD
+        val unwrappedSpanOps = ArrayList<SpanOp>(unwrappedOps.size)
+        for (i in unwrappedOps.indices) {
+            val spanOp = SpanOp(rootSpan, unwrappedOps[i])
+            if (i == 0) {
+                spanOp.deps.add(rootSpanOp)
+            } else {
+                spanOp.deps.add(unwrappedSpanOps[i - 1])
+            }
+            unwrappedSpanOps.add(spanOp)
+        }
+        val lastUnwrapped = unwrappedSpanOps.last()
+        rootSpan.replaceDependency(rootSpanOp, lastUnwrapped)
+        rootSpan.operations.addAll(rootIdx + 1, unwrappedSpanOps)
+        lastRenderingOp = lastUnwrapped
+        currentSaveRestoreNode = null
     }
 
     /**
@@ -981,15 +1057,36 @@ internal class CanvasOperationBuffer(val enableOptimizations: Boolean = false) {
      * Processes all recorded operations, applies optimizations, and writes them to the document.
      *
      * This method performs the following steps:
-     * 1. Applies Common Subexpression Elimination (CSE) and hoisting to state expressions.
-     * 2. Discovers the ideal spans for rendering operations based on dependency chains.
-     * 3. Records all operations into the document by executing them in the correct order.
-     * 4. Resets the buffer state, clearing maps and resetting the span tree root for the next use.
+     * 1. Optionally unwraps open save scopes and preserves trailing save/restore boundaries when
+     *    [preserveTrailingSaveRestore] is `true`.
+     * 2. Applies Common Subexpression Elimination (CSE) and hoisting to state expressions.
+     * 3. Discovers the ideal spans for rendering operations based on dependency chains.
+     * 4. Records all operations into the document by executing them in the correct order.
+     * 5. Resets the buffer state, clearing maps and resetting the span tree root for the next use.
      *
      * @param creationState The state used to write operations to the document and allocate variable
      *   IDs.
+     * @param preserveTrailingSaveRestore When `true`, unwraps open save scopes instead of
+     *   synthesizing closing restores and prevents top-level trailing save/restore blocks from
+     *   being elided.
      */
-    public fun flush(creationState: RemoteComposeCaptureState) {
+    public fun flush(
+        creationState: RemoteComposeCaptureState,
+        preserveTrailingSaveRestore: Boolean = false,
+    ) {
+        if (preserveTrailingSaveRestore) {
+            unwrapOpenSaveRestoreChain()
+            val rootOps = spanTreeRoot.operations
+            val lastDrawIdx = rootOps.indexOfLast { it.op is CanvasOp.Draw }
+            if (
+                (lastDrawIdx + 1 until rootOps.size).any {
+                    val op = rootOps[it].op
+                    !op.triggersDrawCall() && op.containsDrawingPrimitives()
+                }
+            ) {
+                recordRenderingOp(CanvasOp.Draw {})
+            }
+        }
         commonSubExpressionElimination(creationState)
 
         // Run optimizations on the span tree
@@ -1007,6 +1104,9 @@ internal class CanvasOperationBuffer(val enableOptimizations: Boolean = false) {
         usageMap.clear()
         expressionMap.clear()
         lastRenderingOp = null
+        if (preserveTrailingSaveRestore) {
+            initialSpanSaveCount = saveCount
+        }
     }
 
     /**
