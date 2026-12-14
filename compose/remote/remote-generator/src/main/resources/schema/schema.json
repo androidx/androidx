@@ -345,6 +345,8 @@
           "opCodeName": { "type": "string" },
           "javaClass": { "type": "string" },
           "restrictToLibraryGroup": { "type": "boolean" },
+          "isDrawOperation": { "type": "boolean" },
+          "isLazyDeclaration": { "type": "boolean" },
           "encoding": { "type": "string" },
           "conditionalSkip": {
             "type": "object",
@@ -485,7 +487,8 @@
         },
         "encoding": { "type": "string" },
         "offset": { "type": ["string", "integer"] },
-        "lookupBit": { "type": "integer" }
+        "lookupBit": { "type": "integer" },
+        "mutated": { "type": "boolean" }
       }
     }
   }

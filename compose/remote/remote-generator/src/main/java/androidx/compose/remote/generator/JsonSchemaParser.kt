@@ -342,6 +342,8 @@ public object JsonSchemaParser {
                     if (opObj.has("opCodeName")) opObj.getString("opCodeName") else null
                 val javaClassName =
                     if (opObj.has("javaClass")) opObj.getString("javaClass") else null
+                val isDrawOperation = opObj.optBoolean("isDrawOperation", false)
+                val isLazyDeclaration = opObj.optBoolean("isLazyDeclaration", false)
 
                 val restrictToLibraryGroup = opObj.optBoolean("restrictToLibraryGroup", true)
                 val encoding = if (opObj.has("encoding")) opObj.getString("encoding") else null
@@ -422,6 +424,8 @@ public object JsonSchemaParser {
                         allowedChildren = allowedChildren,
                         conditionalSkip = conditionalSkip,
                         javaClassName = javaClassName,
+                        isDrawOperation = isDrawOperation,
+                        isLazyDeclaration = isLazyDeclaration,
                     )
                 )
             }
@@ -613,6 +617,11 @@ public object JsonSchemaParser {
                             )
                         }
                     }
+                }
+            }
+            for (boolKey in listOf("isDrawOperation", "isLazyDeclaration")) {
+                if (op.has(boolKey) && op.opt(boolKey) !is Boolean) {
+                    errors.add("Operation $name $boolKey must be a boolean")
                 }
             }
             if (op.optBoolean("isContainer", false) && !op.has("closedBy")) {
@@ -1073,6 +1082,9 @@ public object JsonSchemaParser {
                 }
             }
         }
+        if (f.has("mutated") && f.opt("mutated") !is Boolean) {
+            errors.add("$owner field $fName mutated must be a boolean")
+        }
     }
 
     private fun parseField(fieldObj: JSONObject): SchemaField {
@@ -1179,6 +1191,7 @@ public object JsonSchemaParser {
 
         val resolvedAfter =
             if (fieldObj.has("resolvedAfter")) fieldObj.getString("resolvedAfter") else null
+        val isMutated = fieldObj.optBoolean("mutated", false)
 
         return SchemaField(
             name = fieldName,
@@ -1209,6 +1222,7 @@ public object JsonSchemaParser {
             conditionalTypes = conditionalTypes,
             conditionalRoles = conditionalRoles,
             resolvedAfter = resolvedAfter,
+            isMutated = isMutated,
         )
     }
 
