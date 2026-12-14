@@ -612,12 +612,13 @@ private constructor(
         composeTest.setContent(composable)
 
     /**
-     * Cancels AndroidComposeUiTestEnvironment's current Recomposer and creates a new one.
+     * Cancels [AndroidComposeUiTestEnvironment]'s current Recomposer and creates a new one.
      *
-     * Recreates the CoroutineContext associated with Compose being cancelled. This happens when an
-     * app moves from a regular ("Full screen") view of the app to a "Pop up" view AND certain
-     * properties in the manifest's android:configChanges are set to prevent a full tear down of the
-     * app. This is a somewhat rare case (see [AndroidComposeUiTestEnvironment] for more details).
+     * Recreates the [CoroutineContext] associated with Compose being cancelled. This happens when
+     * an app moves from a regular ("Full screen") view of the app to a "Pop up" view AND certain
+     * properties in the manifest's `android:configChanges` are set to prevent a full tear down of
+     * the app. This is a somewhat rare case (see [AndroidComposeUiTestEnvironment] for more
+     * details).
      */
     public fun cancelAndRecreateRecomposer(): Unit {
         environment.cancelAndRecreateRecomposer()
@@ -628,7 +629,7 @@ private constructor(
      * [ViewInteraction].
      *
      * It resolves the View from the Espresso [interaction], locates all Compose roots within that
-     * view hierarchy, and creates a new, scoped SemanticsNodeInteractionsProvider.
+     * view hierarchy, and creates a new, scoped [SemanticsNodeInteractionsProvider].
      */
     public fun onRootWithViewInteraction(
         interaction: ViewInteraction

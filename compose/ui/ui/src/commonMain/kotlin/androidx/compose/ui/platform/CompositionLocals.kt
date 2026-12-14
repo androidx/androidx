@@ -46,7 +46,7 @@ import androidx.lifecycle.LifecycleOwner
 
 internal val LocalOwner = staticCompositionLocalOf<Owner> { noLocalProvidedFor("LocalOwner") }
 
-/** The CompositionLocal to provide communication with platform accessibility service. */
+/** The [CompositionLocal] to provide communication with platform accessibility service. */
 public val LocalAccessibilityManager: ProvidableCompositionLocal<AccessibilityManager?> =
     staticCompositionLocalWithComputedDefaultOf {
         LocalOwner.currentValue.accessibilityManager
@@ -84,7 +84,8 @@ public val LocalAutofillTree: ProvidableCompositionLocal<AutofillTree> =
     }
 
 /**
- * The CompositionLocal that can be used to trigger autofill actions. Eg. [AutofillManager.commit].
+ * The [CompositionLocal] that can be used to trigger autofill actions. Eg.
+ * [AutofillManager.commit].
  */
 public val LocalAutofillManager: ProvidableCompositionLocal<AutofillManager?> =
     staticCompositionLocalWithComputedDefaultOf {
@@ -101,14 +102,14 @@ public val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager> =
         LocalOwner.currentValue.clipboardManager
     }
 
-/** The CompositionLocal to provide communication with platform clipboard service. */
+/** The [CompositionLocal] to provide communication with platform clipboard service. */
 public val LocalClipboard: ProvidableCompositionLocal<Clipboard> =
     staticCompositionLocalWithComputedDefaultOf {
         LocalOwner.currentValue.clipboard
     }
 
 /**
- * The CompositionLocal to provide access to a [GraphicsContext] instance for creation of
+ * The [CompositionLocal] to provide access to a [GraphicsContext] instance for creation of
  * [GraphicsLayer]s.
  *
  * Consumers that access this Local directly and call [GraphicsContext.createGraphicsLayer] are
@@ -135,7 +136,7 @@ public val LocalDensity: ProvidableCompositionLocal<Density> =
         LocalOwner.currentValue.density
     }
 
-/** The CompositionLocal that can be used to control focus within Compose. */
+/** The [CompositionLocal] that can be used to control focus within Compose. */
 public val LocalFocusManager: ProvidableCompositionLocal<FocusManager> =
     staticCompositionLocalWithComputedDefaultOf {
         LocalOwner.currentValue.focusOwner
@@ -157,14 +158,17 @@ public val LocalFontLoader:
         @Suppress("DEPRECATION") LocalOwner.currentValue.fontLoader
     }
 
-/** The CompositionLocal for compose font resolution from FontFamily. */
+/**
+ * The [CompositionLocal] for compose font resolution from
+ * [androidx.compose.ui.text.font.FontFamily].
+ */
 public val LocalFontFamilyResolver:
     ProvidableCompositionLocal<androidx.compose.ui.text.font.FontFamily.Resolver> =
     staticCompositionLocalWithComputedDefaultOf {
         LocalOwner.currentValue.fontFamilyResolver
     }
 
-/** The CompositionLocal to provide haptic feedback to the user. */
+/** The [CompositionLocal] to provide haptic feedback to the user. */
 public val LocalHapticFeedback:
     ProvidableCompositionLocal<androidx.compose.ui.hapticfeedback.HapticFeedback> =
     staticCompositionLocalWithComputedDefaultOf {
@@ -172,8 +176,8 @@ public val LocalHapticFeedback:
     }
 
 /**
- * The CompositionLocal to provide an instance of InputModeManager which controls the current input
- * mode.
+ * The [CompositionLocal] to provide an instance of [androidx.compose.ui.input.InputModeManager]
+ * which controls the current input mode.
  */
 public val LocalInputModeManager:
     ProvidableCompositionLocal<androidx.compose.ui.input.InputModeManager> =
@@ -181,7 +185,7 @@ public val LocalInputModeManager:
         LocalOwner.currentValue.inputModeManager
     }
 
-/** The CompositionLocal to provide the layout direction. */
+/** The [CompositionLocal] to provide the layout direction. */
 public val LocalLayoutDirection:
     ProvidableCompositionLocal<androidx.compose.ui.unit.LayoutDirection> =
     staticCompositionLocalWithComputedDefaultOf {
@@ -197,11 +201,11 @@ public val LocalProvidableLocaleList: ProvidableCompositionLocal<LocaleList> =
         LocalOwner.currentValue.localeList
     }
 
-/** The CompositionLocal to provide the locale list. This list will never be empty. */
+/** The [CompositionLocal] to provide the locale list. This list will never be empty. */
 public val LocalLocaleList: CompositionLocal<LocaleList>
     get() = LocalProvidableLocaleList
 
-/** The CompositionLocal to provide the locale. */
+/** The [CompositionLocal] to provide the locale. */
 public val LocalLocale: CompositionLocal<Locale> = compositionLocalWithComputedDefaultOf {
     LocalLocaleList.currentValue.first()
 }
@@ -226,26 +230,26 @@ public val LocalSoftwareKeyboardController:
         LocalOwner.currentValue.softwareKeyboardController
     }
 
-/** The CompositionLocal to provide text-related toolbar. */
+/** The [CompositionLocal] to provide text-related toolbar. */
 public val LocalTextToolbar: ProvidableCompositionLocal<TextToolbar> =
     staticCompositionLocalWithComputedDefaultOf {
         LocalOwner.currentValue.textToolbar
     }
 
-/** The CompositionLocal to provide functionality related to URL, e.g. open URI. */
+/** The [CompositionLocal] to provide functionality related to URL, e.g. open URI. */
 public val LocalUriHandler: ProvidableCompositionLocal<UriHandler> =
     staticCompositionLocalWithComputedDefaultOf {
         LocalOwner.currentValue.uriHandler
     }
 
-/** The CompositionLocal that provides the ViewConfiguration. */
+/** The [CompositionLocal] that provides the [ViewConfiguration]. */
 public val LocalViewConfiguration: ProvidableCompositionLocal<ViewConfiguration> =
     staticCompositionLocalWithComputedDefaultOf {
         LocalOwner.currentValue.viewConfiguration
     }
 
 /**
- * The CompositionLocal that provides information about the window that hosts the current [Owner].
+ * The [CompositionLocal] that provides information about the window that hosts the current [Owner].
  */
 public val LocalWindowInfo: ProvidableCompositionLocal<WindowInfo> =
     staticCompositionLocalWithComputedDefaultOf {
@@ -253,7 +257,7 @@ public val LocalWindowInfo: ProvidableCompositionLocal<WindowInfo> =
     }
 
 /**
- * The CompositionLocal to provide [TaskDispatchers] for running coroutines and asynchronous tasks
+ * The [CompositionLocal] to provide [TaskDispatchers] for running coroutines and asynchronous tasks
  * inside a Compose UI hierarchy.
  *
  * @sample androidx.compose.ui.samples.TaskDispatchersSample
@@ -264,7 +268,7 @@ public val LocalTaskDispatchers: ProvidableCompositionLocal<TaskDispatchers> =
     }
 
 /**
- * The CompositionLocal to provide platform sound effects.
+ * The [CompositionLocal] to provide platform sound effects.
  *
  * This is used to trigger sounds on user interaction, like clicks. To enable, disable, or customize
  * sound interaction scopes, utilize `SoundEffectOnInteraction`.

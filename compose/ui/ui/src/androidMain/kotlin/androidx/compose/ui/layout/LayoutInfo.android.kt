@@ -19,6 +19,6 @@ package androidx.compose.ui.layout
 import android.view.View
 import androidx.compose.ui.node.LayoutNode
 
-/** Return the owner as a View from the associated LayoutNode. */
+/** Return the owner as a View from the associated [LayoutNode]. */
 public val LayoutInfo.view: View?
     get() = (this as LayoutNode).owner as? View

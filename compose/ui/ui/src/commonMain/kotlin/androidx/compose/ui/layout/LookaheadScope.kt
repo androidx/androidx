@@ -212,7 +212,7 @@ public interface LookaheadScope {
      * [Placeable.PlacementScope] (i.e. during placement time).
      *
      * Note: The returned coordinates is **not** coordinates in the lookahead coordinate space. If
-     * the lookahead coordinates of the lookaheadScope is needed, suggest converting the returned
+     * the lookahead coordinates of the `lookaheadScope` is needed, suggest converting the returned
      * coordinates using [toLookaheadCoordinates].
      */
     public val Placeable.PlacementScope.lookaheadScopeCoordinates: LayoutCoordinates

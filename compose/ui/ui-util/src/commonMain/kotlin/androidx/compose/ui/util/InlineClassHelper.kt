@@ -33,18 +33,18 @@ public expect fun doubleFromBits(bits: Long): Double
 /**
  * Returns the closest integer to the argument, tying rounding to positive infinity. Some values are
  * treated differently:
- * - NaN becomes 0
- * - -Infinity or any value less than Integer.MIN_VALUE becomes Integer.MIN_VALUE.toFloat()
- * - +Infinity or any value greater than Integer.MAX_VALUE becomes Integer.MAX_VALUE.toFloat()
+ * - `NaN` becomes 0
+ * - -Infinity or any value less than `Integer.MIN_VALUE` becomes `Integer.MIN_VALUE.toFloat()`
+ * - +Infinity or any value greater than `Integer.MAX_VALUE` becomes `Integer.MAX_VALUE.toFloat()`
  */
 public expect fun Float.fastRoundToInt(): Int
 
 /**
  * Returns the closest integer to the argument, tying rounding to positive infinity. Some values are
  * treated differently:
- * - NaN becomes 0
- * - -Infinity or any value less than Integer.MIN_VALUE becomes Integer.MIN_VALUE.toFloat()
- * - +Infinity or any value greater than Integer.MAX_VALUE becomes Integer.MAX_VALUE.toFloat()
+ * - `NaN` becomes 0
+ * - -Infinity or any value less than `Integer.MIN_VALUE` becomes `Integer.MIN_VALUE.toFloat()`
+ * - +Infinity or any value greater than `Integer.MAX_VALUE` becomes `Integer.MAX_VALUE.toFloat()`
  */
 public expect fun Double.fastRoundToInt(): Int
 
@@ -80,12 +80,12 @@ public inline fun packInts(val1: Int, val2: Int): Long {
     return (val1.toLong() shl 32) or (val2.toLong() and 0xFFFFFFFF)
 }
 
-/** Unpacks the first Int value in [packInts] from its returned ULong. */
+/** Unpacks the first Int value in [packInts] from its returned [ULong]. */
 public inline fun unpackInt1(value: Long): Int {
     return (value shr 32).toInt()
 }
 
-/** Unpacks the second Int value in [packInts] from its returned ULong. */
+/** Unpacks the second Int value in [packInts] from its returned [ULong]. */
 public inline fun unpackInt2(value: Long): Int {
     return (value and 0xFFFFFFFF).toInt()
 }

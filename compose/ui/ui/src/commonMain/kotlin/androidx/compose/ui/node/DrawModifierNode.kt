@@ -48,7 +48,7 @@ public fun DrawModifierNode.invalidateDraw() {
  * it does NOT implement [DrawModifierNode], it will dispatch draw recursively to any of its direct
  * delegates which DO implement [DrawModifierNode]
  *
- * This can be useful when there is a DelegatingNode which wants to ensure all draw calls are
+ * This can be useful when there is a [DelegatingNode] which wants to ensure all draw calls are
  * executed of any delegates, but the implementation of the node may not have knowledge of which
  * delegates actually implement [DrawModifierNode].
  */

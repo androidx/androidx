@@ -23,8 +23,8 @@ import androidx.compose.ui.text.emptyAnnotatedString
 import androidx.compose.ui.util.fastForEach
 
 /**
- * Helper class to apply [EditCommand]s on an internal buffer. Used by TextField Composable to
- * combine TextFieldValue lifecycle with the editing operations.
+ * Helper class to apply [EditCommand]s on an internal buffer. Used by `TextField` Composable to
+ * combine [TextFieldValue] lifecycle with the editing operations.
  * * When a [TextFieldValue] is suggested by the developer, [reset] should be called.
  * * When [TextInputService] provides [EditCommand]s, they should be applied to the internal buffer
  *   using [apply].

@@ -239,10 +239,10 @@ public inline fun <reified A : ComponentActivity> runAndroidComposeUiTest(
 /**
  * Variant of [runComposeUiTest] that allows you to specify which Activity should be launched. Be
  * aware that if the Activity [sets content][androidx.activity.compose.setContent] during its
- * launch, you cannot use [setContent][ComposeUiTest.setContent] on the ComposeUiTest anymore as
+ * launch, you cannot use [setContent][ComposeUiTest.setContent] on the [ComposeUiTest] anymore as
  * this would override the content and can lead to subtle bugs.
  *
- * Avoid using [androidx.compose.ui.test.junit4.ComposeTestRule] (e.g., createComposeRule) inside
+ * Avoid using [androidx.compose.ui.test.junit4.ComposeTestRule] (e.g., `createComposeRule`) inside
  * [runAndroidComposeUiTest][block] or any of their respective variants. Since these APIs
  * independently manage the test environment, mixing them may lead to unexpected behavior.
  *
@@ -264,10 +264,10 @@ public inline fun <reified A : ComponentActivity> runAndroidComposeUiTest(
 /**
  * Variant of [runComposeUiTest] that allows you to specify which Activity should be launched. Be
  * aware that if the Activity [sets content][androidx.activity.compose.setContent] during its
- * launch, you cannot use [setContent][ComposeUiTest.setContent] on the ComposeUiTest anymore as
+ * launch, you cannot use [setContent][ComposeUiTest.setContent] on the [ComposeUiTest] anymore as
  * this would override the content and can lead to subtle bugs.
  *
- * Avoid using [androidx.compose.ui.test.junit4.ComposeTestRule] (e.g., createComposeRule) inside
+ * Avoid using [androidx.compose.ui.test.junit4.ComposeTestRule] (e.g., `createComposeRule`) inside
  * [runAndroidComposeUiTest][block] or any of their respective variants. Since these APIs
  * independently manage the test environment, mixing them may lead to unexpected behavior.
  *
@@ -353,10 +353,10 @@ public fun <A : ComponentActivity> runAndroidComposeUiTest(
 /**
  * Variant of [runComposeUiTest] that allows you to specify which Activity should be launched. Be
  * aware that if the Activity [sets content][androidx.activity.compose.setContent] during its
- * launch, you cannot use [setContent][ComposeUiTest.setContent] on the ComposeUiTest anymore as
+ * launch, you cannot use [setContent][ComposeUiTest.setContent] on the [ComposeUiTest] anymore as
  * this would override the content and can lead to subtle bugs.
  *
- * Avoid using [androidx.compose.ui.test.junit4.ComposeTestRule] (e.g., createComposeRule) inside
+ * Avoid using [androidx.compose.ui.test.junit4.ComposeTestRule] (e.g., `createComposeRule`) inside
  * [runAndroidComposeUiTest][block] or any of their respective variants. Since these APIs
  * independently manage the test environment, mixing them may lead to unexpected behavior.
  *
@@ -385,10 +385,10 @@ public fun <A : ComponentActivity> runAndroidComposeUiTest(
 /**
  * Variant of [runComposeUiTest] that allows you to specify which Activity should be launched. Be
  * aware that if the Activity [sets content][androidx.activity.compose.setContent] during its
- * launch, you cannot use [setContent][ComposeUiTest.setContent] on the ComposeUiTest anymore as
+ * launch, you cannot use [setContent][ComposeUiTest.setContent] on the [ComposeUiTest] anymore as
  * this would override the content and can lead to subtle bugs.
  *
- * Avoid using [androidx.compose.ui.test.junit4.ComposeTestRule] (e.g., createComposeRule) inside
+ * Avoid using [androidx.compose.ui.test.junit4.ComposeTestRule] (e.g., `createComposeRule`) inside
  * [runAndroidComposeUiTest][block] or any of their respective variants. Since these APIs
  * independently manage the test environment, mixing them may lead to unexpected behavior.
  *
@@ -500,13 +500,13 @@ private fun <A : ComponentActivity> runAndroidComposeUiTest(
  * This means you may need to explicitly advance time or run current coroutines when testing complex
  * coroutine logic, as tasks are queued on the scheduler rather than running eagerly.
  *
- * When using this method, calling [ComposeUiTest.setContent] will throw an IllegalStateException.
+ * When using this method, calling [ComposeUiTest.setContent] will throw an [IllegalStateException].
  * Instead, you'll have to set the content in the Activity that you have launched yourself, either
  * directly on the Activity or on an [androidx.compose.ui.platform.AbstractComposeView]. You will
  * need to do this from within the [test lambda][block], or the test framework will not be able to
  * find the content.
  *
- * Avoid using [androidx.compose.ui.test.junit4.ComposeTestRule] (e.g., createComposeRule) inside
+ * Avoid using [androidx.compose.ui.test.junit4.ComposeTestRule] (e.g., `createComposeRule`) inside
  * [runEmptyComposeUiTest][block] or any of their respective variants. Since these APIs
  * independently manage the test environment, mixing them may lead to unexpected behavior.
  *

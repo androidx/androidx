@@ -109,7 +109,7 @@ public value class Offset(public val packedValue: Long) {
 
     /**
      * Returns:
-     * - False if [x] or [y] is a NaN
+     * - False if [x] or [y] is a `NaN`
      * - True if [x] or [y] is infinite
      * - True otherwise
      */
@@ -264,7 +264,9 @@ public fun lerp(start: Offset, stop: Offset, fraction: Float): Offset {
     )
 }
 
-/** True if both x and y values of the [Offset] are finite. NaN values are not considered finite. */
+/**
+ * True if both x and y values of the [Offset] are finite. `NaN` values are not considered finite.
+ */
 @Stable
 public inline val Offset.isFinite: Boolean
     get() {

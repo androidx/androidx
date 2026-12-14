@@ -53,9 +53,9 @@ public interface PointerInputModifierNode : DelegatableNode {
     /**
      * Invoked to notify the handler that no more calls to [PointerInputModifierNode] will be made,
      * until at least new pointers exist. This can occur for a few reasons:
-     * 1. Android dispatches ACTION_CANCEL to Compose.
-     * 2. This [PointerInputModifierNode] is no longer associated with a LayoutNode.
-     * 3. This [PointerInputModifierNode]'s associated LayoutNode is no longer in the composition
+     * 1. Android dispatches `ACTION_CANCEL` to Compose.
+     * 2. This [PointerInputModifierNode] is no longer associated with a [LayoutNode].
+     * 3. This [PointerInputModifierNode]'s associated [LayoutNode] is no longer in the composition
      *    tree.
      */
     public fun onCancelPointerInput()

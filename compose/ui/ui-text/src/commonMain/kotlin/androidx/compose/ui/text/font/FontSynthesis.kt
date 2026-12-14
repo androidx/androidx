@@ -37,7 +37,7 @@ private const val StyleFlag = 0x2
  * `FontSynthesis` works the same way as the
  * [CSS font-synthesis](https://www.w3.org/TR/css-fonts-4/#font-synthesis) property.
  *
- * @property value The integer representation of the FontSynthesis.
+ * @property value The integer representation of the [FontSynthesis].
  * @sample androidx.compose.ui.text.samples.FontFamilySynthesisSample
  */
 @kotlin.jvm.JvmInline
@@ -90,10 +90,10 @@ public value class FontSynthesis internal constructor(public val value: Int) {
         internal const val MAX_FONT_SYNTHESIS_MASK = WeightFlag or StyleFlag
 
         /**
-         * Creates a FontSynthesis from the given integer value. This can be useful if you need to
-         * serialize/deserialize FontSynthesis values.
+         * Creates a [FontSynthesis] from the given integer value. This can be useful if you need to
+         * serialize/deserialize [FontSynthesis] values.
          *
-         * @param value The integer representation of the FontSynthesis.
+         * @param value The integer representation of the [FontSynthesis].
          * @throws IllegalArgumentException if the given [value] is not recognized.
          * @see androidx.compose.ui.text.font.FontSynthesis.value
          */

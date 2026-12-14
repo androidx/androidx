@@ -149,7 +149,7 @@ public object ComposeUiFlags {
      * using the same [androidx.compose.ui.graphics.vector.ImageVector].
      *
      * This reduces redundant texture uploads and improves performance when the same vector is used
-     * multiple times within a composition tree, such as in a LazyColumn.
+     * multiple times within a composition tree, such as in a `LazyColumn`.
      */
     // TODO: b/493138866 - Clean feature flag
     @field:Suppress("MutableBareField")

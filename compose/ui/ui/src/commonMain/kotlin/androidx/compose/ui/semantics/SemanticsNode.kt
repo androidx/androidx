@@ -83,9 +83,9 @@ internal fun SemanticsNode(
 /**
  * A list of key/value pairs associated with a layout node or its subtree.
  *
- * Each SemanticsNode takes its id and initial key/value list from the outermost modifier on one
+ * Each `SemanticsNode` takes its id and initial key/value list from the outermost modifier on one
  * layout node. It also contains the "collapsed" configuration of any other semantics modifiers on
- * the same layout node, and if "mergeDescendants" is specified and enabled, also the "merged"
+ * the same layout node, and if "`mergeDescendants`" is specified and enabled, also the "merged"
  * configuration of its subtree.
  */
 public class SemanticsNode
@@ -443,7 +443,7 @@ internal constructor(
      * The list of semantics properties of this node.
      *
      * This includes all properties attached as modifiers to the current layout node. In addition,
-     * if mergeDescendants and mergingEnabled are both true, then it also includes the semantics
+     * if `mergeDescendants` and [mergingEnabled] are both true, then it also includes the semantics
      * properties of descendant nodes.
      */
     // TODO(b/184376083): This is too expensive for a val (full subtree recreation every call);
@@ -533,8 +533,8 @@ internal constructor(
     /**
      * Contains the children in inverse hit test order (i.e. paint order).
      *
-     * Note that if mergingEnabled and mergeDescendants are both true, then there are no children
-     * (except those that are themselves mergeDescendants).
+     * Note that if [mergingEnabled] and `mergeDescendants` are both true, then there are no
+     * children (except those that are themselves `mergeDescendants`).
      */
     // TODO(b/184376083): This is too expensive for a val (full subtree recreation every call);
     //               optimize this when the merging algorithm is improved.
@@ -595,7 +595,7 @@ internal constructor(
         return unmergedChildren(outChildren, includeFakeNodes, includeDeactivatedNodes)
     }
 
-    /** Whether this SemanticNode is the root of a tree or not */
+    /** Whether this [SemanticsNode] is the root of a tree or not */
     public val isRoot: Boolean
         get() = parent == null
 

@@ -63,7 +63,7 @@ public inline fun Canvas.withSave(block: () -> Unit) {
  * [Canvas.saveLayer] to group them together, they can be drawn with an opaque color at first, and
  * then the entire group can be made transparent using the [Canvas.saveLayer]'s paint.
  *
- * ## Using saveLayer with clips
+ * ## Using `saveLayer` with clips
  *
  * When a rectangular clip operation (from [Canvas.clipRect]) is not axis-aligned with the raster
  * buffer, or when the clip operation is not rectalinear (e.g. because it is a rounded rectangle
@@ -188,7 +188,7 @@ public interface Canvas {
      *
      * Call [restore] to pop the save stack and apply the paint to the group.
      *
-     * ## Using saveLayer with clips
+     * ## Using [saveLayer] with clips
      *
      * When a rectangular clip operation (from [clipRect]) is not axis-aligned with the raster
      * buffer, or when the clip operation is not rectalinear (e.g. because it is a rounded rectangle
@@ -383,11 +383,11 @@ public interface Canvas {
     public fun drawCircle(center: Offset, radius: Float, paint: Paint)
 
     /**
-     * Draw an arc scaled to fit inside the given rectangle. It starts from startAngle degrees
-     * around the oval up to startAngle + sweepAngle degrees around the oval, with zero degrees
+     * Draw an arc scaled to fit inside the given rectangle. It starts from [startAngle] degrees
+     * around the oval up to `startAngle + sweepAngle` degrees around the oval, with zero degrees
      * being the point on the right hand side of the oval that crosses the horizontal line that
      * intersects the center of the rectangle and with positive angles going clockwise around the
-     * oval. If useCenter is true, the arc is closed back to the center, forming a circle sector.
+     * oval. If [useCenter] is true, the arc is closed back to the center, forming a circle sector.
      * Otherwise, the arc is not closed, forming a circle segment.
      *
      * This method is optimized for drawing arcs and should be faster than [Path.arcTo].
@@ -411,11 +411,11 @@ public interface Canvas {
         )
 
     /**
-     * Draw an arc scaled to fit inside the given rectangle. It starts from startAngle degrees
-     * around the oval up to startAngle + sweepAngle degrees around the oval, with zero degrees
+     * Draw an arc scaled to fit inside the given rectangle. It starts from [startAngle] degrees
+     * around the oval up to `startAngle + sweepAngle` degrees around the oval, with zero degrees
      * being the point on the right hand side of the oval that crosses the horizontal line that
      * intersects the center of the rectangle and with positive angles going clockwise around the
-     * oval. If useCenter is true, the arc is closed back to the center, forming a circle sector.
+     * oval. If [useCenter] is true, the arc is closed back to the center, forming a circle sector.
      * Otherwise, the arc is not closed, forming a circle segment.
      *
      * This method is optimized for drawing arcs and should be faster than [Path.arcTo].
@@ -442,11 +442,11 @@ public interface Canvas {
     )
 
     /**
-     * Draw an arc scaled to fit inside the given rectangle. It starts from startAngle radians
-     * around the oval up to startAngle + sweepAngle radians around the oval, with zero radians
+     * Draw an arc scaled to fit inside the given rectangle. It starts from `startAngle` radians
+     * around the oval up to `startAngle` + `sweepAngle` radians around the oval, with zero radians
      * being the point on the right hand side of the oval that crosses the horizontal line that
      * intersects the center of the rectangle and with positive angles going clockwise around the
-     * oval. If useCenter is true, the arc is closed back to the center, forming a circle sector.
+     * oval. If [useCenter] is true, the arc is closed back to the center, forming a circle sector.
      * Otherwise, the arc is not closed, forming a circle segment.
      *
      * This method is optimized for drawing arcs and should be faster than [Path.arcTo].

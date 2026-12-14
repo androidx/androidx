@@ -1063,14 +1063,14 @@ public actual class GraphicsLayer internal constructor(impl: GraphicsLayerImpl) 
     }
 
     /**
-     * The ID of the layer. This is used by tooling to match a layer to the associated LayoutNode.
+     * The ID of the layer. This is used by tooling to match a layer to the associated `LayoutNode`.
      * May change on this layer and its ancestor layers when [backdropRenderEffect] activates.
      */
     public val layerId: Long
         get() = impl.layerId
 
     /**
-     * The uniqueDrawingId of the owner view of this graphics layer. This is used by tooling to
+     * The `uniqueDrawingId` of the owner view of this graphics layer. This is used by tooling to
      * match a layer to the associated owner View.
      */
     public val ownerViewId: Long

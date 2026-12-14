@@ -205,7 +205,7 @@ public expect class GraphicsLayer {
     public var spotShadowColor: Color
 
     /**
-     * BlendMode to use when drawing this layer to the destination in [drawLayer]. The default is
+     * [BlendMode] to use when drawing this layer to the destination in [drawLayer]. The default is
      * [BlendMode.SrcOver]. Any value other than [BlendMode.SrcOver] will force this [GraphicsLayer]
      * to use an offscreen compositing layer for rendering and is equivalent to using
      * [CompositingStrategy.Offscreen].
@@ -215,7 +215,7 @@ public expect class GraphicsLayer {
     public var blendMode: BlendMode
 
     /**
-     * ColorFilter applied when drawing this layer to the destination in [drawLayer]. Setting of
+     * [ColorFilter] applied when drawing this layer to the destination in [drawLayer]. Setting of
      * this to any non-null will force this [GraphicsLayer] to use an offscreen compositing layer
      * for rendering and is equivalent to using [CompositingStrategy.Offscreen]
      *
@@ -231,12 +231,12 @@ public expect class GraphicsLayer {
     public val outline: Outline
 
     /**
-     * Configures the outsets for this [GraphicsLayer]. GraphicsLayer implicitly clips to its bounds
-     * when promoted to an offscreen buffer such as when [alpha] is set to a value less than 1.0f or
-     * a [colorFilter] is applied. Outsets can be used to increase the visual bounds of the layer to
-     * avoid clipping the underlying content in case the layer is promoted to an offscreen buffer.
-     * Note that increasing the outsets will also increase the overhead of the Offscreen buffer
-     * since it increases its bounds. This does not affect [clip], [shadowElevation] or
+     * Configures the outsets for this [GraphicsLayer]. [GraphicsLayer] implicitly clips to its
+     * bounds when promoted to an offscreen buffer such as when [alpha] is set to a value less than
+     * 1.0f or a [colorFilter] is applied. Outsets can be used to increase the visual bounds of the
+     * layer to avoid clipping the underlying content in case the layer is promoted to an offscreen
+     * buffer. Note that increasing the outsets will also increase the overhead of the Offscreen
+     * buffer since it increases its bounds. This does not affect [clip], [shadowElevation] or
      * transformations.
      *
      * @param left The number of pixels to extend the layer to the left
@@ -318,9 +318,9 @@ public expect class GraphicsLayer {
     /**
      * Sets the distance along the Z axis (orthogonal to the X/Y plane on which layers are drawn)
      * from the camera to this layer. The camera's distance affects 3D transformations, for instance
-     * rotations around the X and Y axis. If the rotationX or rotationY properties are changed and
-     * this view is large (more than half the size of the screen), it is recommended to always use a
-     * camera distance that's greater than the height (X axis rotation) or the width (Y axis
+     * rotations around the X and Y axis. If the [rotationX] or [rotationY] properties are changed
+     * and this view is large (more than half the size of the screen), it is recommended to always
+     * use a camera distance that's greater than the height (X axis rotation) or the width (Y axis
      * rotation) of this view.
      *
      * The distance of the camera from the drawing plane can have an affect on the perspective
@@ -341,9 +341,9 @@ public expect class GraphicsLayer {
     /**
      * Determines if the [GraphicsLayer] should be clipped to the rectangular bounds specified by
      * [topLeft] and [size]. The default is false, however, contents will always be clipped to their
-     * bounds when the GraphicsLayer is promoted off an offscreen rendering buffer (i.e.
-     * CompositingStrategy.Offscreen is used, a non-null ColorFilter, RenderEffect is applied or if
-     * the BlendMode is not equivalent to BlendMode.SrcOver
+     * bounds when the [GraphicsLayer] is promoted off an offscreen rendering buffer (i.e.
+     * [CompositingStrategy.Offscreen] is used, a non-null [ColorFilter], [RenderEffect] is applied
+     * or if the [BlendMode] is not equivalent to [BlendMode.SrcOver]
      */
     @Suppress("GetterSetterNames") @get:Suppress("GetterSetterNames") public var clip: Boolean
 

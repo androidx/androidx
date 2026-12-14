@@ -22,7 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ExperimentalComposeUiHostApi
 
 /**
- * [Modifier.Node]s that implement ObserverNode can provide their own implementation of
+ * [Modifier.Node]s that implement `ObserverNode` can provide their own implementation of
  * [onObservedReadsChanged] that will be called in response to changes to snapshot objects read
  * within an [observeReads] block.
  */

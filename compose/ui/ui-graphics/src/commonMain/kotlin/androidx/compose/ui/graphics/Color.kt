@@ -141,7 +141,7 @@ public value class Color(public val value: ULong) {
      * [ColorSpace.getMinValue] and [ColorSpace.getMaxValue]).
      *
      * If this color's color model is not [RGB][ColorModel.Rgb], calling this is the first component
-     * of the ColorSpace.
+     * of the [ColorSpace].
      *
      * @see alpha
      * @see blue
@@ -162,7 +162,7 @@ public value class Color(public val value: ULong) {
      * (see [ColorSpace.getMinValue] and [ColorSpace.getMaxValue]).
      *
      * If this color's color model is not [RGB][ColorModel.Rgb], calling this is the second
-     * component of the ColorSpace.
+     * component of the [ColorSpace].
      *
      * @see alpha
      * @see red
@@ -183,7 +183,7 @@ public value class Color(public val value: ULong) {
      * [ColorSpace.getMinValue] and [ColorSpace.getMaxValue]).
      *
      * If this color's color model is not [RGB][ColorModel.Rgb], calling this is the third component
-     * of the ColorSpace.
+     * of the [ColorSpace].
      *
      * @see alpha
      * @see red
@@ -682,7 +682,7 @@ public inline fun Color.takeOrElse(block: () -> Color): Color = if (isSpecified)
  *
  * Can be used as:
  *
- * fun nonBoxedArgs(color: ColorProducer?)
+ * fun nonBoxedArgs(color: [ColorProducer]?)
  */
 public fun interface ColorProducer {
     /** Return the color */

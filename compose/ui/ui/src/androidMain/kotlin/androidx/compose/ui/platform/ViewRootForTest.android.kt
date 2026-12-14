@@ -30,7 +30,9 @@ public interface ViewRootForTest : RootForTest {
     /** The view backing this Owner. */
     public val view: View
 
-    /** Returns true when the associated LifecycleOwner is in the resumed state */
+    /**
+     * Returns true when the associated [androidx.lifecycle.LifecycleOwner] is in the resumed state
+     */
     public val isLifecycleInResumedState: Boolean
 
     /** Whether the Owner has pending layout work. */
@@ -42,8 +44,8 @@ public interface ViewRootForTest : RootForTest {
     public companion object {
         /**
          * Called after a View implementing [ViewRootForTest] is created. Used by
-         * AndroidComposeTestRule to keep track of all attached ComposeViews. Not to be set or used
-         * by any other component.
+         * `AndroidComposeTestRule` to keep track of all attached [ComposeView]s. Not to be set or
+         * used by any other component.
          */
         @VisibleForTesting public var onViewCreatedCallback: ((ViewRootForTest) -> Unit)? = null
     }

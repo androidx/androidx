@@ -98,9 +98,9 @@ public interface ComposeTestRule : TestRule, SemanticsNodeInteractionsProvider {
      * loop, these implicit waits impose a severe performance penalty.
      *
      * This API acts as a performance optimization for motion tests that assert UI state across
-     * multiple frames. It is primarily designed for use when mainClock.autoAdvance is set to false
-     * and the UI is known to be in a stable state at the specific frame being tested (for example,
-     * by calling waitForIdle() before this block).
+     * multiple frames. It is primarily designed for use when `mainClock.autoAdvance` is set to
+     * false and the UI is known to be in a stable state at the specific frame being tested (for
+     * example, by calling [waitForIdle] before this block).
      *
      * @sample androidx.compose.ui.test.junit4.samples.runWithoutImplicitWaitSample
      * @see runOnUiThread

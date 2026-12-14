@@ -450,7 +450,7 @@ public sealed interface SuspendingPointerInputModifierNode : PointerInputModifie
 
     /**
      * Handler for pointer input events. When changed, any previously executing
-     * pointerInputEventHandler will be canceled.
+     * [pointerInputEventHandler] will be canceled.
      */
     // Supports more dynamic use cases than previous functional type version.
     // NOTE: If you implement this interface, replace the default implementation. For more

@@ -37,7 +37,7 @@ public sealed class FontFamily protected constructor(canLoadSynchronously: Boole
      * Main interface for resolving [FontFamily] into a platform-specific typeface for use in
      * Compose-based applications.
      *
-     * Fonts are loaded via [Resolver.resolve] from a FontFamily and a type request, and return a
+     * Fonts are loaded via [Resolver.resolve] from a [FontFamily] and a type request, and return a
      * platform-specific typeface.
      *
      * Fonts may be preloaded by calling [Resolver.preload] to avoid text reflow when async fonts
@@ -163,7 +163,7 @@ public sealed class SystemFontFamily protected constructor() : FontFamily(true)
 @Immutable
 public class FontListFontFamily
 internal constructor(
-    /** The fallback list of fonts used for resolving typefaces for this FontFamily. */
+    /** The fallback list of fonts used for resolving typefaces for this [FontFamily]. */
     public val fonts: List<Font>
 ) : FileBasedFontFamily(), List<Font> by fonts {
     init {

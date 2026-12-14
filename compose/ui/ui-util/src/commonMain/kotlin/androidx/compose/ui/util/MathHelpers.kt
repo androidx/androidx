@@ -37,7 +37,7 @@ public fun lerp(start: Long, stop: Long, fraction: Float): Long {
 }
 
 /**
- * Returns the smaller of the given values. If any value is NaN, returns NaN. Preferred over
+ * Returns the smaller of the given values. If any value is `NaN`, returns `NaN`. Preferred over
  * `kotlin.comparisons.minfOf()` for 4 arguments as it avoids allocating an array because of the
  * varargs.
  */
@@ -47,7 +47,7 @@ public inline fun fastMinOf(a: Float, b: Float, c: Float, d: Float): Float {
 }
 
 /**
- * Returns the largest of the given values. If any value is NaN, returns NaN. Preferred over
+ * Returns the largest of the given values. If any value is `NaN`, returns `NaN`. Preferred over
  * `kotlin.comparisons.maxOf()` for 4 arguments as it avoids allocating an array because of the
  * varargs.
  */

@@ -68,7 +68,7 @@ public fun Font(
  *
  * See `/system/etc/fonts.xml` and `/product/etc/fonts_customization.xml` on a device.
  *
- * @param name System fontFamilyName as passed to [Typeface.create]
+ * @param name System `fontFamilyName` as passed to [Typeface.create]
  * @throws IllegalArgumentException if name is empty
  * @see Typeface
  */

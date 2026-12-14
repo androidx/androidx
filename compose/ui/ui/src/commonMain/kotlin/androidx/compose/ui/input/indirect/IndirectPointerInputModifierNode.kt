@@ -21,7 +21,7 @@ import androidx.compose.ui.node.DelegatableNode
 /**
  * A [androidx.compose.ui.Modifier.Node] that receives [IndirectPointerEvent]s. This modifier node
  * only receives events if it is focused, or if a child is focused. If you are implementing this
- * node, make sure to use this node with a focus modifier (such as focusTarget or focusable), or
+ * node, make sure to use this node with a focus modifier (such as `focusTarget` or focusable), or
  * make this node also delegate to a [androidx.compose.ui.focus.FocusTargetModifierNode].
  */
 public interface IndirectPointerInputModifierNode : DelegatableNode {
@@ -38,7 +38,7 @@ public interface IndirectPointerInputModifierNode : DelegatableNode {
     /**
      * Invoked to notify the handler that no more calls to [IndirectPointerInputModifierNode] will
      * be made, until at least new pointers exist. This can occur for a few reasons:
-     * 1. Android dispatches ACTION_CANCEL to Compose.
+     * 1. Android dispatches `ACTION_CANCEL` to Compose.
      */
     public fun onCancelIndirectPointerInput()
 }

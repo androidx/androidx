@@ -30,8 +30,8 @@ public enum class ToggleableState {
 }
 
 /**
- * Return corresponding ToggleableState based on a Boolean representation
+ * Return corresponding [ToggleableState] based on a Boolean representation
  *
- * @param value whether the ToggleableState is on or off
+ * @param value whether the [ToggleableState] is on or off
  */
 public fun ToggleableState(value: Boolean): ToggleableState = if (value) On else Off

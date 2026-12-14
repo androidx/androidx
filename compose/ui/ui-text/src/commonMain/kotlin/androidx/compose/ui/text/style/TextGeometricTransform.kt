@@ -23,9 +23,9 @@ import androidx.compose.ui.util.lerp
 /**
  * Defines geometric transformations for text (such as scaling and skewing).
  *
- * @param scaleX horizontal scale factor (1.0f for no scaling).
- * @param skewX horizontal shear/skew factor. A pixel at (x, y) transforms to (x + y * skewX, y).
- *   Default is 0.0f (no skewing).
+ * @param scaleX horizontal scale factor (`1.0f` for no scaling).
+ * @param skewX horizontal shear/skew factor. A pixel at `(x, y)` transforms to `(x + y * skewX,
+ *   y)`. Default is `0.0f` (no skewing).
  */
 @Immutable
 public class TextGeometricTransform(public val scaleX: Float = 1.0f, public val skewX: Float = 0f) {

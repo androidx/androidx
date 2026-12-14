@@ -91,13 +91,13 @@ public val LocalSavedStateRegistryOwner:
     ProvidableCompositionLocal<androidx.savedstate.SavedStateRegistryOwner>
     get() = androidx.savedstate.compose.LocalSavedStateRegistryOwner
 
-/** The CompositionLocal containing the current Compose [View]. */
+/** The [androidx.compose.runtime.CompositionLocal] containing the current Compose [View]. */
 public val LocalView: ProvidableCompositionLocal<View> =
     staticCompositionLocalWithComputedDefaultOf {
         LocalAndroidComposeView.currentValue ?: noLocalProvidedFor("LocalView")
     }
 
-/** The CompositionLocal containing the current [Window] if available. */
+/** The [androidx.compose.runtime.CompositionLocal] containing the current [Window] if available. */
 public val LocalWindow: ProvidableCompositionLocal<Window?> =
     staticCompositionLocalWithComputedDefaultOf {
         LocalAndroidComposeView.currentValue?.window

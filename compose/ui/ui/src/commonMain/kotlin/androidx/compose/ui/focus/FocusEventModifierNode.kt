@@ -32,7 +32,7 @@ import androidx.compose.ui.node.visitSelfAndChildren
 public interface FocusEventModifierNode : DelegatableNode {
 
     /**
-     * A parent FocusEventNode is notified of [FocusState] changes to the [FocusTargetNode]
+     * A parent `FocusEventNode` is notified of [FocusState] changes to the [FocusTargetNode]
      * associated with this [FocusEventModifierNode].
      */
     public fun onFocusEvent(focusState: FocusState)

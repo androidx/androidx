@@ -43,7 +43,7 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
  * Therefore, when setting [autoAdvance] to `false` and taking control over this clock, there are
  * several things to realize:
  * * Recomposition can only happen when a frame is produced by this clock, with one exception: the
- *   initial composition when calling setContent happens immediately.
+ *   initial composition when calling `setContent` happens immediately.
  * * Callers of [withFrameNanos][MonotonicFrameClock.withFrameNanos] can only get a frame time when
  *   a frame is produced by this clock.
  * * If there is both a pending recomposition and an animation awaiting a

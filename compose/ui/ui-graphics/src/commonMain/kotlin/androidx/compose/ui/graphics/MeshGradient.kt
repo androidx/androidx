@@ -66,8 +66,8 @@ public sealed interface MeshGradientScope {
 }
 
 /**
- * A MeshGradient is a 2D grid of patches defined by vertices. Each vertex has a position, color,
- * and four optional Bezier control points (tangents) that define the curvature of the edges
+ * A [MeshGradientPainter] is a 2D grid of patches defined by vertices. Each vertex has a position,
+ * color, and four optional Bezier control points (tangents) that define the curvature of the edges
  * connecting neighboring vertices.
  *
  * **Grid Dimensions:** For a given [rows] and [columns] (representing the number of patches), there

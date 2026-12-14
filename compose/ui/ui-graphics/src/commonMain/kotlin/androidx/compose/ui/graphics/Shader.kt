@@ -20,7 +20,7 @@ import androidx.compose.ui.geometry.Offset
 
 /**
  * Class that represents the corresponding Shader implementation on a platform. This maps to
- * Gradients or ImageShaders
+ * Gradients or `ImageShaders`
  */
 public expect class Shader
 
@@ -152,13 +152,13 @@ internal expect fun ActualImageShader(
 ): Shader
 
 /**
- * Creates a composited result between 2 shaders and the specified BlendMode. The specified
+ * Creates a composited result between 2 shaders and the specified [BlendMode]. The specified
  * destination and source Shader inputs will be consumed as the source and destination images for
  * the corresponding blending algorithm.
  *
  * @param dst Shader used as the destination content
  * @param src Shader used as the source content
- * @param blendMode BlendMode used to composite the source against the destination shader
+ * @param blendMode [BlendMode] used to composite the source against the destination shader
  * @see BlendMode
  */
 public fun CompositeShader(dst: Shader, src: Shader, blendMode: BlendMode): Shader =

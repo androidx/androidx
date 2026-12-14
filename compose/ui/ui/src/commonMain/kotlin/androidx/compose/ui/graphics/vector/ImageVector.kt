@@ -86,8 +86,9 @@ internal constructor(
      * Builder used to construct a Vector graphic tree. This is useful for caching the result of
      * expensive operations used to construct a vector graphic for compose. For example, the vector
      * graphic could be serialized and downloaded from a server and represented internally in a
-     * ImageVector before it is composed through [rememberVectorPainter] The generated ImageVector
-     * is recommended to be memoized across composition calls to avoid doing redundant work
+     * [ImageVector] before it is composed through [rememberVectorPainter] The generated
+     * [ImageVector] is recommended to be memoized across composition calls to avoid doing redundant
+     * work
      */
     @Suppress("MissingGetterMatchingBuilder")
     public class Builder(
@@ -187,7 +188,7 @@ internal constructor(
         }
 
         /**
-         * Create a new group and push it to the front of the stack of ImageVector nodes
+         * Create a new group and push it to the front of the stack of [ImageVector] nodes
          *
          * @param name the name of the group
          * @param rotate the rotation of the group in degrees
@@ -198,7 +199,7 @@ internal constructor(
          * @param translationX the translation in virtual pixels to apply along the x-axis
          * @param translationY the translation in virtual pixels to apply along the y-axis
          * @param clipPathData the path information used to clip the content within the group
-         * @return This ImageVector.Builder instance as a convenience for chaining calls
+         * @return This [ImageVector.Builder] instance as a convenience for chaining calls
          */
         @Suppress("MissingGetterMatchingBuilder")
         public fun addGroup(
@@ -230,10 +231,10 @@ internal constructor(
         }
 
         /**
-         * Pops the topmost VectorGroup from this ImageVector.Builder. This is used to indicate that
-         * no additional ImageVector nodes will be added to the current VectorGroup
+         * Pops the topmost [VectorGroup] from this [ImageVector.Builder]. This is used to indicate
+         * that no additional [ImageVector] nodes will be added to the current [VectorGroup]
          *
-         * @return This ImageVector.Builder instance as a convenience for chaining calls
+         * @return This [ImageVector.Builder] instance as a convenience for chaining calls
          */
         public fun clearGroup(): Builder {
             ensureNotConsumed()
@@ -243,7 +244,7 @@ internal constructor(
         }
 
         /**
-         * Add a path to the ImageVector graphic. This represents a leaf node in the ImageVector
+         * Add a path to the [ImageVector] graphic. This represents a leaf node in the [ImageVector]
          * graphics tree structure
          *
          * @param pathData path information to render the shape of the path
@@ -266,7 +267,7 @@ internal constructor(
          * @param trimPathOffset specifies the fraction to shift the path trim region in the range
          *   from 0 to 1. Values outside the range will wrap around the length of the path. Default
          *   is 0.
-         * @return This ImageVector.Builder instance as a convenience for chaining calls
+         * @return This [ImageVector.Builder] instance as a convenience for chaining calls
          */
         @Suppress("MissingGetterMatchingBuilder")
         public fun addPath(
@@ -308,10 +309,10 @@ internal constructor(
         }
 
         /**
-         * Construct a ImageVector. This concludes the creation process of a ImageVector graphic
-         * This builder cannot be re-used to create additional ImageVector instances
+         * Construct a [ImageVector]. This concludes the creation process of a [ImageVector] graphic
+         * This builder cannot be re-used to create additional [ImageVector] instances
          *
-         * @return The newly created ImageVector instance
+         * @return The newly created [ImageVector] instance
          */
         public fun build(): ImageVector {
             ensureNotConsumed()

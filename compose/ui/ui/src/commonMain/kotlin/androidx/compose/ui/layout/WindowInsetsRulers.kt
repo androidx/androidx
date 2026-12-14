@@ -39,7 +39,7 @@ import androidx.compose.ui.layout.WindowInsetsRulers.Companion.Waterfall
  */
 public sealed interface WindowInsetsRulers {
     /**
-     * The current values for the window insets RectRulers. Values for some insets may not be
+     * The current values for the window insets [RectRulers]. Values for some insets may not be
      * provided on platforms that don't support specific Window Insets types. These also may not be
      * provided if no [WindowInsetsRulers] encroach on the content.
      *
@@ -229,7 +229,7 @@ internal var areWindowInsetsRulersEnabled: Boolean = true
 
 /**
  * Used to disable [androidx.compose.ui.layout.WindowInsetsRulers]. This can be used when UI never
- * reads WindowInsets across all Compose roots to reduce the overhead of requesting WindowInsets
+ * reads `WindowInsets` across all Compose roots to reduce the overhead of requesting `WindowInsets`
  * updates. Only call this when no Compose roots will ever need to handle insets over the lifetime
  * of the application. This should be called before the first Compose root is created.
  */

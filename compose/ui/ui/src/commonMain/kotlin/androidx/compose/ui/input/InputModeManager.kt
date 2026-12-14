@@ -21,8 +21,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * The [InputModeManager] is accessible as a CompositionLocal, that provides the current
- * [InputMode].
+ * The [InputModeManager] is accessible as a [androidx.compose.runtime.CompositionLocal], that
+ * provides the current [InputMode].
  */
 public interface InputModeManager {
     /** The current [InputMode]. */
@@ -41,7 +41,7 @@ public interface InputModeManager {
     public fun requestInputMode(inputMode: InputMode): Boolean
 }
 
-/** This value is used to represent the InputMode that the system is currently in. */
+/** This value is used to represent the [InputMode] that the system is currently in. */
 @kotlin.jvm.JvmInline
 public value class InputMode internal constructor(@Suppress("unused") private val value: Int) {
     public override fun toString(): String =

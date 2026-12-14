@@ -59,8 +59,8 @@ internal constructor(@PublishedApi internal val packedValue: Long) {
     public inline operator fun component2(): Float = pivotFractionY
 
     /**
-     * Returns a copy of this TransformOrigin instance optionally overriding the pivotFractionX or
-     * pivotFractionY parameter
+     * Returns a copy of this [TransformOrigin] instance optionally overriding the [pivotFractionX]
+     * or [pivotFractionY] parameter
      */
     public fun copy(
         pivotFractionX: Float = this.pivotFractionX,

@@ -117,7 +117,7 @@ public interface FocusProperties {
      * we move focus to a focus group that is not itself focusable. In this case, users can use the
      * the focus direction that triggered the move in to determine the next item to be focused on.
      *
-     * When you set the [enter] property, provide a lambda that takes the FocusDirection that
+     * When you set the [enter] property, provide a lambda that takes the [FocusDirection] that
      * triggered the enter as an input, and provides a [FocusRequester] as an output. You can return
      * a custom destination by providing a [FocusRequester] attached to that destination, a
      * [Cancel][FocusRequester.Cancel] to cancel the focus enter or
@@ -156,7 +156,7 @@ public interface FocusProperties {
      * a parent. In this case, users can use the focus direction that triggered the move out to
      * determine the next focus destination.
      *
-     * When you set the [exit] property, provide a lambda that takes the FocusDirection that
+     * When you set the [exit] property, provide a lambda that takes the [FocusDirection] that
      * triggered the exit as an input, and provides a [FocusRequester] as an output. You can return
      * a custom destination by providing a [FocusRequester] attached to that destination, a
      * [Cancel][FocusRequester.Cancel] to cancel the focus exit or [Default][FocusRequester.Default]

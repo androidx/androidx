@@ -19,8 +19,8 @@ package androidx.compose.ui.platform
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
- * Inspectable mode CompositionLocal. True if the composition is composed inside a Inspectable
- * component.
+ * Inspectable mode [androidx.compose.runtime.CompositionLocal]. True if the composition is composed
+ * inside a Inspectable component.
  */
 public val LocalInspectionMode: androidx.compose.runtime.ProvidableCompositionLocal<Boolean> =
     staticCompositionLocalOf {

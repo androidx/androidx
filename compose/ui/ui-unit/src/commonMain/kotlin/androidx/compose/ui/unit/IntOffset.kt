@@ -94,9 +94,9 @@ public value class IntOffset(public val packedValue: Long) {
     /**
      * Multiplication operator.
      *
-     * Returns an IntOffset whose coordinates are the coordinates of the left-hand-side operand (an
-     * IntOffset) multiplied by the scalar right-hand-side operand (a Float). The result is rounded
-     * to the nearest integer.
+     * Returns an [IntOffset] whose coordinates are the coordinates of the left-hand-side operand
+     * (an [IntOffset]) multiplied by the scalar right-hand-side operand (a Float). The result is
+     * rounded to the nearest integer.
      */
     @Stable
     public operator fun times(operand: Float): IntOffset =
@@ -110,9 +110,9 @@ public value class IntOffset(public val packedValue: Long) {
     /**
      * Division operator.
      *
-     * Returns an IntOffset whose coordinates are the coordinates of the left-hand-side operand (an
-     * IntOffset) divided by the scalar right-hand-side operand (a Float). The result is rounded to
-     * the nearest integer.
+     * Returns an [IntOffset] whose coordinates are the coordinates of the left-hand-side operand
+     * (an [IntOffset]) divided by the scalar right-hand-side operand (a Float). The result is
+     * rounded to the nearest integer.
      */
     @Stable
     public operator fun div(operand: Float): IntOffset =
@@ -126,8 +126,8 @@ public value class IntOffset(public val packedValue: Long) {
     /**
      * Modulo (remainder) operator.
      *
-     * Returns an IntOffset whose coordinates are the remainder of dividing the coordinates of the
-     * left-hand-side operand (an IntOffset) by the scalar right-hand-side operand (an Int).
+     * Returns an [IntOffset] whose coordinates are the remainder of dividing the coordinates of the
+     * left-hand-side operand (an [IntOffset]) by the scalar right-hand-side operand (an Int).
      */
     @Stable
     public operator fun rem(operand: Int): IntOffset =

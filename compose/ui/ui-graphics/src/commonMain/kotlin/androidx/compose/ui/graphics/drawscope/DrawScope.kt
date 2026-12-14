@@ -738,11 +738,11 @@ public interface DrawScope : Density {
     )
 
     /**
-     * Draw an arc scaled to fit inside the given rectangle. It starts from startAngle degrees
-     * around the oval up to startAngle + sweepAngle degrees around the oval, with zero degrees
+     * Draw an arc scaled to fit inside the given rectangle. It starts from [startAngle] degrees
+     * around the oval up to `startAngle + sweepAngle` degrees around the oval, with zero degrees
      * being the point on the right hand side of the oval that crosses the horizontal line that
      * intersects the center of the rectangle and with positive angles going clockwise around the
-     * oval. If useCenter is true, the arc is closed back to the center, forming a circle sector.
+     * oval. If [useCenter] is true, the arc is closed back to the center, forming a circle sector.
      * Otherwise, the arc is not closed, forming a circle segment.
      *
      * @param brush Color or fill to be applied to the arc
@@ -771,11 +771,11 @@ public interface DrawScope : Density {
     )
 
     /**
-     * Draw an arc scaled to fit inside the given rectangle. It starts from startAngle degrees
-     * around the oval up to startAngle + sweepAngle degrees around the oval, with zero degrees
+     * Draw an arc scaled to fit inside the given rectangle. It starts from [startAngle] degrees
+     * around the oval up to `startAngle + sweepAngle` degrees around the oval, with zero degrees
      * being the point on the right hand side of the oval that crosses the horizontal line that
      * intersects the center of the rectangle and with positive angles going clockwise around the
-     * oval. If useCenter is true, the arc is closed back to the center, forming a circle sector.
+     * oval. If [useCenter] is true, the arc is closed back to the center, forming a circle sector.
      * Otherwise, the arc is not closed, forming a circle segment.
      *
      * @param color Color to be applied to the arc
@@ -906,8 +906,8 @@ public interface DrawScope : Density {
     /**
      * Record the corresponding drawing commands for this [GraphicsLayer] instance using the
      * [Density], [LayoutDirection] and [IntSize] from the provided [DrawScope] as defaults. This
-     * will retarget the underlying canvas of the provided DrawScope to draw within the layer itself
-     * and reset it to the original canvas on the conclusion of this method call.
+     * will retarget the underlying canvas of the provided [DrawScope] to draw within the layer
+     * itself and reset it to the original canvas on the conclusion of this method call.
      */
     public fun GraphicsLayer.record(
         size: IntSize = this@DrawScope.size.toIntSize(),
@@ -939,8 +939,8 @@ public interface DrawScope : Density {
         public val DefaultBlendMode: BlendMode = BlendMode.SrcOver
 
         /**
-         * Default FilterQuality used for determining the filtering algorithm to apply when scaling
-         * [ImageBitmap] objects. Maps to the default behavior of bilinear filtering
+         * Default [FilterQuality] used for determining the filtering algorithm to apply when
+         * scaling [ImageBitmap] objects. Maps to the default behavior of bilinear filtering
          */
         public val DefaultFilterQuality: FilterQuality = FilterQuality.Low
     }

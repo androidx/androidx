@@ -87,8 +87,8 @@ public data class IntRect(
     }
 
     /**
-     * Returns a new rectangle with translateX added to the x components and translateY added to the
-     * y components.
+     * Returns a new rectangle with [translateX] added to the x components and [translateY] added to
+     * the y components.
      */
     @Stable
     public fun translate(translateX: Int, translateY: Int): IntRect {
@@ -107,7 +107,7 @@ public data class IntRect(
     /**
      * Returns a new rectangle that is the intersection of the given rectangle and this rectangle.
      * The two rectangles must overlap for this to be meaningful. If the two rectangles do not
-     * overlap, then the resulting IntRect will have a negative width or height.
+     * overlap, then the resulting [IntRect] will have a negative width or height.
      */
     @Stable
     public fun intersect(other: IntRect): IntRect {

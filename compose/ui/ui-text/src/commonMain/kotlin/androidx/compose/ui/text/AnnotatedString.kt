@@ -286,7 +286,7 @@ internal constructor(
     }
 
     /**
-     * Return a substring for the AnnotatedString and include the styles in the given [range].
+     * Return a substring for the [AnnotatedString] and include the styles in the given [range].
      *
      * @param range the text range
      * @see subSequence(start: Int, end: Int)
@@ -360,8 +360,8 @@ internal constructor(
     }
 
     /**
-     * Query the string annotations attached on this AnnotatedString. Annotations are metadata
-     * attached on the AnnotatedString, for example, a URL is a string metadata attached on the a
+     * Query the string annotations attached on this [AnnotatedString]. Annotations are metadata
+     * attached on the [AnnotatedString], for example, a URL is a string metadata attached on the a
      * certain range. Annotations are also store with [Range] like the styles.
      *
      * @param tag the tag of the annotations that is being queried. It's used to distinguish the
@@ -386,7 +386,7 @@ internal constructor(
     }
 
     /**
-     * Query all of the string annotations attached on this AnnotatedString.
+     * Query all of the string annotations attached on this [AnnotatedString].
      *
      * @param start the start of the query range, inclusive.
      * @param end the end of the query range, exclusive.
@@ -533,7 +533,7 @@ internal constructor(
     }
 
     /**
-     * Compare the annotations between this and another AnnotatedString.
+     * Compare the annotations between this and another [AnnotatedString].
      *
      * This may be used for fast partial equality checks.
      *
@@ -1381,9 +1381,10 @@ internal constructor(
 
     /**
      * Defines annotations that specify additional information to apply to ranges of text within the
-     * given AnnotatedString.
+     * given [AnnotatedString].
      *
-     * The AnnotatedString supports annotations that provide different kind of information, such as
+     * The [AnnotatedString] supports annotations that provide different kind of information, such
+     * as
      * * [SpanStyle] specifies character level styling such as color, font, letter spacing etc.
      * * [ParagraphStyle] for configuring styling on a paragraph level such as line heights, text
      *   aligning, text direction etc.
@@ -2172,7 +2173,7 @@ private fun filterRanges(
 }
 
 /**
- * Create an AnnotatedString with a [spanStyle] that will apply to the whole text.
+ * Create an [AnnotatedString] with a [spanStyle] that will apply to the whole text.
  *
  * @param text the text to be styled
  * @param spanStyle [SpanStyle] to be applied to whole text
@@ -2190,7 +2191,7 @@ public fun AnnotatedString(
     )
 
 /**
- * Create an AnnotatedString with a [paragraphStyle] that will apply to the whole text.
+ * Create an [AnnotatedString] with a [paragraphStyle] that will apply to the whole text.
  *
  * @param text the text to be styled
  * @param paragraphStyle [ParagraphStyle] to be applied to whole text
@@ -2199,7 +2200,7 @@ public fun AnnotatedString(text: String, paragraphStyle: ParagraphStyle): Annota
     AnnotatedString(text, emptyList(), listOf(Range(paragraphStyle, 0, text.length)))
 
 /**
- * Build a new AnnotatedString by populating newly created [AnnotatedString.Builder] provided by
+ * Build a new [AnnotatedString] by populating newly created [AnnotatedString.Builder] provided by
  * [builder].
  *
  * @sample androidx.compose.ui.text.samples.AnnotatedStringBuilderLambdaSample

@@ -361,8 +361,8 @@ public class CacheDrawScope internal constructor() : Density {
     /**
      * Returns a managed [GraphicsLayer] instance. This [GraphicsLayer] maybe newly created or
      * return a previously allocated instance. Consumers are not expected to release this instance
-     * as it is automatically recycled upon invalidation of the CacheDrawScope and released when the
-     * [DrawCacheModifier] is detached.
+     * as it is automatically recycled upon invalidation of the [CacheDrawScope] and released when
+     * the [DrawCacheModifier] is detached.
      */
     public fun obtainGraphicsLayer(): GraphicsLayer =
         graphicsContextProvider!!.invoke().createGraphicsLayer()
@@ -431,7 +431,7 @@ private object EmptyBuildDrawCacheParams : BuildDrawCacheParams {
 
 /**
  * Holder to a callback to be invoked during draw operations. This lambda captures and reuses
- * parameters defined within the CacheDrawScope receiver scope lambda.
+ * parameters defined within the [CacheDrawScope] receiver scope lambda.
  */
 public class DrawResult internal constructor(internal var block: ContentDrawScope.() -> Unit)
 

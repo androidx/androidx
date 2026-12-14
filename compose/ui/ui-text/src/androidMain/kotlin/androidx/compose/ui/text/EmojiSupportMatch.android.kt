@@ -37,7 +37,7 @@ public value class EmojiSupportMatch internal constructor(internal val value: In
 
     public companion object {
 
-        /** Default support strategy defers to EmojiCompat.get() */
+        /** Default support strategy defers to `EmojiCompat.get()` */
         public val Default: EmojiSupportMatch
             get() = EmojiSupportMatch(0)
 

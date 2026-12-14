@@ -438,8 +438,8 @@ public class MultiParagraph(
     public val lineCount: Int
 
     /**
-     * The bounding boxes reserved for the input placeholders in this MultiParagraph. Their
-     * locations are relative to this MultiParagraph's coordinate. The order of this list
+     * The bounding boxes reserved for the input placeholders in this [MultiParagraph]. Their
+     * locations are relative to this [MultiParagraph]'s coordinate. The order of this list
      * corresponds to that of input placeholders. Notice that [Rect] in [placeholderRects] is
      * nullable. When [Rect] is null, it indicates that the corresponding [Placeholder] is
      * ellipsized.
@@ -889,10 +889,11 @@ public class MultiParagraph(
     }
 
     /**
-     * Returns the TextRange of the word at the given character offset. Characters not part of a
+     * Returns the [TextRange] of the word at the given character offset. Characters not part of a
      * word, such as spaces, symbols, and punctuation, have word breaks on both sides. In such
-     * cases, this method will return TextRange(offset, offset+1). Word boundaries are defined more
-     * precisely in Unicode Standard Annex #29 http://www.unicode.org/reports/tr29/#Word_Boundaries
+     * cases, this method will return `TextRange(offset, offset+1)`. Word boundaries are defined
+     * more precisely in
+     * [Unicode Standard Annex #29](http://www.unicode.org/reports/tr29/#Word_Boundaries)
      */
     public fun getWordBoundary(offset: Int): TextRange {
         requireIndexInRangeInclusiveEnd(offset)
@@ -1038,7 +1039,7 @@ public class MultiParagraph(
     /**
      * Returns the end offset of the given line
      *
-     * Characters being ellipsized are treated as invisible characters. So that if visibleEnd is
+     * Characters being ellipsized are treated as invisible characters. So that if [visibleEnd] is
      * false, it will return line end including the ellipsized characters and vice verse.
      *
      * @param lineIndex the line number

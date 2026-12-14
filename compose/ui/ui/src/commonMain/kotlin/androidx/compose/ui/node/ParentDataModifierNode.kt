@@ -32,7 +32,8 @@ import androidx.compose.ui.unit.Density
  */
 public interface ParentDataModifierNode : DelegatableNode {
     /**
-     * Provides a parentData, given the [parentData] already provided through the modifier's chain.
+     * Provides a [parentData], given the [parentData] already provided through the modifier's
+     * chain.
      */
     public fun Density.modifyParentData(parentData: Any?): Any?
 }

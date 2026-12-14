@@ -402,14 +402,14 @@ public sealed class Brush {
             SweepGradient(colors = colors, stops = null, center = center)
 
         /**
-         * Creates a composited result between 2 [Brush] instances and the specified BlendMode. The
-         * specified destination and source [Brush] inputs will be consumed as the source and
+         * Creates a composited result between 2 [Brush] instances and the specified [BlendMode].
+         * The specified destination and source [Brush] inputs will be consumed as the source and
          * destination images for the corresponding blending algorithm.
          *
          * @sample androidx.compose.ui.graphics.samples.CompositeShaderSample
          * @param dstBrush ShaderBrush used as the destination content
          * @param srcBrush ShaderBrush used as the source content
-         * @param blendMode BlendMode used to composite the source against the destination shader
+         * @param blendMode [BlendMode] used to composite the source against the destination shader
          * @see BlendMode
          */
         @Stable
@@ -811,7 +811,7 @@ internal constructor(
 }
 
 /**
- * Convenience method to create a ShaderBrush that always returns the same shader instance
+ * Convenience method to create a [ShaderBrush] that always returns the same shader instance
  * regardless of size
  */
 public fun ShaderBrush(shader: Shader): ShaderBrush =

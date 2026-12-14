@@ -100,15 +100,16 @@ public object TextPainter {
 }
 
 /**
- * Draw styled text using a TextMeasurer.
+ * Draw styled text using a [TextMeasurer].
  *
  * This draw function supports multi-styling and async font loading.
  *
- * TextMeasurer carries an internal cache to optimize text layout measurement for repeated calls in
- * draw phase. If layout affecting attributes like font size, font weight, overflow, softWrap, etc.
- * are changed in consecutive calls to this method, TextMeasurer and its internal cache that holds
- * layout results may not offer any benefits. Check out [TextMeasurer] and drawText overloads that
- * take [TextLayoutResult] to learn more about text layout and draw phase optimizations.
+ * [TextMeasurer] carries an internal cache to optimize text layout measurement for repeated calls
+ * in draw phase. If layout affecting attributes like font size, font weight, overflow, [softWrap],
+ * etc. are changed in consecutive calls to this method, [TextMeasurer] and its internal cache that
+ * holds layout results may not offer any benefits. Check out [TextMeasurer] and [drawText]
+ * overloads that take [TextLayoutResult] to learn more about text layout and draw phase
+ * optimizations.
  *
  * @param textMeasurer Measures and lays out the text
  * @param text Text to be drawn
@@ -169,15 +170,16 @@ public fun DrawScope.drawText(
 }
 
 /**
- * Draw text using a TextMeasurer.
+ * Draw text using a [TextMeasurer].
  *
  * This draw function supports only one text style, and async font loading.
  *
- * TextMeasurer carries an internal cache to optimize text layout measurement for repeated calls in
- * draw phase. If layout affecting attributes like font size, font weight, overflow, softWrap, etc.
- * are changed in consecutive calls to this method, TextMeasurer and its internal cache that holds
- * layout results may not offer any benefits. Check out [TextMeasurer] and drawText overloads that
- * take [TextLayoutResult] to learn more about text layout and draw phase optimizations.
+ * [TextMeasurer] carries an internal cache to optimize text layout measurement for repeated calls
+ * in draw phase. If layout affecting attributes like font size, font weight, overflow, [softWrap],
+ * etc. are changed in consecutive calls to this method, [TextMeasurer] and its internal cache that
+ * holds layout results may not offer any benefits. Check out [TextMeasurer] and [drawText]
+ * overloads that take [TextLayoutResult] to learn more about text layout and draw phase
+ * optimizations.
  *
  * @param textMeasurer Measures and lays out the text
  * @param text Text to be drawn

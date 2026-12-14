@@ -116,7 +116,7 @@ import org.jetbrains.annotations.TestOnly
  * @property dismissOnClickOutside Whether the popup can be dismissed by clicking outside the
  *   popup's bounds. If true, clicking outside the popup will call onDismissRequest.
  * @property excludeFromSystemGesture A flag to check whether to set the
- *   systemGestureExclusionRects. The default is true.
+ *   `systemGestureExclusionRects`. The default is true.
  * @property usePlatformDefaultWidth Whether the width of the popup's content should be limited to
  *   the platform default, which is smaller than the screen width.
  * @property windowType An optional [WindowManager.LayoutParams.type] for the popup window. Defaults
@@ -1325,7 +1325,7 @@ internal fun resolveWindowToken(
 private fun Rect.toIntBounds() = IntRect(left = left, top = top, right = right, bottom = bottom)
 
 /**
- * Returns whether the given view is an underlying decor view of a popup. If the given testTag is
+ * Returns whether the given view is an underlying decor view of a popup. If the given [testTag] is
  * supplied it also verifies that the popup has such tag assigned.
  *
  * @param view View to verify.

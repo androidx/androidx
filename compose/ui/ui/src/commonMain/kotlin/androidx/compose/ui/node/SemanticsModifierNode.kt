@@ -75,10 +75,10 @@ public interface SemanticsModifierNode : DelegatableNode {
      *
      * This property should be set to false if this node should be skipped when looking for a
      * semantics modifier node that will be used to determine the semantics bounds of the layout
-     * node. For example, in a chain of Modifier.outerSemantics(..).padding(..).innerSemantics(..),
-     * the outerSemantics modifier should have [isImportantForBounds] set to false if the semantics
-     * and accessibility bounds for the node should be determined by the bounds inside of the
-     * padding.
+     * node. For example, in a chain of
+     * `Modifier.outerSemantics(..)`.padding(..).`innerSemantics(..)`, the `outerSemantics` modifier
+     * should have [isImportantForBounds] set to false if the semantics and accessibility bounds for
+     * the node should be determined by the bounds inside of the padding.
      */
     @get:Suppress("GetterSetterNames")
     public val isImportantForBounds: Boolean
@@ -104,7 +104,7 @@ public interface SemanticsModifierNode : DelegatableNode {
      * of accessibility), the merged semantics tree should be used.
      *
      * Note: The implementation of [applySemantics] should be used to set semantic properties or
-     * semantic actions. Don't call applySemantics() from within applySemantics(). It will result in
+     * semantic actions. Don't call [applySemantics] from within [applySemantics]. It will result in
      * an infinite loop.
      */
     public fun SemanticsPropertyReceiver.applySemantics()

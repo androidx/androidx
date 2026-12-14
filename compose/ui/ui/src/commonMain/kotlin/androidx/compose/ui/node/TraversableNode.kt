@@ -21,7 +21,7 @@ import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAct
 
 /**
  * Allows [Modifier.Node] classes to traverse up/down the Node tree for classes of the same type or
- * for a particular key (traverseKey).
+ * for a particular key (`traverseKey`).
  *
  * Note: The actual traversals are done in extension functions (see bottom of file).
  */
@@ -30,15 +30,15 @@ public interface TraversableNode : DelegatableNode {
 
     public companion object {
         /**
-         * Tree traversal actions for the traverseDescendantsIf related functions:
+         * Tree traversal actions for the `traverseDescendantsIf` related functions:
          * - Continue - continue the traversal
-         * - SkipSubtreeAndContinue - continue the traversal BUT skip the matching node's subtree
+         * - `SkipSubtreeAndContinue` - continue the traversal BUT skip the matching node's subtree
          *   (this is a rarer case)
-         * - CancelTraversal - cancels the traversal (returns from function call)
+         * - `CancelTraversal` - cancels the traversal (returns from function call)
          *
-         * To see examples of all the actions, see TraversableModifierNodeTest. For a return/cancel
-         * example specifically, see
-         * traverseSubtreeWithSameKeyIf_cancelTraversalOfDifferentClassSameKey().
+         * To see examples of all the actions, see `TraversableModifierNodeTest`. For a
+         * return/cancel example specifically, see
+         * `traverseSubtreeWithSameKeyIf_cancelTraversalOfDifferentClassSameKey()`.
          */
         public enum class TraverseDescendantsAction {
             ContinueTraversal,

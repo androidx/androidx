@@ -102,8 +102,8 @@ public data class Rect(
     }
 
     /**
-     * Returns a new rectangle with translateX added to the x components and translateY added to the
-     * y components.
+     * Returns a new rectangle with [translateX] added to the x components and [translateY] added to
+     * the y components.
      */
     @Stable
     public fun translate(translateX: Float, translateY: Float): Rect {

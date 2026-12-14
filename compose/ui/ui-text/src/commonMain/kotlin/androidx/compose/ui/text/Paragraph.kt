@@ -133,7 +133,7 @@ public expect sealed interface Paragraph {
     /**
      * Returns the end offset of the given line
      *
-     * Characters being ellipsized are treated as invisible characters. So that if visibleEnd is
+     * Characters being ellipsized are treated as invisible characters. So that if [visibleEnd] is
      * false, it will return line end including the ellipsized characters and vice verse.
      *
      * @param lineIndex the line number
@@ -287,10 +287,11 @@ public expect sealed interface Paragraph {
     )
 
     /**
-     * Returns the TextRange of the word at the given character offset. Characters not part of a
+     * Returns the [TextRange] of the word at the given character offset. Characters not part of a
      * word, such as spaces, symbols, and punctuation, have word breaks on both sides. In such
-     * cases, this method will return TextRange(offset, offset). Word boundaries are defined more
-     * precisely in Unicode Standard Annex #29 http://www.unicode.org/reports/tr29/#Word_Boundaries
+     * cases, this method will return `TextRange(offset, offset)`. Word boundaries are defined more
+     * precisely in
+     * [Unicode Standard Annex #29](http://www.unicode.org/reports/tr29/#Word_Boundaries)
      */
     public fun getWordBoundary(offset: Int): TextRange
 

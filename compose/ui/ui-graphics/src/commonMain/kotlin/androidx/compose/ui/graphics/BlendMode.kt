@@ -485,6 +485,6 @@ public value class BlendMode internal constructor(@Suppress("unused") private va
  * Capability query to determine if the particular platform supports the [BlendMode]. Not all
  * platforms support all blend mode algorithms, however, [BlendMode.SrcOver] is guaranteed to be
  * supported as it is the default drawing algorithm. If a [BlendMode] that is not supported is used,
- * the default of SrcOver is consumed instead.
+ * the default of `SrcOver` is consumed instead.
  */
 public expect fun BlendMode.isSupported(): Boolean

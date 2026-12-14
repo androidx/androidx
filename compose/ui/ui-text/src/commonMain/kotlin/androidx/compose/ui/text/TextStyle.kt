@@ -1502,17 +1502,18 @@ internal constructor(
     }
 
     /**
-     * Returns true if text layout affecting attributes between this TextStyle and other are the
+     * Returns true if text layout affecting attributes between this [TextStyle] and other are the
      * same.
      *
-     * The attributes that do not require a layout change are color, textDecoration and shadow.
+     * The attributes that do not require a layout change are color, [textDecoration] and shadow.
      *
      * Majority of attributes change text layout, and examples are line height, font properties,
      * font size, locale etc.
      *
-     * This function can be used to identify if a new text layout is required for a given TextStyle.
+     * This function can be used to identify if a new text layout is required for a given
+     * [TextStyle].
      *
-     * @param other The TextStyle to compare to.
+     * @param other The [TextStyle] to compare to.
      */
     public fun hasSameLayoutAffectingAttributes(other: TextStyle): Boolean {
         return (this === other) ||
@@ -1626,7 +1627,7 @@ private object ResolvedDefaultTextStyles {
 }
 
 /**
- * Fills missing values in TextStyle with default values and resolve [TextDirection].
+ * Fills missing values in [TextStyle] with default values and resolve [TextDirection].
  *
  * This function will fill all null or [TextUnit.Unspecified] field with actual values.
  *
