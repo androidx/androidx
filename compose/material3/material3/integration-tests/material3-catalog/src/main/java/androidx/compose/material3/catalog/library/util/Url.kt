@@ -16,13 +16,28 @@
 
 package androidx.compose.material3.catalog.library.util
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
+
+private const val CatalogUrlTag = "CatalogUrl"
 
 fun Context.openUrl(url: String) {
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-    startActivity(intent)
+    val trimmedUrl = url.trim()
+    if (trimmedUrl.isEmpty()) {
+        Log.w(CatalogUrlTag, "Skipping empty URL")
+        return
+    }
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(trimmedUrl))
+    try {
+        startActivity(intent)
+    } catch (e: ActivityNotFoundException) {
+        Log.w(CatalogUrlTag, "Unable to open URL: $trimmedUrl", e)
+    } catch (e: SecurityException) {
+        Log.w(CatalogUrlTag, "Permission denied opening URL: $trimmedUrl", e)
+    }
 }
 
 const val GuidelinesUrl = "https://m3.material.io"
