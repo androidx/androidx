@@ -1724,7 +1724,7 @@ public class MotionLayout extends ConstraintLayout implements
     }
 
     /**
-     * @return bundle containing start and end state
+     * Returns a bundle containing the start and end state.
      */
     public Bundle getTransitionState() {
         if (mStateCache == null) {

@@ -634,7 +634,7 @@ public class MotionLabel extends View implements FloatLayout {
     }
 
     /**
-     * @return the current typeface and style in which the text is being
+     * Returns the current typeface and style in which the text is being
      * displayed.
      * @see #setTypeface(Typeface)
      */
