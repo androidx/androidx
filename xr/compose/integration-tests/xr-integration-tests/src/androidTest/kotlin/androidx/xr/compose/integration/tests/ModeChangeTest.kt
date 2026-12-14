@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -40,7 +39,6 @@ import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.xr.compose.platform.LocalSpatialCapabilities
-import androidx.xr.compose.platform.SpatialConfiguration
 import androidx.xr.compose.platform.requestFullSpace
 import androidx.xr.compose.platform.requestHomeSpace
 import androidx.xr.compose.spatial.Orbiter
@@ -57,7 +55,6 @@ import androidx.xr.compose.subspace.layout.width
 import androidx.xr.compose.unit.DpVolumeOffset
 import androidx.xr.testutils.XrDeviceTest
 import kotlinx.coroutines.launch
-import org.junit.Assume
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -76,7 +73,7 @@ import org.junit.runner.RunWith
 @XrDeviceTest
 class ModeChangeTest {
 
-    @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val composeTestRule = createXrComposeRule()
 
     /** Validates that the HomeSpace single-panel layout renders the space content. */
     @Test
@@ -92,11 +89,6 @@ class ModeChangeTest {
      */
     @Test
     fun fullSpaceLayout_rendersThreePanelsAndControls() {
-        Assume.assumeTrue(
-            "XR spatial environment is not supported on this device/emulator",
-            SpatialConfiguration.hasXrSpatialFeature(composeTestRule.activity),
-        )
-
         composeTestRule.setContent { SpaceChangeAppContent() }
 
         // Transition from initial HomeSpace into FullSpace via requestFullSpace()
@@ -117,11 +109,6 @@ class ModeChangeTest {
     /** Validates dynamic switching between HomeSpace and FullSpace. */
     @Test
     fun dynamicSpaceSwitch_togglesLayout() {
-        Assume.assumeTrue(
-            "XR spatial environment is not supported on this device/emulator",
-            SpatialConfiguration.hasXrSpatialFeature(composeTestRule.activity),
-        )
-
         composeTestRule.setContent { SpaceChangeAppContent() }
 
         // 1. Verify initial HomeSpace state
