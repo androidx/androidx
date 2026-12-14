@@ -289,6 +289,7 @@ public class SchemaField(
     public val conditionalRoles: List<SchemaConditionalRole> = emptyList(),
     public val resolvedAfter: String? = null,
     public val isMutated: Boolean = false,
+    public val validation: SchemaFieldValidation? = null,
 ) {
     public val effectiveLengthType: String
         get() = lengthType ?: "short"
@@ -321,6 +322,59 @@ public class SchemaValueDomain(
             require(rangeStart <= rangeEnd) {
                 "Invalid inverted value domain range: $rangeStart..$rangeEnd"
             }
+        }
+    }
+}
+
+/**
+ * Validator ID-use metadata describing how a field, bit range, or sparse parameter defines,
+ * references, or mutates a RemoteCompose ID.
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public class SchemaIdUse(
+    public val role: String? = null,
+    public val kind: String? = null,
+    public val absentValues: List<Int> = emptyList(),
+    public val scope: String? = null,
+    public val isDereferenced: Boolean = false,
+    public val createsIfAbsent: Boolean = false,
+    public val encoding: String? = null,
+    public val onlyIf: String? = null,
+    public val firstApiLevel: Int = 0,
+    public val initialValueOpcode: Int? = null,
+) {
+    init {
+        require(onlyIf == null || onlyIf.isNotBlank()) { "onlyIf must not be blank" }
+        require(firstApiLevel >= 0) { "firstApiLevel must be non-negative: $firstApiLevel" }
+        require(initialValueOpcode == null || initialValueOpcode in 0..255) {
+            "initialValueOpcode must be in 0..255: $initialValueOpcode"
+        }
+    }
+}
+
+/**
+ * Overrides and refines wire-validation rules attached to a [SchemaField].
+ *
+ * When a property here overlaps a wire-codec attribute on [SchemaField], the
+ * `SchemaFieldValidation` value takes precedence for validator code generation. [SchemaField.role]
+ * and [SchemaField.idKind] use wire-codec vocabulary (`idDef`/`idRef`, camelCase kinds such as
+ * `int`, `integerVariable`, `integerExpression`, `colorFilter`), whereas [SchemaIdUse] uses
+ * validator vocabulary (`DEFINES`/`REFERENCES`/`MUTATES`/`NONE`, `SCREAMING_SNAKE_CASE` kinds);
+ * translating and inheriting defaults between the two vocabularies belongs to downstream validator
+ * codegen (`KotlinValidatorTablesGenerator`). [idUse] and [idUses] are mutually exclusive.
+ *
+ * @property idUse single validator ID-use override for [SchemaField.role] and [SchemaField.idKind]
+ *   (use `role = "NONE"` to suppress inherited ID-use inference)
+ * @property idUses multiple validator ID-use overrides when a field participates in several roles
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public class SchemaFieldValidation(
+    public val idUse: SchemaIdUse? = null,
+    public val idUses: List<SchemaIdUse> = emptyList(),
+) {
+    init {
+        require(idUse == null || idUses.isEmpty()) {
+            "Field validation must not specify both idUse and idUses"
         }
     }
 }

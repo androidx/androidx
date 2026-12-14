@@ -1022,6 +1022,21 @@ class JsonSchemaParserTest {
         }
         assertFailsWith<IllegalArgumentException> { SchemaValueDomain(rangeStart = 1) }
         assertFailsWith<IllegalArgumentException> { SchemaValueDomain(rangeEnd = 5) }
+        assertFailsWith<IllegalArgumentException> { SchemaIdUse(onlyIf = "") }
+        assertFailsWith<IllegalArgumentException> { SchemaIdUse(onlyIf = "   ") }
+        assertFailsWith<IllegalArgumentException> { SchemaIdUse(firstApiLevel = -1) }
+        assertFailsWith<IllegalArgumentException> { SchemaIdUse(initialValueOpcode = -1) }
+        assertFailsWith<IllegalArgumentException> { SchemaIdUse(initialValueOpcode = 256) }
+        assertThat(SchemaIdUse(onlyIf = "x != 0").onlyIf).isEqualTo("x != 0")
+        assertThat(SchemaIdUse(firstApiLevel = 0).firstApiLevel).isEqualTo(0)
+        assertThat(SchemaIdUse(initialValueOpcode = 0).initialValueOpcode).isEqualTo(0)
+        assertThat(SchemaIdUse(initialValueOpcode = 255).initialValueOpcode).isEqualTo(255)
+        assertFailsWith<IllegalArgumentException> {
+            SchemaFieldValidation(
+                idUse = SchemaIdUse(role = "REFERENCES"),
+                idUses = listOf(SchemaIdUse(role = "DEFINES")),
+            )
+        }
     }
 
     /** A schema whose Header operation declares [tagsJson] as its supported tags. */
@@ -1312,6 +1327,276 @@ class JsonSchemaParserTest {
             .inOrder()
     }
 
+    /** A schema with one operation `Op` whose single field `f` carries [validation]. */
+    private fun fieldValidationJson(validation: String, extraOperations: String = ""): String =
+        baseSchemaJson(
+            operationsJson =
+                """
+                [
+                  {
+                    "id": 1,
+                    "name": "Op",
+                    "fields": [{ "name": "f", "type": "int", "validation": $validation }]
+                  }$extraOperations
+                ]
+                """
+                    .trimIndent()
+        )
+
+    private fun parseFieldValidation(validation: String): SchemaFieldValidation =
+        assertNotNull(
+            parseJson(fieldValidationJson(validation)).operations.first().fields.single().validation
+        )
+
+    @Test
+    fun parseAndValidate_fieldIdUseFullProperties() {
+        val full =
+            """
+            {
+              "idUse": {
+                "role": "REFERENCES",
+                "kind": "FLOAT",
+                "absentValues": [-1, "0xFFFFFFFF", "-0x2", "canonicalNan"],
+                "scope": "CONTAINER",
+                "isDereferenced": true,
+                "createsIfAbsent": true,
+                "encoding": "NAN_FLOAT",
+                "onlyIf": "mode != 0",
+                "firstApiLevel": 7,
+                "initialValueOpcode": "0x2A"
+              }
+            }
+            """
+                .trimIndent()
+        // The opcode refers to an operation that is declared after the one using it.
+        val laterOperation = """, { "id": 42, "name": "Later" }"""
+        assertThat(JsonSchemaParser.validate(fieldValidationJson(full, laterOperation))).isEmpty()
+        val idUse = assertNotNull(parseFieldValidation(full).idUse)
+        assertThat(idUse.role).isEqualTo("REFERENCES")
+        assertThat(idUse.kind).isEqualTo("FLOAT")
+        assertThat(idUse.absentValues).containsExactly(-1, -1, -2, 0x7FC00000).inOrder()
+        assertThat(idUse.scope).isEqualTo("CONTAINER")
+        assertThat(idUse.isDereferenced).isTrue()
+        assertThat(idUse.createsIfAbsent).isTrue()
+        assertThat(idUse.encoding).isEqualTo("NAN_FLOAT")
+        assertThat(idUse.onlyIf).isEqualTo("mode != 0")
+        assertThat(idUse.firstApiLevel).isEqualTo(7)
+        assertThat(idUse.initialValueOpcode).isEqualTo(0x2A)
+    }
+
+    @Test
+    fun parseAndValidate_fieldIdUseDefaults() {
+        val defaults = assertNotNull(parseFieldValidation("""{ "idUse": {} }""").idUse)
+        assertThat(defaults.role).isNull()
+        assertThat(defaults.kind).isNull()
+        assertThat(defaults.absentValues).isEmpty()
+        assertThat(defaults.scope).isNull()
+        assertThat(defaults.isDereferenced).isFalse()
+        assertThat(defaults.createsIfAbsent).isFalse()
+        assertThat(defaults.encoding).isNull()
+        assertThat(defaults.onlyIf).isNull()
+        assertThat(defaults.firstApiLevel).isEqualTo(0)
+        assertThat(defaults.initialValueOpcode).isNull()
+    }
+
+    @Test
+    fun parseAndValidate_fieldIdUsesList() {
+        val list =
+            """
+            {
+              "idUses": [
+                { "role": "REFERENCES", "kind": "FLOAT" },
+                { "role": "MUTATES", "kind": "ANY" }
+              ]
+            }
+            """
+                .trimIndent()
+        assertThat(JsonSchemaParser.validate(fieldValidationJson(list))).isEmpty()
+        val listed = parseFieldValidation(list)
+        assertThat(listed.idUse).isNull()
+        assertThat(listed.idUses.map { it.role }).containsExactly("REFERENCES", "MUTATES").inOrder()
+    }
+
+    @Test
+    fun parseAndValidate_emptyAndAbsentFieldValidation() {
+        val empty = parseFieldValidation("{}")
+        assertThat(empty.idUse).isNull()
+        assertThat(empty.idUses).isEmpty()
+        val plainField =
+            """[{ "id": 1, "name": "Op", "fields": [{ "name": "f", "type": "int" }] }]"""
+        val plainSchema = parseJson(baseSchemaJson(operationsJson = plainField))
+        assertThat(plainSchema.operations.single().fields.single().validation).isNull()
+    }
+
+    @Test
+    fun validate_rejectsInvalidIdUseVocabulariesInStructsAndOperations() {
+        val json =
+            baseSchemaJson(
+                extraTopLevel =
+                    """
+                    "structs": {
+                      "S": {
+                        "fields": [
+                          {
+                            "name": "s",
+                            "type": "int",
+                            "validation": { "idUse": { "role": "OWNS", "initialValueOpcode": 2 } }
+                          }
+                        ]
+                      }
+                    }
+                    """
+                        .trimIndent(),
+                operationsJson =
+                    """
+                    [
+                      {
+                        "id": 1,
+                        "name": "Op",
+                        "fields": [
+                          {
+                            "name": "vocabulary",
+                            "type": "int",
+                            "validation": {
+                              "idUse": {
+                                "role": "defines",
+                                "kind": "NUMBER",
+                                "scope": "GLOBAL",
+                                "encoding": "FLOAT"
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      { "id": 2, "name": "Later" }
+                    ]
+                    """
+                        .trimIndent(),
+            )
+        assertThat(JsonSchemaParser.validate(json))
+            .containsExactly(
+                "Struct S field s validation idUse has invalid role 'OWNS'",
+                "Operation Op field vocabulary validation idUse has invalid role 'defines'",
+                "Operation Op field vocabulary validation idUse has invalid kind 'NUMBER'",
+                "Operation Op field vocabulary validation idUse has invalid scope 'GLOBAL'",
+                "Operation Op field vocabulary validation idUse has invalid encoding 'FLOAT'",
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun validate_rejectsInvalidIdUseOnlyIfFirstApiLevelAndOpcodes() {
+        val validation =
+            """
+            {
+              "idUses": [
+                { "onlyIf": " ", "firstApiLevel": -1, "initialValueOpcode": -1 },
+                { "initialValueOpcode": 256 },
+                { "initialValueOpcode": 99 },
+                { "initialValueOpcode": 2 }
+              ]
+            }
+            """
+                .trimIndent()
+        val laterOp = """, { "id": 2, "name": "Later" }"""
+        assertThat(JsonSchemaParser.validate(fieldValidationJson(validation, laterOp)))
+            .containsExactly(
+                "Operation Op field f validation.idUses[0] idUse.onlyIf must not be blank",
+                "Operation Op field f validation.idUses[0] idUse.firstApiLevel " +
+                    "must be a non-negative integer",
+                "Operation Op field f validation.idUses[0] idUse.initialValueOpcode -1 " +
+                    "is out of valid opcode range 0..255",
+                "Operation Op field f validation.idUses[1] idUse.initialValueOpcode 256 " +
+                    "is out of valid opcode range 0..255",
+                "Operation Op field f validation.idUses[2] idUse.initialValueOpcode 99 " +
+                    "does not match any declared operation ID",
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun validate_rejectsSimultaneousIdUseAndIdUsesOrEmptyIdUses() {
+        val json =
+            baseSchemaJson(
+                operationsJson =
+                    """
+                    [
+                      {
+                        "id": 1,
+                        "name": "Op",
+                        "fields": [
+                          {
+                            "name": "both",
+                            "type": "int",
+                            "validation": { "idUse": {}, "idUses": [{ "role": "NOPE" }] }
+                          },
+                          { "name": "empty", "type": "int", "validation": { "idUses": [] } }
+                        ]
+                      }
+                    ]
+                    """
+                        .trimIndent()
+            )
+        assertThat(JsonSchemaParser.validate(json))
+            .containsExactly(
+                "Operation Op field both validation must not specify both idUse and idUses",
+                "Operation Op field both validation.idUses[0] idUse has invalid role 'NOPE'",
+                "Operation Op field empty validation.idUses must not be empty",
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun parseAndValidate_rejectModelInvalidIdUseCombinations() {
+        val rejectedByParser =
+            listOf(
+                """{ "idUse": { "onlyIf": " " } }""",
+                """{ "idUse": { "firstApiLevel": -1 } }""",
+                """{ "idUse": { "initialValueOpcode": -1 } }""",
+                """{ "idUse": { "initialValueOpcode": 256 } }""",
+                """{ "idUse": {}, "idUses": [{}] }""",
+                """{ "idUses": [] }""",
+            )
+        for (validation in rejectedByParser) {
+            assertThat(JsonSchemaParser.validate(fieldValidationJson(validation))).isNotEmpty()
+            assertFailsWith<IllegalArgumentException>("Expected failure for $validation") {
+                parseJson(fieldValidationJson(validation))
+            }
+        }
+    }
+
+    @Test
+    fun parseAndValidate_rejectMalformedIdUse() {
+        val malformed =
+            listOf(
+                """{ "idUse": "not_an_object" }""",
+                """{ "idUses": "not_an_array" }""",
+                """{ "idUses": [123] }""",
+                """{ "idUse": { "typo": 1 } }""",
+                """{ "idUse": { "role": 1 } }""",
+                """{ "idUse": { "kind": 2 } }""",
+                """{ "idUse": { "scope": 3 } }""",
+                """{ "idUse": { "encoding": 4 } }""",
+                """{ "idUse": { "onlyIf": 123 } }""",
+                """{ "idUse": { "isDereferenced": "yes" } }""",
+                """{ "idUse": { "createsIfAbsent": 0 } }""",
+                """{ "idUse": { "absentValues": "not_an_array" } }""",
+                """{ "idUse": { "absentValues": ["0x100000000"] } }""",
+                """{ "idUse": { "firstApiLevel": 1.5 } }""",
+                """{ "idUse": { "initialValueOpcode": "canonicalNan" } }""",
+                """{ "idUse": { "initialValueOpcode": "0x100000000" } }""",
+                """{ "typo": {} }""",
+                """"not_an_object"""",
+            )
+        for (validation in malformed) {
+            val json = fieldValidationJson(validation)
+            assertThat(JsonSchemaParser.validate(json).single()).startsWith("Operation Op: ")
+            assertFailsWith<SerializationException>("Expected failure for $validation") {
+                parseJson(json)
+            }
+        }
+    }
+
     @Test
     fun schemaJson_closedVocabulariesMatchParserConstants() {
         val schemaJson = loadSchemaJson()
@@ -1330,5 +1615,12 @@ class JsonSchemaParserTest {
             .isEqualTo(properties.enumSet("headerTagExpectedTypes", "additionalProperties", "enum"))
         assertThat(VALID_FLOAT_BITS)
             .isEqualTo(definitions.enumSet("valueDomain", "properties", "floatBits", "enum"))
+        assertThat(VALID_ID_KINDS).isEqualTo(definitions.enumSet("idKind", "enum"))
+        val idUseProperties = definitions.getValue("idUse").jsonObject.getValue("properties")
+        assertThat(VALID_ID_ROLES).isEqualTo(idUseProperties.jsonObject.enumSet("role", "enum"))
+        assertThat(VALID_ID_USE_KINDS).isEqualTo(idUseProperties.jsonObject.enumSet("kind", "enum"))
+        assertThat(VALID_ID_SCOPES).isEqualTo(idUseProperties.jsonObject.enumSet("scope", "enum"))
+        assertThat(VALID_ID_ENCODINGS)
+            .isEqualTo(idUseProperties.jsonObject.enumSet("encoding", "enum"))
     }
 }

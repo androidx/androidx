@@ -81,6 +81,7 @@ public object JsonSchemaParser {
 private class SchemaValidator(private val root: JsonObject) {
     private val errors = mutableListOf<String>()
     private val declaredTypes = mutableSetOf<String>()
+    private var declaredOperationIds = emptySet<Int>()
     private val operationIds = mutableSetOf<Int>()
     private val operationNames = mutableSetOf<String>()
     private val operationOpCodeNames = mutableSetOf<String>()
@@ -103,6 +104,9 @@ private class SchemaValidator(private val root: JsonObject) {
         val structs = entries(SchemaDto::structs) { "Struct $it" }
         val operations = items(SchemaDto::operations, OperationDto.serializer(), "Operation")
         declaredTypes += structs.keys
+        // Collected before any field is checked, because an idUse.initialValueOpcode may name an
+        // operation that is declared further down.
+        declaredOperationIds = operations.mapNotNull { it?.id }.filter { it in 0..255 }.toSet()
         for ((name, struct) in structs) {
             if (struct != null) checkFields("Struct $name", struct.fields)
         }
@@ -531,11 +535,81 @@ private class SchemaValidator(private val root: JsonObject) {
                 "$bitOwner has invalid whenBitSet.range '${whenBitSet.range}'"
             }
         }
+        field.validation?.let { checkFieldValidation("$owner validation", it) }
+    }
+
+    private fun checkNotBlank(owner: String, key: String, value: String?) {
+        ensure(value?.isBlank() != true) { "$owner.$key must not be blank" }
+    }
+
+    private fun checkNonNegative(owner: String, key: String, value: Int?) {
+        ensure(value == null || value >= 0) { "$owner.$key must be a non-negative integer" }
+    }
+
+    private fun checkFieldValidation(owner: String, validation: FieldValidationDto) {
+        checkIdUses(owner, validation.idUse, validation.idUses)
+    }
+
+    private fun checkIdUses(owner: String, idUse: IdUseDto?, idUses: List<IdUseDto>?) {
+        ensure(idUse == null || idUses == null) { "$owner must not specify both idUse and idUses" }
+        ensure(idUses?.isEmpty() != true) { "$owner.idUses must not be empty" }
+        idUse?.let { checkIdUse(owner, it) }
+        idUses?.forEachIndexed { index, item -> checkIdUse("$owner.idUses[$index]", item) }
+    }
+
+    private fun checkIdUse(owner: String, idUse: IdUseDto) {
+        checkOneOf("$owner idUse", "role", idUse.role, VALID_ID_ROLES)
+        checkOneOf("$owner idUse", "kind", idUse.kind, VALID_ID_USE_KINDS)
+        checkOneOf("$owner idUse", "scope", idUse.scope, VALID_ID_SCOPES)
+        checkOneOf("$owner idUse", "encoding", idUse.encoding, VALID_ID_ENCODINGS)
+        checkNotBlank("$owner idUse", "onlyIf", idUse.onlyIf)
+        checkNonNegative("$owner idUse", "firstApiLevel", idUse.firstApiLevel)
+        val opcode = idUse.initialValueOpcode ?: return
+        if (opcode !in 0..255) {
+            errors.add(
+                "$owner idUse.initialValueOpcode $opcode is out of valid opcode range 0..255"
+            )
+        } else {
+            ensure(declaredOperationIds.isEmpty() || opcode in declaredOperationIds) {
+                "$owner idUse.initialValueOpcode $opcode does not match any declared operation ID"
+            }
+        }
     }
 }
 
 internal val VALID_HEADER_TAG_TYPES: Set<String> = setOf("INT", "FLOAT", "LONG", "STRING")
 internal val VALID_FLOAT_BITS: Set<String> = setOf("NUMBERS", "VARIABLES")
+internal val VALID_ID_ROLES: Set<String> = setOf("DEFINES", "REFERENCES", "MUTATES", "NONE")
+internal val VALID_ID_KINDS: Set<String> =
+    setOf(
+        "FLOAT",
+        "INTEGER",
+        "LONG",
+        "BOOLEAN",
+        "COLOR",
+        "TEXT",
+        "BITMAP",
+        "PATH",
+        "SHADER",
+        "FONT",
+        "BITMAP_FONT",
+        "DATA_MAP",
+        "ID_LIST",
+        "FLOAT_LIST",
+        "MATRIX",
+        "FUNCTION",
+        "PARTICLES",
+        "PATTERN",
+        "COMPONENT",
+        "MESH",
+        "SOUND",
+        "TEXT_STYLE",
+        "REFERENCED_OPERATIONS",
+        "LIST",
+    )
+internal val VALID_ID_USE_KINDS: Set<String> = VALID_ID_KINDS + "ANY"
+internal val VALID_ID_SCOPES: Set<String> = setOf("STREAM", "CONTAINER", "PATTERN")
+internal val VALID_ID_ENCODINGS: Set<String> = setOf("INT", "NAN_FLOAT")
 
 /** The DTO behind the object that schema.json describes at each path; a test compares keys. */
 internal val SCHEMA_JSON_DTOS: Map<String, SerialDescriptor> =
@@ -544,6 +618,8 @@ internal val SCHEMA_JSON_DTOS: Map<String, SerialDescriptor> =
         "properties/operations/items" to OperationDto.serializer().descriptor,
         "definitions/field" to FieldDto.serializer().descriptor,
         "definitions/valueDomain" to ValueDomainDto.serializer().descriptor,
+        "definitions/idUse" to IdUseDto.serializer().descriptor,
+        "definitions/fieldValidation" to FieldValidationDto.serializer().descriptor,
     )
 
 private val REQUIRED_TOP_LEVEL_KEYS =
@@ -1183,6 +1259,34 @@ private data class ValueDomainDto(
 }
 
 @Serializable
+private data class IdUseDto(
+    val role: String? = null,
+    val kind: String? = null,
+    val absentValues: List<IntOrHexOrNan> = emptyList(),
+    val scope: String? = null,
+    val isDereferenced: StrictBoolean = false,
+    val createsIfAbsent: StrictBoolean = false,
+    val encoding: String? = null,
+    val onlyIf: String? = null,
+    val firstApiLevel: StrictInt = 0,
+    val initialValueOpcode: IntOrHex? = null,
+) {
+    fun toSchemaIdUse(): SchemaIdUse =
+        SchemaIdUse(
+            role = role,
+            kind = kind,
+            absentValues = absentValues,
+            scope = scope,
+            isDereferenced = isDereferenced,
+            createsIfAbsent = createsIfAbsent,
+            encoding = encoding,
+            onlyIf = onlyIf,
+            firstApiLevel = firstApiLevel,
+            initialValueOpcode = initialValueOpcode,
+        )
+}
+
+@Serializable
 private data class SparseParamDto(
     val id: StrictInt,
     val name: String,
@@ -1297,6 +1401,20 @@ private data class BitFieldDto(
 }
 
 @Serializable
+private data class FieldValidationDto(
+    val idUse: IdUseDto? = null,
+    val idUses: List<IdUseDto>? = null,
+) {
+    fun toSchemaFieldValidation(): SchemaFieldValidation {
+        require(idUses == null || idUses.isNotEmpty()) { "validation.idUses must not be empty" }
+        return SchemaFieldValidation(
+            idUse = idUse?.toSchemaIdUse(),
+            idUses = idUses?.map { it.toSchemaIdUse() }.orEmpty(),
+        )
+    }
+}
+
+@Serializable
 private data class FieldDto(
     val name: String,
     val type: String,
@@ -1327,6 +1445,7 @@ private data class FieldDto(
     val conditionalRoles: List<ConditionalRoleDto> = emptyList(),
     val resolvedAfter: String? = null,
     @SerialName("mutated") val isMutated: StrictBoolean = false,
+    val validation: FieldValidationDto? = null,
 ) {
     fun toSchemaField(): SchemaField =
         SchemaField(
@@ -1359,5 +1478,6 @@ private data class FieldDto(
             conditionalRoles = conditionalRoles.map { it.toSchemaConditionalRole() },
             resolvedAfter = resolvedAfter,
             isMutated = isMutated,
+            validation = validation?.toSchemaFieldValidation(),
         )
 }

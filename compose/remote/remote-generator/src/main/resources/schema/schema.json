@@ -509,8 +509,38 @@
         "encoding": { "type": "string" },
         "offset": { "type": ["string", "integer"] },
         "lookupBit": { "type": "integer" },
-        "mutated": { "type": "boolean" }
+        "mutated": { "type": "boolean" },
+        "validation": { "$ref": "#/definitions/fieldValidation" }
       }
+    },
+    "idKind": {
+      "type": "string",
+      "enum": [
+        "FLOAT",
+        "INTEGER",
+        "LONG",
+        "BOOLEAN",
+        "COLOR",
+        "TEXT",
+        "BITMAP",
+        "PATH",
+        "SHADER",
+        "FONT",
+        "BITMAP_FONT",
+        "DATA_MAP",
+        "ID_LIST",
+        "FLOAT_LIST",
+        "MATRIX",
+        "FUNCTION",
+        "PARTICLES",
+        "PATTERN",
+        "COMPONENT",
+        "MESH",
+        "SOUND",
+        "TEXT_STYLE",
+        "REFERENCED_OPERATIONS",
+        "LIST"
+      ]
     },
     "valueDomain": {
       "type": "object",
@@ -527,6 +557,75 @@
           "enum": ["NUMBERS", "VARIABLES"]
         },
         "note": { "type": "string" }
+      }
+    },
+    "idUse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["DEFINES", "REFERENCES", "MUTATES", "NONE"]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "ANY",
+            "FLOAT",
+            "INTEGER",
+            "LONG",
+            "BOOLEAN",
+            "COLOR",
+            "TEXT",
+            "BITMAP",
+            "PATH",
+            "SHADER",
+            "FONT",
+            "BITMAP_FONT",
+            "DATA_MAP",
+            "ID_LIST",
+            "FLOAT_LIST",
+            "MATRIX",
+            "FUNCTION",
+            "PARTICLES",
+            "PATTERN",
+            "COMPONENT",
+            "MESH",
+            "SOUND",
+            "TEXT_STYLE",
+            "REFERENCED_OPERATIONS",
+            "LIST"
+          ]
+        },
+        "absentValues": {
+          "type": "array",
+          "items": { "type": ["integer", "string"] }
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["STREAM", "CONTAINER", "PATTERN"]
+        },
+        "isDereferenced": { "type": "boolean" },
+        "createsIfAbsent": { "type": "boolean" },
+        "encoding": {
+          "type": "string",
+          "enum": ["INT", "NAN_FLOAT"]
+        },
+        "onlyIf": { "type": "string", "minLength": 1 },
+        "firstApiLevel": { "type": "integer", "minimum": 0 },
+        "initialValueOpcode": { "$ref": "#/definitions/intOrHex" }
+      }
+    },
+    "fieldValidation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "idUse": { "$ref": "#/definitions/idUse" },
+        "idUses": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/idUse" }
+        }
       }
     }
   }
