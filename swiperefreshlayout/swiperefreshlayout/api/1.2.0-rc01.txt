@@ -50,6 +50,7 @@ package androidx.swiperefreshlayout.widget {
     method public int getProgressViewStartOffset();
     method public boolean hasNestedScrollingParent(int);
     method public boolean isRefreshing();
+    method protected void onLayout(boolean, int, int, int, int);
     method public void onMeasure(int, int);
     method public void onNestedPreScroll(android.view.View, int, int, int[], int);
     method public void onNestedScroll(android.view.View, int, int, int, int, int);

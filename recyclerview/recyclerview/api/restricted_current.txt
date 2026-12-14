@@ -462,6 +462,7 @@ package androidx.recyclerview.widget {
     method public void onChildAttachedToWindow(android.view.View);
     method public void onChildDetachedFromWindow(android.view.View);
     method public void onDraw(android.graphics.Canvas);
+    method protected void onLayout(boolean, int, int, int, int);
     method public void onScrollStateChanged(int);
     method public boolean onScrollToTop(int);
     method public void onScrolled(@Px int, @Px int);

@@ -162,6 +162,7 @@ package androidx.compose.ui.text {
     ctor @BytecodeOnly public BackgroundAnnotation(androidx.compose.ui.graphics.ColorProducer!, float, androidx.compose.ui.text.BackgroundAnnotation.SpreadValues!, boolean, androidx.compose.ui.text.BackgroundAnnotation.Border!, @FloatRange(from=0.0, to=1.0) float, kotlin.jvm.internal.DefaultConstructorMarker!);
     ctor @BytecodeOnly public BackgroundAnnotation(long, float, androidx.compose.ui.text.BackgroundAnnotation.SpreadValues!, boolean, androidx.compose.ui.text.BackgroundAnnotation.Border!, float, int, kotlin.jvm.internal.DefaultConstructorMarker!);
     ctor @BytecodeOnly public BackgroundAnnotation(long, float, androidx.compose.ui.text.BackgroundAnnotation.SpreadValues!, boolean, androidx.compose.ui.text.BackgroundAnnotation.Border!, @FloatRange(from=0.0, to=1.0) float, kotlin.jvm.internal.DefaultConstructorMarker!);
+    method public boolean equals(Object? other);
     method @InaccessibleFromKotlin public float getAlpha();
     method @InaccessibleFromKotlin public androidx.compose.ui.text.BackgroundAnnotation.Border? getBorder();
     method @InaccessibleFromKotlin public androidx.compose.ui.graphics.Brush? getBrush();
@@ -170,6 +171,7 @@ package androidx.compose.ui.text {
     method @BytecodeOnly public float getCornerRadius-D9Ej5fM();
     method @InaccessibleFromKotlin public boolean getMergeLines();
     method @InaccessibleFromKotlin public androidx.compose.ui.text.BackgroundAnnotation.SpreadValues getSpread();
+    method public int hashCode();
     property public float alpha;
     property public androidx.compose.ui.text.BackgroundAnnotation.Border? border;
     property public androidx.compose.ui.graphics.Brush? brush;

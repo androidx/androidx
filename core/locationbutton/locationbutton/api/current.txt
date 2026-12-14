@@ -11,6 +11,7 @@ package androidx.core.locationbutton {
     method public int getCompositionOrder();
     method @InaccessibleFromKotlin public android.os.LocaleList getLocales();
     method @InaccessibleFromKotlin public android.app.Activity? getParentActivity();
+    method protected void onLayout(boolean changed, int left, int top, int right, int bottom);
     method public void setCompositionOrder(int order);
     method public void setCornerRadius(float radius);
     method public void setIconTint(int color);

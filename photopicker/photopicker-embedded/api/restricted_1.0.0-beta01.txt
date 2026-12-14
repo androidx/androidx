@@ -9,6 +9,7 @@ package @SuppressCompatibility androidx.photopicker.embedded {
     ctor public EmbeddedPhotoPickerView(android.content.Context context, optional android.util.AttributeSet? attrs, optional int defStyleAttr, optional int defStyleRes);
     ctor @BytecodeOnly public EmbeddedPhotoPickerView(android.content.Context!, android.util.AttributeSet!, int, int, int, kotlin.jvm.internal.DefaultConstructorMarker!);
     method public void addEmbeddedPhotoPickerStateChangeListener(androidx.photopicker.embedded.EmbeddedPhotoPickerView.EmbeddedPhotoPickerStateChangeListener listener);
+    method protected void onLayout(boolean changed, int left, int top, int right, int bottom);
     method public void removeEmbeddedPhotoPickerStateChangeListener(androidx.photopicker.embedded.EmbeddedPhotoPickerView.EmbeddedPhotoPickerStateChangeListener listener);
     method public void setEmbeddedPhotoPickerFeatureInfo(android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo featureInfo);
     method public void setProvider(android.widget.photopicker.EmbeddedPhotoPickerProvider provider);

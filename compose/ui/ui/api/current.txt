@@ -4697,6 +4697,9 @@ package androidx.compose.ui.platform {
 
   public abstract class InspectorValueInfo implements androidx.compose.ui.platform.InspectableValue {
     ctor public InspectorValueInfo(kotlin.jvm.functions.Function1<? super androidx.compose.ui.platform.InspectorInfo,kotlin.Unit> info);
+    method @InaccessibleFromKotlin public kotlin.sequences.Sequence<androidx.compose.ui.platform.ValueElement> getInspectableElements();
+    method @InaccessibleFromKotlin public String? getNameFallback();
+    method @InaccessibleFromKotlin public Object? getValueOverride();
     property public kotlin.sequences.Sequence<androidx.compose.ui.platform.ValueElement> inspectableElements;
     property public String? nameFallback;
     property public Object? valueOverride;

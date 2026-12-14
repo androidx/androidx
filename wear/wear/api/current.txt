@@ -156,6 +156,7 @@ package androidx.wear.widget {
     method public int getAnchorType();
     method @FloatRange(from=0.0f, to=360.0f, toInclusive=true) public float getMaxAngleDegrees();
     method public boolean isClockwise();
+    method protected void onLayout(boolean, int, int, int, int);
     method public void setAnchorAngleDegrees(@FloatRange(from=0.0f, to=360.0f, toInclusive=true) float);
     method public void setAnchorType(int);
     method public void setClockwise(boolean);
@@ -193,6 +194,7 @@ package androidx.wear.widget {
     ctor public BoxInsetLayout(android.content.Context, android.util.AttributeSet?);
     ctor public BoxInsetLayout(android.content.Context, android.util.AttributeSet?, @StyleRes int);
     method public androidx.wear.widget.BoxInsetLayout.LayoutParams! generateLayoutParams(android.util.AttributeSet!);
+    method protected void onLayout(boolean, int, int, int, int);
   }
 
   public static class BoxInsetLayout.LayoutParams extends android.widget.FrameLayout.LayoutParams {
@@ -293,6 +295,7 @@ package androidx.wear.widget {
     method public void setFontFeatureSettings(String?);
     method public void setFontVariationSettings(String?);
     method public void setLetterSpacing(float);
+    method public void setSweepAngleDegrees(@FloatRange(from=0.0f, to=360.0f, toInclusive=true) float);
     method public void setSweepRangeDegrees(@FloatRange(from=0.0f, to=360.0f, toInclusive=true) float, @FloatRange(from=0.0f, to=360.0f, toInclusive=true) float);
     method public void setText(String?);
     method public void setTextColor(@ColorInt int);

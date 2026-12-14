@@ -2077,9 +2077,12 @@ package androidx.compose.foundation.pager {
     method @InaccessibleFromKotlin public final int getCurrentPage();
     method @InaccessibleFromKotlin @androidx.compose.runtime.annotation.FrequentlyChangingValue public final float getCurrentPageOffsetFraction();
     method @InaccessibleFromKotlin public final androidx.compose.foundation.interaction.InteractionSource getInteractionSource();
+    method @InaccessibleFromKotlin public boolean getLastScrolledBackward();
+    method @InaccessibleFromKotlin public boolean getLastScrolledForward();
     method @InaccessibleFromKotlin public final androidx.compose.foundation.pager.PagerLayoutInfo getLayoutInfo();
     method public final float getOffsetDistanceInPages(int page);
     method @InaccessibleFromKotlin public abstract int getPageCount();
+    method @InaccessibleFromKotlin public androidx.compose.foundation.ScrollIndicatorState? getScrollIndicatorState();
     method @InaccessibleFromKotlin public final int getSettledPage();
     method @InaccessibleFromKotlin public final int getTargetPage();
     method @InaccessibleFromKotlin public boolean isScrollInProgress();

@@ -140,6 +140,7 @@ package androidx.graphics.lowlatency {
     method public void clear();
     method public void commit();
     method public void execute(Runnable runnable);
+    method protected void onLayout(boolean changed, int l, int t, int r, int b);
     method public void renderFrontBufferedLayer();
     method public void setRenderCallback(androidx.graphics.lowlatency.LowLatencyCanvasView.Callback? callback);
   }

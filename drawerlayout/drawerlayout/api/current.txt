@@ -24,6 +24,7 @@ package androidx.drawerlayout.widget {
     method public boolean isDrawerVisible(int);
     method public boolean isOpen();
     method public void onDraw(android.graphics.Canvas);
+    method protected void onLayout(boolean, int, int, int, int);
     method public void open();
     method public void openDrawer(android.view.View);
     method public void openDrawer(android.view.View, boolean);

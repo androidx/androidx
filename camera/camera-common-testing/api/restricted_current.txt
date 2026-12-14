@@ -236,9 +236,12 @@ package androidx.camera.common.testing {
     method public void close();
     method @InaccessibleFromKotlin public final int getCloseCount();
     method @InaccessibleFromKotlin public android.graphics.Rect getCropRect();
+    method @InaccessibleFromKotlin public int getDataSpace();
     method @InaccessibleFromKotlin public int getFormat();
+    method @InaccessibleFromKotlin public android.hardware.HardwareBuffer? getHardwareBuffer();
     method @InaccessibleFromKotlin public int getHeight();
     method @InaccessibleFromKotlin public java.util.List<androidx.camera.common.ImagePlane> getImagePlanes();
+    method @InaccessibleFromKotlin public android.hardware.SyncFence? getSyncFence();
     method @InaccessibleFromKotlin public long getTimestamp();
     method @InaccessibleFromKotlin public int getWidth();
     method @InaccessibleFromKotlin public boolean isClosed();

@@ -64,6 +64,7 @@ package androidx.security.state {
     method public int getDay();
     method public int getMonth();
     method public int getYear();
+    method public String toString();
     field public static final androidx.security.state.SecurityPatchState.DateBasedSecurityPatchLevel.Companion Companion;
   }
 
@@ -74,6 +75,7 @@ package androidx.security.state {
   public static final class SecurityPatchState.GenericStringSecurityPatchLevel extends androidx.security.state.SecurityPatchState.SecurityPatchLevel {
     ctor public SecurityPatchState.GenericStringSecurityPatchLevel(String patchLevel);
     method public int compareTo(androidx.security.state.SecurityPatchState.SecurityPatchLevel other);
+    method public String toString();
   }
 
   public abstract static class SecurityPatchState.SecurityPatchLevel implements java.lang.Comparable<androidx.security.state.SecurityPatchState.SecurityPatchLevel> {
@@ -97,6 +99,7 @@ package androidx.security.state {
     method public int getMajorVersion();
     method public int getMinorVersion();
     method public int getPatchVersion();
+    method public String toString();
     field public static final androidx.security.state.SecurityPatchState.VersionedSecurityPatchLevel.Companion Companion;
   }
 
