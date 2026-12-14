@@ -287,7 +287,7 @@ public sealed class CompilationMode {
      * [warmupIterations] must be set to a non-`0` value.
      *
      * Note: `[baselineProfileMode] = [BaselineProfileMode.Require]` is only supported for APKs that
-     * have the ProfileInstaller library included, and have been built by AGP 7.0+ to package the
+     * have the `ProfileInstaller` library included, and have been built by AGP 7.0+ to package the
      * baseline profile in the APK.
      */
     public class Partial

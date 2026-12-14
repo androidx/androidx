@@ -32,7 +32,7 @@ import android.os.Debug
 @ExperimentalBenchmarkConfigApi
 public abstract class MetricCapture(
     /**
-     * List of names of metrics produced by this MetricCapture.
+     * List of names of metrics produced by this [MetricCapture].
      *
      * The length of this list defines how many metrics will be produced by [captureStart] and
      * [captureStop].

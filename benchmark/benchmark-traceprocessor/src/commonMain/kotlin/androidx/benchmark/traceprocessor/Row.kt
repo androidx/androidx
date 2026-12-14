@@ -19,7 +19,7 @@
 package androidx.benchmark.traceprocessor
 
 /**
- * Convenience for constructing a RowResult for given column values.
+ * Convenience for constructing a `RowResult` for given column values.
  *
  * Useful when asserting expected query results in tests.
  */

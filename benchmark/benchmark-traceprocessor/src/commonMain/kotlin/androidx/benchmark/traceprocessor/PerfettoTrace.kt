@@ -29,7 +29,7 @@ public class PerfettoTrace(
     @get:RestrictTo(LIBRARY_GROUP) public val path: String
 ) {
     /**
-     * Represents a link to a given PerfettoTrace, including a URL parameter string.
+     * Represents a link to a given [PerfettoTrace], including a URL parameter string.
      *
      * As this link may be shared across environments (e.g. between an Android device and a host
      * desktop machine), the paths are not guaranteed to be absolute.

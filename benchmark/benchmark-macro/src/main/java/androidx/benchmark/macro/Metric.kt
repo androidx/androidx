@@ -57,8 +57,8 @@ public sealed class Metric {
      * @property apiLevel `Build.VERSION.SDK_INT` at time of capture.
      * @property targetPackageName Package name of the app process being measured.
      * @property testPackageName Package name of the test/benchmarking process.
-     * @property startupMode StartupMode for the target application, if the app was forced to launch
-     *   in a specific state, `null` otherwise.
+     * @property startupMode [StartupMode] for the target application, if the app was forced to
+     *   launch in a specific state, `null` otherwise.
      * @property artMainlineVersion ART mainline version, or `-1` if on a OS version without ART
      *   mainline (<30). `null` if captured from a fixed trace, where mainline version is unknown.
      */
@@ -95,7 +95,7 @@ public sealed class Metric {
                 }
 
             /**
-             * Constructs a CaptureInfo for a local run on the current device, from the current
+             * Constructs a [CaptureInfo] for a local run on the current device, from the current
              * process.
              *
              * @param targetPackageName Package name of the app being measured.
@@ -189,8 +189,8 @@ private fun Long.nsToDoubleMs(): Double = this / 1_000_000.0
  *   Positive numbers indicate a dropped frame and visible jank / stutter, negative numbers indicate
  *   how much faster than the deadline a frame was.
  * * `frameDurationCpuMs` - How much time the frame took to be produced on the CPU - on both the UI
- *   Thread, and RenderThread. Note that this doesn't account for time before the frame started
- *   (before Choreographer#doFrame), as that data isn't available in traces prior to API 31.
+ *   Thread, and `RenderThread`. Note that this doesn't account for time before the frame started
+ *   (before `Choreographer.doFrame`), as that data isn't available in traces prior to API 31.
  * * `frameCount` - How many total frames were produced. This is a secondary metric which can be
  *   used to understand *why* the above metrics changed. For example, when removing unneeded frames
  *   that were incorrectly invalidated to save power, `frameOverrunMs` and `frameDurationCpuMs` will
@@ -251,15 +251,15 @@ public class FrameTimingMetric() : Metric() {
 }
 
 /**
- * Version of FrameTimingMetric based on 'dumpsys gfxinfo' instead of trace data.
+ * Version of [FrameTimingMetric] based on 'dumpsys gfxinfo' instead of trace data.
  *
- * Added for experimentation in contrast to FrameTimingMetric, as the platform accounting of frame
- * drops currently behaves differently from that of FrameTimingMetric.
+ * Added for experimentation in contrast to [FrameTimingMetric], as the platform accounting of frame
+ * drops currently behaves differently from that of [FrameTimingMetric].
  *
  * Likely to be removed when differences in jank behavior are reconciled between this class, and
  * [FrameTimingMetric].
  *
- * Note that output metrics do not match perfectly to FrameTimingMetric, as individual frame times
+ * Note that output metrics do not match perfectly to [FrameTimingMetric], as individual frame times
  * are not available, only high level, millisecond-precision statistics.
  */
 @ExperimentalMetricApi
@@ -441,10 +441,10 @@ public class StartupTimingLegacyMetric : Metric() {
  * Metric which captures results from a Perfetto trace with custom [TraceProcessor] queries.
  *
  * This is a more customizable version of [TraceSectionMetric] which can perform arbitrary queries
- * against the captured PerfettoTrace.
+ * against the captured `PerfettoTrace`.
  *
- * Sample metric which finds the duration of the first "activityResume" trace section for the traced
- * package:
+ * Sample metric which finds the duration of the first "`activityResume`" trace section for the
+ * traced package:
  * ```
  * class ActivityResumeMetric : TraceMetric() {
  *     override fun getMeasurements(
@@ -486,7 +486,7 @@ public class StartupTimingLegacyMetric : Metric() {
 public abstract class TraceMetric : Metric() {
     /**
      * Get the metric result for a given iteration given information about the target process and a
-     * TraceProcessor session
+     * [TraceProcessor] session
      *
      * @sample androidx.benchmark.samples.getMeasurementsSample
      */
@@ -503,8 +503,8 @@ public abstract class TraceMetric : Metric() {
  * Select how matching sections are resolved into a duration metric with [mode], and configure if
  * sections outside the target process are included with [targetPackageOnly].
  *
- * The following TraceSectionMetric counts the number of JIT method compilations that occur within a
- * trace:
+ * The following [TraceSectionMetric] counts the number of JIT method compilations that occur within
+ * a trace:
  * ```
  * TraceSectionMetric(
  *     sectionName = "JIT Compiling %",
@@ -512,7 +512,7 @@ public abstract class TraceMetric : Metric() {
  * )
  * ```
  *
- * Note that non-terminating slices in the trace (where duration = -1) are always ignored by this
+ * Note that non-terminating slices in the trace (where `duration = -1`) are always ignored by this
  * metric.
  *
  * @see androidx.tracing.Trace.beginSection
@@ -922,7 +922,7 @@ public class PowerMetric(private val type: Type) : Metric() {
     }
 
     /**
-     * Configures the PowerMetric request.
+     * Configures the [PowerMetric] request.
      *
      * @param categories A map which is used to configure which metrics are displayed. The key is a
      *   `PowerCategory` enum, which configures the subsystem category that will be displayed. The
