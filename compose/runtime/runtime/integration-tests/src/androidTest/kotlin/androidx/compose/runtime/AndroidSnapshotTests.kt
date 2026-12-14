@@ -48,7 +48,7 @@ class AndroidSnapshotTests : BaseComposeTest() {
                 // Try to catch a concurrent modification exception
                 val iterator = changed.iterator()
                 while (iterator.hasNext()) {
-                    iterator.next()
+                    val _ = iterator.next()
                 }
             }
             try {
