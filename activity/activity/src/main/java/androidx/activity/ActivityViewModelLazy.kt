@@ -53,8 +53,8 @@ public inline fun <reified VM : ViewModel> ComponentActivity.viewModels(
 }
 
 /**
- * Returns a [Lazy] delegate to access the ComponentActivity's ViewModel, if [factoryProducer] is
- * specified then [ViewModelProvider.Factory] returned by it will be used to create [ViewModel]
+ * Returns a [Lazy] delegate to access the [ComponentActivity]'s [ViewModel], if [factoryProducer]
+ * is specified then [ViewModelProvider.Factory] returned by it will be used to create [ViewModel]
  * first time.
  *
  * ```
@@ -64,7 +64,7 @@ public inline fun <reified VM : ViewModel> ComponentActivity.viewModels(
  * ```
  *
  * This property can be accessed only after the Activity is attached to the Application, and access
- * prior to that will result in IllegalArgumentException.
+ * prior to that will result in [IllegalArgumentException].
  */
 @MainThread
 public inline fun <reified VM : ViewModel> ComponentActivity.viewModels(

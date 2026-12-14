@@ -31,16 +31,16 @@ import androidx.annotation.IntDef
 @SuppressLint("BanParcelableUsage")
 public class IntentSenderRequest
 internal constructor(
-    /** The intentSender from this IntentSenderRequest. */
+    /** The [IntentSender] from this [IntentSenderRequest]. */
     public val intentSender: IntentSender,
     /**
-     * The intent from this IntentSender request. If non-null, this will be provided as the intent
-     * parameter to IntentSender#sendIntent.
+     * The [Intent] from this [IntentSenderRequest]. If non-null, this will be provided as the
+     * intent parameter to [IntentSender.sendIntent].
      */
     public val fillInIntent: Intent? = null,
-    /** The flag mask from this IntentSender request. */
+    /** The flag mask from this [IntentSenderRequest]. */
     public val flagsMask: Int = 0,
-    /** The flag values from this IntentSender request. */
+    /** The flag values from this [IntentSenderRequest]. */
     public val flagsValues: Int = 0,
 ) : Parcelable {
 
@@ -144,9 +144,9 @@ internal constructor(
         }
 
         /**
-         * Build the IntentSenderRequest specified by this builder.
+         * Build the [IntentSenderRequest] specified by this builder.
          *
-         * @return the newly constructed IntentSenderRequest.
+         * @return the newly constructed [IntentSenderRequest].
          */
         public fun build(): IntentSenderRequest {
             return IntentSenderRequest(intentSender, fillInIntent, flagsMask, flagsValues)

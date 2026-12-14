@@ -847,9 +847,9 @@ public class ActivityResultContracts private constructor() {
                 }
 
                 /**
-                 * Build the MediaCapabilities specified by this builder.
+                 * Build the [MediaCapabilities] specified by this builder.
                  *
-                 * @return the newly constructed MediaCapabilities.
+                 * @return the newly constructed [MediaCapabilities].
                  */
                 public fun build(): MediaCapabilities =
                     MediaCapabilities().apply {
