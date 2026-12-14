@@ -184,7 +184,9 @@ class PreferenceGroupTest {
         assertTrue(iterator.hasNext())
         assertSame(preference2, iterator.next())
         assertFalse(iterator.hasNext())
-        assertThrows<IndexOutOfBoundsException> { iterator.next() }
+        assertThrows<IndexOutOfBoundsException> {
+            val _ = iterator.next()
+        }
     }
 
     @UiThreadTest
