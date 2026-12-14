@@ -18,37 +18,63 @@ package androidx.appstate.dataflow.ui
 
 import androidx.appstate.dataflow.DataKey
 import androidx.appstate.dataflow.DataflowRegistry
+import androidx.appstate.dataflow.LocalDataflowRegistry
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 
 /**
- * Subscribes to data of type [S] for [key] and provides it to [content].
+ * Subscribes to data of type [S] for [key] from [registry] and provides it to [content] within a
+ * [UiContentScope] that can dispatch events to the active reducer for [key].
  *
  * If the reducer for [key] is not yet active, [content] immediately receives [initialValue] while
- * the reducer's first composition runs asynchronously on this [DataflowRegistry]'s
- * `CoroutineContext`. If the reducer is already active, [content] receives its current value
- * immediately and [initialValue] is ignored.
+ * the reducer's first composition runs asynchronously on [registry]'s `CoroutineContext`. If the
+ * reducer is already active, [content] receives its current value immediately and [initialValue] is
+ * ignored.
  *
- * Recomposes [content] whenever the reducer for [key] in this [DataflowRegistry] produces new data.
- * Automatically disposes the subscription when this composable leaves the composition.
+ * Recomposes [content] whenever the reducer for [key] produces new data. Automatically disposes the
+ * subscription when this composable leaves the composition.
  *
  * @param S the type of data produced for [key]
- * @param key [DataKey] identifying the data in this [DataflowRegistry]
+ * @param key [DataKey] identifying the data in [registry]
  * @param initialValue initial value if no value has been calculated within the registry.
- * @param content composable called with the latest [S] data
+ * @param registry [DataflowRegistry] used to subscribe to [key] and dispatch events; defaults to
+ *   the current [LocalDataflowRegistry]
+ * @param content composable invoked with a [UiContentScope] bound to [key] and the latest [S] data
  */
 @Composable
-public fun <S : Any> DataflowRegistry.UiContent(
+public fun <S : Any> UiContent(
     key: DataKey<S>,
     initialValue: S,
-    content: @Composable (data: S) -> Unit,
+    registry: DataflowRegistry = LocalDataflowRegistry.current,
+    content: @Composable UiContentScope.(data: S) -> Unit,
 ) {
-    val disposableState = remember(key, this) { getState(key, initialValue) }
-    DisposableEffect(disposableState) {
-        onDispose {
-            disposableState.dispose()
-        }
+    val disposableState = remember(key, registry) { registry.getState(key, initialValue) }
+    DisposableEffect(disposableState) { onDispose { disposableState.dispose() } }
+    val uiContentScope = remember(key, registry) { UiContentScope(key, registry) }
+    uiContentScope.content(disposableState.value)
+}
+
+/**
+ * Receiver scope provided inside [UiContent] for dispatching events to the active reducer
+ * associated with the subscribed [DataKey].
+ */
+@Stable
+public class UiContentScope
+internal constructor(
+    private val key: DataKey<*>,
+    private val registry: DataflowRegistry,
+) {
+    /**
+     * Synchronously dispatches [event] starting at the active reducer for this [UiContent]'s
+     * [DataKey] in the [DataflowRegistry].
+     *
+     * Event handling will be performed on the calling thread.
+     *
+     * @param event the event to dispatch.
+     */
+    public fun sendEvent(event: Any) {
+        registry.sendEvent(key, event)
     }
-    content(disposableState.value)
 }
