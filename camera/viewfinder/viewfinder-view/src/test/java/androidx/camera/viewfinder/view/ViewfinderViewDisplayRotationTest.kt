@@ -23,6 +23,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.PixelFormat
 import android.graphics.SurfaceTexture
 import android.hardware.display.DisplayManager
 import android.os.Build
@@ -30,10 +31,13 @@ import android.os.Looper.getMainLooper
 import android.util.Size
 import android.view.Display
 import android.view.Surface
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import android.view.TextureView
 import android.view.View
 import android.widget.FrameLayout
 import androidx.camera.viewfinder.core.ImplementationMode
+import androidx.camera.viewfinder.core.ScaleType
 import androidx.camera.viewfinder.core.TransformationInfo
 import androidx.camera.viewfinder.core.TransformationMode
 import androidx.camera.viewfinder.core.ViewfinderSurfaceRequest
@@ -462,6 +466,162 @@ class ViewfinderViewDisplayRotationTest {
             .isEqualTo(listOf(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW))
     }
 
+    @Test
+    fun requestSurfaceSessionBeforeAttach_externalMode_appliesTransformAfterAttach() {
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
+        activityController = controller
+        val activity = controller.get()
+        val viewfinderView = ViewfinderView(activity)
+        assertThat(viewfinderView.display).isNull()
+
+        viewfinderView.scaleType = ScaleType.FIT_CENTER
+        viewfinderView.transformationInfo = TransformationInfo(sourceRotation = 90)
+        val request =
+            ViewfinderSurfaceRequest(
+                width = 4080,
+                height = 3072,
+                implementationMode = ImplementationMode.EXTERNAL,
+            )
+        val sessionFuture = viewfinderView.requestSurfaceSessionAsync(request)
+        cleanupActions.add { sessionFuture.cancel(false) }
+
+        val container = FrameLayout(activity)
+        container.addView(viewfinderView, FrameLayout.LayoutParams(1008, 2244))
+        activity.setContentView(container)
+        container.measure(
+            View.MeasureSpec.makeMeasureSpec(1008, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(2244, View.MeasureSpec.EXACTLY),
+        )
+        container.layout(0, 0, 1008, 2244)
+        shadowOf(getMainLooper()).idle()
+
+        val surfaceView = findSurfaceView(viewfinderView)
+        val callback =
+            (viewfinderView.mImplementation as SurfaceViewImplementation).mSurfaceHolderCallback
+        val holder: SurfaceHolder = surfaceView.holder
+        callback.surfaceChanged(holder, PixelFormat.OPAQUE, 4080, 3072)
+        cleanupActions.add { callback.surfaceDestroyed(holder) }
+        shadowOf(getMainLooper()).idle()
+
+        assertThat(sessionFuture.isDone).isTrue()
+        val session = sessionFuture.get()
+        cleanupActions.add { session.close() }
+
+        assertThat(surfaceView.scaleX).isWithin(1e-3f).of(1008f / 4080f)
+        assertThat(surfaceView.scaleY).isWithin(1e-3f).of(1338.75f / 3072f)
+        assertThat(surfaceView.translationX).isWithin(1e-3f).of(0f)
+        assertThat(surfaceView.translationY).isWithin(1e-3f).of(452.625f)
+    }
+
+    @Test
+    fun requestSurfaceSessionBeforeAttach_embeddedMode_appliesTransformAfterAttach() {
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
+        activityController = controller
+        val activity = controller.get()
+        val viewfinderView = ViewfinderView(activity)
+        assertThat(viewfinderView.display).isNull()
+
+        viewfinderView.scaleType = ScaleType.FIT_CENTER
+        viewfinderView.transformationInfo = TransformationInfo(sourceRotation = 90)
+        val request =
+            ViewfinderSurfaceRequest(
+                width = 4080,
+                height = 3072,
+                implementationMode = ImplementationMode.EMBEDDED,
+            )
+        val sessionFuture = viewfinderView.requestSurfaceSessionAsync(request)
+        cleanupActions.add { sessionFuture.cancel(false) }
+
+        val container = FrameLayout(activity)
+        container.addView(viewfinderView, FrameLayout.LayoutParams(1008, 2244))
+        activity.setContentView(container)
+        container.measure(
+            View.MeasureSpec.makeMeasureSpec(1008, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(2244, View.MeasureSpec.EXACTLY),
+        )
+        container.layout(0, 0, 1008, 2244)
+        shadowOf(getMainLooper()).idle()
+
+        val textureView = provideTextureViewSurface(viewfinderView, 4080, 3072)
+        assertThat(sessionFuture.isDone).isTrue()
+        val session = sessionFuture.get()
+        cleanupActions.add { session.close() }
+
+        assertThat(textureView.scaleX).isWithin(1e-3f).of(1008f / 4080f)
+        assertThat(textureView.scaleY).isWithin(1e-3f).of(1338.75f / 3072f)
+        assertThat(textureView.translationX).isWithin(1e-3f).of(0f)
+        assertThat(textureView.translationY).isWithin(1e-3f).of(452.625f)
+        assertThat(textureView.getTransform(null))
+            .isEqualTo(
+                Transformations.getTextureViewCorrectionMatrix(
+                    displayRotationDegrees = 0,
+                    width = 4080,
+                    height = 3072,
+                )
+            )
+    }
+
+    @Test
+    fun reattachAfterDisplayRotationChange_updatesTextureViewTransform() {
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
+        activityController = controller
+        val activity = controller.get()
+        val container = FrameLayout(activity)
+        val viewfinderView = ViewfinderView(activity)
+        container.addView(viewfinderView, FrameLayout.LayoutParams(200, 300))
+        activity.setContentView(container)
+        container.measure(
+            View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+        )
+        container.layout(0, 0, 200, 300)
+        shadowOf(getMainLooper()).idle()
+
+        viewfinderView.transformationInfo =
+            TransformationInfo(
+                sourceRotation = 90,
+                transformationMode = TransformationMode.DEFERRED,
+            )
+        val request =
+            ViewfinderSurfaceRequest(
+                width = SURFACE_WIDTH,
+                height = SURFACE_HEIGHT,
+                implementationMode = ImplementationMode.EMBEDDED,
+            )
+        val sessionFuture = viewfinderView.requestSurfaceSessionAsync(request)
+        cleanupActions.add { sessionFuture.cancel(false) }
+
+        val textureView = provideTextureViewSurface(viewfinderView)
+        assertThat(sessionFuture.isDone).isTrue()
+        val session = sessionFuture.get()
+        cleanupActions.add { session.close() }
+        assertThat(textureView.getTransform(null).isIdentity).isTrue()
+
+        // Detach, rotate DEFAULT_DISPLAY while detached, and re-attach with the exact same size.
+        // Robolectric retains the Surface across detach, exercising redrawViewfinder() on attach.
+        container.removeView(viewfinderView)
+        shadowOf(getMainLooper()).idle()
+        shadowOf(defaultDisplay).setRotation(Surface.ROTATION_90)
+        shadowOf(getMainLooper()).idle()
+
+        container.addView(viewfinderView, FrameLayout.LayoutParams(200, 300))
+        container.measure(
+            View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+        )
+        container.layout(0, 0, 200, 300)
+        shadowOf(getMainLooper()).idle()
+
+        assertThat(textureView.getTransform(null))
+            .isEqualTo(
+                Transformations.getTextureViewCorrectionMatrix(
+                    displayRotationDegrees = 90,
+                    width = SURFACE_WIDTH,
+                    height = SURFACE_HEIGHT,
+                )
+            )
+    }
+
     private fun createAttachedViewfinderView(
         width: Int,
         height: Int,
@@ -495,19 +655,33 @@ class ViewfinderViewDisplayRotationTest {
         return viewfinderView
     }
 
-    private fun provideTextureViewSurface(viewfinderView: ViewfinderView): TextureView {
+    private fun provideTextureViewSurface(
+        viewfinderView: ViewfinderView,
+        width: Int = SURFACE_WIDTH,
+        height: Int = SURFACE_HEIGHT,
+    ): TextureView {
         for (i in 0 until viewfinderView.childCount) {
             val child = viewfinderView.getChildAt(i)
             if (child is TextureView) {
                 val surfaceTexture = SurfaceTexture(0)
                 val listener = checkNotNull(child.surfaceTextureListener)
-                listener.onSurfaceTextureAvailable(surfaceTexture, SURFACE_WIDTH, SURFACE_HEIGHT)
+                listener.onSurfaceTextureAvailable(surfaceTexture, width, height)
                 cleanupActions.add { listener.onSurfaceTextureDestroyed(surfaceTexture) }
                 shadowOf(getMainLooper()).idle()
                 return child
             }
         }
         throw AssertionError("Expected TextureView child in ViewfinderView")
+    }
+
+    private fun findSurfaceView(viewfinderView: ViewfinderView): SurfaceView {
+        for (i in 0 until viewfinderView.childCount) {
+            val child = viewfinderView.getChildAt(i)
+            if (child is SurfaceView) {
+                return child
+            }
+        }
+        throw AssertionError("Expected SurfaceView child in ViewfinderView")
     }
 
     private companion object {

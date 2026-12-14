@@ -298,12 +298,9 @@ public final class ViewfinderView extends FrameLayout {
         Logger.d(TAG, "Surface requested by Viewfinder.");
 
 
-        Display display = getDisplay();
-        if (display != null) {
-            Size resolution = new Size(surfaceRequest.getWidth(), surfaceRequest.getHeight());
-            mViewfinderTransformation.setResolution(resolution);
-            redrawViewfinder();
-        }
+        Size resolution = new Size(surfaceRequest.getWidth(), surfaceRequest.getHeight());
+        mViewfinderTransformation.setResolution(resolution);
+        redrawViewfinder();
 
         return Futures.transform(surfaceFuture, (refCountedSurface) -> {
             Surface surface = Objects.requireNonNull(refCountedSurface).acquire();
@@ -386,6 +383,7 @@ public final class ViewfinderView extends FrameLayout {
         super.onAttachedToWindow();
         addOnLayoutChangeListener(mOnLayoutChangeListener);
         startListeningToDisplayChange();
+        redrawViewfinder();
     }
 
     @Override
