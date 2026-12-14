@@ -667,7 +667,7 @@ class ArcLayoutTest(private val testHeight: Int) {
                     R.id.text5,
                     R.id.curved_text6,
                 )
-                .mapIndexed { ix, viewId ->
+                .forEachIndexed { ix, viewId ->
                     it.findViewById<View>(viewId)?.setOnClickListener { clicked = ix }
                 }
         }
