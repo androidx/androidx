@@ -69,6 +69,7 @@ import androidx.compose.remote.generator.codegen.RustGenerator
 import androidx.compose.remote.generator.codegen.SwiftGenerator
 import androidx.compose.remote.generator.codegen.TypeScriptGenerator
 import java.io.File
+import java.lang.reflect.Modifier
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
@@ -1531,6 +1532,75 @@ class RemoteComposeGeneratorTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun testGeneratedRcProfilesMatchesRemoteCore() {
+        val coreConstants =
+            RcProfiles::class
+                .java
+                .fields
+                .filter {
+                    Modifier.isStatic(it.modifiers) &&
+                        it.type == Int::class.javaPrimitiveType &&
+                        it.name.startsWith("PROFILE_")
+                }
+                .associate { it.name to it.getInt(null) }
+        assertTrue(coreConstants.isNotEmpty())
+
+        val protocolCode = KotlinGenerator(loadSchema()).generateProtocolConstants()
+        val rcProfilesStart = protocolCode.indexOf("public object RcProfiles")
+        assertTrue("Generated protocol should contain RcProfiles", rcProfilesStart >= 0)
+        val rcProfilesEnd = protocolCode.indexOf("\n}\n", rcProfilesStart)
+        assertTrue("Expected end of RcProfiles object", rcProfilesEnd > rcProfilesStart)
+        val rcProfilesBody = protocolCode.substring(rcProfilesStart, rcProfilesEnd)
+
+        val generatedConstants =
+            Regex("""public const val (PROFILE_[A-Z0-9_]+): Int = (0x[0-9a-fA-F]+|[0-9]+)""")
+                .findAll(rcProfilesBody)
+                .associate { match ->
+                    val name = match.groupValues[1]
+                    val raw = match.groupValues[2]
+                    val value =
+                        if (raw.startsWith("0x", ignoreCase = true)) {
+                            raw.substring(2).toInt(16)
+                        } else {
+                            raw.toInt()
+                        }
+                    name to value
+                }
+
+        assertEquals(coreConstants, generatedConstants)
+    }
+
+    @Test
+    fun testForwardingOperationSinkDelegatesToDownstream() {
+        val sinkCode = KotlinGenerator(loadSchema()).generateOperationSink()
+
+        val forwardingHeader =
+            Regex(
+                "public open class ForwardingOperationSink\\(" +
+                    "\\s*protected val downstream: RemoteOperationSink,?\\s*" +
+                    "\\)\\s*:\\s*RemoteOperationSink\\b"
+            )
+        assertTrue(
+            "Expected ForwardingOperationSink to implement RemoteOperationSink",
+            forwardingHeader.containsMatchIn(sinkCode),
+        )
+        assertTrue(sinkCode.contains("downstream.drawCircle(centerX, centerY, radius)"))
+    }
+
+    @Test
+    fun testOperationSinksEmitOpcodeValidatorChecks() {
+        val sinkCode = KotlinGenerator(loadSchema()).generateOperationSink()
+
+        assertTrue(sinkCode.contains("public val opcodeValidator: ((Int) -> Boolean)? = null"))
+
+        val validatorCheck = "if (validator != null && !validator(opcode))"
+        val firstCheck = sinkCode.indexOf(validatorCheck)
+        assertTrue("Expected opcodeValidator check in WireBufferOperationSink", firstCheck >= 0)
+        val secondCheck = sinkCode.indexOf(validatorCheck, firstCheck + validatorCheck.length)
+        assertTrue("Expected opcodeValidator check in NodeListOperationSink", secondCheck > 0)
     }
 
     @Test
