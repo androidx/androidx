@@ -41,7 +41,7 @@ public annotation class CheckResult(
      * signature format as javadoc.) If there is more than one possibility, list them all separated
      * by commas.
      *
-     * For example, ProcessBuilder has a method named `redirectErrorStream()` which sounds like it
+     * For example, `ProcessBuilder` has a method named `redirectErrorStream()` which sounds like it
      * might redirect the error stream. It does not. It's just a getter which returns whether the
      * process builder will redirect the error stream, and to actually set it, you must call
      * `redirectErrorStream(boolean)`. In that case, the method should be defined like this:

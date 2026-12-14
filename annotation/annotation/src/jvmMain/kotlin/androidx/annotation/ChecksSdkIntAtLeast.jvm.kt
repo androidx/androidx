@@ -16,7 +16,7 @@
 package androidx.annotation
 
 /**
- * Denotes that the annotated method checks if the SDK_INT API level is at least the given value,
+ * Denotes that the annotated method checks if the `SDK_INT` API level is at least the given value,
  * and either returns it or executes the given lambda in that case (or if it's a field, has the
  * value true).
  *
