@@ -95,6 +95,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -415,6 +416,7 @@ class RcPlayerClickableFocusTest {
         assertThat(boundsAfterTab.bottom.value).isAtMost(100.5f)
     }
 
+    @Ignore("b/592779382: Presses Enter while nothing is focused")
     @Test
     fun fitBox_unselectedClickableProbe_cannotCaptureInitial2DFocus() {
         val clicks = mutableListOf<String>()
@@ -452,6 +454,7 @@ class RcPlayerClickableFocusTest {
         assertThat(clicks).isEmpty()
     }
 
+    @Ignore("b/592779382: Presses Enter while nothing is focused")
     @Test
     fun fitBox_unselectedCustomPluginProbe_cannotCaptureInitial2DFocus() {
         val clicks = mutableListOf<String>()

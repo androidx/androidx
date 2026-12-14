@@ -30,3 +30,6 @@ internal actual fun TestContext.waitForWindowFocus(roots: List<SemanticsNode>): 
     testOwner.runOnUiThread {
         roots.fastAny { it.view.isAttachedToWindow && it.view.hasFocus() }
     } && pollOnUiThread { roots.fastAny { it.hasFocusAndWindowFocus } }
+
+internal actual val SemanticsNode.rootHasFocus: Boolean
+    get() = view.hasFocus()
