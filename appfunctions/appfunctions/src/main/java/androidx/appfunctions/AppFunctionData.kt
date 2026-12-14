@@ -1628,12 +1628,12 @@ internal constructor(
         }
 
         /**
-         * Serialize [serializable] to [AppFunctionData] representing an AllOf type object.
+         * Serialize [serializable] to [AppFunctionData] representing an `AllOf` type object.
          *
          * The caller can use this to construct the [AppFunctionData] that conforms with the
          * provided [metadata].
          *
-         * @param metadata [AppFunctionAllOfTypeMetadata] defining the AllOf type structure.
+         * @param metadata [AppFunctionAllOfTypeMetadata] defining the `AllOf` type structure.
          * @param componentMetadata [AppFunctionComponentsMetadata] that has the shared data types.
          * @param serializable The serializable that is annotated with [AppFunctionSerializable].
          * @throws IllegalArgumentException if failed to serialize [serializable].
@@ -1650,12 +1650,12 @@ internal constructor(
         }
 
         /**
-         * Serialize [serializable] to [AppFunctionData] representing an AllOf type object.
+         * Serialize [serializable] to [AppFunctionData] representing an `AllOf` type object.
          *
          * The caller can use this to construct the [AppFunctionData] that conforms with the
          * provided [metadata].
          *
-         * @param metadata [AppFunctionAllOfTypeMetadata] defining the AllOf type structure.
+         * @param metadata [AppFunctionAllOfTypeMetadata] defining the `AllOf` type structure.
          * @param componentMetadata [AppFunctionComponentsMetadata] that has the shared data types.
          * @param serializable The serializable that is annotated with [AppFunctionSerializable].
          * @param serializableClass The class of [serializable].

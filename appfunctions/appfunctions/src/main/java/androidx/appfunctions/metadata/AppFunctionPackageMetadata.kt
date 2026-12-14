@@ -66,11 +66,11 @@ public constructor(
     /**
      * Resolves and parses the [AppFunctionAppMetadata] for this package.
      *
-     * This function parses the AppFunctionAppMetadata from the XML file specified in the
+     * This function parses the [AppFunctionAppMetadata] from the XML file specified in the
      * `AndroidManifest.xml` within the `<application>` tag, where it is linked as a resource using
      * a `<property>` tag with the name `android.app.appfunctions.app_metadata`.
      *
-     * For example, in target app's AndroidManifest this will be defined as:
+     * For example, in target app's `AndroidManifest` this will be defined as:
      * ```xml
      * <application ...>
      *  ...

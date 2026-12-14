@@ -28,7 +28,7 @@ internal constructor(errorCode: Int, errorMessage: String? = null, extras: Bundl
     AppFunctionException(errorCode, errorMessage, extras)
 
 /**
- * Thrown when an unknown error occurred while processing the call in the AppFunctionService.
+ * Thrown when an unknown error occurred while processing the call in the [AppFunctionService].
  *
  * This error is thrown when the service is connected in the remote application but an unexpected
  * error is thrown from the bound application.

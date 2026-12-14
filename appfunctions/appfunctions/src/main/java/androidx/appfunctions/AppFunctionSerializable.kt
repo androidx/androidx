@@ -30,10 +30,11 @@ package androidx.appfunctions
  *
  * **Constraints for Classes Annotated with `@AppFunctionSerializable`:**
  * * **Primary Constructor Parameters:** Only properties declared in the primary constructor that
- *   expose a getter method are eligible for inclusion in the AppFunctionMetadata. Critically, it is
- *   a **requirement** to place properties with a getter in primary constructor. Attempting to
- *   include constructor parameters that are not declared as properties (and thus don't have a
- *   getter) will result in a compiler error.
+ *   expose a getter method are eligible for inclusion in the
+ *   [androidx.appfunctions.metadata.AppFunctionMetadata]. Critically, it is a **requirement** to
+ *   place properties with a getter in primary constructor. Attempting to include constructor
+ *   parameters that are not declared as properties (and thus don't have a getter) will result in a
+ *   compiler error.
  * * **Supported Property Types:** The properties in the primary constructor must be of one of the
  *   following types:
  *     * `Int`

@@ -35,7 +35,7 @@ import org.junit.runners.model.Statement
 import org.robolectric.shadows.ShadowSystemProperties
 
 /**
- * A JUnit TestRule for setting up an environment to exercise AppFunction APIs in unit or
+ * A JUnit [TestRule] for setting up an environment to exercise AppFunction APIs in unit or
  * Robolectric tests.
  *
  * Prefer real system-level testing where possible. This rule is intended only for local tests that

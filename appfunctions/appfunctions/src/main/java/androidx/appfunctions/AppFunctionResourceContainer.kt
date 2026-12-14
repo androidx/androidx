@@ -30,7 +30,7 @@ import androidx.annotation.RestrictTo
 @AppFunctionSchemaCapability
 public interface AppFunctionResourceContainer {
 
-    /** List of resources embedded within the AppFunctionData. */
+    /** List of resources embedded within the [AppFunctionData]. */
     public val resources: List<AppFunctionTextResource>
         get() = emptyList()
 
