@@ -46,7 +46,8 @@ import androidx.compose.remote.player.core.platform.AndroidComponentSupport
 import androidx.compose.remote.player.core.platform.AndroidRemoteContext
 import androidx.compose.remote.testing.RecordedDocument
 import androidx.compose.remote.testing.RemoteBaseContentTester
-import androidx.compose.remote.testing.RemoteContentTestRule
+import androidx.compose.remote.testing.RemoteComposeUiTest
+import androidx.compose.remote.testing.runRemoteComposeUiTest
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Size
@@ -55,24 +56,21 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import com.google.common.truth.Truth.assertThat
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @MediumTest
 @RunWith(AndroidJUnit4::class)
 class RemoteCustomComponentTest {
-    @get:Rule val remoteContentTestRule = RemoteContentTestRule()
-
     private val customSupport = AndroidCustomContextImpl()
 
     private val remoteContext: AndroidRemoteContext
         get() = checkNotNull(customSupport.getRemoteContext() as? AndroidRemoteContext)
 
     @Test
-    fun customComponent_textReturn() {
+    fun customComponent_textReturn() = runRemoteComposeUiTest {
         val capturedDoc =
-            setContent(
+            setCustomContent(
                 name = "TextReturnCustom",
                 configureInt = { _, type, value ->
                     if (type == 1) {
@@ -96,10 +94,10 @@ class RemoteCustomComponentTest {
     }
 
     @Test
-    fun customComponent_mutableTextReturn() {
+    fun customComponent_mutableTextReturn() = runRemoteComposeUiTest {
         var returnVarId = -1
         val capturedDoc =
-            setContent(
+            setCustomContent(
                 name = "MutableTextReturnCustom",
                 configureInt = { _, type, value ->
                     if (type == 1) {
@@ -124,9 +122,9 @@ class RemoteCustomComponentTest {
     }
 
     @Test
-    fun customComponent_floatReturn() {
+    fun customComponent_floatReturn() = runRemoteComposeUiTest {
         val capturedDoc =
-            setContent(
+            setCustomContent(
                 name = "FloatReturnCustom",
                 configureInt = { _, type, value ->
                     if (type == 2) {
@@ -150,10 +148,10 @@ class RemoteCustomComponentTest {
     }
 
     @Test
-    fun customComponent_mutableFloatReturn() {
+    fun customComponent_mutableFloatReturn() = runRemoteComposeUiTest {
         var returnVarId = -1
         val capturedDoc =
-            setContent(
+            setCustomContent(
                 name = "MutableFloatReturnCustom",
                 configureInt = { _, type, value ->
                     if (type == 2) {
@@ -180,9 +178,9 @@ class RemoteCustomComponentTest {
     }
 
     @Test
-    fun customComponent_booleanReturn() {
+    fun customComponent_booleanReturn() = runRemoteComposeUiTest {
         val capturedDoc =
-            setContent(
+            setCustomContent(
                 name = "BooleanReturnCustom",
                 configureInt = { _, type, value ->
                     if (type == 3) {
@@ -206,10 +204,10 @@ class RemoteCustomComponentTest {
     }
 
     @Test
-    fun customComponent_mutableBooleanReturn() {
+    fun customComponent_mutableBooleanReturn() = runRemoteComposeUiTest {
         var returnVarId = -1
         val capturedDoc =
-            setContent(
+            setCustomContent(
                 name = "MutableBooleanReturnCustom",
                 configureInt = { _, type, value ->
                     if (type == 3) {
@@ -236,9 +234,9 @@ class RemoteCustomComponentTest {
     }
 
     @Test
-    fun customComponent_intReturn() {
+    fun customComponent_intReturn() = runRemoteComposeUiTest {
         val capturedDoc =
-            setContent(
+            setCustomContent(
                 name = "IntReturnCustom",
                 configureInt = { _, type, value ->
                     if (type == 5) {
@@ -262,10 +260,10 @@ class RemoteCustomComponentTest {
     }
 
     @Test
-    fun customComponent_mutableIntReturn() {
+    fun customComponent_mutableIntReturn() = runRemoteComposeUiTest {
         var returnVarId = -1
         val capturedDoc =
-            setContent(
+            setCustomContent(
                 name = "MutableIntReturnCustom",
                 configureInt = { _, type, value ->
                     if (type == 5) {
@@ -290,10 +288,10 @@ class RemoteCustomComponentTest {
     }
 
     @Test
-    fun customComponent_intAndRemoteIntProperties() {
+    fun customComponent_intAndRemoteIntProperties() = runRemoteComposeUiTest {
         val configuredInts = mutableMapOf<Int, Int>()
         val capturedDoc =
-            setContent(
+            setCustomContent(
                 name = "IntPropertiesCustom",
                 configureInt = { _, type, value -> configuredInts[type] = value },
             ) {
@@ -327,10 +325,10 @@ class RemoteCustomComponentTest {
     }
 
     @Test
-    fun customComponent_colorAndRemoteColorProperties() {
+    fun customComponent_colorAndRemoteColorProperties() = runRemoteComposeUiTest {
         val configuredInts = mutableMapOf<Int, Int>()
         val capturedDoc =
-            setContent(
+            setCustomContent(
                 name = "ColorPropertiesCustom",
                 configureInt = { _, type, value -> configuredInts[type] = value },
             ) {
@@ -367,10 +365,10 @@ class RemoteCustomComponentTest {
     }
 
     @Test
-    fun customComponent_floatRemoteFloatAndDpProperties() {
+    fun customComponent_floatRemoteFloatAndDpProperties() = runRemoteComposeUiTest {
         val configuredFloats = mutableMapOf<Int, Float>()
         val capturedDoc =
-            setContent(
+            setCustomContent(
                 name = "FloatPropertiesCustom",
                 configureFloat = { _, type, value -> configuredFloats[type] = value },
             ) {
@@ -410,10 +408,10 @@ class RemoteCustomComponentTest {
     }
 
     @Test
-    fun customComponent_stringAndRemoteStringProperties() {
+    fun customComponent_stringAndRemoteStringProperties() = runRemoteComposeUiTest {
         val configuredStrings = mutableMapOf<Int, String>()
         val capturedDoc =
-            setContent(
+            setCustomContent(
                 name = "StringPropertiesCustom",
                 configureString = { _, type, value -> configuredStrings[type] = value },
             ) {
@@ -450,10 +448,10 @@ class RemoteCustomComponentTest {
     }
 
     @Test
-    fun customComponent_booleanAndRemoteBooleanProperties() {
+    fun customComponent_booleanAndRemoteBooleanProperties() = runRemoteComposeUiTest {
         val configuredInts = mutableMapOf<Int, Int>()
         val capturedDoc =
-            setContent(
+            setCustomContent(
                 name = "BooleanPropertiesCustom",
                 configureInt = { _, type, value -> configuredInts[type] = value },
             ) {
@@ -510,9 +508,9 @@ class RemoteCustomComponentTest {
     }
 
     @Test
-    fun customComponent_colorReturn() {
+    fun customComponent_colorReturn() = runRemoteComposeUiTest {
         val capturedDoc =
-            setContent(
+            setCustomContent(
                 name = "ColorReturnCustom",
                 configureInt = { _, type, value ->
                     if (type == 4) {
@@ -537,7 +535,7 @@ class RemoteCustomComponentTest {
         assertThat(remoteContext.getColor(colorVarId)).isEqualTo(0xFF00FF00.toInt())
     }
 
-    private fun setContent(
+    private fun RemoteComposeUiTest.setCustomContent(
         name: String,
         configureString: ((view: View, type: Int, value: String) -> Unit)? = null,
         configureInt: ((view: View, type: Int, value: Int) -> Unit)? = null,
@@ -566,7 +564,7 @@ class RemoteCustomComponentTest {
         val profile = TestProfiles.androidXExperimental
 
         var capturedDoc: CoreDocument? = null
-        remoteContentTestRule.setContent(
+        setContent(
             remoteCreationDisplayInfo = creationDisplayInfo,
             profile = profile,
             onCoreDocumentCreated = { capturedDoc = it },

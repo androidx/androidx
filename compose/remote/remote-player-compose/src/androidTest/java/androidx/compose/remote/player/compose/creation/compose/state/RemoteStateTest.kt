@@ -31,7 +31,7 @@ import androidx.compose.remote.creation.compose.state.RemoteString.Companion.cre
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.remote.creation.compose.state.toRemoteString
-import androidx.compose.remote.testing.RemoteContentTestRule
+import androidx.compose.remote.testing.runRemoteComposeUiTest
 import androidx.compose.runtime.remember
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.MediumTest
@@ -40,7 +40,6 @@ import com.google.common.truth.Truth.assertThat
 import java.text.DecimalFormat
 import org.junit.After
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -50,8 +49,6 @@ import org.junit.runners.JUnit4
 @RunWith(JUnit4::class)
 @OptIn(ExperimentalRemoteCreationComposeApi::class)
 class RemoteStateTest {
-    @get:Rule val composeTestRule = RemoteContentTestRule()
-
     @Before
     fun setup() {
         RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
@@ -63,12 +60,12 @@ class RemoteStateTest {
     }
 
     @Test
-    fun testNamedFloatIdDiffers() {
+    fun testNamedFloatIdDiffers() = runRemoteComposeUiTest {
         var widthId = 0
         var configurableWidthId = 0
         var configurableWidth2Id = 0
 
-        composeTestRule.setContent(
+        setContent(
             remoteCreationDisplayInfo =
                 createRemoteCreationDisplayInfo(ApplicationProvider.getApplicationContext())
         ) {
@@ -108,12 +105,12 @@ class RemoteStateTest {
     }
 
     @Test
-    fun testNamedStringIdDiffers() {
+    fun testNamedStringIdDiffers() = runRemoteComposeUiTest {
         var valId = 0
         var namedId1 = 0
         var namedId2 = 0
 
-        composeTestRule.setContent(
+        setContent(
             remoteCreationDisplayInfo =
                 createRemoteCreationDisplayInfo(ApplicationProvider.getApplicationContext())
         ) {
