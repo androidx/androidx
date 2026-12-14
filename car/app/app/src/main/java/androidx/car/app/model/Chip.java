@@ -182,8 +182,8 @@ public final class Chip implements Item {
          * Sets the title of the chip.
          *
          * <p>A chip without a title <strong>must</strong> set {@link #setStartIcon} OR
-         * {@link #setEndIcon} or the {@link #build()} will throw an exception. Without a
-         * title, the host will render the chip with the passed in startIcon and/or endIcon
+         * {@link #setEndIcon} or the {@link #build()} will throw an exception. Without a title, the
+         * host will render the chip with the passed in {@code startIcon} and/or {@code endIcon}
          * (depending on which has been set).
          *
          * <p>The text must conform to
@@ -202,8 +202,8 @@ public final class Chip implements Item {
          * Sets the title of the chip, with support for multiple length variants.
          *
          * <p>A chip without a title <strong>must</strong> set {@link #setStartIcon} OR
-         * {@link #setEndIcon} or the {@link #build()} will throw an exception. Without a
-         * title, the host will render the chip with the passed in startIcon and/or endIcon
+         * {@link #setEndIcon} or the {@link #build()} will throw an exception. Without a title, the
+         * host will render the chip with the passed in {@code startIcon} and/or {@code endIcon}
          * (depending on which has been set).
          *
          * <p>The text must conform to
@@ -233,10 +233,10 @@ public final class Chip implements Item {
          * <p>The icon must conform to
          * {@link androidx.car.app.model.constraints.CarIconConstraints#DEFAULT}.
          *
-         * <p>A chip without a startIcon <strong>must</strong> set {@link #setTitle} OR
+         * <p>A chip without a {@code startIcon} <strong>must</strong> set {@link #setTitle} OR
          * {@link #setEndIcon} or the {@link #build()} will throw an exception. Without a
-         * startIcon, the host will render the chip with the passed in title and/or endIcon
-         * (depending on which has been set).
+         * {@code startIcon}, the host will render the chip with the passed in title and/or
+         * {@code endIcon} (depending on which has been set).
          *
          * <p>The icon will attempt to use the most specific tint supplied; this is, it will try to
          * use the first tint found in the following priority:
@@ -272,10 +272,10 @@ public final class Chip implements Item {
          * <p>The icon must conform to
          * {@link androidx.car.app.model.constraints.CarIconConstraints#DEFAULT}.
          *
-         * <p>A chip without an endIcon <strong>must</strong> set {@link #setTitle} OR
+         * <p>A chip without an {@code endIcon} <strong>must</strong> set {@link #setTitle} OR
          * {@link #setStartIcon} or the {@link #build()} will throw an exception. Without an
-         * endIcon, the host will render the chip with the passed in title and/or startIcon
-         * (depending on which has been set).
+         * {@code endIcon}, the host will render the chip with the passed in title and/or
+         * {@code startIcon} (depending on which has been set).
          *
          * <p>The icon will attempt to use the most specific tint supplied; this is, it will try to
          * use the first tint found in the following priority:

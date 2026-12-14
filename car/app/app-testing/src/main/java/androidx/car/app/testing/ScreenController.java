@@ -51,7 +51,7 @@ public class ScreenController {
     private final TestLifecycleOwner mLifecycleOwner;
 
     /**
-     * Creates a ScreenController to control a {@link Screen} for testing.
+     * Creates a {@link ScreenController} to control a {@link Screen} for testing.
      *
      * @throws NullPointerException     if {@code screen} is null
      * @throws IllegalArgumentException if {@code screen} was not created with a

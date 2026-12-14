@@ -31,16 +31,17 @@ import java.lang.annotation.RetentionPolicy;
 import java.util.Objects;
 
 /**
- * Allows specification of a car zone using rows and columns. For example, CarZone.Driver allows
- * modification of Driver's seat controls without knowing whether it is a left side driving car
- * or right side driving car.
+ * Allows specification of a car zone using rows and columns. For example,
+ * {@link CarZone#CAR_ZONE_COLUMN_DRIVER} allows modification of Driver's seat controls without
+ * knowing whether it is a left side driving car or right side driving car.
  *
- * This class is different from CarOccupantZoneManager in that CarZone is specifically for
- * AndroidX APIs' implementation to control car features such as temperature based on zones while
- * CarOccupantZoneManager class provides APIs to get displays and users information.
+ * <p>This class is different from {@code CarOccupantZoneManager} in that {@link CarZone} is
+ * specifically for AndroidX APIs' implementation to control car features such as temperature based
+ * on zones while {@code CarOccupantZoneManager} class provides APIs to get displays and users
+ * information.
  *
- * <p> {@link CarValue#getCarZones()} returns a list of these {@link CarZone}s. It indicates the
- * {@link CarValue} happens in those {@link CarValue}s of the vehicle.
+ * <p>{@link CarValue#getCarZones()} returns a list of these {@link CarZone}s. It indicates the
+ * {@link CarValue} happens in those {@link CarZone}s of the vehicle.
  */
 @CarProtocol
 @RequiresCarApi(5)
@@ -140,12 +141,12 @@ public final class CarZone {
     private final int mRow;
     private final int mColumn;
 
-    /** Returns one of the values in CarZoneRow. */
+    /** Returns one of the values in {@code CarZoneRow}. */
     public @CarZoneRow int getRow() {
         return mRow;
     }
 
-    /** Returns one of the values in CarZoneColumn. */
+    /** Returns one of the values in {@code CarZoneColumn}. */
     public @CarZoneColumn int getColumn() {
         return mColumn;
     }
@@ -236,7 +237,7 @@ public final class CarZone {
         /**
          * Sets the row value for the {@link CarZone}.
          *
-         * <p> The row value should be in the CarZoneRow list.
+         * <p>The row value should be in the {@code CarZoneRow} list.
          */
         public @NonNull Builder setRow(@CarZoneRow int row) {
             this.mRow = row;
@@ -246,7 +247,7 @@ public final class CarZone {
         /**
          * Sets the column value for the {@link CarZone}.
          *
-         * <p> The column value should be in the CarZoneColumn list.
+         * <p>The column value should be in the {@code CarZoneColumn} list.
          */
         public @NonNull Builder setColumn(@CarZoneColumn int column) {
             this.mColumn = column;
@@ -256,9 +257,9 @@ public final class CarZone {
         /**
          * Constructs the {@link CarZone} defined by this builder.
          *
-         * <p> {@link CarZoneRow#CAR_ZONE_ROW_ALL} will be used by default if the row value is not
-         * set using {@link Builder#setRow(int)}. {@link CarZoneColumn#CAR_ZONE_COLUMN_ALL} will be
-         * used by default if the column value is not set {@link Builder#setColumn(int)}.
+         * <p>{@link CarZone#CAR_ZONE_ROW_ALL} will be used by default if the row value is not set
+         * using {@link Builder#setRow(int)}. {@link CarZone#CAR_ZONE_COLUMN_ALL} will be used by
+         * default if the column value is not set using {@link Builder#setColumn(int)}.
          */
         public @NonNull CarZone build() {
             return new CarZone(this);

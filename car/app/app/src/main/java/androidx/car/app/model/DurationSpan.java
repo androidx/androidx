@@ -41,7 +41,7 @@ import java.time.Duration;
  * string.setSpan(DurationSpan.create(300), 0, 1, SPAN_INCLUSIVE_INCLUSIVE);
  * }</pre>
  *
- * <p>The span flags (e.g. SPAN_EXCLUSIVE_EXCLUSIVE) will be ignored.
+ * <p>The span flags (e.g. {@link android.text.Spanned#SPAN_EXCLUSIVE_EXCLUSIVE}) will be ignored.
  *
  * <p>This span will be ignored if it overlaps with any span that replaces text, such as another
  * {@link DistanceSpan}, {@link DurationSpan}, or {@link CarIconSpan}. However, it is possible to *

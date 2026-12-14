@@ -54,7 +54,7 @@ public final class SeatTemperatureProfile {
                 builder.mCarZoneSetsToSeatTemperatureValues);
     }
 
-    /** A builder for SeatTemperatureProfile. */
+    /** A builder for {@link SeatTemperatureProfile}. */
     @SuppressWarnings("EmptyBuilder")
     public static final class Builder {
         Map<Set<CarZone>, Pair<Integer, Integer>> mCarZoneSetsToSeatTemperatureValues;
@@ -79,7 +79,7 @@ public final class SeatTemperatureProfile {
                     carZoneSetsToSeatTemperatureValues);
         }
 
-        /** Create a SeatTemperatureProfile. */
+        /** Create a {@link SeatTemperatureProfile}. */
         public @NonNull SeatTemperatureProfile build() {
             return new SeatTemperatureProfile(this);
         }

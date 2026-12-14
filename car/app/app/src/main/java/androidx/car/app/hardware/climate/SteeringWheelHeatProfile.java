@@ -54,7 +54,7 @@ public final class SteeringWheelHeatProfile {
                 builder.mCarZoneSetsToSteeringWheelHeatValues);
     }
 
-    /** A builder for SteeringWheelHeatProfile. */
+    /** A builder for {@link SteeringWheelHeatProfile}. */
     @SuppressWarnings("EmptyBuilder")
     public static final class Builder {
         Map<Set<CarZone>, Pair<Integer, Integer>> mCarZoneSetsToSteeringWheelHeatValues;
@@ -81,7 +81,7 @@ public final class SteeringWheelHeatProfile {
                     carZoneSetsToSteeringWheelHeatValues);
         }
 
-        /** Create a SteeringWheelHeatProfile. */
+        /** Create a {@link SteeringWheelHeatProfile}. */
         public @NonNull SteeringWheelHeatProfile build() {
             return new SteeringWheelHeatProfile(this);
         }

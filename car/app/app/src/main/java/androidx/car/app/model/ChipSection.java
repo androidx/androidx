@@ -28,7 +28,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * A section of {@link Chip}s. Only 1 ChipSection is allowed in the
+ * A section of {@link Chip}s. Only 1 {@link ChipSection} is allowed in the
  * {@link SectionedItemTemplate}.
  *
  * <p>A group of {@link Chip}s that typically help a user filter a template's content down to

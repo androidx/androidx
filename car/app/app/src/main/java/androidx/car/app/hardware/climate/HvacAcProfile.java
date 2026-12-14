@@ -44,7 +44,7 @@ public final class HvacAcProfile {
         mSupportedCarZoneSets = builder.mSupportedCarZoneSets;
     }
 
-    /** A builder for HvacAcProfile. */
+    /** A builder for {@link HvacAcProfile}. */
     @SuppressWarnings("EmptyBuilder")
     public static final class Builder {
         final List<Set<CarZone>> mSupportedCarZoneSets;
@@ -59,7 +59,7 @@ public final class HvacAcProfile {
             mSupportedCarZoneSets = supportedCarZoneSets;
         }
 
-        /** Create a HvacAcProfile. */
+        /** Create a {@link HvacAcProfile}. */
         public @NonNull HvacAcProfile build() {
             return new HvacAcProfile(this);
         }

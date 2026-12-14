@@ -18,7 +18,6 @@ package androidx.car.app.hardware.common;
 import static androidx.annotation.RestrictTo.Scope.LIBRARY;
 
 import androidx.annotation.IntDef;
-import androidx.annotation.OptIn;
 import androidx.annotation.RestrictTo;
 import androidx.car.app.annotations.CarProtocol;
 import androidx.car.app.annotations.KeepFields;
@@ -143,7 +142,8 @@ public final class CarValue<T> {
      * Returns the time in milliseconds at which the event happened.
      *
      * <p>For a given property, sensor, or action, each new value's timestamp should be
-     * monotonically increasing using the same time base as SystemClock.elapsedRealtime().
+     * monotonically increasing using the same time base as
+     * {@link android.os.SystemClock#elapsedRealtime()}.
      */
     public long getTimestampMillis() {
         return mTimestampMillis;

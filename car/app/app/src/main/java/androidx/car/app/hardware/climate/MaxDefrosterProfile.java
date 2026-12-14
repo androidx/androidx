@@ -45,7 +45,7 @@ public final class MaxDefrosterProfile {
         mSupportedCarZoneSets = builder.mSupportedCarZoneSets;
     }
 
-    /** A builder for MaxDefrosterProfile. */
+    /** A builder for {@link MaxDefrosterProfile}. */
     @SuppressWarnings("EmptyBuilder")
     public static final class Builder {
         final List<Set<CarZone>> mSupportedCarZoneSets;
@@ -60,7 +60,7 @@ public final class MaxDefrosterProfile {
             mSupportedCarZoneSets = supportedCarZoneSets;
         }
 
-        /** Create a MaxDefrosterProfile. */
+        /** Create a {@link MaxDefrosterProfile}. */
         public @NonNull MaxDefrosterProfile build() {
             return new MaxDefrosterProfile(this);
         }

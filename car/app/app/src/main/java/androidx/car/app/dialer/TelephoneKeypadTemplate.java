@@ -63,40 +63,40 @@ import java.util.Objects;
 @KeepFields
 @CarProtocol
 public class TelephoneKeypadTemplate implements Template {
-    /** The `0` key in the keypad. */
+    /** The {@code 0} key in the keypad. */
     public static final int KEY_ZERO = 0;
 
-    /** The `1` key in the keypad. */
+    /** The {@code 1} key in the keypad. */
     public static final int KEY_ONE = 1;
 
-    /** The `2` key in the keypad. */
+    /** The {@code 2} key in the keypad. */
     public static final int KEY_TWO = 2;
 
-    /** The `3` key in the keypad. */
+    /** The {@code 3} key in the keypad. */
     public static final int KEY_THREE = 3;
 
-    /** The `4` key in the keypad. */
+    /** The {@code 4} key in the keypad. */
     public static final int KEY_FOUR = 4;
 
-    /** The `5` key in the keypad. */
+    /** The {@code 5} key in the keypad. */
     public static final int KEY_FIVE = 5;
 
-    /** The `6` key in the keypad. */
+    /** The {@code 6} key in the keypad. */
     public static final int KEY_SIX = 6;
 
-    /** The `7` key in the keypad. */
+    /** The {@code 7} key in the keypad. */
     public static final int KEY_SEVEN = 7;
 
-    /** The `8` key in the keypad. */
+    /** The {@code 8} key in the keypad. */
     public static final int KEY_EIGHT = 8;
 
-    /** The `9` key in the keypad. */
+    /** The {@code 9} key in the keypad. */
     public static final int KEY_NINE = 9;
 
-    /** The `*` key in the keypad. */
+    /** The {@code *} key in the keypad. */
     public static final int KEY_STAR = 10;
 
-    /** The `#` key in the keypad. */
+    /** The {@code #} key in the keypad. */
     public static final int KEY_POUND = 11;
 
     @Nullable private final Header mHeader;
@@ -336,8 +336,7 @@ public class TelephoneKeypadTemplate implements Template {
          * holding that key will automatically call voicemail). The {@code secondaryText} is subject
          * to the constraints defined in {@link CarTextConstraints#TEXT_AND_ICON}.
          *
-         * <p>Throws an {@link IllegalArgumentException} for any invalid keys.
-         *
+         * @throws IllegalArgumentException for any invalid keys
          * @see #setKeySecondaryTexts(Map) to mass set button secondary text
          */
         @CanIgnoreReturnValue
@@ -364,10 +363,11 @@ public class TelephoneKeypadTemplate implements Template {
 
         /**
          * Sets all the given button's {@code secondaryTexts}, overwriting existing values, but not
-         * clearing any existing values (eg. if KEY_ONE was already added and the map passed in only
-         * included TWO, the result would be both ONE and TWO). Throws an {@link
-         * IllegalArgumentException} for any invalid keys.
+         * clearing any existing values (e.g. if {@link #KEY_ONE} was already added and the map
+         * passed in only included {@link #KEY_TWO}, the result would be both {@link #KEY_ONE} and
+         * {@link #KEY_TWO}).
          *
+         * @throws IllegalArgumentException for any invalid keys
          * @see #addKeySecondaryText(int, CarText) to set individual buttons
          */
         @CanIgnoreReturnValue

@@ -223,8 +223,10 @@ public interface CarClimateProfileCallback {
      * <p>Applications will get multiple callbacks if the car climate system can control the
      * defroster independently in multiple zones. Returns an empty list if the car can not
      * support the feature.
-     * <p>A CarZone with CarZone#CAR_ZONE_ROW_FIRST indicates the front window.
-     * The rear window's zone will have row value as CarZone#CAR_ZONE_ROW_EXCLUDE_FIRST.
+     * <p>A {@link androidx.car.app.hardware.common.CarZone} with
+     * {@link androidx.car.app.hardware.common.CarZone#CAR_ZONE_ROW_FIRST} indicates the front
+     * window. The rear window's zone will have row value as
+     * {@link androidx.car.app.hardware.common.CarZone#CAR_ZONE_ROW_EXCLUDE_FIRST}.
      *
      * @param defrosterProfile an object of {@code DefrosterProfile} class containing information
      *                        about the feature's supported zones
@@ -239,8 +241,10 @@ public interface CarClimateProfileCallback {
      * <p>Applications will get multiple callbacks if the car climate system can control the HVAC
      * max defroster independently in multiple zones. Returns an empty list if the car can not
      * support the feature.
-     * <p>A CarZone with CarZone#CAR_ZONE_ROW_FIRST indicates the front window.
-     * The rear window's zone will have row value as CarZone#CAR_ZONE_ROW_EXCLUDE_FIRST.
+     * <p>A {@link androidx.car.app.hardware.common.CarZone} with
+     * {@link androidx.car.app.hardware.common.CarZone#CAR_ZONE_ROW_FIRST} indicates the front
+     * window. The rear window's zone will have row value as
+     * {@link androidx.car.app.hardware.common.CarZone#CAR_ZONE_ROW_EXCLUDE_FIRST}.
      *
      * @param maxDefrosterProfile an object of {@code MaxDefrosterProfile} class containing
      *                            information about the feature's supported zones
@@ -255,8 +259,10 @@ public interface CarClimateProfileCallback {
      * <p>Applications will get multiple callbacks if the car climate system can control the HVAC
      * electric defroster independently in multiple zones. Returns an empty list if the car can not
      * support the feature.
-     * <p>A CarZone with CarZone#CAR_ZONE_ROW_FIRST indicates the front window.
-     * The rear window's zone will have row value as CarZone#CAR_ZONE_ROW_EXCLUDE_FIRST.
+     * <p>A {@link androidx.car.app.hardware.common.CarZone} with
+     * {@link androidx.car.app.hardware.common.CarZone#CAR_ZONE_ROW_FIRST} indicates the front
+     * window. The rear window's zone will have row value as
+     * {@link androidx.car.app.hardware.common.CarZone#CAR_ZONE_ROW_EXCLUDE_FIRST}.
      *
      * @param electricDefrosterProfile an object of {@code ElectricDefrosterProfile} class
      *                                 containing information about the feature's supported zones

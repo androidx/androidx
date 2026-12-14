@@ -45,7 +45,7 @@ public final class HvacAutoRecirculationProfile{
         mSupportedCarZoneSets = builder.mSupportedCarZoneSets;
     }
 
-    /** A builder for HvacAutoRecirculationProfile. */
+    /** A builder for {@link HvacAutoRecirculationProfile}. */
     @SuppressWarnings("EmptyBuilder")
     public static final class Builder {
         final List<Set<CarZone>> mSupportedCarZoneSets;
@@ -60,7 +60,7 @@ public final class HvacAutoRecirculationProfile{
             mSupportedCarZoneSets = supportedCarZoneSets;
         }
 
-        /** Create a HvacAutoRecirculationProfile. */
+        /** Create a {@link HvacAutoRecirculationProfile}. */
         public @NonNull HvacAutoRecirculationProfile build() {
             return new HvacAutoRecirculationProfile(this);
         }

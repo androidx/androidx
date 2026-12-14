@@ -331,7 +331,7 @@ public class TabTemplate implements Template {
          * The number of {@link Tab}s provided in the template should be between 2 and 4, with only
          * one tab marked as active.
          *
-         * <p>A header {@link Action} of type TYPE_APP_ICON is required.
+         * <p>A header {@link Action} of type {@link Action#TYPE_APP_ICON} is required.
          *
          * @throws IllegalStateException    if the template is in a loading state but there are
          *                                  tabs added or vice versa

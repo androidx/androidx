@@ -22,7 +22,7 @@ import com.google.common.collect.ImmutableSet;
 
 import org.jspecify.annotations.NonNull;
 
-/** CarZone to areaId converter for Global zones. */
+/** {@link CarZone} to {@code areaId} converter for Global zones. */
 @ExperimentalCarApi
 public class GlobalCarZoneAreaIdConverter implements CarZoneAreaIdConverter {
     @Override

@@ -124,7 +124,7 @@ public final class MetadataExtras {
      * characters of subtitle.
      *
      * <p>TYPE: String - a uri pointing to local content (ie not on the web) that can be parsed
-     * into a android.graphics.drawable.Drawable</p>
+     * into a {@link android.graphics.drawable.Drawable}</p>
      */
     public static final String KEY_CONTENT_FORMAT_TINTABLE_LARGE_ICON_URI =
             "androidx.car.app.mediaextensions.KEY_CONTENT_FORMAT_TINTABLE_LARGE_ICON_URI";
@@ -135,7 +135,7 @@ public final class MetadataExtras {
      * information about a media item, in an area roughly equivalent to 2 characters of subtitle.
      *
      * <p>TYPE: String - a uri pointing to local content (ie not on the web) that can be parsed
-     * into a android.graphics.drawable.Drawable</p>
+     * into a {@link android.graphics.drawable.Drawable}</p>
      */
     public static final String KEY_CONTENT_FORMAT_TINTABLE_SMALL_ICON_URI =
             "androidx.car.app.mediaextensions.KEY_CONTENT_FORMAT_TINTABLE_SMALL_ICON_URI";
@@ -146,14 +146,15 @@ public final class MetadataExtras {
      * These drawables may be rendered in small views showing information about a media item,
      * in an area roughly equivalent to 2 characters of the media item's subtitle.<br/>
      *
-     * <b>Note:</b> when specifying this extra, the "android.media.extra.DOWNLOAD_STATUS" and
-     * "android.media.IS_EXPLICIT" extras will be ignored, so 3p apps should add their own
-     * downloaded and explicit icon uris to this extra's list. This way all these icons can use
+     * <b>Note:</b> when specifying this extra, the {@code "android.media.extra.DOWNLOAD_STATUS"}
+     * and {@code "android.media.IS_EXPLICIT"} extras will be ignored, so 3p apps should add their
+     * own downloaded and explicit icon uris to this extra's list. This way all these icons can use
      * the same drawing style.
      *
      * <p>TYPE: {@code ArrayList<Uri>}, list of Uris - with each uri pointing to local content
-     * using either ContentResolver.SCHEME_CONTENT or ContentResolver.SCHEME_ANDROID_RESOURCE
-     * (ie not on the web) that can be parsed into a android.graphics.drawable.Drawable</p>
+     * using either {@link android.content.ContentResolver#SCHEME_CONTENT} or
+     * {@link android.content.ContentResolver#SCHEME_ANDROID_RESOURCE} (ie not on the web) that can
+     * be parsed into a {@link android.graphics.drawable.Drawable}</p>
      */
     public static final String KEY_TINTABLE_INDICATOR_ICON_URI_LIST =
             "androidx.car.app.mediaextensions.KEY_TINTABLE_INDICATOR_ICON_URI_LIST";

@@ -51,7 +51,7 @@ public final class CarAppApiLevels {
     /**
      * API level 7.
      *
-     * <p>Includes a Badge feature for GridItem image.</p>
+     * <p>Includes a Badge feature for {@link androidx.car.app.model.GridItem} image.</p>
      */
     @CarAppApiLevel
     public static final int LEVEL_7 = 7;

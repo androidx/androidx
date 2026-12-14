@@ -125,7 +125,7 @@ public final class CabinTemperatureProfile {
      * <p>For example, for the range [16.0, 28.0] and increment 0.5 would mean possible values
      * like [16.0, 16.5, 17.0, ...., 27.5, 28.0].
      *
-     * <p> throws IllegalStateException if the values of the increment is not present. </p>
+     * @throws IllegalStateException if the value of the increment is not present
      */
     public float getCelsiusSupportedIncrement() {
         if (hasCelsiusSupportedIncrement()) {
@@ -140,7 +140,7 @@ public final class CabinTemperatureProfile {
      * <p>For example, for the range [60.5, 82.5] and increment 1.0 would mean possible values
      * like [60.5, 61.5, 62.0, ...., 81.5, 82.5].
      *
-     * <p> throws IllegalStateException if the values of the increment is not present. </p>
+     * @throws IllegalStateException if the value of the increment is not present
      */
     public float getFahrenheitSupportedIncrement() {
         if (hasFahrenheitSupportedIncrement()) {
@@ -158,7 +158,7 @@ public final class CabinTemperatureProfile {
         mFahrenheitSupportedIncrement = builder.mFahrenheitSupportedIncrement;
     }
 
-    /** A builder for CabinTemperatureProfile. */
+    /** A builder for {@link CabinTemperatureProfile}. */
     public static final class Builder {
         Pair<Float, Float> mSupportedMinMaxCelsiusRange = DEFAULT_TEMPERATURE_RANGE;
         Pair<Float, Float> mSupportedMinMaxFahrenheitRange = DEFAULT_TEMPERATURE_RANGE;
@@ -207,7 +207,7 @@ public final class CabinTemperatureProfile {
         /** Creates an instance of builder. */
         public Builder() {};
 
-        /** Create a CabinTemperatureProfile. */
+        /** Create a {@link CabinTemperatureProfile}. */
         public @NonNull CabinTemperatureProfile build() {
             return new CabinTemperatureProfile(this);
         }

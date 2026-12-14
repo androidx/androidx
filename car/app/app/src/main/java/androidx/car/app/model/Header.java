@@ -175,7 +175,7 @@ public final class Header {
          * <ul>
          *  <li>In a Non-map screen (eg. {@link MessageTemplate}), actions appear as is, just as the
          *      app provides. A background color is allowed on the primary action.
-         *  <li>In a Map-based screen (eg. Setting Header in the ContentTemplate in a
+         *  <li>In a Map-based screen (eg. Setting Header in the content template in a
          *      {@link MapWithContentTemplate}) only actions with custom icons or standard actions
          *      will appear in the Header. The label will be stripped off each action if an app
          *      still provides that. Any tint on the icon will be disabled and default to neutral

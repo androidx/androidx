@@ -45,7 +45,7 @@ public final class ElectricDefrosterProfile {
         mSupportedCarZoneSets = builder.mSupportedCarZoneSets;
     }
 
-    /** A builder for ElectricDefrosterProfile. */
+    /** A builder for {@link ElectricDefrosterProfile}. */
     @SuppressWarnings("EmptyBuilder")
     public static final class Builder {
         final List<Set<CarZone>> mSupportedCarZoneSets;
@@ -60,7 +60,7 @@ public final class ElectricDefrosterProfile {
             mSupportedCarZoneSets = supportedCarZoneSets;
         }
 
-        /** Create a ElectricDefrosterProfile. */
+        /** Create a {@link ElectricDefrosterProfile}. */
         public @NonNull ElectricDefrosterProfile build() {
             return new ElectricDefrosterProfile(this);
         }

@@ -50,7 +50,7 @@ public final class FanDirectionProfile {
                 builder.mCarZoneSetsToFanDirectionValues);
     }
 
-    /** A builder for FanDirectionProfile. */
+    /** A builder for {@link FanDirectionProfile}. */
     @SuppressWarnings("EmptyBuilder")
     public static final class Builder {
         Map<Set<CarZone>, Set<Integer>> mCarZoneSetsToFanDirectionValues;
@@ -70,7 +70,7 @@ public final class FanDirectionProfile {
                     carZoneSetsToFanDirectionValues);
         }
 
-        /** Create a FanDirectionProfile. */
+        /** Create a {@link FanDirectionProfile}. */
         public @NonNull FanDirectionProfile build() {
             return new FanDirectionProfile(this);
         }

@@ -26,7 +26,6 @@ import android.os.Looper;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.IntRange;
-import androidx.annotation.OptIn;
 import androidx.annotation.RestrictTo;
 import androidx.car.app.annotations.CarProtocol;
 import androidx.car.app.annotations.KeepFields;
@@ -718,7 +717,7 @@ public final class Row implements Item {
          * lists with child lists.
          *
          * <p>If a row is browsable, then no {@link Action} or {@link Toggle} can be added to it. A
-         * browsable row must have an OnClickListener set.
+         * browsable row must have an {@link OnClickListener} set.
          */
         public @NonNull Builder setBrowsable(boolean isBrowsable) {
             mIsBrowsable = isBrowsable;
@@ -795,8 +794,8 @@ public final class Row implements Item {
          *
          * <p>Individual items can be set to be included or excluded from filtered lists, but it's
          * also possible to enable/disable the creation of filtered lists as a whole via the
-         * template's API (eg. {@code SectionedItemTemplate
-         * .Builder#setAlphabeticalIndexingStrategy(int)}).
+         * template's API (e.g.
+         * {@link SectionedItemTemplate.Builder#setAlphabeticalIndexingStrategy(int)}).
          */
         @RequiresCarApi(8)
         public @NonNull Builder setIndexable(boolean indexable) {

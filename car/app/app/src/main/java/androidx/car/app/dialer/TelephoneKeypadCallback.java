@@ -34,7 +34,7 @@ public interface TelephoneKeypadCallback {
      * </ol>
      *
      * This event provides the {@code key} that was pressed in the form of an int constant defined
-     * in the {@link TelephoneKeypadTemplate} object prefixed with `KEY_`.
+     * in the {@link TelephoneKeypadTemplate} object prefixed with {@code KEY_}.
      */
     @SuppressLint("ExecutorRegistration")
     void onKeyLongPress(@KeypadKey int key);
@@ -44,7 +44,7 @@ public interface TelephoneKeypadCallback {
      * key is held down (eg. does not repeat the same event call for a single key push).
      *
      * <p>This event provides the {@code key} that was pressed in the form of an int constant
-     * defined in the {@link TelephoneKeypadTemplate} object prefixed with `KEY_`.
+     * defined in the {@link TelephoneKeypadTemplate} object prefixed with {@code KEY_}.
      */
     @SuppressLint("ExecutorRegistration")
     void onKeyDown(@KeypadKey int key);
@@ -53,7 +53,7 @@ public interface TelephoneKeypadCallback {
      * Called when a key is released. This is only called once for each user interaction.
      *
      * <p>This event provides the {@code key} that was pressed in the form of an int constant
-     * defined in the {@link TelephoneKeypadTemplate} object prefixed with `KEY_`.
+     * defined in the {@link TelephoneKeypadTemplate} object prefixed with {@code KEY_}.
      */
     @SuppressLint("ExecutorRegistration")
     void onKeyUp(@KeypadKey int key);
