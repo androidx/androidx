@@ -900,7 +900,9 @@ class WebSurfaceTest {
                                         content = webContent,
                                         modifier = Modifier.size(100.dp),
                                         bridgeFactory = ::WebViewBridge,
-                                        bridgeUpdate = { captured.hashCode() },
+                                        bridgeUpdate = {
+                                            val _ = captured.hashCode()
+                                        },
                                     )
                                 }
                             }
