@@ -17,14 +17,24 @@
 package androidx.glance.adaptive.appwidget.screenshot
 
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.Build
 import android.widget.RemoteViews
 import androidx.glance.adaptive.appwidget.R
+import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
+import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatrixRenderer
 import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderOutput
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
+import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.slots.Badge
+import androidx.glance.adaptive.core.slots.Ring
+import androidx.glance.adaptive.core.slots.TemplateText
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.filters.SmallTest
 import com.google.common.truth.Truth.assertThat
 import java.util.Locale
@@ -92,5 +102,135 @@ class TemplateScreenshotsTest {
             .isEqualTo(0xff6750a4.toInt())
         assertThat(dark.getColor(R.color.glance_adaptive_appwidget_remoteviews_primary))
             .isEqualTo(0xffd0bcff.toInt())
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @Test
+    fun renderTemplate_drawsRemoteComposeWithDeterministicBaselinePalette() {
+        val lightContext = screenshotContext(nightMode = false, fontScale = 1f)
+        val darkContext = screenshotContext(nightMode = true, fontScale = 1f)
+        val baselineLightBackground =
+            lightContext.getColor(R.color.glance_adaptive_appwidget_remoteviews_widget_background)
+        val baselineDarkBackground =
+            darkContext.getColor(R.color.glance_adaptive_appwidget_remoteviews_widget_background)
+        val baselineLightPrimary =
+            lightContext.getColor(R.color.glance_adaptive_appwidget_remoteviews_primary)
+        val baselineDarkPrimary =
+            darkContext.getColor(R.color.glance_adaptive_appwidget_remoteviews_primary)
+
+        val emptyCardRenderer = matrixCardRenderer { MatrixCardContent() }
+        val lightBitmap =
+            renderTemplate(template, emptyCardRenderer, TierSize.W2H1, nightMode = false)
+        val darkBitmap =
+            renderTemplate(template, emptyCardRenderer, TierSize.W2H1, nightMode = true)
+
+        val density = lightContext.resources.displayMetrics
+        assertThat(lightBitmap.width).isEqualTo((177 * density.density).roundToInt())
+        assertThat(lightBitmap.height).isEqualTo((88 * density.density).roundToInt())
+        assertThat(lightBitmap.getPixel(lightBitmap.width / 2, lightBitmap.height / 2))
+            .isEqualTo(baselineLightBackground)
+        assertThat(darkBitmap.getPixel(darkBitmap.width / 2, darkBitmap.height / 2))
+            .isEqualTo(baselineDarkBackground)
+
+        val textCardRenderer = matrixCardRenderer {
+            MatrixCardContent(primary = TemplateText("11,056"))
+        }
+        val darkTextBitmap =
+            renderTemplate(template, textCardRenderer, TierSize.W2H1, nightMode = true)
+        assertThat(darkTextBitmap.containsColor(baselineDarkPrimary)).isTrue()
+        assertThat(darkTextBitmap.containsColor(baselineLightPrimary)).isFalse()
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @Test
+    fun renderTemplate_explicitDimensionsAndBackground_drawsExactContainer() {
+        var drawnFor: AppWidgetSurface? = null
+        val renderer =
+            TemplateRenderer<GlanceAdaptiveTemplate, AppWidgetSurface, AppWidgetRenderOutput> {
+                tpl,
+                surface ->
+                drawnFor = surface
+                RemoteComposeMatrixRenderer.render(tpl, MatrixCardContent(), surface)
+            }
+
+        val bitmap =
+            renderTemplate(
+                template = template,
+                renderer = renderer,
+                surface = AppWidgetSurface.XR,
+                dimensions = Dimensions(420, 96),
+                backgroundColor = Color.BLACK,
+            )
+
+        val density = screenshotContext(nightMode = false, fontScale = 1f).resources.displayMetrics
+        assertThat(bitmap.width).isEqualTo((420 * density.density).roundToInt())
+        assertThat(bitmap.height).isEqualTo((96 * density.density).roundToInt())
+        assertThat(drawnFor).isEqualTo(AppWidgetSurface.XR)
+        assertThat(drawnFor!!.dimensions).isEqualTo(Dimensions(420, 96))
+        assertThat(bitmap.getPixel(0, 0)).isEqualTo(Color.BLACK)
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @Test
+    fun renderTemplate_remoteComposeAppliesFontScale() {
+        val baselineLightBackground =
+            screenshotContext(nightMode = false, fontScale = 1f)
+                .getColor(R.color.glance_adaptive_appwidget_remoteviews_widget_background)
+        val textCardRenderer = matrixCardRenderer {
+            MatrixCardContent(primary = TemplateText("11,056"))
+        }
+
+        val defaultFontBitmap =
+            renderTemplate(template, textCardRenderer, TierSize.W3H2, fontScale = 1f)
+        val largeFontBitmap =
+            renderTemplate(template, textCardRenderer, TierSize.W3H2, fontScale = 2f)
+
+        assertThat(largeFontBitmap.sameAs(defaultFontBitmap)).isFalse()
+        assertThat(largeFontBitmap.countPixelsNotEqualTo(baselineLightBackground))
+            .isGreaterThan(defaultFontBitmap.countPixelsNotEqualTo(baselineLightBackground))
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @Test
+    fun renderTemplate_remoteComposeIsDeterministicAcrossCaptures() {
+        val cardRenderer = matrixCardRenderer {
+            MatrixCardContent(
+                leading = Ring(progress = 0.65f),
+                primary = TemplateText("11,056"),
+                secondary = TemplateText("Steps"),
+                actions = listOf(TemplateText("65%"), Badge(label = "Z2")),
+            )
+        }
+
+        val first = renderTemplate(template, cardRenderer, TierSize.W3H2, nightMode = true)
+        val second = renderTemplate(template, cardRenderer, TierSize.W3H2, nightMode = true)
+
+        assertThat(first.sameAs(second)).isTrue()
+    }
+
+    private fun matrixCardRenderer(
+        content: () -> MatrixCardContent
+    ): TemplateRenderer<GlanceAdaptiveTemplate, AppWidgetSurface, AppWidgetRenderOutput> =
+        TemplateRenderer { tpl, surface ->
+            RemoteComposeMatrixRenderer.render(tpl, content(), surface)
+        }
+
+    private fun Bitmap.containsColor(color: Int): Boolean {
+        val pixels = IntArray(width * height)
+        getPixels(pixels, 0, width, 0, 0, width, height)
+        for (i in pixels.indices) {
+            if (pixels[i] == color) return true
+        }
+        return false
+    }
+
+    private fun Bitmap.countPixelsNotEqualTo(color: Int): Int {
+        val pixels = IntArray(width * height)
+        getPixels(pixels, 0, width, 0, 0, width, height)
+        var count = 0
+        for (i in pixels.indices) {
+            if (pixels[i] != color) count++
+        }
+        return count
     }
 }

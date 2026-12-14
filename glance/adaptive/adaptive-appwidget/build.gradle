@@ -49,6 +49,9 @@ dependencies {
     testImplementation(libs.mockitoCore)
     testImplementation(libs.mockitoKotlin)
 
+    androidTestImplementation(project(":compose:remote:remote-core"))
+    androidTestImplementation(project(":compose:remote:remote-player-core"))
+    androidTestImplementation(project(":compose:remote:remote-player-view"))
     androidTestImplementation(project(":test:screenshot:screenshot"))
     androidTestImplementation(libs.testCore)
     androidTestImplementation(libs.testExtJunit)
