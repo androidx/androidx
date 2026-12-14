@@ -1022,6 +1022,10 @@ class JsonSchemaParserTest {
         }
         assertFailsWith<IllegalArgumentException> { SchemaValueDomain(rangeStart = 1) }
         assertFailsWith<IllegalArgumentException> { SchemaValueDomain(rangeEnd = 5) }
+    }
+
+    @Test
+    fun schemaIdUse_enforcesConstructorInvariants() {
         assertFailsWith<IllegalArgumentException> { SchemaIdUse(onlyIf = "") }
         assertFailsWith<IllegalArgumentException> { SchemaIdUse(onlyIf = "   ") }
         assertFailsWith<IllegalArgumentException> { SchemaIdUse(firstApiLevel = -1) }
@@ -1031,8 +1035,65 @@ class JsonSchemaParserTest {
         assertThat(SchemaIdUse(firstApiLevel = 0).firstApiLevel).isEqualTo(0)
         assertThat(SchemaIdUse(initialValueOpcode = 0).initialValueOpcode).isEqualTo(0)
         assertThat(SchemaIdUse(initialValueOpcode = 255).initialValueOpcode).isEqualTo(255)
+    }
+
+    @Test
+    fun schemaFieldValidation_enforcesConstructorInvariants() {
         assertFailsWith<IllegalArgumentException> {
             SchemaFieldValidation(
+                idUse = SchemaIdUse(role = "REFERENCES"),
+                idUses = listOf(SchemaIdUse(role = "DEFINES")),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> { SchemaFieldValidation(minimumCount = -1) }
+        assertFailsWith<IllegalArgumentException> { SchemaFieldValidation(minimumLength = -1) }
+        assertThat(SchemaFieldValidation().minimumCount).isNull()
+        assertThat(SchemaFieldValidation().minimumLength).isNull()
+        val zero = SchemaFieldValidation(minimumCount = 0, minimumLength = 0)
+        assertThat(zero.minimumCount).isEqualTo(0)
+        assertThat(zero.minimumLength).isEqualTo(0)
+    }
+
+    @Test
+    fun schemaValidatorBitRange_enforcesConstructorInvariants() {
+        val badBitRanges =
+            listOf(
+                28 to 8,
+                32 to 1,
+                -1 to 1,
+                0 to 0,
+                0 to 33,
+                Int.MAX_VALUE to 2,
+                1 to Int.MAX_VALUE,
+            )
+        for ((lowBit, bitCount) in badBitRanges) {
+            assertFailsWith<IllegalArgumentException>("lowBit=$lowBit bitCount=$bitCount") {
+                SchemaValidatorBitRange(name = "a", lowBit = lowBit, bitCount = bitCount)
+            }
+        }
+        assertFailsWith<IllegalArgumentException> {
+            SchemaValidatorBitRange(name = " ", lowBit = 0, bitCount = 1)
+        }
+        val fullWordBit = SchemaValidatorBitRange(name = "all", lowBit = 0, bitCount = 32)
+        assertThat(fullWordBit.lowBit).isEqualTo(0)
+        assertThat(fullWordBit.bitCount).isEqualTo(32)
+        val topBit = SchemaValidatorBitRange(name = "msb", lowBit = 31, bitCount = 1)
+        assertThat(topBit.lowBit).isEqualTo(31)
+        assertThat(topBit.bitCount).isEqualTo(1)
+    }
+
+    @Test
+    fun schemaExpandedField_enforcesConstructorInvariants() {
+        assertFailsWith<IllegalArgumentException> {
+            SchemaExpandedField(name = "", type = "int")
+        }
+        assertFailsWith<IllegalArgumentException> {
+            SchemaExpandedField(name = "a", type = " ")
+        }
+        assertFailsWith<IllegalArgumentException> {
+            SchemaExpandedField(
+                name = "a",
+                type = "int",
                 idUse = SchemaIdUse(role = "REFERENCES"),
                 idUses = listOf(SchemaIdUse(role = "DEFINES")),
             )
@@ -1598,10 +1659,506 @@ class JsonSchemaParserTest {
     }
 
     @Test
-    fun schemaJson_closedVocabulariesMatchParserConstants() {
-        val schemaJson = loadSchemaJson()
-        val properties = schemaJson.getValue("properties").jsonObject
-        val definitions = schemaJson.getValue("definitions").jsonObject
+    fun parseAndValidate_fieldValidationScalarOverridesAndDomains() {
+        val validation =
+            """
+            {
+              "wireType": "float_or_id",
+              "readerIdCall": "READ_ID",
+              "limit": "MAX_ITEMS",
+              "nestedContent": "PAINT_BUNDLE",
+              "domain": { "range": "-10..10" },
+              "requiredValues": { "values": [1, 2] },
+              "reservedMask": "~0xFF",
+              "signedLength": true,
+              "minimumCount": 2,
+              "minimumLength": 4,
+              "tooShortNote": "needs header"
+            }
+            """
+                .trimIndent()
+        assertThat(JsonSchemaParser.validate(fieldValidationJson(validation))).isEmpty()
+
+        val fVal = parseFieldValidation(validation)
+        assertThat(fVal.wireType).isEqualTo("float_or_id")
+        assertThat(fVal.readerIdCall).isEqualTo("READ_ID")
+        assertThat(fVal.limit).isEqualTo("MAX_ITEMS")
+        assertThat(fVal.nestedContent).isEqualTo("PAINT_BUNDLE")
+        assertThat(fVal.domain?.rangeStart).isEqualTo(-10)
+        assertThat(fVal.domain?.rangeEnd).isEqualTo(10)
+        assertThat(fVal.requiredValues?.values).containsExactly(1, 2).inOrder()
+        assertThat(fVal.reservedMask).isEqualTo(0xFF.inv())
+        assertThat(fVal.signedLength).isTrue()
+        assertThat(fVal.minimumCount).isEqualTo(2)
+        assertThat(fVal.minimumLength).isEqualTo(4)
+        assertThat(fVal.tooShortNote).isEqualTo("needs header")
+    }
+
+    @Test
+    fun parseAndValidate_fieldValidationPaintOperationIdMetadata() {
+        val validation =
+            """
+            {
+              "paintOperationIdKind": "SHADER",
+              "paintOperationIdDereferenced": true,
+              "paintOperationIdAlsoDereferencedBy": "PaintData",
+              "paintOperationIdMutates": true,
+              "paintOperationIdAbsent": "canonicalNan"
+            }
+            """
+                .trimIndent()
+        assertThat(JsonSchemaParser.validate(fieldValidationJson(validation))).isEmpty()
+
+        val fVal = parseFieldValidation(validation)
+        assertThat(fVal.paintOperationIdKind).isEqualTo("SHADER")
+        assertThat(fVal.paintOperationIdDereferenced).isTrue()
+        assertThat(fVal.paintOperationIdAlsoDereferencedBy).isEqualTo("PaintData")
+        assertThat(fVal.paintOperationIdMutates).isTrue()
+        assertThat(fVal.paintOperationIdAbsent).isEqualTo(0x7FC00000)
+    }
+
+    @Test
+    fun parseAndValidate_fieldValidationBitRanges() {
+        val validation =
+            """
+            {
+              "bits": [
+                {
+                  "name": "hi",
+                  "lowBit": 16,
+                  "bitCount": 16,
+                  "isSigned": true,
+                  "idUse": { "role": "REFERENCES", "kind": "ANY" },
+                  "domain": { "range": "-32768..32767" }
+                }
+              ]
+            }
+            """
+                .trimIndent()
+        assertThat(JsonSchemaParser.validate(fieldValidationJson(validation))).isEmpty()
+
+        val bitRange = assertNotNull(parseFieldValidation(validation).bits?.single())
+        assertThat(bitRange.name).isEqualTo("hi")
+        assertThat(bitRange.lowBit).isEqualTo(16)
+        assertThat(bitRange.bitCount).isEqualTo(16)
+        assertThat(bitRange.isSigned).isTrue()
+        assertThat(bitRange.idUse?.role).isEqualTo("REFERENCES")
+        assertThat(bitRange.idUse?.kind).isEqualTo("ANY")
+        assertThat(bitRange.domain?.rangeStart).isEqualTo(-32768)
+        assertThat(bitRange.domain?.rangeEnd).isEqualTo(32767)
+    }
+
+    @Test
+    fun parseAndValidate_fieldValidationExpandedFields() {
+        val validation =
+            """
+            {
+              "expandedFields": [
+                {
+                  "name": "subVal",
+                  "type": "float",
+                  "presentIf": "flags != 0",
+                  "readerIdCall": "NONE",
+                  "idUse": { "role": "REFERENCES", "kind": "FLOAT" },
+                  "domain": { "values": [0, 1] },
+                  "limit": "MAX_SUB"
+                },
+                {
+                  "name": "subMulti",
+                  "type": "int",
+                  "idUses": [
+                    { "role": "DEFINES", "kind": "INTEGER" },
+                    { "role": "MUTATES", "kind": "FLOAT" }
+                  ]
+                }
+              ]
+            }
+            """
+                .trimIndent()
+        assertThat(JsonSchemaParser.validate(fieldValidationJson(validation))).isEmpty()
+
+        val expandedList = assertNotNull(parseFieldValidation(validation).expandedFields)
+        assertThat(expandedList).hasSize(2)
+        val expanded = expandedList[0]
+        assertThat(expanded.name).isEqualTo("subVal")
+        assertThat(expanded.type).isEqualTo("float")
+        assertThat(expanded.presentIf).isEqualTo("flags != 0")
+        assertThat(expanded.readerIdCall).isEqualTo("NONE")
+        assertThat(expanded.idUse?.kind).isEqualTo("FLOAT")
+        assertThat(expanded.idUses).isEmpty()
+        assertThat(expanded.domain?.values).containsExactly(0, 1).inOrder()
+        assertThat(expanded.limit).isEqualTo("MAX_SUB")
+
+        val expandedMulti = expandedList[1]
+        assertThat(expandedMulti.name).isEqualTo("subMulti")
+        assertThat(expandedMulti.idUse).isNull()
+        assertThat(expandedMulti.idUses.map { it.role to it.kind })
+            .containsExactly("DEFINES" to "INTEGER", "MUTATES" to "FLOAT")
+            .inOrder()
+    }
+
+    @Test
+    fun parseAndValidate_fieldValidationExplicitZeroVsOmittedMinimums() {
+        val explicitZero =
+            """
+            {
+              "minimumCount": 0,
+              "minimumLength": 0,
+              "bits": [],
+              "expandedFields": []
+            }
+            """
+                .trimIndent()
+        assertThat(JsonSchemaParser.validate(fieldValidationJson(explicitZero))).isEmpty()
+        val explicitZeroVal = parseFieldValidation(explicitZero)
+        assertThat(explicitZeroVal.minimumCount).isEqualTo(0)
+        assertThat(explicitZeroVal.minimumLength).isEqualTo(0)
+        assertThat(explicitZeroVal.bits).isEmpty()
+        assertThat(explicitZeroVal.expandedFields).isEmpty()
+
+        val omittedVal = parseFieldValidation("{}")
+        assertThat(omittedVal.minimumCount).isNull()
+        assertThat(omittedVal.minimumLength).isNull()
+        assertThat(omittedVal.bits).isNull()
+        assertThat(omittedVal.expandedFields).isNull()
+    }
+
+    @Test
+    fun validate_checksFieldValidationScalarVocabulariesAndBounds() {
+        val validation =
+            """
+            {
+              "limit": " ",
+              "tooShortNote": "",
+              "wireType": "nope",
+              "readerIdCall": "PEEK_ID",
+              "nestedContent": "BLOB",
+              "minimumCount": -1,
+              "minimumLength": -2,
+              "domain": { "floatBits": "ALL" },
+              "requiredValues": { "floatBits": "SOME" },
+              "paintOperationIdKind": "CANVAS",
+              "paintOperationIdAlsoDereferencedBy": " "
+            }
+            """
+                .trimIndent()
+        val prefix = "Operation Op field f validation"
+        assertThat(JsonSchemaParser.validate(fieldValidationJson(validation)))
+            .containsExactly(
+                "$prefix.limit must not be blank",
+                "$prefix.tooShortNote must not be blank",
+                "$prefix has undeclared wireType 'nope'",
+                "$prefix has invalid readerIdCall 'PEEK_ID'",
+                "$prefix has invalid nestedContent 'BLOB'",
+                "$prefix.minimumCount must be a non-negative integer",
+                "$prefix.minimumLength must be a non-negative integer",
+                "$prefix.domain domain has invalid floatBits 'ALL'",
+                "$prefix.requiredValues domain has invalid floatBits 'SOME'",
+                "$prefix.paintOperationIdAlsoDereferencedBy must not be blank",
+                "$prefix has invalid paintOperationIdKind 'CANVAS'",
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun validate_rejectsOrphanPaintOperationIdAttributes() {
+        val validation =
+            """
+            {
+              "paintOperationIdDereferenced": false,
+              "paintOperationIdAlsoDereferencedBy": "PaintData",
+              "paintOperationIdMutates": true,
+              "paintOperationIdAbsent": 0
+            }
+            """
+                .trimIndent()
+        val prefix = "Operation Op field f validation"
+        assertThat(JsonSchemaParser.validate(fieldValidationJson(validation)))
+            .containsExactly(
+                "$prefix.paintOperationIdDereferenced requires paintOperationIdKind",
+                "$prefix.paintOperationIdAlsoDereferencedBy requires paintOperationIdKind",
+                "$prefix.paintOperationIdMutates requires paintOperationIdKind",
+                "$prefix.paintOperationIdAbsent requires paintOperationIdKind",
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun validate_checksFieldValidationBitRangeBoundsAndSemantics() {
+        val validation =
+            """
+            {
+              "bits": [
+                { "name": " ", "lowBit": 0, "bitCount": 32 },
+                { "name": "a", "lowBit": -1, "bitCount": 1 },
+                { "name": "b", "lowBit": 28, "bitCount": 8 },
+                { "name": "c", "lowBit": 32, "bitCount": 1 },
+                { "name": "d", "lowBit": 0, "bitCount": 0 },
+                { "name": "e", "lowBit": 2147483647, "bitCount": 2 },
+                { "name": "f", "lowBit": 31, "bitCount": 1, "idUse": {} },
+                {
+                  "name": "g",
+                  "lowBit": 0,
+                  "bitCount": 1,
+                  "idUse": { "role": "NONE", "kind": "NOPE" },
+                  "domain": { "floatBits": "ALL" }
+                }
+              ]
+            }
+            """
+                .trimIndent()
+        val bits = "Operation Op field f validation.bits"
+        assertThat(JsonSchemaParser.validate(fieldValidationJson(validation)))
+            .containsExactly(
+                "$bits[0] must specify a non-blank name",
+                "$bits[1] has invalid lowBit=-1 bitCount=1",
+                "$bits[2] has invalid lowBit=28 bitCount=8",
+                "$bits[3] has invalid lowBit=32 bitCount=1",
+                "$bits[4] has invalid lowBit=0 bitCount=0",
+                "$bits[5] has invalid lowBit=2147483647 bitCount=2",
+                "$bits[6] idUse must specify role",
+                "$bits[7] idUse has invalid kind 'NOPE'",
+                "$bits[7] domain has invalid floatBits 'ALL'",
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun validate_checksFieldValidationExpandedFieldSemantics() {
+        val validation =
+            """
+            {
+              "expandedFields": [
+                { "name": " ", "type": "int" },
+                { "name": "a", "type": "nope" },
+                { "name": "b", "type": " " },
+                {
+                  "name": "c",
+                  "type": "int",
+                  "presentIf": " ",
+                  "limit": "",
+                  "readerIdCall": "PEEK_ID",
+                  "idUse": { "kind": "FLOAT" },
+                  "domain": { "floatBits": "ALL" }
+                },
+                {
+                  "name": "d",
+                  "type": "int",
+                  "idUse": { "role": "DEFINES" },
+                  "idUses": [{}]
+                },
+                { "name": "e", "type": "int", "idUses": [] }
+              ]
+            }
+            """
+                .trimIndent()
+        val expanded = "Operation Op field f validation.expandedFields"
+        assertThat(JsonSchemaParser.validate(fieldValidationJson(validation)))
+            .containsExactly(
+                "$expanded[0] must specify a non-blank name",
+                "$expanded[1] has undeclared type 'nope'",
+                "$expanded[2] has undeclared type ' '",
+                "$expanded[3].presentIf must not be blank",
+                "$expanded[3].limit must not be blank",
+                "$expanded[3] has invalid readerIdCall 'PEEK_ID'",
+                "$expanded[3] idUse must specify role",
+                "$expanded[3] domain has invalid floatBits 'ALL'",
+                "$expanded[4] must not specify both idUse and idUses",
+                "$expanded[4].idUses[0] idUse must specify role",
+                "$expanded[5].idUses must not be empty",
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun parse_rejectsFieldValidationTheModelRefuses() {
+        val rejected =
+            listOf(
+                """{ "minimumCount": -1 }""",
+                """{ "minimumLength": -1 }""",
+                """{ "bits": [{ "name": " ", "lowBit": 0, "bitCount": 1 }] }""",
+                """{ "bits": [{ "name": "a", "lowBit": 28, "bitCount": 8 }] }""",
+                """{ "bits": [{ "name": "a", "lowBit": 2147483647, "bitCount": 2 }] }""",
+                """{ "bits": [{ "name": "a", "lowBit": 0, "bitCount": 0 }] }""",
+                """{ "expandedFields": [{ "name": " ", "type": "int" }] }""",
+                """{ "expandedFields": [{ "name": "a", "type": " " }] }""",
+                """{ "expandedFields": [{ "name": "a", "type": "int", "idUses": [] }] }""",
+                """
+                { "expandedFields": [{ "name": "a", "type": "int", "idUse": {}, "idUses": [{}] }] }
+                """
+                    .trimIndent(),
+            )
+        for (validation in rejected) {
+            val json = fieldValidationJson(validation)
+            assertThat(JsonSchemaParser.validate(json)).isNotEmpty()
+            assertFailsWith<IllegalArgumentException>("Expected failure for $validation") {
+                parseJson(json)
+            }
+        }
+    }
+
+    @Test
+    fun parseAndValidate_rejectMalformedFieldValidation() {
+        val malformed =
+            listOf(
+                """{ "wireType": 1 }""",
+                """{ "readerIdCall": 2 }""",
+                """{ "limit": 3 }""",
+                """{ "nestedContent": 4 }""",
+                """{ "domain": "0..1" }""",
+                """{ "domain": { "range": "5..1" } }""",
+                """{ "requiredValues": [1] }""",
+                """{ "reservedMask": "42" }""",
+                """{ "reservedMask": 4294967295 }""",
+                """{ "reservedMask": "canonicalNan" }""",
+                """{ "reservedMask": "~~0xFF" }""",
+                """{ "signedLength": "yes" }""",
+                """{ "minimumCount": "1" }""",
+                """{ "minimumCount": 1.5 }""",
+                """{ "minimumLength": true }""",
+                """{ "tooShortNote": 5 }""",
+                """{ "bits": {} }""",
+                """{ "bits": [5] }""",
+                """{ "bits": [{ "lowBit": 0, "bitCount": 1 }] }""",
+                """{ "bits": [{ "name": "a", "lowBit": "0", "bitCount": 1 }] }""",
+                """{ "bits": [{ "name": "a", "lowBit": 0, "bitCount": 1, "isSigned": 1 }] }""",
+                """{ "bits": [{ "name": "a", "lowBit": 0, "bitCount": 1, "typo": 1 }] }""",
+                """{ "expandedFields": "x" }""",
+                """{ "expandedFields": [{ "name": "a" }] }""",
+                """{ "expandedFields": [{ "name": "a", "type": "int", "typo": 1 }] }""",
+                """{ "paintOperationIdKind": 5 }""",
+                """{ "paintOperationIdDereferenced": "yes" }""",
+                """{ "paintOperationIdMutates": 0 }""",
+                """{ "paintOperationIdAbsent": "0x100000000" }""",
+                """{ "paintOperationIdAbsent": 1.5 }""",
+            )
+        for (validation in malformed) {
+            val json = fieldValidationJson(validation)
+            assertThat(JsonSchemaParser.validate(json).single()).startsWith("Operation Op: ")
+            assertFailsWith<SerializationException>("Expected failure for $validation") {
+                parseJson(json)
+            }
+        }
+    }
+
+    @Test
+    fun parseAndValidate_acceptsDecimalAndHexReservedMasks() {
+        val masks =
+            mapOf("255" to 255, "\"0xFF\"" to 255, "\"~0xFF\"" to 0xFF.inv(), "\"-0x1\"" to -1)
+        for ((mask, expected) in masks) {
+            val validation = """{ "reservedMask": $mask }"""
+            assertThat(JsonSchemaParser.validate(fieldValidationJson(validation))).isEmpty()
+            assertThat(parseFieldValidation(validation).reservedMask).isEqualTo(expected)
+        }
+    }
+
+    @Test
+    fun validate_checksFieldValidationInEverySectionThatHasFields() {
+        val idUse = """"validation": { "idUse": { "role": "OWNS" } }"""
+        val json =
+            baseSchemaJson(
+                extraTopLevel =
+                    """
+                    "structs": {
+                      "S": { "fields": [{ "name": "f", "type": "int", $idUse }] }
+                    },
+                    "paintCommands": {
+                      "P": { "id": 1, "fields": [{ "name": "f", "type": "int", $idUse }] }
+                    },
+                    "pathCommands": {
+                      "M": { "id": 1, "fields": [{ "name": "f", "type": "int", $idUse }] }
+                    },
+                    "pathEffects": {
+                      "maxDashIntervals": 16,
+                      "maxNestingDepth": 4,
+                      "types": [
+                        {
+                          "id": 0,
+                          "name": "E",
+                          "constName": "E",
+                          "fields": [{ "name": "f", "type": "int", $idUse }]
+                        }
+                      ]
+                    }
+                    """
+                        .trimIndent(),
+                operationsJson =
+                    """
+                    [
+                      { "id": 1, "name": "Op", "fields": [{ "name": "f", "type": "int", $idUse }] }
+                    ]
+                    """
+                        .trimIndent(),
+            )
+        assertThat(JsonSchemaParser.validate(json))
+            .containsExactly(
+                "Struct S field f validation idUse has invalid role 'OWNS'",
+                "Operation Op field f validation idUse has invalid role 'OWNS'",
+                "PaintCommand P field f validation idUse has invalid role 'OWNS'",
+                "PathCommand M field f validation idUse has invalid role 'OWNS'",
+                "PathEffect E field f validation idUse has invalid role 'OWNS'",
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun validate_allowsPathEffectWireTypeOnlyInPathEffects() {
+        val json =
+            baseSchemaJson(
+                extraTopLevel =
+                    """
+                    "pathEffects": {
+                      "maxDashIntervals": 16,
+                      "maxNestingDepth": 4,
+                      "types": [
+                        {
+                          "id": 0,
+                          "name": "E",
+                          "constName": "E",
+                          "fields": [
+                            {
+                              "name": "inner",
+                              "type": "int",
+                              "validation": { "wireType": "path_effect" }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                    """
+                        .trimIndent(),
+                operationsJson =
+                    """
+                    [
+                      {
+                        "id": 1,
+                        "name": "Op",
+                        "fields": [
+                          {
+                            "name": "f",
+                            "type": "int",
+                            "validation": { "wireType": "path_effect" }
+                          }
+                        ]
+                      }
+                    ]
+                    """
+                        .trimIndent(),
+            )
+        assertThat(JsonSchemaParser.validate(json))
+            .containsExactly(
+                "Operation Op field f validation has undeclared wireType 'path_effect'"
+            )
+    }
+
+    @Test
+    fun schemaJson_closedVocabulariesAndKeysMatchParserConstants() {
+        val stream = javaClass.getResourceAsStream("/schema/schema.json")
+        assertNotNull(stream, "Failed to locate /schema/schema.json in classpath")
+        val schemaRoot =
+            Json.parseToJsonElement(stream.use { it.bufferedReader().readText() }).jsonObject
+        val properties = schemaRoot.getValue("properties").jsonObject
+        val definitions = schemaRoot.getValue("definitions").jsonObject
 
         fun JsonObject.enumSet(vararg path: String): Set<String> {
             var current = this
@@ -1622,5 +2179,10 @@ class JsonSchemaParserTest {
         assertThat(VALID_ID_SCOPES).isEqualTo(idUseProperties.jsonObject.enumSet("scope", "enum"))
         assertThat(VALID_ID_ENCODINGS)
             .isEqualTo(idUseProperties.jsonObject.enumSet("encoding", "enum"))
+        assertThat(VALID_READER_ID_CALLS).isEqualTo(definitions.enumSet("readerIdCall", "enum"))
+        assertThat(VALID_NESTED_CONTENTS)
+            .isEqualTo(
+                definitions.enumSet("fieldValidation", "properties", "nestedContent", "enum")
+            )
     }
 }

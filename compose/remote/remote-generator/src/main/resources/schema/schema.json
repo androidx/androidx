@@ -542,6 +542,10 @@
         "LIST"
       ]
     },
+    "readerIdCall": {
+      "type": "string",
+      "enum": ["NONE", "DECLARE_ID", "READ_ID"]
+    },
     "valueDomain": {
       "type": "object",
       "description": "Allowed signed 32-bit integer range/values or float-bit class.",
@@ -616,16 +620,85 @@
         "initialValueOpcode": { "$ref": "#/definitions/intOrHex" }
       }
     },
-    "fieldValidation": {
+    "validatorBitRange": {
       "type": "object",
       "additionalProperties": false,
+      "required": ["name", "lowBit", "bitCount"],
       "properties": {
+        "name": { "type": "string" },
+        "lowBit": { "type": "integer", "minimum": 0, "maximum": 31 },
+        "bitCount": { "type": "integer", "minimum": 1, "maximum": 32 },
+        "isSigned": { "type": "boolean" },
+        "idUse": { "$ref": "#/definitions/idUse" },
+        "domain": { "$ref": "#/definitions/valueDomain" }
+      }
+    },
+    "expandedField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type"],
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "presentIf": { "type": "string" },
+        "readerIdCall": { "$ref": "#/definitions/readerIdCall" },
         "idUse": { "$ref": "#/definitions/idUse" },
         "idUses": {
           "type": "array",
           "minItems": 1,
           "items": { "$ref": "#/definitions/idUse" }
-        }
+        },
+        "domain": { "$ref": "#/definitions/valueDomain" },
+        "limit": { "type": "string" }
+      }
+    },
+    "fieldValidation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "wireType": { "type": "string" },
+        "readerIdCall": { "$ref": "#/definitions/readerIdCall" },
+        "limit": { "type": "string" },
+        "nestedContent": {
+          "type": "string",
+          "enum": [
+            "NONE",
+            "PAINT_BUNDLE",
+            "PATH",
+            "FLOAT_EXPRESSION",
+            "MATRIX_EXPRESSION",
+            "INTEGER_EXPRESSION",
+            "ANIMATION_SPEC",
+            "PATTERN_BODY",
+            "SKIPPED_OPERATIONS"
+          ]
+        },
+        "domain": { "$ref": "#/definitions/valueDomain" },
+        "requiredValues": { "$ref": "#/definitions/valueDomain" },
+        "reservedMask": { "$ref": "#/definitions/intOrHex" },
+        "signedLength": { "type": "boolean" },
+        "minimumCount": { "type": "integer", "minimum": 0 },
+        "minimumLength": { "type": "integer", "minimum": 0 },
+        "tooShortNote": { "type": "string" },
+        "idUse": { "$ref": "#/definitions/idUse" },
+        "idUses": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/idUse" }
+        },
+        "bits": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/validatorBitRange" }
+        },
+        "expandedFields": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/expandedField" }
+        },
+        "paintOperationIdKind": { "$ref": "#/definitions/idKind" },
+        "paintOperationIdDereferenced": { "type": "boolean" },
+        "paintOperationIdAlsoDereferencedBy": { "type": "string" },
+        "paintOperationIdMutates": { "type": "boolean" },
+        "paintOperationIdAbsent": { "type": ["integer", "string"] }
       }
     }
   }
