@@ -63,7 +63,7 @@ class BufferTest {
 
     @After
     fun teardown() {
-        runCatching { device.destroy() }
+        val _ = runCatching { device.destroy() }
         webGpu.close()
         testScope.cancel()
         (dispatcher as? ExecutorCoroutineDispatcher)?.close()

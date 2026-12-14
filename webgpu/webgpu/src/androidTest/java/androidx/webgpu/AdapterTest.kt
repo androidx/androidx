@@ -177,9 +177,7 @@ class AdapterTest {
         assert(deviceFeatures.features.contains(featureToTest)) {
             "Device should have the requested feature: $featureToTest"
         }
-        runCatching {
-            device.destroy()
-        }
+        val _ = runCatching { device.destroy() }
     }
 
     /**
@@ -224,7 +222,7 @@ class AdapterTest {
             kDefaultLimits.getValue("maxBindGroups"),
             deviceLimits.maxBindGroups,
         )
-        runCatching { device.destroy() }
+        val _ = runCatching { device.destroy() }
     }
 
     /**

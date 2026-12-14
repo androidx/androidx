@@ -126,7 +126,7 @@ class RenderPassEncoderTest {
     fun teardown() {
         val gpu = webGpu
         if (::device.isInitialized && gpu != null) {
-            runCatching {
+            val _ = runCatching {
                 runBlocking {
                     gpu.execute { device.destroy() }
                 }
