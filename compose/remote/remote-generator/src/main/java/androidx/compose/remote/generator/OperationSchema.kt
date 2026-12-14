@@ -291,6 +291,12 @@ public class SchemaField(
     public val isMutated: Boolean = false,
     public val validation: SchemaFieldValidation? = null,
 ) {
+    init {
+        require(validation?.bits == null || bits.orEmpty().none { it.validation != null }) {
+            "Field '$name' must not specify both bits[].validation and validation.bits"
+        }
+    }
+
     public val effectiveLengthType: String
         get() = lengthType ?: "short"
 }
@@ -449,7 +455,8 @@ public class SchemaExpandedField(
  *   (use `role = "NONE"` to suppress inherited ID-use inference)
  * @property idUses multiple validator ID-use overrides when a field participates in several roles
  * @property bits validator bit ranges replacing [SchemaField.bits] (`null` falls back to
- *   [SchemaField.bits]; an empty list suppresses bit extraction)
+ *   [SchemaField.bits]; an empty list suppresses bit extraction; must not be combined with per-bit
+ *   [SchemaBitField.validation])
  * @property expandedFields sub-fields replacing validator decoding of the parent field (`null`
  *   means no expansion)
  * @property paintOperationIdKind validator `IdKind` for a paint-operation ID field that may carry a
@@ -498,6 +505,32 @@ public class SchemaFieldValidation(
         }
     }
 }
+
+/**
+ * Validator metadata attached to an individual [SchemaBitField] inside a packed field.
+ *
+ * Overrides [SchemaBitField.role] and [SchemaBitField.idKind] when [idUse] is set (use `role =
+ * "NONE"` to suppress inherited ID-use inference), and excludes the bit range from validator checks
+ * when [skip] is `true`. Mutually exclusive with [SchemaFieldValidation.bits] on the enclosing
+ * [SchemaField].
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public class SchemaBitFieldValidation(
+    public val domain: SchemaValueDomain? = null,
+    public val idUse: SchemaIdUse? = null,
+    public val skip: Boolean = false,
+)
+
+/**
+ * Validator metadata attached to a [SchemaSparseParam] in a sparse-encoded operation, overriding
+ * [SchemaSparseParam.role] and [SchemaSparseParam.idKind] when [idUse] is set.
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public class SchemaSparseParamValidation(
+    public val idUse: SchemaIdUse? = null,
+    public val limit: String? = null,
+    public val readerIdCall: String? = null,
+)
 
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class SchemaSkipConditionBranch(
@@ -556,6 +589,7 @@ public class SchemaBitField(
     public val enumValues: Map<String, Int>? = null,
     public val strictEnum: Boolean = false,
     public val whenBitSet: SchemaConditionalBitRange? = null,
+    public val validation: SchemaBitFieldValidation? = null,
 ) {
     public val lowBit: Int
         get() = range.substringBefore("..").toInt()
@@ -581,6 +615,7 @@ public class SchemaSparseParam(
     public val role: String? = null,
     public val idKind: String? = null,
     public val ignored: Boolean = false,
+    public val validation: SchemaSparseParamValidation? = null,
 )
 
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)

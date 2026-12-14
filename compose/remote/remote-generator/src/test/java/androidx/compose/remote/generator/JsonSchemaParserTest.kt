@@ -1098,6 +1098,77 @@ class JsonSchemaParserTest {
                 idUses = listOf(SchemaIdUse(role = "DEFINES")),
             )
         }
+        // Mutual exclusivity between bits[].validation and validation.bits in SchemaField.init
+        assertFailsWith<IllegalArgumentException> {
+            SchemaField(
+                name = "packed",
+                type = "int",
+                description = "",
+                enumValues = null,
+                bits =
+                    listOf(
+                        SchemaBitField(
+                            name = "b0",
+                            range = "0..3",
+                            validation = SchemaBitFieldValidation(skip = true),
+                        )
+                    ),
+                validation = SchemaFieldValidation(bits = emptyList()),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            SchemaField(
+                name = "packed",
+                type = "int",
+                description = "",
+                enumValues = null,
+                bits =
+                    listOf(
+                        SchemaBitField(
+                            name = "b0",
+                            range = "0..3",
+                            validation = SchemaBitFieldValidation(skip = true),
+                        )
+                    ),
+                validation =
+                    SchemaFieldValidation(
+                        bits =
+                            listOf(SchemaValidatorBitRange(name = "b0", lowBit = 0, bitCount = 4))
+                    ),
+            )
+        }
+        // Coexistence is allowed when validation.bits is null
+        val allowedCoexistence =
+            SchemaField(
+                name = "packed",
+                type = "int",
+                description = "",
+                enumValues = null,
+                bits =
+                    listOf(
+                        SchemaBitField(
+                            name = "b0",
+                            range = "0..3",
+                            validation = SchemaBitFieldValidation(skip = true),
+                        )
+                    ),
+                validation = SchemaFieldValidation(limit = "MAX_ITEMS"),
+            )
+        assertThat(allowedCoexistence.bits?.single()?.validation?.skip).isTrue()
+        assertThat(allowedCoexistence.validation?.limit).isEqualTo("MAX_ITEMS")
+        // Coexistence is also allowed when wire bits have no per-bit validation and
+        // validation.bits replaces validator bit extraction
+        val allowedWireBitsWithValidationBits =
+            SchemaField(
+                name = "packedOverride",
+                type = "int",
+                description = "",
+                enumValues = null,
+                bits = listOf(SchemaBitField(name = "b0", range = "0..3")),
+                validation = SchemaFieldValidation(bits = emptyList()),
+            )
+        assertThat(allowedWireBitsWithValidationBits.bits?.single()?.validation).isNull()
+        assertThat(allowedWireBitsWithValidationBits.validation?.bits).isEmpty()
     }
 
     /** A schema whose Header operation declares [tagsJson] as its supported tags. */
@@ -2149,6 +2220,430 @@ class JsonSchemaParserTest {
             .containsExactly(
                 "Operation Op field f validation has undeclared wireType 'path_effect'"
             )
+    }
+
+    @Test
+    fun parseAndValidate_bitFieldValidationPropertiesAndDefaults() {
+        val json =
+            baseSchemaJson(
+                operationsJson =
+                    """
+                    [
+                      {
+                        "id": 10,
+                        "name": "BitFieldSample",
+                        "fields": [
+                          {
+                            "name": "bitFlags",
+                            "type": "int",
+                            "bits": [
+                              {
+                                "name": "mode",
+                                "range": "0..3",
+                                "validation": {
+                                  "domain": { "range": "0..3" },
+                                  "idUse": {
+                                    "role": "REFERENCES",
+                                    "kind": "FLOAT",
+                                    "absentValues": [-1, "0xFFFFFFFF", "-0x2", "canonicalNan"],
+                                    "scope": "CONTAINER",
+                                    "isDereferenced": true,
+                                    "createsIfAbsent": false,
+                                    "encoding": "NAN_FLOAT",
+                                    "onlyIf": "mode != 0",
+                                    "firstApiLevel": 7,
+                                    "initialValueOpcode": "0x2A"
+                                  },
+                                  "skip": true
+                                }
+                              },
+                              {
+                                "name": "defaultBitVal",
+                                "range": "4..7",
+                                "validation": {}
+                              }
+                            ],
+                            "validation": { "reservedMask": "~0xFF" }
+                          }
+                        ]
+                      },
+                      { "id": 42, "name": "InitialValueTarget" }
+                    ]
+                    """
+                        .trimIndent()
+            )
+        assertThat(JsonSchemaParser.validate(json)).isEmpty()
+
+        val bitField = assertNotNull(parseJson(json).operationsByName["BitFieldSample"]).fields[0]
+        assertThat(bitField.validation?.reservedMask).isEqualTo(0xFF.inv())
+        val bitVal = assertNotNull(bitField.bits?.get(0)?.validation)
+        assertThat(bitVal.skip).isTrue()
+        assertThat(bitVal.domain?.rangeStart).isEqualTo(0)
+        assertThat(bitVal.domain?.rangeEnd).isEqualTo(3)
+        val bitIdUse = assertNotNull(bitVal.idUse)
+        assertThat(bitIdUse.role).isEqualTo("REFERENCES")
+        assertThat(bitIdUse.kind).isEqualTo("FLOAT")
+        assertThat(bitIdUse.absentValues).containsExactly(-1, -1, -2, 0x7FC00000).inOrder()
+        assertThat(bitIdUse.scope).isEqualTo("CONTAINER")
+        assertThat(bitIdUse.encoding).isEqualTo("NAN_FLOAT")
+        assertThat(bitIdUse.isDereferenced).isTrue()
+        assertThat(bitIdUse.createsIfAbsent).isFalse()
+        assertThat(bitIdUse.onlyIf).isEqualTo("mode != 0")
+        assertThat(bitIdUse.firstApiLevel).isEqualTo(7)
+        assertThat(bitIdUse.initialValueOpcode).isEqualTo(0x2A)
+
+        val defaultBitVal = assertNotNull(bitField.bits?.get(1)?.validation)
+        assertThat(defaultBitVal.domain).isNull()
+        assertThat(defaultBitVal.idUse).isNull()
+        assertThat(defaultBitVal.skip).isFalse()
+    }
+
+    @Test
+    fun parseAndValidate_fieldLevelValidationBitsOverrideAndSuppress() {
+        val json =
+            baseSchemaJson(
+                operationsJson =
+                    """
+                    [
+                      {
+                        "id": 10,
+                        "name": "BitFieldSample",
+                        "fields": [
+                          {
+                            "name": "overrideBits",
+                            "type": "int",
+                            "bits": [{ "name": "rawLow", "range": "0..7" }],
+                            "validation": {
+                              "bits": [{ "name": "valLow", "lowBit": 0, "bitCount": 8 }]
+                            }
+                          },
+                          {
+                            "name": "suppressBits",
+                            "type": "int",
+                            "bits": [{ "name": "rawLow", "range": "0..7" }],
+                            "validation": { "bits": [] }
+                          }
+                        ]
+                      }
+                    ]
+                    """
+                        .trimIndent()
+            )
+        assertThat(JsonSchemaParser.validate(json)).isEmpty()
+
+        val bitOp = assertNotNull(parseJson(json).operationsByName["BitFieldSample"])
+        val overrideField = bitOp.fields[0]
+        assertThat(overrideField.bits?.single()?.validation).isNull()
+        assertThat(overrideField.validation?.bits?.single()?.name).isEqualTo("valLow")
+
+        val suppressField = bitOp.fields[1]
+        assertThat(suppressField.bits?.single()?.validation).isNull()
+        assertThat(suppressField.validation?.bits).isEmpty()
+    }
+
+    @Test
+    fun parseAndValidate_sparseParamValidationPropertiesAndDefaults() {
+        val json =
+            baseSchemaJson(
+                operationsJson =
+                    """
+                    [
+                      {
+                        "id": 11,
+                        "name": "SparseSample",
+                        "encoding": "sparse",
+                        "sparseCountType": "short",
+                        "sparseKeyType": "short",
+                        "sparseParameters": [
+                          {
+                            "id": 1,
+                            "name": "colorId",
+                            "type": "int",
+                            "validation": {
+                              "idUse": {
+                                "role": "REFERENCES",
+                                "kind": "COLOR",
+                                "initialValueOpcode": 42
+                              },
+                              "limit": "MAX_COLORS",
+                              "readerIdCall": "DECLARE_ID"
+                            }
+                          },
+                          { "id": 2, "name": "defaultParamVal", "type": "int", "validation": {} },
+                          { "id": 3, "name": "noParamVal", "type": "int" }
+                        ]
+                      },
+                      { "id": 42, "name": "InitialValueTarget" }
+                    ]
+                    """
+                        .trimIndent()
+            )
+        assertThat(JsonSchemaParser.validate(json)).isEmpty()
+
+        val sparseOp = assertNotNull(parseJson(json).operationsByName["SparseSample"])
+        val spVal = assertNotNull(sparseOp.sparseParameters?.get(0)?.validation)
+        assertThat(spVal.idUse?.role).isEqualTo("REFERENCES")
+        assertThat(spVal.idUse?.kind).isEqualTo("COLOR")
+        assertThat(spVal.idUse?.initialValueOpcode).isEqualTo(42)
+        assertThat(spVal.limit).isEqualTo("MAX_COLORS")
+        assertThat(spVal.readerIdCall).isEqualTo("DECLARE_ID")
+
+        val defaultSpVal = assertNotNull(sparseOp.sparseParameters?.get(1)?.validation)
+        assertThat(defaultSpVal.idUse).isNull()
+        assertThat(defaultSpVal.limit).isNull()
+        assertThat(defaultSpVal.readerIdCall).isNull()
+
+        assertThat(sparseOp.sparseParameters?.get(2)?.validation).isNull()
+    }
+
+    @Test
+    fun parse_rejectsBitFieldValidationCoexistingWithValidationBits() {
+        for (validationBitsJson in
+            listOf("[]", """[{ "name": "b0", "lowBit": 0, "bitCount": 4 }]""")) {
+            val conflicting =
+                baseSchemaJson(
+                    operationsJson =
+                        """
+                        [
+                          {
+                            "id": 1,
+                            "name": "ConflictOp",
+                            "category": "drawing",
+                            "description": "Conflict",
+                            "addedVersion": 6,
+                            "fields": [
+                              {
+                                "name": "packed",
+                                "type": "int",
+                                "bits": [
+                                  {
+                                    "name": "plain",
+                                    "range": "0..3"
+                                  },
+                                  {
+                                    "name": "b1",
+                                    "range": "4..7",
+                                    "validation": {}
+                                  }
+                                ],
+                                "validation": {
+                                  "bits": $validationBitsJson
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                        """
+                            .trimIndent()
+                )
+            assertFailsWith<IllegalArgumentException>(
+                "Expected failure for validation.bits=$validationBitsJson"
+            ) {
+                parseJson(conflicting)
+            }
+            assertThat(JsonSchemaParser.validate(conflicting))
+                .containsExactly(
+                    "Operation ConflictOp field packed must not specify both " +
+                        "bits[].validation and validation.bits"
+                )
+        }
+    }
+
+    @Test
+    fun validate_checksBitFieldValidationSemantics() {
+        val json =
+            baseSchemaJson(
+                operationsJson =
+                    """
+                    [
+                      {
+                        "id": 1,
+                        "name": "BadBits",
+                        "fields": [
+                          {
+                            "name": "f",
+                            "type": "int",
+                            "bits": [
+                              {
+                                "name": "b0",
+                                "range": "0..3",
+                                "validation": {
+                                  "domain": { "floatBits": "bogus" },
+                                  "idUse": {
+                                    "role": "BOGUS_ROLE",
+                                    "kind": "BOGUS_KIND",
+                                    "scope": "GLOBAL",
+                                    "encoding": "RAW",
+                                    "initialValueOpcode": 99
+                                  }
+                                }
+                              }
+                            ],
+                            "validation": { "bits": [] }
+                          }
+                        ]
+                      }
+                    ]
+                    """
+                        .trimIndent()
+            )
+        assertThat(JsonSchemaParser.validate(json))
+            .containsExactly(
+                "Operation BadBits field f must not specify both " +
+                    "bits[].validation and validation.bits",
+                "Operation BadBits field f bit b0 validation domain has invalid floatBits 'bogus'",
+                "Operation BadBits field f bit b0 validation idUse has invalid role 'BOGUS_ROLE'",
+                "Operation BadBits field f bit b0 validation idUse has invalid kind 'BOGUS_KIND'",
+                "Operation BadBits field f bit b0 validation idUse has invalid scope 'GLOBAL'",
+                "Operation BadBits field f bit b0 validation idUse has invalid encoding 'RAW'",
+                "Operation BadBits field f bit b0 validation idUse.initialValueOpcode 99 " +
+                    "does not match any declared operation ID",
+            )
+    }
+
+    @Test
+    fun validate_checksSparseParamValidationSemantics() {
+        val json =
+            baseSchemaJson(
+                operationsJson =
+                    """
+                    [
+                      {
+                        "id": 2,
+                        "name": "BadSparse",
+                        "encoding": "sparse",
+                        "sparseCountType": "short",
+                        "sparseKeyType": "short",
+                        "sparseParameters": [
+                          {
+                            "id": 1,
+                            "name": "p",
+                            "type": "int",
+                            "validation": {
+                              "readerIdCall": "badCall",
+                              "idUse": { "role": "badRole", "initialValueOpcode": 88 }
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                    """
+                        .trimIndent()
+            )
+        assertThat(JsonSchemaParser.validate(json))
+            .containsExactly(
+                "Operation BadSparse sparse parameter p validation " +
+                    "has invalid readerIdCall 'badCall'",
+                "Operation BadSparse sparse parameter p validation " +
+                    "idUse has invalid role 'badRole'",
+                "Operation BadSparse sparse parameter p validation idUse.initialValueOpcode 88 " +
+                    "does not match any declared operation ID",
+            )
+    }
+
+    @Test
+    fun parseAndValidate_rejectMalformedBitFieldValidation() {
+        val malformedBitValidations =
+            listOf(
+                """{ "typo": 1 }""",
+                """{ "skip": "yes" }""",
+                """"not_an_object"""",
+                """{ "domain": "bad" }""",
+                """{ "domain": { "range": "1..0" } }""",
+                """{ "idUse": "bad" }""",
+                """{ "idUse": { "role": 1 } }""",
+            )
+        for (validation in malformedBitValidations) {
+            val json =
+                baseSchemaJson(
+                    operationsJson =
+                        """
+                        [
+                          {
+                            "id": 1,
+                            "name": "Op",
+                            "fields": [
+                              {
+                                "name": "f",
+                                "type": "int",
+                                "bits": [
+                                  { "name": "b", "range": "0..1", "validation": $validation }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                        """
+                            .trimIndent()
+                )
+            assertThat(JsonSchemaParser.validate(json).single()).startsWith("Operation Op: ")
+            assertFailsWith<SerializationException>("Expected failure for $validation") {
+                parseJson(json)
+            }
+        }
+    }
+
+    @Test
+    fun parseAndValidate_rejectMalformedSparseParamValidation() {
+        val malformedSparseValidations =
+            listOf(
+                """{ "extra": true }""",
+                """{ "limit": 1 }""",
+                """"not_an_object"""",
+                """{ "idUse": 1 }""",
+                """{ "idUse": { "absentValues": ["42"] } }""",
+                """{ "readerIdCall": 42 }""",
+            )
+        for (validation in malformedSparseValidations) {
+            val json =
+                baseSchemaJson(
+                    operationsJson =
+                        """
+                        [
+                          {
+                            "id": 1,
+                            "name": "Op",
+                            "encoding": "sparse",
+                            "sparseCountType": "short",
+                            "sparseKeyType": "short",
+                            "sparseParameters": [
+                              { "id": 1, "name": "p", "type": "int", "validation": $validation }
+                            ]
+                          }
+                        ]
+                        """
+                            .trimIndent()
+                )
+            assertThat(JsonSchemaParser.validate(json).single()).startsWith("Operation Op: ")
+            assertFailsWith<SerializationException>("Expected failure for $validation") {
+                parseJson(json)
+            }
+        }
+    }
+
+    @Test
+    fun validate_rejectsBlankSparseParamValidationLimit() {
+        val json =
+            baseSchemaJson(
+                operationsJson =
+                    """
+                    [
+                      {
+                        "id": 1,
+                        "name": "Op",
+                        "encoding": "sparse",
+                        "sparseCountType": "short",
+                        "sparseKeyType": "short",
+                        "sparseParameters": [
+                          { "id": 1, "name": "p", "type": "int", "validation": { "limit": "  " } }
+                        ]
+                      }
+                    ]
+                    """
+                        .trimIndent()
+            )
+        assertThat(JsonSchemaParser.validate(json))
+            .containsExactly("Operation Op sparse parameter p validation.limit must not be blank")
     }
 
     @Test

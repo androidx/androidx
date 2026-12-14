@@ -340,7 +340,8 @@
                 "idKind": { "type": "string" },
                 "ignored": { "type": "boolean" },
                 "defaultValue": { "type": "string" },
-                "description": { "type": "string" }
+                "description": { "type": "string" },
+                "validation": { "$ref": "#/definitions/sparseParamValidation" }
               }
             }
           },
@@ -448,7 +449,8 @@
                   "range": { "type": "string" }
                 }
               },
-              "description": { "type": "string" }
+              "description": { "type": "string" },
+              "validation": { "$ref": "#/definitions/bitFieldValidation" }
             }
           }
         },
@@ -699,6 +701,24 @@
         "paintOperationIdAlsoDereferencedBy": { "type": "string" },
         "paintOperationIdMutates": { "type": "boolean" },
         "paintOperationIdAbsent": { "type": ["integer", "string"] }
+      }
+    },
+    "bitFieldValidation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "domain": { "$ref": "#/definitions/valueDomain" },
+        "idUse": { "$ref": "#/definitions/idUse" },
+        "skip": { "type": "boolean" }
+      }
+    },
+    "sparseParamValidation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "idUse": { "$ref": "#/definitions/idUse" },
+        "limit": { "type": "string" },
+        "readerIdCall": { "$ref": "#/definitions/readerIdCall" }
       }
     }
   }

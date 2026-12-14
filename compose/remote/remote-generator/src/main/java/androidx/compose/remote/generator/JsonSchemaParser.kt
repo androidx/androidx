@@ -368,6 +368,11 @@ private class SchemaValidator(private val root: JsonObject) {
         ensure(!param.type.endsWith("[]") || param.lengthType != null) {
             "Sparse operation $opName array parameter ${param.name} must specify lengthType"
         }
+        val validation = param.validation ?: return
+        val validationOwner = "$owner validation"
+        checkNotBlank(validationOwner, "limit", validation.limit)
+        validation.idUse?.let { checkIdUse(validationOwner, it) }
+        checkOneOf(validationOwner, "readerIdCall", validation.readerIdCall, VALID_READER_ID_CALLS)
     }
 
     private fun checkConditionalSkip(
@@ -534,6 +539,14 @@ private class SchemaValidator(private val root: JsonObject) {
             ensure(bitRangeOrNull(whenBitSet.range) != null) {
                 "$bitOwner has invalid whenBitSet.range '${whenBitSet.range}'"
             }
+        }
+        for (bit in bits) {
+            val validation = bit.validation ?: continue
+            checkDomain("$owner bit ${bit.name} validation", validation.domain)
+            validation.idUse?.let { checkIdUse("$owner bit ${bit.name} validation", it) }
+        }
+        ensure(field.validation?.bits == null || bits.none { it.validation != null }) {
+            "$owner must not specify both bits[].validation and validation.bits"
         }
         field.validation?.let { checkFieldValidation("$owner validation", it, types) }
     }
@@ -702,6 +715,8 @@ internal val SCHEMA_JSON_DTOS: Map<String, SerialDescriptor> =
         "definitions/fieldValidation" to FieldValidationDto.serializer().descriptor,
         "definitions/validatorBitRange" to ValidatorBitRangeDto.serializer().descriptor,
         "definitions/expandedField" to ExpandedFieldDto.serializer().descriptor,
+        "definitions/bitFieldValidation" to BitFieldValidationDto.serializer().descriptor,
+        "definitions/sparseParamValidation" to SparseParamValidationDto.serializer().descriptor,
     )
 
 private val REQUIRED_TOP_LEVEL_KEYS =
@@ -1369,6 +1384,20 @@ private data class IdUseDto(
 }
 
 @Serializable
+private data class SparseParamValidationDto(
+    val idUse: IdUseDto? = null,
+    val limit: String? = null,
+    val readerIdCall: String? = null,
+) {
+    fun toSchemaSparseParamValidation(): SchemaSparseParamValidation =
+        SchemaSparseParamValidation(
+            idUse = idUse?.toSchemaIdUse(),
+            limit = limit,
+            readerIdCall = readerIdCall,
+        )
+}
+
+@Serializable
 private data class SparseParamDto(
     val id: StrictInt,
     val name: String,
@@ -1379,6 +1408,7 @@ private data class SparseParamDto(
     val role: String? = null,
     val idKind: String? = null,
     val ignored: StrictBoolean = false,
+    val validation: SparseParamValidationDto? = null,
 ) {
     fun toSchemaSparseParam(): SchemaSparseParam =
         SchemaSparseParam(
@@ -1391,6 +1421,7 @@ private data class SparseParamDto(
             role = role,
             idKind = idKind,
             ignored = ignored,
+            validation = validation?.toSchemaSparseParamValidation(),
         )
 }
 
@@ -1455,6 +1486,20 @@ private data class ConditionalRoleDto(
 }
 
 @Serializable
+private data class BitFieldValidationDto(
+    val domain: ValueDomainDto? = null,
+    val idUse: IdUseDto? = null,
+    val skip: StrictBoolean = false,
+) {
+    fun toSchemaBitFieldValidation(): SchemaBitFieldValidation =
+        SchemaBitFieldValidation(
+            domain = domain?.toSchemaValueDomain(),
+            idUse = idUse?.toSchemaIdUse(),
+            skip = skip,
+        )
+}
+
+@Serializable
 private data class BitFieldDto(
     val name: String,
     val range: String,
@@ -1466,6 +1511,7 @@ private data class BitFieldDto(
     @SerialName("enum") val enumValues: Map<String, IntOrHex>? = null,
     val strictEnum: StrictBoolean = false,
     val whenBitSet: ConditionalBitRangeDto? = null,
+    val validation: BitFieldValidationDto? = null,
 ) {
     fun toSchemaBitField(): SchemaBitField =
         SchemaBitField(
@@ -1479,6 +1525,7 @@ private data class BitFieldDto(
             enumValues = enumValues,
             strictEnum = strictEnum,
             whenBitSet = whenBitSet?.toSchemaConditionalBitRange(),
+            validation = validation?.toSchemaBitFieldValidation(),
         )
 }
 
