@@ -78,7 +78,9 @@ internal fun UiDevice.swipeRightToDismiss() {
 internal fun retryIfStale(block: () -> UiObject2): UiObject2 =
     block().let {
         try {
-            it.also { it.toString() }
+            it.also {
+                val _ = it.className
+            }
         } catch (e: StaleObjectException) {
             block()
         }

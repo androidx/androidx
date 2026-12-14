@@ -59,9 +59,6 @@ val OpenOnPhoneDialogScreen =
                         )
                     }
 
-                    val test = ""
-                    test.let { ExcludePaths.none { path -> it.contains(path) } }
-
                     val text = OpenOnPhoneDialogDefaults.text
                     val style = OpenOnPhoneDialogDefaults.curvedTextStyle
                     OpenOnPhoneDialog(
@@ -85,5 +82,3 @@ val OpenOnPhoneDialogScreen =
     }
 
 private const val OpenOnPhoneDialog = "OpenOnPhoneDialog"
-
-private val ExcludePaths = listOf("/material3/macrobenchmark/", "/material3/samples/")
