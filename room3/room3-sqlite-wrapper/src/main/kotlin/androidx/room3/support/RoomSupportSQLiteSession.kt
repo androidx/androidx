@@ -83,12 +83,18 @@ internal class RoomSupportSQLiteSession(val roomDatabase: RoomDatabase) {
         context: CoroutineContext,
         action: suspend CoroutineScope.() -> T,
     ): T {
+        var interrupted = Thread.interrupted()
         val result = AtomicReference<Result<T>>()
-        try {
-            runBlocking(context) {
-                withContext(NonCancellable) { result.set(runCatching { action() }) }
+        while (result.get() == null) {
+            try {
+                runBlocking(context) {
+                    withContext(NonCancellable) { result.set(runCatching { action() }) }
+                }
+            } catch (_: InterruptedException) {
+                interrupted = true
             }
-        } catch (_: InterruptedException) {
+        }
+        if (interrupted) {
             // Restore the interrupted flag
             Thread.currentThread().interrupt()
         }
