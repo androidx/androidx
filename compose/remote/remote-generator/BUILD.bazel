@@ -14,6 +14,7 @@
 
 load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 load("@rules_java//java:defs.bzl", "java_binary")
+load("@rules_kotlin//kotlin:core.bzl", "kt_compiler_plugin")
 load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library")
 load(":bazel/defs.bzl", "GENERATOR_JVM_FLAGS", "GENERATOR_MAIN_CLASS")
 
@@ -76,16 +77,28 @@ _RESOURCE_STRIP_PREFIX = (
     package_name() + "/src/main/resources" if package_name() else "src/main/resources"
 )
 
+kt_compiler_plugin(
+    name = "serialization_plugin",
+    compile_phase = True,
+    id = "org.jetbrains.kotlin.serialization",
+    stubs_phase = True,
+    deps = [
+        "@rules_kotlin//kotlin/compiler:kotlinx-serialization-compiler-plugin",
+    ],
+)
+
 kt_jvm_library(
     name = "remote_generator_lib",
     srcs = glob(["src/main/java/**/*.kt"]),
+    plugins = [":serialization_plugin"],
     resource_strip_prefix = _RESOURCE_STRIP_PREFIX,
     resources = glob(["src/main/resources/**"]),
     deps = [
         "@remote_generator_maven//:androidx_annotation_annotation_jvm",
         "@remote_generator_maven//:com_squareup_javapoet",
         "@remote_generator_maven//:com_squareup_kotlinpoet",
-        "@remote_generator_maven//:org_json_json",
+        "@remote_generator_maven//:org_jetbrains_kotlinx_kotlinx_serialization_core_jvm",
+        "@remote_generator_maven//:org_jetbrains_kotlinx_kotlinx_serialization_json_jvm",
         "@remote_generator_maven//:org_jspecify_jspecify",
     ],
 )

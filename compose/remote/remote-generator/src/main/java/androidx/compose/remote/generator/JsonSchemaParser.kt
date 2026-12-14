@@ -19,1188 +19,1192 @@ package androidx.compose.remote.generator
 import androidx.annotation.RestrictTo
 import java.io.InputStream
 import java.io.Reader
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlin.reflect.KProperty1
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.elementNames
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** Parser for the RemoteCompose operations JSON schema. */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public object JsonSchemaParser {
 
-    public fun parse(reader: Reader): OperationSchema {
-        return parseString(reader.readText())
-    }
+    public fun parse(reader: Reader): OperationSchema = parseString(reader.readText())
 
-    public fun parse(inputStream: InputStream): OperationSchema {
-        return parseString(inputStream.bufferedReader().readText())
-    }
+    public fun parse(inputStream: InputStream): OperationSchema =
+        parseString(inputStream.bufferedReader().readText())
 
-    public fun parseString(jsonText: String): OperationSchema {
-        val root = JSONObject(jsonText)
-        return parseJsonObject(root)
-    }
-
-    internal fun parseJsonObject(root: JSONObject): OperationSchema {
-        val schemaVersion = root.optString("schemaVersion", "1.0.0")
-        val targetApiLevel = root.optInt("targetApiLevel", 8)
-
-        val types = mutableMapOf<String, SchemaTypeDefinition>()
-        if (root.has("types")) {
-            val typesObj = root.getJSONObject("types")
-            for (key in typesObj.keys()) {
-                val typeObj = typesObj.getJSONObject(key)
-                types[key] =
-                    SchemaTypeDefinition(
-                        name = key,
-                        wire = typeObj.optString("wire", ""),
-                        base = if (typeObj.has("base")) typeObj.getString("base") else null,
-                        description = typeObj.optString("description", ""),
-                    )
-            }
-        }
-
-        val categories = mutableListOf<SchemaCategory>()
-        if (root.has("categories")) {
-            val catArray = root.getJSONArray("categories")
-            for (i in 0 until catArray.length()) {
-                val catObj = catArray.getJSONObject(i)
-                categories.add(
-                    SchemaCategory(
-                        name = catObj.optString("name", ""),
-                        description = catObj.optString("description", ""),
-                    )
-                )
-            }
-        }
-
-        val structs = mutableMapOf<String, SchemaStruct>()
-        if (root.has("structs")) {
-            val structsObj = root.getJSONObject("structs")
-            for (key in structsObj.keys()) {
-                val sObj = structsObj.getJSONObject(key)
-                val sDesc = sObj.optString("description", "")
-                val sFields = mutableListOf<SchemaField>()
-                if (sObj.has("fields")) {
-                    val fArray = sObj.getJSONArray("fields")
-                    for (idx in 0 until fArray.length()) {
-                        sFields.add(parseField(fArray.getJSONObject(idx)))
-                    }
-                }
-                structs[key] = SchemaStruct(name = key, description = sDesc, fields = sFields)
-            }
-        }
-
-        val paintCommands = mutableMapOf<Int, SchemaPaintCommand>()
-        if (root.has("paintCommands")) {
-            val pcObj = root.getJSONObject("paintCommands")
-            for (key in pcObj.keys()) {
-                val cmdObj = pcObj.getJSONObject(key)
-                val id = cmdObj.getInt("id")
-                val desc = cmdObj.optString("description", "")
-                val fields = mutableListOf<SchemaField>()
-                if (cmdObj.has("fields")) {
-                    val fArray = cmdObj.getJSONArray("fields")
-                    for (idx in 0 until fArray.length()) {
-                        fields.add(parseField(fArray.getJSONObject(idx)))
-                    }
-                }
-                val wireFormat =
-                    if (cmdObj.has("wireFormat")) cmdObj.getString("wireFormat") else null
-                paintCommands[id] =
-                    SchemaPaintCommand(
-                        id = id,
-                        name = key,
-                        description = desc,
-                        fields = fields,
-                        wireFormat = wireFormat,
-                    )
-            }
-        }
-
-        val rpnOperators =
-            if (root.has("rpnOperators")) {
-                parseRpnOperatorTable(root.getJSONObject("rpnOperators"))
-            } else null
-
-        val intRpnOperators =
-            if (root.has("intRpnOperators")) {
-                parseRpnOperatorTable(root.getJSONObject("intRpnOperators"))
-            } else null
-
-        val systemVariables = mutableListOf<SchemaSystemVariable>()
-        if (root.has("systemVariables")) {
-            val svArray = root.getJSONArray("systemVariables")
-            for (idx in 0 until svArray.length()) {
-                val svObj = svArray.getJSONObject(idx)
-                systemVariables.add(
-                    SchemaSystemVariable(
-                        id = svObj.getInt("id"),
-                        name = svObj.getString("name"),
-                        type = svObj.getString("type"),
-                        description = svObj.optString("description", ""),
-                        isTime = svObj.optBoolean("isTime", false),
-                    )
-                )
-            }
-        }
-
-        val pathCommands = mutableMapOf<Int, SchemaPathCommand>()
-        if (root.has("pathCommands")) {
-            val pcObj = root.getJSONObject("pathCommands")
-            for (key in pcObj.keys()) {
-                val cmdObj = pcObj.getJSONObject(key)
-                val id = cmdObj.getInt("id")
-                val desc = cmdObj.optString("description", "")
-                val leadingPaddingFloats = cmdObj.optInt("leadingPaddingFloats", 0)
-                val fields = mutableListOf<SchemaField>()
-                if (cmdObj.has("fields")) {
-                    val fArray = cmdObj.getJSONArray("fields")
-                    for (idx in 0 until fArray.length()) {
-                        fields.add(parseField(fArray.getJSONObject(idx)))
-                    }
-                }
-                pathCommands[id] =
-                    SchemaPathCommand(
-                        id = id,
-                        name = key,
-                        description = desc,
-                        fields = fields,
-                        leadingPaddingFloats = leadingPaddingFloats,
-                    )
-            }
-        }
-
-        val headerConstants = mutableMapOf<String, Map<String, Int>>()
-        if (root.has("headerConstants")) {
-            val hcObj = root.getJSONObject("headerConstants")
-            for (groupKey in hcObj.keys()) {
-                val groupObj = hcObj.getJSONObject(groupKey)
-                val entries = linkedMapOf<String, Int>()
-                for (constKey in groupObj.keys()) {
-                    entries[constKey] = groupObj.getInt(constKey)
-                }
-                headerConstants[groupKey] = entries
-            }
-        }
-
-        val visibilityConstants = linkedMapOf<String, Int>()
-        if (root.has("visibilityConstants")) {
-            val vcObj = root.getJSONObject("visibilityConstants")
-            for (constKey in vcObj.keys()) {
-                visibilityConstants[constKey] = vcObj.getInt(constKey)
-            }
-        }
-
-        val graphicsLayerConstants = parseGraphicsLayerConstants(root)
-
-        val idEncoding =
-            if (root.has("idEncoding")) {
-                val obj = root.getJSONObject("idEncoding")
-                SchemaIdEncoding(
-                    nanPrefix = obj.getInt("nanPrefix"),
-                    payloadMask = obj.getInt("payloadMask"),
-                    startId = obj.getInt("startId"),
-                    regionMask = obj.getInt("regionMask"),
-                    regionSubIdMask = obj.getInt("regionSubIdMask"),
-                    regionSystem = obj.getInt("regionSystem"),
-                    regionVariable = obj.getInt("regionVariable"),
-                    regionArray = obj.getInt("regionArray"),
-                    regionOperation = obj.getInt("regionOperation"),
-                    longIdOffset = obj.getLong("longIdOffset"),
-                    ptrDereference = obj.getInt("ptrDereference"),
-                    valueMask = obj.getInt("valueMask"),
-                    macroLocalStartId = obj.getInt("macroLocalStartId"),
-                    macroLocalEndId = obj.getInt("macroLocalEndId"),
-                    nanExponent = obj.optInt("nanExponent", 0x7F800000),
-                    noId = obj.optInt("noId", -1),
-                )
-            } else null
-
-        val animationSpec =
-            if (root.has("animationSpec")) {
-                val obj = root.getJSONObject("animationSpec")
-                val easingsArr = obj.getJSONArray("easings")
-                val easings =
-                    (0 until easingsArr.length()).map { idx ->
-                        val eObj = easingsArr.getJSONObject(idx)
-                        val aliases =
-                            if (eObj.has("aliases")) {
-                                val aArr = eObj.getJSONArray("aliases")
-                                (0 until aArr.length()).map { aArr.getString(it) }
-                            } else emptyList()
-                        val pts =
-                            if (eObj.has("cubicControlPoints")) {
-                                val pArr = eObj.getJSONArray("cubicControlPoints")
-                                FloatArray(pArr.length()) { pArr.getDouble(it).toFloat() }
-                            } else null
-                        SchemaAnimationEasing(
-                            id = eObj.getInt("id"),
-                            name = eObj.getString("name"),
-                            aliases = aliases,
-                            cubicControlPoints = pts,
-                        )
-                    }
-                val bitsArr = obj.getJSONArray("flagsBits")
-                val flagsBits =
-                    (0 until bitsArr.length()).map { idx ->
-                        val bObj = bitsArr.getJSONObject(idx)
-                        SchemaBitField(
-                            name = bObj.getString("name"),
-                            range = bObj.getString("range"),
-                            description = bObj.optString("description", ""),
-                        )
-                    }
-                SchemaAnimationSpec(easings = easings, flagsBits = flagsBits)
-            } else null
-
-        val pathEffects =
-            if (root.has("pathEffects")) {
-                val obj = root.getJSONObject("pathEffects")
-                val typesArr = obj.getJSONArray("types")
-                val effectTypes =
-                    (0 until typesArr.length()).map { idx ->
-                        val tObj = typesArr.getJSONObject(idx)
-                        val fArr = tObj.getJSONArray("fields")
-                        val fields =
-                            (0 until fArr.length()).map { parseField(fArr.getJSONObject(it)) }
-                        SchemaPathEffectType(
-                            id = tObj.getInt("id"),
-                            name = tObj.getString("name"),
-                            constName = tObj.getString("constName"),
-                            fields = fields,
-                        )
-                    }
-                SchemaPathEffects(
-                    maxDashIntervals = obj.getInt("maxDashIntervals"),
-                    maxNestingDepth = obj.getInt("maxNestingDepth"),
-                    types = effectTypes,
-                )
-            } else null
-
-        val operations = mutableListOf<SchemaOperation>()
-        if (root.has("operations")) {
-            val opsArray = root.getJSONArray("operations")
-            for (i in 0 until opsArray.length()) {
-                val opObj = opsArray.getJSONObject(i)
-                val id = opObj.getInt("id")
-                val name = opObj.getString("name")
-                val category = opObj.optString("category", "")
-                val description = opObj.optString("description", "")
-                val addedVersion = opObj.optInt("addedVersion", 6)
-                val isContainer = opObj.optBoolean("isContainer", false)
-                val isContainerEnd = opObj.optBoolean("isContainerEnd", false)
-                val closedBy = if (opObj.has("closedBy")) opObj.getString("closedBy") else null
-                val allowedChildren =
-                    if (opObj.has("allowedChildren")) {
-                        val acArray = opObj.getJSONArray("allowedChildren")
-                        (0 until acArray.length()).map { acArray.getString(it) }
-                    } else null
-
-                val fields = mutableListOf<SchemaField>()
-                if (opObj.has("fields")) {
-                    val fieldsArray = opObj.getJSONArray("fields")
-                    for (j in 0 until fieldsArray.length()) {
-                        fields.add(parseField(fieldsArray.getJSONObject(j)))
-                    }
-                }
-
-                val extensions =
-                    if (opObj.has("extensions")) {
-                        val extObj = opObj.getJSONObject("extensions")
-                        val extType = extObj.optString("type", "")
-                        val tagType = extObj.optString("tagType", "short")
-                        val supportedTags = mutableListOf<SchemaTag>()
-                        if (extObj.has("supportedTags")) {
-                            val tagsArray = extObj.getJSONArray("supportedTags")
-                            for (k in 0 until tagsArray.length()) {
-                                val tagObj = tagsArray.getJSONObject(k)
-                                supportedTags.add(
-                                    SchemaTag(
-                                        name = tagObj.getString("name"),
-                                        tag = tagObj.getInt("tag"),
-                                        type = tagObj.optString("type", "int"),
-                                        description = tagObj.optString("description", ""),
-                                    )
-                                )
-                            }
-                        }
-                        SchemaExtension(
-                            type = extType,
-                            tagType = tagType,
-                            supportedTags = supportedTags,
-                        )
-                    } else null
-
-                val profiles =
-                    if (opObj.has("profiles")) {
-                        val arr = opObj.getJSONArray("profiles")
-                        (0 until arr.length()).map { arr.getString(it) }
-                    } else {
-                        listOf("baseline")
-                    }
-
-                val opCodeName =
-                    if (opObj.has("opCodeName")) opObj.getString("opCodeName") else null
-                val javaClassName =
-                    if (opObj.has("javaClass")) opObj.getString("javaClass") else null
-                val isDrawOperation = opObj.optBoolean("isDrawOperation", false)
-                val isLazyDeclaration = opObj.optBoolean("isLazyDeclaration", false)
-
-                val restrictToLibraryGroup = opObj.optBoolean("restrictToLibraryGroup", true)
-                val encoding = if (opObj.has("encoding")) opObj.getString("encoding") else null
-                val sparseCountType =
-                    if (opObj.has("sparseCountType")) opObj.getString("sparseCountType") else null
-                val sparseKeyType =
-                    if (opObj.has("sparseKeyType")) opObj.getString("sparseKeyType") else null
-                val sparseParameters =
-                    if (opObj.has("sparseParameters")) {
-                        val spArray = opObj.getJSONArray("sparseParameters")
-                        (0 until spArray.length()).map { idx ->
-                            val spObj = spArray.getJSONObject(idx)
-                            SchemaSparseParam(
-                                id = spObj.getInt("id"),
-                                name = spObj.getString("name"),
-                                type = spObj.getString("type"),
-                                defaultValue =
-                                    if (spObj.has("defaultValue")) spObj.getString("defaultValue")
-                                    else null,
-                                description = spObj.optString("description", ""),
-                                lengthType =
-                                    if (spObj.has("lengthType")) spObj.getString("lengthType")
-                                    else null,
-                                role = if (spObj.has("role")) spObj.getString("role") else null,
-                                idKind =
-                                    if (spObj.has("idKind")) spObj.getString("idKind") else null,
-                                ignored = spObj.optBoolean("ignored", false),
-                            )
-                        }
-                    } else null
-
-                val conditionalSkip =
-                    if (opObj.has("conditionalSkip")) {
-                        val csObj = opObj.getJSONObject("conditionalSkip")
-                        val condsArr = csObj.getJSONArray("conditions")
-                        val branches =
-                            (0 until condsArr.length()).map { idx ->
-                                val cObj = condsArr.getJSONObject(idx)
-                                SchemaSkipConditionBranch(
-                                    whenValue = cObj.getInt("when"),
-                                    name = cObj.getString("name"),
-                                    target = cObj.getString("target"),
-                                    op = cObj.getString("op"),
-                                )
-                            }
-                        SchemaConditionalSkip(
-                            conditionField = csObj.getString("conditionField"),
-                            conditionBits = csObj.getString("conditionBits"),
-                            conditionSigned = csObj.optBoolean("conditionSigned", true),
-                            valueField = csObj.getString("valueField"),
-                            lengthField = csObj.getString("lengthField"),
-                            payloadField = csObj.getString("payloadField"),
-                            unknownConditionSkips =
-                                csObj.optBoolean("unknownConditionSkips", false),
-                            conditions = branches,
-                        )
-                    } else null
-
-                operations.add(
-                    SchemaOperation(
-                        id = id,
-                        name = name,
-                        category = category,
-                        description = description,
-                        addedVersion = addedVersion,
-                        isContainer = isContainer,
-                        isContainerEnd = isContainerEnd,
-                        closedBy = closedBy,
-                        fields = fields,
-                        extensions = extensions,
-                        profiles = profiles,
-                        opCodeName = opCodeName,
-                        restrictToLibraryGroup = restrictToLibraryGroup,
-                        encoding = encoding,
-                        sparseCountType = sparseCountType,
-                        sparseKeyType = sparseKeyType,
-                        sparseParameters = sparseParameters,
-                        allowedChildren = allowedChildren,
-                        conditionalSkip = conditionalSkip,
-                        javaClassName = javaClassName,
-                        isDrawOperation = isDrawOperation,
-                        isLazyDeclaration = isLazyDeclaration,
-                    )
-                )
-            }
-        }
-
-        val reservedOpcodes = mutableListOf<SchemaReservedOpcode>()
-        if (root.has("reservedOpcodes")) {
-            val resArray = root.getJSONArray("reservedOpcodes")
-            for (i in 0 until resArray.length()) {
-                val rObj = resArray.getJSONObject(i)
-                val rProfiles =
-                    if (rObj.has("profiles")) {
-                        val pArr = rObj.getJSONArray("profiles")
-                        (0 until pArr.length()).map { pArr.getString(it) }
-                    } else emptyList()
-                reservedOpcodes.add(
-                    SchemaReservedOpcode(
-                        id = rObj.getInt("id"),
-                        name = rObj.getString("name"),
-                        opCodeName = rObj.getString("opCodeName"),
-                        profiles = rProfiles,
-                        description = rObj.optString("description", ""),
-                    )
-                )
-            }
-        }
-
-        return OperationSchema(
-            schemaVersion = schemaVersion,
-            targetApiLevel = targetApiLevel,
-            types = types,
-            categories = categories,
-            operations = operations,
-            structs = structs,
-            paintCommands = paintCommands,
-            rpnOperators = rpnOperators,
-            intRpnOperators = intRpnOperators,
-            pathCommands = pathCommands,
-            systemVariables = systemVariables,
-            headerConstants = headerConstants,
-            visibilityConstants = visibilityConstants,
-            idEncoding = idEncoding,
-            animationSpec = animationSpec,
-            pathEffects = pathEffects,
-            reservedOpcodes = reservedOpcodes,
-            graphicsLayerConstants = graphicsLayerConstants,
-        )
-    }
-
-    private fun parseRpnOperatorTable(rpnObj: JSONObject): SchemaRpnOperatorTable {
-        val offset = rpnObj.getInt("offset")
-        val opsArray = rpnObj.getJSONArray("operators")
-        val opsList = mutableListOf<SchemaRpnOperator>()
-        for (idx in 0 until opsArray.length()) {
-            val opObj = opsArray.getJSONObject(idx)
-            opsList.add(
-                SchemaRpnOperator(
-                    id = opObj.getInt("id"),
-                    name = opObj.getString("name"),
-                    symbol = opObj.optString("symbol", ""),
-                    arity = opObj.optInt("arity", 1),
-                    addedVersion = opObj.optInt("addedVersion", 6),
-                    description = opObj.optString("description", ""),
-                )
-            )
-        }
-        return SchemaRpnOperatorTable(offset = offset, operators = opsList)
-    }
+    public fun parseString(jsonText: String): OperationSchema =
+        decodeStrict(SchemaDto.serializer(), readStrictJson(jsonText)).toOperationSchema()
 
     /**
-     * Validates the structural integrity and semantic consistency of a parsed operations schema.
-     * Returns a list of validation error messages, or an empty list if validation passes.
+     * Validates the structural integrity and semantic consistency of an operations schema JSON
+     * string. Returns a list of validation error messages, or an empty list if validation passes.
      */
-    internal fun validate(root: JSONObject): List<String> {
-        val errors = mutableListOf<String>()
-
-        // 1. Required top-level properties
-        for (req in
-            listOf("schemaVersion", "targetApiLevel", "types", "categories", "operations")) {
-            if (!root.has(req)) {
-                errors.add("Missing required top-level property: $req")
+    internal fun validate(jsonText: String): List<String> {
+        val root =
+            try {
+                readStrictJson(jsonText)
+            } catch (e: SerializationException) {
+                return listOf("Invalid JSON: ${e.message}")
             }
+        if (root !is JsonObject) return listOf("Schema root must be a JSON object")
+        val missing = REQUIRED_TOP_LEVEL_KEYS.filter { it !in root }
+        if (missing.isNotEmpty()) return missing.map { "Missing required top-level property: $it" }
+        return SchemaValidator(root).validate()
+    }
+}
+
+/**
+ * Checks one schema document. Each top-level section, and each entry of the sections that list
+ * types, structs, operations or commands, is decoded on its own through [SchemaDto], the same way
+ * [JsonSchemaParser.parseString] decodes the whole document. A malformed entry is therefore
+ * reported once, with the decoder's own message, and does not hide problems in other entries. The
+ * cross-reference and range checks then run on the decoded DTOs.
+ */
+private class SchemaValidator(private val root: JsonObject) {
+    private val errors = mutableListOf<String>()
+    private val declaredTypes = mutableSetOf<String>()
+    private val operationIds = mutableSetOf<Int>()
+    private val operationNames = mutableSetOf<String>()
+    private val operationOpCodeNames = mutableSetOf<String>()
+
+    @OptIn(ExperimentalSerializationApi::class)
+    fun validate(): List<String> {
+        for (key in root.keys - SchemaDto.serializer().descriptor.elementNames.toSet()) {
+            errors.add("Schema has unknown key '$key'")
         }
-        if (errors.isNotEmpty()) return errors
-
-        // 2. Types & structs catalog
-        val typesObj = root.getJSONObject("types")
-        val declaredTypes = typesObj.keys().asSequence().toMutableSet()
-        if (root.has("structs")) {
-            val structsObj = root.getJSONObject("structs")
-            declaredTypes.addAll(structsObj.keys().asSequence())
-            for (structName in structsObj.keys()) {
-                val structObj = structsObj.getJSONObject(structName)
-                if (structObj.has("fields")) {
-                    validateFieldsArray(
-                        owner = "Struct $structName",
-                        fArray = structObj.getJSONArray("fields"),
-                        declaredTypes = declaredTypes,
-                        errors = errors,
-                    )
-                }
-            }
+        section(SchemaDto::schemaVersion)
+        section(SchemaDto::targetApiLevel)
+        declaredTypes += entries(SchemaDto::types) { "Type $it" }.keys
+        items(SchemaDto::categories, CategoryDto.serializer(), "Category")
+        val structs = entries(SchemaDto::structs) { "Struct $it" }
+        val operations = items(SchemaDto::operations, OperationDto.serializer(), "Operation")
+        declaredTypes += structs.keys
+        for ((name, struct) in structs) {
+            if (struct != null) checkFields("Struct $name", struct.fields)
         }
-
-        // 3. Operations validation
-        val opsArray = root.getJSONArray("operations")
-        val seenIds = mutableSetOf<Int>()
-        val seenNames = mutableSetOf<String>()
-        val seenOpCodeNames = mutableSetOf<String>()
-        var prevId = -1
-
-        for (i in 0 until opsArray.length()) {
-            val op = opsArray.getJSONObject(i)
-            val id = op.getInt("id")
-            val name = op.getString("name")
-            val opCodeName =
-                if (op.has("opCodeName")) {
-                    val explicit = op.opt("opCodeName") as? String
-                    if (explicit.isNullOrBlank()) {
-                        errors.add("Operation $name has blank or non-string opCodeName")
-                        null
-                    } else {
-                        explicit
-                    }
-                } else {
-                    SchemaOperation.toScreamingSnakeCase(name)
-                }
-            if (opCodeName != null && !seenOpCodeNames.add(opCodeName)) {
-                errors.add("Duplicate operation opCodeName: $opCodeName ($name)")
-            }
-
-            if (id !in 0..255) {
-                errors.add("Operation $name has invalid ID $id (must be 0..255)")
-            }
-            if (id <= prevId) {
-                errors.add("Operations not sorted: $name ($id) <= previous ID $prevId at index $i")
-            }
-            prevId = id
-
-            if (!seenIds.add(id)) {
-                errors.add("Duplicate operation ID: $id ($name)")
-            }
-            if (!seenNames.add(name)) {
-                errors.add("Duplicate operation name: $name")
-            }
-            if (op.has("javaClass")) {
-                val jc = op.opt("javaClass") as? String
-                if (jc.isNullOrBlank()) {
-                    errors.add("Operation $name has blank or non-string javaClass")
-                }
-            }
-
-            if (op.has("fields")) {
-                validateFieldsArray(
-                    owner = "Operation $name",
-                    fArray = op.getJSONArray("fields"),
-                    declaredTypes = declaredTypes,
-                    errors = errors,
-                )
-            }
-            if (op.has("sparseCountType")) {
-                val sct = op.getString("sparseCountType")
-                if (sct !in VALID_LENGTH_TYPES) {
-                    errors.add("Operation $name has invalid sparseCountType '$sct'")
-                }
-            }
-            if (op.has("sparseKeyType")) {
-                val skt = op.getString("sparseKeyType")
-                if (skt !in VALID_LENGTH_TYPES) {
-                    errors.add("Operation $name has invalid sparseKeyType '$skt'")
-                }
-            }
-            if (op.has("sparseParameters")) {
-                val spArray = op.getJSONArray("sparseParameters")
-                for (j in 0 until spArray.length()) {
-                    val sp = spArray.getJSONObject(j)
-                    val spName = sp.getString("name")
-                    val spType = sp.getString("type")
-                    if (!isDeclaredSchemaType(spType, declaredTypes)) {
-                        errors.add(
-                            "Operation $name sparse parameter $spName has undeclared type '$spType'"
-                        )
-                    }
-                    if (sp.has("lengthType")) {
-                        val lt = sp.getString("lengthType")
-                        if (lt !in VALID_LENGTH_TYPES) {
-                            errors.add(
-                                "Operation $name sparse parameter $spName has invalid lengthType '$lt'"
-                            )
-                        }
-                    }
-                }
-            }
-            for (boolKey in listOf("isDrawOperation", "isLazyDeclaration")) {
-                if (op.has(boolKey) && op.opt(boolKey) !is Boolean) {
-                    errors.add("Operation $name $boolKey must be a boolean")
-                }
-            }
-            if (op.optBoolean("isContainer", false) && !op.has("closedBy")) {
-                errors.add("Container operation $name must specify closedBy")
-            }
-            if (op.has("conditionalSkip")) {
-                val cs = op.getJSONObject("conditionalSkip")
-                val declaredFieldNames =
-                    if (op.has("fields")) {
-                        val fa = op.getJSONArray("fields")
-                        (0 until fa.length()).map { fa.getJSONObject(it).getString("name") }.toSet()
-                    } else emptySet()
-                for (refKey in
-                    listOf("conditionField", "valueField", "lengthField", "payloadField")) {
-                    val refField = cs.optString(refKey, "")
-                    if (refField !in declaredFieldNames) {
-                        errors.add(
-                            "Operation $name conditionalSkip.$refKey references missing field '$refField'"
-                        )
-                    }
-                }
-                if (cs.has("conditions")) {
-                    val cArr = cs.getJSONArray("conditions")
-                    for (cIdx in 0 until cArr.length()) {
-                        val cObj = cArr.getJSONObject(cIdx)
-                        val target = cObj.optString("target", "")
-                        if (target !in setOf("apiLevel", "profiles")) {
-                            errors.add(
-                                "Operation $name conditionalSkip condition has invalid target '$target'"
-                            )
-                        }
-                        val condOp = cObj.optString("op", "")
-                        if (condOp !in setOf("<", ">", "==", "!=", "mask_any", "mask_none")) {
-                            errors.add(
-                                "Operation $name conditionalSkip condition has invalid op '$condOp'"
-                            )
-                        }
-                    }
-                }
-            }
-            val isSparseEncoding = op.optString("encoding", "") == "sparse"
-            val hasSparseParameters = op.has("sparseParameters")
-            if (hasSparseParameters && !isSparseEncoding) {
-                errors.add("Operation $name declares sparseParameters without encoding == 'sparse'")
-            }
-            if (isSparseEncoding || hasSparseParameters) {
-                if (!op.has("sparseCountType")) {
-                    errors.add("Sparse operation $name must specify sparseCountType")
-                }
-                if (!op.has("sparseKeyType")) {
-                    errors.add("Sparse operation $name must specify sparseKeyType")
-                }
-                if (hasSparseParameters) {
-                    val spArr = op.getJSONArray("sparseParameters")
-                    for (spIdx in 0 until spArr.length()) {
-                        val spObj = spArr.getJSONObject(spIdx)
-                        if (spObj.getString("type").endsWith("[]") && !spObj.has("lengthType")) {
-                            errors.add(
-                                "Sparse operation $name array parameter ${spObj.getString("name")} must specify lengthType"
-                            )
-                        }
-                    }
+        checkOperations(operations)
+        checkCommands(SchemaDto::paintCommands, "PaintCommand", "paint command")
+        for (property in listOf(SchemaDto::rpnOperators, SchemaDto::intRpnOperators)) {
+            val table = section(property) ?: continue
+            checkUniqueIds("${property.name} operator", table.operators, { it.id }, { it.name })
+        }
+        checkCommands(SchemaDto::pathCommands, "PathCommand", "path command")
+        section(SchemaDto::systemVariables)?.let { variables ->
+            checkUniqueIds("system variable", variables, { it.id }, { it.name })
+            val names = mutableSetOf<String>()
+            for (variable in variables) {
+                ensure(names.add(variable.name)) {
+                    "Duplicate system variable name: ${variable.name}"
                 }
             }
         }
-
-        // 4. Reference integrity for closedBy
-        for (i in 0 until opsArray.length()) {
-            val op = opsArray.getJSONObject(i)
-            if (op.has("closedBy")) {
-                val closedBy = op.getString("closedBy")
-                if (closedBy !in seenNames) {
-                    errors.add(
-                        "Operation ${op.getString("name")} references non-existent closedBy '$closedBy'"
-                    )
+        section(SchemaDto::headerConstants)
+        section(SchemaDto::visibilityConstants)
+        section(SchemaDto::graphicsLayerConstants)
+        section(SchemaDto::idEncoding)
+        section(SchemaDto::animationSpec)?.let { spec ->
+            checkUniqueIds("animationSpec easing", spec.easings, { it.id }, { it.name })
+            for (bit in spec.flagsBits) {
+                ensure(bitRangeOrNull(bit.range) != null) {
+                    "Invalid animationSpec.flagsBits range '${bit.range}'"
                 }
             }
         }
-
-        // 5. Paint commands validation
-        if (root.has("paintCommands")) {
-            val pcObj = root.getJSONObject("paintCommands")
-            val pcIds = mutableSetOf<Int>()
-            for (key in pcObj.keys()) {
-                val cmdObj = pcObj.getJSONObject(key)
-                val cmdId = cmdObj.getInt("id")
-                if (!pcIds.add(cmdId)) {
-                    errors.add("Duplicate paint command ID: $cmdId ($key)")
-                }
-                if (cmdObj.has("fields")) {
-                    validateFieldsArray(
-                        owner = "PaintCommand $key",
-                        fArray = cmdObj.getJSONArray("fields"),
-                        declaredTypes = declaredTypes,
-                        errors = errors,
-                    )
-                }
-            }
+        section(SchemaDto::pathEffects)?.let { effects ->
+            checkUniqueIds("pathEffects type", effects.types, { it.id }, { it.name })
+            // Path effects such as Compose and Sum embed child path effects, so their fields may
+            // use this self-referencing type in addition to the declared ones.
+            val types = declaredTypes + "path_effect"
+            for (type in effects.types) checkFields("PathEffect ${type.name}", type.fields, types)
         }
-
-        // 6. RPN operators validation
-        for (rpnKey in listOf("rpnOperators", "intRpnOperators")) {
-            if (root.has(rpnKey)) {
-                val rpnObj = root.getJSONObject(rpnKey)
-                val rpnOpsArray = rpnObj.getJSONArray("operators")
-                val rpnIds = mutableSetOf<Int>()
-                for (i in 0 until rpnOpsArray.length()) {
-                    val rpnOp = rpnOpsArray.getJSONObject(i)
-                    val opId = rpnOp.getInt("id")
-                    if (!rpnIds.add(opId)) {
-                        errors.add(
-                            "Duplicate $rpnKey operator ID: $opId (${rpnOp.getString("name")})"
-                        )
-                    }
-                }
-            }
-        }
-
-        // 7. Path commands validation
-        if (root.has("pathCommands")) {
-            val pcObj = root.getJSONObject("pathCommands")
-            val pathCmdIds = mutableSetOf<Int>()
-            for (key in pcObj.keys()) {
-                val cmdObj = pcObj.getJSONObject(key)
-                val cmdId = cmdObj.getInt("id")
-                if (!pathCmdIds.add(cmdId)) {
-                    errors.add("Duplicate path command ID: $cmdId ($key)")
-                }
-                if (cmdObj.has("fields")) {
-                    validateFieldsArray(
-                        owner = "PathCommand $key",
-                        fArray = cmdObj.getJSONArray("fields"),
-                        declaredTypes = declaredTypes,
-                        errors = errors,
-                    )
-                }
-            }
-        }
-
-        // 8. System variables validation
-        if (root.has("systemVariables")) {
-            val svArray = root.getJSONArray("systemVariables")
-            val svIds = mutableSetOf<Int>()
-            val svNames = mutableSetOf<String>()
-            for (i in 0 until svArray.length()) {
-                val svObj = svArray.getJSONObject(i)
-                val svId = svObj.getInt("id")
-                val svName = svObj.getString("name")
-                if (!svIds.add(svId)) {
-                    errors.add("Duplicate system variable ID: $svId ($svName)")
-                }
-                if (!svNames.add(svName)) {
-                    errors.add("Duplicate system variable name: $svName")
-                }
-            }
-        }
-
-        // 9. Animation spec & path effects validation
-        if (root.has("animationSpec")) {
-            val animObj = root.getJSONObject("animationSpec")
-            val easingsArr = animObj.getJSONArray("easings")
-            val easingIds = mutableSetOf<Int>()
-            for (i in 0 until easingsArr.length()) {
-                val eObj = easingsArr.getJSONObject(i)
-                val eId = eObj.getInt("id")
-                val eName = eObj.getString("name")
-                if (!easingIds.add(eId)) {
-                    errors.add("Duplicate animationSpec easing ID: $eId ($eName)")
-                }
-            }
-            val bitsArr = animObj.getJSONArray("flagsBits")
-            for (i in 0 until bitsArr.length()) {
-                val bObj = bitsArr.getJSONObject(i)
-                val range = bObj.getString("range")
-                if (!isValidBitRange(range)) {
-                    errors.add("Invalid animationSpec.flagsBits range '$range'")
-                }
-            }
-        }
-        if (root.has("pathEffects")) {
-            val peObj = root.getJSONObject("pathEffects")
-            val typesArr = peObj.getJSONArray("types")
-            val peIds = mutableSetOf<Int>()
-            val pathEffectTypes = declaredTypes + PATH_EFFECT_RECURSIVE_TYPE
-            for (i in 0 until typesArr.length()) {
-                val tObj = typesArr.getJSONObject(i)
-                val tId = tObj.getInt("id")
-                val tName = tObj.getString("name")
-                if (!peIds.add(tId)) {
-                    errors.add("Duplicate pathEffects type ID: $tId ($tName)")
-                }
-                val tFields = tObj.optJSONArray("fields")
-                if (tFields == null) {
-                    errors.add("PathEffect $tName must specify a fields array")
-                } else {
-                    validateFieldsArray(
-                        owner = "PathEffect $tName",
-                        fArray = tFields,
-                        declaredTypes = pathEffectTypes,
-                        errors = errors,
-                    )
-                }
-            }
-        }
-
-        // 10. Reserved opcodes validation
-        if (root.has("reservedOpcodes")) {
-            val resArr = root.getJSONArray("reservedOpcodes")
-            val resIds = mutableSetOf<Int>()
-            val resNames = mutableSetOf<String>()
-            val resOpCodeNames = mutableSetOf<String>()
-            var prevResId = -1
-            for (i in 0 until resArr.length()) {
-                val rObj = resArr.getJSONObject(i)
-                val rId = extractExactIntOrNull(rObj.opt("id"))
-                val rName = rObj.opt("name") as? String
-                if (rId == null) {
-                    errors.add("Reserved opcode at index $i must specify an integer id")
-                    continue
-                }
-                if (rName.isNullOrBlank()) {
-                    errors.add("Reserved opcode ($rId) at index $i must specify a non-blank name")
-                    continue
-                }
-                if (rId !in 0..255) {
-                    errors.add("Reserved opcode $rName has invalid ID $rId (must be 0..255)")
-                } else {
-                    if (rId <= prevResId) {
-                        errors.add(
-                            "reservedOpcodes not sorted: $rName ($rId) <= previous ID $prevResId at index $i"
-                        )
-                    }
-                    prevResId = rId
-                }
-                if (!resIds.add(rId)) {
-                    errors.add("Duplicate reserved opcode ID: $rId ($rName)")
-                }
-                if (rId in seenIds) {
-                    errors.add("Reserved opcode $rName ($rId) overlaps declared operation ID $rId")
-                }
-                if (!resNames.add(rName) || rName in seenNames) {
-                    errors.add("Duplicate reserved opcode name: $rName")
-                }
-                val rOpCodeName = rObj.opt("opCodeName") as? String
-                if (rOpCodeName.isNullOrBlank()) {
-                    errors.add("Reserved opcode $rName ($rId) must specify a non-blank opCodeName")
-                } else {
-                    if (!resOpCodeNames.add(rOpCodeName)) {
-                        errors.add("Duplicate reserved opcode opCodeName: $rOpCodeName")
-                    }
-                    if (rOpCodeName in seenOpCodeNames) {
-                        errors.add(
-                            "Reserved opcode $rName opCodeName '$rOpCodeName' collides with declared operation"
-                        )
-                    }
-                }
-                if (rObj.has("profiles")) {
-                    val pArr = rObj.optJSONArray("profiles")
-                    if (pArr == null) {
-                        errors.add("Reserved opcode $rName ($rId) profiles must be an array")
-                    } else {
-                        for (pIdx in 0 until pArr.length()) {
-                            val profile = pArr.opt(pIdx) as? String
-                            if (profile == null || profile !in VALID_PROFILES) {
-                                errors.add(
-                                    "Reserved opcode $rName ($rId) has unknown profile '$profile'"
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 11. Graphics layer constants validation
-        validateGraphicsLayerConstants(root, errors)
-
+        checkReservedOpcodes()
         return errors
     }
 
-    // Path effect definitions can recursively embed child path effects (e.g., Compose/Sum), so
-    // pathEffects.types fields allow this self-recursive type alongside top-level declared types.
-    private const val PATH_EFFECT_RECURSIVE_TYPE = "path_effect"
-
-    private val VALID_LENGTH_TYPES = setOf("ubyte", "byte", "ushort", "short", "int")
-    private val VALID_PROFILES =
-        setOf("baseline", "androidx", "widgets", "oem", "experimental", "deprecated", "reserved")
-
-    private fun isDeclaredSchemaType(type: String, declaredTypes: Set<String>): Boolean {
-        val elemType = type.removeSuffix("[]")
-        return type in declaredTypes ||
-            elemType in declaredTypes ||
-            type == "int[]" ||
-            type == "bytes"
+    /** Records [message] as a validation error unless [condition] holds. */
+    private inline fun ensure(condition: Boolean, message: () -> String) {
+        if (!condition) errors.add(message())
     }
 
-    private fun isValidBitRange(range: String): Boolean {
-        val low = range.substringBefore("..").toIntOrNull() ?: return false
-        val high = range.substringAfter("..", range).toIntOrNull() ?: return false
-        return low in 0..31 && high in low..31
+    /** Decodes [element]; returns null, after recording the failure, if it is malformed. */
+    private fun <T> decode(
+        deserializer: DeserializationStrategy<T>,
+        element: JsonElement,
+        label: String,
+    ): T? =
+        try {
+            decodeStrict(deserializer, element, pathRoot = root)
+        } catch (e: SerializationException) {
+            errors.add("$label: ${e.message?.lineSequence()?.first()}")
+            null
+        }
+
+    /**
+     * Decodes the top-level section behind [property] from a document that holds nothing but
+     * [value] under that key, so the section goes through the very serializer the parser uses.
+     */
+    private fun <T> section(
+        property: KProperty1<SchemaDto, T>,
+        value: JsonElement? = root[property.name],
+        label: String = property.name,
+    ): T? {
+        if (value == null) return null
+        val document = JsonObject(mapOf(property.name to value))
+        return decode(SchemaDto.serializer(), document, label)?.let(property)
     }
 
-    private fun validateFieldsArray(
-        owner: String,
-        fArray: JSONArray,
-        declaredTypes: Set<String>,
-        errors: MutableList<String>,
+    /** Decodes every entry of an object section on its own; malformed entries map to null. */
+    private fun <T> entries(
+        property: KProperty1<SchemaDto, Map<String, T>>,
+        label: (String) -> String,
+    ): Map<String, T?> {
+        val section = root[property.name] as? JsonObject ?: return section(property).orEmpty()
+        return section.mapValues { (name, entry) ->
+            section(property, JsonObject(mapOf(name to entry)), label(name))?.get(name)
+        }
+    }
+
+    /** Decodes every item of an array section on its own; malformed items become null. */
+    private fun <T> items(
+        property: KProperty1<SchemaDto, List<T>>,
+        serializer: KSerializer<T>,
+        label: String,
+    ): List<T?> {
+        val section = root[property.name] as? JsonArray ?: return section(property).orEmpty()
+        return section.mapIndexed { index, item ->
+            val name =
+                ((item as? JsonObject)?.get("name") as? JsonPrimitive)
+                    ?.takeIf { it.isString && it.content.isNotBlank() }
+                    ?.content
+            decode(serializer, item, name?.let { "$label $it" } ?: "${property.name}[$index]")
+        }
+    }
+
+    private fun <T> checkUniqueIds(
+        what: String,
+        items: Iterable<T>,
+        id: (T) -> Int,
+        name: (T) -> String,
     ) {
-        val fieldIndexByName =
-            (0 until fArray.length()).associate { fArray.getJSONObject(it).getString("name") to it }
-        for (j in 0 until fArray.length()) {
-            validateField(
-                owner = owner,
-                f = fArray.getJSONObject(j),
-                declaredTypes = declaredTypes,
-                errors = errors,
-                fieldIndex = j,
-                fieldIndexByName = fieldIndexByName,
-            )
+        val seen = mutableSetOf<Int>()
+        for (item in items) {
+            ensure(seen.add(id(item))) { "Duplicate $what ID: ${id(item)} (${name(item)})" }
         }
     }
 
-    private fun validateField(
-        owner: String,
-        f: JSONObject,
-        declaredTypes: Set<String>,
-        errors: MutableList<String>,
-        fieldIndex: Int = -1,
-        fieldIndexByName: Map<String, Int> = emptyMap(),
+    /** Checks that [value], if present, belongs to the closed vocabulary [allowed]. */
+    private fun checkOneOf(owner: String, key: String, value: String?, allowed: Set<String>) {
+        ensure(value == null || value in allowed) { "$owner has invalid $key '$value'" }
+    }
+
+    private fun checkCommands(
+        property: KProperty1<SchemaDto, Map<String, CommandDto>>,
+        label: String,
+        kind: String,
     ) {
-        val fName = f.getString("name")
-        val fType = f.getString("type")
-        if (!isDeclaredSchemaType(fType, declaredTypes)) {
-            errors.add("$owner field $fName has undeclared type '$fType'")
-        }
-        if (f.has("lengthType")) {
-            val lt = f.getString("lengthType")
-            if (lt !in VALID_LENGTH_TYPES) {
-                errors.add("$owner field $fName has invalid lengthType '$lt'")
-            }
-        }
-        if (f.optBoolean("strictEnum", false)) {
-            val enumObj = f.optJSONObject("enum")
-            if (enumObj == null || enumObj.length() == 0) {
-                errors.add("$owner field $fName sets strictEnum without a non-empty enum")
-            }
-        }
-        if (f.has("maxLength") && f.getInt("maxLength") < 0) {
-            errors.add("$owner field $fName has negative maxLength")
-        }
-        if (f.has("minLength") && f.getInt("minLength") < 0) {
-            errors.add("$owner field $fName has negative minLength")
-        }
-        if (
-            f.has("minLength") &&
-                f.has("maxLength") &&
-                f.getInt("minLength") > f.getInt("maxLength")
-        ) {
-            errors.add("$owner field $fName has minLength > maxLength")
-        }
-        if (f.has("mustBeZeroBits")) {
-            val mbz = f.getString("mustBeZeroBits")
-            val low = mbz.substringBefore("..").toIntOrNull()
-            val high = mbz.substringAfter("..", "").toIntOrNull()
-            if (low == null || high == null || low < 0 || high < low || high > 31) {
-                errors.add("$owner field $fName has invalid mustBeZeroBits '$mbz'")
-            } else if (f.has("bits")) {
-                val bitsArr = f.getJSONArray("bits")
-                for (bIdx in 0 until bitsArr.length()) {
-                    val bObj = bitsArr.getJSONObject(bIdx)
-                    val bRange = bObj.optString("range", "")
-                    val bLow = bRange.substringBefore("..").toIntOrNull() ?: continue
-                    val bHigh = bRange.substringAfter("..", bRange).toIntOrNull() ?: continue
-                    if (low <= bHigh && bLow <= high) {
-                        errors.add(
-                            "$owner field $fName mustBeZeroBits '$mbz' overlaps bit '${bObj.getString("name")}' ('$bRange')"
-                        )
-                    }
-                }
-            }
-        }
-        if (f.has("payloadKind")) {
-            val pk = f.getString("payloadKind")
-            if (pk != "operations") {
-                errors.add("$owner field $fName has invalid payloadKind '$pk'")
-            }
-            if (fType != "bytes") {
-                errors.add("$owner field $fName sets payloadKind on non-bytes type '$fType'")
-            }
-        }
-        if (f.has("resolvedAfter")) {
-            val targetField = f.opt("resolvedAfter") as? String
-            if (targetField.isNullOrBlank()) {
-                errors.add("$owner field $fName has blank or non-string resolvedAfter")
+        val commands =
+            entries(property) { "$label $it" }.mapNotNull { (name, dto) -> dto?.let { name to it } }
+        checkUniqueIds(kind, commands, { it.second.id }, { it.first })
+        for ((name, command) in commands) checkFields("$label $name", command.fields)
+    }
+
+    private fun checkOperations(operations: List<OperationDto?>) {
+        var previousId = -1
+        for ((index, op) in operations.withIndex()) {
+            if (op == null) continue
+            val id = op.id
+            val name = op.name
+            val owner = "Operation $name"
+            val opCodeName = op.opCodeName ?: SchemaOperation.toScreamingSnakeCase(name)
+            if (op.opCodeName?.isBlank() == true) {
+                errors.add("$owner has blank opCodeName")
             } else {
-                val targetIdx = fieldIndexByName[targetField]
-                if (targetIdx == null) {
-                    errors.add(
-                        "$owner field $fName resolvedAfter references missing field '$targetField'"
-                    )
-                } else if (fieldIndex >= 0 && targetIdx <= fieldIndex) {
-                    errors.add(
-                        "$owner field $fName resolvedAfter '$targetField' must reference a later field"
-                    )
+                ensure(operationOpCodeNames.add(opCodeName)) {
+                    "Duplicate operation opCodeName: $opCodeName ($name)"
+                }
+            }
+            ensure(op.javaClassName?.isBlank() != true) { "$owner has blank javaClass" }
+            ensure(id in 0..255) { "$owner has invalid ID $id (must be 0..255)" }
+            ensure(id > previousId) {
+                "Operations not sorted: $name ($id) <= previous ID $previousId at index $index"
+            }
+            previousId = id
+            ensure(operationIds.add(id)) { "Duplicate operation ID: $id ($name)" }
+            ensure(operationNames.add(name)) { "Duplicate operation name: $name" }
+            checkOneOf(owner, "sparseCountType", op.sparseCountType, VALID_LENGTH_TYPES)
+            checkOneOf(owner, "sparseKeyType", op.sparseKeyType, VALID_LENGTH_TYPES)
+            ensure(!op.isContainer || op.closedBy != null) {
+                "Container operation $name must specify closedBy"
+            }
+            checkFields(owner, op.fields)
+            for (param in op.sparseParameters.orEmpty()) checkSparseParam(name, param)
+            op.conditionalSkip?.let { checkConditionalSkip(owner, it, op.fields) }
+            val isSparse = op.encoding == "sparse"
+            ensure(op.sparseParameters == null || isSparse) {
+                "$owner declares sparseParameters without encoding == 'sparse'"
+            }
+            if (isSparse || op.sparseParameters != null) {
+                ensure(op.sparseCountType != null) {
+                    "Sparse operation $name must specify sparseCountType"
+                }
+                ensure(op.sparseKeyType != null) {
+                    "Sparse operation $name must specify sparseKeyType"
                 }
             }
         }
-        if (f.has("conditionalTypes")) {
-            val ctArr = f.getJSONArray("conditionalTypes")
-            if (ctArr.length() == 0) {
-                errors.add("$owner field $fName has empty conditionalTypes")
+        for (op in operations.filterNotNull()) {
+            ensure(op.closedBy == null || op.closedBy in operationNames) {
+                "Operation ${op.name} references non-existent closedBy '${op.closedBy}'"
             }
-            for (cIdx in 0 until ctArr.length()) {
-                val cObj = ctArr.getJSONObject(cIdx)
-                val whenExpr = cObj.optString("when", "")
-                val cType = cObj.optString("type", "")
-                if (whenExpr.isBlank()) {
-                    errors.add("$owner field $fName conditionalTypes[$cIdx] has blank when")
-                }
-                if (!isDeclaredSchemaType(cType, declaredTypes)) {
-                    errors.add(
-                        "$owner field $fName conditionalTypes[$cIdx] has undeclared type '$cType'"
-                    )
-                }
-            }
-        }
-        if (f.has("bits")) {
-            val bitsArr = f.getJSONArray("bits")
-            for (bIdx in 0 until bitsArr.length()) {
-                val bObj = bitsArr.getJSONObject(bIdx)
-                val bName = bObj.getString("name")
-                val bRange = bObj.optString("range", "")
-                if (!isValidBitRange(bRange)) {
-                    errors.add("$owner field $fName bit $bName has invalid bit range '$bRange'")
-                }
-                if (bObj.optBoolean("strictEnum", false)) {
-                    val bEnum = bObj.optJSONObject("enum")
-                    if (bEnum == null || bEnum.length() == 0) {
-                        errors.add(
-                            "$owner field $fName bit $bName sets strictEnum without a non-empty enum"
-                        )
-                    }
-                }
-                if (bObj.has("whenBitSet")) {
-                    val wbs = bObj.getJSONObject("whenBitSet")
-                    val bitIdx = wbs.optInt("bit", -1)
-                    val wbsRange = wbs.optString("range", "")
-                    if (bitIdx !in 0..31) {
-                        errors.add(
-                            "$owner field $fName bit $bName has invalid whenBitSet.bit $bitIdx (must be 0..31)"
-                        )
-                    }
-                    if (!isValidBitRange(wbsRange)) {
-                        errors.add(
-                            "$owner field $fName bit $bName has invalid whenBitSet.range '$wbsRange'"
-                        )
-                    }
-                }
-            }
-        }
-        if (f.has("mutated") && f.opt("mutated") !is Boolean) {
-            errors.add("$owner field $fName mutated must be a boolean")
         }
     }
 
-    private fun parseField(fieldObj: JSONObject): SchemaField {
-        val fieldName = fieldObj.getString("name")
-        val fieldType = fieldObj.getString("type")
-        val fieldDesc = fieldObj.optString("description", "")
-        val enumValues =
-            if (fieldObj.has("enum")) {
-                val enumObj = fieldObj.getJSONObject("enum")
-                val map = mutableMapOf<String, Int>()
-                for (enumKey in enumObj.keys()) {
-                    map[enumKey] = enumObj.getInt(enumKey)
+    private fun checkSparseParam(opName: String, param: SparseParamDto) {
+        val owner = "Operation $opName sparse parameter ${param.name}"
+        ensure(isDeclared(param.type)) { "$owner has undeclared type '${param.type}'" }
+        checkOneOf(owner, "lengthType", param.lengthType, VALID_LENGTH_TYPES)
+        ensure(!param.type.endsWith("[]") || param.lengthType != null) {
+            "Sparse operation $opName array parameter ${param.name} must specify lengthType"
+        }
+    }
+
+    private fun checkConditionalSkip(
+        owner: String,
+        skip: ConditionalSkipDto,
+        fields: List<FieldDto>,
+    ) {
+        val fieldNames = fields.map { it.name }
+        val references =
+            mapOf(
+                "conditionField" to skip.conditionField,
+                "valueField" to skip.valueField,
+                "lengthField" to skip.lengthField,
+                "payloadField" to skip.payloadField,
+            )
+        for ((key, field) in references) {
+            ensure(field in fieldNames) {
+                "$owner conditionalSkip.$key references missing field '$field'"
+            }
+        }
+        for (branch in skip.conditions) {
+            ensure(branch.target in VALID_SKIP_TARGETS) {
+                "$owner conditionalSkip condition has invalid target '${branch.target}'"
+            }
+            ensure(branch.op in VALID_SKIP_OPS) {
+                "$owner conditionalSkip condition has invalid op '${branch.op}'"
+            }
+        }
+    }
+
+    private fun checkReservedOpcodes() {
+        val ids = mutableSetOf<Int>()
+        val names = mutableSetOf<String>()
+        val opCodeNames = mutableSetOf<String>()
+        var previousId = -1
+        val reserved =
+            items(SchemaDto::reservedOpcodes, ReservedOpcodeDto.serializer(), "Reserved opcode")
+        for ((index, opcode) in reserved.withIndex()) {
+            if (opcode == null) continue
+            val id = opcode.id
+            val name = opcode.name
+            val opCodeName = opcode.opCodeName
+            val owner = "Reserved opcode $name"
+            if (name.isBlank()) {
+                errors.add("Reserved opcode ($id) at index $index must specify a non-blank name")
+                continue
+            }
+            if (id !in 0..255) {
+                errors.add("$owner has invalid ID $id (must be 0..255)")
+            } else {
+                ensure(id > previousId) {
+                    "reservedOpcodes not sorted: $name ($id) <= " +
+                        "previous ID $previousId at index $index"
                 }
-                map
-            } else null
-
-        val addedVersion =
-            if (fieldObj.has("addedVersion")) fieldObj.getInt("addedVersion") else null
-        val defaultValue =
-            if (fieldObj.has("defaultValue")) fieldObj.getString("defaultValue") else null
-
-        val bits =
-            if (fieldObj.has("bits")) {
-                val bitsArray = fieldObj.getJSONArray("bits")
-                (0 until bitsArray.length()).map { idx ->
-                    val bObj = bitsArray.getJSONObject(idx)
-                    val bitEnums =
-                        if (bObj.has("enum")) {
-                            val bEnumObj = bObj.getJSONObject("enum")
-                            val map = mutableMapOf<String, Int>()
-                            for (eKey in bEnumObj.keys()) {
-                                map[eKey] = bEnumObj.getInt(eKey)
-                            }
-                            map
-                        } else null
-                    val whenBitSet =
-                        if (bObj.has("whenBitSet")) {
-                            val wObj = bObj.getJSONObject("whenBitSet")
-                            SchemaConditionalBitRange(
-                                bit = wObj.getInt("bit"),
-                                range = wObj.getString("range"),
-                            )
-                        } else null
-                    SchemaBitField(
-                        name = bObj.getString("name"),
-                        range = bObj.getString("range"),
-                        role = if (bObj.has("role")) bObj.getString("role") else null,
-                        idKind = if (bObj.has("idKind")) bObj.getString("idKind") else null,
-                        derivedFrom =
-                            if (bObj.has("derivedFrom")) bObj.getString("derivedFrom") else null,
-                        signed = bObj.optBoolean("signed", false),
-                        description = bObj.optString("description", ""),
-                        enumValues = bitEnums,
-                        strictEnum = bObj.optBoolean("strictEnum", false),
-                        whenBitSet = whenBitSet,
-                    )
+                previousId = id
+            }
+            ensure(ids.add(id)) { "Duplicate reserved opcode ID: $id ($name)" }
+            ensure(id !in operationIds) { "$owner ($id) overlaps declared operation ID $id" }
+            ensure(names.add(name) && name !in operationNames) {
+                "Duplicate reserved opcode name: $name"
+            }
+            if (opCodeName.isBlank()) {
+                errors.add("$owner ($id) must specify a non-blank opCodeName")
+            } else {
+                ensure(opCodeNames.add(opCodeName)) {
+                    "Duplicate reserved opcode opCodeName: $opCodeName"
                 }
-            } else null
-
-        val unpackBits = fieldObj.optBoolean("unpackBits", true)
-        val lengthType = if (fieldObj.has("lengthType")) fieldObj.getString("lengthType") else null
-        val countFrom = if (fieldObj.has("countFrom")) fieldObj.getString("countFrom") else null
-        val derivedFrom =
-            if (fieldObj.has("derivedFrom")) fieldObj.getString("derivedFrom") else null
-        val presentIf = if (fieldObj.has("presentIf")) fieldObj.getString("presentIf") else null
-        val omitIf = if (fieldObj.has("omitIf")) fieldObj.opt("omitIf")?.toString() else null
-        val role = if (fieldObj.has("role")) fieldObj.getString("role") else null
-        val idKind = if (fieldObj.has("idKind")) fieldObj.getString("idKind") else null
-        val encoding = if (fieldObj.has("encoding")) fieldObj.getString("encoding") else null
-        val offset = if (fieldObj.has("offset")) fieldObj.optString("offset", null) else null
-        val lookupBit = if (fieldObj.has("lookupBit")) fieldObj.getInt("lookupBit") else null
-        val strictEnum = fieldObj.optBoolean("strictEnum", false)
-        val minValue = if (fieldObj.has("minValue")) fieldObj.getInt("minValue") else null
-        val minLength = if (fieldObj.has("minLength")) fieldObj.getInt("minLength") else null
-        val maxLength = if (fieldObj.has("maxLength")) fieldObj.getInt("maxLength") else null
-        val javaLimit = if (fieldObj.has("javaLimit")) fieldObj.getString("javaLimit") else null
-        val payloadKind =
-            if (fieldObj.has("payloadKind")) fieldObj.getString("payloadKind") else null
-        val mustBeZeroBits =
-            if (fieldObj.has("mustBeZeroBits")) fieldObj.getString("mustBeZeroBits") else null
-        val conditionalTypes =
-            if (fieldObj.has("conditionalTypes")) {
-                val ctArray = fieldObj.getJSONArray("conditionalTypes")
-                (0 until ctArray.length()).map { idx ->
-                    val ctObj = ctArray.getJSONObject(idx)
-                    SchemaConditionalType(
-                        condition = ctObj.getString("when"),
-                        type = ctObj.getString("type"),
-                    )
+                ensure(opCodeName !in operationOpCodeNames) {
+                    "$owner opCodeName '$opCodeName' collides with declared operation"
                 }
-            } else emptyList()
-        val conditionalRoles =
-            if (fieldObj.has("conditionalRoles")) {
-                val crArray = fieldObj.getJSONArray("conditionalRoles")
-                (0 until crArray.length()).map { idx ->
-                    val crObj = crArray.getJSONObject(idx)
-                    SchemaConditionalRole(
-                        condition = crObj.getString("when"),
-                        role = crObj.getString("role"),
-                        idKind = if (crObj.has("idKind")) crObj.getString("idKind") else null,
-                    )
+            }
+            for (profile in opcode.profiles) {
+                ensure(profile in VALID_PROFILES) { "$owner ($id) has unknown profile '$profile'" }
+            }
+        }
+    }
+
+    private fun isDeclared(type: String, types: Set<String> = declaredTypes): Boolean =
+        type in types || type.removeSuffix("[]") in types || type == "int[]" || type == "bytes"
+
+    private fun checkFields(
+        owner: String,
+        fields: List<FieldDto>,
+        types: Set<String> = declaredTypes,
+    ) {
+        val indexByName = fields.withIndex().associate { (index, field) -> field.name to index }
+        for ((index, field) in fields.withIndex()) {
+            checkField("$owner field ${field.name}", field, index, indexByName, types)
+        }
+    }
+
+    private fun checkField(
+        owner: String,
+        field: FieldDto,
+        index: Int,
+        indexByName: Map<String, Int>,
+        types: Set<String>,
+    ) {
+        val minLength = field.minLength
+        val maxLength = field.maxLength
+        ensure(isDeclared(field.type, types)) { "$owner has undeclared type '${field.type}'" }
+        checkOneOf(owner, "lengthType", field.lengthType, VALID_LENGTH_TYPES)
+        ensure(!field.strictEnum || !field.enumValues.isNullOrEmpty()) {
+            "$owner sets strictEnum without a non-empty enum"
+        }
+        ensure(maxLength == null || maxLength >= 0) { "$owner has negative maxLength" }
+        ensure(minLength == null || minLength >= 0) { "$owner has negative minLength" }
+        ensure(minLength == null || maxLength == null || minLength <= maxLength) {
+            "$owner has minLength > maxLength"
+        }
+        val bits = field.bits.orEmpty()
+        field.mustBeZeroBits?.let { zeroBits ->
+            val zeroRange = bitRangeOrNull(zeroBits)?.takeIf { ".." in zeroBits }
+            ensure(zeroRange != null) { "$owner has invalid mustBeZeroBits '$zeroBits'" }
+            for (bit in bits) {
+                val range = bitRangeOrNull(bit.range) ?: continue
+                val overlaps =
+                    zeroRange != null &&
+                        range.first <= zeroRange.last &&
+                        zeroRange.first <= range.last
+                ensure(!overlaps) {
+                    "$owner mustBeZeroBits '$zeroBits' overlaps bit '${bit.name}' ('${bit.range}')"
                 }
-            } else emptyList()
+            }
+        }
+        field.payloadKind?.let { payloadKind ->
+            ensure(payloadKind == "operations") { "$owner has invalid payloadKind '$payloadKind'" }
+            ensure(field.type == "bytes") {
+                "$owner sets payloadKind on non-bytes type '${field.type}'"
+            }
+        }
+        field.resolvedAfter?.let { target ->
+            val targetIndex = indexByName[target]
+            if (target.isBlank()) {
+                errors.add("$owner has blank resolvedAfter")
+            } else if (targetIndex == null) {
+                errors.add("$owner resolvedAfter references missing field '$target'")
+            } else {
+                ensure(targetIndex > index) {
+                    "$owner resolvedAfter '$target' must reference a later field"
+                }
+            }
+        }
+        ensure(field.conditionalTypes?.isEmpty() != true) { "$owner has empty conditionalTypes" }
+        for ((i, conditional) in field.conditionalTypes.orEmpty().withIndex()) {
+            val item = "$owner conditionalTypes[$i]"
+            ensure(conditional.condition.isNotBlank()) { "$item has blank when" }
+            ensure(isDeclared(conditional.type, types)) {
+                "$item has undeclared type '${conditional.type}'"
+            }
+        }
+        for (bit in bits) {
+            val bitOwner = "$owner bit ${bit.name}"
+            ensure(bitRangeOrNull(bit.range) != null) {
+                "$bitOwner has invalid bit range '${bit.range}'"
+            }
+            ensure(!bit.strictEnum || !bit.enumValues.isNullOrEmpty()) {
+                "$bitOwner sets strictEnum without a non-empty enum"
+            }
+            val whenBitSet = bit.whenBitSet ?: continue
+            ensure(whenBitSet.bit in 0..31) {
+                "$bitOwner has invalid whenBitSet.bit ${whenBitSet.bit} (must be 0..31)"
+            }
+            ensure(bitRangeOrNull(whenBitSet.range) != null) {
+                "$bitOwner has invalid whenBitSet.range '${whenBitSet.range}'"
+            }
+        }
+    }
+}
 
-        val resolvedAfter =
-            if (fieldObj.has("resolvedAfter")) fieldObj.getString("resolvedAfter") else null
-        val isMutated = fieldObj.optBoolean("mutated", false)
+/** The DTO behind the object that schema.json describes at each path; a test compares keys. */
+internal val SCHEMA_JSON_DTOS: Map<String, SerialDescriptor> =
+    mapOf(
+        "" to SchemaDto.serializer().descriptor,
+        "properties/operations/items" to OperationDto.serializer().descriptor,
+        "definitions/field" to FieldDto.serializer().descriptor,
+    )
 
-        return SchemaField(
-            name = fieldName,
-            type = fieldType,
-            description = fieldDesc,
+private val REQUIRED_TOP_LEVEL_KEYS =
+    listOf("schemaVersion", "targetApiLevel", "types", "categories", "operations")
+private val VALID_LENGTH_TYPES = setOf("ubyte", "byte", "ushort", "short", "int")
+private val VALID_PROFILES =
+    setOf("baseline", "androidx", "widgets", "oem", "experimental", "deprecated", "reserved")
+private val VALID_SKIP_TARGETS = setOf("apiLevel", "profiles")
+private val VALID_SKIP_OPS = setOf("<", ">", "==", "!=", "mask_any", "mask_none")
+
+private val JSON_INTEGER = Regex("-?(0|[1-9][0-9]*)")
+private val JSON_NUMBER = Regex("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?")
+private val HEX_INTEGER = Regex("([-~]?)0[xX]([0-9a-fA-F]+)")
+private val BIT_RANGE = Regex("([0-9]{1,2})(?:\\.\\.([0-9]{1,2}))?")
+
+/** Parses "low..high" or a single bit index; returns null unless it lies within bits 0..31. */
+private fun bitRangeOrNull(range: String): IntRange? {
+    val (low, high) = BIT_RANGE.matchEntire(range)?.destructured ?: return null
+    val bits = low.toInt()..high.ifEmpty { low }.toInt()
+    return bits.takeIf { !it.isEmpty() && it.last <= 31 }
+}
+
+/**
+ * Parses [text] into a JSON tree, rejecting input that kotlinx-serialization would quietly accept:
+ * a repeated object key (the last value would win), an explicit null (it would read as an absent
+ * property) and an unquoted token that is neither a JSON number nor a boolean.
+ */
+private fun readStrictJson(text: String): JsonElement {
+    val root = Json.parseToJsonElement(text)
+    findDuplicateKey(text)?.let { throw SerializationException("Duplicate key \"$it\"") }
+    requireStrictValues(root, "$")
+    return root
+}
+
+/**
+ * Returns the first key that occurs twice in one object of [json], or null if there is none. [json]
+ * must be well formed. Keys are compared after unescaping, as JSON parsers do.
+ */
+private fun findDuplicateKey(json: String): String? {
+    // One key set per open object or array; the sets of arrays simply stay empty.
+    val openScopes = ArrayDeque<MutableSet<String>>()
+    var pos = 0
+    while (pos < json.length) {
+        when (json[pos]) {
+            '{',
+            '[' -> openScopes.addLast(mutableSetOf())
+            '}',
+            ']' -> openScopes.removeLast()
+            '"' -> {
+                val start = pos++
+                while (json[pos] != '"') pos += if (json[pos] == '\\') 2 else 1
+                var next = pos + 1
+                while (next < json.length && json[next].isWhitespace()) next++
+                // A string followed by a colon is an object key; any other string is a value.
+                if (json.getOrNull(next) == ':') {
+                    val key =
+                        Json.decodeFromString(String.serializer(), json.substring(start, pos + 1))
+                    if (!openScopes.last().add(key)) return key
+                }
+            }
+        }
+        pos++
+    }
+    return null
+}
+
+private fun requireStrictValues(element: JsonElement, path: String) {
+    when (element) {
+        is JsonObject ->
+            element.forEach { (key, value) -> requireStrictValues(value, "$path.$key") }
+        is JsonArray -> element.forEachIndexed { i, item -> requireStrictValues(item, "$path[$i]") }
+        is JsonNull -> throw SerializationException("Unexpected null at $path")
+        is JsonPrimitive -> {
+            val token = element.content
+            val isLiteral = token.toBooleanStrictOrNull() != null || JSON_NUMBER.matches(token)
+            if (!element.isString && !isLiteral) {
+                throw SerializationException("Unexpected token '$token' at $path")
+            }
+        }
+    }
+}
+
+/**
+ * Decodes [element] with [deserializer]. When a [TokenSerializer] rejects a value, the error is
+ * extended with the JSON path of that value inside [pathRoot].
+ */
+private fun <T> decodeStrict(
+    deserializer: DeserializationStrategy<T>,
+    element: JsonElement,
+    pathRoot: JsonElement = element,
+): T =
+    try {
+        Json.decodeFromJsonElement(deserializer, element)
+    } catch (e: RejectedTokenException) {
+        val location = pathOf(pathRoot, e.token)?.let { " at $it" }.orEmpty()
+        throw SerializationException("${e.message}$location", e)
+    }
+
+/**
+ * Returns the JSON path from [root] to the element instance [target], if [root] contains it.
+ *
+ * Reference equality (`===`) uniquely identifies the token because `kotlinx-serialization-json`
+ * allocates a fresh `JsonLiteral` per parsed token and [readStrictJson] rejects `JsonNull` (the
+ * only singleton `JsonPrimitive`).
+ */
+private fun pathOf(root: JsonElement, target: JsonElement, path: String = "$"): String? =
+    when {
+        root === target -> path
+        root is JsonObject ->
+            root.firstNotNullOfOrNull { (key, child) -> pathOf(child, target, "$path.$key") }
+        root is JsonArray ->
+            root.withIndex().firstNotNullOfOrNull { (i, child) ->
+                pathOf(child, target, "$path[$i]")
+            }
+        else -> null
+    }
+
+/**
+ * Parses one integer token of [bits] width: a JSON decimal integer, or a hex literal written as
+ * `0x..`, `-0x..` or `~0x..` (bitwise complement). Unsigned hex is read as a two's-complement bit
+ * pattern, so `0xFFFFFFFF` is -1 for 32 bits. Returns null if the token is malformed or does not
+ * fit.
+ */
+private fun parseInteger(token: String, bits: Int): Long? {
+    val min = -1L shl (bits - 1)
+    if (JSON_INTEGER.matches(token)) return token.toLongOrNull()?.takeIf { it in min..min.inv() }
+    val (prefix, digits) = HEX_INTEGER.matchEntire(token)?.destructured ?: return null
+    if (digits.length > bits / 4) return null
+    val magnitude = digits.toULong(16)
+    val pattern = magnitude.toLong() shl (64 - bits) shr (64 - bits)
+    return when (prefix) {
+        "-" -> (-magnitude.toLong()).takeIf { magnitude <= 1UL shl (bits - 1) }
+        "~" -> pattern.inv()
+        else -> pattern
+    }
+}
+
+/**
+ * Reads a [bits]-wide integer from a JSON value. Unquoted values must be decimal JSON integers;
+ * quoted values are accepted only when [allowHex] is set and then must be hex literals.
+ */
+private fun readInteger(value: JsonPrimitive, bits: Int, allowHex: Boolean): Long? {
+    val isDecimal = JSON_INTEGER.matches(value.content)
+    val isAccepted = if (value.isString) allowHex && !isDecimal else isDecimal
+    return if (isAccepted) parseInteger(value.content, bits) else null
+}
+
+private typealias StrictInt = @Serializable(with = StrictIntSerializer::class) Int
+
+private typealias StrictBoolean = @Serializable(with = StrictBooleanSerializer::class) Boolean
+
+private typealias StrictFloat = @Serializable(with = StrictFloatSerializer::class) Float
+
+private typealias IntOrHex = @Serializable(with = IntOrHexSerializer::class) Int
+
+private typealias LongOrHex = @Serializable(with = LongOrHexSerializer::class) Long
+
+private typealias PrimitiveAsString =
+    @Serializable(with = PrimitiveAsStringSerializer::class) String
+
+private typealias StringOrIntAsString =
+    @Serializable(with = StringOrIntAsStringSerializer::class) String
+
+/** Raised by [TokenSerializer]; keeps the rejected value so that its path can be reported. */
+private class RejectedTokenException(val token: JsonElement, message: String) :
+    SerializationException(message)
+
+/**
+ * Decodes a single JSON primitive without the coercions kotlinx-serialization applies by default,
+ * such as reading `"42"` as a number. [read] returns null for a value it does not accept.
+ */
+private abstract class TokenSerializer<T : Any>(
+    private val expected: String,
+    private val read: (JsonPrimitive) -> T?,
+) : KSerializer<T> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor(javaClass.simpleName, PrimitiveKind.STRING)
+
+    override fun deserialize(decoder: Decoder): T {
+        val element = (decoder as JsonDecoder).decodeJsonElement()
+        val primitive = (element as? JsonPrimitive)?.takeUnless { it is JsonNull }
+        return primitive?.let(read)
+            ?: throw RejectedTokenException(element, "Expected $expected, got $element")
+    }
+
+    override fun serialize(encoder: Encoder, value: T): Nothing =
+        throw UnsupportedOperationException("$descriptor is read-only")
+}
+
+private object StrictIntSerializer :
+    TokenSerializer<Int>("32-bit integer", { readInteger(it, 32, false)?.toInt() })
+
+private object IntOrHexSerializer :
+    TokenSerializer<Int>("32-bit integer or hex string", { readInteger(it, 32, true)?.toInt() })
+
+private object LongOrHexSerializer :
+    TokenSerializer<Long>("64-bit integer or hex string", { readInteger(it, 64, true) })
+
+private object StrictBooleanSerializer :
+    TokenSerializer<Boolean>(
+        "boolean",
+        { if (it.isString) null else it.content.toBooleanStrictOrNull() },
+    )
+
+private object StrictFloatSerializer :
+    TokenSerializer<Float>(
+        "finite number",
+        { value ->
+            val isNumber = !value.isString && JSON_NUMBER.matches(value.content)
+            if (isNumber) value.content.toFloat().takeIf { it.isFinite() } else null
+        },
+    )
+
+private object PrimitiveAsStringSerializer :
+    TokenSerializer<String>("string, number or boolean", { it.content })
+
+private object StringOrIntAsStringSerializer :
+    TokenSerializer<String>(
+        "string or integer",
+        { value -> value.content.takeIf { value.isString || JSON_INTEGER.matches(it) } },
+    )
+
+/** The parts that paint commands and path commands have in common. */
+private interface CommandDto {
+    val id: Int
+    val fields: List<FieldDto>
+}
+
+@Serializable
+private data class SchemaDto(
+    val schemaVersion: String = "1.0.0",
+    val targetApiLevel: StrictInt = 8,
+    val types: Map<String, TypeDefDto> = emptyMap(),
+    val categories: List<CategoryDto> = emptyList(),
+    val structs: Map<String, StructDto> = emptyMap(),
+    val paintCommands: Map<String, PaintCommandDto> = emptyMap(),
+    val rpnOperators: RpnTableDto? = null,
+    val intRpnOperators: RpnTableDto? = null,
+    val pathCommands: Map<String, PathCommandDto> = emptyMap(),
+    val systemVariables: List<SystemVarDto> = emptyList(),
+    val headerConstants: Map<String, Map<String, IntOrHex>> = emptyMap(),
+    val visibilityConstants: Map<String, IntOrHex> = emptyMap(),
+    val graphicsLayerConstants: Map<String, Map<String, StrictInt>> = emptyMap(),
+    val idEncoding: IdEncodingDto? = null,
+    val animationSpec: AnimationSpecDto? = null,
+    val pathEffects: PathEffectsDto? = null,
+    val operations: List<OperationDto> = emptyList(),
+    val reservedOpcodes: List<ReservedOpcodeDto> = emptyList(),
+) {
+    fun toOperationSchema(): OperationSchema =
+        OperationSchema(
+            schemaVersion = schemaVersion,
+            targetApiLevel = targetApiLevel,
+            types = types.mapValues { (name, dto) -> dto.toSchemaTypeDefinition(name) },
+            categories = categories.map { it.toSchemaCategory() },
+            operations = operations.map { it.toSchemaOperation() },
+            structs = structs.mapValues { (name, dto) -> dto.toSchemaStruct(name) },
+            paintCommands =
+                paintCommands.entries.associate { (name, dto) ->
+                    dto.id to dto.toSchemaPaintCommand(name)
+                },
+            rpnOperators = rpnOperators?.toSchemaRpnOperatorTable(),
+            intRpnOperators = intRpnOperators?.toSchemaRpnOperatorTable(),
+            pathCommands =
+                pathCommands.entries.associate { (name, dto) ->
+                    dto.id to dto.toSchemaPathCommand(name)
+                },
+            systemVariables = systemVariables.map { it.toSchemaSystemVariable() },
+            headerConstants = headerConstants,
+            visibilityConstants = visibilityConstants,
+            idEncoding = idEncoding?.toSchemaIdEncoding(),
+            animationSpec = animationSpec?.toSchemaAnimationSpec(),
+            pathEffects = pathEffects?.toSchemaPathEffects(),
+            reservedOpcodes = reservedOpcodes.map { it.toSchemaReservedOpcode() },
+            graphicsLayerConstants = graphicsLayerConstants,
+        )
+}
+
+@Serializable
+private data class TypeDefDto(
+    val wire: String = "",
+    val base: String? = null,
+    val description: String = "",
+) {
+    fun toSchemaTypeDefinition(name: String): SchemaTypeDefinition =
+        SchemaTypeDefinition(name = name, wire = wire, base = base, description = description)
+}
+
+@Serializable
+private data class CategoryDto(val name: String = "", val description: String = "") {
+    fun toSchemaCategory(): SchemaCategory = SchemaCategory(name = name, description = description)
+}
+
+@Serializable
+private data class StructDto(
+    val description: String = "",
+    val fields: List<FieldDto> = emptyList(),
+) {
+    fun toSchemaStruct(name: String): SchemaStruct =
+        SchemaStruct(
+            name = name,
+            description = description,
+            fields = fields.map { it.toSchemaField() },
+        )
+}
+
+@Serializable
+private data class PaintCommandDto(
+    override val id: StrictInt,
+    val description: String = "",
+    override val fields: List<FieldDto> = emptyList(),
+    val wireFormat: String? = null,
+) : CommandDto {
+    fun toSchemaPaintCommand(name: String): SchemaPaintCommand =
+        SchemaPaintCommand(
+            id = id,
+            name = name,
+            description = description,
+            fields = fields.map { it.toSchemaField() },
+            wireFormat = wireFormat,
+        )
+}
+
+@Serializable
+private data class PathCommandDto(
+    override val id: StrictInt,
+    val description: String = "",
+    override val fields: List<FieldDto> = emptyList(),
+    val leadingPaddingFloats: StrictInt = 0,
+) : CommandDto {
+    fun toSchemaPathCommand(name: String): SchemaPathCommand =
+        SchemaPathCommand(
+            id = id,
+            name = name,
+            description = description,
+            fields = fields.map { it.toSchemaField() },
+            leadingPaddingFloats = leadingPaddingFloats,
+        )
+}
+
+@Serializable
+private data class RpnTableDto(val offset: IntOrHex, val operators: List<RpnOpDto>) {
+    fun toSchemaRpnOperatorTable(): SchemaRpnOperatorTable =
+        SchemaRpnOperatorTable(
+            offset = offset,
+            operators = operators.map { it.toSchemaRpnOperator() },
+        )
+}
+
+@Serializable
+private data class RpnOpDto(
+    val id: StrictInt,
+    val name: String,
+    val symbol: String = "",
+    val arity: StrictInt = 1,
+    val addedVersion: StrictInt = 6,
+    val description: String = "",
+) {
+    fun toSchemaRpnOperator(): SchemaRpnOperator =
+        SchemaRpnOperator(
+            id = id,
+            name = name,
+            symbol = symbol,
+            arity = arity,
+            addedVersion = addedVersion,
+            description = description,
+        )
+}
+
+@Serializable
+private data class SystemVarDto(
+    val id: StrictInt,
+    val name: String,
+    val type: String,
+    val description: String = "",
+    val isTime: StrictBoolean = false,
+) {
+    fun toSchemaSystemVariable(): SchemaSystemVariable =
+        SchemaSystemVariable(
+            id = id,
+            name = name,
+            type = type,
+            description = description,
+            isTime = isTime,
+        )
+}
+
+@Serializable
+private data class IdEncodingDto(
+    val nanPrefix: IntOrHex,
+    val payloadMask: IntOrHex,
+    val startId: IntOrHex,
+    val regionMask: IntOrHex,
+    val regionSubIdMask: IntOrHex,
+    val regionSystem: IntOrHex,
+    val regionVariable: IntOrHex,
+    val regionArray: IntOrHex,
+    val regionOperation: IntOrHex,
+    val longIdOffset: LongOrHex,
+    val ptrDereference: IntOrHex,
+    val valueMask: IntOrHex,
+    val macroLocalStartId: IntOrHex,
+    val macroLocalEndId: IntOrHex,
+    val nanExponent: IntOrHex = 0x7F800000,
+    val noId: IntOrHex = -1,
+) {
+    fun toSchemaIdEncoding(): SchemaIdEncoding =
+        SchemaIdEncoding(
+            nanPrefix = nanPrefix,
+            payloadMask = payloadMask,
+            startId = startId,
+            regionMask = regionMask,
+            regionSubIdMask = regionSubIdMask,
+            regionSystem = regionSystem,
+            regionVariable = regionVariable,
+            regionArray = regionArray,
+            regionOperation = regionOperation,
+            longIdOffset = longIdOffset,
+            ptrDereference = ptrDereference,
+            valueMask = valueMask,
+            macroLocalStartId = macroLocalStartId,
+            macroLocalEndId = macroLocalEndId,
+            nanExponent = nanExponent,
+            noId = noId,
+        )
+}
+
+@Serializable
+private data class AnimationEasingDto(
+    val id: StrictInt,
+    val name: String,
+    val aliases: List<String> = emptyList(),
+    val cubicControlPoints: List<StrictFloat>? = null,
+) {
+    fun toSchemaAnimationEasing(): SchemaAnimationEasing =
+        SchemaAnimationEasing(
+            id = id,
+            name = name,
+            aliases = aliases,
+            cubicControlPoints = cubicControlPoints?.toFloatArray(),
+        )
+}
+
+@Serializable
+private data class AnimationFlagBitDto(
+    val name: String,
+    val range: String,
+    val description: String = "",
+) {
+    fun toSchemaBitField(): SchemaBitField =
+        SchemaBitField(name = name, range = range, description = description)
+}
+
+@Serializable
+private data class AnimationSpecDto(
+    val easings: List<AnimationEasingDto>,
+    val flagsBits: List<AnimationFlagBitDto>,
+) {
+    fun toSchemaAnimationSpec(): SchemaAnimationSpec =
+        SchemaAnimationSpec(
+            easings = easings.map { it.toSchemaAnimationEasing() },
+            flagsBits = flagsBits.map { it.toSchemaBitField() },
+        )
+}
+
+@Serializable
+private data class PathEffectTypeDto(
+    val id: StrictInt,
+    val name: String,
+    val constName: String,
+    val fields: List<FieldDto>,
+) {
+    fun toSchemaPathEffectType(): SchemaPathEffectType =
+        SchemaPathEffectType(
+            id = id,
+            name = name,
+            constName = constName,
+            fields = fields.map { it.toSchemaField() },
+        )
+}
+
+@Serializable
+private data class PathEffectsDto(
+    val maxDashIntervals: StrictInt,
+    val maxNestingDepth: StrictInt,
+    val types: List<PathEffectTypeDto>,
+) {
+    fun toSchemaPathEffects(): SchemaPathEffects =
+        SchemaPathEffects(
+            maxDashIntervals = maxDashIntervals,
+            maxNestingDepth = maxNestingDepth,
+            types = types.map { it.toSchemaPathEffectType() },
+        )
+}
+
+@Serializable
+private data class ReservedOpcodeDto(
+    val id: StrictInt,
+    val name: String,
+    val opCodeName: String,
+    val profiles: List<String> = emptyList(),
+    val description: String = "",
+) {
+    fun toSchemaReservedOpcode(): SchemaReservedOpcode =
+        SchemaReservedOpcode(
+            id = id,
+            name = name,
+            opCodeName = opCodeName,
+            profiles = profiles,
+            description = description,
+        )
+}
+
+@Serializable
+private data class OperationDto(
+    val id: StrictInt,
+    val name: String,
+    val category: String = "",
+    val description: String = "",
+    val addedVersion: StrictInt = 6,
+    val isContainer: StrictBoolean = false,
+    val isContainerEnd: StrictBoolean = false,
+    val closedBy: String? = null,
+    val allowedChildren: List<String>? = null,
+    val fields: List<FieldDto> = emptyList(),
+    val extensions: ExtensionDto? = null,
+    val profiles: List<String> = listOf("baseline"),
+    val opCodeName: String? = null,
+    @SerialName("javaClass") val javaClassName: String? = null,
+    val restrictToLibraryGroup: StrictBoolean = true,
+    val encoding: String? = null,
+    val sparseCountType: String? = null,
+    val sparseKeyType: String? = null,
+    val sparseParameters: List<SparseParamDto>? = null,
+    val conditionalSkip: ConditionalSkipDto? = null,
+    val isDrawOperation: StrictBoolean = false,
+    val isLazyDeclaration: StrictBoolean = false,
+) {
+    fun toSchemaOperation(): SchemaOperation =
+        SchemaOperation(
+            id = id,
+            name = name,
+            category = category,
+            description = description,
+            addedVersion = addedVersion,
+            isContainer = isContainer,
+            isContainerEnd = isContainerEnd,
+            closedBy = closedBy,
+            fields = fields.map { it.toSchemaField() },
+            extensions = extensions?.toSchemaExtension(),
+            profiles = profiles,
+            opCodeName = opCodeName,
+            restrictToLibraryGroup = restrictToLibraryGroup,
+            encoding = encoding,
+            sparseCountType = sparseCountType,
+            sparseKeyType = sparseKeyType,
+            sparseParameters = sparseParameters?.map { it.toSchemaSparseParam() },
+            allowedChildren = allowedChildren,
+            conditionalSkip = conditionalSkip?.toSchemaConditionalSkip(),
+            javaClassName = javaClassName,
+            isDrawOperation = isDrawOperation,
+            isLazyDeclaration = isLazyDeclaration,
+        )
+}
+
+@Serializable
+private data class ExtensionDto(
+    val type: String = "",
+    val tagType: String = "short",
+    val supportedTags: List<TagDto> = emptyList(),
+) {
+    fun toSchemaExtension(): SchemaExtension =
+        SchemaExtension(
+            type = type,
+            tagType = tagType,
+            supportedTags = supportedTags.map { it.toSchemaTag() },
+        )
+}
+
+@Serializable
+private data class TagDto(
+    val name: String,
+    val tag: StrictInt,
+    val type: String = "int",
+    val description: String = "",
+) {
+    fun toSchemaTag(): SchemaTag =
+        SchemaTag(name = name, tag = tag, type = type, description = description)
+}
+
+@Serializable
+private data class SparseParamDto(
+    val id: StrictInt,
+    val name: String,
+    val type: String,
+    val defaultValue: String? = null,
+    val description: String = "",
+    val lengthType: String? = null,
+    val role: String? = null,
+    val idKind: String? = null,
+    val ignored: StrictBoolean = false,
+) {
+    fun toSchemaSparseParam(): SchemaSparseParam =
+        SchemaSparseParam(
+            id = id,
+            name = name,
+            type = type,
+            defaultValue = defaultValue,
+            description = description,
+            lengthType = lengthType,
+            role = role,
+            idKind = idKind,
+            ignored = ignored,
+        )
+}
+
+@Serializable
+private data class SkipConditionBranchDto(
+    @SerialName("when") val whenValue: StrictInt,
+    val name: String,
+    val target: String,
+    val op: String,
+) {
+    fun toSchemaSkipConditionBranch(): SchemaSkipConditionBranch =
+        SchemaSkipConditionBranch(whenValue = whenValue, name = name, target = target, op = op)
+}
+
+@Serializable
+private data class ConditionalSkipDto(
+    val conditionField: String,
+    val conditionBits: String,
+    val conditionSigned: StrictBoolean = true,
+    val valueField: String,
+    val lengthField: String,
+    val payloadField: String,
+    val unknownConditionSkips: StrictBoolean = false,
+    val conditions: List<SkipConditionBranchDto>,
+) {
+    fun toSchemaConditionalSkip(): SchemaConditionalSkip =
+        SchemaConditionalSkip(
+            conditionField = conditionField,
+            conditionBits = conditionBits,
+            conditionSigned = conditionSigned,
+            valueField = valueField,
+            lengthField = lengthField,
+            payloadField = payloadField,
+            unknownConditionSkips = unknownConditionSkips,
+            conditions = conditions.map { it.toSchemaSkipConditionBranch() },
+        )
+}
+
+@Serializable
+private data class ConditionalBitRangeDto(val bit: StrictInt, val range: String) {
+    fun toSchemaConditionalBitRange(): SchemaConditionalBitRange =
+        SchemaConditionalBitRange(bit = bit, range = range)
+}
+
+@Serializable
+private data class ConditionalTypeDto(
+    @SerialName("when") val condition: String,
+    val type: String,
+) {
+    fun toSchemaConditionalType(): SchemaConditionalType =
+        SchemaConditionalType(condition = condition, type = type)
+}
+
+@Serializable
+private data class ConditionalRoleDto(
+    @SerialName("when") val condition: String,
+    val role: String,
+    val idKind: String? = null,
+) {
+    fun toSchemaConditionalRole(): SchemaConditionalRole =
+        SchemaConditionalRole(condition = condition, role = role, idKind = idKind)
+}
+
+@Serializable
+private data class BitFieldDto(
+    val name: String,
+    val range: String,
+    val role: String? = null,
+    val idKind: String? = null,
+    val derivedFrom: String? = null,
+    val signed: StrictBoolean = false,
+    val description: String = "",
+    @SerialName("enum") val enumValues: Map<String, IntOrHex>? = null,
+    val strictEnum: StrictBoolean = false,
+    val whenBitSet: ConditionalBitRangeDto? = null,
+) {
+    fun toSchemaBitField(): SchemaBitField =
+        SchemaBitField(
+            name = name,
+            range = range,
+            role = role,
+            idKind = idKind,
+            derivedFrom = derivedFrom,
+            signed = signed,
+            description = description,
+            enumValues = enumValues,
+            strictEnum = strictEnum,
+            whenBitSet = whenBitSet?.toSchemaConditionalBitRange(),
+        )
+}
+
+@Serializable
+private data class FieldDto(
+    val name: String,
+    val type: String,
+    val description: String = "",
+    @SerialName("enum") val enumValues: Map<String, IntOrHex>? = null,
+    val addedVersion: StrictInt? = null,
+    val defaultValue: String? = null,
+    val bits: List<BitFieldDto>? = null,
+    val unpackBits: StrictBoolean = true,
+    val lengthType: String? = null,
+    val countFrom: String? = null,
+    val derivedFrom: String? = null,
+    val presentIf: String? = null,
+    val omitIf: PrimitiveAsString? = null,
+    val role: String? = null,
+    val idKind: String? = null,
+    val encoding: String? = null,
+    val offset: StringOrIntAsString? = null,
+    val lookupBit: StrictInt? = null,
+    val strictEnum: StrictBoolean = false,
+    val minValue: StrictInt? = null,
+    val minLength: StrictInt? = null,
+    val maxLength: StrictInt? = null,
+    val javaLimit: String? = null,
+    val payloadKind: String? = null,
+    val mustBeZeroBits: String? = null,
+    val conditionalTypes: List<ConditionalTypeDto>? = null,
+    val conditionalRoles: List<ConditionalRoleDto> = emptyList(),
+    val resolvedAfter: String? = null,
+    @SerialName("mutated") val isMutated: StrictBoolean = false,
+) {
+    fun toSchemaField(): SchemaField =
+        SchemaField(
+            name = name,
+            type = type,
+            description = description,
             enumValues = enumValues,
             addedVersion = addedVersion,
             defaultValue = defaultValue,
-            bits = bits,
+            bits = bits?.map { it.toSchemaBitField() },
             unpackBits = unpackBits,
             lengthType = lengthType,
             countFrom = countFrom,
@@ -1219,60 +1223,9 @@ public object JsonSchemaParser {
             javaLimit = javaLimit,
             payloadKind = payloadKind,
             mustBeZeroBits = mustBeZeroBits,
-            conditionalTypes = conditionalTypes,
-            conditionalRoles = conditionalRoles,
+            conditionalTypes = conditionalTypes?.map { it.toSchemaConditionalType() }.orEmpty(),
+            conditionalRoles = conditionalRoles.map { it.toSchemaConditionalRole() },
             resolvedAfter = resolvedAfter,
             isMutated = isMutated,
         )
-    }
-
-    private fun parseGraphicsLayerConstants(root: JSONObject): Map<String, Map<String, Int>> {
-        if (!root.has("graphicsLayerConstants")) return emptyMap()
-        val graphicsLayerConstants = linkedMapOf<String, Map<String, Int>>()
-        val glObj = root.getJSONObject("graphicsLayerConstants")
-        for (groupKey in glObj.keys()) {
-            val groupObj = glObj.getJSONObject(groupKey)
-            val entries = linkedMapOf<String, Int>()
-            for (constKey in groupObj.keys()) {
-                val raw = groupObj.opt(constKey)
-                entries[constKey] =
-                    extractExactIntOrNull(raw)
-                        ?: throw IllegalArgumentException(
-                            "graphicsLayerConstants['$groupKey']['$constKey'] " +
-                                "must be an integer, got $raw"
-                        )
-            }
-            graphicsLayerConstants[groupKey] = entries
-        }
-        return graphicsLayerConstants
-    }
-
-    private fun validateGraphicsLayerConstants(root: JSONObject, errors: MutableList<String>) {
-        if (!root.has("graphicsLayerConstants")) return
-        val glObj = root.optJSONObject("graphicsLayerConstants")
-        if (glObj == null) {
-            errors.add("graphicsLayerConstants must be an object")
-            return
-        }
-        for (groupKey in glObj.keys()) {
-            val groupObj = glObj.optJSONObject(groupKey)
-            if (groupObj == null) {
-                errors.add("graphicsLayerConstants['$groupKey'] must be an object")
-                continue
-            }
-            for (constKey in groupObj.keys()) {
-                if (extractExactIntOrNull(groupObj.opt(constKey)) == null) {
-                    val path = "graphicsLayerConstants['$groupKey']['$constKey']"
-                    errors.add("$path must be an integer")
-                }
-            }
-        }
-    }
-
-    private fun extractExactIntOrNull(raw: Any?): Int? =
-        when (raw) {
-            is Int -> raw
-            is Long -> if (raw in Int.MIN_VALUE..Int.MAX_VALUE) raw.toInt() else null
-            else -> null
-        }
 }

@@ -71,7 +71,12 @@ import androidx.compose.remote.generator.codegen.TypeScriptGenerator
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
-import org.json.JSONObject
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -95,20 +100,20 @@ class RemoteComposeGeneratorTest {
         val stream = javaClass.getResourceAsStream("/schema/operations.json")
         assertNotNull("Failed to locate /schema/operations.json in classpath", stream)
         val text = stream!!.bufferedReader().readText()
-        val json = JSONObject(text)
-        val ops = json.getJSONArray("operations")
+        val json = Json.parseToJsonElement(text).jsonObject
+        val ops = json.getValue("operations").jsonArray
         var previousId = -1
-        for (i in 0 until ops.length()) {
-            val op = ops.getJSONObject(i)
-            val id = op.getInt("id")
-            val name = op.getString("name")
+        for (i in ops.indices) {
+            val op = ops[i].jsonObject
+            val id = op.getValue("id").jsonPrimitive.int
+            val name = op.getValue("name").jsonPrimitive.content
             assertTrue(
                 "operations.json must be sorted by ID: $name ($id) must be greater than previous ID $previousId at index $i",
                 id > previousId,
             )
             assertTrue(
                 "operations.json operation $name must have restrictToLibraryGroup set to true",
-                op.optBoolean("restrictToLibraryGroup", false),
+                op["restrictToLibraryGroup"]?.jsonPrimitive?.booleanOrNull == true,
             )
             previousId = id
         }
@@ -123,8 +128,7 @@ class RemoteComposeGeneratorTest {
                 ?.getResourceAsStream("schema/operations.json")
                 ?: File("src/main/resources/schema/operations.json").inputStream()
         val text = stream.bufferedReader().use { it.readText() }
-        val root = JSONObject(text)
-        val errors = JsonSchemaParser.validate(root)
+        val errors = JsonSchemaParser.validate(text)
         assertTrue(
             "Schema validation failed with errors:\n" + errors.joinToString("\n"),
             errors.isEmpty(),
@@ -137,9 +141,9 @@ class RemoteComposeGeneratorTest {
                 ?.getResourceAsStream("schema/schema.json")
                 ?: File("src/main/resources/schema/schema.json").inputStream()
         val metaText = metaStream.bufferedReader().use { it.readText() }
-        val metaRoot = JSONObject(metaText)
-        assertTrue(metaRoot.has("definitions"))
-        assertTrue(metaRoot.has("properties"))
+        val metaRoot = Json.parseToJsonElement(metaText).jsonObject
+        assertTrue("definitions" in metaRoot)
+        assertTrue("properties" in metaRoot)
     }
 
     @Test
@@ -3084,7 +3088,7 @@ class RemoteComposeGeneratorTest {
             }
             """
                 .trimIndent()
-        assertEquals(emptyList<String>(), JsonSchemaParser.validate(JSONObject(intIdSchemaJson)))
+        assertEquals(emptyList<String>(), JsonSchemaParser.validate(intIdSchemaJson))
         val intIdSchema = JsonSchemaParser.parse(intIdSchemaJson.byteInputStream())
         assertTrue(KotlinGenerator(intIdSchema).generateAstNodes().contains("val targetId: Int"))
         assertTrue(
@@ -3104,74 +3108,84 @@ class RemoteComposeGeneratorTest {
 
         // Validator rejects invalid strictEnum, maxLength, and payloadKind
         val invalidRoot =
-            JSONObject(
-                """
+            """
+            {
+              "schemaVersion": "1.0.0",
+              "targetApiLevel": 8,
+              "types": {
+                "int": { "wire": "int32" },
+                "string": { "wire": "utf8" }
+              },
+              "categories": [
+                { "name": "Test" }
+              ],
+              "operations": [
                 {
-                  "schemaVersion": "1.0.0",
-                  "targetApiLevel": 8,
-                  "types": {
-                    "int": { "size": 4 },
-                    "string": { "size": -1 }
-                  },
-                  "categories": ["Test"],
-                  "operations": [
+                  "id": 250,
+                  "name": "BadOp",
+                  "category": "Test",
+                  "description": "Invalid test op",
+                  "fields": [
                     {
-                      "id": 250,
-                      "name": "BadOp",
-                      "category": "Test",
-                      "description": "Invalid test op",
-                      "fields": [
-                        {
-                          "name": "badEnum",
-                          "type": "int",
-                          "strictEnum": true,
-                          "description": "strictEnum without enum"
-                        },
-                        {
-                          "name": "badMax",
-                          "type": "string",
-                          "maxLength": -1,
-                          "description": "negative maxLength"
-                        },
-                        {
-                          "name": "badPayload",
-                          "type": "int",
-                          "payloadKind": "operations",
-                          "description": "payloadKind on non-bytes"
-                        },
-                        {
-                          "name": "badRange",
-                          "type": "int[]",
-                          "minLength": 5,
-                          "maxLength": 2,
-                          "description": "minLength exceeds maxLength"
-                        },
-                        {
-                          "name": "badZeroBits",
-                          "type": "int",
-                          "mustBeZeroBits": "31..31",
-                          "bits": [
-                            { "name": "hi", "range": "16..31", "description": "overlaps bit 31" }
-                          ],
-                          "description": "mustBeZeroBits overlaps bitfield"
-                        }
+                      "name": "badEnum",
+                      "type": "int",
+                      "strictEnum": true,
+                      "description": "strictEnum without enum"
+                    },
+                    {
+                      "name": "badMax",
+                      "type": "string",
+                      "maxLength": -1,
+                      "description": "negative maxLength"
+                    },
+                    {
+                      "name": "badPayload",
+                      "type": "int",
+                      "payloadKind": "operations",
+                      "description": "payloadKind on non-bytes"
+                    },
+                    {
+                      "name": "badRange",
+                      "type": "int[]",
+                      "minLength": 5,
+                      "maxLength": 2,
+                      "description": "minLength exceeds maxLength"
+                    },
+                    {
+                      "name": "badZeroBits",
+                      "type": "int",
+                      "mustBeZeroBits": "31..31",
+                      "bits": [
+                        { "name": "hi", "range": "16..31", "description": "overlaps bit 31" }
                       ],
-                      "conditionalSkip": {
-                        "conditionField": "missingField",
-                        "valueField": "missingValue",
-                        "lengthField": "missingLen",
-                        "payloadField": "missingPayload",
-                        "conditions": [
-                          { "code": 1, "target": "badTarget", "op": "<" }
-                        ]
-                      }
+                      "description": "mustBeZeroBits overlaps bitfield"
                     }
-                  ]
+                  ],
+                  "conditionalSkip": {
+                    "conditionField": "missingField",
+                    "conditionBits": "0..7",
+                    "valueField": "missingValue",
+                    "lengthField": "missingLen",
+                    "payloadField": "missingPayload",
+                    "conditions": [
+                      { "when": 1, "name": "bad", "target": "badTarget", "op": "<" }
+                    ]
+                  }
                 }
-                """
-                    .trimIndent()
-            )
+              ]
+            }
+            """
+                .trimIndent()
         val errors = JsonSchemaParser.validate(invalidRoot)
+        assertTrue(
+            "Unexpected types/categories decode error: $errors",
+            errors.none {
+                it.startsWith("Type ") ||
+                    it.startsWith("types") ||
+                    it.startsWith("Category ") ||
+                    it.startsWith("categories")
+            },
+        )
         assertTrue(
             "Expected strictEnum validation error, got: $errors",
             errors.any { it.contains("strictEnum") },
@@ -3194,7 +3208,7 @@ class RemoteComposeGeneratorTest {
         )
         assertTrue(
             "Expected conditionalSkip validation error, got: $errors",
-            errors.any { it.contains("conditionalSkip") },
+            errors.any { it.contains("conditionalSkip condition has invalid target 'badTarget'") },
         )
     }
 
@@ -3285,64 +3299,71 @@ class RemoteComposeGeneratorTest {
 
         // 3. JsonSchemaParser.validate checks structs, whenBitSet, conditionalTypes, sparse types
         val invalidMetadataRoot =
-            JSONObject(
-                """
-                {
-                  "schemaVersion": "1.0.0",
-                  "targetApiLevel": 8,
-                  "types": { "int": { "size": 4 } },
-                  "categories": ["Test"],
-                  "structs": {
-                    "BadStruct": {
-                      "description": "Struct with bad bitfield",
-                      "fields": [
-                        {
-                          "name": "packed",
-                          "type": "int",
-                          "bits": [
-                            {
-                              "name": "v",
-                              "range": "0..15",
-                              "whenBitSet": { "bit": 32, "range": "0..7" }
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  },
-                  "operations": [
+            """
+            {
+              "schemaVersion": "1.0.0",
+              "targetApiLevel": 8,
+              "types": { "int": { "wire": "int32" } },
+              "categories": [{ "name": "Test" }],
+              "structs": {
+                "BadStruct": {
+                  "description": "Struct with bad bitfield",
+                  "fields": [
                     {
-                      "id": 251,
-                      "name": "BadSparseOp",
-                      "category": "Test",
-                      "description": "Op with bad sparse and conditionalTypes metadata",
-                      "sparseCountType": "long",
-                      "sparseKeyType": "float",
-                      "fields": [
+                      "name": "packed",
+                      "type": "int",
+                      "bits": [
                         {
-                          "name": "x",
-                          "type": "int",
-                          "lengthType": "bogus",
-                          "conditionalTypes": [
-                            { "when": "x == 1", "type": "UnknownType" }
-                          ]
-                        }
-                      ],
-                      "sparseParameters": [
-                        {
-                          "id": 1,
-                          "name": "arr",
-                          "type": "int[]",
-                          "lengthType": "badlen"
+                          "name": "v",
+                          "range": "0..15",
+                          "whenBitSet": { "bit": 32, "range": "0..7" }
                         }
                       ]
                     }
                   ]
                 }
-                """
-                    .trimIndent()
-            )
+              },
+              "operations": [
+                {
+                  "id": 251,
+                  "name": "BadSparseOp",
+                  "category": "Test",
+                  "description": "Op with bad sparse and conditionalTypes metadata",
+                  "sparseCountType": "long",
+                  "sparseKeyType": "float",
+                  "fields": [
+                    {
+                      "name": "x",
+                      "type": "int",
+                      "lengthType": "bogus",
+                      "conditionalTypes": [
+                        { "when": "x == 1", "type": "UnknownType" }
+                      ]
+                    }
+                  ],
+                  "sparseParameters": [
+                    {
+                      "id": 1,
+                      "name": "arr",
+                      "type": "int[]",
+                      "lengthType": "badlen"
+                    }
+                  ]
+                }
+              ]
+            }
+            """
+                .trimIndent()
         val metaErrors = JsonSchemaParser.validate(invalidMetadataRoot)
+        assertTrue(
+            "Unexpected types/categories decode error: $metaErrors",
+            metaErrors.none {
+                it.startsWith("Type ") ||
+                    it.startsWith("types") ||
+                    it.startsWith("Category ") ||
+                    it.startsWith("categories")
+            },
+        )
         assertTrue(
             "Expected whenBitSet validation error, got: $metaErrors",
             metaErrors.any { it.contains("whenBitSet.bit") && it.contains("BadStruct") },
@@ -3487,7 +3508,7 @@ class RemoteComposeGeneratorTest {
             }
             """
                 .trimIndent()
-        assertEquals(emptyList<String>(), JsonSchemaParser.validate(JSONObject(syntheticJson)))
+        assertEquals(emptyList<String>(), JsonSchemaParser.validate(syntheticJson))
         val synSchema = JsonSchemaParser.parse(syntheticJson.byteInputStream())
 
         // Verify KotlinGenerator & KotlinProtocolAndSinkGenerator
@@ -3934,7 +3955,7 @@ class RemoteComposeGeneratorTest {
                 "Missing test resource /golden/subset_schema.json"
             }
         val schemaJsonText = schemaStream.bufferedReader().use { it.readText() }
-        assertEquals(emptyList<String>(), JsonSchemaParser.validate(JSONObject(schemaJsonText)))
+        assertEquals(emptyList<String>(), JsonSchemaParser.validate(schemaJsonText))
 
         val subsetSchema = JsonSchemaParser.parse(schemaJsonText.byteInputStream())
         assertEquals(11, subsetSchema.operations.size)
@@ -5796,66 +5817,92 @@ class RemoteComposeGeneratorTest {
         // 9. JsonSchemaParser.validate rejects bad resolvedAfter, blank javaClass, duplicate
         // opCodeName, & invalid reservedOpcodes
         val badJson =
-            JSONObject(
-                """
+            """
+            {
+              "schemaVersion": "1.0.0",
+              "targetApiLevel": 8,
+              "types": { "int": { "wire": "INT32", "description": "int" } },
+              "categories": [{ "name": "Test", "description": "Test" }],
+              "operations": [
                 {
-                  "schemaVersion": "1.0.0",
-                  "targetApiLevel": 8,
-                  "types": { "int": { "wire": "INT32", "description": "int" } },
-                  "categories": [{ "name": "Test", "description": "Test" }],
-                  "operations": [
-                    {
-                      "id": 1,
-                      "name": "Sample",
-                      "opCodeName": "SAMPLE_OP",
-                      "javaClass": "  ",
-                      "category": "Test",
-                      "description": "Sample",
-                      "fields": [
-                        { "name": "a", "type": "int", "resolvedAfter": null },
-                        { "name": "b", "type": "int", "resolvedAfter": "a" },
-                        { "name": "c", "type": "int", "resolvedAfter": 123 }
-                      ]
-                    },
-                    {
-                      "id": 2,
-                      "name": "SampleDupOpCode",
-                      "opCodeName": "SAMPLE_OP",
-                      "category": "Test",
-                      "description": "Dup opCodeName",
-                      "fields": []
-                    }
-                  ],
-                  "reservedOpcodes": [
-                    { "id": 1, "name": "Overlap", "opCodeName": "OVERLAP", "profiles": ["reserved"] },
-                    { "id": 3, "name": "MissingOpCode", "profiles": ["reserved"] },
-                    { "id": 4, "name": "DupOpCode", "opCodeName": "OVERLAP", "profiles": ["reserved"] },
-                    { "id": 5, "name": "CollideOpCode", "opCodeName": "SAMPLE_OP", "profiles": ["bogus_profile"] },
-                    { "id": 95.5, "name": "FractionalId", "opCodeName": "FRAC_ID", "profiles": ["reserved"] },
-                    { "id": 300, "name": "OutOfRangeId", "opCodeName": "OOR_ID", "profiles": ["reserved"] },
-                    { "id": 251, "name": "ValidAfterOor", "opCodeName": "VALID_AFTER_OOR", "profiles": ["reserved"] },
-                    { "name": "MissingId", "opCodeName": "MISSING_ID" }
+                  "id": 1,
+                  "name": "Sample",
+                  "opCodeName": "SAMPLE_OP",
+                  "javaClass": "  ",
+                  "category": "Test",
+                  "description": "Sample",
+                  "fields": [
+                    { "name": "a", "type": "int", "resolvedAfter": "  " },
+                    { "name": "b", "type": "int", "resolvedAfter": "a" }
                   ]
+                },
+                {
+                  "id": 2,
+                  "name": "SampleDupOpCode",
+                  "opCodeName": "SAMPLE_OP",
+                  "category": "Test",
+                  "description": "Dup opCodeName",
+                  "fields": []
+                },
+                {
+                  "id": 9,
+                  "name": "NonStringResolvedAfter",
+                  "category": "Test",
+                  "description": "resolvedAfter must be a string",
+                  "fields": [{ "name": "c", "type": "int", "resolvedAfter": 123 }]
                 }
-                """
-                    .trimIndent()
-            )
+              ],
+              "reservedOpcodes": [
+                { "id": 1, "name": "Overlap", "opCodeName": "OVERLAP", "profiles": ["reserved"] },
+                { "id": 3, "name": "MissingOpCode", "profiles": ["reserved"] },
+                { "id": 4, "name": "DupOpCode", "opCodeName": "OVERLAP", "profiles": ["reserved"] },
+                {
+                  "id": 5,
+                  "name": "CollideOpCode",
+                  "opCodeName": "SAMPLE_OP",
+                  "profiles": ["bogus_profile"]
+                },
+                {
+                  "id": 95.5,
+                  "name": "FractionalId",
+                  "opCodeName": "FRAC_ID",
+                  "profiles": ["reserved"]
+                },
+                {
+                  "id": 300,
+                  "name": "OutOfRangeId",
+                  "opCodeName": "OOR_ID",
+                  "profiles": ["reserved"]
+                },
+                {
+                  "id": 251,
+                  "name": "ValidAfterOor",
+                  "opCodeName": "VALID_AFTER_OOR",
+                  "profiles": ["reserved"]
+                },
+                { "name": "MissingId", "opCodeName": "MISSING_ID" }
+              ]
+            }
+            """
+                .trimIndent()
         val errors = JsonSchemaParser.validate(badJson)
         assertTrue(
             "Expected blank javaClass error, got: $errors",
-            errors.any { it.contains("blank or non-string javaClass") },
+            errors.any { it.contains("Operation Sample has blank javaClass") },
         )
         assertTrue(
             "Expected duplicate operation opCodeName error, got: $errors",
             errors.any { it.contains("Duplicate operation opCodeName: SAMPLE_OP") },
         )
         assertTrue(
-            "Expected blank/non-string resolvedAfter error, got: $errors",
-            errors.any { it.contains("field a has blank or non-string resolvedAfter") },
+            "Expected blank resolvedAfter error, got: $errors",
+            errors.any { it.contains("field a has blank resolvedAfter") },
         )
         assertTrue(
             "Expected non-string resolvedAfter error, got: $errors",
-            errors.any { it.contains("field c has blank or non-string resolvedAfter") },
+            errors.any {
+                it.startsWith("Operation NonStringResolvedAfter: ") && it.contains("resolvedAfter")
+            },
         )
         assertTrue(
             "Expected resolvedAfter ordering error, got: $errors",
@@ -5867,7 +5914,9 @@ class RemoteComposeGeneratorTest {
         )
         assertTrue(
             "Expected missing opCodeName error, got: $errors",
-            errors.any { it.contains("must specify a non-blank opCodeName") },
+            errors.any {
+                it.startsWith("Reserved opcode MissingOpCode: ") && it.contains("'opCodeName'")
+            },
         )
         assertTrue(
             "Expected duplicate reserved opCodeName error, got: $errors",
@@ -5883,7 +5932,7 @@ class RemoteComposeGeneratorTest {
         )
         assertTrue(
             "Expected fractional id error, got: $errors",
-            errors.any { it.contains("index 4 must specify an integer id") },
+            errors.any { it.startsWith("Reserved opcode FractionalId: ") && it.contains("95.5") },
         )
         assertTrue(
             "Expected out-of-range id error, got: $errors",
@@ -5895,7 +5944,13 @@ class RemoteComposeGeneratorTest {
         )
         assertTrue(
             "Expected missing id error, got: $errors",
-            errors.any { it.contains("index 7 must specify an integer id") },
+            errors.any { it.startsWith("Reserved opcode MissingId: ") && it.contains("'id'") },
+        )
+        assertEquals(
+            listOf("Invalid JSON: Unexpected null at $.operations[0].fields[0].resolvedAfter"),
+            JsonSchemaParser.validate(
+                badJson.replace("\"resolvedAfter\": \"  \"", "\"resolvedAfter\": null")
+            ),
         )
     }
 

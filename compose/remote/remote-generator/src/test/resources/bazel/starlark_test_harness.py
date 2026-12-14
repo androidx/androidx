@@ -585,6 +585,7 @@ def test_build_bazel_in_root_and_subpackage_modes(project_dir, defs):
         ("compose/remote/remote-generator", "compose/remote/remote-generator/src/main/resources"),
     ):
         bzl_libs = {}
+        kt_plugins = []
         kt_libs = []
         java_bins = []
         label_flags = []
@@ -605,6 +606,9 @@ def test_build_bazel_in_root_and_subpackage_modes(project_dir, defs):
             ":bazel/defs.bzl": defs,
             "@bazel_skylib//:bzl_library.bzl": {"bzl_library": _bzl_library},
             "@rules_java//java:defs.bzl": {"java_binary": lambda **kw: java_bins.append(kw)},
+            "@rules_kotlin//kotlin:core.bzl": {
+                "kt_compiler_plugin": lambda **kw: kt_plugins.append(kw),
+            },
             "@rules_kotlin//kotlin:jvm.bzl": {"kt_jvm_library": lambda **kw: kt_libs.append(kw)},
         }
         _load_bzl(
@@ -624,9 +628,14 @@ def test_build_bazel_in_root_and_subpackage_modes(project_dir, defs):
             assert bzl_libs[name]["srcs"] == srcs
             assert bzl_libs[name].get("deps") == deps
 
+        assert len(kt_plugins) == 1
+        assert kt_plugins[0]["name"] == "serialization_plugin"
+        assert kt_plugins[0]["id"] == "org.jetbrains.kotlin.serialization"
+
         assert len(kt_libs) == 1
         lib = kt_libs[0]
         assert lib["name"] == "remote_generator_lib"
+        assert lib["plugins"] == [":serialization_plugin"]
         assert lib["resource_strip_prefix"] == expected_strip_prefix
         assert any(s.endswith("RemoteSerializationCodeGenerator.kt") for s in lib["srcs"])
         assert "src/main/resources/schema/operations.json" in lib["resources"]

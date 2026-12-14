@@ -20,12 +20,14 @@ plugins {
     id("AndroidXPlugin")
     id("java-library")
     id("org.jetbrains.kotlin.jvm")
+    alias(libs.plugins.kotlinSerialization)
 }
 
 dependencies {
     api(libs.jspecify)
     api("androidx.annotation:annotation:1.9.1")
-    implementation(libs.json)
+    implementation(libs.kotlinSerializationCore)
+    implementation(libs.kotlinSerializationJson)
     implementation(libs.javapoet)
     implementation(libs.kotlinPoet)
 
