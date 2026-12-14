@@ -19,6 +19,7 @@
 package androidx.compose.remote.creation.compose.layout
 
 import androidx.annotation.IntRange
+import androidx.compose.remote.core.operations.layout.managers.CoreText
 import androidx.compose.remote.creation.compose.capture.LocalFontWeightAdjustment
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.capture.RemoteDensity
@@ -276,6 +277,13 @@ internal class RemoteTextNode : RemoteComposeNode() {
                 else -> textAlign
             }
 
+        val justificationMode =
+            if (resolvedTextAlign == RemoteTextAlign.Justify) {
+                CoreText.JUSTIFICATION_MODE_INTER_WORD
+            } else {
+                CoreText.JUSTIFICATION_MODE_NONE
+            }
+
         val unadjustedFontWeight = creationState.getMaybeVariableFloat(fontWeight)
         val adjustedFontWeight =
             if (unadjustedFontWeight.isVariable) {
@@ -309,7 +317,7 @@ internal class RemoteTextNode : RemoteComposeNode() {
             lineHeightMultiplyValue,
             lineBreakStrategy,
             hyphenationFrequency,
-            0, // justificationMode
+            justificationMode,
             textDecoration.contains(RemoteTextDecoration.Underline),
             textDecoration.contains(RemoteTextDecoration.LineThrough),
             fontAxisNames,
