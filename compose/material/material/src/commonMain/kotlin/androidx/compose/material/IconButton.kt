@@ -53,6 +53,20 @@ import androidx.compose.ui.unit.dp
  *   interactions will still happen internally.
  * @param content the content (icon) to be drawn inside the IconButton. This is typically an [Icon].
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.IconButton (note that M3 IconButton clips content to a " +
+            "40.dp circular container). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith =
+        ReplaceWith(
+            expression =
+                "IconButton(onClick = onClick, modifier = modifier, enabled = enabled, interactionSource = interactionSource, content = content)",
+            imports = ["androidx.compose.material3.IconButton"],
+        ),
+)
 @Composable
 public fun IconButton(
     onClick: () -> Unit,
@@ -96,6 +110,21 @@ public fun IconButton(
  * @param content the content (icon) to be drawn inside the IconToggleButton. This is typically an
  *   [Icon].
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.IconToggleButton (configure checked colors via " +
+            "IconButtonDefaults.iconToggleButtonColors; M3 defaults checkedContentColor to " +
+            "primary and clips content to a 40.dp circular container). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith =
+        ReplaceWith(
+            expression =
+                "IconToggleButton(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled, interactionSource = interactionSource, content = content)",
+            imports = ["androidx.compose.material3.IconToggleButton"],
+        ),
+)
 @Composable
 public fun IconToggleButton(
     checked: Boolean,

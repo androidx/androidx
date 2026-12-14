@@ -59,6 +59,19 @@ import androidx.compose.ui.unit.dp
  * @param tint tint to be applied to [imageVector]. If [Color.Unspecified] is provided, then no tint
  *   is applied
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.Icon. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith =
+        ReplaceWith(
+            expression =
+                "Icon(imageVector = imageVector, contentDescription = contentDescription, modifier = modifier, tint = tint)",
+            imports = ["androidx.compose.material3.Icon"],
+        ),
+)
 @Composable
 @NonRestartableComposable
 public fun Icon(
@@ -93,6 +106,19 @@ public fun Icon(
  * @param tint tint to be applied to [bitmap]. If [Color.Unspecified] is provided, then no tint is
  *   applied
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.Icon. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith =
+        ReplaceWith(
+            expression =
+                "Icon(bitmap = bitmap, contentDescription = contentDescription, modifier = modifier, tint = tint)",
+            imports = ["androidx.compose.material3.Icon"],
+        ),
+)
 @Composable
 @NonRestartableComposable
 public fun Icon(
@@ -128,6 +154,19 @@ public fun Icon(
  * @param tint tint to be applied to [painter]. If [Color.Unspecified] is provided, then no tint is
  *   applied
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.Icon. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith =
+        ReplaceWith(
+            expression =
+                "Icon(painter = painter, contentDescription = contentDescription, modifier = modifier, tint = tint)",
+            imports = ["androidx.compose.material3.Icon"],
+        ),
+)
 @Composable
 public fun Icon(
     painter: Painter,

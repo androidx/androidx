@@ -79,6 +79,19 @@ import kotlinx.coroutines.launch
  *   different states. This controls the size of the shadow below the FAB.
  * @param content the content of this FAB - this is typically an [Icon].
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.FloatingActionButton. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith =
+        ReplaceWith(
+            expression =
+                "FloatingActionButton(onClick = onClick, modifier = modifier, shape = shape, containerColor = backgroundColor, contentColor = contentColor, elevation = elevation, interactionSource = interactionSource, content = content)",
+            imports = ["androidx.compose.material3.FloatingActionButton"],
+        ),
+)
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 public fun FloatingActionButton(
@@ -148,6 +161,15 @@ public fun FloatingActionButton(
  * @param elevation [FloatingActionButtonElevation] used to resolve the elevation for this FAB in
  *   different states. This controls the size of the shadow below the FAB.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.ExtendedFloatingActionButton (use the (text, icon, " +
+            "onClick) overload when showing an icon or the trailing content lambda overload for " +
+            "text-only; backgroundColor is renamed to containerColor). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun ExtendedFloatingActionButton(
     text: @Composable () -> Unit,
@@ -189,6 +211,13 @@ public fun ExtendedFloatingActionButton(
  * See [FloatingActionButtonDefaults.elevation] for the default elevation used in a
  * [FloatingActionButton] and [ExtendedFloatingActionButton].
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.FloatingActionButtonElevation. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Stable
 public interface FloatingActionButtonElevation {
     /**
@@ -200,6 +229,13 @@ public interface FloatingActionButtonElevation {
 }
 
 /** Contains the default values used by [FloatingActionButton] */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.FloatingActionButtonDefaults. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public object FloatingActionButtonDefaults {
     /**
      * Creates a [FloatingActionButtonElevation] that will animate between the provided values

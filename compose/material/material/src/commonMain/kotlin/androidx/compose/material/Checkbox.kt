@@ -82,6 +82,19 @@ import kotlin.math.max
  * @see [TriStateCheckbox] if you require support for an indeterminate state, or more advanced color
  *   customization between states.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.Checkbox. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith =
+        ReplaceWith(
+            expression =
+                "Checkbox(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled, colors = colors, interactionSource = interactionSource)",
+            imports = ["androidx.compose.material3.Checkbox"],
+        ),
+)
 @Composable
 public fun Checkbox(
     checked: Boolean,
@@ -130,6 +143,19 @@ public fun Checkbox(
  *   border in different states. See [CheckboxDefaults.colors].
  * @see [Checkbox] if you want a simple component that represents Boolean state
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.TriStateCheckbox. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith =
+        ReplaceWith(
+            expression =
+                "TriStateCheckbox(state = state, onClick = onClick, modifier = modifier, enabled = enabled, colors = colors, interactionSource = interactionSource)",
+            imports = ["androidx.compose.material3.TriStateCheckbox"],
+        ),
+)
 @Composable
 public fun TriStateCheckbox(
     state: ToggleableState,
@@ -177,6 +203,13 @@ public fun TriStateCheckbox(
  * See [CheckboxDefaults.colors] for the default implementation that follows Material
  * specifications.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.CheckboxColors. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Stable
 public interface CheckboxColors {
 
@@ -206,6 +239,13 @@ public interface CheckboxColors {
 }
 
 /** Defaults used in [Checkbox] and [TriStateCheckbox]. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.CheckboxDefaults. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public object CheckboxDefaults {
     /**
      * Creates a [CheckboxColors] that will animate between the provided colors according to the

@@ -92,6 +92,19 @@ import androidx.compose.ui.unit.dp
  *   content
  * @param content The content displayed on the button, expected to be text, icon or image.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.Button. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith =
+        ReplaceWith(
+            expression =
+                "Button(onClick = onClick, modifier = modifier, enabled = enabled, shape = shape, colors = colors, elevation = elevation, border = border, contentPadding = contentPadding, interactionSource = interactionSource, content = content)",
+            imports = ["androidx.compose.material3.Button"],
+        ),
+)
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 public fun Button(
@@ -167,6 +180,19 @@ public fun Button(
  *   content
  * @param content The content displayed on the button, expected to be text, icon or image.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.OutlinedButton. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith =
+        ReplaceWith(
+            expression =
+                "OutlinedButton(onClick = onClick, modifier = modifier, enabled = enabled, shape = shape, colors = colors, elevation = elevation, border = border, contentPadding = contentPadding, interactionSource = interactionSource, content = content)",
+            imports = ["androidx.compose.material3.OutlinedButton"],
+        ),
+)
 @Composable
 @NonRestartableComposable
 public fun OutlinedButton(
@@ -224,6 +250,19 @@ public fun OutlinedButton(
  *   content
  * @param content The content displayed on the button, expected to be text.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.TextButton. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith =
+        ReplaceWith(
+            expression =
+                "TextButton(onClick = onClick, modifier = modifier, enabled = enabled, shape = shape, colors = colors, elevation = elevation, border = border, contentPadding = contentPadding, interactionSource = interactionSource, content = content)",
+            imports = ["androidx.compose.material3.TextButton"],
+        ),
+)
 @Composable
 @NonRestartableComposable
 public fun TextButton(
@@ -256,6 +295,13 @@ public fun TextButton(
  *
  * See [ButtonDefaults.elevation] for the default elevation used in a [Button].
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.ButtonElevation. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Stable
 public interface ButtonElevation {
     /**
@@ -275,6 +321,13 @@ public interface ButtonElevation {
  * [ButtonDefaults.outlinedButtonColors] for the default colors used in a [OutlinedButton]. See
  * [ButtonDefaults.textButtonColors] for the default colors used in a [TextButton].
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.ButtonColors. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Stable
 public interface ButtonColors {
     /**
@@ -293,6 +346,13 @@ public interface ButtonColors {
 }
 
 /** Contains the default values used by [Button] */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.ButtonDefaults. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public object ButtonDefaults {
     private val ButtonHorizontalPadding = 16.dp
     private val ButtonVerticalPadding = 8.dp

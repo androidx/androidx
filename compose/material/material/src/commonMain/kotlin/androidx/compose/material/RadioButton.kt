@@ -72,6 +72,19 @@ import androidx.compose.ui.unit.dp
  * @param colors [RadioButtonColors] that will be used to resolve the color used for this
  *   RadioButton in different states. See [RadioButtonDefaults.colors].
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.RadioButton. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith =
+        ReplaceWith(
+            expression =
+                "RadioButton(selected = selected, onClick = onClick, modifier = modifier, enabled = enabled, colors = colors, interactionSource = interactionSource)",
+            imports = ["androidx.compose.material3.RadioButton"],
+        ),
+)
 @Composable
 public fun RadioButton(
     selected: Boolean,
@@ -133,6 +146,13 @@ public fun RadioButton(
  * See [RadioButtonDefaults.colors] for the default implementation that follows Material
  * specifications.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.RadioButtonColors. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Stable
 public interface RadioButtonColors {
     /**
@@ -146,6 +166,13 @@ public interface RadioButtonColors {
 }
 
 /** Defaults used in [RadioButton]. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.RadioButtonDefaults. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public object RadioButtonDefaults {
     /**
      * Creates a [RadioButtonColors] that will animate between the provided colors according to the

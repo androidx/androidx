@@ -44,6 +44,15 @@ import androidx.compose.ui.unit.dp
  *   produce a single pixel divider regardless of screen density.
  * @param startIndent start offset of this line, no offset by default
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.HorizontalDivider for horizontal lines (replace " +
+            "startIndent with Modifier.padding(start = ...)) or " +
+            "androidx.compose.material3.VerticalDivider for vertical lines. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun Divider(
     modifier: Modifier = Modifier,
