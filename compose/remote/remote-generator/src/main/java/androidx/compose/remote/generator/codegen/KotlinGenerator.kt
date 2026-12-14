@@ -127,6 +127,12 @@ public class KotlinGenerator(private val schema: OperationSchema) {
     public fun generateOperationSink(): String =
         KotlinProtocolAndSinkGenerator(schema).generateOperationSink()
 
+    public fun generateValidatorOpCodes(): String =
+        KotlinValidatorTablesGenerator(schema).generateOpCodes()
+
+    public fun generateValidatorHeaderTags(): String =
+        KotlinValidatorTablesGenerator(schema).generateHeaderTags()
+
     public fun generateWriterNodes(): String {
         val fileBuilder =
             newFileBuilder("RemoteOperationsWriter")
