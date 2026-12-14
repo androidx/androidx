@@ -35,5 +35,13 @@
             android:enableOnBackInvokedCallback="true"
             android:exported="true"
             android:theme="@android:style/Theme.Material.NoActionBar" />
+        <activity
+            android:name="androidx.xr.arcore.integration.tests.LifecycleFacilitatorActivities$OpaqueFacilitatorActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+        <activity
+            android:name="androidx.xr.arcore.integration.tests.LifecycleFacilitatorActivities$FloatingFacilitatorActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.Dialog" />
     </application>
 </manifest>

@@ -801,7 +801,7 @@ class SessionLifecycleTest {
         val facilitatorIntent =
             Intent()
                 .setClassName(
-                    InstrumentationRegistry.getInstrumentation().context,
+                    InstrumentationRegistry.getInstrumentation().targetContext,
                     activityClass.name,
                 )
         try {
