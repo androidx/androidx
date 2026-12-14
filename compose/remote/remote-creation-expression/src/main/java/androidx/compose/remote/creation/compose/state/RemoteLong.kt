@@ -95,7 +95,7 @@ public sealed interface RemoteLong : RemoteValue<Long> {
 
         /**
          * Creates a named [RemoteLong] with an initial value. Named remote longs can be set via
-         * AndroidRemoteContext.setNamedLong.
+         * `AndroidRemoteContext.setNamedLong`.
          *
          * @param name The unique name for this remote long.
          * @param defaultValue The initial [Long] value for the named remote long.

@@ -220,7 +220,7 @@ public sealed interface RemoteDp : RemoteValue<Float> {
         /**
          * Creates a named [RemoteDp] with an initial value.
          *
-         * Named remote Dps can be set via AndroidRemoteContext.setNamedFloat.
+         * Named remote Dps can be set via `AndroidRemoteContext.setNamedFloat`.
          *
          * @param name A unique name to identify this state within its [domain].
          * @param defaultValue The initial [Float] value for the named remote Dp.

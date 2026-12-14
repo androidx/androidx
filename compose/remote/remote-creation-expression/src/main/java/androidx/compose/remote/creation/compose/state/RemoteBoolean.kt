@@ -224,7 +224,7 @@ public sealed interface RemoteBoolean : RemoteValue<Boolean> {
 
         /**
          * Creates a named [RemoteBoolean] with an initial value. Named remote booleans can be set
-         * via AndroidRemoteContext.setNamedBoolean.
+         * via `AndroidRemoteContext.setNamedBoolean`.
          *
          * @param name The unique name for this remote boolean.
          * @param domain The domain of the named boolean (defaults to [RemoteValue.Domain.User]).

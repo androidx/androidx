@@ -235,7 +235,7 @@ public sealed interface RemoteInt : RemoteValue<Int> {
 
         /**
          * Creates a named [RemoteInt] with an initial value. Named remote ints can be set via
-         * AndroidRemoteContext.setNamedInt.
+         * `AndroidRemoteContext.setNamedInt`.
          *
          * @param name The unique name for this remote int.
          * @param defaultValue The initial [Int] value for the named remote int.

@@ -82,8 +82,8 @@ public value class RemoteRole internal constructor(internal val value: Int) {
         @Stable public val Switch: RemoteRole = RemoteRole(2)
 
         /**
-         * This element is a RadioButton which is a component to represent two states, selected and
-         * not selected. Associated semantics properties and modifiers for accessibility:
+         * This element is a [RadioButton] which is a component to represent two states, selected
+         * and not selected. Associated semantics properties and modifiers for accessibility:
          * [RemoteModifier.clickable], [RemoteSemanticsProperties.StateDescription],
          * [RemoteSemanticsProperties.Enabled].
          */

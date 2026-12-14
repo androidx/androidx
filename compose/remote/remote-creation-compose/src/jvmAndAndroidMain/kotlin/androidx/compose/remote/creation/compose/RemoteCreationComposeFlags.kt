@@ -52,7 +52,7 @@ package androidx.compose.remote.creation.compose
 @ExperimentalRemoteCreationComposeApi
 public object RemoteCreationComposeFlags {
     /**
-     * When true, stops anything writing to the document (RemoteComposeWriter) before the
+     * When true, stops anything writing to the document (`RemoteComposeWriter`) before the
      * composition has settled. This ensures that documents are not partially written during
      * recomposition.
      */
