@@ -289,6 +289,115 @@ class GlimmerHorizontalPagerTest(layoutDirection: LayoutDirection) :
     }
 
     @Test
+    fun stateRestoration_datasetGrowsAfterRestore_updatesPageCount() {
+        val restorationTester = StateRestorationTester(rule)
+        var items by mutableStateOf(List(5) { "Page $it" })
+        lateinit var state: GlimmerPagerState
+        lateinit var scope: CoroutineScope
+
+        restorationTester.setContent {
+            scope = rememberCoroutineScope()
+            state = rememberGlimmerPagerState(initialPage = 0) { items.size }
+
+            GlimmerParameterizedPager(
+                modifier = Modifier.size(100.dp),
+                state = state,
+                config = config,
+            ) { page ->
+                Page(items[page])
+            }
+        }
+
+        rule.runOnIdle { scope.launch { state.scrollToPage(2) } }
+        rule.waitForIdle()
+        assertThat(state.currentPage).isEqualTo(2)
+        assertThat(state.pageCount).isEqualTo(5)
+
+        restorationTester.emulateSavedInstanceStateRestore()
+        rule.waitForIdle()
+        assertThat(state.currentPage).isEqualTo(2)
+        assertThat(state.pageCount).isEqualTo(5)
+
+        rule.runOnIdle { items = List(10) { "Page $it" } }
+        rule.waitForIdle()
+        assertThat(state.pageCount).isEqualTo(10)
+
+        rule.runOnIdle { scope.launch { state.scrollToPage(8) } }
+        rule.waitForIdle()
+        assertThat(state.currentPage).isEqualTo(8)
+        rule.onNodeWithText("Page 8").assertIsDisplayed()
+    }
+
+    @Test
+    fun stateRestoration_datasetShrinksAfterRestore_updatesPageCountAndClampsCurrentPage() {
+        val restorationTester = StateRestorationTester(rule)
+        var items by mutableStateOf(List(10) { "Page $it" })
+        lateinit var state: GlimmerPagerState
+        lateinit var scope: CoroutineScope
+
+        restorationTester.setContent {
+            scope = rememberCoroutineScope()
+            state = rememberGlimmerPagerState(initialPage = 0) { items.size }
+
+            GlimmerParameterizedPager(
+                modifier = Modifier.size(100.dp),
+                state = state,
+                config = config,
+            ) { page ->
+                Page(items[page])
+            }
+        }
+
+        rule.runOnIdle { scope.launch { state.scrollToPage(6) } }
+        rule.waitForIdle()
+        assertThat(state.currentPage).isEqualTo(6)
+        assertThat(state.pageCount).isEqualTo(10)
+
+        restorationTester.emulateSavedInstanceStateRestore()
+        rule.waitForIdle()
+        assertThat(state.currentPage).isEqualTo(6)
+        assertThat(state.pageCount).isEqualTo(10)
+
+        rule.runOnIdle { items = List(3) { "Page $it" } }
+        rule.waitForIdle()
+        assertThat(state.pageCount).isEqualTo(3)
+        assertThat(state.currentPage).isEqualTo(2)
+        rule.onNodeWithText("Page 2").assertIsDisplayed()
+    }
+
+    @Test
+    fun stateRestoration_capturedPageCountChangesOnRecomposition_updatesPageCount() {
+        val restorationTester = StateRestorationTester(rule)
+        var items by mutableStateOf(List(5) { "Page $it" })
+        lateinit var state: GlimmerPagerState
+
+        restorationTester.setContent {
+            val currentItems = items
+            state = rememberGlimmerPagerState(initialPage = 0) { currentItems.size }
+
+            GlimmerParameterizedPager(
+                modifier = Modifier.size(100.dp),
+                state = state,
+                config = config,
+            ) { page ->
+                Page(currentItems[page])
+            }
+        }
+
+        restorationTester.emulateSavedInstanceStateRestore()
+        rule.waitForIdle()
+        assertThat(state.pageCount).isEqualTo(5)
+
+        rule.runOnIdle { items = List(8) { "Page $it" } }
+        rule.waitForIdle()
+        assertThat(state.pageCount).isEqualTo(8)
+
+        rule.runOnIdle { items = List(2) { "Page $it" } }
+        rule.waitForIdle()
+        assertThat(state.pageCount).isEqualTo(2)
+    }
+
+    @Test
     fun swipeForward_largeDistance_stopsAtNextItem() {
         val state = GlimmerPagerState { 10 }
         rule.setGlimmerThemeContent {
