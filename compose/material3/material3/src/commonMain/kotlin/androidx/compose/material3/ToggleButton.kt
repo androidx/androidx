@@ -704,7 +704,7 @@ public object ToggleButtonDefaults {
                 ?: ToggleButtonShapes(
                         shape = fromToken(ButtonSmallTokens.ContainerShapeRound),
                         pressedShape = fromToken(ButtonSmallTokens.PressedContainerShape),
-                        checkedShape = fromToken(ButtonSmallTokens.SelectedContainerShapeSquare),
+                        checkedShape = fromToken(ButtonSmallTokens.SelectedContainerShapeRound),
                     )
                     .also { defaultToggleButtonShapesCached = it }
         }
@@ -719,7 +719,7 @@ public object ToggleButtonDefaults {
 
     /** The default checked shape for [ToggleButton] */
     public val checkedShape: Shape
-        @Composable get() = ButtonSmallTokens.SelectedContainerShapeSquare.value
+        @Composable get() = ButtonSmallTokens.SelectedContainerShapeRound.value
 
     internal val extraSmallPressedShape: Shape
         @Composable get() = ButtonXSmallTokens.PressedContainerShape.value
@@ -734,16 +734,16 @@ public object ToggleButtonDefaults {
         @Composable get() = ButtonXLargeTokens.PressedContainerShape.value
 
     internal val extraSmallCheckedShape: Shape
-        @Composable get() = ButtonXSmallTokens.ContainerShapeSquare.value
+        @Composable get() = ButtonXSmallTokens.SelectedContainerShapeRound.value
 
     internal val mediumCheckedShape: Shape
-        @Composable get() = ButtonMediumTokens.ContainerShapeSquare.value
+        @Composable get() = ButtonMediumTokens.SelectedContainerShapeRound.value
 
     internal val largeCheckedShape: Shape
-        @Composable get() = ButtonLargeTokens.ContainerShapeSquare.value
+        @Composable get() = ButtonLargeTokens.SelectedContainerShapeRound.value
 
     internal val extraLargeCheckedShape: Shape
-        @Composable get() = ButtonXLargeTokens.ContainerShapeSquare.value
+        @Composable get() = ButtonXLargeTokens.SelectedContainerShapeRound.value
 
     /**
      * Creates a [ToggleButtonColors] that represents the default container and content colors used
