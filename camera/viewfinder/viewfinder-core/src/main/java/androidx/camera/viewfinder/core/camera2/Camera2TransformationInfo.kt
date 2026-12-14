@@ -27,8 +27,8 @@ import androidx.camera.viewfinder.core.TransformationInfo
 private const val TAG = "C2TransformationInfo"
 
 /**
- * Utilities for generating [TransformationInfo] for use with
- * [Camera2]({@docRoot]media/camera/camera2)
+ * Utilities for generating [TransformationInfo] for use with <a
+ * href="{@docRoot}media/camera/camera2">Camera2</a>
  */
 public object Camera2TransformationInfo {
 
@@ -49,8 +49,8 @@ public object Camera2TransformationInfo {
     /**
      * Creates [TransformationInfo] from the provided [CameraCharacteristics] and crop rect.
      *
-     * When using a viewfinder with [Camera2]({@docRoot]media/camera/camera2), this will generate
-     * the appropriate [TransformationInfo] to display the camera frames upright.
+     * When using a viewfinder with <a href="{@docRoot}media/camera/camera2">Camera2</a>, this will
+     * generate the appropriate [TransformationInfo] to display the camera frames upright.
      *
      * The crop rect will specify a region of interest (ROI) within the original buffer to treat as
      * the buffer dimensions. When displaying the ROI in a viewfinder, depending on the scale mode,
@@ -86,8 +86,8 @@ public object Camera2TransformationInfo {
      * Creates [TransformationInfo] from the provided [CameraCharacteristics], crop rect, and mirror
      * mode.
      *
-     * When using a viewfinder with [Camera2]({@docRoot]media/camera/camera2), this will generate
-     * the appropriate [TransformationInfo] to display the camera frames upright.
+     * When using a viewfinder with <a href="{@docRoot}media/camera/camera2">Camera2</a>, this will
+     * generate the appropriate [TransformationInfo] to display the camera frames upright.
      *
      * The crop rect will specify a region of interest (ROI) within the original buffer to treat as
      * the buffer dimensions. When displaying the ROI in a viewfinder, depending on the scale mode,
