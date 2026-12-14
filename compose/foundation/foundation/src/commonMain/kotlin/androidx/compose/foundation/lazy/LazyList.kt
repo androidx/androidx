@@ -400,6 +400,7 @@ private fun rememberLazyListMeasurePolicy(
                             contentType = contentType,
                             animator = state.itemAnimator,
                             constraints = constraints,
+                            leadingGap = state.itemAnimator.anchorGapForKey(key),
                             canExpandWhenAppearing =
                                 !state.skipItemPlacementAnimation &&
                                     !isScrolledToEnd &&

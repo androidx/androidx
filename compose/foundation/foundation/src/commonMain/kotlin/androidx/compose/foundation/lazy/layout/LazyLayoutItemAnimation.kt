@@ -206,6 +206,9 @@ internal class StateBasedLazyLayoutItemAnimation(
     var crossAxisHorizontalAlignment: Alignment.Horizontal = Alignment.Start
     var crossAxisVerticalAlignment: Alignment.Vertical = Alignment.Top
 
+    var isPlacedAsGhost = false
+        private set
+
     private val scopeInvalidator = ObservableScopeInvalidator()
 
     var animatedSize: IntSize = UnspecifiedSize
@@ -217,6 +220,18 @@ internal class StateBasedLazyLayoutItemAnimation(
             if (field != value) {
                 field = value
                 scopeInvalidator.invalidateScope()
+            }
+        }
+
+    val doesExitChangeMainAxisSize: Boolean
+        get() {
+            val changeSize = exitTransition?.config?.changeSize ?: return false
+            val fullSize = itemSize
+            val targetSize = changeSize.size(fullSize)
+            return if (isVertical) {
+                targetSize.height != fullSize.height
+            } else {
+                targetSize.width != fullSize.width
             }
         }
 
@@ -287,6 +302,22 @@ internal class StateBasedLazyLayoutItemAnimation(
 
     private val containerSize
         get() = layer?.size?.takeIf { it != IntSize.Zero } ?: itemSize
+
+    fun placeAsGhostAndUpdateLayer(offset: IntOffset) {
+        if (!isPlacedAsGhost || placementOffset != offset) {
+            placementOffset = offset
+            isPlacedAsGhost = true
+            updateLayerProperties()
+        }
+    }
+
+    fun stopPlacingAsGhostAndUpdateLayer() {
+        if (!isPlacedAsGhost) return
+        isPlacedAsGhost = false
+        placementOffset +=
+            placedContentOffset - shrunkBoundsOffset(animatedSize.takeOrElse { itemSize })
+        updateLayerProperties()
+    }
 
     override fun cancelPlacementAnimation() {
         if (isPlacementAnimationInProgress) {
@@ -425,6 +456,7 @@ internal class StateBasedLazyLayoutItemAnimation(
         placedContentOffset = IntOffset.Zero
         crossAxisHorizontalAlignment = Alignment.Start
         crossAxisVerticalAlignment = Alignment.Top
+        isPlacedAsGhost = false
     }
 
     private fun updateLayerProperties() {
@@ -437,10 +469,12 @@ internal class StateBasedLazyLayoutItemAnimation(
         val slideOffset = slideAnimation.value ?: IntOffset.Zero
         val contentOffset = if (isShrinking) contentOffsetIn(boundsSize) else placedContentOffset
         val offset =
-            if (isShrinking) {
-                slideOffset + shrunkBoundsOffset(boundsSize) + contentOffset - placedContentOffset
-            } else {
+            if (!isShrinking) {
                 slideOffset
+            } else if (isPlacedAsGhost) {
+                slideOffset + contentOffset
+            } else {
+                slideOffset + shrunkBoundsOffset(boundsSize) + contentOffset - placedContentOffset
             }
         val scale = scaleAnimation.value ?: 1f
         val size = containerSize
@@ -692,6 +726,9 @@ private val InterruptionSpec =
     )
 
 internal val UnspecifiedSize = IntSize(Int.MIN_VALUE, Int.MIN_VALUE)
+
+internal inline fun IntSize.takeOrElse(block: () -> IntSize): IntSize =
+    if (this != UnspecifiedSize) this else block()
 
 internal fun IntOffset.mirroredForRtl(layoutWidth: Int, itemWidth: Int): IntOffset =
     IntOffset(layoutWidth - x - itemWidth, y)

@@ -392,6 +392,61 @@ class LazyLayoutChangeSizeAnimationParityTest : BaseLazyLayoutAnimationParityTes
     }
 
     @Test
+    fun shrinkVertically_pullsTrailingItem() {
+        assertExitParity(shrinkVertically(LinearSpec), withTrailingItem = true)
+    }
+
+    @Test
+    fun shrinkOut_pullsTrailingItem() {
+        assertExitParity(shrinkOut(LinearSpec), withTrailingItem = true)
+    }
+
+    @Test
+    fun shrinkVertically_toTop_pullsTrailingItem() {
+        assertExitParity(
+            shrinkVertically(LinearSpec, shrinkTowards = Alignment.Top),
+            withTrailingItem = true,
+        )
+    }
+
+    @Test
+    fun shrinkVertically_partialTargetHeight_pullsTrailingItem() {
+        assertExitParity(shrinkVertically(LinearSpec) { it / 3 }, withTrailingItem = true)
+    }
+
+    @Test
+    fun shrinkVertically_springSpec_pullsTrailingItem() {
+        assertExitParity(
+            shrinkVertically(SpringSpec),
+            frames = SpringFrames,
+            withTrailingItem = true,
+        )
+    }
+
+    @Test
+    fun shrinkVerticallyCombinedWithFadeOut_pullsTrailingItem() {
+        assertExitParity(
+            fadeOut(FloatLinearSpec) + shrinkVertically(LinearSpec),
+            maxChannelDifference = FadeChannelTolerance,
+            withTrailingItem = true,
+        )
+    }
+
+    @Test
+    fun expandThenShrink_fullCycle_movesTrailingItem() {
+        setParityContent(
+            initiallyVisible = false,
+            enter = expandVertically(LinearSpec),
+            exit = shrinkVertically(LinearSpec),
+            withTrailingItem = true,
+        )
+
+        toggleAndAssertParity(TotalFrames)
+        toggleAndAssertParity(TotalFrames)
+        toggleAndAssertParity(TotalFrames)
+    }
+
+    @Test
     fun expandInCombinedWithFadeIn() {
         assertEnterParity(
             fadeIn(FloatLinearSpec) + expandIn(LinearSpec),

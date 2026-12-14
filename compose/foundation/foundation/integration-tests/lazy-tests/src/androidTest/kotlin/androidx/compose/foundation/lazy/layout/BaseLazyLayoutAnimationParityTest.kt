@@ -114,6 +114,7 @@ abstract class BaseLazyLayoutAnimationParityTest(private val defaultItemSize: In
         layoutDirection: LayoutDirection = LayoutDirection.Ltr,
         frames: Int = TotalFrames,
         maxChannelDifference: Int = 0,
+        withTrailingItem: Boolean = false,
     ) {
         setParityContent(
             initiallyVisible = true,
@@ -121,6 +122,7 @@ abstract class BaseLazyLayoutAnimationParityTest(private val defaultItemSize: In
             exit = exit,
             itemSize = itemSize,
             layoutDirection = layoutDirection,
+            withTrailingItem = withTrailingItem,
         )
 
         toggleAndAssertParity(frames, maxChannelDifference)

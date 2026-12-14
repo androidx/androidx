@@ -59,6 +59,8 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
     // at the point where placement animations were started.
     private var previousMainAxisLayoutSize = 0
 
+    private val ghostManager = GhostManager<T>()
+
     // stored to not allocate it every pass.
     private val movingAwayKeys = mutableScatterSetOf<Any>()
     private val movingInFromStartBound = mutableListOf<T>()
@@ -406,6 +408,37 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
     }
 
     @OptIn(ExperimentalFoundationApi::class)
+    fun onBeforeMeasure(
+        keyIndexMap: LazyLayoutKeyIndexMap,
+        isVertical: Boolean,
+        spaceBetweenItems: Int,
+    ) {
+        if (!ComposeFoundationFlags.isLazyLayoutItemAnimationEnterExitTransitionsEnabled) return
+        ghostManager.onBeforeMeasure(
+            previousKeyIndexMap = this.keyIndexMap,
+            keyIndexMap = keyIndexMap,
+            keyToItemInfoMap = keyToItemInfoMap,
+            isVertical = isVertical,
+            spaceBetweenItems = spaceBetweenItems,
+        )
+    }
+
+    fun anchorGapForKey(key: Any): Int = ghostManager.anchorGapForKey(key)
+
+    inline fun removeUnplacedGhostAnimationsAtAnchor(
+        anchorKey: Any,
+        onGhostSpacing: (Int) -> Unit,
+        crossinline onUnplaceAnimationRemoved: (StateBasedLazyLayoutItemAnimation) -> Unit,
+    ) {
+        ghostManager.removeUnplacedGhostAnimationsAtAnchor(
+            keyToItemInfoMap = keyToItemInfoMap,
+            anchorKey = anchorKey,
+            onGhostSpacing = onGhostSpacing,
+            onUnplaceAnimationRemoved = onUnplaceAnimationRemoved,
+        )
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
     fun animatedBoundsSize(
         key: Any,
         placeableIndex: Int,
@@ -451,6 +484,7 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
      */
     fun reset() {
         releaseAnimations()
+        ghostManager.clear()
         keyIndexMap = null
         firstVisibleIndex = -1
     }
@@ -568,13 +602,40 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
     private fun LazyLayoutMeasuredItem.crossAxisOffset(isVertical: Boolean) =
         getOffset(0).let { if (!isVertical) it.y else it.x }
 
-    private inner class ItemInfo {
+    internal inner class ItemInfo {
         /**
          * This array will have the same amount of elements as there are placeables on the item. If
          * the element is not null this means there are specs associated with the given placeable.
          */
         var animations = EmptyArray
             private set
+
+        inline fun forEachAnimation(crossinline block: (LazyLayoutItemAnimation) -> Unit) {
+            animations.forEach { if (it != null) block(it) }
+        }
+
+        inline fun forEachStateBasedItemAnimation(
+            crossinline block: (StateBasedLazyLayoutItemAnimation) -> Unit
+        ) = forEachAnimation {
+            if (it is StateBasedLazyLayoutItemAnimation) block(it)
+        }
+
+        fun canBecomeGhost(isVertical: Boolean, spaceBetweenItems: Int): Boolean =
+            animations.any { animation ->
+                animation is StateBasedLazyLayoutItemAnimation &&
+                    animation.layer != null &&
+                    animation.targetOffset != LazyLayoutItemAnimation.NotInitialized &&
+                    animation.doesExitChangeMainAxisSize &&
+                    animation.targetOffset.run {
+                        if (isVertical) y else x
+                    } +
+                        animation.animatedSize
+                            .takeOrElse { animation.itemSize }
+                            .run {
+                                if (isVertical) height else width
+                            } +
+                        spaceBetweenItems > 0
+            }
 
         var constraints: Constraints? = null
         var crossAxisOffset: Int = 0
@@ -663,6 +724,7 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
     fun DrawScope.onDrawDisappearingItems() {
         disappearingItems.fastForEach {
             val layer = it.layer ?: return@fastForEach
+            if (ghostManager.containsAnimationAsUnplacedGhostAnimation(it)) return@fastForEach
             if (it.isDisappearanceAnimationFinished) return@fastForEach
             val x = it.placementOffset.x.toFloat()
             val y = it.placementOffset.y.toFloat()

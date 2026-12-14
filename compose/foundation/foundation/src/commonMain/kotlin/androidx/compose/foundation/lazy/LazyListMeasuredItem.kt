@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.layout.StateBasedLazyLayoutItemAnimation
 import androidx.compose.foundation.lazy.layout.UnspecifiedSize
 import androidx.compose.foundation.lazy.layout.mirroredForRtl
 import androidx.compose.foundation.lazy.layout.placeablesCount
+import androidx.compose.foundation.lazy.layout.takeOrElse
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.layout.Placeable
@@ -65,6 +66,7 @@ constructor(
     private val animator: LazyLayoutItemAnimator<LazyListMeasuredItem>,
     override val constraints: Constraints,
     canExpandWhenAppearing: Boolean,
+    private val leadingGap: Int,
 ) : LazyListItemInfo, LazyLayoutMeasuredItem {
     override var offset: Int = 0
         private set
@@ -92,6 +94,7 @@ constructor(
     var nonScrollableItem: Boolean = false
 
     private var mainAxisLayoutSize: Int = Unset
+    private var crossAxisLayoutSize: Int = 0
     private var minMainAxisOffset: Int = 0
     private var maxMainAxisOffset: Int = 0
 
@@ -167,11 +170,19 @@ constructor(
     val mainAxisSizeWithSpacings: Int
         get() =
             if (isVertical) {
-                    verticalAxisSize + verticalAxisSpacing
+                    verticalAxisSize + verticalAxisSpacing + leadingGap
                 } else {
-                    horizontalAxisSize + horizontalAxisSpacing
+                    horizontalAxisSize + horizontalAxisSpacing + leadingGap
                 }
                 .coerceAtLeast(0)
+
+    val sizeWithGaps: Int
+        get() = size + leadingGap
+
+    val leadingGapOffset: Int
+        get() = offset - leadingGap
+
+    private var ghostsOffset = Unset
 
     fun getParentData(index: Int) = placeables[index].parentData
 
@@ -181,7 +192,12 @@ constructor(
         layoutWidth: Int,
         layoutHeight: Int,
     ) {
-        position(horizontalAxisOffset, layoutWidth, layoutHeight)
+        positionContent(horizontalAxisOffset, layoutWidth, layoutHeight)
+    }
+
+    fun positionAfterLeadingGap(mainAxisOffset: Int, layoutWidth: Int, layoutHeight: Int) {
+        positionContent(mainAxisOffset + leadingGap, layoutWidth, layoutHeight)
+        ghostsOffset = mainAxisOffset
     }
 
     override fun makeNonScrollable() {
@@ -192,9 +208,10 @@ constructor(
      * Calculates positions for the inner placeables at [mainAxisOffset] main axis position. If
      * [reverseOrder] is true the inner placeables would be placed in the inverted order.
      */
-    fun position(mainAxisOffset: Int, layoutWidth: Int, layoutHeight: Int) {
+    private fun positionContent(mainAxisOffset: Int, layoutWidth: Int, layoutHeight: Int) {
         this.offset = mainAxisOffset
         mainAxisLayoutSize = if (isVertical) layoutHeight else layoutWidth
+        crossAxisLayoutSize = if (isVertical) layoutWidth else layoutHeight
         @Suppress("NAME_SHADOWING") var mainAxisOffset = mainAxisOffset
         val hasBounds = hasAnimatedSize
         placeables.fastForEachIndexed { index, placeable ->
@@ -243,6 +260,7 @@ constructor(
         }
 
     fun applyScrollDelta(delta: Int, updateAnimations: Boolean) {
+        if (ghostsOffset != Unset) ghostsOffset += delta
         if (nonScrollableItem) {
             return
         }
@@ -359,7 +377,53 @@ constructor(
                     }
                 }
             }
+            if (!isLookingAhead && ghostsOffset != Unset && leadingGap > 0) {
+                placeGhosts(ghostsOffset)
+            }
         }
+
+    private fun placeGhosts(start: Int) {
+        var mainAxisOffset = start
+        animator.removeUnplacedGhostAnimationsAtAnchor(
+            anchorKey = key,
+            onGhostSpacing = { spacing -> mainAxisOffset += spacing },
+        ) { animation ->
+            val size = animation.animatedSize.takeOrElse { animation.itemSize }
+            val mainAxisSize = if (isVertical) size.height else size.width
+            val crossAxisOffset =
+                if (isVertical) {
+                    crossAxisHorizontalAlignment.align(
+                        size.width,
+                        crossAxisLayoutSize,
+                        layoutDirection,
+                    )
+                } else {
+                    crossAxisVerticalAlignment.align(size.height, crossAxisLayoutSize)
+                }
+            var ghostOffset =
+                if (isVertical) {
+                    IntOffset(crossAxisOffset, mainAxisOffset)
+                } else {
+                    IntOffset(mainAxisOffset, crossAxisOffset)
+                }
+            animation.targetOffset = ghostOffset
+            ghostOffset += animation.placementDelta
+            if (reverseLayout) {
+                ghostOffset = ghostOffset.copy { mainAxisLayoutSize - it - mainAxisSize }
+            }
+            ghostOffset += visualOffset
+            if (!isVertical && layoutDirection == LayoutDirection.Rtl) {
+                ghostOffset =
+                    ghostOffset.mirroredForRtl(
+                        layoutWidth =
+                            mainAxisLayoutSize + beforeContentPadding + afterContentPadding,
+                        itemWidth = size.width,
+                    )
+            }
+            animation.placeAsGhostAndUpdateLayer(ghostOffset)
+            mainAxisOffset += mainAxisSize
+        }
+    }
 
     private fun StateBasedLazyLayoutItemAnimation.placeWithinBounds(
         placeable: Placeable,

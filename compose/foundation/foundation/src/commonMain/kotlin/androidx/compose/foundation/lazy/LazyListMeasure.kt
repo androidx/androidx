@@ -85,6 +85,12 @@ internal fun measureLazyList(
     requirePrecondition(beforeContentPadding >= 0) { "invalid beforeContentPadding" }
     requirePrecondition(afterContentPadding >= 0) { "invalid afterContentPadding" }
 
+    itemAnimator.onBeforeMeasure(
+        keyIndexMap = measuredItemProvider.keyIndexMap,
+        isVertical = isVertical,
+        spaceBetweenItems = spaceBetweenItems,
+    )
+
     if (itemsCount <= 0) {
         // empty data set. reset the current scroll and report zero size
         var layoutWidth = constraints.minWidth
@@ -600,7 +606,7 @@ private fun calculateItemsOffsets(
         val itemsCount = items.size
         fun Int.reverseAware() = if (!reverseLayout) this else itemsCount - this - 1
 
-        val sizes = IntArray(itemsCount) { index -> items[index.reverseAware()].size }
+        val sizes = IntArray(itemsCount) { index -> items[index.reverseAware()].sizeWithGaps }
         val offsets = IntArray(itemsCount)
         if (isVertical) {
             with(
@@ -630,30 +636,30 @@ private fun calculateItemsOffsets(
             val relativeOffset =
                 if (reverseLayout) {
                     // inverse offset to align with scroll direction for positioning
-                    mainAxisLayoutSize - absoluteOffset - item.size
+                    mainAxisLayoutSize - absoluteOffset - item.sizeWithGaps
                 } else {
                     absoluteOffset
                 }
-            item.position(relativeOffset, layoutWidth, layoutHeight)
+            item.positionAfterLeadingGap(relativeOffset, layoutWidth, layoutHeight)
             positionedItems.add(item)
         }
     } else {
         var currentMainAxis = itemsScrollOffset
         extraItemsBefore.fastForEach {
             currentMainAxis -= it.mainAxisSizeWithSpacings
-            it.position(currentMainAxis, layoutWidth, layoutHeight)
+            it.positionAfterLeadingGap(currentMainAxis, layoutWidth, layoutHeight)
             positionedItems.add(it)
         }
 
         currentMainAxis = itemsScrollOffset
         items.fastForEach {
-            it.position(currentMainAxis, layoutWidth, layoutHeight)
+            it.positionAfterLeadingGap(currentMainAxis, layoutWidth, layoutHeight)
             positionedItems.add(it)
             currentMainAxis += it.mainAxisSizeWithSpacings
         }
 
         extraItemsAfter.fastForEach {
-            it.position(currentMainAxis, layoutWidth, layoutHeight)
+            it.positionAfterLeadingGap(currentMainAxis, layoutWidth, layoutHeight)
             positionedItems.add(it)
             currentMainAxis += it.mainAxisSizeWithSpacings
         }
