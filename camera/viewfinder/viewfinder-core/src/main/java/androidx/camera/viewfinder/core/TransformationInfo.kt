@@ -188,10 +188,10 @@ constructor(
         if (sourceRotation != other.sourceRotation) return false
         if (isSourceMirroredHorizontally != other.isSourceMirroredHorizontally) return false
         if (isSourceMirroredVertically != other.isSourceMirroredVertically) return false
-        if (cropRectLeft != other.cropRectLeft) return false
-        if (cropRectTop != other.cropRectTop) return false
-        if (cropRectRight != other.cropRectRight) return false
-        if (cropRectBottom != other.cropRectBottom) return false
+        if (cropRectLeft.compareTo(other.cropRectLeft) != 0) return false
+        if (cropRectTop.compareTo(other.cropRectTop) != 0) return false
+        if (cropRectRight.compareTo(other.cropRectRight) != 0) return false
+        if (cropRectBottom.compareTo(other.cropRectBottom) != 0) return false
         if (transformationMode != other.transformationMode) return false
 
         return true
