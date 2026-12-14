@@ -51,7 +51,9 @@ fun startActivityWithSplashScreen(
                     "am start -W -a android.intent.action.MAIN -c android.intent.category.HOME"
                 )
         )
-        .use { it.readBytes() }
+        .use {
+            val _ = it.readBytes()
+        }
 
     // Wait for launcher
     val launcherPackage: String = device.launcherPackageName

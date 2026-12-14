@@ -131,7 +131,9 @@ class MenuTest {
         assertTrue(iterator.hasNext())
         assertSame(item2, iterator.next())
         assertFalse(iterator.hasNext())
-        assertThrows<IndexOutOfBoundsException> { iterator.next() }
+        assertThrows<IndexOutOfBoundsException> {
+            val _ = iterator.next()
+        }
     }
 
     @Test
