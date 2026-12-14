@@ -36,10 +36,7 @@ import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.remote.creation.modifiers.RoundedRectShape
 import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
 import androidx.compose.remote.integration.demos.common.RemoteProceduralDemo
-import androidx.compose.remote.integration.demos.settings.LocalPlayerType
-import androidx.compose.remote.integration.demos.settings.PLAYER_TYPE_JAVA
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 
@@ -338,8 +335,5 @@ fun PropertyFocusPropertiesDemo(onDocument: (CoreDocument) -> Unit = {}) {
             writer
         }
 
-    // FocusManager key navigation is wired through RemoteComposeView (View player).
-    CompositionLocalProvider(LocalPlayerType provides PLAYER_TYPE_JAVA) {
-        RemoteProceduralDemo(onDocument = onDocument, writer = rc)
-    }
+    RemoteProceduralDemo(onDocument = onDocument, writer = rc)
 }
