@@ -81,7 +81,7 @@ internal fun File.loadConfig(): MutableScatterSet<String> {
             }
             result.getOrElse {
                 Log.e(TAG, "Unable to load configuration", it)
-                runCatching { config.delete() }
+                val _ = runCatching { config.delete() }
                 mutableScatterSetOf()
             }
         }
