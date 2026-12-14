@@ -7,7 +7,7 @@ package androidx.appstate.dataflow.ui {
     method @KotlinOnly @androidx.compose.runtime.Composable public static <S> void UiContent(androidx.appstate.dataflow.DataKey<S> key, S initialValue, optional androidx.appstate.dataflow.DataflowRegistry registry, kotlin.jvm.functions.Function2<androidx.appstate.dataflow.ui.UiContentScope,S,kotlin.Unit> content);
   }
 
-  @androidx.compose.runtime.Stable public final class UiContentScope {
+  @androidx.compose.runtime.Stable public interface UiContentScope {
     method public void sendEvent(Object event);
   }
 
