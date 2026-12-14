@@ -28,7 +28,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.remote.core.CoreDocument
+import androidx.compose.remote.core.operations.Header
+import androidx.compose.remote.creation.CreationDisplayInfo
+import androidx.compose.remote.creation.RemoteComposeWriter
+import androidx.compose.remote.creation.RemoteComposeWriterAndroid
+import androidx.compose.remote.creation.profile.Profile
+import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import androidx.compose.remote.integration.demos.common.RemoteDemo
+import androidx.compose.remote.integration.demos.settings.LocalPlayerType
+import androidx.compose.remote.integration.demos.settings.PLAYER_TYPE_COMPOSE
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,9 +47,58 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/**
+ * [RcPlatformProfiles.ANDROIDX] with the unified pointer input header flag turned on.
+ *
+ * `remote-creation-compose` has no API for the flag yet, so the writer factory of this profile adds
+ * the header tag. See `remote-core/doc/POINTER_INPUT.md`.
+ */
+@Suppress("RestrictedApiAndroidX") // Referring to remote-core, remote-creation-core
+private val unifiedPointerInputProfile =
+    Profile(
+        RcPlatformProfiles.ANDROIDX.apiLevel,
+        RcPlatformProfiles.ANDROIDX.operationsProfiles,
+        RcPlatformProfiles.ANDROIDX.platform,
+    ) { creationDisplayInfo, profile, callback ->
+        UnifiedPointerInputWriter(creationDisplayInfo, profile, callback)
+    }
+
+/**
+ * Writes the same header as [RemoteComposeWriterAndroid] does for a [CreationDisplayInfo], plus
+ * [Header.FEATURE_UNIFIED_POINTER_INPUT].
+ */
+@Suppress("RestrictedApiAndroidX") // Referring to remote-core, remote-creation-core
+private class UnifiedPointerInputWriter(
+    creationDisplayInfo: CreationDisplayInfo,
+    profile: Profile,
+    private val callback: Any?,
+) :
+    RemoteComposeWriterAndroid(
+        profile,
+        RemoteComposeWriter.hTag(Header.DOC_WIDTH, creationDisplayInfo.width),
+        RemoteComposeWriter.hTag(Header.DOC_HEIGHT, creationDisplayInfo.height),
+        RemoteComposeWriter.hTag(Header.DOC_CONTENT_DESCRIPTION, ""),
+        RemoteComposeWriter.hTag(Header.DOC_PROFILES, profile.operationsProfiles),
+        RemoteComposeWriter.hTag(
+            Header.DOC_DENSITY_BEHAVIOR,
+            creationDisplayInfo.densityBehavior,
+        ),
+        RemoteComposeWriter.hTag(Header.FEATURE_UNIFIED_POINTER_INPUT, 1),
+    ) {
+    override fun getWriterCallback(): Any? = callback
+}
+
 @Suppress("RestrictedApiAndroidX")
 @Composable
 fun StandardVsRemoteDemo(onDocument: (CoreDocument) -> Unit = {}) {
+    // Only the view player supports unified pointer input. With the flag on, the embedded Compose
+    // player would load operations that never receive pointer events.
+    val remoteProfile =
+        if (LocalPlayerType.current == PLAYER_TYPE_COMPOSE) {
+            RcPlatformProfiles.ANDROIDX
+        } else {
+            unifiedPointerInputProfile
+        }
     Column(modifier = Modifier.fillMaxSize().background(Color.White)) {
         // Column headers
         Row(
@@ -85,7 +142,11 @@ fun StandardVsRemoteDemo(onDocument: (CoreDocument) -> Unit = {}) {
             Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color(0xFFE0E0E0)))
 
             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                RemoteDemo(modifier = Modifier.fillMaxSize(), onDocument = onDocument) {
+                RemoteDemo(
+                    modifier = Modifier.fillMaxSize(),
+                    profile = remoteProfile,
+                    onDocument = onDocument,
+                ) {
                     RemoteComposeColumnContent()
                 }
             }

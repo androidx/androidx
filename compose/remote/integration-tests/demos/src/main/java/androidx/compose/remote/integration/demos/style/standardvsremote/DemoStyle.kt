@@ -26,16 +26,54 @@ import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
 import androidx.compose.foundation.style.Fill
 import androidx.compose.foundation.style.stylePropertyOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlin.jvm.JvmInline
 
 internal val backgroundProperty = stylePropertyOf("background") { Fill.None }
 internal val widthProperty = stylePropertyOf("width") { Breadth.None }
 internal val heightProperty = stylePropertyOf("height") { Breadth.None }
+internal val shapeProperty = stylePropertyOf<Shape>("shape") { RectangleShape }
+internal val clipProperty = stylePropertyOf("clip") { false }
+internal val alphaProperty = stylePropertyOf("alpha") { 1f }
+internal val contentPaddingHorizontalProperty = stylePropertyOf("contentPaddingHorizontal") { 0.dp }
+internal val contentPaddingVerticalProperty = stylePropertyOf("contentPaddingVertical") { 0.dp }
+internal val textStyleProperty = stylePropertyOf("textStyle") { TextStyle.Default }
 
 interface DemoStyleScope : CommonStyleScope {
     fun background(color: Color) {
         backgroundProperty.provide(Fill(color))
+    }
+
+    fun shape(shape: Shape) {
+        shapeProperty.provide(shape)
+    }
+
+    fun clip(value: Boolean = true) {
+        clipProperty.provide(value)
+    }
+
+    /**
+     * Sets the opacity of the component and its content, from `0f` (transparent) to `1f` (opaque).
+     */
+    fun alpha(value: Float) {
+        alphaProperty.provide(value)
+    }
+
+    fun contentPadding(horizontal: Dp, vertical: Dp) {
+        contentPaddingHorizontalProperty.provide(horizontal)
+        contentPaddingVerticalProperty.provide(vertical)
+    }
+
+    /**
+     * Sets the complete [TextStyle] of the text drawn by the component. A later or higher-layer
+     * call replaces the whole value; the styles are not merged.
+     */
+    fun textStyle(value: TextStyle) {
+        textStyleProperty.provide(value)
     }
 
     fun size(width: Dp, height: Dp) {

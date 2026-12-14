@@ -14,12 +14,37 @@
  * limitations under the License.
  */
 
+@file:OptIn(ExperimentalFoundationStyleApi::class)
+
 package androidx.compose.remote.integration.demos.style.standardvsremote
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
+import androidx.compose.foundation.style.disabled
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 internal val coloredBoxStyle = DemoStyle {
     size(width = 120.dp, height = 48.dp)
     background(Color(0xFF1E88E5))
+}
+
+private val buttonTextStyle =
+    TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color.White)
+
+internal val demoButtonStyle = DemoStyle {
+    size(width = 120.dp, height = 36.dp)
+    shape(RoundedCornerShape(18.dp))
+    clip()
+    background(Color(0xFF1976D2))
+    contentPadding(horizontal = 14.dp, vertical = 8.dp)
+    textStyle(buttonTextStyle)
+    disabled {
+        background(Color(0xFFE0E0E0))
+        textStyle(buttonTextStyle.copy(color = Color(0xFF9E9E9E)))
+        alpha(0.5f)
+    }
 }

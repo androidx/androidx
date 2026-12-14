@@ -42,7 +42,6 @@ import androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape
 import androidx.compose.remote.creation.compose.state.MutableRemoteBoolean
 import androidx.compose.remote.creation.compose.state.MutableRemoteInt
 import androidx.compose.remote.creation.compose.state.RemoteDp
-import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
@@ -178,38 +177,20 @@ internal fun RemoteComposeColumnContent() {
 
         // 5. Button (enabled & disabled)
         RemoteDemoSection(label = "5. Button (enabled & disabled)", contentHeight = 84.rdp) {
-            val buttonShape = RemoteRoundedCornerShape(18.rdp)
             RemoteColumn(verticalArrangement = RemoteArrangement.spacedBy(8.rdp)) {
-                RemoteRow(
-                    modifier =
-                        RemoteModifier.clip(buttonShape)
-                            .background(Color(0xFF1976D2).rc)
-                            .clickable(valueChangeAction(buttonClicks, buttonClicks + 1.ri))
-                            .padding(horizontal = 14.rdp, vertical = 8.rdp),
-                    verticalAlignment = RemoteAlignment.CenterVertically,
-                ) {
-                    RemoteText(
-                        text = "Clicked: ".rs + buttonClicks.toRemoteString(),
-                        fontSize = 13.rsp,
-                        fontWeight = RemoteFontWeight.Medium,
-                        color = Color.White.rc,
-                    )
-                }
-                RemoteRow(
-                    modifier =
-                        RemoteModifier.clip(buttonShape)
-                            .background(Color(0xFFE0E0E0).rc)
-                            .clickable(onClick = RemoteAction.None, enabled = false.rb)
-                            .padding(horizontal = 14.rdp, vertical = 8.rdp),
-                    verticalAlignment = RemoteAlignment.CenterVertically,
-                ) {
-                    RemoteText(
-                        text = "Disabled".rs,
-                        fontSize = 13.rsp,
-                        fontWeight = RemoteFontWeight.Medium,
-                        color = Color(0xFF9E9E9E).rc,
-                    )
-                }
+                RemoteStyledButton(
+                    text = "Clicked: ".rs + buttonClicks.toRemoteString(),
+                    onClick = valueChangeAction(buttonClicks, buttonClicks + 1.ri),
+                    width = 120.rdp,
+                    height = 36.rdp,
+                )
+                RemoteStyledButton(
+                    text = "Disabled".rs,
+                    onClick = RemoteAction.None,
+                    width = 120.rdp,
+                    height = 36.rdp,
+                    enabled = false,
+                )
             }
         }
 

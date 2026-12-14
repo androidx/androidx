@@ -155,44 +155,18 @@ internal fun ComposeColumnContent() {
 
         // 5. Button (enabled & disabled)
         ComposeDemoSection(label = "5. Button (enabled & disabled)", contentHeight = 84.dp) {
-            val buttonShape = RoundedCornerShape(18.dp)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier =
-                        Modifier.clip(buttonShape)
-                            .background(Color(0xFF1976D2))
-                            .clickable(role = Role.Button) { buttonClicks++ }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    BasicText(
-                        text = "Clicked: $buttonClicks",
-                        style =
-                            TextStyle(
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = Color.White,
-                            ),
-                    )
-                }
-                Row(
-                    modifier =
-                        Modifier.clip(buttonShape)
-                            .background(Color(0xFFE0E0E0))
-                            .clickable(enabled = false, role = Role.Button) {}
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    BasicText(
-                        text = "Disabled",
-                        style =
-                            TextStyle(
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = Color(0xFF9E9E9E),
-                            ),
-                    )
-                }
+                StyledButton(
+                    text = "Clicked: $buttonClicks",
+                    onClick = { buttonClicks++ },
+                    style = demoButtonStyle,
+                )
+                StyledButton(
+                    text = "Disabled",
+                    onClick = {},
+                    style = demoButtonStyle,
+                    enabled = false,
+                )
             }
         }
 
