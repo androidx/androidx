@@ -117,7 +117,7 @@ public class MacrobenchmarkRule : TestRule {
      *
      * Note that a custom [PerfettoConfig]s may result in built-in [Metric]s not working.
      *
-     * You can see the PerfettoConfig used by a trace (as a text proto) by opening the trace in
+     * You can see the [PerfettoConfig] used by a trace (as a text proto) by opening the trace in
      * [ui.perfetto.dev](http://ui.perfetto.dev), and selecting `Info and Stats` view on the left
      * panel. You can also generate a custom text proto config by selecting `Record new trace` on
      * the same panel, selecting recording options, and then clicking `Recording command` to access

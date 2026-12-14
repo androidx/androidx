@@ -37,13 +37,13 @@ public annotation class ExperimentalBenchmarkConfigApi
  */
 @ExperimentalBenchmarkConfigApi
 public class ExperimentalConfig(
-    /** The PerfettoConfig for the benchmark - `null` to use the default config. */
+    /** The [PerfettoConfig] for the benchmark - `null` to use the default config. */
     public val perfettoConfig: PerfettoConfig? = null,
 
-    /** The StartupInsightsConfig for the benchmark - `null` to not enable insights reporting. */
+    /** The [StartupInsightsConfig] for the benchmark - `null` to not enable insights reporting. */
     public val startupInsightsConfig: StartupInsightsConfig? = null,
 
-    /** The MemoryProfilingConfig for the benchmark - `null` to disable memory profiling. */
+    /** The [MemoryProfilingConfig] for the benchmark - `null` to disable memory profiling. */
     public val memoryProfilingConfig: MemoryProfilingConfig? = null,
 )
 

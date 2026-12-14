@@ -39,7 +39,7 @@ import java.io.File
  * home.
  */
 public class MacrobenchmarkScope(
-    /** ApplicationId / Package name of the app being tested. */
+    /** `ApplicationId` / Package name of the app being tested. */
     public val packageName: String,
     /**
      * Controls whether launches will automatically set [Intent.FLAG_ACTIVITY_CLEAR_TASK].

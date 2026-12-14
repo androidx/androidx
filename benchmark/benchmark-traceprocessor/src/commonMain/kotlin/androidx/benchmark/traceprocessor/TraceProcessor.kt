@@ -166,7 +166,7 @@ internal constructor(
             }
     }
 
-    /** Loads a PerfettoTrace into the trace processor server to query data out of the trace. */
+    /** Loads a [PerfettoTrace] into the trace processor server to query data out of the trace. */
     public fun <T> loadTrace(trace: PerfettoTrace, block: Session.() -> T): T {
         try {
             loadTraceImpl(trace.path).use {
@@ -179,8 +179,8 @@ internal constructor(
     }
 
     /**
-     * Loads a PerfettoTrace into the TraceProcessor server, and returns a [Session.Handle] which
-     * can be used to access and close a [Session].
+     * Loads a [PerfettoTrace] into the [TraceProcessor] server, and returns a [Session.Handle]
+     * which can be used to access and close a [Session].
      */
     @CheckResult
     public fun startSession(trace: PerfettoTrace): Session.Handle {

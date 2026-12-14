@@ -135,7 +135,7 @@ public fun <T> TraceProcessor.Companion.runSingleSessionServer(
 ): T = TraceProcessor.runServer { loadTrace(PerfettoTrace(absoluteTracePath), block) }
 
 /**
- * Starts a Perfetto TraceProcessor shell server in http mode.
+ * Starts a Perfetto [TraceProcessor] shell server in http mode.
  *
  * The server is stopped after the block is complete.
  *
@@ -152,7 +152,7 @@ public fun <T> TraceProcessor.Companion.runServer(
 ): T = startServer(timeoutMs).use { block(it.traceProcessor) }
 
 /**
- * Starts a Perfetto TraceProcessor shell server in http mode.
+ * Starts a Perfetto [TraceProcessor] shell server in http mode.
  *
  * @sample androidx.benchmark.samples.traceProcessorStartServerSimple
  * @param timeoutMs maximum duration in milliseconds for waiting for operations like loading the

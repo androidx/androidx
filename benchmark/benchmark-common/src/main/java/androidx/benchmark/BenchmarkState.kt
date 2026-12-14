@@ -166,7 +166,7 @@ private class SuspendedLoopTrigger(private val dispatcher: LoopDispatcher) : Con
  * }
  * ```
  *
- * Note that BenchmarkState does not give access to Perfetto traces.
+ * Note that [BenchmarkState] does not give access to Perfetto traces.
  */
 public class BenchmarkState
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)

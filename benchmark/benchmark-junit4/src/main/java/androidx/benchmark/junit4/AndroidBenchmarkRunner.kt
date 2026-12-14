@@ -38,9 +38,9 @@ import androidx.test.runner.AndroidJUnitRunner
  * ## Minimizing Interference
  *
  * This runner launches a simple opaque activity used to reduce benchmark interference from other
- * windows. Launching other activities is supported e.g. via ActivityTestRule and ActivityScenario -
- * the opaque activity will be relaunched if not actively running before each test, and after each
- * test's cleanup is complete.
+ * windows. Launching other activities is supported e.g. via `ActivityTestRule` and
+ * `ActivityScenario` - the opaque activity will be relaunched if not actively running before each
+ * test, and after each test's cleanup is complete.
  *
  * For example, sources of potential interference:
  * - live wallpaper rendering

@@ -48,14 +48,14 @@ import org.junit.runners.model.Statement
  * Captured traces can be observed through any of:
  * * Android Studio trace linking under `Benchmark` in test output tab
  * * The optional `traceCallback` parameter
- * * Android Gradle defining and pulling the file via additionalTestOutputDir.
+ * * Android Gradle defining and pulling the file via `additionalTestOutputDir`.
  *
  * When invoked via Gradle, files will be copied to host path like the following:
  * ```
  * out/build/outputs/connected_android_test_additional_output/debugAndroidTest/connected/<deviceName>/androidx.mypackage.TestClass_testMethod.perfetto-trace
  * ```
  *
- * You can additionally check logcat for messages tagged "PerfettoCapture:" for the path of each
+ * You can additionally check logcat for messages tagged `"PerfettoCapture:"` for the path of each
  * perfetto trace.
  *
  * ```
@@ -85,7 +85,7 @@ constructor(
      * The final output file will be named:
      * `<labelCallbackResult>_<yyyy-MM-dd-HH-mm-ss>.perfetto-trace`
      *
-     * Defaults to `<description.className>_<description.methodName>
+     * Defaults to `<description.className>_<description.methodName>`
      */
     public val labelProvider: (Description) -> String = { description ->
         "${description.className}_${description.methodName}"
