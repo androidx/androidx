@@ -29,7 +29,7 @@ import androidx.appfunctions.internal.Constants.APP_FUNCTIONS_TAG
 public object Dependencies {
     internal val schemaAppFunctionInventory: SchemaAppFunctionInventory? by lazy {
         try {
-            SchemaAppFunctionInventory::class.java.findImpl(prefix = "$", suffix = "_Impl")
+            SchemaAppFunctionInventory::class.java.findImpl(prefix = "", suffix = "_Impl")
         } catch (e: Exception) {
             if (isLoggingEnabled) {
                 Log.d(APP_FUNCTIONS_TAG, "Cannot find SchemaAppFunctionInventory implementation")

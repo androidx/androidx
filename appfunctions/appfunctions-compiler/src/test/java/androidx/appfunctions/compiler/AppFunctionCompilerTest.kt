@@ -1065,8 +1065,8 @@ class AppFunctionCompilerTest {
 
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "${'$'}SchemaAppFunctionInventory_Impl.kt",
-            goldenFileName = "inventory/${'$'}SchemaAppFunctionInventory_Impl.KT",
+            expectGeneratedSourceFileName = "SchemaAppFunctionInventory_Impl.kt",
+            goldenFileName = "inventory/SchemaAppFunctionInventory_Impl.KT",
         )
     }
 

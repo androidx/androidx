@@ -25,7 +25,7 @@ import androidx.appfunctions.metadata.CompileTimeAppFunctionMetadata
 
 /** Test implementation of [SchemaAppFunctionInventory]. */
 @RequiresApi(Build.VERSION_CODES.S)
-class `$SchemaAppFunctionInventory_Impl` : SchemaAppFunctionInventory() {
+class SchemaAppFunctionInventory_Impl : SchemaAppFunctionInventory() {
     override val functionIdToMetadataMap: Map<String, CompileTimeAppFunctionMetadata>
         get() =
             mapOf(

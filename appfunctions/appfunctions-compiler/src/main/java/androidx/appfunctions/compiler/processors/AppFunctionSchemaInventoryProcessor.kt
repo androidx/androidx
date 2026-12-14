@@ -117,6 +117,6 @@ class AppFunctionSchemaInventoryProcessor(
     }
 
     private companion object {
-        const val SCHEMA_INVENTORY_CLASS_NAME = "\$SchemaAppFunctionInventory_Impl"
+        const val SCHEMA_INVENTORY_CLASS_NAME = "SchemaAppFunctionInventory_Impl"
     }
 }
