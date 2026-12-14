@@ -19,9 +19,9 @@ package androidx.a2ui.model.protocol
 /**
  * Base class for all A2UI protocol and execution errors.
  *
- * @property code An error category identifier (such as "VALIDATION_FAILED" or "RUNTIME_ERROR") that
- *   is automatically assigned by the exception subclass. This identifier is reported back to the
- *   server in the error payload, allowing the remote agent to recognize and handle the specific
+ * @property code An error category identifier (such as "`VALIDATION_FAILED`" or "`RUNTIME_ERROR`")
+ *   that is automatically assigned by the exception subclass. This identifier is reported back to
+ *   the server in the error payload, allowing the remote agent to recognize and handle the specific
  *   category of failure.
  * @property message A human-readable description of the error for debugging purposes. This message
  *   will also be passed to the agent to help it diagnose the issue.

@@ -21,7 +21,7 @@ import androidx.a2ui.model.protocol.A2uiException
 
 /**
  * A registry for storing UI components. Host frameworks back this with native reactive states
- * (e.g., SnapshotStateMap in Compose).
+ * (e.g., `SnapshotStateMap` in Compose).
  */
 public interface A2uiCoreComponentRegistry : AutoCloseable {
     /**

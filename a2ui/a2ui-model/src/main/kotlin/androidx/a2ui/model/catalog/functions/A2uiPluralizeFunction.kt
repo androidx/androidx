@@ -28,7 +28,7 @@ import androidx.annotation.RestrictTo
 import java.util.Locale
 
 /**
- * Interface to format messages with arguments using the ICU MessageFormat syntax.
+ * Interface to format messages with arguments using the ICU `MessageFormat` syntax.
  *
  * The implementation of this interface should be provided by the platform (e.g., using
  * [android.icu.text.MessageFormat] or `com.ibm.icu.text.MessageFormat`).
