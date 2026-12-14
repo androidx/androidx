@@ -26,8 +26,8 @@ package androidx.annotation
  * This kind of [android.content.Context] is usually an [android.app.Activity] or an instance
  * created via [android.content.Context.createWindowContext]. The
  * [android.content.res.Configuration] for these types of Context types is correctly adjusted to the
- * visual bounds of your window so it can be used to get the correct values for {link
- * android.view.WindowMetrics} and other UI related queries.
+ * visual bounds of your window so it can be used to get the correct values for
+ * [android.view.WindowMetrics] and other UI related queries.
  *
  * This is a marker annotation and has no specific attributes.
  *

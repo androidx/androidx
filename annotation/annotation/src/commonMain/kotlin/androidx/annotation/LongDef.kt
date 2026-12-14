@@ -17,8 +17,8 @@ package androidx.annotation
 
 /**
  * Denotes that the annotated long element represents a logical type and that its value should be
- * one of the explicitly named constants. If the LongDef#flag() attribute is set to true, multiple
- * constants can be combined.
+ * one of the explicitly named constants. If the [flag] attribute is set to true, multiple constants
+ * can be combined.
  *
  * Example:
  * ```
