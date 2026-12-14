@@ -1105,6 +1105,37 @@ class RemoteViewsListTest {
         assertThat(dividerBg.cornerRadius).isWithin(0.5f).of(11 * density)
     }
 
+    @Test
+    fun tertiaryText_allowsThreeLinesAtW1AndResetsToOneAtW2PlusOnReapply() {
+        val list =
+            ItemList(
+                items =
+                    listOf(
+                        ListItem.Compact(
+                            title = TemplateText("Widget Weekly Sync"),
+                            subtitle = TemplateText("10:30 - 11:30"),
+                            tertiaryText = TemplateText("204-Phone-Room"),
+                            style = ListItemStyle.Focused,
+                        )
+                    ),
+                showTertiaryText = true,
+            )
+
+        val root = inflate(list.buildRemoteViews(taps, SizeTiers(WidthTier.W1, HeightTier.H3)))
+        val tertiaryView =
+            root.findViewById<TextView>(
+                R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary
+            )
+        assertThat(tertiaryView.maxLines).isEqualTo(3)
+
+        list.buildRemoteViews(taps, SizeTiers(WidthTier.W3, HeightTier.H4)).reapply(context, root)
+        val reappliedTertiaryView =
+            root.findViewById<TextView>(
+                R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary
+            )
+        assertThat(reappliedTertiaryView.maxLines).isEqualTo(1)
+    }
+
     private fun inflate(rv: android.widget.RemoteViews): View =
         rv.apply(context, FrameLayout(context))
 
