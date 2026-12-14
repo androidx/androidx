@@ -83,7 +83,13 @@ public class DocumentIdUtil {
      * @return the qualified id of a document
      *
      * @see JoinSpec
+     * <!--@exportToFramework:ifJetpack()-->
      * @see JoinSpec#QUALIFIED_ID
+     * <!--@exportToFramework:else()
+     * @if (surface("hidden")) {
+     *     :@see JoinSpec#QUALIFIED_ID
+     * }
+     * -->
      */
     public static @NonNull String createQualifiedId(@NonNull String packageName,
             @NonNull String databaseName, @NonNull String namespace, @NonNull String id) {

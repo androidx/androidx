@@ -954,11 +954,22 @@ public final class SetSchemaRequest {
          * and the querier will have access if they match ANY of the
          * {@link SchemaVisibilityConfig}.
          *
+         * <!--@exportToFramework:ifJetpack()-->
          * <p>A schema type cannot be visible to the same package both as a whole, through
          * {@link #setSchemaTypeVisibilityForPackage} or
          * {@link SchemaVisibilityConfig.Builder#addAllowedPackage}, and restricted by attribution
          * tags, through {@link SchemaVisibilityConfig.Builder#setAllowedPackageWithTags}:
          * {@link #build} throws if it is.
+         * <!--@exportToFramework:else()
+         * <p>{@if (flag(Flags.FLAG_ENABLE_SCHEMA_VISIBLE_TO_PACKAGE_WITH_TAGS)) {
+         *     A schema type cannot be visible to the same package both as a whole, through
+         *     {@link #setSchemaTypeVisibilityForPackage} or
+         *     {@link SchemaVisibilityConfig.Builder#addAllowedPackage}, and restricted by
+         *     attribution tags, through
+         *     {@link SchemaVisibilityConfig.Builder#setAllowedPackageWithTags}: {@link #build}
+         *     throws if it is.
+         * }}
+         * -->
          *
          * @param schemaType              The schema type to set visibility on.
          * @param schemaVisibilityConfig  The {@link SchemaVisibilityConfig} holds all requirements

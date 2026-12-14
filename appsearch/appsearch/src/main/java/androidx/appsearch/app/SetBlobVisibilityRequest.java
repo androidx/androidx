@@ -127,10 +127,22 @@ public class SetBlobVisibilityRequest {
          * namespace. The caller will have access if they match any of the configurations added,
          * so the configurations form an "OR" relationship.
          *
+         * <!--@exportToFramework:ifJetpack()-->
          * <p>A namespace cannot be visible to the same package both as a whole, through
          * {@link SchemaVisibilityConfig.Builder#addAllowedPackage}, and restricted by attribution
          * tags, through {@link SchemaVisibilityConfig.Builder#setAllowedPackageWithTags}:
          * {@link #build} throws if it is.
+         * <!--@exportToFramework:else()
+         * <p>{@if (flag(
+         *     androidx.appsearch.flags.Flags.FLAG_ENABLE_SCHEMA_VISIBLE_TO_PACKAGE_WITH_TAGS
+         * )) {
+         *     A namespace cannot be visible to the same package both as a whole, through
+         *     {@link SchemaVisibilityConfig.Builder#addAllowedPackage}, and restricted by
+         *     attribution tags, through
+         *     {@link SchemaVisibilityConfig.Builder#setAllowedPackageWithTags}: {@link #build}
+         *     throws if it is.
+         * }}
+         * -->
          *
          * @param namespace The blob namespace to set visibility for.
          * @param visibilityConfig The config hold specifying visibility settings.

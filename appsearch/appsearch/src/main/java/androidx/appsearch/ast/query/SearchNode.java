@@ -129,7 +129,8 @@ public final class SearchNode implements FunctionNode {
     }
 
     /**
-     * Add a restrict to the end of the current list of restricts {@link #mPropertyPaths}.
+     * Add a restrict to the end of the current list of restricts returned by
+     * {@link #getPropertyPaths()}.
      */
     public void addPropertyPath(@NonNull PropertyPath propertyPath) {
         mPropertyPaths.add(Preconditions.checkNotNull(propertyPath));

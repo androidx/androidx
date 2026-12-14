@@ -57,7 +57,13 @@ import java.util.Map;
  * added, updated or removed), nor the old or new values of the document. It is up to the caller
  * to use the returned document IDs to look up what has changed.
  *
+ * <!--@exportToFramework:ifJetpack()-->
  * @see androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync
+ * <!--@exportToFramework:else()
+ * @if (surface("hidden")) {
+ *     :@see androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync
+ * }
+ * -->
  */
 // TODO(b/568469783): unhide the API once offline observers are ready.
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
