@@ -182,7 +182,7 @@ public class Alarm extends Thing {
      *
      * <p>If not set, then it indicates that the blackout period has no start time.
      *
-     * <p>If neither blackoutPeriodStartDate and blackoutPeriodEndDate are set, then
+     * <p>If neither {@code blackoutPeriodStartDate} and {@code blackoutPeriodEndDate} are set, then
      * the blackout period is not defined.
      */
     public @Nullable String getBlackoutPeriodStartDate() {
@@ -197,7 +197,7 @@ public class Alarm extends Thing {
      *
      * <p>If not set, then it indicates that the blackout period has no end time.
      *
-     * <p>If neither blackoutPeriodStartDate and blackoutPeriodEndDate are set, then
+     * <p>If neither {@code blackoutPeriodStartDate} and {@code blackoutPeriodEndDate} are set, then
      * the blackout period is not defined.
      */
     public @Nullable String getBlackoutPeriodEndDate() {
@@ -480,8 +480,8 @@ public class Alarm extends Thing {
          *
          * <p>If not set, then it indicates that the blackout period has no start time.
          *
-         * <p>If neither blackoutPeriodStartDate and blackoutPeriodEndDate are set, then
-         * the blackout period is not defined.
+         * <p>If neither {@code blackoutPeriodStartDate} and {@code blackoutPeriodEndDate} are set,
+         * then the blackout period is not defined.
          */
         public @NonNull Builder setBlackoutPeriodStartDate(
                 @Nullable String blackoutPeriodStartDate) {
@@ -502,8 +502,8 @@ public class Alarm extends Thing {
          *
          * <p>If not set, then it indicates that the blackout period has no end time.
          *
-         * <p>If neither blackoutPeriodStartDate and blackoutPeriodEndDate are set, then
-         * the blackout period is not defined.
+         * <p>If neither {@code blackoutPeriodStartDate} and {@code blackoutPeriodEndDate} are set,
+         * then the blackout period is not defined.
          */
         public @NonNull Builder setBlackoutPeriodEndDate(@Nullable String blackoutPeriodEndDate) {
             if (blackoutPeriodEndDate != null) {

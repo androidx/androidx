@@ -324,8 +324,8 @@ public class SportsEvent extends Event {
      *
      * During the course of the game, the value of this field should not be
      * considered. The value of this field should only be set after the sports
-     * event has ended @{link SportsEventStatus.STATUS_COMPLETE} or has been
-     * cancelled @{link SportsEventStatus.STATUS_CANCELLED}, or any other
+     * event has ended {@link SportsEventStatus#STATUS_COMPLETE} or has been
+     * cancelled {@link SportsEventStatus#STATUS_CANCELLED}, or any other
      * terminal state.
      */
     public @SportsEventResult long getResult() {
@@ -719,8 +719,8 @@ public class SportsEvent extends Event {
          *
          * During the course of the game, the value of this field should not be
          * considered. The value of this field should only be set after the
-         * sports event has ended @{link SportsEventStatus.STATUS_COMPLETE} or
-         * has been cancelled @{link SportsEventStatus.STATUS_CANCELLED}, or
+         * sports event has ended {@link SportsEventStatus#STATUS_COMPLETE} or
+         * has been cancelled {@link SportsEventStatus#STATUS_CANCELLED}, or
          * any other terminal state.
          */
         public @NonNull Builder setResult(@SportsEventResult long result) {

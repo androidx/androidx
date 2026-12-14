@@ -61,16 +61,16 @@ import java.lang.annotation.Target;
  *
  * <p>Fields may be named according to any of the following conventions:
  * <ul>
- *   <li>exampleName
- *   <li>mExampleName
- *   <li>_exampleName
- *   <li>exampleName_
+ *   <li>{@code exampleName}
+ *   <li>{@code mExampleName}
+ *   <li>{@code _exampleName}
+ *   <li>{@code exampleName_}
  * </ul>
  *
- * <p>In all of the above cases, the default property name will be "exampleName", the allowed
- * getters are {@code getExampleName()} or {@code exampleName()}, the allowed setters are {@code
- * setExampleName(arg)} or {@code exampleName(arg)}, and the expected constructor parameter for
- * the field is "exampleName".
+ * <p>In all of the above cases, the default property name will be "{@code exampleName}", the
+ * allowed getters are {@code getExampleName()} or {@code exampleName()}, the allowed setters are
+ * {@code setExampleName(arg)} or {@code exampleName(arg)}, and the expected constructor parameter
+ * for the field is "{@code exampleName}".
  *
  * <p>The class must also have exactly one member annotated with {@link Id @Id}.
  *
@@ -340,8 +340,8 @@ public @interface Document {
          * schema, unless {@link #indexableNestedPropertiesList()} is used to index a subset of
          * properties from the nested document.
          *
-         * <p>{@link IllegalArgumentException} will be thrown during setSchema if set to true and
-         * defining a non-empty list for {@link #indexableNestedPropertiesList()}
+         * <p>{@link IllegalArgumentException} will be thrown during {@code setSchema} if set to
+         * true and defining a non-empty list for {@link #indexableNestedPropertiesList()}
          */
         boolean indexNestedProperties() default false;
 
@@ -350,8 +350,8 @@ public @interface Document {
          * according to its indexing configurations in the document's schema definition.
          *
          * <p>{@link #indexNestedProperties} is required to be false if this list is non-empty.
-         * {@link IllegalArgumentException} will be thrown during setSchema if this condition is
-         * not met.
+         * {@link IllegalArgumentException} will be thrown during {@code setSchema} if this
+         * condition is not met.
          *
          * @see
          * AppSearchSchema.DocumentPropertyConfig.Builder#addIndexableNestedProperties(Collection)
@@ -385,9 +385,10 @@ public @interface Document {
          * }
          * </pre>
          *
-         * <p>By setting 'inheritIndexableNestedPropertiesFromSuperclass = true', Artist.livesAt
-         * inherits the indexable nested properties defined by its parent class's livesAt field
-         * (Person.livesAt) and indexes all three fields: {streetName, zipCode, country}
+         * <p>By setting {@code #inheritIndexableNestedPropertiesFromSuperclass = true},
+         * {@code Artist.livesAt} inherits the indexable nested properties defined by its parent
+         * class's {@code livesAt} field ({@code Person.livesAt}) and indexes all three fields:
+         * {@code {streetName, zipCode, country}}
          */
         boolean inheritIndexableNestedPropertiesFromSuperclass() default false;
 

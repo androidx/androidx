@@ -42,9 +42,9 @@ import java.util.Objects;
  *
  * <p> Joins are only possible for matching on the qualified id of an outer document and a
  * property value within a subquery document. In the subquery documents, these values may be
- * referred to with a property path such as "email.recipient.id" or "entityId" or a property
- * expression. One such property expression is "this.qualifiedId()", which refers to the
- * document's combined package, database, namespace, and id.
+ * referred to with a property path such as {@code "email.recipient.id"} or {@code "entityId"} or a
+ * property expression. One such property expression is {@code "this.qualifiedId()"}, which refers
+ * to the document's combined package, database, namespace, and id.
  *
  * <p>Note that in order for perform the join, the property referred to by
  * {@link #getChildPropertyExpression} has to be a property with
@@ -73,13 +73,13 @@ import java.util.Objects;
  * }
  * }</pre>
  *
- * <p> In this example, subquery result 1 contains a property "entityId" whose value is
- * "pkg$db/ns#id1", referring to the outer result. If you call {@link Builder} with "entityId", we
- * will retrieve the value of the property "entityId" from the child document, which is
- * "pkg$db#ns/id1". Let's say the qualified id of the outer result is "pkg$db#ns/id1". This would
- * mean the subquery result 1 document will be matched to that parent document. This is done by
- * adding a {@link SearchResult} containing the child document to the top-level parent
- * {@link SearchResult#getJoinedResults}.
+ * <p>In this example, subquery result 1 contains a property {@code "entityId"} whose value is
+ * {@code "pkg$db/ns#id1"}, referring to the outer result. If you call {@link Builder} with
+ * {@code "entityId"}, we will retrieve the value of the property {@code "entityId"} from the child
+ * document, which is {@code "pkg$db#ns/id1"}. Let's say the qualified id of the outer result is
+ * {@code "pkg$db#ns/id1"}. This would  mean the subquery result 1 document will be matched to that
+ * parent document. This is done by adding a {@link SearchResult} containing the child document to
+ * the top-level parent {@link SearchResult#getJoinedResults}.
  *
  * <p> If {@link #getChildPropertyExpression} is "notes", we will check the values of the notes
  * property in the subquery results. In subquery result 1, this values is "This is some doc", which
@@ -92,9 +92,9 @@ import java.util.Objects;
  * the sum, of the signals calculated by scoring the joined documents with the advanced ranking
  * strategy.
  *
- * <p> In terms of scoring, if {@link SearchSpec#RANKING_STRATEGY_JOIN_AGGREGATE_SCORE} is set in
- * {@link SearchSpec#getRankingStrategy}, the scores of the outer SearchResults can be influenced
- * by the ranking signals of the subquery results. For example, if the
+ * <p>In terms of scoring, if {@link SearchSpec#RANKING_STRATEGY_JOIN_AGGREGATE_SCORE} is set in
+ * {@link SearchSpec#getRankingStrategy}, the scores of the outer {@link SearchResults} can be
+ * influenced by the ranking signals of the subquery results. For example, if the
  * {@link JoinSpec#getAggregationScoringStrategy} is set to:
  * <ul><li>
  * {@link JoinSpec#AGGREGATION_SCORING_MIN_RANKING_SIGNAL}, the ranking signal of the outer
@@ -123,9 +123,9 @@ import java.util.Objects;
  * </li>
  * </ul>
  *
- * <p> Referring to "this.childrenRankingSignals()" in the ranking signal of the outer query will
- * return the signals calculated by scoring the joined documents using the scoring strategy in the
- * nested {@link SearchSpec}, as in {@link SearchResult#getRankingSignal}.
+ * <p> Referring to {@code "this.childrenRankingSignals()"} in the ranking signal of the outer query
+ * will return the signals calculated by scoring the joined documents using the scoring strategy in
+ * the nested {@link SearchSpec}, as in {@link SearchResult#getRankingSignal}.
  */
 @SafeParcelable.Class(creator = "JoinSpecCreator")
 // TODO(b/384721898): Switching to JSpecify annotations changes APIs once synced to platform.
@@ -236,7 +236,7 @@ public final class JoinSpec extends AbstractSafeParcelable {
 
     /**
      * Returns the max amount of {@link SearchResult} objects to return with the parent document,
-     * with a default of 10 SearchResults.
+     * with a default of 10 {@link SearchResults}.
      */
     public int getMaxJoinedResultCount() {
         return mMaxJoinedResultCount;
@@ -294,10 +294,10 @@ public final class JoinSpec extends AbstractSafeParcelable {
          * a child property expression equal to the qualified id of the parent will be retrieved.
          *
          * <p> Property expressions differ from {@link PropertyPath} as property expressions may
-         * refer to document properties or nested document properties such as "person.business.id"
-         * as well as a property expression. Currently the only property expression is
-         * "this.qualifiedId()". {@link PropertyPath} objects may only reference document properties
-         * and nested document properties.
+         * refer to document properties or nested document properties such as
+         * {@code "person.business.id"} as well as a property expression. Currently the only
+         * property expression is {@code "this.qualifiedId()"}. {@link PropertyPath} objects may
+         * only reference document properties and nested document properties.
          *
          * <p> In order to join a child document to a parent document, the child document must
          * contain the parent's qualified id at the property expression specified by this
@@ -336,9 +336,9 @@ public final class JoinSpec extends AbstractSafeParcelable {
          *
          * <p> Property expressions differ from {@link PropertyPath} as property expressions may
          * refer to document properties or nested document properties such as "person.business.id"
-         * as well as a property expression. Currently the only property expression is
-         * "this.qualifiedId()". {@link PropertyPath} objects may only reference document properties
-         * and nested document properties.
+         * as well as a property expression. Currently the only property expression is {@code
+         * "this.qualifiedId()"}. {@link PropertyPath} objects may only reference document
+         * properties and nested document properties.
          *
          * <p> In order to join a child document to a parent document, the child document must
          * contain the parent's qualified id at the property expression specified by this
@@ -357,8 +357,8 @@ public final class JoinSpec extends AbstractSafeParcelable {
         }
 
         /**
-         * Sets the query and the SearchSpec for the documents being joined. This will score and
-         * rank the joined documents as well as filter the joined documents.
+         * Sets the query and the {@link SearchSpec} for the documents being joined. This will score
+         * and rank the joined documents as well as filter the joined documents.
          *
          * <p>If {@link SearchSpec#RANKING_STRATEGY_JOIN_AGGREGATE_SCORE} is set in
          * the outer {@link SearchSpec}, the resulting signals will be used to rank the parent
@@ -388,7 +388,7 @@ public final class JoinSpec extends AbstractSafeParcelable {
 
         /**
          * Sets the max amount of {@link SearchResults} to return with the parent document, with a
-         * default of 10 SearchResults.
+         * default of 10 {@link SearchResults}.
          *
          * <p>This does NOT limit the number of results that are joined with the parent
          * document for scoring. This means that, when set, only a maximum of

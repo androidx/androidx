@@ -52,12 +52,12 @@ public interface ReadOnlyGlobalSearchSession {
     /**
      * Retrieves {@link GenericDocument} documents, belonging to the specified package name and
      * database name and identified by the namespace and ids in the request, from the
-     * {@link GlobalSearchSession} database. When a call is successful, the result will be
-     * returned in the successes section of the {@link AppSearchBatchResult} object in the callback.
-     * If the package doesn't exist, database doesn't exist, or if the calling package doesn't have
-     * access, these failures will be reflected as {@link AppSearchResult} objects with a
-     * RESULT_NOT_FOUND status code in the failures section of the {@link AppSearchBatchResult}
-     * object.
+     * {@link GlobalSearchSession} database. When a call is successful, the result will be returned
+     * in the successes section of the {@link AppSearchBatchResult} object in the callback. If the
+     * package doesn't exist, database doesn't exist, or if the calling package doesn't have access,
+     * these failures will be reflected as {@link AppSearchResult} objects with a
+     * {@code RESULT_NOT_FOUND} status code in the failures section of the
+     * {@link AppSearchBatchResult} object.
      *
      * @param packageName  the name of the package to get from
      * @param databaseName the name of the database to get from
@@ -104,12 +104,12 @@ public interface ReadOnlyGlobalSearchSession {
      * database that the caller has been granted access to.
      *
      * <p> If the requested package/database combination does not exist or the caller has not been
-     * granted access to it, then an empty GetSchemaResponse will be returned.
+     * granted access to it, then an empty {@link GetSchemaResponse} will be returned.
      *
      * @param packageName  the package that owns the requested {@link AppSearchSchema} instances.
      * @param databaseName the database that owns the requested {@link AppSearchSchema} instances.
      * @return The pending {@link GetSchemaResponse} containing the schemas that the caller has
-     * access to or an empty GetSchemaResponse if the request package and database does not
+     * access to or an empty {@link GetSchemaResponse} if the request package and database does not
      * exist, has not set a schema or contains no schemas that are accessible to the caller.
      */
     // This call hits disk; async API prevents us from treating these calls as properties.

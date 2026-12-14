@@ -78,7 +78,8 @@ public class WebPage extends Thing {
     }
 
     /**
-     * Returns the source of how the web page was accessed in CamelCase. (e.g. Tab, CustomTab)
+     * Returns the source of how the web page was accessed in CamelCase. (e.g. Tab,
+     * {@code CustomTab})
      */
     @ExperimentalAppSearchApi
     public @Nullable String getSource() {
@@ -238,7 +239,8 @@ public class WebPage extends Thing {
         }
 
         /**
-         * Sets the source of how the web page was accessed in CamelCase. (e.g. Tab, CustomTab)
+         * Sets the source of how the web page was accessed in CamelCase. (e.g. Tab,
+         * {@code CustomTab})
          */
         @ExperimentalAppSearchApi
         public @NonNull Builder setSource(@Nullable String type) {

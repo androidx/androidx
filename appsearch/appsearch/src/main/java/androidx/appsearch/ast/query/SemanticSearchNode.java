@@ -28,19 +28,19 @@ import org.jspecify.annotations.NonNull;
 import java.util.Objects;
 
 /**
- * {@link FunctionNode} that represents the semanticSearch function.
+ * {@link FunctionNode} that represents the {@code semanticSearch} function.
  *
- * <p>The semanticSearch function matches all documents that have at least one embedding vector with
- * a matching model signature
- * (see {@link androidx.appsearch.app.EmbeddingVector#getModelSignature()}) and a similarity score
+ * <p>The {@code semanticSearch} function matches all documents that have at least one embedding
+ * vector with a matching model signature (see
+ * {@link androidx.appsearch.app.EmbeddingVector#getModelSignature()}) and a similarity score
  * within the range specified. The similarity score is calculated by determining the distance
  * between the document embedding vector with a matching model signature and the embedding vector
  * indexed at the list of vectors returned by {@link SearchSpec#getEmbeddingParameters()}. How this
  * distance is defined is based on what distance metric set.
  *
- * <p>This node can be used to build a query that contains the semanticSearch function. For example,
- * the node {@code SemanticSearchNode(0, -0.5, 0.5, DOT_PRODUCT)} is equivalent
- * to the query `semanticSearch(getEmbeddingParameter(0), -0.5, 0.5, "DOT_PRODUCT")`.
+ * <p>This node can be used to build a query that contains the {@code semanticSearch} function. For
+ * example, the node {@code SemanticSearchNode(0, -0.5, 0.5, DOT_PRODUCT)} is equivalent to the
+ * query {@code semanticSearch(getEmbeddingParameter(0), -0.5, 0.5, "DOT_PRODUCT")}.
  */
 @ExperimentalAppSearchApi
 @FlaggedApi(Flags.FLAG_ENABLE_ABSTRACT_SYNTAX_TREES)
@@ -51,8 +51,8 @@ public final class SemanticSearchNode implements FunctionNode {
     private @SearchSpec.EmbeddingSearchMetricType int mDistanceMetric;
 
     /**
-     * Constructor for {@link SemanticSearchNode} representing the semanticSearch function in a
-     * query.
+     * Constructor for {@link SemanticSearchNode} representing the {@code semanticSearch} function
+     * in a query.
      *
      * @param vectorIndex The index of the embedding vector in the list of vectors returned by
      *                   {@link SearchSpec#getEmbeddingParameters()} to use in the search.
@@ -103,8 +103,8 @@ public final class SemanticSearchNode implements FunctionNode {
     }
 
     /**
-     * Constructor for {@link SemanticSearchNode} representing the semanticSearch function in a
-     * query.
+     * Constructor for {@link SemanticSearchNode} representing the {@code semanticSearch} function
+     * in a query.
      *
      * <p>By default:
      * <ul>
@@ -126,8 +126,8 @@ public final class SemanticSearchNode implements FunctionNode {
     }
 
     /**
-     * Constructor for {@link SemanticSearchNode} representing the semanticSearch function in a
-     * query.
+     * Constructor for {@link SemanticSearchNode} representing the {@code semanticSearch} function
+     * in a query.
      *
      * <p>By default:
      * <ul>
@@ -197,7 +197,7 @@ public final class SemanticSearchNode implements FunctionNode {
     }
 
     /**
-     * Sets the bounds of the range of values that semanticSearch will search against.
+     * Sets the bounds of the range of values that {@code semanticSearch} will search against.
      *
      * @param lowerBound The lower bound of the range of values.
      * @param upperBound The upper bound of the range of values.
@@ -230,7 +230,8 @@ public final class SemanticSearchNode implements FunctionNode {
      * {@link SemanticSearchNode} as arguments, surrounded by parentheses,
      * but formatted in the following way:
      * <ul>
-     *     <li>The vector index will appear as an argument to the function `getEmbeddingParameter`.
+     *     <li>The vector index will appear as an argument to the function
+     *          {@code getEmbeddingParameter}.
      *     <li>The lower bound and upper bound will appear unchanged.
      *     <li>The distance metric will be mapped to its corresponding string literal
      *     representation. For example, if the distance metric is 1, then the corresponding string
@@ -238,12 +239,13 @@ public final class SemanticSearchNode implements FunctionNode {
      * </ul>
      * For example, the node
      * {@code SemanticSearchNode(0, -1.5f, 2, SearchSpec.EMBEDDING_SEARCH_METRIC_TYPE_COSINE)} will
-     * look like `semanticSearch(getEmbeddingParameter(0), -1.5, 2, "COSINE")`
+     * look like {@code semanticSearch(getEmbeddingParameter(0), -1.5, 2, "COSINE")}
      *
-     * <p>If possible, default parameters will be left out of the query string. For example the node
-     * {@code SemanticSearchNode(0)} will look like `semanticSearch(getEmbeddingParameter(0))`.
-     * However if some defaults are set and unset, the defaults will be included in the query
-     * string. For example, if the user does something like this:
+     * <p>If possible, default parameters will be left out of the query string. For example the
+     * node {@code SemanticSearchNode(0)} will look like
+     * {@code semanticSearch(getEmbeddingParameter(0))}. However if some defaults are set and
+     * unset, the defaults will be included in the query string. For example, if the user does
+     * something like this:
      *
      * <pre>{@code
      * SemanticSearchNode semanticSearchNode = new SemanticSearchNode(0, -1, 1);
@@ -251,7 +253,7 @@ public final class SemanticSearchNode implements FunctionNode {
      * }</pre>
      *
      * Then the query string will look like
-     * `semanticSearch(getEmbeddingParameter(0), -Float.MAX_VALUE, 1)` where
+     * {@code semanticSearch(getEmbeddingParameter(0), -Float.MAX_VALUE, 1)} where
      * {@code Float.MAX_VALUE} is the max value of float.
      */
     @Override

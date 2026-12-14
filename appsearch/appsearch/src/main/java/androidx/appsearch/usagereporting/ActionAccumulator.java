@@ -100,9 +100,9 @@ public class ActionAccumulator {
     private final Context mContext;
 
     /**
-     * Factory method to create an ActionAccumulator.
+     * Factory method to create an {@link ActionAccumulator}.
      *
-     * <p>Initializing and using the ActionAccumulator requires that the provided {@link
+     * <p>Initializing and using the {@link ActionAccumulator} requires that the provided {@link
      * AppSearchSession} has a database where {@link SearchAction} and {@link ClickAction} are set.
      *
      * @throws ExecutionException if either {@link SearchAction} or {@link ClickAction} are not set
@@ -166,7 +166,7 @@ public class ActionAccumulator {
 
     /**
      * Cancels timers and so we can test initialization/shutdown. This simulates closing the app
-     * using the ActionAccumulator
+     * using the {@link ActionAccumulator}
      */
     @VisibleForTesting
     public void cancelTimer() {

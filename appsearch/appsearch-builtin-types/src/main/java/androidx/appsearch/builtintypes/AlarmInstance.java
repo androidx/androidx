@@ -105,7 +105,7 @@ public class AlarmInstance extends Thing {
      * Returns the time that this is expected to fire in ISO 8601 format.
      * E.g.: 2022-01-14T00:00:00
      *
-     * <p>The scheduledTime is a timezone independent date time. When used, it should be
+     * <p>The {@code scheduledTime} is a timezone independent date time. When used, it should be
      * converted into a date time in the local timezone.
      */
     public @NonNull String getScheduledTime() {

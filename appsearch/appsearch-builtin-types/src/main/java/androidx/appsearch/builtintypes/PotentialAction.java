@@ -25,11 +25,11 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * An AppSearch document representing an action. This action schema type is used for the nested
- * potentialActions field in entity schema types such as builtin:Thing or builtin:Timer.
+ * {@code potentialActions} field in entity schema types such as builtin:Thing or builtin:Timer.
  *
  * <ul>
  * <li><b>name</b> - This is a unique identifier for the action, such as
- * "actions.intent.CREATE_CALL". See <a
+ * {@code "actions.intent.CREATE_CALL"}. See <a
  * href=developer.android.com/reference/app-actions/built-in-intents/communications/create-call>
  * developer.android.com/reference/app-actions/built-in-intents/communications/create-call</a>
  * for an sample Action type.
@@ -99,7 +99,7 @@ public class PotentialAction {
      * Returns the BII action ID, which comes from Action IDs of Built-in intents listed at <a
      * href=developer.android.com/reference/app-actions/built-in-intents/bii-index>
      * developer.android.com/reference/app-actions/built-in-intents/bii-index</a>. For example,
-     * the "Start Exercise" BII has an action id of "actions.intent.START_EXERCISE".
+     * the "Start Exercise" BII has an action id of {@code "actions.intent.START_EXERCISE"}.
      */
     public @Nullable String getName() {
         return mName;
@@ -128,16 +128,16 @@ public class PotentialAction {
         /**
          * Constructor for {@link PotentialAction.Builder}.
          *
-         * <p> As PotentialAction is used as a DocumentProperty of Thing, it does not need an id or
-         * namespace.
+         * <p>As {@link PotentialAction} is used as a {@code DocumentProperty} of Thing, it does
+         * not need an id or namespace.
          */
         public Builder() {}
 
         /**
          * Constructor with all the existing values.
          *
-         * <p> As PotentialAction is used as a DocumentProperty of Thing, it does not need an id or
-         * namespace.
+         * <p>As {@link PotentialAction} is used as a {@code DocumentProperty} of Thing, it does
+         * not need an id or namespace.
          */
         public Builder(@NonNull PotentialAction potentialAction) {
             mName = potentialAction.getName();

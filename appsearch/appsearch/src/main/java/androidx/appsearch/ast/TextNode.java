@@ -29,11 +29,11 @@ import java.util.Objects;
  * {@link Node} that stores text.
  *
  * <p>Text may represent a string or number.
- * For example in the query `hello AND "world peace" -cat price:49.99`
+ * For example in the query {@code hello AND "world peace" -cat price:49.99}
  * <ul>
  *     <li> hello and cat are strings.
  *     <li> "world peace" is a verbatim string, i.e. a quoted string that can be represented by
- *     setting mVerbatim to true. Because it is a verbatim string, it will be treated as a
+ *     setting {@code mVerbatim} to true. Because it is a verbatim string, it will be treated as a
  *     single term "world peace" instead of terms "world" and "peace".
  *     <li> 49.99 is a number. {@link TextNode}s may represent integers or doubles and treat numbers
  *     as terms.
@@ -41,10 +41,10 @@ import java.util.Objects;
  *     {@link androidx.appsearch.ast.operators.PropertyRestrictNode}.
  * </ul>
  *
- * <p>The node will be segmented and normalized based on the flags set in the Node.
- * For example, if the node containing the string "foo" has both mPrefix and mVerbatim set to true,
- * then the resulting tree will be treated as the query `"foo"*`
- * i.e. the prefix of the quoted string "foo".
+ * <p>The node will be segmented and normalized based on the flags set in the Node. For example, if
+ * the node containing the string "foo" has both {@code mPrefix} and {@code mVerbatim} set to true,
+ * then the resulting tree will be treated as the query {@code "foo"*} i.e. the prefix of the quoted
+ * string "foo".
  *
  * <p>{@link TextNode}s is guaranteed to not have child nodes.
  *
@@ -84,57 +84,59 @@ public final class TextNode implements Node{
     }
 
     /**
-     * Retrieve the string value that the TextNode holds.
+     * Retrieve the string value that the {@link TextNode} holds.
      *
-     * @return A string representing the text that the TextNode holds.
+     * @return A string representing the text that the {@link TextNode} holds.
      */
     public @NonNull String getValue() {
         return mValue;
     }
 
     /**
-     * Whether or not a TextNode represents a query term that will match indexed tokens when the
-     * query term is a prefix of the token.
+     * Whether or not a {@link TextNode} represents a query term that will match indexed tokens when
+     * the query term is a prefix of the token.
      *
-     * <p>For example, if the value of the TextNode is "foo" and mPrefix is set to true, then the
-     * TextNode represents the query `foo*`, and will match against tokens like "foo", "foot", and
-     * "football".
+     * <p>For example, if the value of the {@link TextNode} is "foo" and {@code mPrefix} is set to
+     * true, then the {@link TextNode} represents the query {@code foo*}, and will match against
+     * tokens like "foo", "foot", and "football".
      *
-     * <p>If mPrefix and mVerbatim are both true, then the TextNode represents the prefix of the
-     * quoted string. For example if the value of the TextNode is "foo bar" and both mPrefix and
-     * mVerbatim are set to true, then the TextNode represents the query `"foo bar"*`.
+     * <p>If {@code mPrefix} and {@code mVerbatim} are both true, then the {@link TextNode}
+     * represents the prefix of the quoted string. For example if the value of the {@link TextNode}
+     * is "foo bar" and both {@code mPrefix} and {@code mVerbatim} are set to true, then the
+     * {@link TextNode} represents the query {@code "foo bar"*}.
      *
-     * @return True, if the TextNode represents a query term that will match indexed tokens when the
-     * query term is a prefix of the token.
+     * @return True, if the {@link TextNode} represents a query term that will match indexed tokens
+     *   when the query term is a prefix of the token.
      *
-     * <p> False, if the TextNode represents a query term that will only match exact tokens in the
-     * index.
+     * <p>False, if the {@link TextNode} represents a query term that will only match exact tokens
+     * in the index.
      */
     public boolean isPrefix() {
         return mPrefix;
     }
 
     /**
-     * Whether or not a TextNode represents a quoted string.
+     * Whether or not a {@link TextNode} represents a quoted string.
      *
-     * <p>For example, if the value of the TextNode is "foo bar" and mVerbatim is set to true, then
-     * the TextNode represents the query `"foo bar"`. "foo bar" will be treated as a single token
-     * and match documents that have a property marked as verbatim and exactly contain
-     * "foo bar".
+     * <p>For example, if the value of the {@link TextNode} is "foo bar" and {@code mVerbatim} is
+     * set to true, then the {@link TextNode} represents the query {@code "foo bar"}. "foo bar"
+     * will be treated as a single token and match documents that have a property marked as verbatim
+     * and exactly contain "foo bar".
      *
-     * <p>If mVerbatim and mPrefix are both true, then the TextNode represents the prefix of the
-     * quoted string. For example if the value of the TextNode is "foo bar" and both mPrefix and
-     * mVerbatim are set to true, then the TextNode represents the query `"foo bar"*`.
+     * <p>If {@code mVerbatim} and {@code mPrefix} are both true, then the {@link TextNode}
+     * represents the prefix of the quoted string. For example if the value of the {@link TextNode}
+     * is "foo bar" and both {@code mPrefix} and {@code mVerbatim} are set to true, then the
+     * {@link TextNode} represents the query {@code "foo bar"*}.
      *
-     * @return True, if the TextNode represents a quoted string. For example, if the value of
-     * TextNode is "foo bar", then the query represented is `"foo bar"`. This means "foo bar" will
-     * be treated as one term, matching documents that have a property marked as verbatim and
-     * contains exactly "foo bar".
+     * @return True, if the {@link TextNode} represents a quoted string. For example, if the value
+     *   of {@link TextNode} is "foo bar", then the query represented is {@code "foo bar"}. This
+     *   means "foo bar" will be treated as one term, matching documents that have a property marked
+     *   as verbatim and contains exactly "foo bar".
      *
-     * <p> False, if the TextNode does not represent a quoted string. For example, if the value of
-     * TextNode is "foo bar", then the query represented is `foo bar`. This means that "foo" and
-     * "bar" will be treated as separate terms instead of one term and implicitly ANDed, matching
-     * documents that contain both "foo" and "bar".
+     * <p>False, if the {@link TextNode} does not represent a quoted string. For example, if the
+     * value of {@link TextNode} is "foo bar", then the query represented is {@code foo bar}. This
+     * means that "foo" and "bar" will be treated as separate terms instead of one term and
+     * implicitly ANDed, matching documents that contain both "foo" and "bar".
      */
     public boolean isVerbatim() {
         return mVerbatim;

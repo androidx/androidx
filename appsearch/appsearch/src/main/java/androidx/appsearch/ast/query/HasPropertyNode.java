@@ -28,10 +28,10 @@ import org.jspecify.annotations.NonNull;
 import java.util.Objects;
 
 /**
- * {@link FunctionNode} representing the `hasProperty` query function.
+ * {@link FunctionNode} representing the {@code hasProperty} query function.
  *
- * <p>The `hasProperty` query function will return all documents that contain the given property
- * and have values in the given property.
+ * <p>The {@code hasProperty} query function will return all documents that contain the given
+ * property and have values in the given property.
  */
 @ExperimentalAppSearchApi
 @FlaggedApi(Flags.FLAG_ENABLE_ABSTRACT_SYNTAX_TREES)
@@ -39,7 +39,8 @@ public final class HasPropertyNode implements FunctionNode {
     private PropertyPath mPropertyPath;
 
     /**
-     * Constructor for a {@link HasPropertyNode} representing the query function `hasProperty`.
+     * Constructor for a {@link HasPropertyNode} representing the query function {@code
+     * hasProperty}.
      *
      * @param propertyPath A {@link PropertyPath} representing the property to check whether or not
      *                 it contains a value in the document.

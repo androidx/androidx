@@ -767,7 +767,7 @@ public final class SearchSpec extends AbstractSafeParcelable {
     /**
      * Returns the number of clusters to search for Approximate Nearest Neighbor (ANN) search.
      *
-     * <p>This is used globally across all semanticSearch calls in the query expression.
+     * <p>This is used globally across all {@code semanticSearch} calls in the query expression.
      * If this value is <= 0, embeddings in properties marked with
      * {@link AppSearchSchema.EmbeddingPropertyConfig#INDEXING_TYPE_APPROXIMATE_NEAREST_NEIGHBOR}
      * will be skipped. Embeddings in properties marked with
@@ -785,28 +785,28 @@ public final class SearchSpec extends AbstractSafeParcelable {
     }
 
     /**
-     * Returns whether the NUMERIC_SEARCH feature is enabled.
+     * Returns whether the {@code NUMERIC_SEARCH} feature is enabled.
      */
     public boolean isNumericSearchEnabled() {
         return mEnabledFeatures.contains(FeatureConstants.NUMERIC_SEARCH);
     }
 
     /**
-     * Returns whether the VERBATIM_SEARCH feature is enabled.
+     * Returns whether the {@code VERBATIM_SEARCH} feature is enabled.
      */
     public boolean isVerbatimSearchEnabled() {
         return mEnabledFeatures.contains(FeatureConstants.VERBATIM_SEARCH);
     }
 
     /**
-     * Returns whether the LIST_FILTER_QUERY_LANGUAGE feature is enabled.
+     * Returns whether the {@code LIST_FILTER_QUERY_LANGUAGE} feature is enabled.
      */
     public boolean isListFilterQueryLanguageEnabled() {
         return mEnabledFeatures.contains(FeatureConstants.LIST_FILTER_QUERY_LANGUAGE);
     }
 
     /**
-     * Returns whether the ScorablePropertyRanking feature is enabled.
+     * Returns whether the {@code ScorablePropertyRanking} feature is enabled.
      */
     @ExperimentalAppSearchApi
     @FlaggedApi(Flags.FLAG_ENABLE_SCORABLE_PROPERTY)
@@ -815,7 +815,7 @@ public final class SearchSpec extends AbstractSafeParcelable {
     }
 
     /**
-     * Returns whether the LIST_FILTER_HAS_PROPERTY_FUNCTION feature is enabled.
+     * Returns whether the {@code LIST_FILTER_HAS_PROPERTY_FUNCTION} feature is enabled.
      */
     @FlaggedApi(Flags.FLAG_ENABLE_LIST_FILTER_HAS_PROPERTY_FUNCTION)
     public boolean isListFilterHasPropertyFunctionEnabled() {
@@ -823,7 +823,7 @@ public final class SearchSpec extends AbstractSafeParcelable {
     }
 
     /**
-     * Returns whether the LIST_FILTER_MATCH_SCORE_EXPRESSION_FUNCTION feature is enabled.
+     * Returns whether the {@code LIST_FILTER_MATCH_SCORE_EXPRESSION_FUNCTION} feature is enabled.
      */
     @ExperimentalAppSearchApi
     public boolean isListFilterMatchScoreExpressionFunctionEnabled() {
@@ -1319,7 +1319,7 @@ public final class SearchSpec extends AbstractSafeParcelable {
         /**
          * Enables advanced ranking to score based on {@code advancedRankingExpression}.
          *
-         * <p>This method will set RankingStrategy to
+         * <p>This method will set {@link RankingStrategy} to
          * {@link #RANKING_STRATEGY_ADVANCED_RANKING_EXPRESSION}.
          *
          * <p>The ranking expression is a mathematical expression that will be evaluated to a
@@ -1366,53 +1366,54 @@ public final class SearchSpec extends AbstractSafeParcelable {
          * <p>Document-based functions must be called via "this", which represents the current
          * document being scored. The following are supported document-based functions:
          * <ul>
-         *     <li>this.documentScore()
+         *     <li>{@code this.documentScore()}
          *     <p>Get the app-provided document score of the current document. This is the same
          *     score that is returned for {@link #RANKING_STRATEGY_DOCUMENT_SCORE}.
-         *     <li>this.creationTimestamp()
+         *     <li>{@code this.creationTimestamp()}
          *     <p>Get the creation timestamp of the current document. This is the same score that
          *     is returned for {@link #RANKING_STRATEGY_CREATION_TIMESTAMP}.
-         *     <li>this.relevanceScore()
+         *     <li>{@code this.relevanceScore()}
          *     <p>Get the BM25F relevance score of the current document in relation to the query
          *     string. This is the same score that is returned for
          *     {@link #RANKING_STRATEGY_RELEVANCE_SCORE}.
-         *     <li>this.usageCount(type) and this.usageLastUsedTimestamp(type)
+         *     <li>{@code this.usageCount(type)} and {@code this.usageLastUsedTimestamp(type)}
          *     <p>Get the number of usages or the timestamp of last usage by type for the current
          *     document, where type must be evaluated to an integer from 1 to 2. Type 1 refers to
          *     usages reported by {@link AppSearchSession#reportUsageAsync}, and type 2 refers to
          *     usages reported by {@link GlobalSearchSession#reportSystemUsageAsync}.
-         *     <li>this.childrenRankingSignals()
+         *     <li>{@code this.childrenRankingSignals()}
          *     <p>Returns a list of children ranking signals calculated by scoring the joined
          *     documents using the ranking strategy specified in the nested {@link SearchSpec}.
          *     Currently, a document can only be a child of another document in the context of
          *     joins. If this function is called without the Join API enabled, a type error will
          *     be raised.
-         *     <li>this.propertyWeights()
+         *     <li>{@code this.propertyWeights()}
          *     <p>Returns a list of the normalized weights of the matched properties for the
          *     current document being scored. Property weights come from what's specified in
          *     {@link SearchSpec}. After normalizing, each provided weight will be divided by the
          *     maximum weight, so that each of them will be <= 1.
-         *     <li>this.matchedSemanticScores(getEmbeddingParameter({embedding_index}), {metric})
-         *     <p>Returns a list of the matched similarity scores from "semanticSearch" in the query
-         *     expression (see also {@link AppSearchSession#search}) based on embedding_index and
-         *     metric. If metric is omitted, it defaults to the metric specified in
-         *     {@link SearchSpec.Builder#setDefaultEmbeddingSearchMetricType(int)}. If no
-         *     "semanticSearch" is called for embedding_index and metric in the query, this
-         *     function will return an empty list. If multiple "semanticSearch"s are called for
-         *     the same embedding_index and metric, this function will return a list of their
-         *     merged scores.
-         *     <p>Example: `this.matchedSemanticScores(getEmbeddingParameter(0), "COSINE")` will
-         *     return a list of matched scores within the range of [0.5, 1], if
-         *     `semanticSearch(getEmbeddingParameter(0), 0.5, 1, "COSINE")` is called in the
-         *     query expression.
-         * </ul>
+         *     <li>this.matchedSemanticScores(getEmbeddingParameter({{@code embedding_index}}),
+         *          {metric})
+         *     <p>Returns a list of the matched similarity scores from {@code semanticSearch} in
+         * the query expression (see also {@link AppSearchSession#search}) based on
+         * {@code embedding_index} and metric. If metric is omitted, it defaults to the metric
+         * specified in {@link SearchSpec.Builder#setDefaultEmbeddingSearchMetricType(int)}. If no
+         * {@code semanticSearch} is called for {@code embedding_index} and metric in the query,
+         * this function will return an empty list. If multiple {@code semanticSearch}s are called
+         * for the same {@code embedding_index} and metric, this function will return a list of
+         * their merged scores.
+         *     <p>Example: {@code this.matchedSemanticScores(getEmbeddingParameter(0), "COSINE")}
+         * will return a list of matched scores within the range of [0.5, 1], if
+         * {@code semanticSearch(getEmbeddingParameter(0), 0.5, 1, "COSINE")} is called in the query
+         * expression. </ul>
          *
          * <p>Property-value-based functions can be called via the function of
-         * getScorableProperty(schemaType, propertyPath)
+         * {@code getScorableProperty(schemaType, propertyPath)}
          *
          * <ul>
-         *     <li>In order to use this function, ScorablePropertyRanking feature must be enabled
-         *     via {@link SearchSpec.Builder#setScorablePropertyRankingEnabled(boolean)}.
+         *     <li>In order to use this function, {@code ScorablePropertyRanking} feature must be
+         *          enabled via
+         *          {@link SearchSpec.Builder#setScorablePropertyRankingEnabled(boolean)}.
          *     <li>Param 'schemaType' must be a valid AppSearch SchemaType otherwise an error is
          *     returned.
          *     <li>Param 'propertyPath' must be valid and scorable otherwise an error is returned.
@@ -1435,41 +1436,43 @@ public final class SearchSpec extends AbstractSafeParcelable {
          *     property 'recipient' with schema type 'Person'.
          *     In the advanced ranking expression, you can have:
          *     <ul>
-         *         <li> "sum(getScorableProperty('Gmail', 'viewTimes'))"
-         *         <li> "maxOrDefault(getScorableProperty('Person', 'income'), 0)"
-         *         <li> "sum(getScorableProperty('Gmail', 'recipient.income'))"
-         *         <li> "this.documentScore() + sum(getScorableProperty('Gmail', 'viewTimes'))"
+         *         <li> {@code sum(getScorableProperty('Gmail', 'viewTimes'))}
+         *         <li> {@code maxOrDefault(getScorableProperty('Person', 'income'), 0)}
+         *         <li> {@code sum(getScorableProperty('Gmail', 'recipient.income'))}
+         *         <li> {@code this.documentScore() + sum(getScorableProperty('Gmail', 'viewTimes'))}
          *     </ul>
          * </ul>
          *
          * <p>The following functions are provided for enhanced list manipulation.
          * <ul>
-         *   <li>minOrDefault(V, default_score)
-         *     <p>Returns the minimum value in the input list V or the default_score if the list is
-         *     empty.
-         *     <p>Example: "minOrDefault(this.matchedSemanticScores(getEmbeddingParameter(0)), 10)"
-         *     will return the minimum matched semantic scores or 10 if there is no matched score
-         *     for the current document.
+         *   <li>{@code minOrDefault(V, default_score)}
+         *     <p>Returns the minimum value in the input list V or the {@code default_score} if the
+         *     list is empty.
+         *     <p>Example:
+         *     {@code minOrDefault(this.matchedSemanticScores(getEmbeddingParameter(0)), 10)} will
+         *     return the minimum matched semantic scores or 10 if there is no matched score for the
+         *     current document.
          *     <!--@exportToFramework:ifJetpack()-->
          *     <p>This function requires the feature
          *     {@link Features#SEARCH_SPEC_RANKING_FUNCTION_MAX_MIN_OR_DEFAULT}.
          *     <!--@exportToFramework:else()-->
-         *   <li>maxOrDefault(V, default_score)
-         *     <p>Returns the maximum value in the input list V or the default_score if the list is
-         *     empty.
-         *     <p>Example: "maxOrDefault(this.matchedSemanticScores(getEmbeddingParameter(0)), -10)"
-         *     will return the maximum matched semantic scores or -10 if there is no matched score
-         *     for the current document.
+         *   <li>{@code maxOrDefault(V, default_score)}
+         *     <p>Returns the maximum value in the input list V or the {@code default_score} if the
+         *     list is empty.
+         *     <p>Example:
+         *     {@code maxOrDefault(this.matchedSemanticScores(getEmbeddingParameter(0)), -10)} will
+         *     return the maximum matched semantic scores or -10 if there is no matched score for
+         *     the current document.
          *     <!--@exportToFramework:ifJetpack()-->
          *     <p>This function requires the feature
          *     {@link Features#SEARCH_SPEC_RANKING_FUNCTION_MAX_MIN_OR_DEFAULT}.
          *     <!--@exportToFramework:else()-->
-         *   <li>filterByRange(V, low, high)
+         *   <li>{@code filterByRange(V, low, high)}
          *     <p>Returns a sublist of V that only contains the elements that fall within the
          *     specified range [low, high].
-         *     <p>Example: "filterByRange(this.matchedSemanticScores(getEmbeddingParameter(0)),
-         *     0, 1)" will return a list of matched semantic scores that are between 0 and 1,
-         *     inclusive.
+         *     <p>Example:
+         *     {@code filterByRange(this.matchedSemanticScores(getEmbeddingParameter(0)), 0, 1)}
+         *     will return a list of matched semantic scores that are between 0 and 1, inclusive.
          *     <!--@exportToFramework:ifJetpack()-->
          *     <p>This function requires the feature
          *     {@link Features#SEARCH_SPEC_RANKING_FUNCTION_FILTER_BY_RANGE}.
@@ -1488,13 +1491,13 @@ public final class SearchSpec extends AbstractSafeParcelable {
          *
          * <p>Type Error: the expression fails a static type check. Below are some examples.
          * <ul>
-         *     <li>"sin(2, 3)" - wrong number of arguments for the sin function
-         *     <li>"this.childrenRankingSignals() + 1" - cannot add a list with a number
-         *     <li>"this.propertyWeights()" - the final type of the overall expression cannot be
-         *     a list, which can be fixed by "max(this.propertyWeights())"
-         *     <li>"abs(this.propertyWeights())" - the abs function does not support list type
-         *     arguments
-         *     <li>"print(2)" - unknown function
+         *     <li>{@code sin(2, 3)} - wrong number of arguments for the sin function
+         *     <li>{@code this.childrenRankingSignals() + 1} - cannot add a list with a number
+         *     <li>{@code this.propertyWeights()} - the final type of the overall expression
+         *          cannot be a list, which can be fixed by {@code max(this.propertyWeights())}
+         *     <li>{@code abs(this.propertyWeights())} - the abs function does not support list
+         *          type arguments
+         *     <li>{@code print(2)} - unknown function
          * </ul>
          *
          * <p>Evaluation Error: an error occurred while evaluating the value of the expression.
@@ -1502,11 +1505,11 @@ public final class SearchSpec extends AbstractSafeParcelable {
          * <ul>
          *     <li>"1 / 0", "log(0)", "1 + sqrt(-1)" - getting a non-finite value in the middle
          *     of evaluation
-         *     <li>"this.usageCount(1 + 0.5)" - expect the argument to be an integer. Note that
-         *     this is not a type error and "this.usageCount(1.5 + 1/2)" can succeed without any
-         *     issues
-         *     <li>"this.documentScore()" - in case of an IO error, this will be an evaluation error
-         * </ul>
+         *     <li>{@code this.usageCount(1 + 0.5)} - expect the argument to be an integer. Note
+         *          that this is not a type error and {@code this.usageCount(1.5 + 1/2)} can
+         *          succeed without any issues
+         *     <li>{@code this.documentScore()} - in case of an IO error, this will be an
+         *          evaluation error </ul>
          *
          * <p>Syntax errors and type errors will fail the entire search and will cause
          * {@link SearchResults#getNextPageAsync} to throw an {@link AppSearchException} with the
@@ -1632,7 +1635,8 @@ public final class SearchSpec extends AbstractSafeParcelable {
          * Sets the order of returned search results, the default is
          * {@link #ORDER_DESCENDING}, meaning that results with higher scores come first.
          *
-         * <p>This order field will be ignored if RankingStrategy = {@code RANKING_STRATEGY_NONE}.
+         * <p>This order field will be ignored if {@link RankingStrategy} =
+         * {@code RANKING_STRATEGY_NONE}.
          */
         @CanIgnoreReturnValue
         public @NonNull Builder setOrder(@Order int order) {
@@ -1995,8 +1999,8 @@ public final class SearchSpec extends AbstractSafeParcelable {
         /**
          * Specifies which documents to join with, and how to join.
          *
-         * <p> If the ranking strategy is {@link #RANKING_STRATEGY_JOIN_AGGREGATE_SCORE}, and the
-         * JoinSpec is null, {@link #build} will throw an {@link AppSearchException}.
+         * <p>If the ranking strategy is {@link #RANKING_STRATEGY_JOIN_AGGREGATE_SCORE}, and the
+         * {@link JoinSpec} is null, {@link #build} will throw an {@link AppSearchException}.
          *
          * @param joinSpec a specification on how to perform the Join operation.
          */
@@ -2218,8 +2222,8 @@ public final class SearchSpec extends AbstractSafeParcelable {
          *
          * <p>If this method is not called, the default embedding search metric type is
          * {@link SearchSpec#EMBEDDING_SEARCH_METRIC_TYPE_COSINE}. Metrics specified within
-         * "semanticSearch" or "matchedSemanticScores" functions in search/ranking expressions
-         * will override this default.
+         * {@code semanticSearch} or {@code matchedSemanticScores} functions in search/ranking
+         * expressions will override this default.
          */
         @CanIgnoreReturnValue
         @RequiresFeature(
@@ -2288,8 +2292,8 @@ public final class SearchSpec extends AbstractSafeParcelable {
         /**
          * Sets the number of clusters to search for Approximate Nearest Neighbor (ANN) search.
          *
-         * <p>This is used globally across all semanticSearch calls in the query expression.
-         * If this value is <= 0, embeddings in properties marked with
+         * <p>This is used globally across all {@code semanticSearch} calls in the query
+         * expression. If this value is <= 0, embeddings in properties marked with
          * {@link AppSearchSchema.EmbeddingPropertyConfig#INDEXING_TYPE_APPROXIMATE_NEAREST_NEIGHBOR}
          * will be skipped. Embeddings in properties marked with
          * {@link AppSearchSchema.EmbeddingPropertyConfig#INDEXING_TYPE_SIMILARITY} will still be
@@ -2314,7 +2318,8 @@ public final class SearchSpec extends AbstractSafeParcelable {
         }
 
         /**
-         * Sets the NUMERIC_SEARCH feature as enabled/disabled according to the enabled parameter.
+         * Sets the {@code NUMERIC_SEARCH} feature as enabled/disabled according to the enabled
+         * parameter.
          *
          * @param enabled Enables the feature if true, otherwise disables it.
          *
@@ -2332,7 +2337,8 @@ public final class SearchSpec extends AbstractSafeParcelable {
         }
 
         /**
-         * Sets the VERBATIM_SEARCH feature as enabled/disabled according to the enabled parameter.
+         * Sets the {@code VERBATIM_SEARCH} feature as enabled/disabled according to the enabled
+         * parameter.
          *
          * @param enabled Enables the feature if true, otherwise disables it
          *
@@ -2354,7 +2360,7 @@ public final class SearchSpec extends AbstractSafeParcelable {
         }
 
         /**
-         * Sets the LIST_FILTER_QUERY_LANGUAGE feature as enabled/disabled according to the
+         * Sets the {@code LIST_FILTER_QUERY_LANGUAGE} feature as enabled/disabled according to the
          * enabled parameter.
          *
          * @param enabled Enables the feature if true, otherwise disables it.
@@ -2392,8 +2398,8 @@ public final class SearchSpec extends AbstractSafeParcelable {
         }
 
         /**
-         * Sets the LIST_FILTER_HAS_PROPERTY_FUNCTION feature as enabled/disabled according to
-         * the enabled parameter.
+         * Sets the {@code LIST_FILTER_HAS_PROPERTY_FUNCTION} feature as enabled/disabled according
+         * to the enabled parameter.
          *
          * @param enabled Enables the feature if true, otherwise disables it
          *
@@ -2411,11 +2417,11 @@ public final class SearchSpec extends AbstractSafeParcelable {
         }
 
         /**
-         * Sets the LIST_FILTER_MATCH_SCORE_EXPRESSION_FUNCTION feature as enabled/disabled
+         * Sets the {@code LIST_FILTER_MATCH_SCORE_EXPRESSION_FUNCTION} feature as enabled/disabled
          * according to the enabled parameter.
          *
-         * <p>If not enabled, the use of the "matchScoreExpression" function is disallowed. See
-         * {@link AppSearchSession#search} for more details about the function.
+         * <p>If not enabled, the use of the {@code matchScoreExpression} function is disallowed.
+         * See {@link AppSearchSession#search} for more details about the function.
          *
          * @param enabled Enables the feature if true, otherwise disables it
          */
@@ -2431,7 +2437,7 @@ public final class SearchSpec extends AbstractSafeParcelable {
         }
 
         /**
-         * Sets the ScorablePropertyRanking feature as enabled or disabled.
+         * Sets the {@code ScorablePropertyRanking} feature as enabled or disabled.
          *
          * <p>If enabled, 'getScorableProperty' function can be used in the advanced ranking
          * expression. For details, see {@link SearchSpec.Builder#setRankingStrategy(String)}.

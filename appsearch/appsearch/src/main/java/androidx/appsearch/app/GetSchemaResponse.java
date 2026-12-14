@@ -226,13 +226,13 @@ public final class GetSchemaResponse extends AbstractSafeParcelable {
      * <p>For example, if the Map contains {@code {% verbatim %}{{permissionA, PermissionB},
      * { PermissionC, PermissionD}, {PermissionE}}{% endverbatim %}}.
      * <ul>
-     *     <li>A querier holding both PermissionA and PermissionB has access.</li>
-     *     <li>A querier holding both PermissionC and PermissionD has access.</li>
-     *     <li>A querier holding only PermissionE has access.</li>
-     *     <li>A querier holding both PermissionA and PermissionE has access.</li>
-     *     <li>A querier holding only PermissionA doesn't have access.</li>
-     *     <li>A querier holding only PermissionA and PermissionC doesn't have access.</li>
-     * </ul>
+     *     <li>A querier holding both {@code PermissionA} and {@code PermissionB} has access.</li>
+     *     <li>A querier holding both {@code PermissionC} and {@code PermissionD} has access.</li>
+     *     <li>A querier holding only {@code PermissionE} has access.</li>
+     *     <li>A querier holding both {@code PermissionA} and {@code PermissionE} has access.</li>
+     *     <li>A querier holding only {@code PermissionA} doesn't have access.</li>
+     *     <li>A querier holding only {@code PermissionA} and {@code PermissionC} doesn't have
+     *          access.</li> </ul>
      *
      * @return The map contains schema type and all combinations of required permission for querier
      *         to access it. The supported Permission are {@link SetSchemaRequest#READ_SMS},
@@ -558,13 +558,13 @@ public final class GetSchemaResponse extends AbstractSafeParcelable {
          * <p>For example, if the Map contains {@code {% verbatim %}{{permissionA, PermissionB},
          * {PermissionC, PermissionD}, {PermissionE}}{% endverbatim %}}.
          * <ul>
-         *     <li>A querier holds both PermissionA and PermissionB has access.</li>
-         *     <li>A querier holds both PermissionC and PermissionD has access.</li>
-         *     <li>A querier holds only PermissionE has access.</li>
-         *     <li>A querier holds both PermissionA and PermissionE has access.</li>
-         *     <li>A querier holds only PermissionA doesn't have access.</li>
-         *     <li>A querier holds both PermissionA and PermissionC doesn't have access.</li>
-         * </ul>
+         *     <li>A querier holds both {@code PermissionA} and {@code PermissionB} has access.</li>
+         *     <li>A querier holds both {@code PermissionC} and {@code PermissionD} has access.</li>
+         *     <li>A querier holds only {@code PermissionE} has access.</li>
+         *     <li>A querier holds both {@code PermissionA} and {@code PermissionE} has access.</li>
+         *     <li>A querier holds only {@code PermissionA} doesn't have access.</li>
+         *     <li>A querier holds both {@code PermissionA} and {@code PermissionC} doesn't have
+         *          access.</li> </ul>
          *
          * @param schemaType              The schema type to set visibility on.
          * @param visibleToPermissionSets The Sets of Android permissions that will be required to
@@ -678,12 +678,12 @@ public final class GetSchemaResponse extends AbstractSafeParcelable {
          * <p>For example, if the Set contains {@code {% verbatim %}{{PackageA and Permission1},
          * {PackageB and Permission2}}{% endverbatim %}}.
          * <ul>
-         *     <li>A querier from packageA could read if they holds Permission1.</li>
-         *     <li>A querier from packageA could NOT read if they only holds Permission2 instead of
-         *     Permission1.</li>
-         *     <li>A querier from packageB could read if they holds Permission2.</li>
-         *     <li>A querier from packageC could never read.</li>
-         *     <li>A querier holds both PermissionA and PermissionE has access.</li>
+         *     <li>A querier from {@code packageA} could read if they holds Permission1.</li>
+         *     <li>A querier from {@code packageA} could NOT read if they only holds Permission2
+         *          instead of Permission1.</li>
+         *     <li>A querier from {@code packageB} could read if they holds Permission2.</li>
+         *     <li>A querier from {@code packageC} could never read.</li>
+         *     <li>A querier holds both {@code PermissionA} and {@code PermissionE} has access.</li>
          * </ul>
          *
          * @param schemaType         The schema type to set visibility on.

@@ -35,9 +35,9 @@ import java.util.Objects;
  * <p>The child node stored in this node will be negated in a query search, which means search will
  * return all documents that do not match the sub-expression represented by the child node.
  * For example, if the child node is a {@link TextNode} containing "foo", the resulting node will
- * be treated as the query `-foo` or alternatively `NOT foo`.
+ * be treated as the query {@code -foo} or alternatively {@code NOT foo}.
  *
- * <p>This node should correspond to `(NOT WS | MINUS) simple` in
+ * <p>This node should correspond to {@code (NOT WS | MINUS) simple} in
  * <a href="https://google.aip.dev/assets/misc/ebnf-filtering.txt">
  * Google AIP EBNF Filtering Definition</a>.
  *
@@ -51,9 +51,10 @@ public final class NegationNode implements Node{
     /**
      * Constructor for a {@link NegationNode} that takes in a child node of any {@link Node} type.
      *
-     * <p>The resulting NegationNode represents the logical negation of its child node. For example
-     * if the child node represents `foo AND bar` then the resulting NegationNode represents
-     * `-(foo AND bar)` or alternatively `NOT (foo AND bar)`
+     * <p>The resulting {@link NegationNode} represents the logical negation of its child node. For
+     * example if the child node represents {@code foo AND bar} then the resulting
+     * {@link NegationNode} represents {@code -(foo AND bar)} or alternatively
+     * {@code NOT (foo AND bar)}
      *
      * <p>This constructor is NOT a copy constructor. Passing in a {@link NegationNode} will make
      * that {@link NegationNode} a child of another {@link NegationNode},

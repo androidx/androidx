@@ -54,8 +54,8 @@ import java.util.Set;
  * <p>The schema is composed of a collection of {@link AppSearchSchema} objects, each of which
  * defines a unique type of data.
  *
- * <p>The first call to SetSchemaRequest will set the provided schema and store it within the
- * {@link AppSearchSession} database.
+ * <p>The first call to {@link SetSchemaRequest} will set the provided schema and store it within
+ * the {@link AppSearchSession} database.
  *
  * <p>Subsequent calls will compare the provided schema to the previously saved schema, to
  * determine how to treat existing documents.
@@ -364,13 +364,13 @@ public final class SetSchemaRequest {
      * <p>For example, if the Map contains {@code {% verbatim %}{{permissionA, PermissionB},
      * {PermissionC, PermissionD}, {PermissionE}}{% endverbatim %}}.
      * <ul>
-     *     <li>A querier holds both PermissionA and PermissionB has access.</li>
-     *     <li>A querier holds both PermissionC and PermissionD has access.</li>
-     *     <li>A querier holds only PermissionE has access.</li>
-     *     <li>A querier holds both PermissionA and PermissionE has access.</li>
-     *     <li>A querier holds only PermissionA doesn't have access.</li>
-     *     <li>A querier holds both PermissionA and PermissionC doesn't have access.</li>
-     * </ul>
+     *     <li>A querier holds both {@code PermissionA} and {@code PermissionB} has access.</li>
+     *     <li>A querier holds both {@code PermissionC} and {@code PermissionD} has access.</li>
+     *     <li>A querier holds only {@code PermissionE} has access.</li>
+     *     <li>A querier holds both {@code PermissionA} and {@code PermissionE} has access.</li>
+     *     <li>A querier holds only {@code PermissionA} doesn't have access.</li>
+     *     <li>A querier holds both {@code PermissionA} and {@code PermissionC} doesn't have
+     *          access.</li> </ul>
      *
      * <p>It’s inefficient to call this method repeatedly.
      *
@@ -856,17 +856,17 @@ public final class SetSchemaRequest {
          * visibility to {@code packageIdentifier}. This visibility is determined by the result of
          * {@link android.content.pm.PackageManager#canPackageQuery}.
          *
-         * <p> It is possible for the packageIdentifier parameter to be different from the
+         * <p>It is possible for the {@code packageIdentifier} parameter to be different from the
          * package performing the indexing. This might happen in the case of an on-device indexer
          * processing information about various packages. The visibility will be the same
          * regardless of which package indexes the document, as the visibility is based on the
-         * packageIdentifier parameter.
+         * {@code packageIdentifier} parameter.
          *
          * <p> If this is called repeatedly with the same schema, the {@link PackageIdentifier} in
          * the last call will be used as the "from" package for that schema.
          *
-         * <p> Calling this with packageIdentifier set to null is valid, and will remove public
-         * visibility for the schema.
+         * <p>Calling this with {@code packageIdentifier} set to null is valid, and will remove
+         * public visibility for the schema.
          *
          * @param schema the schema to make publicly accessible.
          * @param packageIdentifier if an app can see this package via
@@ -904,19 +904,19 @@ public final class SetSchemaRequest {
          * visibility is determined by the result of
          * {@link android.content.pm.PackageManager#canPackageQuery}.
          *
-         * <p> It is possible for the packageIdentifier parameter to be different from the
+         * <p>It is possible for the {@code packageIdentifier} parameter to be different from the
          * package performing the indexing. This might happen in the case of an on-device indexer
          * processing information about various packages. The visibility will be the same
          * regardless of which package indexes the document, as the visibility is based on the
-         * packageIdentifier parameter.
+         * {@code packageIdentifier} parameter.
          *
          * <p> If this is called repeatedly with the same
          * {@link androidx.appsearch.annotation.Document} annotated class, the
          * {@link PackageIdentifier} in the last call will be used as the "from" package for that
          * class (or schema).
          *
-         * <p> Calling this with packageIdentifier set to null is valid, and will remove public
-         * visibility for the class (or schema).
+         * <p>Calling this with {@code packageIdentifier} set to null is valid, and will remove
+         * public visibility for the class (or schema).
          *
          * @param documentClass the {@link androidx.appsearch.annotation.Document} annotated class
          *                      to make publicly accessible.
@@ -1122,7 +1122,7 @@ public final class SetSchemaRequest {
 // @exportToFramework:endStrip()
 
         /**
-         * Sets the {@link Migrator} associated with the given SchemaType.
+         * Sets the {@link Migrator} associated with the given {@code SchemaType}.
          *
          * <p>The {@link Migrator} migrates all {@link GenericDocument}s under given schema type
          * from the current version number stored in AppSearch to the final version set via
@@ -1410,9 +1410,9 @@ public final class SetSchemaRequest {
          * database.
          *
          * <p>Call this method whenever backward incompatible changes need to be made by setting
-         * {@code forceOverride} to {@code true}. As a result, during execution of the setSchema
-         * operation, all documents that are incompatible with the new schema will be deleted and
-         * the new schema will be saved and persisted.
+         * {@code forceOverride} to {@code true}. As a result, during execution of the
+         * {@code setSchema} operation, all documents that are incompatible with the new schema will
+         * be deleted and the new schema will be saved and persisted.
          *
          * <p>By default, this is {@code false}.
          */

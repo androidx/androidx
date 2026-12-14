@@ -35,18 +35,18 @@ public class BuiltInCorpusFilters {
      * Adds a filter for the {@link MobileApplication} corpus to the given {@link
      * SearchSpec.Builder}.
      *
-     * <p>The MobileApplication corpus is a corpus of all apps on the device. Each document contains
-     * information about the app such as label, package id, and icon uri. This corpus is useful for
-     * displaying a list of apps available on device, such as from a search app.
+     * <p>The {@link MobileApplication} corpus is a corpus of all apps on the device. Each document
+     * contains information about the app such as label, package id, and icon uri. This corpus is
+     * useful for displaying a list of apps available on device, such as from a search app.
      *
-     * <p>The corpus is set up such that if an app has visibility to a package via {@link
-     * PackageManager#canPackageQuery}, the app can retrieve the document corresponding to the
-     * package. If an app has the QUERY_ALL_PACKAGES permission, they can also retrieve all
-     * MobileApplication documents. Because of this visibility setup, each MobileApplication
-     * document has its own schema. The namespace is provided here as all MobileApplication
-     * documents share a common namespace.
+     * <p>The corpus is set up such that if an app has visibility to a package via
+     * {@link PackageManager#canPackageQuery}, the app can retrieve the document corresponding to
+     * the package. If an app has the {@code QUERY_ALL_PACKAGES} permission, they can also retrieve
+     * all {@link MobileApplication} documents. Because of this visibility setup, each
+     * {@link MobileApplication} document has its own schema. The namespace is provided here as all
+     * {@link MobileApplication} documents share a common namespace.
      *
-     * <p>The "android" package is the package that indexes the MobileApplication corpus.
+     * <p>The "android" package is the package that indexes the {@link MobileApplication} corpus.
      *
      * @param builder The {@link SearchSpec.Builder} to add the filter to.
      * @return The modified {@link SearchSpec.Builder}.
@@ -67,11 +67,11 @@ public class BuiltInCorpusFilters {
      * contact points. This corpus is useful for apps that need a list of contacts available on
      * device, such as a contacts app or a dialer app.
      *
-     * <p>The READ_CONTACTS permission is required to query this corpus. Without this permission,
-     * no documents will be returned on search. The schema type is provided here as all Person
-     * documents a schema type, so they can be queried by filtering on the schema type as shown in
-     * the following code. Person documents do also share a namespace as well, however to restrict
-     * a search to the Person corpus, it is sufficient to filter on the schema.
+     * <p>The {@code READ_CONTACTS} permission is required to query this corpus. Without this
+     * permission, no documents will be returned on search. The schema type is provided here as all
+     * Person documents a schema type, so they can be queried by filtering on the schema type as
+     * shown in the following code. Person documents do also share a namespace as well, however to
+     * restrict a search to the Person corpus, it is sufficient to filter on the schema.
      *
      * <p>The "android" package is the package that indexes the Person corpus.
      *

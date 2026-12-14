@@ -383,26 +383,26 @@ public interface AppSearchSession extends Closeable {
      *
      * <p>The newly added custom functions covered by this feature are:
      * <ul>
-     *     <li>createList(String...)</li>
-     *     <li>search(String, {@code List<String>})</li>
-     *     <li>propertyDefined(String)</li>
+     *     <li>{@code createList(String...)}</li>
+     *     <li>{@code search(String, List<String>)}</li>
+     *     <li>{@code propertyDefined(String)}</li>
      * </ul>
      *
-     * <p>createList takes a variable number of strings and returns a list of strings.
+     * <p>{@code createList} takes a variable number of strings and returns a list of strings.
      * It is for use with search.
      *
      * <p>search takes a query string that will be parsed according to the supported
      * query language and an optional list of strings that specify the properties to be
      * restricted to. This exists as a convenience for multiple property restricts. So,
-     * for example, the query `(subject:foo OR body:foo) (subject:bar OR body:bar)`
-     * could be rewritten as `search("foo bar", createList("subject", "body"))`.
+     * for example, the query {@code (subject:foo OR body:foo) (subject:bar OR body:bar)}
+     * could be rewritten as {@code search("foo bar", createList("subject", "body"))}.
      *
-     * <p>propertyDefined takes a string specifying the property of interest and matches all
-     * documents of any type that defines the specified property
-     * (ex. `propertyDefined("sender.name")`). Note that propertyDefined will match so long as
-     * the document's type defines the specified property. Unlike the "hasProperty" function
-     * below, this function does NOT require that the document actually hold any values for this
-     * property.
+     * <p>{@code propertyDefined} takes a string specifying the property of interest and matches
+     * all documents of any type that defines the specified property (ex.
+     * {@code propertyDefined("sender.name")}). Note that {@code propertyDefined} will match so
+     * long as the document's type defines the specified property. Unlike the {@code "hasProperty"}
+     * function below, this function does NOT require that the document actually hold any values for
+     * this property.
      *
      * <p>{@link Features#NUMERIC_SEARCH}: This feature covers numeric search expressions. In the
      * query language, the values of properties that have
@@ -410,56 +410,60 @@ public interface AppSearchSession extends Closeable {
      * numeric search expression (the property, a supported comparator and an integer value).
      * Supported comparators are <, <=, ==, >= and >.
      *
-     * <p>Ex. `price < 10` will match all documents that has a numeric value in its price
+     * <p>Ex. {@code price < 10} will match all documents that has a numeric value in its price
      * property that is less than 10.
      *
      * <p>{@link Features#VERBATIM_SEARCH}: This feature covers the verbatim string operator
      * (quotation marks).
      *
-     * <p>Ex. `"foo/bar" OR baz` will ensure that 'foo/bar' is treated as a single 'verbatim' token.
+     * <p>Ex. {@code "foo/bar" OR baz} will ensure that 'foo/bar' is treated as a single 'verbatim'
+     * token.
      *
-     * <p>{@link Features#LIST_FILTER_HAS_PROPERTY_FUNCTION}: This feature covers the
-     * "hasProperty" function in query expressions, which takes a string specifying the property
-     * of interest and matches all documents that hold values for this property. Not to be
-     * confused with the "propertyDefined" function, which checks whether a document's schema
-     * has defined the property, instead of whether a document itself has this property.
+     * <p>{@link Features#LIST_FILTER_HAS_PROPERTY_FUNCTION}: This feature covers the {@code
+     * "hasProperty"} function in query expressions, which takes a string specifying the property of
+     * interest and matches all documents that hold values for this property. Not to be confused
+     * with the {@code "propertyDefined"} function, which checks whether a document's schema has
+     * defined the property, instead of whether a document itself has this property.
      *
-     * <p>Ex. `foo hasProperty("sender.name")` will return all documents that have the term "foo"
-     * AND have values in the property "sender.name". Consider two documents, documentA and
-     * documentB, of the same schema with an optional property "sender.name". If documentA sets
-     * "foo" in this property but documentB does not, then `hasProperty("sender.name")` will only
-     * match documentA. However, `propertyDefined("sender.name")` will match both documentA and
-     * documentB, regardless of whether a value is actually set.
+     * <p>Ex. {@code foo hasProperty("sender.name")} will return all documents that have the term
+     * "foo" AND have values in the property "sender.name". Consider two documents,
+     * {@code documentA} and {@code documentB}, of the same schema with an optional property
+     * "sender.name". If {@code documentA} sets "foo" in this property but {@code documentB} does
+     * not, then {@code hasProperty("sender.name")} will only match {@code documentA}. However,
+     * {@code propertyDefined("sender.name")} will match both {@code documentA} and
+     * {@code documentB}, regardless of whether a value is actually set.
      *
      * <p>{@link Features#LIST_FILTER_MATCH_SCORE_EXPRESSION_FUNCTION}: This feature covers the
-     * "matchScoreExpression" function in query expressions.
+     * {@code "matchScoreExpression"} function in query expressions.
      *
-     * <p>Usage: matchScoreExpression({score_expression}, {low}, {high})
+     * <p>Usage: matchScoreExpression({{@code score_expression}}, {low}, {high})
      * <ul>
-     *     <li>matchScoreExpression matches all documents with scores falling within the
+     *     <li>{@code matchScoreExpression} matches all documents with scores falling within the
      *     specified range. These scores are calculated using the provided score expression,
      *     which adheres to the syntax defined in
      *     {@link SearchSpec.Builder#setRankingStrategy(String)}.</li>
-     *     <li>"score_expression" is a string value that specifies the score expression.</li>
+     *     <li>{@code "score_expression"} is a string value that specifies the score
+     *          expression.</li>
      *     <li>"low" and "high" are floating point numbers that specify the score range. The
      *     "high" parameter is optional; if not provided, it defaults to positive infinity.</li>
      * </ul>
      *
-     * <p>Ex. `matchScoreExpression("this.documentScore()", 3, 4)` will return all documents that
-     * have document scores from 3 to 4.
+     * <p>Ex. {@code matchScoreExpression("this.documentScore()", 3, 4)} will return all documents
+     * that have document scores from 3 to 4.
      *
-     * <p>{@link Features#SCHEMA_EMBEDDING_PROPERTY_CONFIG}: This feature covers the
-     * "semanticSearch" and "getEmbeddingParameter" functions in query expressions, which are
-     * used for semantic search.
+     * <p>{@link Features#SCHEMA_EMBEDDING_PROPERTY_CONFIG}: This feature covers the {@code
+     * "semanticSearch"} and {@code "getEmbeddingParameter"} functions in query expressions, which
+     * are used for semantic search.
      *
-     * <p>Usage: semanticSearch(getEmbeddingParameter({embedding_index}), {low}, {high}, {metric})
+     * <p>Usage: semanticSearch(getEmbeddingParameter({{@code embedding_index}}), {low}, {high},
+     * {metric})
      * <ul>
-     *     <li>semanticSearch matches all documents that have at least one embedding vector with
-     *     a matching model signature (see {@link EmbeddingVector#getModelSignature()}) and a
-     *     similarity score within the range specified based on the provided metric.</li>
-     *     <li>getEmbeddingParameter({embedding_index}) retrieves the embedding search passed in
-     *     {@link SearchSpec.Builder#addEmbeddingParameters} based on the index specified, which
-     *     starts from 0.</li>
+     *     <li>{@code semanticSearch} matches all documents that have at least one embedding vector
+     *          with a matching model signature (see {@link EmbeddingVector#getModelSignature()})
+     *          and a similarity score within the range specified based on the provided metric.</li>
+     *     <li>getEmbeddingParameter({{@code embedding_index}}) retrieves the embedding search
+     *          passed in {@link SearchSpec.Builder#addEmbeddingParameters} based on the index
+     *          specified, which starts from 0.</li>
      *     <li>"low" and "high" are floating point numbers that specify the similarity score
      *     range. If omitted, they default to negative and positive infinity, respectively.</li>
      *     <li>"metric" is a string value that specifies how embedding similarities should be
@@ -468,34 +472,35 @@ public interface AppSearchSession extends Closeable {
      *     values:</li>
      *     <ul>
      *         <li>"COSINE"</li>
-     *         <li>"DOT_PRODUCT"</li>
+     *         <li>{@code "DOT_PRODUCT"}</li>
      *         <li>"EUCLIDEAN"</li>
      *     </ul>
      * </ul>
      *
      * <p>Examples:
      * <ul>
-     *     <li>Basic: semanticSearch(getEmbeddingParameter(0), 0.5, 1, "COSINE")</li>
+     *     <li>Basic: semanticSearch({@code getEmbeddingParameter(0)}, 0.5, 1, "COSINE")</li>
      *     <li>With a property restriction:
-     *     property1:semanticSearch(getEmbeddingParameter(0), 0.5, 1)</li>
-     *     <li>Hybrid: foo OR semanticSearch(getEmbeddingParameter(0), 0.5, 1)</li>
-     *     <li>Complex: (foo OR semanticSearch(getEmbeddingParameter(0), 0.5, 1)) AND bar</li>
-     * </ul>
+     *     property1:semanticSearch({@code getEmbeddingParameter(0)}, 0.5, 1)</li>
+     *     <li>Hybrid: foo OR semanticSearch({@code getEmbeddingParameter(0)}, 0.5, 1)</li>
+     *     <li>Complex: (foo OR semanticSearch({@code getEmbeddingParameter(0)}, 0.5, 1)) AND
+     *          bar</li> </ul>
      *
      * <p>{@link Features#SEARCH_SPEC_SEARCH_STRING_PARAMETERS}: This feature covers the
-     * "getSearchStringParameter" function in query expressions, which substitutes the string
-     * provided at the same index in {@link SearchSpec.Builder#addSearchStringParameters} into the
-     * query as plain text. This string is then segmented, normalized and stripped of
+     * {@code "getSearchStringParameter"} function in query expressions, which substitutes the
+     * string provided at the same index in {@link SearchSpec.Builder#addSearchStringParameters}
+     * into the query as plain text. This string is then segmented, normalized and stripped of
      * punctuation-only segments. The remaining tokens are then AND'd together. This function is
      * useful for callers who wish to provide user input, but want to ensure that that user input
      * does not invoke any query operators.
      *
-     * <p>Usage: getSearchStringParameter({search_parameter_strings_index})
+     * <p>Usage: {}@code getSearchStringParameter({search_parameter_strings_index})}
      *
-     * <p>Ex. `foo OR getSearchStringParameter(0)` with {@link SearchSpec#getSearchStringParameters}
-     * returning {"bar OR baz."}. The string "bar OR baz." will be segmented into "bar", "OR",
-     * "baz", ".". Punctuation is removed and the segments are normalized to "bar", "or", "baz".
-     * This query will be equivalent to `foo OR (bar AND or AND baz)`.
+     * <p>Ex. {@code foo OR getSearchStringParameter(0)} with
+     * {@link SearchSpec#getSearchStringParameters} returning {"bar OR baz."}. The string "bar OR
+     * baz." will be segmented into "bar", "OR", "baz", ".". Punctuation is removed and the segments
+     * are normalized to "bar", "or", "baz". This query will be equivalent to
+     * {@code foo OR (bar AND or AND baz)}.
      *
      * <p>The availability of each of these features can be checked by calling
      * {@link Features#isFeatureSupported} with the desired feature.
@@ -537,11 +542,11 @@ public interface AppSearchSession extends Closeable {
      * <p>Search suggestions with the single term {@code suggestionQueryExpression} "t", the
      * suggested results are:
      * <ul>
-     *     <li>"term1" - Use it to be queryExpression in {@link #search} could get 3
+     *     <li>"term1" - Use it to be {@code queryExpression} in {@link #search} could get 3
      *     {@link SearchResult}s, which contains document 1, 2 and 3.
-     *     <li>"term2" - Use it to be queryExpression in {@link #search} could get 2
+     *     <li>"term2" - Use it to be {@code queryExpression} in {@link #search} could get 2
      *     {@link SearchResult}s, which contains document 2 and 3.
-     *     <li>"term3" - Use it to be queryExpression in {@link #search} could get 1
+     *     <li>"term3" - Use it to be {@code queryExpression} in {@link #search} could get 1
      *     {@link SearchResult}, which contains document 3.
      * </ul>
      *
@@ -620,17 +625,17 @@ public interface AppSearchSession extends Closeable {
 
     /**
      * Removes {@link GenericDocument}s from the index by Query. Documents will be removed if they
-     * match the {@code queryExpression} in given namespaces and schemaTypes which is set via
-     * {@link SearchSpec.Builder#addFilterNamespaces} and
+     * match the {@code queryExpression} in given namespaces and {@code schemaTypes} which is set
+     * via {@link SearchSpec.Builder#addFilterNamespaces} and
      * {@link SearchSpec.Builder#addFilterSchemas}.
      *
      * <p> An empty {@code queryExpression} matches all documents.
      *
-     * <p> An empty set of namespaces or schemaTypes matches all namespaces or schemaTypes in
-     * the current database.
+     * <p>An empty set of namespaces or {@code schemaTypes} matches all namespaces or
+     * {@code schemaTypes} in the current database.
      *
      * @param queryExpression Query String to search.
-     * @param searchSpec      Spec containing schemaTypes, namespaces and query expression
+     * @param searchSpec      Spec containing {@code schemaTypes}, namespaces and query expression
      *                        indicates how document will be removed. All specific about how to
      *                        scoring, ordering, snippeting and resulting will be ignored.
      * @return The pending result of performing this operation.
@@ -655,7 +660,7 @@ public interface AppSearchSession extends Closeable {
      * Flush all schema and document updates, additions, and deletes to disk if possible.
      *
      * <p>The request is not guaranteed to be handled and may be ignored by some implementations of
-     * AppSearchSession.
+     * {@link AppSearchSession}.
      *
      * @return The pending result of performing this operation.
      * {@link androidx.appsearch.exceptions.AppSearchException} with

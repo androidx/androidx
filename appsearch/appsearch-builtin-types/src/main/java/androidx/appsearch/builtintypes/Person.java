@@ -514,9 +514,9 @@ public class Person extends Thing {
         /**
          * Sets the middle name of this {@link Person}.
          *
-         * <p>For {@link Person} with multiple middle names, they can all be set in this
-         * single string. Each middle name could be separated by a whitespace like "middleName1
-         * middleName2 middleName3".
+         * <p>For {@link Person} with multiple middle names, they can all be set in this single
+         * string. Each middle name could be separated by a whitespace like
+         * {@code "middleName1 middleName2 middleName3"}.
          */
         public @NonNull Builder setMiddleName(@NonNull String middleName) {
             mMiddleName = Preconditions.checkNotNull(middleName);

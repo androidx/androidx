@@ -123,8 +123,8 @@ public class Stopwatch extends Thing {
      * Returns the point in time that the {@link Stopwatch} counts up from. In milliseconds using
      * the {@link android.os.SystemClock#elapsedRealtime()} time base.
      *
-     * <p>ElapsedRealtime should only be used if the {@link #getBootCount()} matches the
-     * bootCount of the current device.
+     * <p>{@code ElapsedRealtime} should only be used if the {@link #getBootCount()} matches the
+     * {@code bootCount} of the current device.
      */
     public long getBaseTimeMillisInElapsedRealtime() {
         return mBaseTimeMillisInElapsedRealtime;
