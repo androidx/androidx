@@ -165,7 +165,7 @@ public fun BottomSheet(
         }
     }
     BottomSheetImpl(
-        predictiveBackProgress = predictiveBackProgress.value,
+        predictiveBackProgress = { predictiveBackProgress.value },
         modifier = modifier,
         state = state,
         onDismissRequest = onDismissRequest,
@@ -186,7 +186,7 @@ public fun BottomSheet(
 @Composable
 @ExperimentalMaterial3Api
 internal fun BottomSheetImpl(
-    predictiveBackProgress: Float,
+    predictiveBackProgress: () -> Float,
     modifier: Modifier = Modifier,
     state: SheetState = rememberBottomSheetState(initialValue = Hidden),
     onDismissRequest: () -> Unit = {},
@@ -461,23 +461,26 @@ internal fun GraphicsLayerScope.calculateSheetPredictiveBackScaleY(progress: Flo
 @OptIn(ExperimentalMaterial3Api::class)
 internal fun Modifier.sheetPredictiveBackScaling(
     sheetState: SheetState,
-    predictiveBackProgress: Float,
+    predictiveBackProgress: () -> Float,
 ) = graphicsLayer {
     val sheetOffset = sheetState.anchoredDraggableState.offset
     val sheetHeight = size.height
     if (!sheetOffset.isNaN() && !sheetHeight.isNaN() && sheetHeight != 0f) {
-        scaleX = calculateSheetPredictiveBackScaleX(predictiveBackProgress)
-        scaleY = calculateSheetPredictiveBackScaleY(predictiveBackProgress)
+        val progress = predictiveBackProgress()
+        scaleX = calculateSheetPredictiveBackScaleX(progress)
+        scaleY = calculateSheetPredictiveBackScaleY(progress)
         transformOrigin = TransformOrigin(0.5f, (sheetOffset + sheetHeight) / sheetHeight)
     }
 }
 
-internal fun Modifier.contentPredictiveBackScaling(predictiveBackProgress: Float) = graphicsLayer {
-    val predictiveBackScaleX = calculateSheetPredictiveBackScaleX(predictiveBackProgress)
-    val predictiveBackScaleY = calculateSheetPredictiveBackScaleY(predictiveBackProgress)
-    scaleY = if (predictiveBackScaleY != 0f) predictiveBackScaleX / predictiveBackScaleY else 1f
-    transformOrigin = PredictiveBackChildTransformOrigin
-}
+internal fun Modifier.contentPredictiveBackScaling(predictiveBackProgress: () -> Float) =
+    graphicsLayer {
+        val progress = predictiveBackProgress()
+        val predictiveBackScaleX = calculateSheetPredictiveBackScaleX(progress)
+        val predictiveBackScaleY = calculateSheetPredictiveBackScaleY(progress)
+        scaleY = if (predictiveBackScaleY != 0f) predictiveBackScaleX / predictiveBackScaleY else 1f
+        transformOrigin = PredictiveBackChildTransformOrigin
+    }
 
 private val PredictiveBackMaxScaleXDistance
     get() = 48.dp
