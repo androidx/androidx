@@ -367,12 +367,15 @@ private class UncoveredSemanticsNodeTraversal(
     /**
      * Helper to add descendants of a merging node that is partially visible in its scrolling
      * container. This method is similar to [findAllSemanticNodesRecursive] but handles both clipped
-     * and unclipped bounds and uses a merging parent (not a root) for unaccounted space.
+     * and unclipped bounds. Visible descendants share [visibleUnaccountedSpace] with the regular
+     * traversal, while fully offscreen ones only use [offscreenUnaccountedSpace], which is seeded
+     * with the merging parent's unclipped bounds.
      */
     private fun addDescendantsOfMergingNodePartiallyVisibleInScrollParent(
         currentNode: SemanticsNode,
         region: SemanticsRegion,
-        unaccountedSpace: SemanticsRegion,
+        visibleUnaccountedSpace: SemanticsRegion,
+        offscreenUnaccountedSpace: SemanticsRegion,
         isInMergingHiddenSubtree: Boolean,
         isInDisabledSubtree: Boolean,
     ) {
@@ -381,32 +384,32 @@ private class UncoveredSemanticsNodeTraversal(
         if (skipDisabledUserInteraction && isCurrentDisabled) {
             return
         }
-        if (
-            !currentNode.layoutNode.isPlaced ||
-                !currentNode.layoutNode.isAttached ||
-                unaccountedSpace.isEmpty
-        ) {
+        if (!currentNode.layoutNode.isPlaced || !currentNode.layoutNode.isAttached) {
             // The node not attached because this could be a fake node, so we should add it
             if (currentNode.isFake) addFakeNode(currentNode, isInMergingHiddenSubtree)
             return
         }
 
-        // Use unclipped bounds for intersection and reporting within this context only if the
-        // node is fully off-screen. Otherwise, continue using the clipped bounds.
-        val currentBounds =
-            currentNode.touchBoundsInRoot.run {
-                if (isEmpty) currentNode.unclippedBoundsInRoot else this
-            }
-        val left = currentBounds.left.fastRoundToInt()
-        val top = currentBounds.top.fastRoundToInt()
-        val right = currentBounds.right.fastRoundToInt()
-        val bottom = currentBounds.bottom.fastRoundToInt()
-        region.set(left, top, right, bottom)
+        // Use unclipped bounds for intersection and reporting within the merging parent only if
+        // the node is fully off-screen (same predicate as `visibleToUser`). Otherwise, use the
+        // clipped bounds and the regular unaccounted space, like [findAllSemanticNodesRecursive].
+        val touchBounds = currentNode.touchBoundsInRoot
+        val clippedBounds = currentNode.clippedTouchBoundsInRoot
+        val isFullyOffscreen = clippedBounds.isEmpty
+        val unclippedBounds = currentNode.unclippedBoundsInRoot
         val isCurrentHidden =
             isInMergingHiddenSubtree ||
                 (currentNode._unmergedConfig.isMergingSemanticsOfDescendants &&
                     currentNode._unmergedConfig.contains(HideFromAccessibility))
-        if (region.intersect(unaccountedSpace)) {
+
+        val isUncovered =
+            if (isFullyOffscreen) {
+                region.setRounded(unclippedBounds)
+                region.intersect(offscreenUnaccountedSpace)
+            } else {
+                region.intersectUncovered(clippedBounds, touchBounds, visibleUnaccountedSpace)
+            }
+        if (isUncovered) {
             // For nodes that are partially visible in the root, we will continue reporting
             // their clipped bounds. However, if the node is *fully* off-screen, we will add
             // them with their unclipped bounds. But to send the correct signal to
@@ -418,14 +421,22 @@ private class UncoveredSemanticsNodeTraversal(
                 addDescendantsOfMergingNodePartiallyVisibleInScrollParent(
                     children[i],
                     region,
-                    unaccountedSpace,
+                    visibleUnaccountedSpace,
+                    offscreenUnaccountedSpace,
                     isCurrentHidden,
                     isCurrentDisabled,
                 )
             }
             removeChildren(start)
             if (!isCurrentDisabled && currentNode.shouldSubtractFromUnaccountedSpace()) {
-                unaccountedSpace.difference(left, top, right, bottom)
+                if (isFullyOffscreen) {
+                    offscreenUnaccountedSpace.differenceRounded(unclippedBounds)
+                } else {
+                    // Only the on-screen area may occlude nodes outside the merging parent,
+                    // and only the visible part occludes offscreen siblings.
+                    visibleUnaccountedSpace.differenceRounded(clippedBounds)
+                    offscreenUnaccountedSpace.differenceRounded(touchBounds)
+                }
             }
         }
     }
@@ -452,38 +463,15 @@ private class UncoveredSemanticsNodeTraversal(
             addFakeNode(currentNode, isInMergingHiddenSubtree)
             return
         }
-        val touchBoundsInRoot = currentNode.touchBoundsInRoot
-        val touchLeft = touchBoundsInRoot.left.fastRoundToInt()
-        val touchTop = touchBoundsInRoot.top.fastRoundToInt()
-        val touchRight = touchBoundsInRoot.right.fastRoundToInt()
-        val touchBottom = touchBoundsInRoot.bottom.fastRoundToInt()
-        val clippedTouchBoundsInRoot = currentNode.clippedTouchBoundsInRoot
-        val clippedLeft = clippedTouchBoundsInRoot.left.fastRoundToInt()
-        val clippedTop = clippedTouchBoundsInRoot.top.fastRoundToInt()
-        val clippedRight = clippedTouchBoundsInRoot.right.fastRoundToInt()
-        val clippedBottom = clippedTouchBoundsInRoot.bottom.fastRoundToInt()
+        val touchBounds = currentNode.touchBoundsInRoot
+        val clippedBounds = currentNode.clippedTouchBoundsInRoot
 
         val isCurrentHidden =
             isInMergingHiddenSubtree ||
                 (currentNode._unmergedConfig.isMergingSemanticsOfDescendants &&
                     currentNode._unmergedConfig.contains(HideFromAccessibility))
 
-        // Test the actual uncovered Region inside the clipping container (not region.bounds,
-        // whose rectangular bounding box would include L-shaped corner overhang).
-        region.set(clippedLeft, clippedTop, clippedRight, clippedBottom)
-
-        // Note that the `intersect` call updates the region
-        val isUncovered = region.intersect(unaccountedSpace)
-        if (
-            isUncovered &&
-                (clippedLeft != touchLeft ||
-                    clippedTop != touchTop ||
-                    clippedRight != touchRight ||
-                    clippedBottom != touchBottom)
-        ) {
-            region.set(touchLeft, touchTop, touchRight, touchBottom)
-            region.intersect(unaccountedSpace)
-        }
+        val isUncovered = region.intersectUncovered(clippedBounds, touchBounds, unaccountedSpace)
         if (isUncovered) {
             visitRegion(currentNode, region, isCurrentHidden)
 
@@ -500,14 +488,17 @@ private class UncoveredSemanticsNodeTraversal(
             if (shouldIncludeOffscreenChildren) {
                 // If this is a partially offscreen node inside the scrolling container,
                 // and it merges its children, we want to include its children even if they are
-                // completely offscreen (for screen-readers experience).
-                val childrenUnaccountedRegion = SemanticsRegion()
-                childrenUnaccountedRegion.setRounded(currentNode.unclippedBoundsInRoot)
+                // completely offscreen (for screen-readers experience). Visible children
+                // follow the regular path and share `unaccountedSpace`; fully offscreen
+                // children are bounded by this node's unclipped bounds.
+                val offscreenChildrenUnaccountedRegion = SemanticsRegion()
+                offscreenChildrenUnaccountedRegion.setRounded(currentNode.unclippedBoundsInRoot)
                 for (i in children.lastIndex downTo start) {
                     addDescendantsOfMergingNodePartiallyVisibleInScrollParent(
                         children[i],
-                        SemanticsRegion(),
-                        childrenUnaccountedRegion,
+                        region,
+                        unaccountedSpace,
+                        offscreenChildrenUnaccountedRegion,
                         isCurrentHidden,
                         isCurrentDisabled,
                     )
@@ -525,7 +516,7 @@ private class UncoveredSemanticsNodeTraversal(
             }
             removeChildren(start)
             if (!isCurrentDisabled && currentNode.shouldSubtractFromUnaccountedSpace()) {
-                unaccountedSpace.difference(clippedLeft, clippedTop, clippedRight, clippedBottom)
+                unaccountedSpace.differenceRounded(clippedBounds)
             }
         } else if (isRoot) {
             // Root view might have WRAP_CONTENT layout params in which case it will have zero
@@ -547,6 +538,36 @@ private fun SemanticsRegion.setRounded(rect: Rect) {
         rect.right.fastRoundToInt(),
         rect.bottom.fastRoundToInt(),
     )
+}
+
+private fun SemanticsRegion.differenceRounded(rect: Rect) {
+    difference(
+        rect.left.fastRoundToInt(),
+        rect.top.fastRoundToInt(),
+        rect.right.fastRoundToInt(),
+        rect.bottom.fastRoundToInt(),
+    )
+}
+
+/**
+ * Sets this region to the uncovered part of [touchBounds] and returns whether the node is uncovered
+ * at all. Whether it's uncovered is decided by [clippedBounds] (the part inside the clipping
+ * container), so that touch target padding overhanging the clip can't keep a covered node alive;
+ * only then is the region recomputed from the full [touchBounds] to report the touch target.
+ */
+private fun SemanticsRegion.intersectUncovered(
+    clippedBounds: Rect,
+    touchBounds: Rect,
+    unaccountedSpace: SemanticsRegion,
+): Boolean {
+    setRounded(clippedBounds)
+    // Note that the `intersect` call updates the region
+    val isUncovered = intersect(unaccountedSpace)
+    if (isUncovered && clippedBounds != touchBounds) {
+        setRounded(touchBounds)
+        intersect(unaccountedSpace)
+    }
+    return isUncovered
 }
 
 /**
@@ -585,10 +606,11 @@ internal fun SemanticsOwner.getAllUncoveredSemanticsNodesToIntObjectMap(
     return nodes
 }
 
-/** This is true if the node is partially within the bounds of the scrolling container. */
+/** This is true if the node is partially within the bounds of any of its scrolling containers. */
 private val SemanticsNode.isPartiallyOffscreenInScrollParent: Boolean
     get() {
-        getScrollableParent()?.let { scrollParent ->
+        var scrollParent = getScrollableParent()
+        while (scrollParent != null) {
             val nodeCoordinates =
                 findCoordinatorToGetBounds()?.takeIf { it.isAttached }?.coordinates
             val parentCoordinatorForBounds =
@@ -598,7 +620,8 @@ private val SemanticsNode.isPartiallyOffscreenInScrollParent: Boolean
                 parentCoordinatorForBounds.localBoundingBoxOf(nodeCoordinates, false)
             val parentBounds = Rect(Offset.Zero, parentCoordinatorForBounds.size.toSize())
             val visibleBounds = unclippedBounds.intersect(parentBounds)
-            return unclippedBounds != visibleBounds
+            if (unclippedBounds != visibleBounds) return true
+            scrollParent = scrollParent.getScrollableParent()
         }
         return false
     }

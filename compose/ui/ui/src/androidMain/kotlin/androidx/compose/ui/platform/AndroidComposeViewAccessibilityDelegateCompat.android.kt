@@ -1363,7 +1363,7 @@ internal class AndroidComposeViewAccessibilityDelegateCompat(
 
     /** Marks the node as not visible to user if its bounds have zero width or height */
     private fun AccessibilityNodeInfoCompat.setInvisibleIfEmptyBounds(node: SemanticsNode) {
-        if (node.touchBoundsInRoot.isEmpty) isVisibleToUser = false
+        if (node.clippedTouchBoundsInRoot.isEmpty) isVisibleToUser = false
     }
 
     @OptIn(InternalTextApi::class)
