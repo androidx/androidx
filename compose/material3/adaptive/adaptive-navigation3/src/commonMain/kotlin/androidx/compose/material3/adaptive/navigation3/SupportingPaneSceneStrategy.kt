@@ -98,7 +98,7 @@ public fun <T : Any> rememberSupportingPaneSceneStrategy(
 /**
  * A [SupportingPaneSceneStrategy] supports arranging [NavEntry]s into an adaptive
  * [androidx.compose.material3.adaptive.layout.SupportingPaneScaffold]. By using [mainPane],
- * [supportingPane], or [extraPane] in a NavEntry's metadata, entries can be assigned as belonging
+ * [supportingPane], or [extraPane] in a [NavEntry]'s metadata, entries can be assigned as belonging
  * to a main pane, supporting pane, or extra pane. These panes will be displayed together if the
  * window size is sufficiently large, and will automatically adapt if the window size changes, for
  * example, on a foldable device.

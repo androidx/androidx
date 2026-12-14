@@ -801,8 +801,8 @@ public constructor(
         )
 
     /**
-     * Returns a copy of this CheckboxColors, optionally overriding some of the values. This uses
-     * the Color.Unspecified to mean “use the value from the source”
+     * Returns a copy of this [CheckboxColors], optionally overriding some of the values. This uses
+     * the [Color.Unspecified] to mean “use the value from the source”
      */
     public fun copy(
         checkedCheckmarkColor: Color = this.checkedCheckmarkColor,

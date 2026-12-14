@@ -103,21 +103,21 @@ public fun TimePickerDialog(
  * Vibrant time picker dialogs have a more prominent layout and are suitable for larger screens or
  * situations where the time picker is the main focus of the UI.
  *
- * A vibrant TimePicker with clock display input looks like:
+ * A [VibrantTimePickerDialog] with clock display input looks like:
  *
  * @sample androidx.compose.material3.samples.VibrantTimePickerSample
  *
- * A vibrant TimePicker with a UI of a text input mode looks like:
+ * A [VibrantTimePickerDialog] with a UI of a text input mode looks like:
  *
  * @sample androidx.compose.material3.samples.VibrantTimeInputSample
  *
- * A vibrant TimePicker with an initial UI of a clock display input that can switch to a text input
- * mode looks like:
+ * A [VibrantTimePickerDialog] with an initial UI of a clock display input that can switch to a text
+ * input mode looks like:
  *
  * @sample androidx.compose.material3.samples.VibrantTimePickerSwitchableSample
  *
- * A vibrant TimePicker with an initial UI of a scrollable time input that can switch to a text
- * input mode looks like:
+ * A [VibrantTimePickerDialog] with an initial UI of a scrollable time input that can switch to a
+ * text input mode looks like:
  *
  * @sample androidx.compose.material3.samples.VibrantTimePickerScrollSample
  * @param onDismissRequest called when the user tries to dismiss the Dialog by clicking outside or

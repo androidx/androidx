@@ -242,7 +242,7 @@ public class DrawerState(
         }
 
     /**
-     * The current position (in pixels) of the drawer sheet, or Float.NaN before the offset is
+     * The current position (in pixels) of the drawer sheet, or [Float.NaN] before the offset is
      * initialized.
      *
      * @see [AnchoredDraggableState.offset] for more information.

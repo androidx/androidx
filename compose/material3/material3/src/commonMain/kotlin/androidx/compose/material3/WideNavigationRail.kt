@@ -989,8 +989,8 @@ constructor(
 ) {
 
     /**
-     * Returns a copy of this NavigationRailColors, optionally overriding some of the values. This
-     * uses the Color.Unspecified to mean “use the value from the source”.
+     * Returns a copy of this [WideNavigationRailColors], optionally overriding some of the values.
+     * This uses the [Color.Unspecified] to mean “use the value from the source”.
      */
     public fun copy(
         containerColor: Color = this.containerColor,
@@ -1277,13 +1277,13 @@ internal expect fun createDefaultModalWideNavigationRailProperties():
  * Properties used to customize the behavior of a [ModalWideNavigationRail].
  *
  * @param shouldDismissOnBackPress Whether the modal navigation rail can be dismissed by pressing
- *   the back button. If true, pressing the back button will call onDismissRequest.
+ *   the back button. If true, pressing the back button collapses the rail.
  */
 @Immutable
 public expect class ModalWideNavigationRailProperties(shouldDismissOnBackPress: Boolean = true) {
     /**
      * Whether the modal navigation rail can be dismissed by pressing the back button. If true,
-     * pressing the back button will call onDismissRequest.
+     * pressing the back button collapses the rail.
      */
     public val shouldDismissOnBackPress: Boolean
 }

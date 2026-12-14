@@ -73,13 +73,13 @@ public object TextFieldDefaults {
 
     /**
      * The default min height applied to a [TextField]. Note that you can override it by applying
-     * Modifier.heightIn directly on a text field.
+     * [androidx.compose.foundation.layout.heightIn] directly on a text field.
      */
     public val MinHeight: Dp = 56.dp
 
     /**
      * The default min width applied to a [TextField]. Note that you can override it by applying
-     * Modifier.widthIn directly on a text field.
+     * [androidx.compose.foundation.layout.widthIn] directly on a text field.
      */
     public val MinWidth: Dp = 280.dp
 
@@ -958,13 +958,13 @@ public object OutlinedTextFieldDefaults {
 
     /**
      * The default min height applied to an [OutlinedTextField]. Note that you can override it by
-     * applying Modifier.heightIn directly on a text field.
+     * applying [androidx.compose.foundation.layout.heightIn] directly on a text field.
      */
     public val MinHeight: Dp = 56.dp
 
     /**
      * The default min width applied to an [OutlinedTextField]. Note that you can override it by
-     * applying Modifier.widthIn directly on a text field.
+     * applying [androidx.compose.foundation.layout.widthIn] directly on a text field.
      */
     public val MinWidth: Dp = 280.dp
 
@@ -1778,8 +1778,8 @@ public constructor(
 ) {
 
     /**
-     * Returns a copy of this ChipColors, optionally overriding some of the values. This uses the
-     * Color.Unspecified to mean “use the value from the source”
+     * Returns a copy of this [TextFieldColors], optionally overriding some of the values. This uses
+     * the [Color.Unspecified] to mean “use the value from the source”
      */
     public fun copy(
         focusedTextColor: Color = this.focusedTextColor,

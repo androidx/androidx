@@ -236,7 +236,7 @@ public fun NavigationSuiteScaffold(
  * The Navigation Suite Scaffold wraps the provided content and places the adequate provided
  * navigation component on the screen according to the current [NavigationSuiteType].
  *
- * Note: It is recommended to use the [NavigationSuiteScaffold] function with the navigationItems
+ * Note: It is recommended to use the [NavigationSuiteScaffold] function with the `navigationItems`
  * param that accepts [NavigationSuiteItem]s instead of this one.
  *
  * The navigation component can be animated to be hidden or shown via a
@@ -361,7 +361,7 @@ public fun NavigationSuiteScaffold(
  *
  * The usage of this function is recommended when you need some customization that is not viable via
  * the use of [NavigationSuiteScaffold]. An usage example of using a custom modal wide rail can be
- * found at androidx.compose.material3.demos.NavigationSuiteScaffoldCustomConfigDemo.
+ * found at `androidx.compose.material3.demos.NavigationSuiteScaffoldCustomConfigDemo`.
  *
  * @param navigationSuite the navigation component to be displayed, typically [NavigationSuite]
  * @param navigationSuiteType the current [NavigationSuiteType]. Usually
@@ -487,7 +487,7 @@ public fun NavigationSuiteScaffoldLayout(
  * the [navigationSuite] component according to the given [layoutType].
  *
  * Note: It is recommended to use the [NavigationSuiteScaffoldLayout] function with the
- * navigationSuiteType param instead of this one.
+ * `navigationSuiteType` param instead of this one.
  *
  * The usage of this function is recommended when you need some customization that is not viable via
  * the use of [NavigationSuiteScaffold].
@@ -677,8 +677,8 @@ public fun NavigationSuite(
  * The default Material navigation component according to the current [NavigationSuiteType] to be
  * used with the [NavigationSuiteScaffold].
  *
- * Note: It is recommended to use the [NavigationSuite] function with the navigationSuiteType param
- * and that accepts [NavigationSuiteItem]s instead of this one.
+ * Note: It is recommended to use the [NavigationSuite] function with the `navigationSuiteType`
+ * param and that accepts [NavigationSuiteItem]s instead of this one.
  *
  * For specifics about each navigation component, see [NavigationBar], [NavigationRail], and
  * [PermanentDrawerSheet].
@@ -1227,10 +1227,10 @@ public object NavigationSuiteDefaults {
      * Creates a [NavigationSuiteColors] with the provided colors for the container color, according
      * to the Material specification.
      *
-     * Use [Color.Transparent] for the navigation*ContainerColor to have no color. The
-     * navigation*ContentColor will default to either the matching content color for
-     * navigation*ContainerColor, or to the current [LocalContentColor] if navigation*ContainerColor
-     * is not a color from the theme.
+     * Use [Color.Transparent] for the `navigation*ContainerColor` to have no color. The
+     * `navigation*ContentColor` will default to either the matching content color for
+     * `navigation*ContainerColor`, or to the current [LocalContentColor] if
+     * `navigation*ContainerColor` is not a color from the theme.
      *
      * @param shortNavigationBarContainerColor the container color for the [ShortNavigationBar]
      * @param shortNavigationBarContentColor the content color for the [ShortNavigationBar]

@@ -346,7 +346,7 @@ public object MenuDefaults {
 
     /**
      * The default trailing label recommended to be used within a [DropdownMenuItem] which can be
-     * passed to its trailingIcon param.
+     * passed to its `trailingIcon` param.
      *
      * @param modifier the [Modifier] to be applied to this dropdown menu item trailing label.
      * @param padding the padding applied to the label's content.

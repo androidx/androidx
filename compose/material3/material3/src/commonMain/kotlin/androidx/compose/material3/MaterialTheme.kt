@@ -38,11 +38,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
  *
  * All values may be set by providing this component with the [colorScheme][ColorScheme],
  * [typography][Typography] and [shapes][Shapes] attributes. Use this to configure the overall theme
- * of elements within this MaterialTheme.
+ * of elements within this [MaterialTheme].
  *
  * Any values that are not set will inherit the current value from the theme, falling back to the
- * defaults if there is no parent MaterialTheme. This allows using a MaterialTheme at the top of
- * your application, and then separate MaterialTheme(s) for different screens / parts of your UI,
+ * defaults if there is no parent [MaterialTheme]. This allows using a [MaterialTheme] at the top of
+ * your application, and then separate [MaterialTheme]s for different screens / parts of your UI,
  * overriding only the parts of the theme definition that need to change.
  *
  * @sample androidx.compose.material3.samples.MaterialThemeSample
@@ -75,11 +75,11 @@ public fun MaterialTheme(
  *
  * All values may be set by providing this component with the [colorScheme][ColorScheme],
  * [typography][Typography] attributes. Use this to configure the overall theme of elements within
- * this MaterialTheme.
+ * this [MaterialTheme].
  *
  * Any values that are not set will inherit the current value from the theme, falling back to the
- * defaults if there is no parent MaterialTheme. This allows using a MaterialTheme at the top of
- * your application, and then separate MaterialTheme(s) for different screens / parts of your UI,
+ * defaults if there is no parent [MaterialTheme]. This allows using a [MaterialTheme] at the top of
+ * your application, and then separate [MaterialTheme]s for different screens / parts of your UI,
  * overriding only the parts of the theme definition that need to change.
  *
  * @param colorScheme A complete definition of the Material Color theme for this hierarchy
@@ -154,8 +154,8 @@ public object MaterialTheme {
      * [CompositionLocal] providing [MaterialTheme] subsystems throughout the hierarchy. You can use
      * properties in the companion object to access specific subsystems, for example [colorScheme].
      * To provide a new value for this, use [MaterialTheme]. This API is exposed to allow retrieving
-     * values from inside CompositionLocalConsumerModifierNode implementations - in most cases you
-     * should use [colorScheme] and other properties directly.
+     * values from inside [androidx.compose.ui.node.CompositionLocalConsumerModifierNode]
+     * implementations - in most cases you should use [colorScheme] and other properties directly.
      */
     public val LocalMaterialTheme: CompositionLocal<Values>
         get() = _localMaterialTheme
@@ -216,14 +216,14 @@ public object MaterialTheme {
  *
  * All values may be set by providing this component with the [colorScheme][ColorScheme],
  * [typography][Typography], [shapes][Shapes] attributes. Use this to configure the overall theme of
- * elements within this MaterialTheme.
+ * elements within this [MaterialExpressiveTheme].
  *
  * Any values that are not set will fall back to the defaults. To inherit the current value from the
  * theme, pass them into subsequent calls and override only the parts of the theme definition that
  * need to change.
  *
  * Alternatively, only call this function at the top of your application, and then call
- * [MaterialTheme] to specify separate MaterialTheme(s) for different screens / parts of your UI,
+ * [MaterialTheme] to specify separate [MaterialTheme]s for different screens / parts of your UI,
  * overriding only the parts of the theme definition that need to change.
  *
  * @sample androidx.compose.material3.samples.MaterialExpressiveThemeSample

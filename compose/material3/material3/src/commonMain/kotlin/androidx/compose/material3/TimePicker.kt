@@ -938,7 +938,7 @@ public class TimePickerShapes(
     public val periodSelectorShape: Shape,
 ) {
     /**
-     * Returns a copy of this TimePickerShapes, optionally overriding some of the values.
+     * Returns a copy of this [TimePickerShapes], optionally overriding some of the values.
      *
      * @param timeFieldShape shape used for the time fields. If null, the existing [timeFieldShape]
      *   will be used.
@@ -1049,8 +1049,8 @@ public constructor(
     public val timeSelectorContentColor: Color,
 ) {
     /**
-     * Returns a copy of this TimePickerColors, optionally overriding some of the values. This uses
-     * [Color.Unspecified] to mean “use the value from the source”.
+     * Returns a copy of this [TimePickerColors], optionally overriding some of the values. This
+     * uses [Color.Unspecified] to mean “use the value from the source”.
      *
      * @param clockDialColor the color of the clock dial
      * @param selectorColor the color of the clock dial selector
@@ -1266,7 +1266,7 @@ public constructor(
     public val timeTextFieldColors: TextFieldColors,
 ) {
     /**
-     * Returns a copy of this TimeInputColors, optionally overriding some of the values.
+     * Returns a copy of this [TimeInputColors], optionally overriding some of the values.
      *
      * @param containerColor the container color of the time input
      * @param periodSelectorBorderColor the color previously used for the border of the AM/PM

@@ -719,8 +719,8 @@ public class SegmentedButtonColors(
     public val disabledInactiveBorderColor: Color,
 ) {
     /**
-     * Returns a copy of this ChipColors, optionally overriding some of the ues. This uses the
-     * Color.Unspecified to mean “use the value from the source”
+     * Returns a copy of this [SegmentedButtonColors], optionally overriding some of the values.
+     * This uses the [Color.Unspecified] to mean “use the value from the source”
      */
     public fun copy(
         activeContainerColor: Color = this.activeContainerColor,

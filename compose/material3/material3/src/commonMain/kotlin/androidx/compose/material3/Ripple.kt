@@ -449,10 +449,10 @@ public class RippleThemeConfiguration(public val focus: Focus) {
 }
 
 /**
- * CompositionLocal used for providing [RippleConfiguration] down the tree. This acts as a
- * tree-local 'override' for ripples used inside components that you cannot directly control, such
- * as to change the color of a specific component's ripple, or disable it entirely by providing
- * `null`.
+ * [androidx.compose.runtime.CompositionLocal] used for providing [RippleConfiguration] down the
+ * tree. This acts as a tree-local 'override' for ripples used inside components that you cannot
+ * directly control, such as to change the color of a specific component's ripple, or disable it
+ * entirely by providing `null`.
  *
  * In most cases you should rely on the default theme behavior for consistency with other
  * components. This exists as an escape hatch for individual components and is not intended to be

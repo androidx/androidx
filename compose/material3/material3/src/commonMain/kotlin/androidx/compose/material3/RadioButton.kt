@@ -173,12 +173,13 @@ public object RadioButtonDefaults {
      * Creates a [RadioButtonColors] that will animate between the provided colors according to the
      * Material specification.
      *
-     * @param selectedColor the color to use for the RadioButton when selected and enabled.
-     * @param unselectedColor the color to use for the RadioButton when unselected and enabled.
-     * @param disabledSelectedColor the color to use for the RadioButton when disabled and selected.
-     * @param disabledUnselectedColor the color to use for the RadioButton when disabled and not
+     * @param selectedColor the color to use for the [RadioButton] when selected and enabled.
+     * @param unselectedColor the color to use for the [RadioButton] when unselected and enabled.
+     * @param disabledSelectedColor the color to use for the [RadioButton] when disabled and
      *   selected.
-     * @return the resulting [RadioButtonColors] used for the RadioButton
+     * @param disabledUnselectedColor the color to use for the [RadioButton] when disabled and not
+     *   selected.
+     * @return the resulting [RadioButtonColors] used for the [RadioButton]
      */
     @Composable
     public fun colors(
@@ -214,10 +215,10 @@ public object RadioButtonDefaults {
 /**
  * Represents the color used by a [RadioButton] in different states.
  *
- * @param selectedColor the color to use for the RadioButton when selected and enabled.
- * @param unselectedColor the color to use for the RadioButton when unselected and enabled.
- * @param disabledSelectedColor the color to use for the RadioButton when disabled and selected.
- * @param disabledUnselectedColor the color to use for the RadioButton when disabled and not
+ * @param selectedColor the color to use for the [RadioButton] when selected and enabled.
+ * @param unselectedColor the color to use for the [RadioButton] when unselected and enabled.
+ * @param disabledSelectedColor the color to use for the [RadioButton] when disabled and selected.
+ * @param disabledUnselectedColor the color to use for the [RadioButton] when disabled and not
  *   selected.
  * @constructor create an instance with arbitrary colors. See [RadioButtonDefaults.colors] for the
  *   default implementation that follows Material specifications.
@@ -231,8 +232,8 @@ public constructor(
     public val disabledUnselectedColor: Color,
 ) {
     /**
-     * Returns a copy of this SelectableChipColors, optionally overriding some of the values. This
-     * uses the Color.Unspecified to mean “use the value from the source”
+     * Returns a copy of this [RadioButtonColors], optionally overriding some of the values. This
+     * uses the [Color.Unspecified] to mean “use the value from the source”
      */
     public fun copy(
         selectedColor: Color = this.selectedColor,

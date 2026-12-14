@@ -1057,13 +1057,13 @@ public object ButtonDefaults {
 
     /**
      * The default min width applied for small buttons. Note that you can override it by applying
-     * Modifier.widthIn directly on the button composable.
+     * [androidx.compose.foundation.layout.widthIn] directly on the button composable.
      */
     public val MinWidth: Dp = 58.dp
 
     /**
      * The default min height applied for small buttons. Note that you can override it by applying
-     * Modifier.heightIn directly on the button composable.
+     * [androidx.compose.foundation.layout.heightIn] directly on the button composable.
      */
     public val MinHeight: Dp
         get() =
@@ -1177,7 +1177,7 @@ public object ButtonDefaults {
     @Composable public fun shapes(): ButtonShapes = MaterialTheme.shapes.defaultButtonShapes
 
     /**
-     * Creates a [ButtonShapes] that represents the default shape and pressedShape used in a
+     * Creates a [ButtonShapes] that represents the default shape and [pressedShape] used in a
      * [Button] and its variants.
      *
      * @param shape the unchecked shape for [ButtonShapes]
@@ -1579,11 +1579,11 @@ public object ButtonDefaults {
     /**
      * Recommended [PaddingValues] for a provided button height.
      *
-     * The returned content padding is based on the ButtonDefaults.<Size>ContainerHeight (or
-     * ButtonDefaults.MinHeight for a small button) height values and is not directly interpolated
-     * from the provided buttonHeight (e.g. any buttonHeight equal or bigger than
-     * ButtonDefaults.MinHeight and smaller than ButtonDefaults.MediumContainerHeight will return
-     * the same small content padding).
+     * The returned content padding is based on the `ButtonDefaults.<Size>ContainerHeight` (or
+     * [ButtonDefaults.MinHeight] for a small button) height values and is not directly interpolated
+     * from the provided [buttonHeight] (e.g. any [buttonHeight] equal or bigger than
+     * [ButtonDefaults.MinHeight] and smaller than [ButtonDefaults.MediumContainerHeight] will
+     * return the same small content padding).
      *
      * @param buttonHeight The height of the button
      * @param hasStartIcon Whether the button has a leading icon
@@ -1835,8 +1835,8 @@ public constructor(
     public val disabledContentColor: Color,
 ) {
     /**
-     * Returns a copy of this ButtonColors, optionally overriding some of the values. This uses the
-     * Color.Unspecified to mean “use the value from the source”
+     * Returns a copy of this [ButtonColors], optionally overriding some of the values. This uses
+     * the [Color.Unspecified] to mean “use the value from the source”
      */
     public fun copy(
         containerColor: Color = this.containerColor,
@@ -1899,7 +1899,7 @@ public constructor(
  */
 @Immutable
 public class ButtonShapes(public val shape: Shape, public val pressedShape: Shape) {
-    /** Returns a copy of this ButtonShapes, optionally overriding some of the values. */
+    /** Returns a copy of this [ButtonShapes], optionally overriding some of the values. */
     public fun copy(
         shape: Shape? = this.shape,
         pressedShape: Shape? = this.pressedShape,

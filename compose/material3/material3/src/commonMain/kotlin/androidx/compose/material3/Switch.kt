@@ -651,8 +651,8 @@ public constructor(
     public val disabledUncheckedIconColor: Color,
 ) {
     /**
-     * Returns a copy of this SwitchColors, optionally overriding some of the values. This uses the
-     * Color.Unspecified to mean “use the value from the source”
+     * Returns a copy of this [SwitchColors], optionally overriding some of the values. This uses
+     * the [Color.Unspecified] to mean “use the value from the source”
      */
     public fun copy(
         checkedThumbColor: Color = this.checkedThumbColor,

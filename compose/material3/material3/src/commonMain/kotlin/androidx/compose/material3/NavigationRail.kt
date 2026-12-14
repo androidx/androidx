@@ -102,7 +102,7 @@ import kotlin.math.roundToInt
  * @sample androidx.compose.material3.samples.NavigationRailSample
  *
  * See [NavigationRailItem] for configuration specific to each item, and not the overall
- * NavigationRail component.
+ * [NavigationRail] component.
  *
  * @param modifier the [Modifier] to be applied to this navigation rail
  * @param containerColor the color used for the background of this navigation rail. Use
@@ -430,8 +430,8 @@ public constructor(
     public val disabledTextColor: Color,
 ) {
     /**
-     * Returns a copy of this NavigationRailItemColors, optionally overriding some of the values.
-     * This uses the Color.Unspecified to mean “use the value from the source”
+     * Returns a copy of this [NavigationRailItemColors], optionally overriding some of the values.
+     * This uses the [Color.Unspecified] to mean “use the value from the source”
      */
     public fun copy(
         selectedIconColor: Color = this.selectedIconColor,

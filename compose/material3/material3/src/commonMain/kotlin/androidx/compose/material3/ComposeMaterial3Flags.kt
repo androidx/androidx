@@ -15,6 +15,7 @@
  */
 package androidx.compose.material3
 
+import androidx.compose.ui.Modifier
 import kotlin.jvm.JvmField
 
 /**
@@ -66,8 +67,8 @@ public object ComposeMaterial3Flags {
     public var isPrecisionPointerComponentSizingEnabled: Boolean = false
 
     /**
-     * Whether to use Modifier.Node instead of Modifier.composed in
-     * TabRowDefaults.tabIndicatorOffset(TabPosition).
+     * Whether to use [Modifier.Node] instead of [Modifier.composed][androidx.compose.ui.composed]
+     * in `TabRowDefaults.tabIndicatorOffset(TabPosition)`.
      */
     // TODO: b/574014504
     @field:Suppress("MutableBareField")
