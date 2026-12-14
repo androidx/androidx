@@ -259,9 +259,9 @@ private class PreventExhaustiveWhenTransitionState : TransitionState<Any?>() {
 }
 
 /**
- * MutableTransitionState contains two fields: [currentState] and [targetState]. [currentState] is
- * initialized to the provided initialState, and can only be mutated by a [Transition].
- * [targetState] is also initialized to initialState. It can be mutated to alter the course of a
+ * [MutableTransitionState] contains two fields: [currentState] and [targetState]. [currentState] is
+ * initialized to the provided [initialState], and can only be mutated by a [Transition].
+ * [targetState] is also initialized to [initialState]. It can be mutated to alter the course of a
  * transition animation that is created with the [MutableTransitionState] using
  * [rememberTransition]. Both [currentState] and [targetState] are backed by a [State] object.
  *
@@ -945,8 +945,8 @@ public class SeekableTransitionState<S>(initialState: S) : TransitionState<S>() 
  *
  * __Remember__: The provided [transitionState] needs to be [remember]ed.
  *
- * Compared to [updateTransition] that takes a targetState, this function supports a different
- * initial state than the first targetState. Here is an example:
+ * Compared to [updateTransition] that takes a `targetState`, this function supports a different
+ * initial state than the first `targetState`. Here is an example:
  *
  * @sample androidx.compose.animation.core.samples.InitialStateSample
  *
@@ -1098,9 +1098,9 @@ protected constructor(
         }
 
     /**
-     * Current state of the transition. This will always be the initialState of the transition until
-     * the transition is finished. Once the transition is finished, [currentState] will be set to
-     * [targetState]. [currentState] is backed by a [MutableState].
+     * Current state of the transition. This will always be the `initialState` of the transition
+     * until the transition is finished. Once the transition is finished, [currentState] will be set
+     * to [targetState]. [currentState] is backed by a [MutableState].
      */
     public val currentState: S
         get() = transitionState.currentState
@@ -2127,15 +2127,16 @@ internal fun <S, T> Transition<S>.createChildTransitionInternal(
  * [targetValueByState] is used as a mapping from a target state to the target value of this
  * animation. [Transition] will be using this mapping to determine what value to target this
  * animation towards. __Note__ that [targetValueByState] is a composable function. This means the
- * mapping function could access states, CompositionLocals, themes, etc. If the targetValue changes
- * outside of a [Transition] run (i.e. when the [Transition] already reached its targetState), the
- * [Transition] will start running again to ensure this animation reaches its new target smoothly.
+ * mapping function could access states, [androidx.compose.runtime.CompositionLocal]s, themes, etc.
+ * If the target value changes outside of a [Transition] run (i.e. when the [Transition] already
+ * reached its [targetState]), the [Transition] will start running again to ensure this animation
+ * reaches its new target smoothly.
  *
  * An optional [transitionSpec] can be provided to specify (potentially different) animation for
- * each pair of initialState and targetState. [FiniteAnimationSpec] includes any non-infinite
- * animation, such as [tween], [spring], [keyframes] and even [repeatable], but not
- * [infiniteRepeatable]. By default, [transitionSpec] uses a [spring] animation for all transition
- * destinations.
+ * each pair of [Transition.Segment.initialState] and [Transition.Segment.targetState].
+ * [FiniteAnimationSpec] includes any non-infinite animation, such as [tween], [spring], [keyframes]
+ * and even [repeatable], but not [infiniteRepeatable]. By default, [transitionSpec] uses a [spring]
+ * animation for all transition destinations.
  *
  * [label] is used to differentiate from other animations in the same transition in Android Studio.
  *
@@ -2239,15 +2240,16 @@ private fun <S, T, V : AnimationVector> Transition<S>.UpdateInitialAndTargetValu
  * [targetValueByState] is used as a mapping from a target state to the target value of this
  * animation. [Transition] will be using this mapping to determine what value to target this
  * animation towards. __Note__ that [targetValueByState] is a composable function. This means the
- * mapping function could access states, CompositionLocals, themes, etc. If the targetValue changes
- * outside of a [Transition] run (i.e. when the [Transition] already reached its targetState), the
- * [Transition] will start running again to ensure this animation reaches its new target smoothly.
+ * mapping function could access states, [androidx.compose.runtime.CompositionLocal]s, themes, etc.
+ * If the target value changes outside of a [Transition] run (i.e. when the [Transition] already
+ * reached its [targetState]), the [Transition] will start running again to ensure this animation
+ * reaches its new target smoothly.
  *
  * An optional [transitionSpec] can be provided to specify (potentially different) animation for
- * each pair of initialState and targetState. [FiniteAnimationSpec] includes any non-infinite
- * animation, such as [tween], [spring], [keyframes] and even [repeatable], but not
- * [infiniteRepeatable]. By default, [transitionSpec] uses a [spring] animation for all transition
- * destinations.
+ * each pair of [Transition.Segment.initialState] and [Transition.Segment.targetState].
+ * [FiniteAnimationSpec] includes any non-infinite animation, such as [tween], [spring], [keyframes]
+ * and even [repeatable], but not [infiniteRepeatable]. By default, [transitionSpec] uses a [spring]
+ * animation for all transition destinations.
  *
  * @sample androidx.compose.animation.core.samples.AnimateFloatSample
  *
@@ -2275,15 +2277,16 @@ public inline fun <S> Transition<S>.animateFloat(
  * [targetValueByState] is used as a mapping from a target state to the target value of this
  * animation. [Transition] will be using this mapping to determine what value to target this
  * animation towards. __Note__ that [targetValueByState] is a composable function. This means the
- * mapping function could access states, CompositionLocals, themes, etc. If the targetValue changes
- * outside of a [Transition] run (i.e. when the [Transition] already reached its targetState), the
- * [Transition] will start running again to ensure this animation reaches its new target smoothly.
+ * mapping function could access states, [androidx.compose.runtime.CompositionLocal]s, themes, etc.
+ * If the target value changes outside of a [Transition] run (i.e. when the [Transition] already
+ * reached its [targetState]), the [Transition] will start running again to ensure this animation
+ * reaches its new target smoothly.
  *
  * An optional [transitionSpec] can be provided to specify (potentially different) animation for
- * each pair of initialState and targetState. [FiniteAnimationSpec] includes any non-infinite
- * animation, such as [tween], [spring], [keyframes] and even [repeatable], but not
- * [infiniteRepeatable]. By default, [transitionSpec] uses a [spring] animation for all transition
- * destinations.
+ * each pair of [Transition.Segment.initialState] and [Transition.Segment.targetState].
+ * [FiniteAnimationSpec] includes any non-infinite animation, such as [tween], [spring], [keyframes]
+ * and even [repeatable], but not [infiniteRepeatable]. By default, [transitionSpec] uses a [spring]
+ * animation for all transition destinations.
  *
  * [label] is used to differentiate from other animations in the same transition in Android Studio.
  *
@@ -2305,15 +2308,16 @@ public inline fun <S> Transition<S>.animateDp(
  * [targetValueByState] is used as a mapping from a target state to the target value of this
  * animation. [Transition] will be using this mapping to determine what value to target this
  * animation towards. __Note__ that [targetValueByState] is a composable function. This means the
- * mapping function could access states, CompositionLocals, themes, etc. If the targetValue changes
- * outside of a [Transition] run (i.e. when the [Transition] already reached its targetState), the
- * [Transition] will start running again to ensure this animation reaches its new target smoothly.
+ * mapping function could access states, [androidx.compose.runtime.CompositionLocal]s, themes, etc.
+ * If the target value changes outside of a [Transition] run (i.e. when the [Transition] already
+ * reached its [targetState]), the [Transition] will start running again to ensure this animation
+ * reaches its new target smoothly.
  *
  * An optional [transitionSpec] can be provided to specify (potentially different) animation for
- * each pair of initialState and targetState. [FiniteAnimationSpec] includes any non-infinite
- * animation, such as [tween], [spring], [keyframes] and even [repeatable], but not
- * [infiniteRepeatable]. By default, [transitionSpec] uses a [spring] animation for all transition
- * destinations.
+ * each pair of [Transition.Segment.initialState] and [Transition.Segment.targetState].
+ * [FiniteAnimationSpec] includes any non-infinite animation, such as [tween], [spring], [keyframes]
+ * and even [repeatable], but not [infiniteRepeatable]. By default, [transitionSpec] uses a [spring]
+ * animation for all transition destinations.
  *
  * [label] is used to differentiate from other animations in the same transition in Android Studio.
  *
@@ -2335,15 +2339,16 @@ public inline fun <S> Transition<S>.animateOffset(
  * [targetValueByState] is used as a mapping from a target state to the target value of this
  * animation. [Transition] will be using this mapping to determine what value to target this
  * animation towards. __Note__ that [targetValueByState] is a composable function. This means the
- * mapping function could access states, CompositionLocals, themes, etc. If the targetValue changes
- * outside of a [Transition] run (i.e. when the [Transition] already reached its targetState), the
- * [Transition] will start running again to ensure this animation reaches its new target smoothly.
+ * mapping function could access states, [androidx.compose.runtime.CompositionLocal]s, themes, etc.
+ * If the target value changes outside of a [Transition] run (i.e. when the [Transition] already
+ * reached its [targetState]), the [Transition] will start running again to ensure this animation
+ * reaches its new target smoothly.
  *
  * An optional [transitionSpec] can be provided to specify (potentially different) animation for
- * each pair of initialState and targetState. [FiniteAnimationSpec] includes any non-infinite
- * animation, such as [tween], [spring], [keyframes] and even [repeatable], but not
- * [infiniteRepeatable]. By default, [transitionSpec] uses a [spring] animation for all transition
- * destinations.
+ * each pair of [Transition.Segment.initialState] and [Transition.Segment.targetState].
+ * [FiniteAnimationSpec] includes any non-infinite animation, such as [tween], [spring], [keyframes]
+ * and even [repeatable], but not [infiniteRepeatable]. By default, [transitionSpec] uses a [spring]
+ * animation for all transition destinations.
  *
  * [label] is used to differentiate from other animations in the same transition in Android Studio.
  *
@@ -2365,15 +2370,16 @@ public inline fun <S> Transition<S>.animateSize(
  * [targetValueByState] is used as a mapping from a target state to the target value of this
  * animation. [Transition] will be using this mapping to determine what value to target this
  * animation towards. __Note__ that [targetValueByState] is a composable function. This means the
- * mapping function could access states, CompositionLocals, themes, etc. If the targetValue changes
- * outside of a [Transition] run (i.e. when the [Transition] already reached its targetState), the
- * [Transition] will start running again to ensure this animation reaches its new target smoothly.
+ * mapping function could access states, [androidx.compose.runtime.CompositionLocal]s, themes, etc.
+ * If the target value changes outside of a [Transition] run (i.e. when the [Transition] already
+ * reached its [targetState]), the [Transition] will start running again to ensure this animation
+ * reaches its new target smoothly.
  *
  * An optional [transitionSpec] can be provided to specify (potentially different) animation for
- * each pair of initialState and targetState. [FiniteAnimationSpec] includes any non-infinite
- * animation, such as [tween], [spring], [keyframes] and even [repeatable], but not
- * [infiniteRepeatable]. By default, [transitionSpec] uses a [spring] animation for all transition
- * destinations.
+ * each pair of [Transition.Segment.initialState] and [Transition.Segment.targetState].
+ * [FiniteAnimationSpec] includes any non-infinite animation, such as [tween], [spring], [keyframes]
+ * and even [repeatable], but not [infiniteRepeatable]. By default, [transitionSpec] uses a [spring]
+ * animation for all transition destinations.
  *
  * [label] is used to differentiate from other animations in the same transition in Android Studio.
  *
@@ -2399,15 +2405,16 @@ public inline fun <S> Transition<S>.animateIntOffset(
  * [targetValueByState] is used as a mapping from a target state to the target value of this
  * animation. [Transition] will be using this mapping to determine what value to target this
  * animation towards. __Note__ that [targetValueByState] is a composable function. This means the
- * mapping function could access states, CompositionLocals, themes, etc. If the targetValue changes
- * outside of a [Transition] run (i.e. when the [Transition] already reached its targetState), the
- * [Transition] will start running again to ensure this animation reaches its new target smoothly.
+ * mapping function could access states, [androidx.compose.runtime.CompositionLocal]s, themes, etc.
+ * If the target value changes outside of a [Transition] run (i.e. when the [Transition] already
+ * reached its [targetState]), the [Transition] will start running again to ensure this animation
+ * reaches its new target smoothly.
  *
  * An optional [transitionSpec] can be provided to specify (potentially different) animation for
- * each pair of initialState and targetState. [FiniteAnimationSpec] includes any non-infinite
- * animation, such as [tween], [spring], [keyframes] and even [repeatable], but not
- * [infiniteRepeatable]. By default, [transitionSpec] uses a [spring] animation for all transition
- * destinations.
+ * each pair of [Transition.Segment.initialState] and [Transition.Segment.targetState].
+ * [FiniteAnimationSpec] includes any non-infinite animation, such as [tween], [spring], [keyframes]
+ * and even [repeatable], but not [infiniteRepeatable]. By default, [transitionSpec] uses a [spring]
+ * animation for all transition destinations.
  *
  * [label] is used to differentiate from other animations in the same transition in Android Studio.
  *
@@ -2429,15 +2436,16 @@ public inline fun <S> Transition<S>.animateInt(
  * [targetValueByState] is used as a mapping from a target state to the target value of this
  * animation. [Transition] will be using this mapping to determine what value to target this
  * animation towards. __Note__ that [targetValueByState] is a composable function. This means the
- * mapping function could access states, CompositionLocals, themes, etc. If the targetValue changes
- * outside of a [Transition] run (i.e. when the [Transition] already reached its targetState), the
- * [Transition] will start running again to ensure this animation reaches its new target smoothly.
+ * mapping function could access states, [androidx.compose.runtime.CompositionLocal]s, themes, etc.
+ * If the target value changes outside of a [Transition] run (i.e. when the [Transition] already
+ * reached its [targetState]), the [Transition] will start running again to ensure this animation
+ * reaches its new target smoothly.
  *
  * An optional [transitionSpec] can be provided to specify (potentially different) animation for
- * each pair of initialState and targetState. [FiniteAnimationSpec] includes any non-infinite
- * animation, such as [tween], [spring], [keyframes] and even [repeatable], but not
- * [infiniteRepeatable]. By default, [transitionSpec] uses a [spring] animation for all transition
- * destinations.
+ * each pair of [Transition.Segment.initialState] and [Transition.Segment.targetState].
+ * [FiniteAnimationSpec] includes any non-infinite animation, such as [tween], [spring], [keyframes]
+ * and even [repeatable], but not [infiniteRepeatable]. By default, [transitionSpec] uses a [spring]
+ * animation for all transition destinations.
  *
  * [label] is used to differentiate from other animations in the same transition in Android Studio.
  *
@@ -2460,15 +2468,16 @@ public inline fun <S> Transition<S>.animateIntSize(
  * [targetValueByState] is used as a mapping from a target state to the target value of this
  * animation. [Transition] will be using this mapping to determine what value to target this
  * animation towards. __Note__ that [targetValueByState] is a composable function. This means the
- * mapping function could access states, CompositionLocals, themes, etc. If the targetValue changes
- * outside of a [Transition] run (i.e. when the [Transition] already reached its targetState), the
- * [Transition] will start running again to ensure this animation reaches its new target smoothly.
+ * mapping function could access states, [androidx.compose.runtime.CompositionLocal]s, themes, etc.
+ * If the target value changes outside of a [Transition] run (i.e. when the [Transition] already
+ * reached its [targetState]), the [Transition] will start running again to ensure this animation
+ * reaches its new target smoothly.
  *
  * An optional [transitionSpec] can be provided to specify (potentially different) animation for
- * each pair of initialState and targetState. [FiniteAnimationSpec] includes any non-infinite
- * animation, such as [tween], [spring], [keyframes] and even [repeatable], but not
- * [infiniteRepeatable]. By default, [transitionSpec] uses a [spring] animation for all transition
- * destinations.
+ * each pair of [Transition.Segment.initialState] and [Transition.Segment.targetState].
+ * [FiniteAnimationSpec] includes any non-infinite animation, such as [tween], [spring], [keyframes]
+ * and even [repeatable], but not [infiniteRepeatable]. By default, [transitionSpec] uses a [spring]
+ * animation for all transition destinations.
  *
  * [label] is used to differentiate from other animations in the same transition in Android Studio.
  *

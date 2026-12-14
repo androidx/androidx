@@ -319,10 +319,10 @@ public fun <T, V : AnimationVector> AnimationState(
 }
 
 /**
- * Creates an AnimationVector with all the values set to 0 using the provided [TwoWayConverter] and
- * the [value].
+ * Creates an [AnimationVector] with all the values set to 0 using the provided [TwoWayConverter]
+ * and the [value].
  *
- * @return a new AnimationVector instance of type [V].
+ * @return a new [AnimationVector] instance of type [V].
  */
 public fun <T, V : AnimationVector> TwoWayConverter<T, V>.createZeroVectorFrom(value: T): V =
     convertToVector(value).also { it.reset() }

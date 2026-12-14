@@ -391,7 +391,7 @@ private val intSizeDefaultSpring = spring(visibilityThreshold = IntSize.Visibili
  *
  * @sample androidx.compose.animation.core.samples.ArbitraryValueTypeTransitionSample
  *
- *   data class MySize(val width: Dp, val height: Dp)
+ *   `data class MySize(val width: Dp, val height: Dp)`
  *
  * @param targetValue Target value of the animation
  * @param typeConverter A [TwoWayConverter] to convert from the animation value from and to an

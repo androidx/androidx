@@ -87,7 +87,7 @@ public interface FiniteAnimationSpec<T> : AnimationSpec<T> {
 }
 
 /**
- * Creates a TweenSpec configured with the given duration, delay, and easing curve.
+ * Creates a [TweenSpec] configured with the given duration, delay, and easing curve.
  *
  * @param durationMillis duration of the [VectorizedTweenSpec] animation.
  * @param delay the number of milliseconds the animation waits before starting, 0 by default.
@@ -574,7 +574,7 @@ public sealed class KeyframesSpecBaseConfig<T, E : KeyframeBaseEntity<T>> {
 
     /**
      * Adds an [Easing] for the interval started with the just provided timestamp. For example: 0f
-     * at 50 using LinearEasing
+     * at 50 using [LinearEasing]
      *
      * @sample androidx.compose.animation.core.samples.KeyframesBuilderWithEasing
      * @param easing [Easing] to be used for the next interval.

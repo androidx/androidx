@@ -632,9 +632,9 @@ public class VectorizedSnapSpec<V : AnimationVector>(override val delayMillis: I
  * This animation takes another [VectorizedDurationBasedAnimationSpec] and plays it __infinite__
  * times.
  *
- * initialStartOffset can be used to either delay the start of the animation or to fast forward the
- * animation to a given play time. This start offset will **not** be repeated, whereas the delay in
- * the [animation] (if any) will be repeated. By default, the amount of offset is 0.
+ * [initialStartOffset] can be used to either delay the start of the animation or to fast forward
+ * the animation to a given play time. This start offset will **not** be repeated, whereas the delay
+ * in the [animation] (if any) will be repeated. By default, the amount of offset is 0.
  *
  * @param animation the [VectorizedAnimationSpec] describing each repetition iteration.
  * @param repeatMode whether animation should repeat by starting from the beginning (i.e.
@@ -741,9 +741,9 @@ public class VectorizedInfiniteRepeatableSpec<V : AnimationVector>(
  * __odd__ number of iterations. Otherwise, the animation may jump to the end value when it finishes
  * the last iteration.
  *
- * initialStartOffset can be used to either delay the start of the animation or to fast forward the
- * animation to a given play time. This start offset will **not** be repeated, whereas the delay in
- * the [animation] (if any) will be repeated. By default, the amount of offset is 0.
+ * [initialStartOffset] can be used to either delay the start of the animation or to fast forward
+ * the animation to a given play time. This start offset will **not** be repeated, whereas the delay
+ * in the [animation] (if any) will be repeated. By default, the amount of offset is 0.
  *
  * @param iterations the count of iterations. Should be at least 1.
  * @param animation the [VectorizedAnimationSpec] describing each repetition iteration.

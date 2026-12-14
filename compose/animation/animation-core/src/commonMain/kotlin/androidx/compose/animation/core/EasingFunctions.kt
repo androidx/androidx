@@ -53,7 +53,7 @@ public val EaseIn: Easing = CubicBezierEasing(0.42f, 0f, 1f, 1f)
 public val EaseInOut: Easing = CubicBezierEasing(0.42f, 0.0f, 0.58f, 1.0f)
 
 /**
- * Easing Curve that starts slowly and ends quickly. Similar to EaseIn, but with slightly less
+ * Easing Curve that starts slowly and ends quickly. Similar to [EaseIn], but with slightly less
  * abrupt beginning
  *
  * ![EaseInSine
