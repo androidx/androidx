@@ -1688,6 +1688,7 @@ class RemoteComposeGeneratorTest {
             public companion object {
                 public fun fromRawBits(bits: Int): MaybeVariableFloat = MaybeVariableFloat(bits)
                 public fun fromFloat(v: Float): MaybeVariableFloat = MaybeVariableFloat(v.toRawBits())
+                public fun literal(v: Float): MaybeVariableFloat = MaybeVariableFloat(v.toRawBits())
             }
         }
 
@@ -1718,6 +1719,28 @@ class RemoteComposeGeneratorTest {
             public fun writeBuffer(v: ByteArray) {}
             public fun writeBytes(v: ByteArray, offset: Int = 0, length: Int = v.size) {}
         }
+
+        internal fun visitDeclaredId(id: Int, action: (Int) -> Unit) {
+            if (id > 0) action(id)
+        }
+        internal fun visitReferencedId(id: Int, action: (Int) -> Unit) {
+            if (id > 0) action(id)
+        }
+        internal fun visitMaybeVariableFloat(v: MaybeVariableFloat, action: (Int) -> Unit) {}
+        internal fun visitIntArrayIds(arr: IntArray, action: (Int) -> Unit) {
+            for (id in arr) if (id > 0) action(id)
+        }
+        internal fun visitNanFloatArray(arr: FloatArray, action: (Int) -> Unit) {}
+        internal fun remapDeclaredId(id: Int, transform: (Int) -> Int): Int =
+            if (id > 0) transform(id) else id
+        internal fun remapReferencedId(id: Int, transform: (Int) -> Int): Int =
+            if (id > 0) transform(id) else id
+        internal fun remapMaybeVariableFloat(
+            v: MaybeVariableFloat,
+            transform: (Int) -> Int,
+        ): MaybeVariableFloat = v
+        internal fun remapIntArrayIds(arr: IntArray, transform: (Int) -> Int): IntArray = arr
+        internal fun remapNanFloatArray(arr: FloatArray, transform: (Int) -> Int): FloatArray = arr
         """
             .trimIndent()
 
@@ -1996,6 +2019,265 @@ class RemoteComposeGeneratorTest {
         assertEquals(
             KotlinGenerator.COMPONENT_OPERATION_NAMES + nonComponentContainerIds,
             containerOpsWithComponentId,
+        )
+    }
+
+    @Test
+    fun testAstIdTraversalBaseApiDeclarationsEmitted() {
+        val astCode = KotlinGenerator(loadSchema()).generateAstNodes()
+
+        assertTrue(astCode.contains("public val declaredId: Int"))
+        assertTrue(astCode.contains("public fun forEachDeclaredId(action: (Int) -> Unit)"))
+        assertTrue(astCode.contains("public fun forEachReferencedId(action: (Int) -> Unit)"))
+        assertTrue(astCode.contains("public fun forEachComponentId(action: (Int) -> Unit)"))
+        assertTrue(astCode.contains("public fun forEachMutatedId(action: (Int) -> Unit)"))
+        assertTrue(astCode.contains("public fun remapIds("))
+    }
+
+    @Test
+    fun testAstIdTraversalAndRemapForScalarAndComponentNodes() {
+        val astCode = KotlinGenerator(loadSchema()).generateAstNodes()
+
+        val floatConst = extractGeneratedClassBody(astCode, "FloatConstantNode")
+        assertTrue(floatConst.contains("override val declaredId: Int"))
+        assertTrue(floatConst.contains("override fun forEachDeclaredId("))
+        assertTrue(floatConst.contains("visitDeclaredId(id, action)"))
+        assertTrue(floatConst.contains("override fun remapIds("))
+        assertTrue(floatConst.contains("remapDeclaredId(id, onDeclaredId)"))
+        assertTrue(floatConst.contains("return this"))
+
+        val drawCircle = extractGeneratedClassBody(astCode, "DrawCircleNode")
+        assertFalse(drawCircle.contains("override val declaredId"))
+        assertTrue(drawCircle.contains("override fun forEachReferencedId("))
+        assertTrue(drawCircle.contains("remapMaybeVariableFloat(centerX, onReferencedId)"))
+
+        val boxLayout = extractGeneratedClassBody(astCode, "BoxLayoutNode")
+        assertTrue(boxLayout.contains("override fun forEachComponentId("))
+        assertTrue(boxLayout.contains("onComponentId(componentId)"))
+
+        val intChange = extractGeneratedClassBody(astCode, "ValueIntegerChangeActionOperationNode")
+        assertTrue(intChange.contains("override fun forEachMutatedId("))
+    }
+
+    @Test
+    fun testAstIdTraversalAndRemapForWireEncodedPaintAndPathNodes() {
+        val astCode = KotlinGenerator(loadSchema()).generateAstNodes()
+
+        val paintData = extractGeneratedClassBody(astCode, "PaintDataNode")
+        assertTrue(paintData.contains("forEachPaintBundleWordReferencedId("))
+        assertTrue(paintData.contains("remapPaintBundleWords("))
+
+        val pathData = extractGeneratedClassBody(astCode, "PathDataNode")
+        assertTrue(pathData.contains("override val declaredId: Int"))
+        assertTrue(pathData.contains("if (pathId > 0) pathId else -1"))
+        assertTrue(pathData.contains("visitPathDataIds("))
+        assertTrue(pathData.contains("remapPathDataIds("))
+    }
+
+    @Test
+    fun testAstIdTraversalAndRemapForCompositeAndExpressionNodes() {
+        val astCode = KotlinGenerator(loadSchema()).generateAstNodes()
+
+        val particlesCompare = extractGeneratedClassBody(astCode, "ParticlesCompareNode")
+        assertTrue(
+            particlesCompare.contains("equations1.forEach { it.forEachReferencedId(action) }")
+        )
+        assertTrue(
+            particlesCompare.contains("equations2.forEach { it.forEachReferencedId(action) }")
+        )
+        assertTrue(particlesCompare.contains("remapList(equations1)"))
+        assertTrue(particlesCompare.contains("remapList(equations2)"))
+
+        val particlesCreate = extractGeneratedClassBody(astCode, "ParticlesCreateNode")
+        assertFalse(particlesCreate.contains("override val declaredId"))
+        assertTrue(particlesCreate.contains("visitDeclaredId(id, action)"))
+        assertTrue(particlesCreate.contains("variables.forEach { it.forEachDeclaredId(action) }"))
+
+        val colorExpr = extractGeneratedClassBody(astCode, "ColorExpressionNode")
+        assertTrue(colorExpr.contains("override fun forEachReferencedId("))
+        assertTrue(colorExpr.contains("override fun remapIds("))
+
+        val intExpr = extractGeneratedClassBody(astCode, "IntegerExpressionNode")
+        assertTrue(intExpr.contains("remapIntExpressionValues(mask, values, onReferencedId)"))
+
+        val intExprAction =
+            extractGeneratedClassBody(astCode, "ValueIntegerExpressionChangeActionOperationNode")
+        assertTrue(intExprAction.contains("override fun forEachMutatedId("))
+        assertTrue(intExprAction.contains("remapLongIdRef("))
+    }
+
+    @Test
+    fun testAstIdTraversalSkipsDerivedPackedBits() {
+        val baseSchema = loadSchema()
+        val packedOp =
+            SchemaOperation(
+                id = 250,
+                name = "PackedBitTest",
+                category = "Data",
+                description = "Test op with packed real and derived ID bits",
+                addedVersion = 6,
+                isContainer = false,
+                isContainerEnd = false,
+                closedBy = null,
+                fields =
+                    listOf(
+                        SchemaField(
+                            name = "packed",
+                            type = "int",
+                            description = "Packed field",
+                            enumValues = null,
+                            unpackBits = false,
+                            bits =
+                                listOf(
+                                    SchemaBitField(
+                                        name = "realId",
+                                        range = "0..15",
+                                        role = "idRef",
+                                        idKind = "float",
+                                    ),
+                                    SchemaBitField(
+                                        name = "derivedId",
+                                        range = "16..31",
+                                        role = "idRef",
+                                        idKind = "float",
+                                        derivedFrom = "realId",
+                                    ),
+                                ),
+                        )
+                    ),
+                extensions = null,
+            )
+        val schema =
+            OperationSchema(
+                schemaVersion = baseSchema.schemaVersion,
+                targetApiLevel = baseSchema.targetApiLevel,
+                types = baseSchema.types,
+                categories = baseSchema.categories,
+                operations = listOf(packedOp),
+            )
+        val body =
+            extractGeneratedClassBody(
+                KotlinGenerator(schema).generateAstNodes(),
+                "PackedBitTestNode(",
+            )
+
+        assertTrue(body.contains("visitPackedBitFieldId(packed, 0, 16, action)"))
+        assertFalse(body.contains("visitPackedBitFieldId(packed, 16, 16, action)"))
+        assertTrue(body.contains("remapPackedBitFieldId(remappedPacked, 0, 16,"))
+        assertFalse(body.contains("remapPackedBitFieldId(remappedPacked, 16, 16,"))
+    }
+
+    @Test
+    fun testAstIdTraversalRejectsRpnIntegerExpressionWithoutMask() {
+        val baseSchema = loadSchema()
+        val badOp =
+            SchemaOperation(
+                id = 251,
+                name = "BadIntExpr",
+                category = "Logic and Expressions",
+                description = "Missing mask property",
+                addedVersion = 6,
+                isContainer = false,
+                isContainerEnd = false,
+                closedBy = null,
+                fields =
+                    listOf(
+                        SchemaField(
+                            name = "values",
+                            type = "int[]",
+                            description = "Expression values",
+                            enumValues = null,
+                            encoding = "rpn_integer_expression",
+                        )
+                    ),
+                extensions = null,
+            )
+        val schema =
+            OperationSchema(
+                schemaVersion = baseSchema.schemaVersion,
+                targetApiLevel = baseSchema.targetApiLevel,
+                types = baseSchema.types,
+                categories = baseSchema.categories,
+                operations = listOf(badOp),
+            )
+        try {
+            KotlinGenerator(schema).generateAstNodes()
+            fail("Expected IllegalStateException when rpn_integer_expression lacks mask")
+        } catch (expected: IllegalStateException) {
+            assertTrue(expected.message.orEmpty().contains("mask"))
+        }
+    }
+
+    @Test
+    fun testAstIdTraversalSkipsIgnoredSparseParamsAndComponentAnimationDeclaredId() {
+        val astCode = KotlinGenerator(loadSchema()).generateAstNodes()
+
+        val textStyle = extractGeneratedClassBody(astCode, "TextStyleNode(")
+        assertTrue(textStyle.contains("id?.let { visitDeclaredId(it, action) }"))
+        assertFalse(textStyle.contains("animationId?.let"))
+
+        val boxLayout = extractGeneratedClassBody(astCode, "BoxLayoutNode(")
+        assertFalse(boxLayout.contains("override val declaredId"))
+        assertTrue(boxLayout.contains("visitDeclaredId(animationId, action)"))
+
+        val coreText = extractGeneratedClassBody(astCode, "CoreTextNode(")
+        assertFalse(coreText.contains("override val declaredId"))
+        assertTrue(coreText.contains("animationId?.let { visitDeclaredId(it, action) }"))
+
+        val subset = subsetSchema("FloatConstant", "BoxLayout", "CoreText", "TextStyle")
+        val subsetAst = KotlinGenerator(subset).generateAstNodes()
+        val harness =
+            """
+            package androidx.compose.remote.document
+
+            object TestHarness {
+                @JvmStatic
+                fun run() {
+                    val fc = FloatConstantNode(id = 42, value = MaybeVariableFloat.fromFloat(1f))
+                    check(fc.declaredId == 42)
+
+                    val box = BoxLayoutNode(
+                        componentId = 10,
+                        animationId = 20,
+                        horizontalPositioning = 0,
+                        verticalPositioning = 0,
+                    )
+                    check(box.declaredId == -1)
+                    val boxDeclared = mutableListOf<Int>()
+                    box.forEachDeclaredId { boxDeclared.add(it) }
+                    check(boxDeclared == listOf(20))
+                    val boxComp = mutableListOf<Int>()
+                    box.forEachComponentId { boxComp.add(it) }
+                    check(boxComp == listOf(10))
+
+                    val text = CoreTextNode(textId = 5, componentId = 11, animationId = 21)
+                    check(text.declaredId == -1)
+                    val textDeclared = mutableListOf<Int>()
+                    text.forEachDeclaredId { textDeclared.add(it) }
+                    check(textDeclared == listOf(21))
+
+                    val style = TextStyleNode(id = 30, animationId = 40, colorId = 50)
+                    check(style.declaredId == -1)
+                    val styleDeclared = mutableListOf<Int>()
+                    style.forEachDeclaredId { styleDeclared.add(it) }
+                    check(styleDeclared == listOf(30))
+                    val remapped = style.remapIds(
+                        onDeclaredId = { it + 100 },
+                        onReferencedId = { it + 200 },
+                    )
+                    check(remapped.id == 130)
+                    check(remapped.colorId == 250)
+                    check(remapped.animationId == 40)
+                }
+            }
+            """
+                .trimIndent()
+        compileAndRunGeneratedKotlin(
+            mapOf(
+                "Stubs.kt" to generatedAstStubSource(),
+                "RemoteOperations.kt" to subsetAst,
+                "TestHarness.kt" to harness,
+            )
         )
     }
 

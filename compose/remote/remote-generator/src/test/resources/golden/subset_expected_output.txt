@@ -72,6 +72,14 @@ public sealed interface OperationNode : DocumentNode {
     public val category: OperationCategory
         get() = OperationCategory.OTHER
 
+    /**
+     * Primary variable or resource ID declared by this operation, or `-1` if this operation
+     * declares none, declares multiple IDs, or only declares an ID conditionally.
+     */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public val declaredId: Int
+        get() = -1
+
     /** Returns `true` if this operation emits pixels using the active paint state. */
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val isDrawOperation: Boolean
@@ -84,6 +92,51 @@ public sealed interface OperationNode : DocumentNode {
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val isLazyDeclaration: Boolean
         get() = false
+
+    /** Visits every variable or resource ID declared by this [OperationNode]. */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun forEachDeclaredId(action: (Int) -> Unit) {
+        return
+    }
+
+    /**
+     * Visits every variable or resource ID referenced by this [OperationNode] (including NaN-boxed
+     * float IDs, RPN tokens, paint words, and path coordinates).
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun forEachReferencedId(action: (Int) -> Unit) {
+        return
+    }
+
+    /** Visits every component ID present on this [OperationNode]. */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun forEachComponentId(action: (Int) -> Unit) {
+        return
+    }
+
+    /** Visits every variable ID directly written or mutated at runtime by this [OperationNode]. */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun forEachMutatedId(action: (Int) -> Unit) {
+        return
+    }
+
+    /**
+     * Returns a copy of this [OperationNode] with declared variable/resource IDs mapped via
+     * [onDeclaredId], referenced variable/resource IDs mapped via [onReferencedId], and component
+     * IDs mapped via [onComponentId].
+     *
+     * [onComponentId] defaults to [onReferencedId] and receives raw component IDs (including
+     * negative auto-generated IDs and `-1` sentinels); pass `onComponentId = { it }` to leave
+     * component IDs unchanged.
+     *
+     * Returns `this` without allocating a new node when no ID changes.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun remapIds(
+        onDeclaredId: (Int) -> Int = { it },
+        onReferencedId: (Int) -> Int = { it },
+        onComponentId: (Int) -> Int = onReferencedId,
+    ): OperationNode = this
 
     private class Hidden : OperationNode {
         override val opcode: Int
@@ -475,6 +528,29 @@ public class DrawCircleNode(
         return DrawCircleNode(centerX = centerX, centerY = centerY, radius = radius)
     }
 
+    override fun forEachReferencedId(action: (Int) -> Unit) {
+        visitMaybeVariableFloat(centerX, action)
+        visitMaybeVariableFloat(centerY, action)
+        visitMaybeVariableFloat(radius, action)
+    }
+
+    override fun remapIds(
+        onDeclaredId: (Int) -> Int,
+        onReferencedId: (Int) -> Int,
+        onComponentId: (Int) -> Int,
+    ): DrawCircleNode {
+        val remappedCenterX = remapMaybeVariableFloat(centerX, onReferencedId)
+        val remappedCenterY = remapMaybeVariableFloat(centerY, onReferencedId)
+        val remappedRadius = remapMaybeVariableFloat(radius, onReferencedId)
+        if (remappedCenterX == centerX && remappedCenterY == centerY && remappedRadius == radius)
+            return this
+        return DrawCircleNode(
+            centerX = remappedCenterX,
+            centerY = remappedCenterY,
+            radius = remappedRadius,
+        )
+    }
+
     public companion object {
         public const val OPCODE: Int = 46
 
@@ -517,6 +593,9 @@ public class FloatExpressionNode(
     override val category: OperationCategory
         get() = OperationCategory.LOGIC_AND_EXPRESSIONS
 
+    override val declaredId: Int
+        get() = if (id > 0) id else -1
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is FloatExpressionNode) return false
@@ -547,6 +626,36 @@ public class FloatExpressionNode(
         )
             return this
         return FloatExpressionNode(id = id, expression = expression, animationSpec = animationSpec)
+    }
+
+    override fun forEachDeclaredId(action: (Int) -> Unit) {
+        visitDeclaredId(id, action)
+    }
+
+    override fun forEachReferencedId(action: (Int) -> Unit) {
+        visitNanFloatArray(expression, action)
+        visitNanFloatArray(animationSpec, action)
+    }
+
+    override fun remapIds(
+        onDeclaredId: (Int) -> Int,
+        onReferencedId: (Int) -> Int,
+        onComponentId: (Int) -> Int,
+    ): FloatExpressionNode {
+        val remappedId = remapDeclaredId(id, onDeclaredId)
+        val remappedExpression = remapNanFloatArray(expression, onReferencedId)
+        val remappedAnimationSpec = remapNanFloatArray(animationSpec, onReferencedId)
+        if (
+            remappedId == id &&
+                remappedExpression === expression &&
+                remappedAnimationSpec === animationSpec
+        )
+            return this
+        return FloatExpressionNode(
+            id = remappedId,
+            expression = remappedExpression,
+            animationSpec = remappedAnimationSpec,
+        )
     }
 
     public companion object {
@@ -615,6 +724,9 @@ public class BitmapDataNode(
     override val category: OperationCategory
         get() = OperationCategory.DATA
 
+    override val declaredId: Int
+        get() = if (imageId > 0) imageId else -1
+
     public val width: Int
         get() = widthAndType and 0xFFFF
 
@@ -662,6 +774,25 @@ public class BitmapDataNode(
             return this
         return BitmapDataNode(
             imageId = imageId,
+            widthAndType = widthAndType,
+            heightAndEncoding = heightAndEncoding,
+            bitmap = bitmap,
+        )
+    }
+
+    override fun forEachDeclaredId(action: (Int) -> Unit) {
+        visitDeclaredId(imageId, action)
+    }
+
+    override fun remapIds(
+        onDeclaredId: (Int) -> Int,
+        onReferencedId: (Int) -> Int,
+        onComponentId: (Int) -> Int,
+    ): BitmapDataNode {
+        val remappedImageId = remapDeclaredId(imageId, onDeclaredId)
+        if (remappedImageId == imageId) return this
+        return BitmapDataNode(
+            imageId = remappedImageId,
             widthAndType = widthAndType,
             heightAndEncoding = heightAndEncoding,
             bitmap = bitmap,
@@ -771,6 +902,9 @@ public class BitmapFontDataNode(
     override val category: OperationCategory
         get() = OperationCategory.TEXT
 
+    override val declaredId: Int
+        get() = if (id > 0) id else -1
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is BitmapFontDataNode) return false
@@ -790,6 +924,20 @@ public class BitmapFontDataNode(
     ): BitmapFontDataNode {
         if (id == this.id && glyphs == this.glyphs && kerningTable == this.kerningTable) return this
         return BitmapFontDataNode(id = id, glyphs = glyphs, kerningTable = kerningTable)
+    }
+
+    override fun forEachDeclaredId(action: (Int) -> Unit) {
+        visitDeclaredId(id, action)
+    }
+
+    override fun remapIds(
+        onDeclaredId: (Int) -> Int,
+        onReferencedId: (Int) -> Int,
+        onComponentId: (Int) -> Int,
+    ): BitmapFontDataNode {
+        val remappedId = remapDeclaredId(id, onDeclaredId)
+        if (remappedId == id) return this
+        return BitmapFontDataNode(id = remappedId, glyphs = glyphs, kerningTable = kerningTable)
     }
 
     public companion object {
@@ -973,6 +1121,22 @@ constructor(
         return ConditionalOperationsNode(type = type, varA = varA, varB = varB)
     }
 
+    override fun forEachReferencedId(action: (Int) -> Unit) {
+        visitMaybeVariableFloat(varA, action)
+        visitMaybeVariableFloat(varB, action)
+    }
+
+    override fun remapIds(
+        onDeclaredId: (Int) -> Int,
+        onReferencedId: (Int) -> Int,
+        onComponentId: (Int) -> Int,
+    ): ConditionalOperationsNode {
+        val remappedVarA = remapMaybeVariableFloat(varA, onReferencedId)
+        val remappedVarB = remapMaybeVariableFloat(varB, onReferencedId)
+        if (remappedVarA == varA && remappedVarB == varB) return this
+        return ConditionalOperationsNode(type = type, varA = remappedVarA, varB = remappedVarB)
+    }
+
     public companion object {
         public const val OPCODE: Int = 178
 
@@ -1030,6 +1194,9 @@ public class BitmapTextMeasureNode(
     override val category: OperationCategory
         get() = OperationCategory.TEXT
 
+    override val declaredId: Int
+        get() = if (id > 0) id else -1
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is BitmapTextMeasureNode) return false
@@ -1071,6 +1238,41 @@ public class BitmapTextMeasureNode(
             glyphSpacing = glyphSpacing,
             textId = textId,
             bitmapFontId = bitmapFontId,
+            type = type,
+        )
+    }
+
+    override fun forEachDeclaredId(action: (Int) -> Unit) {
+        visitDeclaredId(id, action)
+    }
+
+    override fun forEachReferencedId(action: (Int) -> Unit) {
+        glyphSpacing?.let { visitMaybeVariableFloat(it, action) }
+        visitReferencedId(textId, action)
+        visitReferencedId(bitmapFontId, action)
+    }
+
+    override fun remapIds(
+        onDeclaredId: (Int) -> Int,
+        onReferencedId: (Int) -> Int,
+        onComponentId: (Int) -> Int,
+    ): BitmapTextMeasureNode {
+        val remappedId = remapDeclaredId(id, onDeclaredId)
+        val remappedGlyphSpacing = glyphSpacing?.let { remapMaybeVariableFloat(it, onReferencedId) }
+        val remappedTextId = remapReferencedId(textId, onReferencedId)
+        val remappedBitmapFontId = remapReferencedId(bitmapFontId, onReferencedId)
+        if (
+            remappedId == id &&
+                remappedGlyphSpacing == glyphSpacing &&
+                remappedTextId == textId &&
+                remappedBitmapFontId == bitmapFontId
+        )
+            return this
+        return BitmapTextMeasureNode(
+            id = remappedId,
+            glyphSpacing = remappedGlyphSpacing,
+            textId = remappedTextId,
+            bitmapFontId = remappedBitmapFontId,
             type = type,
         )
     }
@@ -1200,6 +1402,20 @@ public class TextStyleNode(
         if (id == this.id && fontSize == this.fontSize && fontAxis.contentEquals(this.fontAxis))
             return this
         return TextStyleNode(id = id, fontSize = fontSize, fontAxis = fontAxis)
+    }
+
+    override fun forEachReferencedId(action: (Int) -> Unit) {
+        fontSize?.let { visitMaybeVariableFloat(it, action) }
+    }
+
+    override fun remapIds(
+        onDeclaredId: (Int) -> Int,
+        onReferencedId: (Int) -> Int,
+        onComponentId: (Int) -> Int,
+    ): TextStyleNode {
+        val remappedFontSize = fontSize?.let { remapMaybeVariableFloat(it, onReferencedId) }
+        if (remappedFontSize == fontSize) return this
+        return TextStyleNode(id = id, fontSize = remappedFontSize, fontAxis = fontAxis)
     }
 
     public companion object {

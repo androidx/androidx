@@ -42,6 +42,7 @@ import com.squareup.kotlinpoet.INT_ARRAY
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.LIST
 import com.squareup.kotlinpoet.LONG
+import com.squareup.kotlinpoet.LambdaTypeName
 import com.squareup.kotlinpoet.ParameterSpec
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
@@ -50,6 +51,7 @@ import com.squareup.kotlinpoet.SHORT_ARRAY
 import com.squareup.kotlinpoet.STRING
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeSpec
+import com.squareup.kotlinpoet.UNIT
 import com.squareup.kotlinpoet.buildCodeBlock
 import com.squareup.kotlinpoet.joinToCode
 import java.util.Objects
@@ -254,6 +256,8 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                 }
                 .build()
 
+        val intTransformType = LambdaTypeName.get(parameters = arrayOf(INT), returnType = INT)
+        val intConsumerType = LambdaTypeName.get(parameters = arrayOf(INT), returnType = UNIT)
         val categoryProp =
             PropertySpec.builder("category", OPERATION_CATEGORY_CLASS, KModifier.PUBLIC)
                 .addKdoc("%L", "Schema category for this operation.")
@@ -263,6 +267,61 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                         .addStatement("return %T.OTHER", OPERATION_CATEGORY_CLASS)
                         .build()
                 )
+                .build()
+        val declaredIdProp =
+            PropertySpec.builder("declaredId", INT, KModifier.PUBLIC)
+                .addKdoc(
+                    "%L",
+                    "Primary variable or resource ID declared by this operation, or `-1` if this " +
+                        "operation declares none, declares multiple IDs, or only declares an ID " +
+                        "conditionally.",
+                )
+                .addAnnotation(RESTRICT_TO_GET_ANNOTATION)
+                .getter(FunSpec.getterBuilder().addStatement("return -1").build())
+                .build()
+        val forEachDeclaredIdFun =
+            FunSpec.builder("forEachDeclaredId")
+                .addKdoc(
+                    "%L",
+                    "Visits every variable or resource ID declared by this [OperationNode].",
+                )
+                .addAnnotation(RESTRICT_TO_ANNOTATION)
+                .addModifiers(KModifier.PUBLIC)
+                .addParameter("action", intConsumerType)
+                .addStatement("return")
+                .build()
+        val forEachReferencedIdFun =
+            FunSpec.builder("forEachReferencedId")
+                .addKdoc(
+                    "%L",
+                    "Visits every variable or resource ID referenced by this [OperationNode] " +
+                        "(including NaN-boxed float IDs, RPN tokens, paint words, and path " +
+                        "coordinates).",
+                )
+                .addAnnotation(RESTRICT_TO_ANNOTATION)
+                .addModifiers(KModifier.PUBLIC)
+                .addParameter("action", intConsumerType)
+                .addStatement("return")
+                .build()
+        val forEachComponentIdFun =
+            FunSpec.builder("forEachComponentId")
+                .addKdoc("%L", "Visits every component ID present on this [OperationNode].")
+                .addAnnotation(RESTRICT_TO_ANNOTATION)
+                .addModifiers(KModifier.PUBLIC)
+                .addParameter("action", intConsumerType)
+                .addStatement("return")
+                .build()
+        val forEachMutatedIdFun =
+            FunSpec.builder("forEachMutatedId")
+                .addKdoc(
+                    "%L",
+                    "Visits every variable ID directly written or mutated at runtime by this " +
+                        "[OperationNode].",
+                )
+                .addAnnotation(RESTRICT_TO_ANNOTATION)
+                .addModifiers(KModifier.PUBLIC)
+                .addParameter("action", intConsumerType)
+                .addStatement("return")
                 .build()
         val isDrawOperationProp =
             PropertySpec.builder("isDrawOperation", BOOLEAN, KModifier.PUBLIC)
@@ -282,6 +341,38 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                 )
                 .addAnnotation(RESTRICT_TO_GET_ANNOTATION)
                 .getter(FunSpec.getterBuilder().addStatement("return false").build())
+                .build()
+        val remapIdsFun =
+            FunSpec.builder("remapIds")
+                .addKdoc(
+                    "%L",
+                    "Returns a copy of this [OperationNode] with declared variable/resource IDs " +
+                        "mapped via [onDeclaredId], referenced variable/resource IDs mapped via " +
+                        "[onReferencedId], and component IDs mapped via [onComponentId].\n\n" +
+                        "[onComponentId] defaults to [onReferencedId] and receives raw component " +
+                        "IDs (including negative auto-generated IDs and `-1` sentinels); pass " +
+                        "`onComponentId = { it }` to leave component IDs unchanged.\n\n" +
+                        "Returns `this` without allocating a new node when no ID changes.",
+                )
+                .addAnnotation(RESTRICT_TO_ANNOTATION)
+                .addModifiers(KModifier.PUBLIC)
+                .addParameter(
+                    ParameterSpec.builder("onDeclaredId", intTransformType)
+                        .defaultValue("{ it }")
+                        .build()
+                )
+                .addParameter(
+                    ParameterSpec.builder("onReferencedId", intTransformType)
+                        .defaultValue("{ it }")
+                        .build()
+                )
+                .addParameter(
+                    ParameterSpec.builder("onComponentId", intTransformType)
+                        .defaultValue("onReferencedId")
+                        .build()
+                )
+                .returns(OPERATION_NODE_CLASS)
+                .addStatement("return this")
                 .build()
 
         return TypeSpec.interfaceBuilder("OperationNode")
@@ -305,8 +396,14 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                     .build()
             )
             .addProperty(categoryProp)
+            .addProperty(declaredIdProp)
             .addProperty(isDrawOperationProp)
             .addProperty(isLazyDeclarationProp)
+            .addFunction(forEachDeclaredIdFun)
+            .addFunction(forEachReferencedIdFun)
+            .addFunction(forEachComponentIdFun)
+            .addFunction(forEachMutatedIdFun)
+            .addFunction(remapIdsFun)
             .addType(hiddenSpec)
             .addType(
                 TypeSpec.companionObjectBuilder()
@@ -451,6 +548,25 @@ public class KotlinGenerator(private val schema: OperationSchema) {
         builder.addFunction(buildHashCodeFunSpec(props, emptyFallback = "0"))
         builder.addFunction(buildToStringFunSpec(className, props))
         builder.addFunction(buildCopyFunSpec(classTypeName, props))
+        for (kind in IdVisitKind.entries) {
+            buildForEachIdFunSpec(
+                    kind = kind,
+                    classTypeName = classTypeName,
+                    fields = structDef.fields,
+                    sparseParameters = null,
+                    props = props,
+                    isOverride = false,
+                )
+                ?.let { builder.addFunction(it) }
+        }
+        buildRemapIdsFunSpec(
+                classTypeName = classTypeName,
+                fields = structDef.fields,
+                sparseParameters = null,
+                props = props,
+                isOverride = false,
+            )
+            ?.let { builder.addFunction(it) }
         builder.addType(
             TypeSpec.companionObjectBuilder()
                 .addModifiers(KModifier.PUBLIC)
@@ -562,6 +678,20 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                     .build()
             )
         }
+        findSingleDeclaredIdExpr(op.fields, op.sparseParameters, props)?.let { declaredIdExpr ->
+            builder.addProperty(
+                PropertySpec.builder("declaredId", INT, KModifier.OVERRIDE)
+                    .apply {
+                        if (!op.restrictToLibraryGroup) {
+                            addAnnotation(RESTRICT_TO_GET_ANNOTATION)
+                        }
+                    }
+                    .getter(
+                        FunSpec.getterBuilder().addStatement("return %L", declaredIdExpr).build()
+                    )
+                    .build()
+            )
+        }
 
         addComputedBitProperties(builder, op.computedBitProperties, op.fields, props)
         if (op.name == "FloatExpression" && schema.animationSpec != null) {
@@ -658,6 +788,27 @@ public class KotlinGenerator(private val schema: OperationSchema) {
         builder.addFunction(buildHashCodeFunSpec(props, emptyFallback = "Companion.OPCODE"))
         builder.addFunction(buildToStringFunSpec(className, props))
         builder.addFunction(buildCopyFunSpec(classTypeName, props))
+        for (kind in IdVisitKind.entries) {
+            buildForEachIdFunSpec(
+                    kind = kind,
+                    classTypeName = classTypeName,
+                    fields = op.fields,
+                    sparseParameters = op.sparseParameters,
+                    props = props,
+                    isOverride = true,
+                    restrictToOverride = !op.restrictToLibraryGroup,
+                )
+                ?.let { builder.addFunction(it) }
+        }
+        buildRemapIdsFunSpec(
+                classTypeName = classTypeName,
+                fields = op.fields,
+                sparseParameters = op.sparseParameters,
+                props = props,
+                isOverride = true,
+                restrictToOverride = !op.restrictToLibraryGroup,
+            )
+            ?.let { builder.addFunction(it) }
 
         val profileArgs = op.profiles.map { CodeBlock.of("%S", it) }.joinToCode(", ")
         val companion =
@@ -969,6 +1120,909 @@ public class KotlinGenerator(private val schema: OperationSchema) {
                 "$pName = $pName"
             }
         builder.addStatement("return %T(%L)", classTypeName, ctorArgs)
+        return builder.build()
+    }
+
+    private class RemapEntry(
+        val prop: AstProperty,
+        val localVar: String,
+        val code: CodeBlock,
+        val refEq: Boolean,
+    )
+
+    private fun structHasRemappableIds(
+        structDef: SchemaStruct,
+        visited: Set<String> = emptySet(),
+    ): Boolean {
+        if (structDef.name in visited) return false
+        return buildRemapEntries(
+                structDef.fields,
+                null,
+                structDef.astProperties,
+                visited + structDef.name,
+            )
+            .isNotEmpty()
+    }
+
+    private fun roleScalarExpr(valueExpr: String, role: String?, idKind: String?): String =
+        when {
+            idKind == "component" -> "onComponentId($valueExpr)"
+            role == "idDef" -> "remapDeclaredId($valueExpr, onDeclaredId)"
+            else -> "remapReferencedId($valueExpr, onReferencedId)"
+        }
+
+    private fun roleArrayElementLambda(role: String?, idKind: String?): String =
+        when {
+            idKind == "component" -> "onComponentId"
+            role == "idDef" -> "{ remapDeclaredId(it, onDeclaredId) }"
+            else -> "{ remapReferencedId(it, onReferencedId) }"
+        }
+
+    private fun roleBitLambda(role: String?, idKind: String?): String =
+        when {
+            idKind == "component" -> "onComponentId"
+            role == "idDef" -> "onDeclaredId"
+            else -> "onReferencedId"
+        }
+
+    private fun buildRemapEntries(
+        fields: List<SchemaField>,
+        sparseParameters: List<SchemaSparseParam>?,
+        props: List<AstProperty>,
+        visitedStructs: Set<String> = emptySet(),
+    ): List<RemapEntry> {
+        val propsByName = props.associateBy { it.name }
+        val byteNames = fields.filter { it.type == "byte" }.map { it.name }.toSet()
+        val shortNames = fields.filter { it.type == "short" }.map { it.name }.toSet()
+        val entries = mutableListOf<RemapEntry>()
+
+        fun localVar(propName: String): String =
+            "remapped" + cleanIdentifier(propName).replaceFirstChar { it.uppercaseChar() }
+
+        fun translateCond(cond: String): String =
+            CodegenExprUtils.translateCondition(
+                expr = cond,
+                lang = ExprLang.KOTLIN,
+                needsKotlinIntCast = { it in shortNames },
+                isKotlinUnsignedByte = { it in byteNames },
+            ) {
+                sanitizeIdentifier(it)
+            }
+
+        for (f in fields) {
+            if (f.derivedFrom != null) continue
+            val bits = f.bits
+            if (bits != null && f.unpackBits) {
+                for (b in bits) {
+                    if (b.derivedFrom != null) continue
+                    if (b.role == null) continue
+                    val prop = propsByName[b.name] ?: continue
+                    val pName = sanitizeIdentifier(prop.name)
+                    val lv = localVar(prop.name)
+                    val cb =
+                        CodeBlock.of(
+                            "val %L = %L\n",
+                            lv,
+                            roleScalarExpr(pName, b.role, b.idKind),
+                        )
+                    entries.add(RemapEntry(prop, lv, cb, refEq = false))
+                }
+                continue
+            }
+
+            val prop = propsByName[f.name] ?: continue
+            val pName = sanitizeIdentifier(prop.name)
+            val lv = localVar(prop.name)
+
+            if (bits != null && !f.unpackBits) {
+                val remapBits = bits.filter { it.derivedFrom == null && it.role != null }
+                if (remapBits.isEmpty()) continue
+                val cb = buildCodeBlock {
+                    if (prop.isNullable) {
+                        beginControlFlow("val %L = %L?.let", lv, pName)
+                        addStatement("var bitsVal = it")
+                        for (b in remapBits) {
+                            addStatement(
+                                "bitsVal = remapPackedBitFieldId(bitsVal, %L, %L, %L)",
+                                b.lowBit,
+                                b.bitWidth,
+                                roleBitLambda(b.role, b.idKind),
+                            )
+                        }
+                        addStatement("bitsVal")
+                        endControlFlow()
+                    } else {
+                        addStatement("var %L = %L", lv, pName)
+                        for (b in remapBits) {
+                            addStatement(
+                                "%L = remapPackedBitFieldId(%L, %L, %L, %L)",
+                                lv,
+                                lv,
+                                b.lowBit,
+                                b.bitWidth,
+                                roleBitLambda(b.role, b.idKind),
+                            )
+                        }
+                    }
+                }
+                entries.add(RemapEntry(prop, lv, cb, refEq = false))
+                continue
+            }
+
+            when {
+                f.encoding == "paint_bundle" -> {
+                    entries.add(
+                        RemapEntry(
+                            prop,
+                            lv,
+                            CodeBlock.of(
+                                "val %L = remapPaintBundleWords(%L, onReferencedId)\n",
+                                lv,
+                                pName,
+                            ),
+                            refEq = true,
+                        )
+                    )
+                }
+                f.encoding == "path_commands" -> {
+                    entries.add(
+                        RemapEntry(
+                            prop,
+                            lv,
+                            CodeBlock.of(
+                                "val %L = remapPathDataIds(%L, onReferencedId)\n",
+                                lv,
+                                pName,
+                            ),
+                            refEq = true,
+                        )
+                    )
+                }
+                f.encoding == "rpn_integer_expression" -> {
+                    check("mask" in propsByName) {
+                        "Field '${f.name}' uses encoding 'rpn_integer_expression' without a " +
+                            "'mask' property"
+                    }
+                    entries.add(
+                        RemapEntry(
+                            prop,
+                            lv,
+                            CodeBlock.of(
+                                "val %L = remapIntExpressionValues(mask, %L, onReferencedId)\n",
+                                lv,
+                                pName,
+                            ),
+                            refEq = true,
+                        )
+                    )
+                }
+                f.encoding == "longEncodedId" -> {
+                    val helper = if (f.role == "idRef") "remapLongIdRef" else "remapLongEncodedId"
+                    val expr =
+                        if (prop.isNullable) "$pName?.let { $helper(it, onReferencedId) }"
+                        else "$helper($pName, onReferencedId)"
+                    entries.add(
+                        RemapEntry(prop, lv, CodeBlock.of("val %L = %L\n", lv, expr), refEq = false)
+                    )
+                }
+                f.type == "float_or_id" -> {
+                    val expr =
+                        if (prop.isNullable) {
+                            "$pName?.let { remapMaybeVariableFloat(it, onReferencedId) }"
+                        } else {
+                            "remapMaybeVariableFloat($pName, onReferencedId)"
+                        }
+                    entries.add(
+                        RemapEntry(prop, lv, CodeBlock.of("val %L = %L\n", lv, expr), refEq = false)
+                    )
+                }
+                f.type == "float_or_id[]" -> {
+                    val expr =
+                        if (prop.isNullable)
+                            "$pName?.let { remapNanFloatArray(it, onReferencedId) }"
+                        else "remapNanFloatArray($pName, onReferencedId)"
+                    entries.add(
+                        RemapEntry(prop, lv, CodeBlock.of("val %L = %L\n", lv, expr), refEq = true)
+                    )
+                }
+                f.conditionalRoles.isNotEmpty() ||
+                    f.conditionalTypes.any { it.type == "float_or_id" } -> {
+                    val floatConds = f.conditionalTypes.filter { it.type == "float_or_id" }
+                    val cb = buildCodeBlock {
+                        if (prop.isNullable) {
+                            beginControlFlow("val %L = %L?.let { rawVal ->", lv, pName)
+                            beginControlFlow("when")
+                            for (cr in f.conditionalRoles) {
+                                addStatement(
+                                    "%L -> %L",
+                                    translateCond(cr.condition),
+                                    roleScalarExpr("rawVal", cr.role, cr.idKind),
+                                )
+                            }
+                            for (ct in floatConds) {
+                                addStatement(
+                                    "%L -> remapNanFloatBits(rawVal, onReferencedId)",
+                                    translateCond(ct.condition),
+                                )
+                            }
+                            addStatement("else -> rawVal")
+                            endControlFlow()
+                            endControlFlow()
+                        } else {
+                            beginControlFlow("val %L = when", lv)
+                            for (cr in f.conditionalRoles) {
+                                addStatement(
+                                    "%L -> %L",
+                                    translateCond(cr.condition),
+                                    roleScalarExpr(pName, cr.role, cr.idKind),
+                                )
+                            }
+                            for (ct in floatConds) {
+                                addStatement(
+                                    "%L -> remapNanFloatBits(%L, onReferencedId)",
+                                    translateCond(ct.condition),
+                                    pName,
+                                )
+                            }
+                            addStatement("else -> %L", pName)
+                            endControlFlow()
+                        }
+                    }
+                    entries.add(RemapEntry(prop, lv, cb, refEq = false))
+                }
+                f.role != null || f.type == "int_id" || f.type == "int_id[]" -> {
+                    if (f.type.endsWith("[]")) {
+                        val lam = roleArrayElementLambda(f.role, f.idKind)
+                        val expr =
+                            if (prop.isNullable) "$pName?.let { remapIntArrayIds(it, $lam) }"
+                            else "remapIntArrayIds($pName, $lam)"
+                        entries.add(
+                            RemapEntry(
+                                prop,
+                                lv,
+                                CodeBlock.of("val %L = %L\n", lv, expr),
+                                refEq = true,
+                            )
+                        )
+                    } else {
+                        val expr =
+                            if (prop.isNullable) {
+                                "$pName?.let { ${roleScalarExpr("it", f.role, f.idKind)} }"
+                            } else {
+                                roleScalarExpr(pName, f.role, f.idKind)
+                            }
+                        entries.add(
+                            RemapEntry(
+                                prop,
+                                lv,
+                                CodeBlock.of("val %L = %L\n", lv, expr),
+                                refEq = false,
+                            )
+                        )
+                    }
+                }
+                else -> {
+                    val elemType = f.type.removeSuffix("[]")
+                    val structDef = schema.structs[elemType]
+                    if (structDef != null && structHasRemappableIds(structDef, visitedStructs)) {
+                        val remapCall = "it.remapIds(onDeclaredId, onReferencedId, onComponentId)"
+                        val expr =
+                            if (f.type.endsWith("[]")) {
+                                if (prop.isNullable) {
+                                    "$pName?.let { list -> remapList(list) { $remapCall } }"
+                                } else {
+                                    "remapList($pName) { $remapCall }"
+                                }
+                            } else {
+                                if (prop.isNullable) {
+                                    "$pName?.remapIds(onDeclaredId, onReferencedId, onComponentId)"
+                                } else {
+                                    "$pName.remapIds(onDeclaredId, onReferencedId, onComponentId)"
+                                }
+                            }
+                        entries.add(
+                            RemapEntry(
+                                prop,
+                                lv,
+                                CodeBlock.of("val %L = %L\n", lv, expr),
+                                refEq = true,
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        for (sp in sparseParameters.orEmpty()) {
+            if (sp.ignored) continue
+            val prop = propsByName[sp.name] ?: continue
+            val pName = sanitizeIdentifier(prop.name)
+            val lv = localVar(prop.name)
+            when {
+                sp.type == "float_or_id" -> {
+                    entries.add(
+                        RemapEntry(
+                            prop,
+                            lv,
+                            CodeBlock.of(
+                                "val %L = %L?.let { " +
+                                    "remapMaybeVariableFloat(it, onReferencedId) }\n",
+                                lv,
+                                pName,
+                            ),
+                            refEq = false,
+                        )
+                    )
+                }
+                sp.type == "float_or_id[]" -> {
+                    entries.add(
+                        RemapEntry(
+                            prop,
+                            lv,
+                            CodeBlock.of(
+                                "val %L = %L?.let { remapNanFloatArray(it, onReferencedId) }\n",
+                                lv,
+                                pName,
+                            ),
+                            refEq = true,
+                        )
+                    )
+                }
+                sp.role != null && sp.type == "int[]" -> {
+                    val lam = roleArrayElementLambda(sp.role, sp.idKind)
+                    entries.add(
+                        RemapEntry(
+                            prop,
+                            lv,
+                            CodeBlock.of(
+                                "val %L = %L?.let { remapIntArrayIds(it, %L) }\n",
+                                lv,
+                                pName,
+                                lam,
+                            ),
+                            refEq = true,
+                        )
+                    )
+                }
+                sp.role != null && sp.type == "int" -> {
+                    entries.add(
+                        RemapEntry(
+                            prop,
+                            lv,
+                            CodeBlock.of(
+                                "val %L = %L?.let { %L }\n",
+                                lv,
+                                pName,
+                                roleScalarExpr("it", sp.role, sp.idKind),
+                            ),
+                            refEq = false,
+                        )
+                    )
+                }
+            }
+        }
+
+        return entries
+    }
+
+    private fun buildRemapIdsFunSpec(
+        classTypeName: ClassName,
+        fields: List<SchemaField>,
+        sparseParameters: List<SchemaSparseParam>?,
+        props: List<AstProperty>,
+        isOverride: Boolean,
+        restrictToOverride: Boolean = false,
+    ): FunSpec? {
+        val entries = buildRemapEntries(fields, sparseParameters, props)
+        if (entries.isEmpty()) return null
+
+        val intTransformType = LambdaTypeName.get(parameters = arrayOf(INT), returnType = INT)
+        val builder =
+            FunSpec.builder("remapIds").returns(classTypeName).apply {
+                if (isOverride) {
+                    if (restrictToOverride) {
+                        addAnnotation(RESTRICT_TO_ANNOTATION)
+                    }
+                    addModifiers(KModifier.OVERRIDE)
+                    addParameter("onDeclaredId", intTransformType)
+                    addParameter("onReferencedId", intTransformType)
+                    addParameter("onComponentId", intTransformType)
+                } else {
+                    addKdoc(
+                        "%L",
+                        "Returns a copy of this [${classTypeName.simpleName}] with IDs " +
+                            "remapped via [onDeclaredId], [onReferencedId], and " +
+                            "[onComponentId] (defaulting to [onReferencedId] with raw " +
+                            "component IDs), or `this` if unchanged.",
+                    )
+                    addModifiers(KModifier.PUBLIC)
+                    addParameter(
+                        ParameterSpec.builder("onDeclaredId", intTransformType)
+                            .defaultValue("{ it }")
+                            .build()
+                    )
+                    addParameter(
+                        ParameterSpec.builder("onReferencedId", intTransformType)
+                            .defaultValue("{ it }")
+                            .build()
+                    )
+                    addParameter(
+                        ParameterSpec.builder("onComponentId", intTransformType)
+                            .defaultValue("onReferencedId")
+                            .build()
+                    )
+                }
+            }
+
+        for (entry in entries) {
+            builder.addCode(entry.code)
+        }
+
+        val unchangedChecks =
+            entries.joinToString(" && ") { entry ->
+                val pName = sanitizeIdentifier(entry.prop.name)
+                val op = if (entry.refEq) "===" else "=="
+                "${entry.localVar} $op $pName"
+            }
+        builder.addStatement("if (%L) return this", unchangedChecks)
+
+        val remapByProp = entries.associate { it.prop.name to it.localVar }
+        val ctorArgs =
+            props.joinToString(", ") { prop ->
+                val pName = sanitizeIdentifier(prop.name)
+                val valExpr = remapByProp[prop.name] ?: pName
+                "$pName = $valExpr"
+            }
+        builder.addStatement("return %T(%L)", classTypeName, ctorArgs)
+        return builder.build()
+    }
+
+    private enum class IdVisitKind(val methodName: String) {
+        DECLARED("forEachDeclaredId"),
+        REFERENCED("forEachReferencedId"),
+        COMPONENT("forEachComponentId"),
+        MUTATED("forEachMutatedId"),
+    }
+
+    private fun roleMatchesKind(
+        kind: IdVisitKind,
+        role: String?,
+        idKind: String?,
+        isMutated: Boolean = false,
+    ): Boolean =
+        when (kind) {
+            IdVisitKind.COMPONENT -> idKind == "component"
+            IdVisitKind.DECLARED -> idKind != "component" && role == "idDef"
+            IdVisitKind.REFERENCED -> idKind != "component" && role != "idDef"
+            IdVisitKind.MUTATED -> isMutated
+        }
+
+    private fun visitScalarStmt(
+        kind: IdVisitKind,
+        valueExpr: String,
+        role: String? = null,
+    ): String =
+        when (kind) {
+            IdVisitKind.COMPONENT -> "action($valueExpr)"
+            IdVisitKind.DECLARED -> "visitDeclaredId($valueExpr, action)"
+            IdVisitKind.REFERENCED -> "visitReferencedId($valueExpr, action)"
+            IdVisitKind.MUTATED ->
+                if (role == "idDef") {
+                    "visitDeclaredId($valueExpr, action)"
+                } else {
+                    "visitReferencedId($valueExpr, action)"
+                }
+        }
+
+    private fun visitArrayLambda(kind: IdVisitKind, role: String? = null): String =
+        when (kind) {
+            IdVisitKind.COMPONENT -> "action"
+            IdVisitKind.DECLARED -> "{ visitDeclaredId(it, action) }"
+            IdVisitKind.REFERENCED -> "{ visitReferencedId(it, action) }"
+            IdVisitKind.MUTATED ->
+                if (role == "idDef") "{ visitDeclaredId(it, action) }"
+                else "{ visitReferencedId(it, action) }"
+        }
+
+    private fun structHasVisitIds(
+        kind: IdVisitKind,
+        structDef: SchemaStruct,
+        visited: Set<String> = emptySet(),
+    ): Boolean {
+        if (structDef.name in visited) return false
+        return buildVisitIdStatements(
+                kind,
+                structDef.fields,
+                null,
+                structDef.astProperties,
+                visited + structDef.name,
+            )
+            .isNotEmpty()
+    }
+
+    private fun findSingleDeclaredIdExpr(
+        fields: List<SchemaField>,
+        sparseParameters: List<SchemaSparseParam>?,
+        props: List<AstProperty>,
+    ): String? {
+        val propsByName = props.associateBy { it.name }
+        var candidateExpr: String? = null
+        var count = 0
+
+        fun isPrimaryDeclaredId(role: String?, idKind: String?): Boolean =
+            roleMatchesKind(IdVisitKind.DECLARED, role, idKind) && idKind != "animation"
+
+        for (f in fields) {
+            if (f.derivedFrom != null) continue
+            val bits = f.bits
+            if (bits != null) {
+                for (b in bits) {
+                    if (b.derivedFrom != null) continue
+                    if (b.role != null && isPrimaryDeclaredId(b.role, b.idKind)) {
+                        if (f.unpackBits) {
+                            val prop = propsByName[b.name] ?: return null
+                            if (prop.isNullable) return null
+                            count++
+                            candidateExpr = sanitizeIdentifier(prop.name)
+                        } else {
+                            val containerProp = propsByName[f.name] ?: return null
+                            if (containerProp.isNullable) return null
+                            count++
+                            candidateExpr =
+                                if (b.name != f.name) {
+                                    sanitizeIdentifier(b.name)
+                                } else {
+                                    CodegenExprUtils.extractBitExpr(
+                                        sanitizeIdentifier(containerProp.name),
+                                        b,
+                                        ExprLang.KOTLIN,
+                                    )
+                                }
+                        }
+                    }
+                }
+                continue
+            }
+            if (f.conditionalRoles.any { isPrimaryDeclaredId(it.role, it.idKind) }) {
+                return null
+            }
+            val prop = propsByName[f.name] ?: continue
+            if (f.role != null && isPrimaryDeclaredId(f.role, f.idKind)) {
+                if (f.type.endsWith("[]") || prop.isNullable) return null
+                count++
+                candidateExpr = sanitizeIdentifier(prop.name)
+                continue
+            }
+            val elemType = f.type.removeSuffix("[]")
+            val structDef = schema.structs[elemType]
+            if (structDef != null && structHasVisitIds(IdVisitKind.DECLARED, structDef)) {
+                return null
+            }
+        }
+        for (sp in sparseParameters.orEmpty()) {
+            if (sp.ignored) continue
+            if (sp.role != null && isPrimaryDeclaredId(sp.role, sp.idKind)) {
+                return null
+            }
+        }
+        if (count != 1 || candidateExpr == null) return null
+        return "if ($candidateExpr > 0) $candidateExpr else -1"
+    }
+
+    private fun buildVisitIdStatements(
+        kind: IdVisitKind,
+        fields: List<SchemaField>,
+        sparseParameters: List<SchemaSparseParam>?,
+        props: List<AstProperty>,
+        visitedStructs: Set<String> = emptySet(),
+    ): List<CodeBlock> {
+        val propsByName = props.associateBy { it.name }
+        val byteNames = fields.filter { it.type == "byte" }.map { it.name }.toSet()
+        val shortNames = fields.filter { it.type == "short" }.map { it.name }.toSet()
+        val statements = mutableListOf<CodeBlock>()
+
+        fun translateCond(cond: String): String =
+            CodegenExprUtils.translateCondition(
+                expr = cond,
+                lang = ExprLang.KOTLIN,
+                needsKotlinIntCast = { it in shortNames },
+                isKotlinUnsignedByte = { it in byteNames },
+            ) {
+                sanitizeIdentifier(it)
+            }
+
+        for (f in fields) {
+            if (f.derivedFrom != null) continue
+            val bits = f.bits
+            if (bits != null && f.unpackBits) {
+                for (b in bits) {
+                    if (b.derivedFrom != null) continue
+                    val directMatch = b.role != null && roleMatchesKind(kind, b.role, b.idKind)
+                    if (!directMatch) continue
+                    val prop = propsByName[b.name] ?: continue
+                    val pName = sanitizeIdentifier(prop.name)
+                    statements.add(CodeBlock.of("%L\n", visitScalarStmt(kind, pName)))
+                }
+                continue
+            }
+
+            val prop = propsByName[f.name] ?: continue
+            val pName = sanitizeIdentifier(prop.name)
+
+            if (bits != null && !f.unpackBits) {
+                val matchingBits = bits.filter { b ->
+                    b.derivedFrom == null &&
+                        b.role != null &&
+                        roleMatchesKind(kind, b.role, b.idKind)
+                }
+                if (matchingBits.isEmpty()) continue
+                statements.add(
+                    buildCodeBlock {
+                        if (prop.isNullable) {
+                            beginControlFlow("%L?.let { bitsVal ->", pName)
+                            for (b in matchingBits) {
+                                addStatement(
+                                    "visitPackedBitFieldId(bitsVal, %L, %L, action)",
+                                    b.lowBit,
+                                    b.bitWidth,
+                                )
+                            }
+                            endControlFlow()
+                        } else {
+                            for (b in matchingBits) {
+                                addStatement(
+                                    "visitPackedBitFieldId(%L, %L, %L, action)",
+                                    pName,
+                                    b.lowBit,
+                                    b.bitWidth,
+                                )
+                            }
+                        }
+                    }
+                )
+                continue
+            }
+
+            when {
+                f.encoding == "paint_bundle" -> {
+                    if (kind == IdVisitKind.REFERENCED) {
+                        statements.add(
+                            CodeBlock.of("forEachPaintBundleWordReferencedId(%L, action)\n", pName)
+                        )
+                    }
+                }
+                f.encoding == "path_commands" -> {
+                    if (kind == IdVisitKind.REFERENCED) {
+                        statements.add(CodeBlock.of("visitPathDataIds(%L, action)\n", pName))
+                    }
+                }
+                f.encoding == "rpn_integer_expression" -> {
+                    check("mask" in propsByName) {
+                        "Field '${f.name}' uses encoding 'rpn_integer_expression' without a " +
+                            "'mask' property"
+                    }
+                    if (kind == IdVisitKind.REFERENCED) {
+                        statements.add(
+                            CodeBlock.of("visitIntExpressionValues(mask, %L, action)\n", pName)
+                        )
+                    }
+                }
+                f.encoding == "longEncodedId" -> {
+                    if (
+                        kind == IdVisitKind.REFERENCED ||
+                            (kind == IdVisitKind.MUTATED && f.isMutated)
+                    ) {
+                        val helper =
+                            if (f.role == "idRef") "visitLongIdRef" else "visitLongEncodedId"
+                        val stmt =
+                            if (prop.isNullable) "$pName?.let { $helper(it, action) }"
+                            else "$helper($pName, action)"
+                        statements.add(CodeBlock.of("%L\n", stmt))
+                    }
+                }
+                f.type == "float_or_id" -> {
+                    if (
+                        kind == IdVisitKind.REFERENCED ||
+                            (kind == IdVisitKind.MUTATED && f.isMutated)
+                    ) {
+                        val stmt =
+                            if (prop.isNullable) {
+                                "$pName?.let { visitMaybeVariableFloat(it, action) }"
+                            } else {
+                                "visitMaybeVariableFloat($pName, action)"
+                            }
+                        statements.add(CodeBlock.of("%L\n", stmt))
+                    }
+                }
+                f.type == "float_or_id[]" -> {
+                    if (
+                        kind == IdVisitKind.REFERENCED ||
+                            (kind == IdVisitKind.MUTATED && f.isMutated)
+                    ) {
+                        val stmt =
+                            if (prop.isNullable) {
+                                "$pName?.let { visitNanFloatArray(it, action) }"
+                            } else {
+                                "visitNanFloatArray($pName, action)"
+                            }
+                        statements.add(CodeBlock.of("%L\n", stmt))
+                    }
+                }
+                f.conditionalRoles.isNotEmpty() ||
+                    f.conditionalTypes.any { it.type == "float_or_id" } -> {
+                    val matchingRoles =
+                        f.conditionalRoles.filter { roleMatchesKind(kind, it.role, it.idKind) }
+                    val floatConds =
+                        if (kind == IdVisitKind.REFERENCED) {
+                            f.conditionalTypes.filter { it.type == "float_or_id" }
+                        } else {
+                            emptyList()
+                        }
+                    if (matchingRoles.isNotEmpty() || floatConds.isNotEmpty()) {
+                        statements.add(
+                            buildCodeBlock {
+                                if (prop.isNullable) {
+                                    beginControlFlow("%L?.let { rawVal ->", pName)
+                                    beginControlFlow("when")
+                                    for (cr in matchingRoles) {
+                                        addStatement(
+                                            "%L -> %L",
+                                            translateCond(cr.condition),
+                                            visitScalarStmt(kind, "rawVal"),
+                                        )
+                                    }
+                                    for (ct in floatConds) {
+                                        addStatement(
+                                            "%L -> visitNanFloatBits(rawVal, action)",
+                                            translateCond(ct.condition),
+                                        )
+                                    }
+                                    endControlFlow()
+                                    endControlFlow()
+                                } else {
+                                    beginControlFlow("when")
+                                    for (cr in matchingRoles) {
+                                        addStatement(
+                                            "%L -> %L",
+                                            translateCond(cr.condition),
+                                            visitScalarStmt(kind, pName),
+                                        )
+                                    }
+                                    for (ct in floatConds) {
+                                        addStatement(
+                                            "%L -> visitNanFloatBits(%L, action)",
+                                            translateCond(ct.condition),
+                                            pName,
+                                        )
+                                    }
+                                    endControlFlow()
+                                }
+                            }
+                        )
+                    }
+                }
+                f.role != null || f.type == "int_id" || f.type == "int_id[]" || f.isMutated -> {
+                    if (roleMatchesKind(kind, f.role, f.idKind, f.isMutated)) {
+                        if (f.type.endsWith("[]")) {
+                            val lam = visitArrayLambda(kind, f.role)
+                            val stmt =
+                                if (prop.isNullable) "$pName?.let { visitIntArrayIds(it, $lam) }"
+                                else "visitIntArrayIds($pName, $lam)"
+                            statements.add(CodeBlock.of("%L\n", stmt))
+                        } else {
+                            val stmt =
+                                if (prop.isNullable) {
+                                    "$pName?.let { ${visitScalarStmt(kind, "it", f.role)} }"
+                                } else {
+                                    visitScalarStmt(kind, pName, f.role)
+                                }
+                            statements.add(CodeBlock.of("%L\n", stmt))
+                        }
+                    }
+                }
+                else -> {
+                    val elemType = f.type.removeSuffix("[]")
+                    val structDef = schema.structs[elemType]
+                    if (structDef != null && structHasVisitIds(kind, structDef, visitedStructs)) {
+                        val stmt =
+                            if (f.type.endsWith("[]")) {
+                                if (prop.isNullable) {
+                                    "$pName?.forEach { it.${kind.methodName}(action) }"
+                                } else {
+                                    "$pName.forEach { it.${kind.methodName}(action) }"
+                                }
+                            } else {
+                                if (prop.isNullable) {
+                                    "$pName?.${kind.methodName}(action)"
+                                } else {
+                                    "$pName.${kind.methodName}(action)"
+                                }
+                            }
+                        statements.add(CodeBlock.of("%L\n", stmt))
+                    }
+                }
+            }
+        }
+
+        for (sp in sparseParameters.orEmpty()) {
+            if (sp.ignored) continue
+            val prop = propsByName[sp.name] ?: continue
+            val pName = sanitizeIdentifier(prop.name)
+            when {
+                sp.type == "float_or_id" -> {
+                    if (kind == IdVisitKind.REFERENCED) {
+                        statements.add(
+                            CodeBlock.of(
+                                "%L?.let { visitMaybeVariableFloat(it, action) }\n",
+                                pName,
+                            )
+                        )
+                    }
+                }
+                sp.type == "float_or_id[]" -> {
+                    if (kind == IdVisitKind.REFERENCED) {
+                        statements.add(
+                            CodeBlock.of("%L?.let { visitNanFloatArray(it, action) }\n", pName)
+                        )
+                    }
+                }
+                sp.role != null && sp.type == "int[]" -> {
+                    if (roleMatchesKind(kind, sp.role, sp.idKind)) {
+                        val lam = visitArrayLambda(kind)
+                        statements.add(
+                            CodeBlock.of("%L?.let { visitIntArrayIds(it, %L) }\n", pName, lam)
+                        )
+                    }
+                }
+                sp.role != null && sp.type == "int" -> {
+                    if (roleMatchesKind(kind, sp.role, sp.idKind)) {
+                        statements.add(
+                            CodeBlock.of(
+                                "%L?.let { %L }\n",
+                                pName,
+                                visitScalarStmt(kind, "it"),
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        return statements
+    }
+
+    private fun buildForEachIdFunSpec(
+        kind: IdVisitKind,
+        classTypeName: ClassName,
+        fields: List<SchemaField>,
+        sparseParameters: List<SchemaSparseParam>?,
+        props: List<AstProperty>,
+        isOverride: Boolean,
+        restrictToOverride: Boolean = false,
+    ): FunSpec? {
+        val statements = buildVisitIdStatements(kind, fields, sparseParameters, props)
+        if (statements.isEmpty()) return null
+
+        val intConsumerType = LambdaTypeName.get(parameters = arrayOf(INT), returnType = UNIT)
+        val builder =
+            FunSpec.builder(kind.methodName).addParameter("action", intConsumerType).apply {
+                if (isOverride) {
+                    if (restrictToOverride) {
+                        addAnnotation(RESTRICT_TO_ANNOTATION)
+                    }
+                    addModifiers(KModifier.OVERRIDE)
+                } else {
+                    addKdoc(
+                        "%L",
+                        "Visits every ${kind.name.lowercase()} ID in this " +
+                            "[${classTypeName.simpleName}].",
+                    )
+                    addModifiers(KModifier.PUBLIC)
+                }
+            }
+        for (stmt in statements) {
+            builder.addCode(stmt)
+        }
         return builder.build()
     }
 
