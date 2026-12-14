@@ -16,9 +16,11 @@
 
 package androidx.camera.extensions
 
+import android.hardware.camera2.CameraAccessException
 import android.os.Build
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.impl.CameraExtensionMode
+import androidx.camera.core.impl.ForwardingCameraInfo
 import androidx.camera.extensions.internal.compat.quirk.ExtensionDisabledQuirk
 import androidx.camera.testing.fakes.FakeCameraInfoInternal
 import androidx.camera.testing.impl.fakes.FakeCameraExtensionCapabilities
@@ -156,5 +158,96 @@ class ExtensionCameraFilterTest {
         assertThat(bokeh1.hashCode()).isEqualTo(bokeh2.hashCode())
         assertThat(bokeh1).isNotEqualTo(hdr)
         assertThat(bokeh1).isNotEqualTo("not a filter")
+    }
+
+    @Test
+    fun unavailableCameraIds_excludesCameraWithoutQueryingExtensionSupport() {
+        val capabilities = FakeCameraExtensionCapabilities(isPostviewSupported = true)
+        val delegate =
+            FakeCameraInfoInternal("0").apply {
+                setSupportedExtensions(setOf(CameraExtensionMode.BOKEH))
+                setCameraExtensionCapabilities(CameraExtensionMode.BOKEH, capabilities)
+            }
+        var queried = false
+        val unavailableCamera =
+            object : ForwardingCameraInfo(delegate) {
+                override fun isExtensionSupported(extensionMode: Int): Boolean {
+                    queried = true
+                    return delegate.isExtensionSupported(extensionMode)
+                }
+            }
+        val filter = ExtensionCameraFilter(ExtensionMode.BOKEH, unavailableCameraIds = setOf("0"))
+
+        assertThat(filter.filter(listOf(unavailableCamera))).isEmpty()
+        assertThat(filter.getCameraConfig(unavailableCamera)).isNull()
+        assertThat(queried).isFalse()
+    }
+
+    @Test
+    fun unavailableCameraModes_excludesFailedModeWithoutBlockingSupportedModes() {
+        val delegate =
+            FakeCameraInfoInternal("0").apply {
+                setSupportedExtensions(setOf(CameraExtensionMode.BOKEH, CameraExtensionMode.NIGHT))
+            }
+        var queriedNight = false
+        val camera =
+            object : ForwardingCameraInfo(delegate) {
+                override fun isExtensionSupported(extensionMode: Int): Boolean {
+                    if (extensionMode == ExtensionMode.NIGHT) {
+                        queriedNight = true
+                    }
+                    return delegate.isExtensionSupported(extensionMode)
+                }
+            }
+        val unavailableModes = mapOf("0" to setOf(ExtensionMode.NIGHT))
+        val nightFilter =
+            ExtensionCameraFilter(ExtensionMode.NIGHT, unavailableCameraModes = unavailableModes)
+        val bokehFilter =
+            ExtensionCameraFilter(ExtensionMode.BOKEH, unavailableCameraModes = unavailableModes)
+
+        assertThat(nightFilter.filter(listOf(camera))).isEmpty()
+        assertThat(nightFilter.getCameraConfig(camera)).isNull()
+        assertThat(queriedNight).isFalse()
+        assertThat(bokehFilter.filter(listOf(camera))).containsExactly(camera)
+    }
+
+    @Test
+    fun isExtensionSupportedException_degradesCleanlyToUnavailable() {
+        val runtimeFailingDelegate = FakeCameraInfoInternal("0")
+        val runtimeFailingCamera =
+            object : ForwardingCameraInfo(runtimeFailingDelegate) {
+                override fun isExtensionSupported(extensionMode: Int): Boolean {
+                    throw IllegalStateException("Simulated IPC failure")
+                }
+            }
+        val assertionFailingDelegate = FakeCameraInfoInternal("1")
+        val assertionFailingCamera =
+            object : ForwardingCameraInfo(assertionFailingDelegate) {
+                override fun isExtensionSupported(extensionMode: Int): Boolean {
+                    throw AssertionError("Simulated IPC assertion")
+                }
+            }
+        val accessExceptionFailingDelegate = FakeCameraInfoInternal("2")
+        val accessExceptionFailingCamera =
+            object : ForwardingCameraInfo(accessExceptionFailingDelegate) {
+                override fun isExtensionSupported(extensionMode: Int): Boolean {
+                    throw CameraAccessException(CameraAccessException.CAMERA_ERROR)
+                }
+            }
+        val filter = ExtensionCameraFilter(ExtensionMode.BOKEH)
+
+        assertThat(
+                filter.filter(
+                    listOf(
+                        runtimeFailingCamera,
+                        assertionFailingCamera,
+                        accessExceptionFailingCamera,
+                    )
+                )
+            )
+            .isEmpty()
+        assertThat(filter.getCameraConfig(runtimeFailingCamera)).isNull()
+        assertThat(filter.getCameraConfig(assertionFailingCamera)).isNull()
+        assertThat(filter.getCameraConfig(accessExceptionFailingCamera)).isNull()
     }
 }

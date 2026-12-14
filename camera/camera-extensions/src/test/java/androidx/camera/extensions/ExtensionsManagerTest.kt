@@ -18,12 +18,15 @@ package androidx.camera.extensions
 
 import android.content.Context
 import android.graphics.ImageFormat
+import android.hardware.camera2.CameraAccessException
 import android.util.Range
 import android.util.Size
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraProvider
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.impl.CameraExtensionMode
+import androidx.camera.core.impl.CameraInfoInternal
+import androidx.camera.core.impl.ForwardingCameraInfo
 import androidx.camera.core.impl.QuirkSettings
 import androidx.camera.core.impl.QuirkSettingsHolder
 import androidx.camera.core.internal.utils.SizeUtil
@@ -32,12 +35,17 @@ import androidx.camera.testing.impl.fakes.FakeCameraExtensionCapabilities
 import androidx.camera.testing.impl.fakes.FakeCameraExtensionCapabilities.CaptureConfig
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.internal.DoNotInstrument
@@ -54,9 +62,17 @@ class ExtensionsManagerTest {
     fun tearDown() {
         ShadowBuild.reset()
         reloadDeviceQuirks()
-        if (::extensionsManager.isInitialized) {
-            extensionsManager.shutdown()[10000, TimeUnit.MILLISECONDS]
-        }
+        val shutdownFuture =
+            if (::extensionsManager.isInitialized) {
+                extensionsManager.shutdown()
+            } else {
+                ExtensionsManager(
+                        ExtensionsManager.ExtensionsAvailability.NONE,
+                        createFakeCameraProvider(),
+                    )
+                    .shutdown()
+            }
+        shutdownFuture[10000, TimeUnit.MILLISECONDS]
     }
 
     @Test
@@ -293,15 +309,490 @@ class ExtensionsManagerTest {
             .isTrue()
     }
 
+    @Test
+    fun getInstanceAsync_doesNotBlockCallerThread() {
+        val startedLatch = CountDownLatch(1)
+        val releaseLatch = CountDownLatch(1)
+        val queryThread = AtomicReference<Thread>()
+        val callerThread = Thread.currentThread()
+        val cameraInfo =
+            createCameraInfo(
+                cameraId = "0",
+                supportedExtensions = setOf(CameraExtensionMode.BOKEH),
+            ) { extensions ->
+                queryThread.set(Thread.currentThread())
+                startedLatch.countDown()
+                check(releaseLatch.await(5, TimeUnit.SECONDS))
+                extensions
+            }
+
+        try {
+            val future =
+                ExtensionsManager.getInstanceAsync(context, createFakeCameraProvider(cameraInfo))
+            assertThat(future.isDone).isFalse()
+            assertThat(startedLatch.await(5, TimeUnit.SECONDS)).isTrue()
+            assertThat(queryThread.get()).isNotSameInstanceAs(callerThread)
+            assertThat(future.isDone).isFalse()
+
+            releaseLatch.countDown()
+            extensionsManager = future[5, TimeUnit.SECONDS]
+            assertThat(
+                    extensionsManager.isExtensionAvailable(
+                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        ExtensionMode.BOKEH,
+                    )
+                )
+                .isTrue()
+        } finally {
+            releaseLatch.countDown()
+        }
+    }
+
+    @Test
+    fun getInstanceAsync_preWarmsAllAvailableCameras() = runBlocking {
+        val backQueries = AtomicInteger(0)
+        val frontQueries = AtomicInteger(0)
+        val backModeQueries = mutableSetOf<Int>()
+        val frontModeQueries = mutableSetOf<Int>()
+        val backCamera =
+            createCameraInfo(
+                cameraId = "0",
+                lensFacing = CameraSelector.LENS_FACING_BACK,
+                supportedExtensions = setOf(CameraExtensionMode.BOKEH, 100),
+                onQuerySupportedExtensions = { extensions ->
+                    backQueries.incrementAndGet()
+                    extensions
+                },
+                onIsExtensionSupported = { mode, extensions ->
+                    backModeQueries.add(mode)
+                    extensions.contains(mode)
+                },
+            )
+        val frontCamera =
+            createCameraInfo(
+                cameraId = "1",
+                lensFacing = CameraSelector.LENS_FACING_FRONT,
+                supportedExtensions = setOf(CameraExtensionMode.NIGHT),
+                onQuerySupportedExtensions = { extensions ->
+                    frontQueries.incrementAndGet()
+                    extensions
+                },
+                onIsExtensionSupported = { mode, extensions ->
+                    frontModeQueries.add(mode)
+                    extensions.contains(mode)
+                },
+            )
+
+        extensionsManager =
+            ExtensionsManager.getInstance(
+                context,
+                createFakeCameraProvider(backCamera, frontCamera),
+            )
+
+        assertThat(backQueries.get()).isEqualTo(1)
+        assertThat(frontQueries.get()).isEqualTo(1)
+        val standardModes =
+            setOf(
+                ExtensionMode.BOKEH,
+                ExtensionMode.HDR,
+                ExtensionMode.NIGHT,
+                ExtensionMode.FACE_RETOUCH,
+                ExtensionMode.AUTO,
+            )
+        assertThat(backModeQueries).containsAtLeastElementsIn(standardModes + 100)
+        assertThat(frontModeQueries).containsAtLeastElementsIn(standardModes)
+        assertThat(
+                extensionsManager.isExtensionAvailable(
+                    CameraSelector.DEFAULT_FRONT_CAMERA,
+                    ExtensionMode.NIGHT,
+                )
+            )
+            .isTrue()
+    }
+
+    @Test
+    fun getInstanceAsync_cancellingCallerFutureDoesNotCancelSharedInit() {
+        val startedLatch = CountDownLatch(1)
+        val releaseLatch = CountDownLatch(1)
+        val cameraInfo =
+            createCameraInfo(
+                cameraId = "0",
+                supportedExtensions = setOf(CameraExtensionMode.BOKEH),
+            ) { extensions ->
+                startedLatch.countDown()
+                releaseLatch.await(5, TimeUnit.SECONDS)
+                extensions
+            }
+        val provider = createFakeCameraProvider(cameraInfo)
+
+        try {
+            val future1 = ExtensionsManager.getInstanceAsync(context, provider)
+            val future2 = ExtensionsManager.getInstanceAsync(context, provider)
+            assertThat(startedLatch.await(5, TimeUnit.SECONDS)).isTrue()
+
+            future1.cancel(true)
+            assertThat(future1.isCancelled).isTrue()
+            assertThat(future2.isCancelled).isFalse()
+
+            releaseLatch.countDown()
+            extensionsManager = future2[5, TimeUnit.SECONDS]
+            assertThat(
+                    extensionsManager.isExtensionAvailable(
+                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        ExtensionMode.BOKEH,
+                    )
+                )
+                .isTrue()
+            assertThat(ExtensionsManager.getInstanceAsync(context, provider)[5, TimeUnit.SECONDS])
+                .isSameInstanceAs(extensionsManager)
+        } finally {
+            releaseLatch.countDown()
+        }
+    }
+
+    @Test
+    fun shutdown_whileInitInFlight_doesNotDeadlockAndResetsState() {
+        val startedLatch = CountDownLatch(1)
+        val releaseLatch = CountDownLatch(1)
+        val queryCount = AtomicInteger(0)
+        val cameraInfo =
+            createCameraInfo(
+                cameraId = "0",
+                supportedExtensions = setOf(CameraExtensionMode.BOKEH),
+            ) { extensions ->
+                if (queryCount.incrementAndGet() == 1) {
+                    startedLatch.countDown()
+                    releaseLatch.await(5, TimeUnit.SECONDS)
+                }
+                extensions
+            }
+        val provider = createFakeCameraProvider(cameraInfo)
+
+        try {
+            val initFuture = ExtensionsManager.getInstanceAsync(context, provider)
+            assertThat(startedLatch.await(5, TimeUnit.SECONDS)).isTrue()
+
+            val shutdownFuture =
+                ExtensionsManager(ExtensionsManager.ExtensionsAvailability.NONE, provider)
+                    .shutdown()
+            assertThat(shutdownFuture.isDone).isFalse()
+
+            assertThrows(IllegalStateException::class.java) {
+                ExtensionsManager.getInstanceAsync(context, provider)
+            }
+
+            releaseLatch.countDown()
+            shutdownFuture[5, TimeUnit.SECONDS]
+            val firstManager = initFuture[5, TimeUnit.SECONDS]
+            assertThat(firstManager).isNotNull()
+
+            extensionsManager =
+                ExtensionsManager.getInstanceAsync(context, provider)[5, TimeUnit.SECONDS]
+            assertThat(extensionsManager).isNotSameInstanceAs(firstManager)
+            assertThat(queryCount.get()).isEqualTo(2)
+            assertThat(
+                    extensionsManager.isExtensionAvailable(
+                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        ExtensionMode.BOKEH,
+                    )
+                )
+                .isTrue()
+        } finally {
+            releaseLatch.countDown()
+        }
+    }
+
+    @Test
+    fun shutdown_cancellingCallerFutureDoesNotCancelSharedDeinit() {
+        val startedLatch = CountDownLatch(1)
+        val releaseLatch = CountDownLatch(1)
+        val cameraInfo =
+            createCameraInfo(
+                cameraId = "0",
+                supportedExtensions = setOf(CameraExtensionMode.BOKEH),
+            ) { extensions ->
+                startedLatch.countDown()
+                releaseLatch.await(5, TimeUnit.SECONDS)
+                extensions
+            }
+        val provider = createFakeCameraProvider(cameraInfo)
+
+        try {
+            val initFuture = ExtensionsManager.getInstanceAsync(context, provider)
+            assertThat(startedLatch.await(5, TimeUnit.SECONDS)).isTrue()
+
+            val managerStub =
+                ExtensionsManager(ExtensionsManager.ExtensionsAvailability.NONE, provider)
+            val shutdownFuture1 = managerStub.shutdown()
+            val shutdownFuture2 = managerStub.shutdown()
+
+            shutdownFuture1.cancel(true)
+            assertThat(shutdownFuture1.isCancelled).isTrue()
+            assertThat(shutdownFuture2.isCancelled).isFalse()
+
+            releaseLatch.countDown()
+            shutdownFuture2[5, TimeUnit.SECONDS]
+            assertThat(initFuture[5, TimeUnit.SECONDS]).isNotNull()
+        } finally {
+            releaseLatch.countDown()
+        }
+    }
+
+    @Test
+    fun getInstanceAsync_runtimeExceptionOnAllCameras_degradesToNone() = runBlocking {
+        val failingCamera =
+            createCameraInfo(cameraId = "0") {
+                throw IllegalStateException("Simulated proxy failure")
+            }
+
+        extensionsManager =
+            ExtensionsManager.getInstance(context, createFakeCameraProvider(failingCamera))
+
+        assertThat(extensionsManager.extensionsAvailability)
+            .isEqualTo(ExtensionsManager.ExtensionsAvailability.NONE)
+        assertThat(
+                extensionsManager.isExtensionAvailable(
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    ExtensionMode.BOKEH,
+                )
+            )
+            .isFalse()
+    }
+
+    @Test
+    fun getInstanceAsync_runtimeExceptionOnOneCamera_preservesOtherCameras() = runBlocking {
+        val failingBackQueries = AtomicInteger(0)
+        val backModeQueries = AtomicInteger(0)
+        val failingBackCamera =
+            createCameraInfo(
+                cameraId = "0",
+                lensFacing = CameraSelector.LENS_FACING_BACK,
+                supportedExtensions = setOf(CameraExtensionMode.BOKEH),
+                onIsExtensionSupported = { _, _ ->
+                    backModeQueries.incrementAndGet()
+                    true
+                },
+            ) {
+                failingBackQueries.incrementAndGet()
+                throw IllegalStateException("Simulated proxy failure")
+            }
+        val workingFrontCamera =
+            FakeCameraInfoInternal("1", CameraSelector.LENS_FACING_FRONT).apply {
+                setSupportedExtensions(setOf(CameraExtensionMode.NIGHT))
+            }
+
+        extensionsManager =
+            ExtensionsManager.getInstance(
+                context,
+                createFakeCameraProvider(failingBackCamera, workingFrontCamera),
+            )
+
+        assertThat(
+                extensionsManager.isExtensionAvailable(
+                    CameraSelector.DEFAULT_FRONT_CAMERA,
+                    ExtensionMode.NIGHT,
+                )
+            )
+            .isTrue()
+        assertThat(
+                extensionsManager.isExtensionAvailable(
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    ExtensionMode.BOKEH,
+                )
+            )
+            .isFalse()
+        assertThat(failingBackQueries.get()).isEqualTo(1)
+        assertThat(backModeQueries.get()).isEqualTo(0)
+    }
+
+    @Test
+    fun getInstanceAsync_assertionErrorOnCamera_degradesToNone() = runBlocking {
+        val failingCamera =
+            createCameraInfo(cameraId = "0") { throw AssertionError("Simulated IPC assertion") }
+
+        extensionsManager =
+            ExtensionsManager.getInstance(context, createFakeCameraProvider(failingCamera))
+
+        assertThat(extensionsManager.extensionsAvailability)
+            .isEqualTo(ExtensionsManager.ExtensionsAvailability.NONE)
+        assertThat(
+                extensionsManager.isExtensionAvailable(
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    ExtensionMode.BOKEH,
+                )
+            )
+            .isFalse()
+    }
+
+    @Test
+    fun getInstanceAsync_cameraAccessExceptionOnOneCamera_preservesOtherCameras() = runBlocking {
+        val failingBackQueries = AtomicInteger(0)
+        val backModeQueries = AtomicInteger(0)
+        val failingBackCamera =
+            createCameraInfo(
+                cameraId = "0",
+                lensFacing = CameraSelector.LENS_FACING_BACK,
+                supportedExtensions = setOf(CameraExtensionMode.BOKEH),
+                onIsExtensionSupported = { _, _ ->
+                    backModeQueries.incrementAndGet()
+                    true
+                },
+            ) {
+                failingBackQueries.incrementAndGet()
+                throw CameraAccessException(CameraAccessException.CAMERA_ERROR)
+            }
+        val workingFrontCamera =
+            FakeCameraInfoInternal("1", CameraSelector.LENS_FACING_FRONT).apply {
+                setSupportedExtensions(setOf(CameraExtensionMode.NIGHT))
+            }
+
+        extensionsManager =
+            ExtensionsManager.getInstance(
+                context,
+                createFakeCameraProvider(failingBackCamera, workingFrontCamera),
+            )
+
+        assertThat(
+                extensionsManager.isExtensionAvailable(
+                    CameraSelector.DEFAULT_FRONT_CAMERA,
+                    ExtensionMode.NIGHT,
+                )
+            )
+            .isTrue()
+        assertThat(
+                extensionsManager.isExtensionAvailable(
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    ExtensionMode.BOKEH,
+                )
+            )
+            .isFalse()
+        assertThat(failingBackQueries.get()).isEqualTo(1)
+        assertThat(backModeQueries.get()).isEqualTo(0)
+    }
+
+    @Test
+    fun getInstanceAsync_isExtensionSupportedFailure_cachesUnavailableModeAndPreservesOtherModes() =
+        runBlocking {
+            val nightQueries = AtomicInteger(0)
+            val cameraInfo =
+                createCameraInfo(
+                    cameraId = "0",
+                    supportedExtensions = setOf(CameraExtensionMode.BOKEH),
+                    onIsExtensionSupported = { mode, extensions ->
+                        if (mode == ExtensionMode.NIGHT) {
+                            nightQueries.incrementAndGet()
+                            throw CameraAccessException(CameraAccessException.CAMERA_ERROR)
+                        }
+                        extensions.contains(mode)
+                    },
+                )
+
+            extensionsManager =
+                ExtensionsManager.getInstance(context, createFakeCameraProvider(cameraInfo))
+
+            assertThat(
+                    extensionsManager.isExtensionAvailable(
+                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        ExtensionMode.BOKEH,
+                    )
+                )
+                .isTrue()
+            assertThat(
+                    extensionsManager.isExtensionAvailable(
+                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        ExtensionMode.NIGHT,
+                    )
+                )
+                .isFalse()
+            assertThat(nightQueries.get()).isEqualTo(1)
+        }
+
+    @Test
+    fun getInstanceAsync_nonAssertionError_resetsStateAndPropagates() {
+        val expectedError = Error("Simulated fatal error")
+        val failingCamera = createCameraInfo(cameraId = "0") { throw expectedError }
+
+        val exception =
+            assertThrows(ExecutionException::class.java) {
+                ExtensionsManager.getInstanceAsync(
+                        context,
+                        createFakeCameraProvider(failingCamera),
+                    )[5, TimeUnit.SECONDS]
+            }
+        assertThat(exception.cause).isSameInstanceAs(expectedError)
+
+        val validCamera =
+            FakeCameraInfoInternal("0").apply {
+                setSupportedExtensions(setOf(CameraExtensionMode.BOKEH))
+            }
+        extensionsManager =
+            ExtensionsManager.getInstanceAsync(context, createFakeCameraProvider(validCamera))[
+                    5, TimeUnit.SECONDS]
+        assertThat(
+                extensionsManager.isExtensionAvailable(
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    ExtensionMode.BOKEH,
+                )
+            )
+            .isTrue()
+    }
+
+    @Test
+    fun getInstanceAsync_fatalFailure_resetsStateAndAllowsRetry() {
+        val invalidProvider = createFakeCameraProvider(mock(CameraInfo::class.java))
+        val failedFuture = ExtensionsManager.getInstanceAsync(context, invalidProvider)
+
+        val exception =
+            assertThrows(ExecutionException::class.java) { failedFuture[5, TimeUnit.SECONDS] }
+        assertThat(exception.cause).isInstanceOf(IllegalArgumentException::class.java)
+
+        val validCamera =
+            FakeCameraInfoInternal("0").apply {
+                setSupportedExtensions(setOf(CameraExtensionMode.BOKEH))
+            }
+        extensionsManager =
+            ExtensionsManager.getInstanceAsync(context, createFakeCameraProvider(validCamera))[
+                    5, TimeUnit.SECONDS]
+        assertThat(
+                extensionsManager.isExtensionAvailable(
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    ExtensionMode.BOKEH,
+                )
+            )
+            .isTrue()
+    }
+
+    private fun createCameraInfo(
+        cameraId: String,
+        @CameraSelector.LensFacing lensFacing: Int = CameraSelector.LENS_FACING_BACK,
+        supportedExtensions: Set<Int> = emptySet(),
+        onIsExtensionSupported: (Int, Set<Int>) -> Boolean = { mode, extensions ->
+            extensions.contains(mode)
+        },
+        onQuerySupportedExtensions: (Set<Int>) -> Set<Int> = { it },
+    ): CameraInfoInternal {
+        val delegate =
+            FakeCameraInfoInternal(cameraId, lensFacing).apply {
+                setSupportedExtensions(supportedExtensions)
+            }
+        return object : ForwardingCameraInfo(delegate) {
+            override fun getSupportedExtensions(): Set<Int> =
+                onQuerySupportedExtensions(delegate.supportedExtensions)
+
+            override fun isExtensionSupported(extensionMode: Int): Boolean =
+                onIsExtensionSupported(extensionMode, delegate.supportedExtensions)
+        }
+    }
+
     private fun reloadDeviceQuirks() {
         QuirkSettingsHolder.instance().set(QuirkSettings.withAllQuirksDisabled())
         QuirkSettingsHolder.instance().set(QuirkSettings.withDefaultBehavior())
     }
 
-    private fun createFakeCameraProvider(cameraInfo: CameraInfo) =
+    private fun createFakeCameraProvider(vararg cameraInfos: CameraInfo) =
         object : CameraProvider {
             override val availableCameraInfos: List<CameraInfo>
-                get() = listOf(cameraInfo)
+                get() = cameraInfos.toList()
 
             override val availableConcurrentCameraInfos: List<List<CameraInfo>>
                 get() = emptyList()
@@ -310,6 +801,7 @@ class ExtensionsManagerTest {
 
             override fun hasCamera(cameraSelector: CameraSelector): Boolean = true
 
-            override fun getCameraInfo(cameraSelector: CameraSelector): CameraInfo = cameraInfo
+            override fun getCameraInfo(cameraSelector: CameraSelector): CameraInfo =
+                cameraInfos.first()
         }
 }
