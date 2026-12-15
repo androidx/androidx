@@ -26,7 +26,6 @@ import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.test.base.GridScreenshotUI
 import androidx.compose.remote.player.compose.test.utils.RemoteScreenshotTestRule
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
@@ -83,7 +82,7 @@ class RemoteFitBoxTest {
             )
         gridScreenshotUI.GridContent(
             getLayoutAlignmentUIs(alignments),
-            layoutDirection = LayoutDirection.Rtl,
+            layoutDirection = RemoteLayoutDirection.Rtl,
         )
     }
 
@@ -120,7 +119,7 @@ class RemoteFitBoxTest {
             )
         gridScreenshotUI.GridContent(
             getLayoutAlignmentUIs(alignments),
-            layoutDirection = LayoutDirection.Rtl,
+            layoutDirection = RemoteLayoutDirection.Rtl,
         )
     }
 

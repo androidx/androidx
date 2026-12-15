@@ -371,10 +371,6 @@ private fun withAndroidLocals(
                     creationDisplayInfo.fontScale,
                 ),
             LocalLayoutDirection provides layoutDirection,
-            LocalRemoteLayoutDirection providesComputed
-                {
-                    LocalLayoutDirection.currentValue.toRemoteLayoutDirection()
-                },
             LocalLifecycleOwner provides lifecycleOwner,
             LocalSavedStateRegistryOwner provides lifecycleOwner,
             LocalSaveableStateRegistry provides saveableStateRegistry,

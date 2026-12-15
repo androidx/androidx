@@ -37,7 +37,6 @@ import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationCompos
 import androidx.compose.remote.creation.compose.RemoteCreationComposeFlags
 import androidx.compose.remote.creation.compose.capture.headless.SnapshotWriteMonitor
 import androidx.compose.remote.creation.compose.capture.headless.onCaptureAwaitingWriteDelivery
-import androidx.compose.remote.creation.compose.layout.RemoteArrangement
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
@@ -67,7 +66,6 @@ import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import androidx.compose.remote.player.core.RemoteDocument
 import androidx.compose.remote.player.view.RemoteComposePlayer
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -81,8 +79,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -1913,96 +1909,6 @@ class CaptureRemoteDocumentTest {
 
             assertEquals(RemoteLayoutDirection.Rtl, observedDirection)
             assertTrue(bytes.toCoreDocument().docInfo.mNumberOfOps > 0)
-        }
-
-    @Test
-    fun captureSingleRemoteDocument_subtreeLocalLayoutDirection_propagatesAndSupportsRemoteOverride() =
-        runTest(UnconfinedTestDispatcher()) {
-            val displayInfo = RemoteCreationDisplayInfo(200, 200, 160, 1f)
-            var rootDirection: RemoteLayoutDirection? = null
-            var rtlSubtreeDirection: RemoteLayoutDirection? = null
-            var nestedUiLtrDirection: RemoteLayoutDirection? = null
-            var nestedRemoteOverrideDirection: RemoteLayoutDirection? = null
-
-            val captured =
-                captureSingleRemoteDocument(
-                    context = context,
-                    creationDisplayInfo = displayInfo,
-                    layoutDirection = RemoteLayoutDirection.Ltr,
-                ) {
-                    rootDirection = LocalRemoteLayoutDirection.current
-                    RemoteColumn(modifier = RemoteModifier.fillMaxSize()) {
-                        CompositionLocalProvider(
-                            LocalLayoutDirection provides LayoutDirection.Rtl
-                        ) {
-                            rtlSubtreeDirection = LocalRemoteLayoutDirection.current
-                            RemoteRow(
-                                modifier = RemoteModifier.fillMaxWidth().height(100.rdp),
-                                horizontalArrangement = RemoteArrangement.Start,
-                            ) {
-                                RemoteBox(modifier = RemoteModifier.width(60.rdp).fillMaxHeight())
-                                RemoteBox(modifier = RemoteModifier.width(40.rdp).fillMaxHeight())
-                            }
-                            CompositionLocalProvider(
-                                LocalLayoutDirection provides LayoutDirection.Ltr
-                            ) {
-                                nestedUiLtrDirection = LocalRemoteLayoutDirection.current
-                            }
-                            CompositionLocalProvider(
-                                LocalRemoteLayoutDirection provides RemoteLayoutDirection.Ltr
-                            ) {
-                                nestedRemoteOverrideDirection = LocalRemoteLayoutDirection.current
-                                RemoteRow(
-                                    modifier = RemoteModifier.fillMaxWidth().height(100.rdp),
-                                    horizontalArrangement = RemoteArrangement.Start,
-                                ) {
-                                    RemoteBox(
-                                        modifier = RemoteModifier.width(60.rdp).fillMaxHeight()
-                                    )
-                                    RemoteBox(
-                                        modifier = RemoteModifier.width(40.rdp).fillMaxHeight()
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-            assertEquals(RemoteLayoutDirection.Ltr, rootDirection)
-            assertEquals(RemoteLayoutDirection.Rtl, rtlSubtreeDirection)
-            assertEquals(RemoteLayoutDirection.Ltr, nestedUiLtrDirection)
-            assertEquals(RemoteLayoutDirection.Ltr, nestedRemoteOverrideDirection)
-
-            val player = RemoteComposePlayer(context)
-            player.setDocument(RemoteDocument(captured.bytes))
-            player.setUseChoreographer(false)
-            player.measure(
-                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
-            )
-            player.layout(0, 0, 200, 200)
-            player.draw(
-                android.graphics.Canvas(Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888))
-            )
-
-            val root = player.document.document.rootLayoutComponent!!
-            val column = root.list.first { it is LayoutComponent } as LayoutComponent
-            val rtlRow = column.childrenComponents[0] as LayoutComponent
-            val ltrOverrideRow = column.childrenComponents[1] as LayoutComponent
-
-            // In RTL Row (width 200, Start arrangement), RemoteRow reverses children [40, 60] and
-            // aligns to End: 40dp child at x = 100, 60dp child at x = 140.
-            assertEquals(40f, rtlRow.childrenComponents[0].width)
-            assertEquals(100f, rtlRow.childrenComponents[0].x)
-            assertEquals(60f, rtlRow.childrenComponents[1].width)
-            assertEquals(140f, rtlRow.childrenComponents[1].x)
-
-            // Explicit LocalRemoteLayoutDirection.Ltr overrides outer LocalLayoutDirection.Rtl:
-            // 60dp child at x = 0, 40dp child at x = 60.
-            assertEquals(60f, ltrOverrideRow.childrenComponents[0].width)
-            assertEquals(0f, ltrOverrideRow.childrenComponents[0].x)
-            assertEquals(40f, ltrOverrideRow.childrenComponents[1].width)
-            assertEquals(60f, ltrOverrideRow.childrenComponents[1].x)
         }
 
     @Test

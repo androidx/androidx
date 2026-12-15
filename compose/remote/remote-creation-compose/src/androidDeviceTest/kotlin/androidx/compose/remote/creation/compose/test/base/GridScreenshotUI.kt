@@ -16,10 +16,12 @@
 
 package androidx.compose.remote.creation.compose.test.base
 
+import androidx.compose.remote.creation.compose.capture.LocalRemoteLayoutDirection
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
 import androidx.compose.remote.creation.compose.layout.RemoteRow
 import androidx.compose.remote.creation.compose.layout.RemoteText
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
@@ -34,9 +36,7 @@ import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.remote.creation.compose.state.rsp
 import androidx.compose.remote.creation.compose.text.RemoteTextOverflow
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.test.DeviceConfigurationOverride
-import androidx.compose.ui.test.LayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 
 /** Class to provide a single UI composed of many other smaller UIs, displayed on a grid. */
 class GridScreenshotUI(
@@ -52,7 +52,7 @@ class GridScreenshotUI(
     @RemoteComposable
     fun GridContent(
         innerContentList: List<Pair<String, @RemoteComposable @Composable () -> Unit>>,
-        layoutDirection: LayoutDirection? = null,
+        layoutDirection: RemoteLayoutDirection? = null,
     ) {
         val chunkedContents = innerContentList.chunked(itemsPerRow)
         RemoteColumn {
@@ -69,11 +69,8 @@ class GridScreenshotUI(
                             )
                             if (layoutDirection != null) {
                                 outerContainer(ContainerSize, RemoteModifier) {
-                                    DeviceConfigurationOverride(
-                                        override =
-                                            DeviceConfigurationOverride.LayoutDirection(
-                                                layoutDirection
-                                            ),
+                                    CompositionLocalProvider(
+                                        LocalRemoteLayoutDirection provides layoutDirection,
                                         content = content,
                                     )
                                 }
