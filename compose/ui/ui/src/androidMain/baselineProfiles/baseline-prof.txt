@@ -177,6 +177,7 @@ HSPLandroidx/compose/ui/semantics/SemanticsOwner;->**(**)**
 HSPLandroidx/compose/ui/semantics/SemanticsProperties**->**(**)**
 HSPLandroidx/compose/ui/semantics/SemanticsPropertiesKt**->**(**)**
 HSPLandroidx/compose/ui/semantics/SemanticsPropertyKey**->**(**)**
+HSPLandroidx/compose/ui/semantics/BandedSemanticsRegion;->**(**)**
 HSPLandroidx/compose/ui/semantics/SemanticsSort**->**(**)**
 HSPLandroidx/compose/ui/semantics/SemanticsWrapper;->**(**)**
 #

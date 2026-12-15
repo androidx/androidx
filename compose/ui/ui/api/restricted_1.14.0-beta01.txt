@@ -81,6 +81,7 @@ package androidx.compose.ui {
     property public boolean isNestedScrollInteropViewHolderFixEnabled;
     property public boolean isOutOfFrameSchedulerForTextInputEventsEnabled;
     property public boolean isPointerInteropFilterNodeEnabled;
+    property public boolean isPureKotlinSemanticsRegionEnabled;
     property public boolean isScrollAccessibilityFocusEventEnabled;
     property public boolean isSkipRedundantRestartInputOnInitialFocusEnabled;
     field public static final androidx.compose.ui.AndroidComposeUiFlags INSTANCE;
@@ -93,6 +94,7 @@ package androidx.compose.ui {
     field public static boolean isNestedScrollInteropViewHolderFixEnabled;
     field public static boolean isOutOfFrameSchedulerForTextInputEventsEnabled;
     field public static boolean isPointerInteropFilterNodeEnabled;
+    field public static boolean isPureKotlinSemanticsRegionEnabled;
     field public static boolean isScrollAccessibilityFocusEventEnabled;
     field public static boolean isSkipRedundantRestartInputOnInitialFocusEnabled;
   }

@@ -150,4 +150,14 @@ public object AndroidComposeUiFlags {
     @field:Suppress("MutableBareField")
     @JvmField
     public var isContentCaptureV2Enabled: Boolean = false
+
+    /**
+     * Enables the pure-Kotlin banded integer-rectangle implementation of `SemanticsRegion` on
+     * Android instead of wrapping `android.graphics.Region` over JNI during accessibility and
+     * ContentCapture semantics traversals.
+     */
+    // TODO(b/597255111): Cleanup once proven stable.
+    @field:Suppress("MutableBareField")
+    @JvmField
+    public var isPureKotlinSemanticsRegionEnabled: Boolean = true
 }
