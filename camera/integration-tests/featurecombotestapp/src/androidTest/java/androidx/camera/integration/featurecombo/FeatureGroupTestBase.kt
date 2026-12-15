@@ -104,14 +104,14 @@ open class FeatureGroupTestBase(
     private val implName: String,
     private val cameraXConfig: CameraXConfig,
 ) {
-    @get:Rule
+    @get:Rule(order = 0) val wakelockEmptyActivityRule = WakelockEmptyActivityRule()
+
+    @get:Rule(order = 1)
     val useCamera =
         CameraUtil.grantCameraPermissionAndPreTestAndPostTest(
             PRE_TEST_CAMERA,
             PRE_TEST_CAMERA_ID_LIST,
         )
-
-    @get:Rule val wakelockEmptyActivityRule = WakelockEmptyActivityRule()
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     protected lateinit var cameraProvider: ProcessCameraProvider
