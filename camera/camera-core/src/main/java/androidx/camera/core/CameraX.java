@@ -42,12 +42,15 @@ import androidx.arch.core.util.Function;
 import androidx.camera.core.concurrent.CameraCoordinator;
 import androidx.camera.core.impl.CameraDeviceSurfaceManager;
 import androidx.camera.core.impl.CameraFactory;
+import androidx.camera.core.impl.CameraInfoInternal;
 import androidx.camera.core.impl.CameraInternal;
 import androidx.camera.core.impl.CameraPresenceProvider;
 import androidx.camera.core.impl.CameraProviderExecutionState;
 import androidx.camera.core.impl.CameraRepository;
 import androidx.camera.core.impl.CameraThreadConfig;
 import androidx.camera.core.impl.CameraValidator;
+import androidx.camera.core.impl.CameraXComponentInitializer;
+import androidx.camera.core.impl.CameraXComponentInitializers;
 import androidx.camera.core.impl.MetadataHolderService;
 import androidx.camera.core.impl.QuirkSettings;
 import androidx.camera.core.impl.QuirkSettingsHolder;
@@ -55,6 +58,7 @@ import androidx.camera.core.impl.QuirkSettingsLoader;
 import androidx.camera.core.impl.UseCaseConfigFactory;
 import androidx.camera.core.impl.utils.ContextUtil;
 import androidx.camera.core.impl.utils.executor.CameraXExecutors;
+import androidx.camera.core.impl.utils.futures.FutureCallback;
 import androidx.camera.core.impl.utils.futures.Futures;
 import androidx.camera.core.internal.StreamSpecsCalculator;
 import androidx.camera.core.internal.StreamSpecsCalculatorImpl;
@@ -72,9 +76,14 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Main interface for accessing CameraX library.
@@ -95,6 +104,7 @@ public final class CameraX {
     private final CameraXConfig mCameraXConfig;
 
     private final Executor mCameraExecutor;
+    private final ComponentInitializerExecutor mComponentInitializerExecutor;
     private final Handler mSchedulerHandler;
     private final @Nullable HandlerThread mSchedulerThread;
     private CameraFactory mCameraFactory;
@@ -104,6 +114,11 @@ public final class CameraX {
     private CameraUseCaseAdapterProvider mCameraUseCaseAdapterProvider;
     private final RetryPolicy mRetryPolicy;
     private final ListenableFuture<Void> mInitInternalFuture;
+    // Completes once a started notification of the component initializers has finished. Shutdown
+    // waits for it, so that the initializers don't use cameras that are shut down.
+    @GuardedBy("mInitializeLock")
+    private ListenableFuture<Void> mComponentInitializersNotifiedFuture =
+            Futures.immediateFuture(null);
     private final CameraPresenceProvider mCameraPresenceProvider;
     private final Lazy<RotationProvider> mRotationProvider;
 
@@ -154,6 +169,7 @@ public final class CameraX {
         Executor executor = mCameraXConfig.getCameraExecutor(null);
         Handler schedulerHandler = mCameraXConfig.getSchedulerHandler(null);
         mCameraExecutor = executor == null ? new CameraExecutor() : executor;
+        mComponentInitializerExecutor = new ComponentInitializerExecutor(executor);
         if (schedulerHandler == null) {
             mSchedulerThread = new HandlerThread(CameraXThreads.TAG + "scheduler",
                     Process.THREAD_PRIORITY_BACKGROUND);
@@ -176,6 +192,67 @@ public final class CameraX {
         mRotationProvider = LazyKt.lazy(() -> new RotationProvider(appContext));
 
         mInitInternalFuture = initInternal(appContext);
+        // Initializers only do process-wide work, so they get the plain application context
+        // without the caller's attribution tag or device ID.
+        notifyComponentInitializersOnInitialized(context.getApplicationContext());
+    }
+
+    /**
+     * Notifies the {@link androidx.camera.core.impl.CameraXComponentInitializer}s registered by
+     * other CameraX artifacts once this instance has initialized successfully.
+     *
+     * <p>This runs on the camera executor, which already runs the initialization. Loading the
+     * initializer classes by reflection shouldn't run on the caller's thread, but it's quick enough
+     * for the camera executor.
+     */
+    private void notifyComponentInitializersOnInitialized(@NonNull Context appContext) {
+        Futures.addCallback(mInitInternalFuture, new FutureCallback<Void>() {
+            @Override
+            public void onSuccess(@Nullable Void result) {
+                // The notification is best-effort and runs on the camera executor, where an
+                // uncaught exception would crash the app, so failures are only logged.
+                AtomicReference<CallbackToFutureAdapter.Completer<Void>> notifiedCompleter =
+                        new AtomicReference<>();
+                try {
+                    List<CameraInfoInternal> cameraInfos = new ArrayList<>();
+                    // Check the state and read the cameras together, so that the cameras are
+                    // those of an instance that hasn't started to shut down.
+                    synchronized (mInitializeLock) {
+                        // CameraX may have been shut down before this callback runs. Shutdown
+                        // doesn't wait for this callback to start, since the camera executor may
+                        // be blocked by the caller of shutdown, e.g. in tests.
+                        if (mInitState != InternalInitState.INITIALIZED) {
+                            return;
+                        }
+                        for (CameraInternal camera : mCameraRepository.getCameras()) {
+                            cameraInfos.add(camera.getCameraInfoInternal());
+                        }
+                        mComponentInitializersNotifiedFuture = CallbackToFutureAdapter.getFuture(
+                                completer -> {
+                                    notifiedCompleter.set(completer);
+                                    return "CameraX notifyComponentInitializers";
+                                });
+                    }
+                    // Initializers run outside the lock since they are external code.
+                    CameraXComponentInitializers.notifyCameraXInitialized(
+                            new CameraXComponentInitializer.InitializationInfo(appContext,
+                                    Collections.unmodifiableList(cameraInfos),
+                                    mComponentInitializerExecutor));
+                } catch (RuntimeException | LinkageError e) {
+                    Logger.w(TAG, "Failed to notify the component initializers.", e);
+                } finally {
+                    CallbackToFutureAdapter.Completer<Void> completer = notifiedCompleter.get();
+                    if (completer != null) {
+                        completer.set(null);
+                    }
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Throwable t) {
+                // Initializers only run after a successful initialization.
+            }
+        }, mCameraExecutor);
     }
 
     /**
@@ -615,7 +692,9 @@ public final class CameraX {
             switch (mInitState) {
                 case UNINITIALIZED:
                     mInitState = InternalInitState.SHUTDOWN;
-                    return Futures.immediateFuture(null);
+                    // No initializer has run, so the executor has no thread and this future is
+                    // already complete.
+                    return mComponentInitializerExecutor.shutdown();
 
                 case INITIALIZING:
                     mSchedulerHandler.removeCallbacksAndMessages(mRetryToken);
@@ -626,9 +705,25 @@ public final class CameraX {
                 case INITIALIZED:
                     mInitState = InternalInitState.SHUTDOWN;
                     decreaseMinLogLevelReference(mMinLogLevel);
+                    // Stop the component initializers' background work right away: new tasks are
+                    // rejected from now on. The cameras are shut down once a started notification
+                    // has finished, so that it doesn't read the cameras while they're shut down.
+                    // Tasks that already run aren't waited for before that, since they may finish
+                    // on a thread that has to post to a camera executor that the caller of
+                    // shutdown blocks, e.g. in tests. They only read camera info and stop at their
+                    // next step, and the shutdown completes once they have finished.
+                    ListenableFuture<Void> componentInitializersNotified =
+                            mComponentInitializersNotifiedFuture;
+                    ListenableFuture<Void> componentInitializersStopped =
+                            mComponentInitializerExecutor.shutdown();
                     mShutdownInternalFuture = CallbackToFutureAdapter.getFuture(
                             completer -> {
-                                mInitInternalFuture.addListener(() -> executeShutdownTask(() -> {
+                                ListenableFuture<List<Void>> initAndNotificationDone =
+                                        Futures.successfulAsList(Arrays.asList(
+                                                mInitInternalFuture,
+                                                componentInitializersNotified));
+                                initAndNotificationDone.addListener(
+                                        () -> executeShutdownTask(() -> {
                                     mCameraPresenceProvider.shutdown();
                                     if (mRotationProvider.isInitialized()) {
                                         mRotationProvider.getValue().shutdown();
@@ -652,7 +747,9 @@ public final class CameraX {
                                         if (mSchedulerThread != null) {
                                             mSchedulerThread.quit();
                                         }
-                                        completer.set(null);
+                                        componentInitializersStopped.addListener(
+                                                () -> completer.set(null),
+                                                CameraXExecutors.directExecutor());
                                     }), CameraXExecutors.directExecutor());
                                 }), CameraXExecutors.directExecutor());
                                 return "CameraX shutdownInternal";

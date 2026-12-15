@@ -16,3 +16,9 @@
 # please see b/278818703. Preserve Quirk subclasses and their names for correct name mapping in
 # QuirkSettings.
 -keep,allowshrinking class ** extends androidx.camera.core.impl.Quirk
+
+# CameraXComponentInitializer implementations are only referenced by class name from
+# CameraXComponentInitializers and are instantiated by reflection, so keep their names too.
+-keep class * implements androidx.camera.core.impl.CameraXComponentInitializer {
+    public <init>();
+}
