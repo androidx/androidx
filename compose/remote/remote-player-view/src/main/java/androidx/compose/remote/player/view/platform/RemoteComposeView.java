@@ -374,6 +374,7 @@ public class RemoteComposeView extends FrameLayout
         if (mDocument == null) {
             return;
         }
+        mFocusSupport.onAttachedToWindow(getActiveDocument(), mARContext);
         updateClickAreas();
     }
 
@@ -441,6 +442,7 @@ public class RemoteComposeView extends FrameLayout
             mChoreographer.removeFrameCallback(mFrameCallback);
             mChoreographer = null;
         }
+        mFocusSupport.onDetachedFromWindow();
         removeAllViews();
     }
 
@@ -916,6 +918,30 @@ public class RemoteComposeView extends FrameLayout
      */
     public boolean hasFocusableComponents() {
         return mFocusSupport.hasFocusableComponents(getActiveDocument());
+    }
+
+    /**
+     * Synchronizes accessibility virtual view keyboard focus with the currently focused component.
+     */
+    public void syncAccessibilityFocus() {
+        mFocusSupport.syncAccessibilityFocus(getActiveDocument(), mARContext);
+    }
+
+    /** Unregisters this view's owner focus callback from the active document's focus manager. */
+    public void detachFocusCallback() {
+        mFocusSupport.onDocumentCleared(getActiveDocument(), mARContext);
+    }
+
+    boolean requestOwnerFocus() {
+        return super.requestFocus();
+    }
+
+    boolean requestOwnerFocusFromTouch() {
+        return super.requestFocusFromTouch();
+    }
+
+    void clearOwnerFocus() {
+        super.clearFocus();
     }
 
     @Override

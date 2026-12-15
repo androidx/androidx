@@ -379,6 +379,7 @@ class RemoteComposeGeneratorTest {
                 "PropertyBundleModifierOperation" to Operations.MODIFIER_PROPERTY_BUNDLE,
                 "PropertyBundleLookupOperation" to Operations.PROPERTY_BUNDLE_LOOKUP,
                 "PropertyBundleListenerOperation" to Operations.PROPERTY_BUNDLE_LISTENER,
+                "FocusActionOperation" to Operations.FOCUS_ACTION,
                 "EventHandlerModifierOperation" to Operations.MODIFIER_EVENT_HANDLER,
                 "BinaryData" to Operations.BINARY_DATA,
                 "RcDocLayout" to Operations.LAYOUT_RC_DOC,

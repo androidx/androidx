@@ -17,6 +17,7 @@
 package androidx.compose.remote.core.focus;
 
 import androidx.compose.remote.core.operations.layout.Component;
+import androidx.compose.remote.core.operations.layout.modifiers.FocusActionOperation.FocusDirection;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -26,8 +27,8 @@ import java.util.List;
 
 /**
  * 1D sequential focus search that traverses visible eligible focusable components ({@link
- * FocusManager#canFocus(Component)}) in document pre-order forward ({@link
- * FocusManager#FOCUS_NEXT}) or reverse pre-order backward ({@link FocusManager#FOCUS_PREVIOUS}).
+ * FocusManager#canFocus(Component)}) in document pre-order forward ({@link FocusDirection#NEXT}) or
+ * reverse pre-order backward ({@link FocusDirection#PREVIOUS}).
  *
  * <p>Components with {@code PropertyKeys.CAN_FOCUS == 0} are skipped, while their visible
  * descendants remain eligible in traversal order.
@@ -37,7 +38,7 @@ final class OneDimensionalFocusSearch {
     private OneDimensionalFocusSearch() {}
 
     static boolean isSupportedDirection(int direction) {
-        return direction == FocusManager.FOCUS_NEXT || direction == FocusManager.FOCUS_PREVIOUS;
+        return FocusDirection.isOneDimensional(direction);
     }
 
     /**
@@ -45,7 +46,7 @@ final class OneDimensionalFocusSearch {
      *
      * @param focusTargets visible focus target components already collected in document pre-order
      * @param currentComponent currently focused component, or {@code null} if none
-     * @param direction {@link FocusManager#FOCUS_NEXT} or {@link FocusManager#FOCUS_PREVIOUS}
+     * @param direction {@link FocusDirection#NEXT} or {@link FocusDirection#PREVIOUS}
      * @param wrapAround whether traversal wraps around at the ends
      * @return next eligible focusable component, or {@code null} if none found
      */
@@ -66,7 +67,7 @@ final class OneDimensionalFocusSearch {
             return null;
         }
         int currentIndex = currentComponent != null ? eligible.indexOf(currentComponent) : -1;
-        if (direction == FocusManager.FOCUS_NEXT) {
+        if (direction == FocusDirection.NEXT) {
             if (currentIndex == -1) {
                 return eligible.get(0);
             } else if (currentIndex + 1 < count) {
@@ -75,7 +76,7 @@ final class OneDimensionalFocusSearch {
                 return eligible.get(0);
             }
             return null;
-        } else if (direction == FocusManager.FOCUS_PREVIOUS) {
+        } else if (direction == FocusDirection.PREVIOUS) {
             if (currentIndex == -1) {
                 return eligible.get(count - 1);
             } else if (currentIndex - 1 >= 0) {

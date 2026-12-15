@@ -142,6 +142,7 @@ import androidx.compose.remote.core.operations.layout.modifiers.ComponentVisibil
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionConstraintsModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.DrawContentOperation;
+import androidx.compose.remote.core.operations.layout.modifiers.FocusActionOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.GraphicsLayerModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.HeightInModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.HeightModifierOperation;
@@ -1835,6 +1836,16 @@ public class RecordingRemoteComposeBuffer extends RemoteComposeBuffer {
     @Override
     public void addValueFloatExpressionChangeActionOperation(int mValueId, int mValue) {
         addOperation(new ValueFloatExpressionChangeActionOperation(mValueId, mValue));
+    }
+
+    @Override
+    public void addFocusActionOperation(short type) {
+        addOperation(new FocusActionOperation(type));
+    }
+
+    @Override
+    public void addFocusActionOperation(short type, int targetComponentId) {
+        addOperation(new FocusActionOperation(type, targetComponentId));
     }
 
     /** Used to extract the dependencies from {@link VariableSupport#registerListening}. */

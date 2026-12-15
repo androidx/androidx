@@ -178,6 +178,7 @@ import androidx.compose.remote.core.operations.layout.modifiers.ComponentVisibil
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionConstraintsModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.DrawContentOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.EventHandlerModifierOperation;
+import androidx.compose.remote.core.operations.layout.modifiers.FocusActionOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.GraphicsLayerModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.HeightInModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.HeightModifierOperation;
@@ -460,6 +461,7 @@ public class Operations {
     public static final int VALUE_INTEGER_EXPRESSION_CHANGE_ACTION = 218;
     public static final int VALUE_FLOAT_CHANGE_ACTION = 222;
     public static final int VALUE_FLOAT_EXPRESSION_CHANGE_ACTION = 227;
+    public static final int FOCUS_ACTION = 84;
 
     public static final int ANIMATION_SPEC = 14;
 
@@ -530,6 +532,7 @@ public class Operations {
         PROPERTY_BUNDLE_LOOKUP,
         PROPERTY_BUNDLE_LISTENER,
         MODIFIER_EVENT_HANDLER,
+        FOCUS_ACTION,
         ADD_MESH_2D,
         DRAW_MESH_2D,
         MATRIX_FROM_MESH_2D,
@@ -702,6 +705,7 @@ public class Operations {
                 sAllOperationsV7.put(
                         PROPERTY_BUNDLE_LISTENER, PropertyBundleListenerOperation::read);
                 sAllOperationsV7.put(MODIFIER_EVENT_HANDLER, EventHandlerModifierOperation::read);
+                sAllOperationsV7.put(FOCUS_ACTION, FocusActionOperation::read);
                 sAllOperationsV7.put(ADD_MESH_2D, AddMesh2D::read);
                 sAllOperationsV7.put(DRAW_MESH_2D, DrawMesh2D::read);
                 sAllOperationsV7.put(MATRIX_FROM_MESH_2D, MatrixFromMesh2D::read);

@@ -64,6 +64,11 @@ public class CoreDocumentAccessibility implements RemoteComposeDocumentAccessibi
         this.mRemoteContextActions = mRemoteContextActions;
     }
 
+    /** Returns the {@link CoreDocument} associated with this accessibility bridge. */
+    public @NonNull CoreDocument getDocument() {
+        return mDocument;
+    }
+
     @Nullable
     @Override
     public Integer getComponentIdAt(@NonNull PointF point) {
