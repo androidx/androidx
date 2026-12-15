@@ -1003,6 +1003,84 @@ abstract class MultiProcessDataStoreSingleProcessTest<F : TestFile<F>>(
     }
 
     @Test
+    fun testReadAfterExternalUpdate_withStrictMode() = runTest {
+        val executor = Executors.newSingleThreadExecutor()
+        val scope = CoroutineScope(executor.asCoroutineDispatcher())
+        try {
+            val dataStore = newDataStore(file = testFile, scope = scope)
+            assertThat(dataStore.data.first()).isEqualTo(0.toByte())
+
+            // Simulate another process updating the file by incrementing the shared counter.
+            dataStore.incrementSharedCounter()
+
+            val value = withStrictModeDiskChecks { dataStore.data.first() }
+            assertThat(value).isEqualTo(0.toByte())
+        } finally {
+            scope.cancel()
+            executor.shutdown()
+        }
+    }
+
+    @Test
+    fun testFetchCurrentDataAfterExternalUpdate_withStrictMode() = runTest {
+        val executor = Executors.newSingleThreadExecutor()
+        val scope = CoroutineScope(executor.asCoroutineDispatcher())
+        try {
+            val dataStore = newDataStore(file = testFile, scope = scope)
+            assertThat(dataStore.fetchCurrentData()).isEqualTo(0.toByte())
+
+            // Simulate another process updating the file by incrementing the shared counter.
+            dataStore.incrementSharedCounter()
+
+            val value = withStrictModeDiskChecks { dataStore.fetchCurrentData() }
+            assertThat(value).isEqualTo(0.toByte())
+        } finally {
+            scope.cancel()
+            executor.shutdown()
+        }
+    }
+
+    @Test
+    fun testMultiProcessCoordinatorLockAndTryLock_runOnCoordinatorContext() = runTest {
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val coordinator =
+                createMultiProcessCoordinator(
+                    executor.asCoroutineDispatcher(),
+                    getJavaFile(testFile),
+                )
+            val callerThread = Thread.currentThread()
+            val tryLockThread = withStrictModeDiskChecks {
+                coordinator.tryLock { Thread.currentThread() }
+            }
+            assertThat(tryLockThread).isNotSameInstanceAs(callerThread)
+
+            val lockThread = withStrictModeDiskChecks {
+                coordinator.lock { Thread.currentThread() }
+            }
+            assertThat(lockThread).isNotSameInstanceAs(callerThread)
+        } finally {
+            executor.shutdown()
+        }
+    }
+
+    private inline fun <R> withStrictModeDiskChecks(block: () -> R): R {
+        val originalPolicy = StrictMode.getThreadPolicy()
+        StrictMode.setThreadPolicy(
+            StrictMode.ThreadPolicy.Builder()
+                .detectDiskReads()
+                .detectDiskWrites()
+                .penaltyDeath()
+                .build()
+        )
+        return try {
+            block()
+        } finally {
+            StrictMode.setThreadPolicy(originalPolicy)
+        }
+    }
+
+    @Test
     fun testWriteSameValueSkipDisk() = runTest {
         // write a non-default value to force a disk write
         store.updateData { 10 }
