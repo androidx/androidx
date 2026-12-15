@@ -577,6 +577,78 @@ class RemoteDocumentComposeUiTestTest {
             assertThat(bitmap.height).isEqualTo(75)
         }
 
+    @Test
+    fun setContent_withCoreDocumentAndDisplayInfo_playsAtItsSize() =
+        runRemoteDocumentComposeUiTest {
+            val doc = captureRedBoxDocument()
+            setUpDisplayInfo(RemoteCreationDisplayInfo(width = 110, height = 75, densityDpi = 160))
+
+            setContent(doc)
+
+            val bitmap = captureRootToImage().asAndroidBitmap()
+            assertThat(bitmap.width).isEqualTo(110)
+            assertThat(bitmap.height).isEqualTo(75)
+            assertThat(bitmap.getPixel(55, 37)).isEqualTo(Color.Red.toArgb())
+        }
+
+    @Test
+    fun setContent_withCoreDocumentWithoutDisplayInfo_fillsTheContainer() =
+        runRemoteDocumentComposeUiTest {
+            val doc = captureRedBoxDocument()
+            setUpPlayer(
+                decorator = { content ->
+                    Box(modifier = Modifier.size(100.dp, 60.dp)) { content() }
+                }
+            )
+
+            setContent(doc)
+
+            val bitmap = captureRootToImage().asAndroidBitmap()
+            assertThat(bitmap.width).isEqualTo(100)
+            assertThat(bitmap.height).isEqualTo(60)
+            assertThat(bitmap.getPixel(50, 30)).isEqualTo(Color.Red.toArgb())
+        }
+
+    @Test
+    fun setContent_withCoreDocumentAndCustomPlayer_usesThePlayer() =
+        runRemoteDocumentComposeUiTest {
+            var isPlayerUsed = false
+            val doc = captureRedBoxDocument()
+            setUpPlayer(player = RecordingDocPlayer { isPlayerUsed = true })
+
+            setContent(doc)
+            captureRootToImage()
+
+            assertThat(isPlayerUsed).isTrue()
+        }
+
+    @Test
+    fun setContent_withCoreDocument_ignoresProfileAndClockFromSetUpPlayer() =
+        runRemoteDocumentComposeUiTest {
+            val clock = TrackingClock()
+            val doc = captureRedBoxDocument()
+            setUpPlayer(profile = PROFILE_WITHOUT_OPERATIONS, clock = clock)
+
+            setContent(doc)
+
+            val bitmap = captureRootToImage().asAndroidBitmap()
+            assertThat(clock.isQueried).isFalse()
+            assertThat(bitmap.getPixel(0, 0)).isEqualTo(Color.Red.toArgb())
+        }
+
+    @Test
+    fun runAndroidRemoteDocumentComposeUiTest_withCoreDocumentAndDisplayInfo_playsAtItsSize() =
+        runAndroidRemoteDocumentComposeUiTest<CustomTestActivity> {
+            val doc = captureRedBoxDocument()
+            setUpDisplayInfo(RemoteCreationDisplayInfo(width = 110, height = 75, densityDpi = 160))
+
+            setContent(doc)
+
+            val bitmap = captureRootToImage().asAndroidBitmap()
+            assertThat(bitmap.width).isEqualTo(110)
+            assertThat(bitmap.height).isEqualTo(75)
+        }
+
     private suspend fun captureRedBoxBytes(): ByteArray =
         captureSingleRemoteDocument(
                 context = ApplicationProvider.getApplicationContext<Context>(),

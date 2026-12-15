@@ -138,12 +138,28 @@ private constructor(
     public fun setContent(document: ByteArray) {
         val setup = checkNotNull(playerSetup) { "setUpPlayer must be called before setContent." }
         setContent(
-            coreDocument =
-                decodeNonEmptyDocument(
-                    document = document,
-                    profile = setup.profile,
-                    clock = setup.clock,
-                ),
+            decodeNonEmptyDocument(
+                document = document,
+                profile = setup.profile,
+                clock = setup.clock,
+            )
+        )
+    }
+
+    /**
+     * Sets [coreDocument] as the content of the test host, using the player and decorator set with
+     * [setUpPlayer] and the display info set with [setUpDisplayInfo].
+     *
+     * [coreDocument] is already decoded, so the profile and the clock set with [setUpPlayer] are
+     * not used.
+     *
+     * @param coreDocument decoded document to play
+     * @throws IllegalStateException if [setUpPlayer] has not been called
+     */
+    public fun setContent(coreDocument: CoreDocument) {
+        val setup = checkNotNull(playerSetup) { "setUpPlayer must be called before setContent." }
+        setContent(
+            coreDocument = coreDocument,
             player = setup.player,
             size = playerSize,
             playComposableWrapper = { content ->

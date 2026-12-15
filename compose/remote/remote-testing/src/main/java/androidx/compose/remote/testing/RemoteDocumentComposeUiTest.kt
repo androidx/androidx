@@ -125,6 +125,19 @@ public class RemoteDocumentComposeUiTest internal constructor(composeTest: Compo
     }
 
     /**
+     * Sets [coreDocument] as the content of the test host, using the player and decorator set with
+     * [setUpPlayer] and the display info set with [setUpDisplayInfo]. If [setUpPlayer] has not been
+     * called, its defaults apply.
+     *
+     * [coreDocument] is already decoded, so the profile and the clock set with [setUpPlayer] are
+     * not used.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun setContent(coreDocument: CoreDocument) {
+        tester.setContent(coreDocument)
+    }
+
+    /**
      * Sets [coreDocument] as the content of the test host.
      *
      * Uses only the given arguments, not the configuration of this scope.
@@ -283,6 +296,14 @@ internal constructor(private val androidComposeTest: AndroidComposeUiTest<A>) :
      */
     public fun setContent(document: ByteArray) {
         delegate.setContent(document)
+    }
+
+    /**
+     * Sets [coreDocument] as the content of the test host, using the configuration set with
+     * [setUpPlayer] and [setUpDisplayInfo].
+     */
+    public fun setContent(coreDocument: CoreDocument) {
+        delegate.setContent(coreDocument)
     }
 
     /** Sets [coreDocument] as the content of the test host. */

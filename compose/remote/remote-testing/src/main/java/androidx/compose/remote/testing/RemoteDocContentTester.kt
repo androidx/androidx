@@ -129,6 +129,18 @@ internal constructor(internal val baseTester: RemoteBaseDocContentTester) {
         baseTester.setContent(document)
     }
 
+    /**
+     * Sets [coreDocument] as the content of the test host, using the player and decorator set with
+     * [setUpPlayer] and the display info set with [setUpDisplayInfo]. If [setUpPlayer] has not been
+     * called, its defaults apply.
+     *
+     * [coreDocument] is already decoded, so the profile and the clock set with [setUpPlayer] are
+     * not used.
+     */
+    public fun setContent(coreDocument: CoreDocument) {
+        baseTester.setContent(coreDocument)
+    }
+
     /** Sets the given [CoreDocument] as the content of the test host. */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public fun setContent(

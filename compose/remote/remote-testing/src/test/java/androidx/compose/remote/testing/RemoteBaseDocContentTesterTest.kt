@@ -146,6 +146,23 @@ class RemoteBaseDocContentTesterTest {
         assertThat(exception).hasMessageThat().contains("setUpPlayer")
     }
 
+    @Test
+    fun setContent_withCoreDocumentWithoutSetUpPlayer_throwsIllegalStateException() = runTest {
+        val tester = RemoteBaseDocContentTester(composeTestRule)
+        val doc =
+            captureRule.captureDocument(
+                context = ApplicationProvider.getApplicationContext(),
+                creationDisplayInfo =
+                    RemoteCreationDisplayInfo(width = 100, height = 70, densityDpi = 160),
+            ) {
+                RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Blue.rc))
+            }
+
+        val exception = assertFailsWith<IllegalStateException> { tester.setContent(doc) }
+
+        assertThat(exception).hasMessageThat().contains("setUpPlayer")
+    }
+
     private suspend fun captureBlueBoxBytes(): ByteArray =
         captureSingleRemoteDocument(
                 context = ApplicationProvider.getApplicationContext<Context>(),
