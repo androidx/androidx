@@ -157,6 +157,13 @@ import kotlin.math.roundToInt
  *   appearance or preview the text field in different states. Note that if `null` is provided,
  *   interactions will still happen internally.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.OutlinedTextField. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun OutlinedTextField(
     state: TextFieldState,
@@ -318,17 +325,13 @@ public fun OutlinedTextField(
  *   different states. See [TextFieldDefaults.outlinedTextFieldColors]
  */
 @Deprecated(
-    "Use the OutlinedTextField(state: TextFieldState, ...) overload instead. To migrate: " +
-        "create a TextFieldState via rememberTextFieldState(initialText) in composition or " +
-        "TextFieldState(initialText) in a state holder; read text from state.text and update " +
-        "it programmatically via state.edit { ... } or state.setTextAndPlaceCursorAtEnd(text); " +
-        "observe text changes for side effects via snapshotFlow { state.text }.collect { ... }; " +
-        "and replace onValueChange input filtering with InputTransformation, visualTransformation " +
-        "with OutputTransformation (or OutlinedSecureTextField for passwords), singleLine/" +
-        "maxLines/minLines with TextFieldLineLimits, and keyboardActions with " +
-        "KeyboardActionHandler. See " +
-        "https://developer.android.com/develop/ui/compose/text/migrate-state-based for full " +
-        "migration guidance."
+    "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; it " +
+        "has been superseded by Material 3. The Material 3 equivalent is the " +
+        "androidx.compose.material3.OutlinedTextField(state: TextFieldState, ...) overload " +
+        "(create a state with rememberTextFieldState(initialText) and read state.text). See " +
+        "https://developer.android.com/develop/ui/compose/text/migrate-state-based for state " +
+        "migration guidance. " +
+        "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 @Composable
 public fun OutlinedTextField(
@@ -538,17 +541,14 @@ public fun OutlinedTextField(
  *   different states. See [TextFieldDefaults.outlinedTextFieldColors]
  */
 @Deprecated(
-    "Use the OutlinedTextField(state: TextFieldState, ...) overload instead. To migrate: " +
-        "create a TextFieldState via rememberTextFieldState(initialText, initialSelection) in " +
-        "composition or TextFieldState(initialText, initialSelection) in a state holder; read " +
-        "text and selection from state.text and state.selection, and update them programmatically " +
-        "via state.edit { ... } or state.setTextAndPlaceCursorAtEnd(text); observe changes for " +
-        "side effects via snapshotFlow { state.text }.collect { ... }; and replace onValueChange " +
-        "input filtering with InputTransformation, visualTransformation with OutputTransformation " +
-        "(or OutlinedSecureTextField for passwords), singleLine/maxLines/minLines with " +
-        "TextFieldLineLimits, and keyboardActions with KeyboardActionHandler. See " +
-        "https://developer.android.com/develop/ui/compose/text/migrate-state-based for full " +
-        "migration guidance."
+    "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; it " +
+        "has been superseded by Material 3. The Material 3 equivalent is the " +
+        "androidx.compose.material3.OutlinedTextField(state: TextFieldState, ...) overload " +
+        "(create a state with rememberTextFieldState(initialText, initialSelection) and read " +
+        "state.text and state.selection). See " +
+        "https://developer.android.com/develop/ui/compose/text/migrate-state-based for state " +
+        "migration guidance. " +
+        "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 @Composable
 public fun OutlinedTextField(

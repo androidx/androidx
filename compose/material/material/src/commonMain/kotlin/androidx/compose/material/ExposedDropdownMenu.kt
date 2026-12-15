@@ -86,6 +86,14 @@ import kotlin.math.max
  * @param modifier The modifier to apply to this layout
  * @param content The content to be displayed inside ExposedDropdownMenuBox.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.ExposedDropdownMenuBox (apply " +
+            "Modifier.menuAnchor(ExposedDropdownMenuAnchorType) to the anchor TextField). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @ExperimentalMaterialApi
 @Composable
 public fun ExposedDropdownMenuBox(
@@ -153,6 +161,13 @@ public fun ExposedDropdownMenuBox(
 }
 
 /** Scope for [ExposedDropdownMenuBox]. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.ExposedDropdownMenuBoxScope. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @ExperimentalMaterialApi
 public abstract class ExposedDropdownMenuBoxScope {
     /**
@@ -223,6 +238,13 @@ public abstract class ExposedDropdownMenuBoxScope {
 }
 
 /** Contains default values used by Exposed Dropdown Menu. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.ExposedDropdownMenuDefaults. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @ExperimentalMaterialApi
 public object ExposedDropdownMenuDefaults {
     /**
