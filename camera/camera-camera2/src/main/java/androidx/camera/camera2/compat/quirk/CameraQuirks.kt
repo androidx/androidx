@@ -294,6 +294,14 @@ constructor(
         ) {
             quirks.add(CameraCrashWhenHlg10UhdWithVideoStabilizationQuirk())
         }
+        if (
+            quirkSettings.shouldEnableQuirk(
+                VideoCall1x1StreamUseCaseQuirk::class.java,
+                VideoCall1x1StreamUseCaseQuirk.isEnabled(cameraMetadata),
+            )
+        ) {
+            quirks.add(VideoCall1x1StreamUseCaseQuirk())
+        }
 
         Quirks(quirks).also { Logger.d(TAG, "camera2 CameraQuirks = " + Quirks.toString(it)) }
     }
