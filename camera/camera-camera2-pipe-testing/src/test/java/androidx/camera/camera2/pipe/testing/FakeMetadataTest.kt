@@ -29,6 +29,7 @@ import androidx.camera.camera2.pipe.MetadataTransform
 import androidx.camera.camera2.pipe.Request
 import androidx.camera.camera2.pipe.RequestTemplate
 import androidx.camera.camera2.pipe.StreamFormat
+import androidx.camera.camera2.pipe.StreamId
 import androidx.camera.common.CameraCharacteristicsWrapper
 import androidx.camera.common.CameraFrameNumber
 import androidx.camera.common.CameraId
@@ -568,6 +569,104 @@ class RequestMetadataTest {
         assertThat(requestMetadata.request[CaptureRequest.COLOR_CORRECTION_MODE]).isNull()
         assertThat(requestMetadata.request[FakeMetadata.TEST_KEY]).isEqualTo(42)
         assertThat(requestMetadata.request[FakeMetadata.TEST_KEY_ABSENT]).isNull()
+        assertThat(requestMetadata.physicalParameters).isEmpty()
+        assertThat(requestMetadata[CameraId("2"), CaptureRequest.JPEG_QUALITY]).isNull()
+        assertThat(requestMetadata[CameraId("2"), FakeMetadata.TEST_KEY]).isNull()
+    }
+
+    @Test
+    fun canRetrievePhysicalParametersViaInterface() {
+        val cam2 = CameraId("2")
+        val cam5 = CameraId("5")
+        val cam9 = CameraId("9")
+        val requestMetadata =
+            FakeRequestMetadata(
+                physicalParameters =
+                    mapOf(
+                        cam2 to
+                            mapOf<Any, Any?>(
+                                CaptureRequest.JPEG_QUALITY to 95.toByte(),
+                                CaptureRequest.NOISE_REDUCTION_MODE to null,
+                                FakeMetadata.TEST_KEY to 42,
+                            ),
+                        cam5 to
+                            mapOf(
+                                CaptureRequest.EDGE_MODE to CaptureRequest.EDGE_MODE_HIGH_QUALITY
+                            ),
+                    )
+            )
+
+        assertThat(requestMetadata.physicalParameters.keys).containsExactly(cam2, cam5)
+        assertThat(requestMetadata[cam2, CaptureRequest.JPEG_QUALITY]).isEqualTo(95.toByte())
+        assertThat(requestMetadata.getOrDefault(cam2, CaptureRequest.JPEG_QUALITY, 10.toByte()))
+            .isEqualTo(95.toByte())
+        assertThat(requestMetadata[cam2, CaptureRequest.NOISE_REDUCTION_MODE]).isNull()
+        assertThat(
+                requestMetadata.getOrDefault(
+                    cam2,
+                    CaptureRequest.NOISE_REDUCTION_MODE,
+                    CaptureRequest.NOISE_REDUCTION_MODE_FAST,
+                )
+            )
+            .isEqualTo(CaptureRequest.NOISE_REDUCTION_MODE_FAST)
+        assertThat(requestMetadata[cam2, CaptureRequest.EDGE_MODE]).isNull()
+        assertThat(
+                requestMetadata.getOrDefault(
+                    cam2,
+                    CaptureRequest.EDGE_MODE,
+                    CaptureRequest.EDGE_MODE_OFF,
+                )
+            )
+            .isEqualTo(CaptureRequest.EDGE_MODE_OFF)
+        assertThat(requestMetadata[cam2, FakeMetadata.TEST_KEY]).isEqualTo(42)
+        assertThat(requestMetadata.getOrDefault(cam2, FakeMetadata.TEST_KEY, 0)).isEqualTo(42)
+        assertThat(requestMetadata[cam2, FakeMetadata.TEST_KEY_ABSENT]).isNull()
+        assertThat(requestMetadata.getOrDefault(cam2, FakeMetadata.TEST_KEY_ABSENT, 99))
+            .isEqualTo(99)
+
+        assertThat(requestMetadata[cam5, CaptureRequest.EDGE_MODE])
+            .isEqualTo(CaptureRequest.EDGE_MODE_HIGH_QUALITY)
+        assertThat(requestMetadata[cam9, CaptureRequest.EDGE_MODE]).isNull()
+        assertThat(
+                requestMetadata.getOrDefault(
+                    cam9,
+                    CaptureRequest.EDGE_MODE,
+                    CaptureRequest.EDGE_MODE_OFF,
+                )
+            )
+            .isEqualTo(CaptureRequest.EDGE_MODE_OFF)
+        assertThat(requestMetadata[cam9, FakeMetadata.TEST_KEY]).isNull()
+        assertThat(requestMetadata.getOrDefault(cam9, FakeMetadata.TEST_KEY, 7)).isEqualTo(7)
+    }
+
+    @Test
+    fun fromRequest_propagatesPhysicalParameters() {
+        val cam5 = CameraId("5")
+        val fakeSurfaces = FakeSurfaces()
+        val surface = fakeSurfaces.createFakeSurface()
+        val streamId = StreamId(1)
+        val request =
+            Request(
+                streams = listOf(streamId),
+                parameters = mapOf(CaptureRequest.EDGE_MODE to CaptureRequest.EDGE_MODE_OFF),
+                physicalParameters =
+                    mapOf(
+                        cam5 to
+                            mapOf(
+                                CaptureRequest.EDGE_MODE to CaptureRequest.EDGE_MODE_HIGH_QUALITY,
+                                FakeMetadata.TEST_KEY to 77,
+                            )
+                    ),
+            )
+
+        val metadata = FakeRequestMetadata.from(request, mapOf(streamId to surface))
+
+        assertThat(metadata.physicalParameters.keys).containsExactly(cam5)
+        assertThat(metadata[cam5, CaptureRequest.EDGE_MODE])
+            .isEqualTo(CaptureRequest.EDGE_MODE_HIGH_QUALITY)
+        assertThat(metadata[cam5, FakeMetadata.TEST_KEY]).isEqualTo(77)
+
+        fakeSurfaces.close()
     }
 }
 

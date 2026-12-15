@@ -27,6 +27,7 @@ import androidx.annotation.RestrictTo
 import androidx.camera.camera2.pipe.core.Debug
 import androidx.camera.camera2.pipe.core.Log
 import androidx.camera.common.CameraFrameNumber
+import androidx.camera.common.CameraId
 import androidx.camera.common.CaptureRequestWrapper
 import androidx.camera.common.ImageWrapper
 import androidx.camera.common.Metadata
@@ -57,6 +58,15 @@ public value class RequestNumber(public val value: Long)
  * will override parameters specified in a [Request]
  *
  * @param streams The list of streams to submit. Each request *must* have 1 or more valid streams.
+ * @param parameters Optional map of [CaptureRequest.Key] parameters to apply to the logical
+ *   [CaptureRequest].
+ * @param extras Optional map of custom [Metadata.Key] extras attached to this [Request].
+ * @param listeners Optional list of [Listener]s to observe lifecycle events for this [Request].
+ * @param template Optional [RequestTemplate] to use when creating the [CaptureRequest].
+ * @param inputRequest Optional [InputRequest] for reprocessing requests.
+ * @param physicalParameters Optional map of per-physical-camera parameters, keyed by physical
+ *   [CameraId]. Each inner map accepts [CaptureRequest.Key] and [Metadata.Key] entries for
+ *   configured physical cameras on the [CameraGraph].
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class Request(
@@ -66,10 +76,23 @@ public class Request(
     public val listeners: List<Listener> = emptyList(),
     public val template: RequestTemplate? = null,
     public val inputRequest: InputRequest? = null,
+    public val physicalParameters: Map<CameraId, Map<Any, Any?>> = emptyMap(),
 ) {
     public operator fun <T> get(key: CaptureRequest.Key<T>): T? = getUnchecked(key)
 
     public operator fun <T : Any> get(key: Metadata.Key<T>): T? = getUnchecked(key)
+
+    public operator fun <T> get(camera: CameraId, key: CaptureRequest.Key<T>): T? =
+        getUnchecked(camera, key)
+
+    public operator fun <T : Any> get(camera: CameraId, key: Metadata.Key<T>): T? =
+        getUnchecked(camera, key)
+
+    public fun <T> getOrDefault(camera: CameraId, key: CaptureRequest.Key<T>, default: T): T =
+        this[camera, key] ?: default
+
+    public fun <T : Any> getOrDefault(camera: CameraId, key: Metadata.Key<T>, default: T): T =
+        this[camera, key] ?: default
 
     /**
      * This listener is used to observe the state and progress of a [Request] that has been issued
@@ -294,6 +317,14 @@ public class Request(
     @Suppress("UNCHECKED_CAST")
     private fun <T> getUnchecked(key: CaptureRequest.Key<T>): T? = this.parameters[key] as T?
 
+    @Suppress("UNCHECKED_CAST")
+    private fun <T : Any> getUnchecked(camera: CameraId, key: Metadata.Key<T>): T? =
+        this.physicalParameters[camera]?.get(key) as T?
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> getUnchecked(camera: CameraId, key: CaptureRequest.Key<T>): T? =
+        this.physicalParameters[camera]?.get(key) as T?
+
     override fun toString(): String = toStringInternal(verbose = false)
 
     public fun toStringVerbose(): String = toStringInternal(verbose = true)
@@ -318,8 +349,15 @@ public class Request(
             } else {
                 ""
             }
-        return "Request(streams=$streams$templateString$parametersString$extrasString)" +
-            "@${Integer.toHexString(hashCode())}"
+        val physicalParametersString =
+            if (verbose && physicalParameters.isNotEmpty()) {
+                ", physicalParameters=" +
+                    Debug.formatPhysicalParameterMap(physicalParameters, limit = 5)
+            } else {
+                ""
+            }
+        return "Request(streams=$streams$templateString$parametersString$extrasString" +
+            "$physicalParametersString)@${Integer.toHexString(hashCode())}"
     }
 }
 
@@ -410,6 +448,7 @@ public data class InputRequest(val image: ImageWrapper, val frameInfo: FrameInfo
  * [CameraGraph]. This class will report the actual keys / values that were sent to camera2 (if
  * different) from the request that was used to create the Camera2 [CaptureRequest].
  */
+@JvmDefaultWithCompatibility
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public interface RequestMetadata : Metadata, CaptureRequestWrapper, UnsafeWrapper {
 
@@ -431,6 +470,27 @@ public interface RequestMetadata : Metadata, CaptureRequestWrapper, UnsafeWrappe
 
     /** An internal number used to identify a specific [CaptureRequest] */
     public val requestNumber: RequestNumber
+
+    /**
+     * Per-physical-camera parameters that were applied to this [CaptureRequest], keyed by physical
+     * [CameraId]. Each inner map may contain [CaptureRequest.Key] and [Metadata.Key] entries.
+     */
+    public val physicalParameters: Map<CameraId, Map<Any, Any?>>
+        get() = emptyMap()
+
+    @Suppress("UNCHECKED_CAST")
+    public operator fun <T> get(camera: CameraId, key: CaptureRequest.Key<T>): T? =
+        physicalParameters[camera]?.get(key) as T?
+
+    public fun <T> getOrDefault(camera: CameraId, key: CaptureRequest.Key<T>, default: T): T =
+        this[camera, key] ?: default
+
+    @Suppress("UNCHECKED_CAST")
+    public operator fun <T : Any> get(camera: CameraId, key: Metadata.Key<T>): T? =
+        physicalParameters[camera]?.get(key) as T?
+
+    public fun <T : Any> getOrDefault(camera: CameraId, key: Metadata.Key<T>, default: T): T =
+        this[camera, key] ?: default
 }
 
 /** An empty implementation of [RequestMetadata]. */

@@ -33,6 +33,7 @@ import androidx.camera.camera2.pipe.CameraMetadata
 import androidx.camera.camera2.pipe.StreamId
 import androidx.camera.camera2.pipe.core.Timestamps.formatMs
 import androidx.camera.camera2.pipe.media.ImageReaderImageSource
+import androidx.camera.common.CameraId
 import androidx.camera.common.unwrapAs
 
 /** Internal debug utilities, constants, and checks. */
@@ -97,6 +98,32 @@ public object Debug {
         }
     }
 
+    private fun appendPhysicalParameters(
+        builder: StringBuilder,
+        name: String,
+        parameters: Map<CameraId, Map<*, Any?>>,
+    ) {
+        builder.apply {
+            if (parameters.isEmpty()) {
+                append("$name: (None)\n")
+            } else {
+                append("$name\n")
+                parameters.entries
+                    .sortedBy { it.key.value }
+                    .forEach { (cameraId, cameraParams) ->
+                        if (cameraParams.isEmpty()) {
+                            append("  $cameraId: (None)\n")
+                        } else {
+                            append("  $cameraId\n")
+                            parametersToSortedStringPairs(cameraParams).forEach {
+                                append("    ${it.first.padEnd(48, ' ')} ${it.second}\n")
+                            }
+                        }
+                    }
+            }
+        }
+    }
+
     public fun formatSurfaceMap(surfaceMap: Map<StreamId, Surface>): String {
         return surfaceMap
             .map { "${it.key}".padStart(10, ' ') + " -> ${it.value}" }
@@ -106,7 +133,7 @@ public object Debug {
     /**
      * Format a map of parameters as a comma separated list.
      *
-     * Example: `[abc.xyz=1, abc.zyx=something]`
+     * Example: `{abc.xyz=1, abc.zyx=something}`
      */
     public fun formatParameterMap(parameters: Map<*, Any?>, limit: Int = -1): String {
         return parametersToSortedStringPairs(parameters).joinToString(
@@ -116,6 +143,23 @@ public object Debug {
         ) {
             "${it.first}=${it.second}"
         }
+    }
+
+    /**
+     * Format a map of per-physical-camera parameters as a comma separated list grouped by sorted
+     * [CameraId].
+     *
+     * Example: `{CameraId-2={abc.xyz=1}, CameraId-5={abc.zyx=something}}`
+     */
+    public fun formatPhysicalParameterMap(
+        parameters: Map<CameraId, Map<*, Any?>>,
+        limit: Int = -1,
+    ): String {
+        return parameters.entries
+            .sortedBy { it.key.value }
+            .joinToString(prefix = "{", postfix = "}", limit = limit) { (cameraId, cameraParams) ->
+                "$cameraId=${formatParameterMap(cameraParams, limit = limit)}"
+            }
     }
 
     /**
@@ -255,8 +299,18 @@ public object Debug {
 
                 append("Default Template: ${graphConfig.defaultTemplate.name}\n")
                 appendParameters(this, "Default Parameters", graphConfig.defaultParameters)
+                appendPhysicalParameters(
+                    this,
+                    "Default Physical Parameters",
+                    graphConfig.defaultPhysicalParameters,
+                )
 
                 appendParameters(this, "Required Parameters", graphConfig.requiredParameters)
+                appendPhysicalParameters(
+                    this,
+                    "Required Physical Parameters",
+                    graphConfig.requiredPhysicalParameters,
+                )
             }
             .toString()
     }
