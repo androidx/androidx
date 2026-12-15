@@ -37,6 +37,7 @@ import androidx.xr.testutils.assertAgainstGolden
 import androidx.xr.testutils.createXrSessionRule
 import androidx.xr.testutils.filterSupportedPermissions
 import org.junit.Before
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,6 +80,8 @@ class HeadLockedUiScreenshotTest {
         sessionRule.waitForSpatialEnvironmentSettled()
     }
 
+    // TODO(b/597399960): Remove @Ignore once fixed.
+    @Ignore("b/597399960: Full-frame goldens differ between Aura devices")
     @Test
     fun headLockedPanel_onHead_rendersInSamePlaceAfterHeadMoves() {
         val arDevice = ArDevice.getInstance(sessionRule.session)
@@ -87,6 +90,8 @@ class HeadLockedUiScreenshotTest {
         }
     }
 
+    // TODO(b/597399960): Remove @Ignore once fixed.
+    @Ignore("b/597399960: Full-frame goldens differ between Aura devices")
     @Test
     fun headLockedPanel_onLeftEye_rendersInSamePlaceAfterHeadMoves() {
         val leftEye = RenderViewpoint.left(sessionRule.session)
@@ -95,6 +100,8 @@ class HeadLockedUiScreenshotTest {
         }
     }
 
+    // TODO(b/597399960): Remove @Ignore once fixed.
+    @Ignore("b/597399960: Full-frame goldens differ between Aura devices")
     @Test
     fun headLockedPanel_onRightEye_rendersInSamePlaceAfterHeadMoves() {
         val rightEye = RenderViewpoint.right(sessionRule.session)
