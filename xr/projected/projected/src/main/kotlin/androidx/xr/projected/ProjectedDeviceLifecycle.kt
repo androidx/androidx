@@ -28,6 +28,7 @@ import androidx.xr.projected.platform.IProjectedDeviceStateListener
 import androidx.xr.projected.platform.IProjectedService
 import androidx.xr.projected.platform.ProjectedDeviceState
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -44,8 +45,8 @@ internal class ProjectedDeviceLifecycle(
     private val registry = LifecycleRegistry(provider)
     private val mainDispatcherCoroutineScope = CoroutineScope(Dispatchers.Main)
     private val serviceConnectionCoroutineScope = CoroutineScope(serviceConnectionCoroutineContext)
-    private var serviceConnection: ProjectedServiceConnection? = null
-    private var projectedService: IProjectedService? = null
+    @Volatile private var serviceConnection: ProjectedServiceConnection? = null
+    @Volatile private var projectedService: IProjectedService? = null
 
     private val projectedDeviceStateListener =
         object : IProjectedDeviceStateListener.Stub() {
@@ -101,22 +102,27 @@ internal class ProjectedDeviceLifecycle(
     }
 
     private suspend fun initialize() {
-        serviceConnection =
+        val connection =
             ProjectedServiceConnection(
                 context,
                 ProjectedServiceConnection.ProjectedIntentAction.ACTION_BIND,
             )
+        serviceConnection = connection
+        // The service that connect() returns, or null if connect() fails. isServiceConnected can
+        // report the connection before connect() returns, so the listener is registered with this
+        // service rather than with projectedService, which might not be set yet.
+        val connectedService = CompletableDeferred<IProjectedService?>()
         serviceConnectionCoroutineScope.launch {
-            serviceConnection?.isServiceConnected?.collect { isConnected ->
+            connection.isServiceConnected.collect { isConnected ->
                 if (isConnected) {
                     handleLifecycleEventOnMainThread(Event.ON_CREATE)
                     // Wait for the lifecycle to reach State.CREATED before registering the listener
                     // to ensure the service connection is fully established and the lifecycle
                     // is in a state to receive events.
                     registry.currentStateFlow.first { state -> state == State.CREATED }
-                    projectedService?.registerProjectedDeviceStateListener(
-                        projectedDeviceStateListener
-                    )
+                    connectedService
+                        .await()
+                        ?.registerProjectedDeviceStateListener(projectedDeviceStateListener)
                 } else {
                     if (registry.currentState.isAtLeast(State.CREATED)) {
                         handleLifecycleEventOnMainThread(Event.ON_DESTROY)
@@ -126,9 +132,15 @@ internal class ProjectedDeviceLifecycle(
         }
 
         try {
-            projectedService = serviceConnection?.connect()?.service
+            val service = connection.connect().service
+            projectedService = service
+            connectedService.complete(service)
         } catch (_: IllegalStateException) {
             // TODO(b/467064995) - Implement a proper error handling mechanism.
+        } finally {
+            // Does nothing if connect() returned the service. Otherwise, lets the collector go on
+            // without registering the listener.
+            connectedService.complete(null)
         }
     }
 
