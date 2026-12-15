@@ -21,7 +21,7 @@ import kotlin.collections.List
 import kotlin.collections.Map
 
 @Generated("androidx.appfunctions.compiler.AppFunctionCompiler")
-public class `$SchemaAppFunctionInventory_Impl` : SchemaAppFunctionInventory() {
+public class SchemaAppFunctionInventory_Impl : SchemaAppFunctionInventory() {
   override val functionIdToMetadataMap: Map<String, CompileTimeAppFunctionMetadata> = mapOf(
     "fake_schema_category/booleanArrayReturn/1" to FakeSchemaCategoryBooleanArrayReturn1MetadataObject.APP_FUNCTION_METADATA,
     "fake_schema_category/booleanReturn/1" to FakeSchemaCategoryBooleanReturn1MetadataObject.APP_FUNCTION_METADATA,

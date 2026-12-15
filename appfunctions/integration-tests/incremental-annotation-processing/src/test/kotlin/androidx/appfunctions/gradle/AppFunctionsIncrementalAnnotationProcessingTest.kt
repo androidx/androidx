@@ -491,10 +491,6 @@ class AppFunctionsIncrementalAnnotationProcessingTest {
         expect.that(registries.single().readText()).doesNotContain("NestedInput")
     }
 
-    @Ignore(
-        "b/575390454: Generated '\$SchemaAppFunctionInventory_Impl' breaks Kotlin IC (KT-80412) " +
-            "when a schema is deleted. Fix by removing '\$' from generated top-level class names."
-    )
     @Test
     fun deleteUpstreamSchema_removesDeletedSchemaAndPreservesRemainingSchema() {
         // :schema defines two schemas; :app aggregates schema metadata and includes a
