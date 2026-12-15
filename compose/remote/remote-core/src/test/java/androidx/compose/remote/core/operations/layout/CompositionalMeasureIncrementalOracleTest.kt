@@ -19,16 +19,27 @@ package androidx.compose.remote.core.operations.layout
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.Operation
 import androidx.compose.remote.core.PaintContext
+import androidx.compose.remote.core.RcProfiles
 import androidx.compose.remote.core.RemoteClock
+import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.RemoteComposeState
 import androidx.compose.remote.core.RemoteContext
+import androidx.compose.remote.core.WireBuffer
+import androidx.compose.remote.core.operations.Header
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
+import androidx.compose.remote.core.operations.layout.managers.CollapsibleColumnLayout
+import androidx.compose.remote.core.operations.layout.managers.CollapsibleRowLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
+import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout
 import androidx.compose.remote.core.operations.layout.managers.LayoutManager
+import androidx.compose.remote.core.operations.layout.managers.RowLayout
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasurePool
+import androidx.compose.remote.core.operations.layout.modifiers.ComponentVisibilityOperation
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.HeightModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.WidthModifierOperation
+import androidx.compose.remote.core.testing.HeadlessRemoteContext
+import androidx.compose.remote.core.types.IntegerConstant
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,18 +51,21 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 /**
- * Oracle tests for the dynamic partial relayout protocol of [LayoutManager.COMPOSITIONAL_MEASURE],
- * generated from `RemoteLayout/Incremental.lean` (section `INCREMENTAL_RELAYOUT` of
- * `lean_compositional_oracles.txt`).
+ * Oracle tests for the incremental relayout and frame-loop visibility quiescence protocols of
+ * [LayoutManager.COMPOSITIONAL_MEASURE], generated from `RemoteLayout/Incremental.lean` (sections
+ * `INCREMENTAL_RELAYOUT` and `FRAME_QUIESCENCE` of `lean_compositional_oracles.txt`).
  *
- * Each vector is a random nested `Column`/`Box` tree under an exact root, laid out once and then
- * driven through two or three frames of size edits (`E,id,w,h`: set exact width/height and
- * `invalidateMeasure()`) and extra invalidations (`I,id`). After every frame the engine's
- * authoritative layout rectangles (root coordinates) must equal the specification's denotational
- * `layoutFull`, i.e. the incremental pass must be indistinguishable from a full relayout. The Lean
- * generator asserts the same property on its own model of the protocol (`partialPass`), whose laws
- * (`layout()` never clears `mNeedsMeasure`, escalation re-queues processed tight ancestors) were
- * the ones broken in b/594293995.
+ * - `INCREMENTAL_RELAYOUT` (150 vectors): random nested `Column`/`Box` trees under an exact root,
+ *   driven through two or three frames of size edits (`E,id,w,h`: set exact width/height and
+ *   `invalidateMeasure()`) and extra invalidations (`I,id`). After every frame the engine's
+ *   authoritative layout rectangles must equal `layoutFull`, and `root.needsMeasure()` must be
+ *   false (b/594293995).
+ * - `FRAME_QUIESCENCE` (100 vectors): multi-frame wire documents (`CollapsibleRow`,
+ *   `CollapsibleColumn`, `FitBox`, and `GONE`-ancestor hierarchies) where every variable-driven
+ *   component (including `VISIBLE` children) carries a [ComponentVisibilityOperation]. Drives full
+ *   `CoreDocument.paint` frames across visibility and viewport changes and asserts both exact
+ *   per-node effective visibilities and idle-frame quiescence (`needsRepaint() == -1`,
+ *   `!needsMeasure()`, b/596730091).
  */
 @RunWith(JUnit4::class)
 class CompositionalMeasureIncrementalOracleTest {
@@ -199,6 +213,9 @@ class CompositionalMeasureIncrementalOracleTest {
                     }
                 }
                 root.layout(env.rc)
+                assertWithMessage("${tc.name} opt=$optLevel frame=$frameIndex quiescent")
+                    .that(root.needsMeasure())
+                    .isFalse()
 
                 for (rectSpec in expectedFrames[frameIndex].split(";")) {
                     val r = rectSpec.split(",").map { it.toFloat() }
@@ -224,6 +241,321 @@ class CompositionalMeasureIncrementalOracleTest {
     @Test
     fun leanOracle_incrementalRelayout_150Vectors_fullRelayout() {
         runSection(CoreDocument.OPTIMIZATION_NONE)
+    }
+
+    private class FrameWireContext(private var currentMeasureVersion: Int) :
+        HeadlessRemoteContext() {
+        init {
+            mDensity = 1f
+            val pc: PaintContext =
+                mock<PaintContext> {
+                    on { context } doReturn this@FrameWireContext
+                    on { getDensity() } doReturn 1f
+                    on { getDensityBehavior() } doReturn CoreDocument.DENSITY_BEHAVIOR_PIXELS
+                    on { isAnimationEnabled() } doAnswer { isAnimationEnabled() }
+                    on { getMeasureVersion() } doAnswer { currentMeasureVersion }
+                    on { setMeasureVersion(any()) } doAnswer
+                        {
+                            currentMeasureVersion = it.getArgument(0)
+                        }
+                }
+            setPaintContext(pc)
+            setTouchVersion(LayoutManager.FIX_TOUCH_EVENT)
+        }
+
+        override fun updateOps(): Int = mRemoteComposeState.getOpsToUpdate(this, currentTime)
+    }
+
+    private data class FQNode(
+        val id: Int,
+        val parent: Int,
+        val kind: String,
+        val mainSize: Float,
+        val visVar: Int?,
+    )
+
+    private fun parseVis(s: String): Int =
+        when (s) {
+            "V" -> Component.Visibility.VISIBLE
+            "I" -> Component.Visibility.INVISIBLE
+            "G" -> Component.Visibility.GONE
+            else -> error("Unknown visibility token: $s")
+        }
+
+    private fun runFrameQuiescence(measureVersion: Int, verifyEffectiveVis: Boolean) {
+        val cases = section("FRAME_QUIESCENCE", 100)
+        for (tc in cases) {
+            val parts = tc.spec.split("|")
+            val family = parts[0]
+            val nodes =
+                parts[1].split(";").map { raw ->
+                    val f = raw.split(",")
+                    FQNode(
+                        id = f[0].toInt(),
+                        parent = f[1].toInt(),
+                        kind = f[2],
+                        mainSize = f[3].toFloat(),
+                        visVar = if (f[4] == "-") null else f[4].toInt(),
+                    )
+                }
+            val childrenByParent = HashMap<Int, MutableList<FQNode>>()
+            for (n in nodes) {
+                childrenByParent.getOrPut(n.parent) { ArrayList() }.add(n)
+            }
+            val frames =
+                parts[2].split("/").map { raw ->
+                    val fp = raw.split("@")
+                    val limit = fp[0].toFloat()
+                    val assigns =
+                        fp[1].split(",").map { pair ->
+                            val kv = pair.split("=")
+                            kv[0].toInt() to parseVis(kv[1])
+                        }
+                    limit to assigns
+                }
+            val expectedFrames =
+                tc.expected.split("/").map { raw ->
+                    raw.split(",").map { entry ->
+                        val kv = entry.split(":")
+                        kv[0].toInt() to parseVis(kv[1])
+                    }
+                }
+
+            val (initW, initH) =
+                if (family == "CC") 100 to frames[0].first.toInt()
+                else frames[0].first.toInt() to 200
+            val buffer = RemoteComposeBuffer()
+            buffer.addHeader(
+                shortArrayOf(
+                    Header.DOC_WIDTH,
+                    Header.DOC_HEIGHT,
+                    Header.DOC_PROFILES,
+                    Header.DOC_DENSITY_BEHAVIOR,
+                    Header.FEATURE_MEASURE_VERSION,
+                ),
+                arrayOf<Any>(
+                    initW,
+                    initH,
+                    RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL,
+                    CoreDocument.DENSITY_BEHAVIOR_PIXELS,
+                    measureVersion,
+                ),
+            )
+            val wb: WireBuffer = buffer.buffer
+            for ((vid, initVis) in frames[0].second) {
+                IntegerConstant.apply(wb, vid, initVis)
+            }
+
+            fun writeNode(node: FQNode) {
+                val kids = childrenByParent[node.id].orEmpty()
+                when (node.kind) {
+                    "C" -> {
+                        ColumnLayout.apply(
+                            wb,
+                            node.id,
+                            -1,
+                            ColumnLayout.START,
+                            ColumnLayout.TOP,
+                            0f,
+                        )
+                        WidthModifierOperation.apply(
+                            wb,
+                            DimensionModifierOperation.Type.FILL.ordinal,
+                            1f,
+                        )
+                        HeightModifierOperation.apply(
+                            wb,
+                            DimensionModifierOperation.Type.FILL.ordinal,
+                            1f,
+                        )
+                    }
+                    "B" -> {
+                        BoxLayout.apply(wb, node.id, -1, BoxLayout.START, BoxLayout.TOP)
+                        if (kids.isNotEmpty()) {
+                            WidthModifierOperation.apply(
+                                wb,
+                                DimensionModifierOperation.Type.FILL.ordinal,
+                                1f,
+                            )
+                            HeightModifierOperation.apply(
+                                wb,
+                                DimensionModifierOperation.Type.EXACT.ordinal,
+                                100f,
+                            )
+                        } else if (family == "CC") {
+                            WidthModifierOperation.apply(
+                                wb,
+                                DimensionModifierOperation.Type.EXACT.ordinal,
+                                40f,
+                            )
+                            HeightModifierOperation.apply(
+                                wb,
+                                DimensionModifierOperation.Type.EXACT.ordinal,
+                                node.mainSize,
+                            )
+                        } else {
+                            WidthModifierOperation.apply(
+                                wb,
+                                DimensionModifierOperation.Type.EXACT.ordinal,
+                                node.mainSize,
+                            )
+                            HeightModifierOperation.apply(
+                                wb,
+                                DimensionModifierOperation.Type.EXACT.ordinal,
+                                40f,
+                            )
+                        }
+                    }
+                    "CR" -> {
+                        CollapsibleRowLayout.apply(
+                            wb,
+                            node.id,
+                            -1,
+                            RowLayout.START,
+                            RowLayout.TOP,
+                            0f,
+                        )
+                        WidthModifierOperation.apply(
+                            wb,
+                            DimensionModifierOperation.Type.FILL.ordinal,
+                            1f,
+                        )
+                        HeightModifierOperation.apply(
+                            wb,
+                            DimensionModifierOperation.Type.EXACT.ordinal,
+                            60f,
+                        )
+                    }
+                    "CC" -> {
+                        CollapsibleColumnLayout.apply(
+                            wb,
+                            node.id,
+                            -1,
+                            ColumnLayout.START,
+                            ColumnLayout.TOP,
+                            0f,
+                        )
+                        WidthModifierOperation.apply(
+                            wb,
+                            DimensionModifierOperation.Type.EXACT.ordinal,
+                            60f,
+                        )
+                        HeightModifierOperation.apply(
+                            wb,
+                            DimensionModifierOperation.Type.FILL.ordinal,
+                            1f,
+                        )
+                    }
+                    "FB" -> {
+                        FitBoxLayout.apply(wb, node.id, -1, FitBoxLayout.START, FitBoxLayout.TOP)
+                        WidthModifierOperation.apply(
+                            wb,
+                            DimensionModifierOperation.Type.FILL.ordinal,
+                            1f,
+                        )
+                        HeightModifierOperation.apply(
+                            wb,
+                            DimensionModifierOperation.Type.EXACT.ordinal,
+                            100f,
+                        )
+                    }
+                    else -> error("Unknown FRAME_QUIESCENCE node kind: ${node.kind}")
+                }
+                if (node.visVar != null) {
+                    ComponentVisibilityOperation.apply(wb, node.visVar)
+                }
+                LayoutComponentContent.apply(wb, -1)
+                for (child in kids) {
+                    writeNode(child)
+                }
+                ContainerEnd.apply(wb) // LayoutComponentContent
+                ContainerEnd.apply(wb) // node
+            }
+
+            RootLayoutComponent.apply(wb, -1)
+            for (top in childrenByParent[0].orEmpty()) {
+                writeNode(top)
+            }
+            ContainerEnd.apply(wb) // Root
+
+            val doc = CoreDocument()
+            doc.initFromBuffer(buffer)
+            val ctx = FrameWireContext(measureVersion)
+            ctx.mWidth = initW.toFloat()
+            ctx.mHeight = initH.toFloat()
+            ctx.isAnimationEnabled = false
+            ctx.currentTime = 1000L
+            doc.initializeContext(ctx)
+
+            for ((fi, frame) in frames.withIndex()) {
+                val (limit, assigns) = frame
+                if (family == "CC") {
+                    ctx.mWidth = 100f
+                    ctx.mHeight = limit
+                } else {
+                    ctx.mWidth = limit
+                    ctx.mHeight = 200f
+                }
+                for ((vid, vis) in assigns) {
+                    ctx.overrideInteger(vid, vis)
+                }
+                // Settling paints (matching st1, st2 in VTree.paintFrame)
+                ctx.currentTime += 16L
+                doc.paint(ctx, 0)
+                ctx.currentTime += 16L
+                doc.paint(ctx, 0)
+
+                // Subsequent idle frames must be strictly quiescent.
+                for (idle in 1..3) {
+                    ctx.currentTime += 16L
+                    doc.paint(ctx, 0)
+                    val label = "${tc.name} mv=$measureVersion frame=$fi idle=$idle"
+                    assertWithMessage("$label needsRepaint").that(doc.needsRepaint()).isEqualTo(-1)
+                    assertWithMessage("$label needsMeasure").that(doc.needsMeasure()).isFalse()
+                }
+
+                if (verifyEffectiveVis) {
+                    for ((nid, expVis) in expectedFrames[fi]) {
+                        val comp = doc.getComponent(nid)!!
+                        val label = "${tc.name} mv=$measureVersion frame=$fi node=$nid"
+                        when (expVis) {
+                            Component.Visibility.VISIBLE ->
+                                assertWithMessage("$label visible").that(comp.isVisible).isTrue()
+                            Component.Visibility.INVISIBLE ->
+                                assertWithMessage("$label invisible")
+                                    .that(comp.isInvisible)
+                                    .isTrue()
+                            Component.Visibility.GONE ->
+                                assertWithMessage("$label gone").that(comp.isGone).isTrue()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Frame-loop visibility quiescence and exact effective-visibility oracle under MV=5
+     * (`COMPOSITIONAL_MEASURE`, b/596730091).
+     */
+    @Test
+    fun leanOracle_frameQuiescence_100Vectors_compositionalMeasure() {
+        runFrameQuiescence(
+            measureVersion = LayoutManager.COMPOSITIONAL_MEASURE,
+            verifyEffectiveVis = true,
+        )
+    }
+
+    /**
+     * Legacy MV=4 (`ENFORCE_CONSTRAINTS`) must also quiesce cleanly without repaint loops on all
+     * 100 `FRAME_QUIESCENCE` wire documents.
+     */
+    @Test
+    fun leanOracle_frameQuiescence_100Vectors_legacyMeasureVersion4() {
+        runFrameQuiescence(
+            measureVersion = LayoutManager.ENFORCE_CONSTRAINTS,
+            verifyEffectiveVis = false,
+        )
     }
 
     companion object {

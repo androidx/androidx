@@ -27,6 +27,7 @@ import androidx.compose.remote.core.operations.layout.RootLayoutComponent
 import androidx.compose.remote.core.operations.layout.animation.AnimationSpec
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
 import androidx.compose.remote.core.operations.layout.managers.CollapsibleColumnLayout
+import androidx.compose.remote.core.operations.layout.managers.CollapsiblePriority
 import androidx.compose.remote.core.operations.layout.managers.CollapsibleRowLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
 import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout
@@ -35,6 +36,7 @@ import androidx.compose.remote.core.operations.layout.managers.LayoutManager
 import androidx.compose.remote.core.operations.layout.managers.RowLayout
 import androidx.compose.remote.core.operations.layout.managers.StateLayout
 import androidx.compose.remote.core.operations.layout.measure.MeasurePass
+import androidx.compose.remote.core.operations.layout.modifiers.CollapsiblePriorityModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.ComponentVisibilityOperation
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionConstraintsModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionModifierOperation
@@ -98,6 +100,23 @@ class CompositionalMeasureWireAndBoundaryTest {
         }
 
         override fun updateOps(): Int = mRemoteComposeState.getOpsToUpdate(this, currentTime)
+    }
+
+    /**
+     * Asserts the idle-frame quiescence invariant (`RemoteLayout/Incremental.lean`, b/596730091):
+     * after at most one settling paint, subsequent idle frames with static inputs must report
+     * `doc.needsRepaint() == -1` and `doc.needsMeasure() == false`.
+     */
+    private fun assertQuiescent(label: String, doc: CoreDocument, ctx: WireTestContext) {
+        // One settling paint clears mNeedsRepaint latched by any preceding invalidation.
+        doc.paint(ctx, 0)
+        for (idle in 1..2) {
+            doc.paint(ctx, 0)
+            assertWithMessage("$label idle#$idle needsRepaint")
+                .that(doc.needsRepaint())
+                .isEqualTo(-1)
+            assertWithMessage("$label idle#$idle needsMeasure").that(doc.needsMeasure()).isFalse()
+        }
     }
 
     private fun newWireBuffer(
@@ -298,6 +317,7 @@ class CompositionalMeasureWireAndBoundaryTest {
             ctx.isAnimationEnabled = false
             doc.measure(ctx, 0f, bounds[1], 0f, bounds[3])
             doc.paint(ctx, 0)
+            assertQuiescent("wire $name", doc, ctx)
 
             val box = doc.getComponent(10) as LayoutComponent
             val exp = expected.split(",").map { it.toFloat() }
@@ -342,17 +362,16 @@ class CompositionalMeasureWireAndBoundaryTest {
 
             val buffer = newWireBuffer(b[1].toInt(), b[3].toInt())
             val wb = buffer.buffer
-            // Emit integer constants for each child's visibility id (600 + childId)
+            // Emit integer constants for every child's visibility id (600 + childId), including
+            // VISIBLE children so ComponentVisibilityOperation runs on every frame.
             val visVars = HashMap<Int, Int>()
             for (it in items) {
                 val f = it.split(",")
                 val id = f[0].toInt()
                 val vis = parseVis(f[5])
-                if (vis != Component.Visibility.VISIBLE) {
-                    val varId = 600 + id
-                    IntegerConstant.apply(wb, varId, vis)
-                    visVars[id] = varId
-                }
+                val varId = 600 + id
+                IntegerConstant.apply(wb, varId, vis)
+                visVars[id] = varId
             }
             RootLayoutComponent.apply(wb, -1)
             if (horiz) {
@@ -424,6 +443,7 @@ class CompositionalMeasureWireAndBoundaryTest {
             doc.applyDataOperations(ctx)
             doc.measure(ctx, 0f, b[1], 0f, b[3])
             doc.paint(ctx, 0)
+            assertQuiescent("wire $name", doc, ctx)
 
             val container = doc.getComponent(10)!!
             val expParts = expected.split("|")
@@ -489,11 +509,9 @@ class CompositionalMeasureWireAndBoundaryTest {
                 val f = it.split(",")
                 val id = f[0].toInt()
                 val vis = parseVis(f[5])
-                if (vis != Component.Visibility.VISIBLE) {
-                    val varId = 600 + id
-                    IntegerConstant.apply(wb, varId, vis)
-                    visVars[id] = varId
-                }
+                val varId = 600 + id
+                IntegerConstant.apply(wb, varId, vis)
+                visVars[id] = varId
             }
             RootLayoutComponent.apply(wb, -1)
             BoxLayout.apply(wb, 10, -1, hAlign, vAlign)
@@ -549,6 +567,7 @@ class CompositionalMeasureWireAndBoundaryTest {
             doc.applyDataOperations(ctx)
             doc.measure(ctx, 0f, b[1], 0f, b[3])
             doc.paint(ctx, 0)
+            assertQuiescent("wire $name", doc, ctx)
 
             val container = doc.getComponent(10)!!
             val expParts = expected.split("|")
@@ -612,11 +631,9 @@ class CompositionalMeasureWireAndBoundaryTest {
                 val f = it.split(",")
                 val id = f[0].toInt()
                 val vis = parseVis(f[5])
-                if (vis != Component.Visibility.VISIBLE) {
-                    val varId = 600 + id
-                    IntegerConstant.apply(wb, varId, vis)
-                    visVars[id] = varId
-                }
+                val varId = 600 + id
+                IntegerConstant.apply(wb, varId, vis)
+                visVars[id] = varId
             }
             RootLayoutComponent.apply(wb, -1)
             FlowLayout.apply(wb, 10, -1, hPos, vPos, spacedBy, limits[0], limits[1])
@@ -667,6 +684,7 @@ class CompositionalMeasureWireAndBoundaryTest {
             doc.applyDataOperations(ctx)
             doc.measure(ctx, 0f, b[1], 0f, b[3])
             doc.paint(ctx, 0)
+            assertQuiescent("wire $name", doc, ctx)
 
             val container = doc.getComponent(10)!!
             val expParts = expected.split("|")
@@ -708,7 +726,234 @@ class CompositionalMeasureWireAndBoundaryTest {
             verified++
         }
 
-        assertWithMessage("Wire round-trip Lean oracle count").that(verified).isAtLeast(100)
+        // 4. 30 COLLAPSIBLE_FITBOX vectors (15 Collapsible + 15 FitBox) with explicit
+        // ComponentVisibilityOperation on every child AND the container itself, asserting both
+        // Lean selection visibility and idle-frame quiescence (b/596730091).
+        val cfbAll = sections["COLLAPSIBLE_FITBOX"]!!
+        val cfbCases =
+            cfbAll.filter { it.second.startsWith("C|") }.take(15) +
+                cfbAll.filter { it.second.startsWith("F|") }.take(15)
+        for ((name, spec, expected) in cfbCases) {
+            val parts = spec.split("|")
+            val expParts = expected.split("|")
+            val expSelfHidden = expParts[0] == "1"
+            if (parts[0] == "C") {
+                val horiz = parts[1] == "H"
+                val limit = parts[2].toFloat()
+                val sp = parts[3].toFloat()
+                val items = parts[4].split(";")
+                val maxW = if (horiz) limit else 1000f
+                val maxH = if (horiz) 1000f else limit
+
+                val buffer = newWireBuffer(maxW.toInt(), maxH.toInt())
+                val wb = buffer.buffer
+                val containerVisVar = 599
+                IntegerConstant.apply(wb, containerVisVar, Component.Visibility.VISIBLE)
+                val visVars = HashMap<Int, Int>()
+                for (it in items) {
+                    val f = it.split(",")
+                    val id = f[0].toInt()
+                    val vis = parseVis(f[4])
+                    val varId = 600 + id
+                    IntegerConstant.apply(wb, varId, vis)
+                    visVars[id] = varId
+                }
+                RootLayoutComponent.apply(wb, -1)
+                if (horiz) {
+                    CollapsibleRowLayout.apply(wb, 10, -1, RowLayout.START, RowLayout.TOP, sp)
+                } else {
+                    CollapsibleColumnLayout.apply(
+                        wb,
+                        10,
+                        -1,
+                        ColumnLayout.START,
+                        ColumnLayout.TOP,
+                        sp,
+                    )
+                }
+                ComponentVisibilityOperation.apply(wb, containerVisVar)
+                LayoutComponentContent.apply(wb, -1)
+                for (it in items) {
+                    val f = it.split(",")
+                    val id = f[0].toInt()
+                    val iw = f[1].toFloat()
+                    val ih = f[2].toFloat()
+                    val pr = if (f[3] == "-") null else f[3].toFloat()
+                    val wt = if (f[5] == "-") null else f[5].toFloat()
+                    val minMain = if (f[6] == "-") null else f[6].toFloat()
+                    BoxLayout.apply(wb, 100 + id, -1, BoxLayout.START, BoxLayout.TOP)
+                    if (horiz) {
+                        if (wt != null) {
+                            WidthModifierOperation.apply(
+                                wb,
+                                DimensionModifierOperation.Type.WEIGHT.ordinal,
+                                wt,
+                            )
+                            if (minMain != null) {
+                                WidthInModifierOperation.apply(wb, minMain, -1f)
+                            }
+                        } else {
+                            WidthModifierOperation.apply(
+                                wb,
+                                DimensionModifierOperation.Type.EXACT.ordinal,
+                                iw,
+                            )
+                        }
+                        HeightModifierOperation.apply(
+                            wb,
+                            DimensionModifierOperation.Type.EXACT.ordinal,
+                            ih,
+                        )
+                    } else {
+                        WidthModifierOperation.apply(
+                            wb,
+                            DimensionModifierOperation.Type.EXACT.ordinal,
+                            iw,
+                        )
+                        if (wt != null) {
+                            HeightModifierOperation.apply(
+                                wb,
+                                DimensionModifierOperation.Type.WEIGHT.ordinal,
+                                wt,
+                            )
+                            if (minMain != null) {
+                                HeightInModifierOperation.apply(wb, minMain, -1f)
+                            }
+                        } else {
+                            HeightModifierOperation.apply(
+                                wb,
+                                DimensionModifierOperation.Type.EXACT.ordinal,
+                                ih,
+                            )
+                        }
+                    }
+                    if (pr != null) {
+                        CollapsiblePriorityModifierOperation.apply(
+                            wb,
+                            if (horiz) CollapsiblePriority.HORIZONTAL
+                            else CollapsiblePriority.VERTICAL,
+                            pr,
+                        )
+                    }
+                    ComponentVisibilityOperation.apply(wb, visVars[id]!!)
+                    LayoutComponentContent.apply(wb, -1)
+                    ContainerEnd.apply(wb)
+                    ContainerEnd.apply(wb)
+                }
+                ContainerEnd.apply(wb)
+                ContainerEnd.apply(wb)
+                ContainerEnd.apply(wb)
+
+                val doc = CoreDocument()
+                doc.initFromBuffer(buffer)
+                val ctx = WireTestContext()
+                ctx.mWidth = maxW
+                ctx.mHeight = maxH
+                doc.initializeContext(ctx)
+                ctx.isAnimationEnabled = false
+                doc.applyDataOperations(ctx)
+                doc.measure(ctx, 0f, maxW, 0f, maxH)
+                doc.paint(ctx, 0)
+                assertQuiescent("wire $name", doc, ctx)
+
+                val container = doc.getComponent(10)!!
+                assertWithMessage("wire $name selfGone")
+                    .that(container.isGone)
+                    .isEqualTo(expSelfHidden)
+                val expVisList = expParts[1].split(";")
+                for (i in items.indices) {
+                    val id = items[i].split(",")[0].toInt()
+                    val ch = doc.getComponent(100 + id)!!
+                    val ev = parseVis(expVisList[i].split(":")[1])
+                    when (ev) {
+                        Component.Visibility.GONE ->
+                            assertWithMessage("wire $name ch#$id gone").that(ch.isGone).isTrue()
+                        Component.Visibility.INVISIBLE ->
+                            assertWithMessage("wire $name ch#$id invisible")
+                                .that(ch.isInvisible)
+                                .isTrue()
+                        Component.Visibility.VISIBLE ->
+                            assertWithMessage("wire $name ch#$id visible")
+                                .that(ch.isVisible)
+                                .isTrue()
+                    }
+                }
+            } else {
+                val b = parts[1].split(",").map { it.toFloat() }
+                val items = parts[2].split(";")
+                val buffer = newWireBuffer(b[0].toInt(), b[1].toInt())
+                val wb = buffer.buffer
+                val containerVisVar = 599
+                IntegerConstant.apply(wb, containerVisVar, Component.Visibility.VISIBLE)
+                val visVars = HashMap<Int, Int>()
+                for (it in items) {
+                    val f = it.split(",")
+                    val id = f[0].toInt()
+                    val vis = parseVis(f[3])
+                    val varId = 600 + id
+                    IntegerConstant.apply(wb, varId, vis)
+                    visVars[id] = varId
+                }
+                RootLayoutComponent.apply(wb, -1)
+                FitBoxLayout.apply(wb, 10, -1, FitBoxLayout.START, FitBoxLayout.TOP)
+                ComponentVisibilityOperation.apply(wb, containerVisVar)
+                LayoutComponentContent.apply(wb, -1)
+                for (it in items) {
+                    val f = it.split(",")
+                    val id = f[0].toInt()
+                    val iw = f[1].toFloat()
+                    val ih = f[2].toFloat()
+                    BoxLayout.apply(wb, 100 + id, -1, BoxLayout.START, BoxLayout.TOP)
+                    WidthModifierOperation.apply(
+                        wb,
+                        DimensionModifierOperation.Type.EXACT.ordinal,
+                        iw,
+                    )
+                    HeightModifierOperation.apply(
+                        wb,
+                        DimensionModifierOperation.Type.EXACT.ordinal,
+                        ih,
+                    )
+                    ComponentVisibilityOperation.apply(wb, visVars[id]!!)
+                    LayoutComponentContent.apply(wb, -1)
+                    ContainerEnd.apply(wb)
+                    ContainerEnd.apply(wb)
+                }
+                ContainerEnd.apply(wb)
+                ContainerEnd.apply(wb)
+                ContainerEnd.apply(wb)
+
+                val doc = CoreDocument()
+                doc.initFromBuffer(buffer)
+                val ctx = WireTestContext()
+                ctx.mWidth = b[0]
+                ctx.mHeight = b[1]
+                doc.initializeContext(ctx)
+                ctx.isAnimationEnabled = false
+                doc.applyDataOperations(ctx)
+                doc.measure(ctx, 0f, b[0], 0f, b[1])
+                doc.paint(ctx, 0)
+                assertQuiescent("wire $name", doc, ctx)
+
+                val fitBox = doc.getComponent(10)!!
+                assertWithMessage("wire $name selfGone")
+                    .that(fitBox.isGone)
+                    .isEqualTo(expSelfHidden)
+                val selId = if (expParts[1] == "-") null else expParts[1].toInt()
+                for (it in items) {
+                    val id = it.split(",")[0].toInt()
+                    val ch = doc.getComponent(100 + id)!!
+                    if (id == selId) {
+                        assertWithMessage("wire $name sel#$id not gone").that(ch.isGone).isFalse()
+                    } else {
+                        assertWithMessage("wire $name unsel#$id gone").that(ch.isGone).isTrue()
+                    }
+                }
+            }
+            verified++
+        }
+
+        assertWithMessage("Wire round-trip Lean oracle count").that(verified).isAtLeast(130)
     }
 
     @Test
@@ -775,6 +1020,7 @@ class CompositionalMeasureWireAndBoundaryTest {
         doc.applyDataOperations(ctx)
         doc.measure(ctx, 0f, 600f, 0f, 400f)
         doc.paint(ctx, 0)
+        assertQuiescent("dynVars frame1", doc, ctx)
 
         val c20 = doc.getComponent(20) as LayoutComponent
         val c30 = doc.getComponent(30) as LayoutComponent
@@ -807,6 +1053,7 @@ class CompositionalMeasureWireAndBoundaryTest {
         assertThat(c20.componentModifiers.containsInteractiveFrame(ctx, 245f, 40f)).isTrue()
         assertThat(c20.zIndex).isWithin(TOL).of(10f)
         assertThat(c30.zIndex).isWithin(TOL).of(2f)
+        assertQuiescent("dynVars frame2", doc, ctx)
     }
 
     @Test
@@ -875,6 +1122,7 @@ class CompositionalMeasureWireAndBoundaryTest {
         doc.paint(ctx, 0)
         assertThat(stateLayout.width).isWithin(TOL).of(40f)
         assertThat(stateLayout.height).isWithin(TOL).of(20f)
+        assertQuiescent("stateLayout", doc, ctx)
     }
 
     @Test
@@ -1153,6 +1401,7 @@ class CompositionalMeasureWireAndBoundaryTest {
         doc.applyDataOperations(ctx)
         doc.measure(ctx, 0f, 600f, 0f, 600f)
         doc.paint(ctx, 0)
+        assertQuiescent("varSpacedBy frame1", doc, ctx)
 
         val rootCol = doc.getComponent(1) as ColumnLayout
         val row = doc.getComponent(10) as RowLayout
@@ -1239,6 +1488,7 @@ class CompositionalMeasureWireAndBoundaryTest {
                 .isEqualTo(java.lang.Float.floatToRawIntBits(rawGapNan))
             assertThat(java.lang.Float.floatToRawIntBits(collCol.spacedBy))
                 .isEqualTo(java.lang.Float.floatToRawIntBits(rawGapNan))
+            assertQuiescent("varSpacedBy hostile=$hostile", doc, ctx)
         }
     }
 
@@ -1318,6 +1568,7 @@ class CompositionalMeasureWireAndBoundaryTest {
 
         assertThat(c1.width).isWithin(TOL).of(0f)
         assertThat(c2.width).isWithin(TOL).of(400f)
+        assertQuiescent("varWeight frame3", doc, ctx)
     }
 
     companion object {

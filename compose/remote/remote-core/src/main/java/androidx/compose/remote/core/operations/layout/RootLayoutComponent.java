@@ -109,6 +109,7 @@ public class RootLayoutComponent extends Component {
             @NonNull Component component, @NonNull MeasurePass measure) {
         ComponentMeasure m = measure.get(component);
         m.setVisibility(component.mVisibility);
+        m.clearVisibilityOverride();
         m.clearCache();
 
         for (Operation op : component.getList()) {

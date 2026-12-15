@@ -9,7 +9,7 @@ relayout boundaries).
 
 All library modules compile offline with zero `sorry`, zero `partial def`, zero
 `native_decide`, zero warnings, and standard Lean 4 axioms only (`propext`,
-`Classical.choice`, `Quot.sound`), totaling **111 public machine-checked theorems**:
+`Classical.choice`, `Quot.sound`), totaling **137 public machine-checked theorems**:
 
 - `RemoteLayout/Arith.lean`: Exact rational (`Rat`) clamping, non-negativity, division,
   and linear interpolation (`ratLerp`) lemmas.
@@ -60,12 +60,22 @@ All library modules compile offline with zero `sorry`, zero `partial def`, zero
   b/594293995 tree (`buggyLayoutClearing_isUnsound`, `buggyContainsWholeQueue_isUnsound`) while
   the fixed protocol is sound on it (`partialPass_sound_regression`), and children-first
   expression evaluation is refuted on the b/594295306 shape (`late_firstPass_stale`).
+  Also models the frame-loop visibility quiescence protocol (`VTree`, `evalLayoutCompute`,
+  `layoutVis`, `layoutVisLegacyPoisoned`, `paintFrame`, `paintFrameN`, b/596730091): proves
+  universal 1-frame fixed-point quiescence (`paintFrame_fixed_quiescent`,
+  `paintFrame_fixed_idempotent`, `paintFrame_mv5_quiescent`,
+  `paintFrame_mv4_poisoned_quiescent`) when `Component.setVisibility` normalizes and compares
+  only base scheduled visibility, and refutes the pre-fix `visibility != mVisibility` check
+  with proven infinite repaint loops (`∀ n : Nat`) across `CollapsibleRow` overflow,
+  `CollapsibleRow` `selfHidden`, `FitBox` unselected children, and `GONE`-ancestor descendants
+  (`buggySetVis_collapsibleRow_overflow_loops`, `buggySetVis_collapsibleRow_selfHidden_loops`,
+  `buggySetVis_fitBox_unselected_loops`, `buggySetVis_goneAncestor_descendant_loops`).
 - `RemoteLayout/IdealSpec.lean`: Umbrella module re-exporting all 7 submodules under
   `RemoteLayout.IdealSpec`.
-- `LeanCompositionalTestGen.lean`: Deterministic generator producing **2,250** exact
+- `LeanCompositionalTestGen.lean`: Deterministic generator producing **2,350** exact
   rational oracle vectors (`../src/test/resources/lean_compositional_oracles.txt`) consumed
-  by `CompositionalMeasureLeanOracleTest.kt` and `CompositionalMeasureWireAndBoundaryTest.kt`
-  across **20 categories**:
+  by `CompositionalMeasureLeanOracleTest.kt`, `CompositionalMeasureIncrementalOracleTest.kt`,
+  and `CompositionalMeasureWireAndBoundaryTest.kt` across **21 categories**:
   1. `MOD_CHAIN` (250)
   2. `LINEAR` (250)
   3. `COLLAPSIBLE_FITBOX` (150)
@@ -89,6 +99,13 @@ All library modules compile offline with zero `sorry`, zero `partial def`, zero
       trees; the generator also asserts that the `Incremental` model's `partialPass` reproduces
       `layoutFull` on every vector. Consumed by `CompositionalMeasureIncrementalOracleTest.kt`
       at `OPTIMIZATION_ALL` (partial relayout) and `OPTIMIZATION_NONE` (full relayout control).
+  21. `FRAME_QUIESCENCE` (100) — multi-frame wire documents (`CollapsibleRow`,
+      `CollapsibleColumn`, `FitBox`, and `GONE`-ancestor nested hierarchies) with explicit
+      `ComponentVisibilityOperation`s on every variable-driven component (including `VISIBLE`
+      children). The generator asserts both MV=5 and MV≤4-poisoned 1-frame quiescence on every
+      frame; consumed by `CompositionalMeasureIncrementalOracleTest.kt` under both MV=5
+      (`COMPOSITIONAL_MEASURE`, checking exact effective visibilities and `needsRepaint() == -1`)
+      and MV=4 (`ENFORCE_CONSTRAINTS`, checking `needsRepaint() == -1`).
 
 ## Building & Running
 
