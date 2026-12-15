@@ -25,11 +25,11 @@ import androidx.camera.core.impl.Quirk
  * behaviors such as camera HAL crashing.
  *
  * QuirkSummary
- * - Bug Id: 356792947, 431912245, 583056763, 590283340, 585468723
+ * - Bug Id: 356792947, 431912245, 583056763, 590283340, 585468723, 596208713
  * - Description: Instructs CameraPipe to not abort captures when stopping.
  * - Device(s): Tecno devices, Samsung Galaxy Note 10+ (d2q), Samsung Galaxy A54 5G (a54x /
- *   SM-A546), Poco X3 Pro (M2102J20SG), Xiaomi 14T Pro / Redmi K70 Ultra (rothko), Realme C53
- *   (RMX3762)
+ *   SM-A546), Poco X3 Pro (M2102J20SG), Xiaomi 14T Pro / Redmi K70 Ultra (rothko), Xiaomi 17 Pro
+ *   Max (popsicle), Realme C53 (RMX3762)
  *
  * TODO(b/270421716): enable CameraXQuirksClassDetector lint check when kotlin is supported.
  */
@@ -43,6 +43,7 @@ public class DisableAbortCapturesOnStopQuirk : Quirk {
                 isSamsungGalaxyA54Device ||
                 isPocoX3ProDevice ||
                 isXiaomi14TProDevice ||
+                isXiaomi17ProMaxDevice ||
                 isRealmeC53Device
         }
 
@@ -60,6 +61,9 @@ public class DisableAbortCapturesOnStopQuirk : Quirk {
 
         private val isXiaomi14TProDevice: Boolean
             get() = Device.isXiaomiDevice() && "rothko".equals(Build.DEVICE, ignoreCase = true)
+
+        private val isXiaomi17ProMaxDevice: Boolean
+            get() = Device.isXiaomiDevice() && "popsicle".equals(Build.DEVICE, ignoreCase = true)
 
         private val isRealmeC53Device: Boolean
             get() = Device.isRealmeDevice() && "RMX3762".equals(Build.MODEL, ignoreCase = true)
