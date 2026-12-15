@@ -19,7 +19,9 @@
 package androidx.compose.remote.creation.compose.layout
 
 import androidx.annotation.IntRange
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.layout.managers.CoreText
+import androidx.compose.remote.creation.compose.capture.LocalFallbackDensity
 import androidx.compose.remote.creation.compose.capture.LocalFontWeightAdjustment
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.capture.RemoteDensity
@@ -31,6 +33,7 @@ import androidx.compose.remote.creation.compose.state.RemoteString
 import androidx.compose.remote.creation.compose.state.RemoteTextUnit
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rsp
+import androidx.compose.remote.creation.compose.text.BoundedRemoteTextAutoSize
 import androidx.compose.remote.creation.compose.text.RemoteFontFamily
 import androidx.compose.remote.creation.compose.text.RemoteFontStyle
 import androidx.compose.remote.creation.compose.text.RemoteFontVariation
@@ -38,6 +41,7 @@ import androidx.compose.remote.creation.compose.text.RemoteFontWeight
 import androidx.compose.remote.creation.compose.text.RemoteHyphens
 import androidx.compose.remote.creation.compose.text.RemoteLineBreak
 import androidx.compose.remote.creation.compose.text.RemoteTextAlign
+import androidx.compose.remote.creation.compose.text.RemoteTextAutoSize
 import androidx.compose.remote.creation.compose.text.RemoteTextDecoration
 import androidx.compose.remote.creation.compose.text.RemoteTextOverflow
 import androidx.compose.remote.creation.compose.text.RemoteTextStyle
@@ -109,6 +113,74 @@ public fun RemoteText(
     fontVariationSettings: RemoteFontVariation.Settings? = null,
     style: RemoteTextStyle = RemoteTextStyle.Default,
 ) {
+    RemoteText(
+        text = text,
+        modifier = modifier,
+        color = color,
+        fontSize = fontSize,
+        fontStyle = fontStyle,
+        fontWeight = fontWeight,
+        fontFamily = fontFamily,
+        textAlign = textAlign,
+        overflow = overflow,
+        maxLines = maxLines,
+        fontFeatureSettings = fontFeatureSettings,
+        fontVariationSettings = fontVariationSettings,
+        autoSize = null,
+        style = style,
+    )
+}
+
+/**
+ * Creates a text component that displays [text] with optional [autoSize] configuration.
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.RemoteTextAutoSizeSample
+ * @param text text to be displayed
+ * @param modifier [RemoteModifier] to be applied to this text. Defaults to [RemoteModifier].
+ * @param color [RemoteColor] to apply to the text. If `null`, falls back to [style]'s color, or
+ *   opaque black (`0xFF000000`) if unspecified.
+ * @param fontSize size of the font, or `null` to fall back to [style]'s font size (defaulting to
+ *   `12.rsp` if also unspecified)
+ * @param fontStyle The [RemoteFontStyle] to apply to the text, or `null` to use [style]'s font
+ *   style (defaulting to [RemoteFontStyle.Normal] if also unspecified)
+ * @param fontWeight The [RemoteFontWeight] to apply to the text, or `null` to use [style]'s font
+ *   weight (defaulting to `400` if also unspecified)
+ * @param fontFamily The [RemoteFontFamily] to apply to the text, or `null` to use [style]'s font
+ *   family (defaulting to the platform default font if also unspecified)
+ * @param textAlign The [RemoteTextAlign] of the text within its container, or `null` to use
+ *   [style]'s alignment (defaulting to [RemoteTextAlign.Start] if also unspecified)
+ * @param overflow The [RemoteTextOverflow] specifying how visual overflow should be handled when
+ *   text exceeds the available bounds (e.g., [RemoteTextOverflow.Clip] or
+ *   [RemoteTextOverflow.Ellipsis]). Defaults to [RemoteTextOverflow.Clip].
+ * @param maxLines maximum number of lines for the text. Must be at least `1`. Defaults to
+ *   [Int.MAX_VALUE].
+ * @param fontFeatureSettings advanced typography settings provided by font in CSS format (e.g.
+ *   "smcp" or "tnum"), or `null` to use [style]'s settings
+ * @param fontVariationSettings The [RemoteFontVariation.Settings] to apply to the text, or `null`
+ *   to use [style]'s variation settings
+ * @param autoSize optional [RemoteTextAutoSize] configuration that scales text to fit available
+ *   bounds, overriding [fontSize] and [style]'s font size when non-null
+ * @param style [RemoteTextStyle] to be applied to the text. Defaults to [RemoteTextStyle.Default].
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+@Composable
+@RemoteComposable
+public fun RemoteText(
+    text: RemoteString,
+    modifier: RemoteModifier = RemoteModifier,
+    color: RemoteColor? = null,
+    fontSize: RemoteTextUnit? = null,
+    fontStyle: RemoteFontStyle? = null,
+    fontWeight: RemoteFontWeight? = null,
+    fontFamily: RemoteFontFamily? = null,
+    textAlign: RemoteTextAlign? = null,
+    overflow: RemoteTextOverflow = RemoteTextOverflow.Clip,
+    @IntRange(from = 1) maxLines: Int = Int.MAX_VALUE,
+    fontFeatureSettings: String? = null,
+    fontVariationSettings: RemoteFontVariation.Settings? = null,
+    autoSize: RemoteTextAutoSize?,
+    style: RemoteTextStyle = RemoteTextStyle.Default,
+) {
     val resolvedFontSize = fontSize ?: style.fontSize ?: 12.rsp
     // TODO handles dynamic letter spacing and line height in CoreText
     val letterSpacing: RemoteFloat =
@@ -145,6 +217,7 @@ public fun RemoteText(
         textDecoration = style.textDecoration,
         fontVariationSettings = fontVariationSettings ?: style.fontVariationSettings,
         fontFeatureSettings = fontFeatureSettings ?: style.fontFeatureSettings,
+        autoSize = autoSize,
     )
 }
 
@@ -156,8 +229,6 @@ internal fun RemoteText(
     color: RemoteColor,
     fontSize: RemoteTextUnit,
     modifier: RemoteModifier,
-    minFontSize: Float? = null,
-    maxFontSize: Float? = null,
     fontStyle: RemoteFontStyle,
     fontWeight: RemoteFloat,
     textAlign: RemoteTextAlign,
@@ -172,8 +243,10 @@ internal fun RemoteText(
     textDecoration: RemoteTextDecoration?,
     fontVariationSettings: RemoteFontVariation.Settings?,
     fontFeatureSettings: String?,
+    autoSize: RemoteTextAutoSize? = null,
 ) {
     val fontWeightAdjustment = LocalFontWeightAdjustment.current
+    val fallbackDensity = LocalFallbackDensity.current
 
     RemoteComposeNode(
         factory = ::RemoteTextNode,
@@ -182,6 +255,7 @@ internal fun RemoteText(
             set(modifier) { this.modifier = it }
             set(color) { this.color = it }
             set(fontWeightAdjustment) { this.fontWeightAdjustment = it }
+            set(fallbackDensity) { this.fallbackDensity = it }
             set(fontWeight) { this.fontWeight = it }
             set(fontStyle) { this.fontStyle = it }
             set(fontSize) { this.fontSize = it }
@@ -189,8 +263,6 @@ internal fun RemoteText(
             set(textAlign) { this.textAlign = it }
             set(overflow) { this.overflow = it }
             set(maxLines) { this.maxLines = it }
-            set(minFontSize) { this.minFontSize = it }
-            set(maxFontSize) { this.maxFontSize = it }
             set(letterSpacing) { this.letterSpacing = it }
             set(lineHeightAdd) { this.lineHeightAdd = it }
             set(lineHeightMultiply) { this.lineHeightMultiply = it }
@@ -199,6 +271,7 @@ internal fun RemoteText(
             set(hyphens) { this.hyphenationFrequency = hyphens.value }
             set(fontVariationSettings) { this.fontVariationSettings = it }
             set(fontFeatureSettings) { this.fontFeatureSettings = it }
+            set(autoSize) { this.autoSize = it }
         },
     )
 }
@@ -207,6 +280,7 @@ internal class RemoteTextNode : RemoteComposeNode() {
     lateinit var text: RemoteString
     lateinit var color: RemoteColor
     lateinit var fontSize: RemoteTextUnit
+    lateinit var fallbackDensity: RemoteDensity
     var fontWeightAdjustment: Int = 0
     var fontWeight: RemoteFloat = 400f.rf
     var fontStyle: RemoteFontStyle = RemoteFontStyle.Normal
@@ -214,8 +288,6 @@ internal class RemoteTextNode : RemoteComposeNode() {
     var textAlign: RemoteTextAlign = RemoteTextAlign.Start
     var overflow: RemoteTextOverflow = RemoteTextOverflow.Clip
     var maxLines: Int = Int.MAX_VALUE
-    var minFontSize: Float? = null
-    var maxFontSize: Float? = null
     var letterSpacing: RemoteFloat = 0f.rf
     var lineHeightAdd: Float? = null
     var lineHeightMultiply: RemoteFloat = 1f.rf
@@ -224,6 +296,7 @@ internal class RemoteTextNode : RemoteComposeNode() {
     var hyphenationFrequency: Int = 0
     var fontVariationSettings: RemoteFontVariation.Settings? = null
     var fontFeatureSettings: String? = null
+    var autoSize: RemoteTextAutoSize? = null
 
     @Suppress("PrimitiveInCollection")
     private fun extractFontSettings(
@@ -255,6 +328,37 @@ internal class RemoteTextNode : RemoteComposeNode() {
             extractFontSettings(combinedSettings?.settings, creationState)
 
         val fontSizePx = creationState.getMaybeVariableFloat(fontSize.toPx(remoteDensity))
+        val autoSize = autoSize
+        val minFontSizePx: MaybeVariableFloat?
+        val maxFontSizePx: MaybeVariableFloat?
+        when (autoSize) {
+            null -> {
+                minFontSizePx = null
+                maxFontSizePx = null
+            }
+            is BoundedRemoteTextAutoSize -> {
+                val minPx =
+                    resolveAutoSizeBoundPx(
+                        "minFontSize",
+                        autoSize.minFontSize,
+                        remoteDensity,
+                        fallbackDensity,
+                    )
+                val maxPx =
+                    resolveAutoSizeBoundPx(
+                        "maxFontSize",
+                        autoSize.maxFontSize,
+                        remoteDensity,
+                        fallbackDensity,
+                    )
+                require(minPx <= maxPx) {
+                    "RemoteText autoSize minFontSize ($minPx px) must not exceed " +
+                        "maxFontSize ($maxPx px)"
+                }
+                minFontSizePx = minPx.mvf
+                maxFontSizePx = maxPx.mvf
+            }
+        }
 
         val letterSpacingValue = creationState.getMaybeVariableFloat(letterSpacing)
         val lineHeightMultiplyValue = creationState.getMaybeVariableFloat(lineHeightMultiply)
@@ -304,8 +408,8 @@ internal class RemoteTextNode : RemoteComposeNode() {
             colorInt,
             colorId,
             fontSizePx,
-            minFontSize?.let { it.mvf },
-            maxFontSize?.let { it.mvf },
+            minFontSizePx,
+            maxFontSizePx,
             fontStyle.value,
             adjustedFontWeight,
             fontFamily,
@@ -322,7 +426,7 @@ internal class RemoteTextNode : RemoteComposeNode() {
             textDecoration.contains(RemoteTextDecoration.LineThrough),
             fontAxisNames,
             fontAxisValues,
-            false, // autosize
+            autoSize != null,
             0, // flags
             componentId = writeModifiers.componentId,
         ) {
@@ -348,5 +452,50 @@ private const val FONT_WEIGHT_MIN: Float = 1f
  * Android framework classes.
  */
 private const val FONT_WEIGHT_MAX: Float = 1000f
+
+private fun resolveAutoSizeBoundPx(
+    name: String,
+    fontSize: RemoteTextUnit,
+    remoteDensity: RemoteDensity,
+    fallbackDensity: RemoteDensity,
+): Float {
+    val directPx = fontSize.toPx(remoteDensity).constantValueOrNull
+    val resolvedPx =
+        directPx
+            ?: run {
+                val effectiveDensity =
+                    RemoteDensity(
+                        density =
+                            if (remoteDensity.density.hasConstantValue) {
+                                remoteDensity.density
+                            } else {
+                                fallbackDensity.density
+                            },
+                        fontScale =
+                            if (remoteDensity.fontScale.hasConstantValue) {
+                                remoteDensity.fontScale
+                            } else {
+                                fallbackDensity.fontScale
+                            },
+                    )
+                fontSize.toPx(effectiveDensity).constantValueOrNull
+            }
+    require(resolvedPx != null) {
+        "RemoteText autoSize $name must resolve to a constant pixel value; dynamic expressions " +
+            "are not supported yet (was $fontSize)"
+    }
+    require(resolvedPx.isFinite() && resolvedPx > 0f && resolvedPx <= MAX_AUTO_SIZE_FONT_SIZE_PX) {
+        "RemoteText autoSize $name must resolve to a finite pixel value in " +
+            "(0, $MAX_AUTO_SIZE_FONT_SIZE_PX], was $resolvedPx"
+    }
+    return resolvedPx
+}
+
+/**
+ * Upper pixel bound for autosize font sizes. `CoreText.computeWrapSize` binary-searches with a
+ * `0.5f` px step and `(min + max) / 2f`, which can infinite-loop when float precision (`ulp`)
+ * exceeds `0.5f` or `min + max` overflows.
+ */
+private const val MAX_AUTO_SIZE_FONT_SIZE_PX: Float = 4000f
 
 private const val BlackArgb: Int = 0xFF000000.toInt()

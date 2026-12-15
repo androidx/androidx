@@ -24,9 +24,11 @@ import androidx.compose.remote.creation.compose.layout.rememberRemoteTextMeasure
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.height
+import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.modifier.width
 import androidx.compose.remote.creation.compose.previews.utils.RemoteComponentPreviewWrapper
 import androidx.compose.remote.creation.compose.state.rc
+import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rememberNamedRemoteFloat
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
@@ -35,6 +37,7 @@ import androidx.compose.remote.creation.compose.text.RemoteFontFamily
 import androidx.compose.remote.creation.compose.text.RemoteFontStyle
 import androidx.compose.remote.creation.compose.text.RemoteFontVariation
 import androidx.compose.remote.creation.compose.text.RemoteFontWeight
+import androidx.compose.remote.creation.compose.text.RemoteTextAutoSize
 import androidx.compose.remote.creation.compose.text.RemoteTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -109,6 +112,19 @@ fun RemoteTextMeasurerSample() {
                 RemoteModifier.width(bounds.size.width)
                     .height(2f.rf)
                     .background(Color(0xFF1E88E5).rc)
+        )
+    }
+}
+
+@Sampled
+@Preview
+@PreviewWrapper(RemoteComponentPreviewWrapper::class)
+@Composable
+fun RemoteTextAutoSizeSample() {
+    RemoteBox(modifier = RemoteModifier.size(200.rdp, 60.rdp)) {
+        RemoteText(
+            text = "Auto-sized text".rs,
+            autoSize = RemoteTextAutoSize.Bounded(minFontSize = 12.rsp, maxFontSize = 36.rsp),
         )
     }
 }

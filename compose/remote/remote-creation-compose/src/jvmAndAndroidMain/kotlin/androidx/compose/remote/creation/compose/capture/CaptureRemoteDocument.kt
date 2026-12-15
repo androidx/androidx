@@ -253,6 +253,7 @@ private fun captureRemoteDocumentImpl(
                 CompositionLocalProvider(
                     LocalRemoteComposeCreationState provides creationState,
                     LocalRemoteDensity provides remoteDensity,
+                    LocalFallbackDensity provides RemoteDensity.from(creationDisplayInfo),
                     LocalRemoteLayoutDirection provides layoutDirection,
                     content = content,
                 )
