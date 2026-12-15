@@ -164,6 +164,7 @@ public class WebViewFeature {
             INSET_EXPERIMENTAL_V1,
             WEB_SEARCH_HANDLED_BY_APP,
             SCREEN_ORIENTATION_LOCK,
+            WEB_STORAGE_SELECTIVE_BROWSING_DATA_CLEARING,
     })
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.PARAMETER, ElementType.METHOD})
@@ -1195,6 +1196,19 @@ public class WebViewFeature {
      */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public static final String SCREEN_ORIENTATION_LOCK = "SCREEN_ORIENTATION_LOCK";
+
+    /**
+     * Feature for {@link #isFeatureSupported(String)}.
+     * This feature covers
+     * {@link WebStorageCompat#deleteBrowsingData(WebStorage, DeleteBrowsingDataOptions, Executor,
+     * Runnable)},
+     * {@link WebStorageCompat#deleteBrowsingData(WebStorage, DeleteBrowsingDataOptions, Runnable)},
+     * {@link WebStorageCompat#getBrowsingDataSites(WebStorage, Executor, Consumer)}, and
+     * {@link WebStorageCompat#getBrowsingDataSites(WebStorage, Consumer)}.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public static final String WEB_STORAGE_SELECTIVE_BROWSING_DATA_CLEARING =
+            "WEB_STORAGE_SELECTIVE_BROWSING_DATA_CLEARING";
 
     /**
      * Return whether a feature is supported at run-time. This will check whether a feature is

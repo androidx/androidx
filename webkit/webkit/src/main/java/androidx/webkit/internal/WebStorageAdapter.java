@@ -19,8 +19,11 @@ package androidx.webkit.internal;
 
 import org.chromium.support_lib_boundary.WebStorageBoundaryInterface;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.concurrent.Executor;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 public class WebStorageAdapter implements WebStorageBoundaryInterface {
 
@@ -41,5 +44,21 @@ public class WebStorageAdapter implements WebStorageBoundaryInterface {
     public @NonNull String deleteBrowsingDataForSite(@NonNull String domainOrUrl,
             @NonNull Executor callbackExecutor, @NonNull Runnable doneCallback) {
         return mImpl.deleteBrowsingDataForSite(domainOrUrl, callbackExecutor, doneCallback);
+    }
+
+    @Override
+    public void deleteBrowsingData(
+            @NonNull Consumer<BiConsumer<@DeleteBrowsingDataOptionsField Integer, Object>> options,
+            @NonNull Executor callbackExecutor,
+            @NonNull Runnable doneCallback) {
+        mImpl.deleteBrowsingData(options, callbackExecutor, doneCallback);
+    }
+
+    @Override
+    public void getBrowsingDataSites(
+            @NonNull Executor callbackExecutor,
+            @NonNull Consumer<Consumer<BiConsumer<@BrowsingDataSiteField Integer,
+                    @Nullable Object>>> callback) {
+        mImpl.getBrowsingDataSites(callbackExecutor, callback);
     }
 }
