@@ -71,9 +71,18 @@ public interface CameraGraph : CameraGraphBase<Session>, CameraControls3A {
      *   [CameraConstrainedHighSpeedCaptureSession] for slow motion capture (If available)
      * @param defaultTemplate The default template to be used if a [Request] does not specify one.
      * @param defaultParameters The default parameters to be used for a [Request].
+     * @param defaultPhysicalParameters Default per-physical-camera parameters (supporting
+     *   [CaptureRequest.Key] and [Metadata.Key]) applied to requests targeting streams on those
+     *   physical cameras. Keys must refer to physical cameras configured in [streams] and must not
+     *   be the logical [camera].
      * @param defaultListeners A default set of listeners that will be added to every [Request].
      * @param requiredParameters Will override any other configured parameter, and can be used to
      *   enforce that specific keys are always set to specific value for every [CaptureRequest].
+     * @param requiredPhysicalParameters Required per-physical-camera parameters (supporting
+     *   [CaptureRequest.Key] and [Metadata.Key]) that override other physical parameters for
+     *   requests targeting streams on those physical cameras. Logical [requiredParameters] and
+     *   physical [requiredPhysicalParameters] are independent namespaces. Keys must refer to
+     *   physical cameras configured in [streams] and must not be the logical [camera].
      * @param cameraBackendId If defined, this tells the [CameraGraph] to use a specific
      *   [CameraBackend] to open and operate the camera. The defined [camera] parameter must be a
      *   camera that can be opened by this [CameraBackend]. If this value is null it will use the
@@ -93,9 +102,11 @@ public interface CameraGraph : CameraGraphBase<Session>, CameraControls3A {
         val sessionMode: OperatingMode = NORMAL,
         val defaultTemplate: RequestTemplate = RequestTemplate(1),
         val defaultParameters: Map<*, Any?> = emptyMap<Any, Any?>(),
+        val defaultPhysicalParameters: Map<CameraId, Map<*, Any?>> = emptyMap(),
         val defaultListeners: List<Request.Listener> = listOf(),
         val graphStateListeners: List<GraphStateListener> = emptyList(),
         val requiredParameters: Map<*, Any?> = emptyMap<Any, Any?>(),
+        val requiredPhysicalParameters: Map<CameraId, Map<*, Any?>> = emptyMap(),
         val cameraBackendId: CameraBackendId? = null,
         val customCameraBackend: CameraBackendFactory? = null,
         val metadataTransform: MetadataTransform = MetadataTransform(),
@@ -108,6 +119,50 @@ public interface CameraGraph : CameraGraphBase<Session>, CameraControls3A {
         init {
             check(cameraBackendId == null || customCameraBackend == null) {
                 "Setting both cameraBackendId and customCameraBackend is not supported."
+            }
+            if (defaultPhysicalParameters.isNotEmpty() || requiredPhysicalParameters.isNotEmpty()) {
+                val configuredPhysicalCameras = buildSet {
+                    for (stream in streams) {
+                        for (output in stream.outputs) {
+                            val outputCamera = output.camera
+                            if (outputCamera != null && outputCamera != camera) {
+                                add(outputCamera)
+                            }
+                        }
+                    }
+                }
+                validatePhysicalParameters(
+                    name = "defaultPhysicalParameters",
+                    physicalParameters = defaultPhysicalParameters,
+                    configuredPhysicalCameras = configuredPhysicalCameras,
+                )
+                validatePhysicalParameters(
+                    name = "requiredPhysicalParameters",
+                    physicalParameters = requiredPhysicalParameters,
+                    configuredPhysicalCameras = configuredPhysicalCameras,
+                )
+            }
+        }
+
+        private fun validatePhysicalParameters(
+            name: String,
+            physicalParameters: Map<CameraId, Map<*, Any?>>,
+            configuredPhysicalCameras: Set<CameraId>,
+        ) {
+            for ((physicalCameraId, params) in physicalParameters) {
+                require(physicalCameraId != camera) {
+                    "$name cannot target logical camera $camera. Use logical parameters instead."
+                }
+                require(physicalCameraId in configuredPhysicalCameras) {
+                    "$name contains unconfigured physical camera $physicalCameraId. " +
+                        "Configured physical cameras: $configuredPhysicalCameras"
+                }
+                for (key in params.keys) {
+                    require(key is CaptureRequest.Key<*> || key is Metadata.Key<*>) {
+                        "$name for camera $physicalCameraId contains unsupported key: $key " +
+                            "(expected CaptureRequest.Key or Metadata.Key)"
+                    }
+                }
             }
         }
     }

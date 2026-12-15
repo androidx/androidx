@@ -23,6 +23,7 @@ import androidx.camera.camera2.pipe.RequestMetadata
 import androidx.camera.camera2.pipe.RequestNumber
 import androidx.camera.camera2.pipe.RequestTemplate
 import androidx.camera.camera2.pipe.StreamId
+import androidx.camera.common.CameraId
 import androidx.camera.common.Metadata
 import java.lang.Class
 import kotlinx.atomicfu.atomic
@@ -41,6 +42,7 @@ public class FakeRequestMetadata(
     override val repeating: Boolean = false,
     override val request: Request = Request(listOf()),
     override val requestNumber: RequestNumber = nextFakeRequestNumber(),
+    override val physicalParameters: Map<CameraId, Map<Any, Any?>> = emptyMap(),
 ) : FakeMetadata(request.extras.plus(metadata)), RequestMetadata {
 
     override val metadataKeys: Set<Metadata.Key<*>>
@@ -71,6 +73,7 @@ public class FakeRequestMetadata(
             request: Request,
             streamToSurfaces: Map<StreamId, Surface>,
             repeating: Boolean = false,
+            physicalParameters: Map<CameraId, Map<Any, Any?>> = request.physicalParameters,
         ): FakeRequestMetadata {
             check(streamToSurfaces.keys.containsAll(request.streams))
             return FakeRequestMetadata(
@@ -79,6 +82,7 @@ public class FakeRequestMetadata(
                 streams = request.streams.associate { it to checkNotNull(streamToSurfaces[it]) },
                 repeating = repeating,
                 request = request,
+                physicalParameters = physicalParameters,
             )
         }
     }
