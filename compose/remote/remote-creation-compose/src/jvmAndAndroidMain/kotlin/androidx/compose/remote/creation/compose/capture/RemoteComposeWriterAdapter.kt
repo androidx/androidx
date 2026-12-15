@@ -65,6 +65,9 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
     override val writerCallback: Any?
         get() = delegate.writerCallback
 
+    override val densityBehavior: Int
+        get() = delegate.densityBehavior
+
     override fun allocateId(): Int = delegate.nextId()
 
     override fun allocateFloatId(): RemoteFloatId =

@@ -499,6 +499,9 @@ public interface RemoteDocumentWriter {
     /** Optional writer-specific callback hook attached by the host, or `null` if unused. */
     public val writerCallback: Any?
 
+    /** Document's configured density behavior (`CoreDocument.DENSITY_BEHAVIOR_*`). */
+    public val densityBehavior: Int
+
     /**
      * Allocates the next unique non-system document resource or variable identifier.
      *

@@ -17,7 +17,6 @@
 package androidx.compose.remote.creation.compose.modifier
 
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCaptureState
-import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.capture.createTestCreationState
 import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
 import androidx.compose.remote.creation.compose.state.rdp
@@ -34,10 +33,10 @@ class OffsetModifierTest {
 
     private fun createState(layoutDirection: RemoteLayoutDirection): RemoteComposeCaptureState {
         val base = createTestCreationState()
-        return RemoteComposeCreationState(
-            creationDisplayInfo = base.creationDisplayInfo,
+        return RemoteComposeCaptureState(
             profile = base.profile,
-            writerCallback = null,
+            writer = base.document,
+            remoteDensity = base.remoteDensity,
             layoutDirection = layoutDirection,
         )
     }

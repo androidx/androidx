@@ -17,6 +17,8 @@
 package androidx.compose.remote.creation.compose.capture
 
 import androidx.compose.remote.core.CoreDocument
+import androidx.compose.remote.core.operations.Header
+import androidx.compose.remote.creation.RemoteComposeWriter
 import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
 import androidx.compose.remote.creation.compose.state.rf
@@ -33,7 +35,6 @@ import org.robolectric.annotation.Config
 class RemoteComposeCaptureStateTest {
 
     private val platform = AndroidxRcPlatformServices()
-    private val displayInfo = RemoteCreationDisplayInfo(100, 100, 160, 1.0f)
     private val profile =
         Profile(
             CoreDocument.DOCUMENT_API_LEVEL,
@@ -48,58 +49,110 @@ class RemoteComposeCaptureStateTest {
     @Test
     fun commonConstructors_initializeFieldsCorrectly() {
         val customDensity = RemoteDensity(2f.rf, 1.5f.rf)
+        val writer1 = createWriter()
         val state1 =
+            RemoteComposeCaptureState(
+                profile = profile,
+                writer = writer1,
+                remoteDensity = customDensity,
+                layoutDirection = RemoteLayoutDirection.Rtl,
+            )
+        assertThat(state1.profile).isSameInstanceAs(profile)
+        assertThat(state1.writer).isSameInstanceAs(writer1)
+        assertThat(state1.remoteDensity).isEqualTo(customDensity)
+        assertThat(state1.layoutDirection).isEqualTo(RemoteLayoutDirection.Rtl)
+        assertThat(state1.densityBehavior).isEqualTo(RemoteDensityBehavior.Legacy)
+        assertThat(state1.platform).isSameInstanceAs(platform)
+
+        val defaultDensity = RemoteDensity(1f.rf, 1f.rf)
+        val dpWriter =
+            RemoteComposeWriter(
+                profile,
+                RemoteComposeWriter.hTag(Header.DOC_WIDTH, 100),
+                RemoteComposeWriter.hTag(Header.DOC_HEIGHT, 100),
+                RemoteComposeWriter.hTag(
+                    Header.DOC_DENSITY_BEHAVIOR,
+                    CoreDocument.DENSITY_BEHAVIOR_DP,
+                ),
+            )
+        val state2 =
+            RemoteComposeCaptureState(
+                profile = profile,
+                writer = dpWriter,
+                remoteDensity = defaultDensity,
+            )
+        assertThat(state2.writer).isSameInstanceAs(dpWriter)
+        assertThat(state2.layoutDirection).isEqualTo(RemoteLayoutDirection.Ltr)
+        assertThat(state2.densityBehavior).isEqualTo(RemoteDensityBehavior.Dp)
+
+        val adapter = RemoteComposeWriterAdapter(dpWriter)
+        val state3 =
+            RemoteComposeCaptureState(
+                profile = profile,
+                writer = adapter,
+                remoteDensity = defaultDensity,
+            )
+        assertThat(state3.document).isSameInstanceAs(adapter)
+        assertThat(state3.densityBehavior).isEqualTo(RemoteDensityBehavior.Dp)
+
+        val displayInfo =
+            RemoteCreationDisplayInfo(
+                width = 100,
+                height = 100,
+                densityDpi = 320,
+                fontScale = 1.25f,
+                densityBehavior = RemoteDensityBehavior.Pixels,
+            )
+        val state4 =
             RemoteComposeCaptureState(
                 creationDisplayInfo = displayInfo,
                 profile = profile,
                 writerCallback = null,
-                remoteDensity = customDensity,
                 layoutDirection = RemoteLayoutDirection.Rtl,
             )
-        assertThat(state1.creationDisplayInfo).isSameInstanceAs(displayInfo)
-        assertThat(state1.profile).isSameInstanceAs(profile)
-        assertThat(state1.remoteDensity).isEqualTo(customDensity)
-        assertThat(state1.layoutDirection).isEqualTo(RemoteLayoutDirection.Rtl)
-        assertThat(state1.densityBehavior).isEqualTo(displayInfo.densityBehavior)
-        assertThat(state1.platform).isSameInstanceAs(platform)
+        assertThat(state4.profile).isSameInstanceAs(profile)
+        assertThat(state4.remoteDensity).isEqualTo(RemoteDensity(2f.rf, 1.25f.rf))
+        assertThat(state4.layoutDirection).isEqualTo(RemoteLayoutDirection.Rtl)
+        assertThat(state4.densityBehavior).isEqualTo(RemoteDensityBehavior.Pixels)
 
-        val state2 =
+        val state5 =
             RemoteComposeCaptureState(
                 creationDisplayInfo = displayInfo,
                 contentDescription = "test",
                 profile = profile,
             )
-        assertThat(state2.creationDisplayInfo).isSameInstanceAs(displayInfo)
-        assertThat(state2.layoutDirection).isEqualTo(RemoteLayoutDirection.Ltr)
+        assertThat(state5.remoteDensity).isEqualTo(RemoteDensity(2f.rf, 1.25f.rf))
+        assertThat(state5.layoutDirection).isEqualTo(RemoteLayoutDirection.Ltr)
+        assertThat(state5.densityBehavior).isEqualTo(RemoteDensityBehavior.Pixels)
 
-        val writer = createWriter()
-        val state3 =
+        val state6 =
             RemoteComposeCaptureState(
                 creationDisplayInfo = displayInfo,
                 profile = profile,
-                writer = writer,
+                writer = dpWriter,
             )
-        assertThat(state3.writer).isSameInstanceAs(writer)
+        assertThat(state6.writer).isSameInstanceAs(dpWriter)
+        assertThat(state6.remoteDensity).isEqualTo(RemoteDensity(2f.rf, 1.25f.rf))
+        assertThat(state6.densityBehavior).isEqualTo(RemoteDensityBehavior.Dp)
     }
 
     @Test
     fun creationState_extensionProperties() {
+        val writer = createWriter()
         val state: RemoteComposeCreationState =
-            RemoteComposeCreationState(
-                creationDisplayInfo = displayInfo,
+            RemoteComposeCaptureState(
                 profile = profile,
-                writerCallback = null,
+                writer = writer,
+                remoteDensity = RemoteDensity(1f.rf, 1f.rf),
             )
-        assertThat(state.creationDisplayInfo).isSameInstanceAs(displayInfo)
         assertThat(state.profile).isSameInstanceAs(profile)
         assertThat(state.platform).isSameInstanceAs(platform)
+        assertThat(state.writer).isSameInstanceAs(writer)
     }
 
     @Test
     fun noRemoteCompose() {
         val noRemote = NoRemoteCompose()
-        assertThat(noRemote.creationDisplayInfo.width).isEqualTo(1)
-        assertThat(noRemote.creationDisplayInfo.height).isEqualTo(1)
         assertThat(noRemote.layoutDirection).isEqualTo(RemoteLayoutDirection.Ltr)
     }
 

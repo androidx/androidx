@@ -220,10 +220,9 @@ private fun captureRemoteDocumentImpl(
     val rootNode = RemoteRootNode()
     val applier = RemoteComposeApplier(rootNode)
     val creationState =
-        RemoteComposeCreationState(
-            creationDisplayInfo = creationDisplayInfo,
+        RemoteComposeCaptureState(
             profile = profile,
-            writerCallback = writerCallback,
+            writer = profile.create(creationDisplayInfo.toCreationDisplayInfo(), writerCallback),
             remoteDensity = remoteDensity,
             layoutDirection = layoutDirection,
         )
