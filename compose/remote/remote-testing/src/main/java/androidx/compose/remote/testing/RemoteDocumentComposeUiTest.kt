@@ -76,6 +76,26 @@ public class RemoteDocumentComposeUiTest internal constructor(composeTest: Compo
     }
 
     /**
+     * Configures [setContent] to play the document with [player]. See
+     * [RemoteBaseDocContentTester.setUpPlayer]; unlike that function, [profile] is non-null and
+     * defaults to [RemoteProfile.AndroidX].
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun setUpPlayer(
+        player: RemoteBaseDocContentTester.Player,
+        profile: RemoteProfile = RemoteProfile.AndroidX,
+        decorator: RemoteTestDecorator? = null,
+        clock: RemoteClock = RemoteClock.System,
+    ) {
+        tester.setUpPlayer(
+            player = player,
+            profile = profile,
+            decorator = decorator,
+            clock = clock,
+        )
+    }
+
+    /**
      * Decodes serialized Remote Compose [document] bytes and sets content on the host, using the
      * configuration set with [setUpPlayer]. If [setUpPlayer] has not been called, its defaults
      * apply. May only be called once per test.
@@ -222,6 +242,21 @@ internal constructor(private val androidComposeTest: AndroidComposeUiTest<A>) :
         clock: RemoteClock = RemoteClock.System,
     ) {
         delegate.setUpPlayer(profile = profile, decorator = decorator, clock = clock)
+    }
+
+    /** Configures [setContent] to play the document with [player]. */
+    public fun setUpPlayer(
+        player: RemoteBaseDocContentTester.Player,
+        profile: RemoteProfile = RemoteProfile.AndroidX,
+        decorator: RemoteTestDecorator? = null,
+        clock: RemoteClock = RemoteClock.System,
+    ) {
+        delegate.setUpPlayer(
+            player = player,
+            profile = profile,
+            decorator = decorator,
+            clock = clock,
+        )
     }
 
     /**

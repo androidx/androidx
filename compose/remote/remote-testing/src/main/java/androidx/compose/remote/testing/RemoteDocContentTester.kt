@@ -78,6 +78,24 @@ internal constructor(internal val baseTester: RemoteBaseDocContentTester) {
     }
 
     /**
+     * Configures [setContent] to play the document with [player]. See
+     * [RemoteBaseDocContentTester.setUpPlayer].
+     */
+    public fun setUpPlayer(
+        player: RemoteBaseDocContentTester.Player,
+        profile: RemoteProfile? = null,
+        decorator: RemoteTestDecorator? = null,
+        clock: RemoteClock = RemoteClock.System,
+    ) {
+        baseTester.setUpPlayer(
+            player = player,
+            profile = profile,
+            decorator = decorator,
+            clock = clock,
+        )
+    }
+
+    /**
      * Decodes the serialized Remote Compose [document] bytes and sets it as the content of the test
      * host, using the configuration set with [setUpPlayer]. See
      * [RemoteBaseDocContentTester.setContent].

@@ -403,6 +403,99 @@ class RemoteDocumentComposeUiTestTest {
             assertThat(exception).hasMessageThat().contains("Unknown operation encountered")
         }
 
+    @Test
+    fun setContent_withConfiguredCustomPlayer_usesPlayerClockAndWrapper() =
+        runRemoteDocumentComposeUiTest {
+            val clock = TrackingClock()
+            var playedSize: Size? = null
+            setUpPlayer(
+                player = RecordingDocPlayer { size -> playedSize = size },
+                decorator = { content ->
+                    Box(modifier = Modifier.size(100.dp, 60.dp)) { content() }
+                },
+                clock = clock,
+            )
+
+            setContent(captureRedBoxBytes())
+
+            val bitmap = captureRootToImage().asAndroidBitmap()
+            assertThat(playedSize).isEqualTo(Size.Zero)
+            assertThat(clock.isQueried).isTrue()
+            assertThat(bitmap.width).isEqualTo(100)
+            assertThat(bitmap.height).isEqualTo(60)
+        }
+
+    @Test
+    fun setContent_withCustomPlayerAndIncompatibleProfile_throwsRuntimeException() =
+        runRemoteDocumentComposeUiTest {
+            val bytes = captureRedBoxBytes()
+            setUpPlayer(player = RecordingDocPlayer {}, profile = PROFILE_WITHOUT_OPERATIONS)
+
+            val exception = assertFailsWith<RuntimeException> { setContent(bytes) }
+
+            assertThat(exception).hasMessageThat().contains("Unknown operation encountered")
+        }
+
+    @Test
+    fun setUpPlayer_calledAgainWithoutPlayer_playsWithTheDefaultPlayer() =
+        runRemoteDocumentComposeUiTest {
+            var isCustomPlayerUsed = false
+            setUpPlayer(player = RecordingDocPlayer { isCustomPlayerUsed = true })
+            setUpPlayer()
+
+            setContent(captureRedBoxBytes())
+
+            val bitmap = captureRootToImage().asAndroidBitmap()
+            assertThat(isCustomPlayerUsed).isFalse()
+            assertThat(bitmap.getPixel(0, 0)).isEqualTo(Color.Red.toArgb())
+        }
+
+    @Test
+    fun setUpPlayer_withPlayerAfterSetContent_throwsIllegalStateException() =
+        runRemoteDocumentComposeUiTest {
+            setContent(captureRedBoxBytes())
+
+            val exception =
+                assertFailsWith<IllegalStateException> {
+                    setUpPlayer(player = RecordingDocPlayer {})
+                }
+
+            assertThat(exception).hasMessageThat().contains("setUpPlayer")
+        }
+
+    @Test
+    fun runAndroidRemoteDocumentComposeUiTest_withCustomPlayer_usesPlayerClockAndWrapper() =
+        runAndroidRemoteDocumentComposeUiTest<CustomTestActivity> {
+            val clock = TrackingClock()
+            var isPlayerUsed = false
+            setUpPlayer(
+                player = RecordingDocPlayer { isPlayerUsed = true },
+                decorator = { content ->
+                    Box(modifier = Modifier.size(100.dp, 60.dp)) { content() }
+                },
+                clock = clock,
+            )
+
+            setContent(captureRedBoxBytes())
+
+            val bitmap = captureRootToImage().asAndroidBitmap()
+            assertThat(isPlayerUsed).isTrue()
+            assertThat(clock.isQueried).isTrue()
+            assertThat(bitmap.width).isEqualTo(100)
+            assertThat(bitmap.height).isEqualTo(60)
+        }
+
+    @Test
+    fun runAndroidRemoteDocumentComposeUiTest_withCustomPlayerAndIncompatibleProfile_throws() =
+        runAndroidRemoteDocumentComposeUiTest<CustomTestActivity> {
+            val bytes = captureRedBoxBytes()
+            setUpPlayer(player = RecordingDocPlayer {}, profile = PROFILE_WITHOUT_OPERATIONS)
+
+            val exception = assertFailsWith<RuntimeException> { setContent(bytes) }
+
+            assertThat(exception).hasMessageThat().contains("Unknown operation encountered")
+        }
+
     private suspend fun captureRedBoxBytes(): ByteArray =
         captureSingleRemoteDocument(
                 context = ApplicationProvider.getApplicationContext<Context>(),
@@ -448,4 +541,14 @@ private class TrackingClock : RemoteClock by RemoteClock.System {
     override fun instant(): Instant = RemoteClock.System.instant().also { isQueried = true }
 
     override fun nanoTime(): Long = RemoteClock.System.nanoTime().also { isQueried = true }
+}
+
+/** Fills its container and calls [onPlay] with the size that it is asked to play at. */
+private class RecordingDocPlayer(private val onPlay: (Size) -> Unit) :
+    RemoteBaseDocContentTester.Player {
+    @Composable
+    override fun Play(coreDocument: CoreDocument, size: Size) {
+        onPlay(size)
+        FillContainerDocPlayer.Play(coreDocument = coreDocument, size = size)
+    }
 }
