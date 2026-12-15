@@ -20,16 +20,19 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Resources
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.SparseArray
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.widget.ImageView
+import android.widget.PopupWindow
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
@@ -47,11 +50,13 @@ import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.longClick
+import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.contrib.RecyclerViewActions
 import androidx.test.espresso.matcher.BoundedMatcher
 import androidx.test.espresso.matcher.RootMatchers.hasWindowLayoutParams
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
+import androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.util.HumanReadables
@@ -61,7 +66,9 @@ import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import org.hamcrest.CoreMatchers.allOf
+import org.hamcrest.CoreMatchers.sameInstance
 import org.hamcrest.Description
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -214,6 +221,50 @@ class EmojiPickerViewTest {
         onView(createEmojiViewMatcher(NOSE_EMOJI_DARK)).perform(longClick())
         onView(createEmojiViewMatcher(NOSE_EMOJI)).inRoot(hasWindowLayoutParams()).perform(click())
         onView(createEmojiViewMatcher(NOSE_EMOJI)).check(matches(isDisplayed()))
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 26)
+    fun testStickyVariant_pickerInsidePopupWindow() {
+        val host = showEmojiPickerInPopupWindow()
+        try {
+            val noseBounds = longClickEmojiIn(host, NOSE_EMOJI)
+            // The variants are in a window of their own, right above the long clicked emoji. The
+            // tolerance is less than the height of the emoji, so that a popup covering it fails.
+            onView(createEmojiViewMatcher(NOSE_EMOJI_DARK))
+                .inRoot(hasWindowLayoutParams())
+                .check { view, noViewFoundException ->
+                    view ?: throw noViewFoundException
+                    val popupBounds = view.rootView.screenBounds()
+                    assertTrue(
+                        "Variant popup $popupBounds is not above the emoji $noseBounds",
+                        noseBounds.centerX() in popupBounds.left..popupBounds.right &&
+                            abs(popupBounds.bottom - noseBounds.top) < noseBounds.height() / 2,
+                    )
+                }
+                .perform(click())
+            onView(allOf(createEmojiViewMatcher(NOSE_EMOJI_DARK), isInside(host)))
+                .check(matches(isDisplayed()))
+        } finally {
+            activityTestRule.scenario.onActivity { host.window.dismiss() }
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 26)
+    fun testVariantPopup_dismissedWithHostPopupWindow() {
+        val host = showEmojiPickerInPopupWindow()
+        try {
+            longClickEmojiIn(host, NOSE_EMOJI)
+            onView(createEmojiViewMatcher(NOSE_EMOJI_DARK))
+                .inRoot(hasWindowLayoutParams())
+                .check(matches(isDisplayed()))
+        } finally {
+            activityTestRule.scenario.onActivity { host.window.dismiss() }
+        }
+        onView(createEmojiViewMatcher(NOSE_EMOJI_DARK))
+            .inRoot(hasWindowLayoutParams())
+            .check(doesNotExist())
     }
 
     @Test
@@ -460,6 +511,62 @@ class EmojiPickerViewTest {
             }
             return super.getResources()
         }
+    }
+
+    private class HostPopup(val window: PopupWindow, val emojiPickerView: EmojiPickerView)
+
+    /**
+     * Shows a second [EmojiPickerView] in a [PopupWindow] over the middle of the activity, away
+     * from the system bars, and waits for it to inflate.
+     */
+    private fun showEmojiPickerInPopupWindow(): HostPopup {
+        lateinit var host: HostPopup
+        activityTestRule.scenario.onActivity {
+            val decorView = it.window.decorView
+            val emojiPickerView = EmojiPickerView(it)
+            val window =
+                PopupWindow(
+                    emojiPickerView,
+                    decorView.width * 3 / 4,
+                    decorView.height / 2,
+                    /* focusable= */ true,
+                )
+            window.showAtLocation(decorView, Gravity.CENTER, 0, 0)
+            host = HostPopup(window, emojiPickerView)
+        }
+        awaitInflated { host.emojiPickerView }
+        return host
+    }
+
+    /**
+     * Matches the views of the picker inside [host] only, so that an interaction can't silently
+     * fall back to the activity's own picker.
+     */
+    private fun isInside(host: HostPopup) =
+        isDescendantOfA(sameInstance<View>(host.emojiPickerView))
+
+    /**
+     * Scrolls the picker inside [host] to [emoji] and long clicks it.
+     *
+     * @return the bounds of the long clicked emoji on screen
+     */
+    private fun longClickEmojiIn(host: HostPopup, emoji: String): Rect {
+        onView(allOf(withId(EmojiPickerViewR.id.emoji_picker_body), isInside(host)))
+            .perform(RecyclerViewActions.scrollToHolder(createEmojiViewHolderMatcher(emoji)))
+        val bounds = Rect()
+        onView(allOf(createEmojiViewMatcher(emoji), isInside(host)))
+            .check { view, noViewFoundException ->
+                view ?: throw noViewFoundException
+                bounds.set(view.screenBounds())
+            }
+            .perform(longClick())
+        return bounds
+    }
+
+    private fun View.screenBounds(): Rect {
+        val location = IntArray(2)
+        getLocationOnScreen(location)
+        return Rect(location[0], location[1], location[0] + width, location[1] + height)
     }
 
     private fun createEmojiViewHolderMatcher(emoji: String) =

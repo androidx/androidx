@@ -17,6 +17,7 @@ package androidx.emoji2.emojipicker
  */
 
 import android.content.Context
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams
@@ -44,6 +45,20 @@ internal class EmojiPickerPopupViewController(
             /* focusable= */ false,
         )
 
+    /**
+     * Dismisses the popup once the clicked emoji leaves its window. Only used when the picker is
+     * hosted in a sub-window: the popup is then parented to the application window rather than to
+     * the host window, so nothing else removes it when the host window goes away.
+     */
+    private val dismissOnDetachListener =
+        object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {}
+
+            override fun onViewDetachedFromWindow(v: View) {
+                dismiss()
+            }
+        }
+
     fun show() {
         popupWindow.apply {
             val location = IntArray(2)
@@ -64,8 +79,37 @@ internal class EmojiPickerPopupViewController(
                     .getDimensionPixelSize(R.dimen.emoji_picker_popup_view_elevation)
                     .toFloat()
             try {
-                showAtLocation(clickedEmojiView, Gravity.NO_GRAVITY, x.roundToInt(), y)
+                if (Build.VERSION.SDK_INT >= 26 && isHostedInSubWindow()) {
+                    // The window manager rejects a sub-window whose parent is itself a sub-window,
+                    // which is what showAtLocation asks for when the picker is inside a popup
+                    // (b/278306916). From API 26, showAsDropDown parents the popup to the
+                    // application window that contains the host window instead, and positions it
+                    // from the anchor's location on screen.
+                    // Setting overlapAnchor anchors offsets to the top-left corner of the emoji so
+                    // PopupWindow.tryFitVertical() does not shift the popup up by an extra
+                    // clickedEmojiView.height when the host window overlaps an IME or bottom bar.
+                    // TYPE_APPLICATION_SUB_PANEL keeps the popup above the host window, which is
+                    // now its sibling.
+                    windowLayoutType = WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL
+                    overlapAnchor = true
+                    showAsDropDown(
+                        clickedEmojiView,
+                        x.roundToInt() - location[0],
+                        y - location[1],
+                        Gravity.NO_GRAVITY,
+                    )
+                    clickedEmojiView.addOnAttachStateChangeListener(dismissOnDetachListener)
+                    setOnDismissListener {
+                        clickedEmojiView.removeOnAttachStateChangeListener(dismissOnDetachListener)
+                    }
+                } else {
+                    showAtLocation(clickedEmojiView, Gravity.NO_GRAVITY, x.roundToInt(), y)
+                }
             } catch (e: WindowManager.BadTokenException) {
+                // A failed show leaves the popup marked as showing and, with showAsDropDown,
+                // attached to the clicked emoji. It would follow the emoji on the next scroll or
+                // layout and update a window that was never added, which can throw. Reset it.
+                dismiss()
                 Toast.makeText(
                         context,
                         "Don't use EmojiPickerView inside a Popup",
@@ -81,4 +125,11 @@ internal class EmojiPickerPopupViewController(
             popupWindow.dismiss()
         }
     }
+
+    /**
+     * Whether the clicked emoji is in a sub-window, such as a [PopupWindow], rather than in a
+     * top-level window, such as the window of an activity, a dialog or an input method.
+     */
+    private fun isHostedInSubWindow(): Boolean =
+        clickedEmojiView.windowToken != clickedEmojiView.applicationWindowToken
 }
