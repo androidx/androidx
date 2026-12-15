@@ -32,8 +32,6 @@ internal class JavacDeclaredType(
     override val kotlinType: KmTypeContainer? = null,
 ) : JavacType(env, typeMirror, nullability) {
 
-    override val equalityItems: Array<out Any?> by lazy { arrayOf(typeMirror) }
-
     override val typeArguments: List<JavacTypeArgument> by lazy {
         typeMirror.typeArguments.mapIndexed { index, typeMirror ->
             env.wrapTypeArgument(

@@ -32,8 +32,6 @@ internal class JavacTypeVariableType(
     override val kotlinType: KmBaseTypeContainer? = null,
 ) : JavacType(env, typeMirror, nullability), XTypeVariableType {
 
-    override val equalityItems by lazy { arrayOf(typeMirror) }
-
     override val typeArguments: List<XTypeArgument>
         get() = emptyList()
 

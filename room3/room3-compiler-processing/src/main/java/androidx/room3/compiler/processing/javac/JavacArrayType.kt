@@ -35,8 +35,6 @@ internal class JavacArrayType(
     private val componentNullability: XNullability? =
         knownComponentNullability ?: kotlinType?.typeArguments?.firstOrNull()?.nullability
 
-    override val equalityItems: Array<out Any?> by lazy { arrayOf(typeMirror) }
-
     private val xTypeName: XTypeName by lazy {
         XTypeName(
             java = JArrayTypeName.get(typeMirror),

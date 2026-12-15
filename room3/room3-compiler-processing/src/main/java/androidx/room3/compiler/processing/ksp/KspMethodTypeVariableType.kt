@@ -17,7 +17,6 @@
 package androidx.room3.compiler.processing.ksp
 
 import androidx.room3.compiler.codegen.XTypeName
-import androidx.room3.compiler.processing.XEquality
 import androidx.room3.compiler.processing.XNullability
 import androidx.room3.compiler.processing.XRawType
 import androidx.room3.compiler.processing.XType
@@ -37,7 +36,7 @@ import kotlin.reflect.KClass
 internal class KspMethodTypeVariableType(
     env: KspProcessingEnv,
     val ksTypeVariable: KSTypeParameter,
-) : KspAnnotated(env), XTypeVariableType, XEquality {
+) : KspAnnotated(env), XTypeVariableType {
 
     override val typeName: TypeName
         get() = xTypeName.java
@@ -122,11 +121,18 @@ internal class KspMethodTypeVariableType(
 
     override fun makeNonNullable(): XType = this
 
-    override val equalityItems: Array<out Any?> by lazy { arrayOf(ksTypeVariable) }
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        val typeVar =
+            when (other) {
+                is KspTypeVariableType -> other.ksTypeVariable
+                is KspMethodTypeVariableType -> other.ksTypeVariable
+                else -> return false
+            }
+        return ksTypeVariable == typeVar
+    }
 
-    override fun equals(other: Any?): Boolean = XEquality.equals(this, other)
-
-    override fun hashCode(): Int = XEquality.hashCode(equalityItems)
+    override fun hashCode(): Int = ksTypeVariable.hashCode()
 
     override fun toString(): String = ksTypeVariable.toString()
 }

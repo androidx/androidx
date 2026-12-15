@@ -62,5 +62,18 @@ internal class KspTypeVariableType(
         knownTypeName: Lazy<XTypeName>?,
     ) = KspTypeVariableType(env, ksType, scope, knownTypeName)
 
-    override val equalityItems: Array<out Any?> by lazy { arrayOf(ksTypeVariable) }
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        val typeVar =
+            when (other) {
+                is KspTypeVariableType -> other.ksTypeVariable
+                is KspMethodTypeVariableType -> other.ksTypeVariable
+                else -> return false
+            }
+        return ksTypeVariable == typeVar
+    }
+
+    override fun hashCode(): Int {
+        return ksTypeVariable.hashCode()
+    }
 }

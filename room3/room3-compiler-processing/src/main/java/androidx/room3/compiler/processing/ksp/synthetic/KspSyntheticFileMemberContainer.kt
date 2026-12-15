@@ -19,7 +19,6 @@ package androidx.room3.compiler.processing.ksp.synthetic
 import androidx.room3.compiler.codegen.XClassName
 import androidx.room3.compiler.processing.XAnnotation
 import androidx.room3.compiler.processing.XElement
-import androidx.room3.compiler.processing.XEquality
 import androidx.room3.compiler.processing.XNullability
 import androidx.room3.compiler.processing.ksp.KspMemberContainer
 import androidx.room3.compiler.processing.ksp.KspProcessingEnv
@@ -39,9 +38,7 @@ import kotlin.reflect.KClass
 internal class KspSyntheticFileMemberContainer(
     internal val env: KspProcessingEnv,
     private val binaryName: String,
-) : KspMemberContainer, XEquality {
-    override val equalityItems: Array<out Any?> by lazy { arrayOf(binaryName) }
-
+) : KspMemberContainer {
     override val type: KspType?
         get() = null
 
@@ -115,4 +112,13 @@ internal class KspSyntheticFileMemberContainer(
     override fun isFromJava(): Boolean = false
 
     override fun isFromKotlin(): Boolean = true
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        return other is KspSyntheticFileMemberContainer && binaryName == other.binaryName
+    }
+
+    override fun hashCode(): Int {
+        return binaryName.hashCode()
+    }
 }

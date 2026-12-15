@@ -17,7 +17,6 @@
 package androidx.room3.compiler.processing.ksp
 
 import androidx.room3.compiler.processing.XElement
-import androidx.room3.compiler.processing.XEquality
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
@@ -33,7 +32,7 @@ import java.util.Locale
 internal abstract class KspElement(
     internal val env: KspProcessingEnv,
     open val declaration: KSAnnotated,
-) : XElement, XEquality {
+) : XElement {
     override fun kindName(): String {
         return when (declaration) {
             is KSClassDeclaration ->
@@ -44,14 +43,13 @@ internal abstract class KspElement(
         }
     }
 
-    final override val equalityItems: Array<out Any?> by lazy { arrayOf(declaration) }
-
     override fun equals(other: Any?): Boolean {
-        return XEquality.equals(this, other)
+        if (this === other) return true
+        return other is KspElement && declaration == other.declaration
     }
 
     override fun hashCode(): Int {
-        return XEquality.hashCode(equalityItems)
+        return declaration.hashCode()
     }
 
     override fun toString(): String {

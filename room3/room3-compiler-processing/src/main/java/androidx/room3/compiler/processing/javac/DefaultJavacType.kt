@@ -31,8 +31,6 @@ internal class DefaultJavacType(
     override val kotlinType: KmTypeContainer? = null,
 ) : JavacType(env, typeMirror, nullability) {
 
-    override val equalityItems by lazy { arrayOf(typeMirror) }
-
     override val typeArguments: List<XTypeArgument>
         /**
          * This is always empty because if the type mirror is declared, we wrap it in a
