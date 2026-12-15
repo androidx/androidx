@@ -178,6 +178,11 @@ class FocusSupport {
                     }
 
                     @Override
+                    public boolean canMoveOwnerFocus(int direction) {
+                        return FocusSupport.this.canMoveOwnerFocus(direction);
+                    }
+
+                    @Override
                     public boolean onMoveOwnerFocus(int direction) {
                         return moveOwnerFocus(document, context, direction);
                     }
@@ -307,27 +312,59 @@ class FocusSupport {
         FocusManager focusManager = document.getDocument().getFocusManager();
         mIsDispatchingKeyEvent = true;
         try {
-            if (focusManager.moveFocus(context, direction, /* wrapAround= */ false)) {
+            int moveResult =
+                    focusManager.moveFocusWithResult(context, direction, /* wrapAround= */ false);
+            if (moveResult == FocusManager.MOVE_RESULT_MOVED) {
                 notifyFocusChanged(document);
                 return true;
+            }
+            if (moveResult == FocusManager.MOVE_RESULT_CANCELLED) {
+                return true;
+            }
+            int androidDirection = toAndroidFocusDirection(direction);
+            if (androidDirection != DIRECTION_NONE
+                    && findNextExternalViewForKeyEvent(androidDirection) != null) {
+                int exitResult = focusManager.interceptFocusExit(context, direction);
+                if (exitResult == FocusManager.MOVE_RESULT_MOVED) {
+                    notifyFocusChanged(document);
+                    return true;
+                }
+                if (exitResult == FocusManager.MOVE_RESULT_CANCELLED) {
+                    return true;
+                }
+                return false;
             }
             if (!isOneDimensionalDirection(direction) || !focusManager.hasFocusableComponents()) {
                 return false;
             }
             // Only wrap around inside the document for 1D (TAB/Shift+TAB) traversal when no
-            // external focusable view would take focus from the framework; otherwise return false
-            // so super.dispatchKeyEvent hands off focus.
-            int androidDirection = toAndroidFocusDirection(direction);
-            if (findNextExternalView(androidDirection) == null) {
-                if (focusManager.moveFocus(context, direction, /* wrapAround= */ true)) {
-                    notifyFocusChanged(document);
-                    return true;
-                }
+            // external focusable view would take focus from the framework.
+            int wrapResult =
+                    focusManager.moveFocusWithResult(context, direction, /* wrapAround= */ true);
+            if (wrapResult == FocusManager.MOVE_RESULT_MOVED) {
+                notifyFocusChanged(document);
+                return true;
             }
-            return false;
+            return wrapResult == FocusManager.MOVE_RESULT_CANCELLED;
         } finally {
             mIsDispatchingKeyEvent = false;
         }
+    }
+
+    private boolean canMoveOwnerFocus(int direction) {
+        if (mIsDispatchingKeyEvent || mIsMovingOwnerFocus) {
+            return false;
+        }
+        int androidDirection = toAndroidFocusDirection(direction);
+        if (androidDirection == DIRECTION_NONE) {
+            return false;
+        }
+        if (findNextExternalView(androidDirection) != null) {
+            return true;
+        }
+        return mView.isFocused()
+                && mView.isInTouchMode()
+                && hasPotentialNonTouchExternalCandidate(androidDirection);
     }
 
     private boolean moveOwnerFocus(
@@ -491,6 +528,25 @@ class FocusSupport {
             default:
                 return true;
         }
+    }
+
+    private @Nullable View findNextExternalViewForKeyEvent(int androidDirection) {
+        View nextView = findNextExternalView(androidDirection);
+        if (nextView != null) {
+            return nextView;
+        }
+        if (mView.isFocused()
+                && mView.isInTouchMode()
+                && hasPotentialNonTouchExternalCandidate(androidDirection)) {
+            mIsRequestingOwnerFocus = true;
+            try {
+                mView.requestOwnerFocusFromTouch();
+            } finally {
+                mIsRequestingOwnerFocus = false;
+            }
+            return findNextExternalView(androidDirection);
+        }
+        return null;
     }
 
     private @Nullable View findNextExternalView(int androidDirection) {

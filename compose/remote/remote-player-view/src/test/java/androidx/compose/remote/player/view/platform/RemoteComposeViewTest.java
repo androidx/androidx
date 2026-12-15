@@ -1907,6 +1907,293 @@ public class RemoteComposeViewTest {
         };
     }
 
+    @Test
+    public void keyEvent_cancelOverrideAndOnExitCancel_consumeKeyAndBlockExternalView() {
+        Context context = ApplicationProvider.getApplicationContext();
+        LinearLayout parent = new LinearLayout(context);
+        parent.setOrientation(LinearLayout.VERTICAL);
+
+        RemoteComposeView view = new RemoteComposeView(context);
+        int profileMask = RcProfiles.PROFILE_ANDROIDX | RcProfiles.PROFILE_EXPERIMENTAL;
+        int[] lookups = new int[2];
+        RemoteComposeWriterAndroid writer =
+                new RemoteComposeWriterAndroid(
+                        new AndroidxRcPlatformServices(),
+                        CoreDocument.DOCUMENT_API_LEVEL,
+                        RemoteComposeWriter.hTag(Header.DOC_WIDTH, 200),
+                        RemoteComposeWriter.hTag(Header.DOC_HEIGHT, 200),
+                        RemoteComposeWriter.hTag(Header.DOC_PROFILES, profileMask));
+        writer.root(() ->
+                writer.column(
+                        new RecordingModifier()
+                                .fillMaxSize()
+                                .propertyBundle(
+                                        1,
+                                        0,
+                                        new int[] {PropertyKeys.FOCUS_ON_EXIT_NEXT_ID},
+                                        new int[] {FocusManager.FOCUS_CANCEL_ID}),
+                        ColumnLayout.START,
+                        ColumnLayout.TOP,
+                        () -> {
+                            writer.box(
+                                    new RecordingModifier()
+                                            .componentId(10)
+                                            .size(80, 80)
+                                            .propertyBundle(
+                                                    2,
+                                                    0,
+                                                    new int[] {
+                                                        PropertyKeys.FOCUSED,
+                                                        PropertyKeys.FOCUS_DOWN_ID,
+                                                    },
+                                                    new int[] {
+                                                        FocusManager.FOCUSED_FALSE,
+                                                        FocusManager.FOCUS_CANCEL_ID,
+                                                    }),
+                                    BoxLayout.START,
+                                    BoxLayout.TOP,
+                                    () -> lookups[0] = lookupFocusedId(writer));
+                            writer.box(
+                                    new RecordingModifier()
+                                            .componentId(20)
+                                            .size(80, 80)
+                                            .propertyBundle(
+                                                    3,
+                                                    0,
+                                                    new int[] {PropertyKeys.FOCUSED},
+                                                    new int[] {FocusManager.FOCUSED_FALSE}),
+                                    BoxLayout.START,
+                                    BoxLayout.TOP,
+                                    () -> lookups[1] = lookupFocusedId(writer));
+                        }));
+
+        view.setDocument(new RemoteDocument(writer.encodeToByteArray()));
+        View externalSibling = new View(context);
+        externalSibling.setFocusable(true);
+        externalSibling.setFocusableInTouchMode(true);
+        parent.addView(view, new LinearLayout.LayoutParams(200, 200));
+        parent.addView(externalSibling, new LinearLayout.LayoutParams(200, 100));
+        parent.measure(
+                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY));
+        parent.layout(0, 0, 200, 300);
+
+        RemoteContext rc = view.getRemoteContext();
+        assertThat(view.requestFocus()).isTrue();
+        assertFocusedOnly(rc, lookups, 0);
+
+        // DPAD_DOWN on Box 10 is cancelled via FOCUS_DOWN_ID = FOCUS_CANCEL_ID: consumed and
+        // unchanged.
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN)))
+                .isTrue();
+        assertFocusedOnly(rc, lookups, 0);
+
+        // TAB advances from Box 10 -> Box 20 inside the group.
+        assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
+                .isTrue();
+        assertFocusedOnly(rc, lookups, 1);
+
+        // At Box 20 with an external sibling below, column onExit(NEXT)=CANCEL consumes TAB
+        // instead of letting Android hand off focus to externalSibling.
+        assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
+                .isTrue();
+        assertFocusedOnly(rc, lookups, 1);
+    }
+
+    @Test
+    public void keyEvent_onExitRedirectAtEdge_redirectsInternallyInsteadOfLeavingToExternalView() {
+        Context context = ApplicationProvider.getApplicationContext();
+        LinearLayout parent = new LinearLayout(context);
+        parent.setOrientation(LinearLayout.VERTICAL);
+
+        RemoteComposeView view = new RemoteComposeView(context);
+        int profileMask = RcProfiles.PROFILE_ANDROIDX | RcProfiles.PROFILE_EXPERIMENTAL;
+        int[] lookups = new int[2];
+        RemoteComposeWriterAndroid writer =
+                new RemoteComposeWriterAndroid(
+                        new AndroidxRcPlatformServices(),
+                        CoreDocument.DOCUMENT_API_LEVEL,
+                        RemoteComposeWriter.hTag(Header.DOC_WIDTH, 200),
+                        RemoteComposeWriter.hTag(Header.DOC_HEIGHT, 200),
+                        RemoteComposeWriter.hTag(Header.DOC_PROFILES, profileMask));
+        writer.root(() ->
+                writer.column(
+                        new RecordingModifier()
+                                .fillMaxSize()
+                                .propertyBundle(
+                                        1,
+                                        0,
+                                        new int[] {PropertyKeys.FOCUS_ON_EXIT_NEXT_ID},
+                                        new int[] {10}),
+                        ColumnLayout.START,
+                        ColumnLayout.TOP,
+                        () -> {
+                            writer.box(
+                                    new RecordingModifier()
+                                            .componentId(10)
+                                            .size(80, 80)
+                                            .propertyBundle(
+                                                    2,
+                                                    0,
+                                                    new int[] {PropertyKeys.FOCUSED},
+                                                    new int[] {FocusManager.FOCUSED_FALSE}),
+                                    BoxLayout.START,
+                                    BoxLayout.TOP,
+                                    () -> lookups[0] = lookupFocusedId(writer));
+                            writer.box(
+                                    new RecordingModifier()
+                                            .componentId(20)
+                                            .size(80, 80)
+                                            .propertyBundle(
+                                                    3,
+                                                    0,
+                                                    new int[] {PropertyKeys.FOCUSED},
+                                                    new int[] {FocusManager.FOCUSED_FALSE}),
+                                    BoxLayout.START,
+                                    BoxLayout.TOP,
+                                    () -> lookups[1] = lookupFocusedId(writer));
+                        }));
+
+        view.setDocument(new RemoteDocument(writer.encodeToByteArray()));
+        View externalSibling = new View(context);
+        externalSibling.setFocusable(true);
+        externalSibling.setFocusableInTouchMode(true);
+        parent.addView(view, new LinearLayout.LayoutParams(200, 200));
+        parent.addView(externalSibling, new LinearLayout.LayoutParams(200, 100));
+        parent.measure(
+                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY));
+        parent.layout(0, 0, 200, 300);
+
+        RemoteContext rc = view.getRemoteContext();
+        assertThat(view.requestFocus()).isTrue();
+        assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
+                .isTrue();
+        assertFocusedOnly(rc, lookups, 1);
+
+        // At Box 20 with an external sibling below, column onExit(NEXT)=10 redirects back to
+        // Box 10.
+        assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
+                .isTrue();
+        assertFocusedOnly(rc, lookups, 0);
+    }
+
+    @Test
+    public void keyEvent_inTouchModeWithNonTouchExternalHost_runsOnExitRedirect() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
+        ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup();
+        Activity activity = controller.get();
+
+        // Models AndroidComposeView with Focusability.SystemDefined TopAppBar icons: focusSearch
+        // returns null while in touch mode and returns `this` once touch mode is exited.
+        LinearLayout hostAncestor =
+                new LinearLayout(activity) {
+                    @Override
+                    public View focusSearch(View focused, int direction) {
+                        if (isInTouchMode()) {
+                            return null;
+                        }
+                        if (direction == View.FOCUS_LEFT) {
+                            return this;
+                        }
+                        return super.focusSearch(focused, direction);
+                    }
+                };
+        hostAncestor.setOrientation(LinearLayout.VERTICAL);
+        hostAncestor.setFocusable(true);
+        hostAncestor.setFocusableInTouchMode(true);
+
+        RemoteComposeView view = new RemoteComposeView(activity);
+        int profileMask = RcProfiles.PROFILE_ANDROIDX | RcProfiles.PROFILE_EXPERIMENTAL;
+        int[] lookups = new int[2];
+        RemoteComposeWriterAndroid writer =
+                new RemoteComposeWriterAndroid(
+                        new AndroidxRcPlatformServices(),
+                        CoreDocument.DOCUMENT_API_LEVEL,
+                        RemoteComposeWriter.hTag(Header.DOC_WIDTH, 200),
+                        RemoteComposeWriter.hTag(Header.DOC_HEIGHT, 200),
+                        RemoteComposeWriter.hTag(Header.DOC_PROFILES, profileMask));
+        writer.root(() ->
+                writer.column(
+                        new RecordingModifier().fillMaxSize(),
+                        ColumnLayout.START,
+                        ColumnLayout.TOP,
+                        () -> {
+                            writer.box(
+                                    new RecordingModifier()
+                                            .componentId(10)
+                                            .size(80, 60)
+                                            .propertyBundle(
+                                                    1,
+                                                    0,
+                                                    new int[] {PropertyKeys.FOCUSED},
+                                                    new int[] {FocusManager.FOCUSED_FALSE}),
+                                    BoxLayout.START,
+                                    BoxLayout.TOP,
+                                    () -> lookups[0] = lookupFocusedId(writer));
+                            writer.row(
+                                    new RecordingModifier()
+                                            .componentId(20)
+                                            .propertyBundle(
+                                                    2,
+                                                    0,
+                                                    new int[] {
+                                                        PropertyKeys.CAN_FOCUS,
+                                                        PropertyKeys.FOCUS_ON_EXIT_LEFT_ID,
+                                                    },
+                                                    new int[] {
+                                                        FocusManager.CAN_FOCUS_FALSE,
+                                                        10,
+                                                    }),
+                                    RowLayout.START,
+                                    RowLayout.TOP,
+                                    () ->
+                                            writer.box(
+                                                    new RecordingModifier()
+                                                            .componentId(30)
+                                                            .size(80, 60)
+                                                            .propertyBundle(
+                                                                    3,
+                                                                    0,
+                                                                    new int[] {
+                                                                        PropertyKeys.FOCUSED
+                                                                    },
+                                                                    new int[] {
+                                                                        FocusManager.FOCUSED_FALSE
+                                                                    }),
+                                                    BoxLayout.START,
+                                                    BoxLayout.TOP,
+                                                    () -> lookups[1] = lookupFocusedId(writer)));
+                        }));
+
+        view.setDocument(new RemoteDocument(writer.encodeToByteArray()));
+        hostAncestor.addView(view, new LinearLayout.LayoutParams(200, 200));
+        activity.setContentView(hostAncestor);
+        hostAncestor.measure(
+                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY));
+        hostAncestor.layout(0, 0, 200, 200);
+
+        RemoteContext rc = view.getRemoteContext();
+        FocusManager fm = view.getDocument().getDocument().getFocusManager();
+        assertThat(fm.requestFocus(rc, 30)).isTrue();
+        assertThat(view.isFocused()).isTrue();
+        assertThat(view.isInTouchMode()).isTrue();
+        assertFocusedOnly(rc, lookups, 1);
+
+        // DPAD_LEFT from child 30 in touch mode exits touch mode to query hostAncestor, sees an
+        // external left candidate, and triggers Row's onExit(LEFT)=10 redirect instead of leaving.
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)))
+                .isTrue();
+        assertThat(view.isFocused()).isTrue();
+        assertFocusedOnly(rc, lookups, 0);
+        controller.destroy();
+    }
+
     private static RemoteComposeWriterAndroid createGridWriter(
             int rows, int cols, int initialFocusedIndex, int[] lookups) {
         RemoteComposeWriterAndroid writer =

@@ -16,6 +16,9 @@
 
 package androidx.compose.remote.core.focus;
 
+import androidx.compose.remote.core.focus.FocusManager.FocusAssignResult;
+import androidx.compose.remote.core.focus.FocusManager.FocusCandidateConsumer;
+import androidx.compose.remote.core.focus.FocusManager.SearchResult;
 import androidx.compose.remote.core.operations.layout.Component;
 import androidx.compose.remote.core.operations.layout.modifiers.FocusActionOperation.FocusDirection;
 
@@ -42,19 +45,111 @@ final class OneDimensionalFocusSearch {
     }
 
     /**
-     * Finds the next eligible focusable component in {@code direction}.
+     * Searches forward ({@link FocusDirection#NEXT}) or backward ({@link FocusDirection#PREVIOUS})
+     * from {@code currentComponent} without wrapping around, invoking {@code consumer} on each
+     * candidate until focus is granted, stopped, or the boundary is reached.
      *
      * @param focusTargets visible focus target components already collected in document pre-order
      * @param currentComponent currently focused component, or {@code null} if none
      * @param direction {@link FocusDirection#NEXT} or {@link FocusDirection#PREVIOUS}
-     * @param wrapAround whether traversal wraps around at the ends
-     * @return next eligible focusable component, or {@code null} if none found
+     * @param consumer candidate handler returning the assignment outcome
+     * @return {@link SearchResult#MOVED}, {@link SearchResult#STOPPED}, or {@link
+     *     SearchResult#NOT_FOUND}
      */
-    static @Nullable Component findNextComponent(
+    static @NonNull SearchResult searchNextComponent(
             @NonNull List<Component> focusTargets,
             @Nullable Component currentComponent,
             int direction,
-            boolean wrapAround) {
+            @NonNull FocusCandidateConsumer consumer) {
+        ArrayList<Component> eligible = collectEligible(focusTargets);
+        int count = eligible.size();
+        if (count == 0) {
+            return SearchResult.NOT_FOUND;
+        }
+        int currentIndex =
+                currentComponent != null ? indexOfReference(eligible, currentComponent) : -1;
+        if (direction == FocusDirection.NEXT) {
+            int start = currentIndex == -1 ? 0 : currentIndex + 1;
+            for (int i = start; i < count; i++) {
+                FocusAssignResult result = consumer.onCandidate(eligible.get(i));
+                if (result == FocusAssignResult.GRANTED) {
+                    return SearchResult.MOVED;
+                }
+                if (result == FocusAssignResult.STOPPED) {
+                    return SearchResult.STOPPED;
+                }
+            }
+            return SearchResult.NOT_FOUND;
+        } else if (direction == FocusDirection.PREVIOUS) {
+            int start = currentIndex == -1 ? count - 1 : currentIndex - 1;
+            for (int i = start; i >= 0; i--) {
+                FocusAssignResult result = consumer.onCandidate(eligible.get(i));
+                if (result == FocusAssignResult.GRANTED) {
+                    return SearchResult.MOVED;
+                }
+                if (result == FocusAssignResult.STOPPED) {
+                    return SearchResult.STOPPED;
+                }
+            }
+            return SearchResult.NOT_FOUND;
+        }
+        return SearchResult.NOT_FOUND;
+    }
+
+    /**
+     * Searches the wrapped portion of 1D traversal (from the start up to {@code currentComponent}
+     * for {@link FocusDirection#NEXT}, or from the end down to {@code currentComponent} for {@link
+     * FocusDirection#PREVIOUS}).
+     *
+     * @param focusTargets visible focus target components already collected in document pre-order
+     * @param currentComponent currently focused component, or {@code null} if none
+     * @param direction {@link FocusDirection#NEXT} or {@link FocusDirection#PREVIOUS}
+     * @param consumer candidate handler returning the assignment outcome
+     * @return {@link SearchResult#MOVED}, {@link SearchResult#STOPPED}, or {@link
+     *     SearchResult#NOT_FOUND}
+     */
+    static @NonNull SearchResult searchWrapAround(
+            @NonNull List<Component> focusTargets,
+            @Nullable Component currentComponent,
+            int direction,
+            @NonNull FocusCandidateConsumer consumer) {
+        ArrayList<Component> eligible = collectEligible(focusTargets);
+        int count = eligible.size();
+        if (count == 0 || currentComponent == null) {
+            return SearchResult.NOT_FOUND;
+        }
+        int currentIndex = indexOfReference(eligible, currentComponent);
+        if (currentIndex == -1) {
+            return SearchResult.NOT_FOUND;
+        }
+        if (direction == FocusDirection.NEXT) {
+            for (int i = 0; i <= currentIndex; i++) {
+                FocusAssignResult result = consumer.onCandidate(eligible.get(i));
+                if (result == FocusAssignResult.GRANTED) {
+                    return SearchResult.MOVED;
+                }
+                if (result == FocusAssignResult.STOPPED) {
+                    return SearchResult.STOPPED;
+                }
+            }
+            return SearchResult.NOT_FOUND;
+        } else if (direction == FocusDirection.PREVIOUS) {
+            for (int i = count - 1; i >= currentIndex; i--) {
+                FocusAssignResult result = consumer.onCandidate(eligible.get(i));
+                if (result == FocusAssignResult.GRANTED) {
+                    return SearchResult.MOVED;
+                }
+                if (result == FocusAssignResult.STOPPED) {
+                    return SearchResult.STOPPED;
+                }
+            }
+            return SearchResult.NOT_FOUND;
+        }
+        return SearchResult.NOT_FOUND;
+    }
+
+    private static @NonNull ArrayList<Component> collectEligible(
+            @NonNull List<Component> focusTargets) {
         ArrayList<Component> eligible = new ArrayList<>(focusTargets.size());
         for (int i = 0; i < focusTargets.size(); i++) {
             Component component = focusTargets.get(i);
@@ -62,30 +157,16 @@ final class OneDimensionalFocusSearch {
                 eligible.add(component);
             }
         }
-        int count = eligible.size();
-        if (count == 0) {
-            return null;
-        }
-        int currentIndex = currentComponent != null ? eligible.indexOf(currentComponent) : -1;
-        if (direction == FocusDirection.NEXT) {
-            if (currentIndex == -1) {
-                return eligible.get(0);
-            } else if (currentIndex + 1 < count) {
-                return eligible.get(currentIndex + 1);
-            } else if (wrapAround) {
-                return eligible.get(0);
+        return eligible;
+    }
+
+    private static int indexOfReference(
+            @NonNull List<Component> components, @NonNull Component target) {
+        for (int i = 0; i < components.size(); i++) {
+            if (components.get(i) == target) {
+                return i;
             }
-            return null;
-        } else if (direction == FocusDirection.PREVIOUS) {
-            if (currentIndex == -1) {
-                return eligible.get(count - 1);
-            } else if (currentIndex - 1 >= 0) {
-                return eligible.get(currentIndex - 1);
-            } else if (wrapAround) {
-                return eligible.get(count - 1);
-            }
-            return null;
         }
-        return null;
+        return -1;
     }
 }
