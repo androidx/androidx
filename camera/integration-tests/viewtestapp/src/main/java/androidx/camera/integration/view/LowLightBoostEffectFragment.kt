@@ -26,6 +26,7 @@ import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.Display
 import android.view.LayoutInflater
 import android.view.Surface
 import android.view.View
@@ -140,16 +141,16 @@ class LowLightBoostEffectFragment : Fragment() {
             }
         }
 
-    private fun syncDisplayRotation() {
+    private fun syncDisplayRotation(newRotation: Int? = null) {
         if (!isAdded || view == null || cameraProvider == null) return
-        val newRotation = getDisplayRotation()
-        if (newRotation != lastBoundRotation) {
+        val resolvedRotation = newRotation ?: getDisplayRotation()
+        if (resolvedRotation != lastBoundRotation) {
             Log.d(
                 TAG,
-                "Display rotation changed from $lastBoundRotation to $newRotation, updating " +
-                    "targetRotation",
+                "Display rotation changed from $lastBoundRotation to $resolvedRotation, " +
+                    "updating targetRotation",
             )
-            updateTargetRotation(newRotation)
+            updateTargetRotation(resolvedRotation)
         }
     }
 
@@ -160,11 +161,10 @@ class LowLightBoostEffectFragment : Fragment() {
             override fun onDisplayRemoved(displayId: Int) {}
 
             override fun onDisplayChanged(displayId: Int) {
-                val act = activity ?: return
                 if (!isAdded || view == null) return
-                val currentDisplayId = previewView.display?.displayId ?: act.display?.displayId
-                if (currentDisplayId == null || displayId == currentDisplayId) {
-                    syncDisplayRotation()
+                val targetDisplay = getTargetDisplay() ?: return
+                if (displayId == targetDisplay.displayId) {
+                    syncDisplayRotation(targetDisplay.rotation)
                 }
             }
         }
@@ -634,10 +634,10 @@ class LowLightBoostEffectFragment : Fragment() {
         }
     }
 
-    private fun getDisplayRotation(): Int {
-        val act = activity ?: return Surface.ROTATION_0
-        return previewView.display?.rotation ?: act.display?.rotation ?: Surface.ROTATION_0
-    }
+    private fun getTargetDisplay(): Display? =
+        DisplayUtil.getTargetDisplay(context, previewView.display ?: activity?.display)
+
+    private fun getDisplayRotation(): Int = getTargetDisplay()?.rotation ?: Surface.ROTATION_0
 
     override fun onStart() {
         super.onStart()

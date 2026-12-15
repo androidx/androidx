@@ -33,6 +33,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.view.Display;
 import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.View;
@@ -194,8 +195,11 @@ public class PreviewViewFragment extends Fragment {
     }
 
     private void setUiControlsAndBindPreview(@NonNull View view) {
+        Display targetDisplay = DisplayUtil.getTargetDisplay(view.getContext(), view.getDisplay());
+        int initialRotation =
+                targetDisplay != null ? targetDisplay.getRotation() : Surface.ROTATION_0;
         mPreview = new Preview.Builder()
-                .setTargetRotation(view.getDisplay().getRotation())
+                .setTargetRotation(initialRotation)
                 .setTargetName("Preview")
                 .build();
         mPreview.setSurfaceProvider(mPreviewView.getSurfaceProvider());

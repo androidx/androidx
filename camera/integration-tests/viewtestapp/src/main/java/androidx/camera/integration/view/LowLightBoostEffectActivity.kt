@@ -26,6 +26,7 @@ import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.Display
 import android.view.Surface
 import android.widget.Button
 import android.widget.RadioButton
@@ -160,9 +161,9 @@ class LowLightBoostEffectActivity : AppCompatActivity() {
             override fun onDisplayRemoved(displayId: Int) {}
 
             override fun onDisplayChanged(displayId: Int) {
-                val currentDisplayId = composeViewfinder.display?.displayId ?: display?.displayId
-                if (currentDisplayId == null || displayId == currentDisplayId) {
-                    updateTargetRotation(getDisplayRotation())
+                val targetDisplay = getTargetDisplay() ?: return
+                if (displayId == targetDisplay.displayId) {
+                    updateTargetRotation(targetDisplay.rotation)
                 }
             }
         }
@@ -252,10 +253,7 @@ class LowLightBoostEffectActivity : AppCompatActivity() {
         composeImplementationModeState.value = implementationMode
 
         setContentView(R.layout.activity_low_light_boost_effect)
-        EdgeToEdgeUtil.enableEdgeToEdge(
-            this,
-            viewIdsTopPaddingRequired = listOf(R.id.root_layout),
-        )
+        EdgeToEdgeUtil.enableEdgeToEdge(this, R.id.root_layout, emptyList())
         composeViewfinder = findViewById(R.id.compose_viewfinder)
         composeViewfinder.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             composeViewfinder.post {
@@ -628,9 +626,10 @@ class LowLightBoostEffectActivity : AppCompatActivity() {
         bindCamera()
     }
 
-    private fun getDisplayRotation(): Int {
-        return composeViewfinder.display?.rotation ?: display?.rotation ?: Surface.ROTATION_0
-    }
+    private fun getTargetDisplay(): Display? =
+        DisplayUtil.getTargetDisplay(this, composeViewfinder.display ?: display)
+
+    private fun getDisplayRotation(): Int = getTargetDisplay()?.rotation ?: Surface.ROTATION_0
 
     /**
      * Enables or disables the controls that rebind the camera, which would interrupt an active
