@@ -55,7 +55,7 @@ import kotlinx.coroutines.runBlocking
  *   the latest host version. Defaults to false.
  */
 @Composable
-public fun WearWidgetPreview(
+public fun GlanceWearWidgetPreview(
     widget: GlanceWearWidget,
     params: WearWidgetParams,
     modifier: Modifier = Modifier,
@@ -116,7 +116,7 @@ public fun WearWidgetPreview(
  *   the latest host version. Defaults to false.
  */
 @Composable
-public fun WearWidgetPreview(
+public fun GlanceWearWidgetPreview(
     document: WearWidgetDocument,
     params: WearWidgetParams,
     modifier: Modifier = Modifier,
@@ -131,7 +131,7 @@ public fun WearWidgetPreview(
                 ): WearWidgetData = document
             }
         }
-    WearWidgetPreview(
+    GlanceWearWidgetPreview(
         widget = widget,
         params = params,
         modifier = modifier,
@@ -164,7 +164,7 @@ public fun WearWidgetPreview(
  */
 // TODO(b/587330676): Remove this overload once WearWidgetBrush is removed.
 @Composable
-public fun WearWidgetPreview(
+public fun GlanceWearWidgetPreview(
     params: WearWidgetParams,
     @Suppress("KotlinDefaultParameterOrder") modifier: Modifier = Modifier,
     background: WearWidgetBrush,
@@ -180,7 +180,7 @@ public fun WearWidgetPreview(
                 ): WearWidgetData = WearWidgetDocument(background = background, content = content)
             }
         }
-    WearWidgetPreview(
+    GlanceWearWidgetPreview(
         widget = widget,
         params = params,
         modifier = modifier,
