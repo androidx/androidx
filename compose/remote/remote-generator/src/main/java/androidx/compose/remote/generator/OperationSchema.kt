@@ -19,7 +19,15 @@ package androidx.compose.remote.generator
 import androidx.annotation.RestrictTo
 import java.lang.reflect.Modifier
 
-/** In-memory representation of the RemoteCompose schema parsed from operations.json. */
+/**
+ * In-memory representation of the RemoteCompose schema parsed from `operations.json`.
+ *
+ * When a `Header` operation declares `extensions.supportedTags`, keys in [headerTagExpectedTypes]
+ * and [headerTagDomains] must reference entries declared there: [headerTagExpectedTypes] records
+ * the subset of header tags whose wire type is strictly checked during validation (agreeing with
+ * [SchemaTag.type]), and [headerTagDomains] records signed 32-bit value domains for `int` header
+ * tags.
+ */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class OperationSchema(
     public val schemaVersion: String,
@@ -40,6 +48,8 @@ public class OperationSchema(
     public val pathEffects: SchemaPathEffects? = null,
     public val reservedOpcodes: List<SchemaReservedOpcode> = emptyList(),
     public val graphicsLayerConstants: Map<String, Map<String, Int>> = emptyMap(),
+    public val headerTagExpectedTypes: Map<String, String> = emptyMap(),
+    public val headerTagDomains: Map<String, SchemaValueDomain> = emptyMap(),
 ) {
     public val operationsById: Map<Int, SchemaOperation> = operations.associateBy { it.id }
     public val operationsByName: Map<String, SchemaOperation> = operations.associateBy { it.name }
@@ -282,6 +292,37 @@ public class SchemaField(
 ) {
     public val effectiveLengthType: String
         get() = lengthType ?: "short"
+}
+
+/**
+ * Allowed signed 32-bit integer or float-bit value domain declared in `operations.json` for header
+ * tags, fields, and bit ranges.
+ *
+ * All [rangeStart], [rangeEnd], and [values] entries are signed 32-bit [Int] values; ranges are
+ * ordered as signed 32-bit integers (`rangeStart <= rangeEnd`), so unsigned ranges such as
+ * `"0..0xFFFFFFFF"` and 64-bit `LONG` header domains are not representable here.
+ *
+ * [rangeStart] and [rangeEnd] must either both be `null` or both be non-null with `rangeStart <=
+ * rangeEnd`.
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public class SchemaValueDomain(
+    public val rangeStart: Int? = null,
+    public val rangeEnd: Int? = null,
+    public val values: List<Int> = emptyList(),
+    public val floatBits: String? = null,
+    public val note: String? = null,
+) {
+    init {
+        require((rangeStart == null) == (rangeEnd == null)) {
+            "rangeStart ($rangeStart) and rangeEnd ($rangeEnd) must both be set or both be null"
+        }
+        if (rangeStart != null && rangeEnd != null) {
+            require(rangeStart <= rangeEnd) {
+                "Invalid inverted value domain range: $rangeStart..$rangeEnd"
+            }
+        }
+    }
 }
 
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)

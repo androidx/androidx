@@ -154,6 +154,19 @@
         "additionalProperties": { "$ref": "#/definitions/intOrHex" }
       }
     },
+    "headerTagExpectedTypes": {
+      "type": "object",
+      "description": "Subset of Header.extensions.supportedTags whose wire type is strictly checked during validation; each value must agree with the tag's declared type.",
+      "additionalProperties": {
+        "type": "string",
+        "enum": ["INT", "FLOAT", "LONG", "STRING"]
+      }
+    },
+    "headerTagDomains": {
+      "type": "object",
+      "description": "Allowed signed 32-bit integer value domains for integer Header.extensions.supportedTags entries.",
+      "additionalProperties": { "$ref": "#/definitions/valueDomain" }
+    },
     "visibilityConstants": {
       "type": "object",
       "additionalProperties": { "$ref": "#/definitions/intOrHex" }
@@ -497,6 +510,23 @@
         "offset": { "type": ["string", "integer"] },
         "lookupBit": { "type": "integer" },
         "mutated": { "type": "boolean" }
+      }
+    },
+    "valueDomain": {
+      "type": "object",
+      "description": "Allowed signed 32-bit integer range/values or float-bit class.",
+      "additionalProperties": false,
+      "properties": {
+        "range": { "type": "string" },
+        "values": {
+          "type": "array",
+          "items": { "type": ["integer", "string"] }
+        },
+        "floatBits": {
+          "type": "string",
+          "enum": ["NUMBERS", "VARIABLES"]
+        },
+        "note": { "type": "string" }
       }
     }
   }
