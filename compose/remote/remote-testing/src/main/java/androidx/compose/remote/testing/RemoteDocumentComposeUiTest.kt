@@ -21,6 +21,7 @@ import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.creation.compose.capture.AndroidX
 import androidx.compose.remote.creation.compose.capture.RemoteClock
+import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Size
@@ -93,6 +94,15 @@ public class RemoteDocumentComposeUiTest internal constructor(composeTest: Compo
             decorator = decorator,
             clock = clock,
         )
+    }
+
+    /**
+     * Sets the display info that gives the size at which [setContent] plays the document, or clears
+     * it when `null`. See [RemoteDocContentTester.setUpDisplayInfo].
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun setUpDisplayInfo(remoteCreationDisplayInfo: RemoteCreationDisplayInfo? = null) {
+        tester.setUpDisplayInfo(remoteCreationDisplayInfo)
     }
 
     /**
@@ -260,8 +270,16 @@ internal constructor(private val androidComposeTest: AndroidComposeUiTest<A>) :
     }
 
     /**
+     * Sets the display info that gives the size at which [setContent] plays the document, or clears
+     * it when `null`.
+     */
+    public fun setUpDisplayInfo(remoteCreationDisplayInfo: RemoteCreationDisplayInfo? = null) {
+        delegate.setUpDisplayInfo(remoteCreationDisplayInfo)
+    }
+
+    /**
      * Decodes serialized Remote Compose [document] bytes and sets content on the host, using the
-     * configuration set with [setUpPlayer].
+     * configuration set with [setUpPlayer] and [setUpDisplayInfo].
      */
     public fun setContent(document: ByteArray) {
         delegate.setContent(document)

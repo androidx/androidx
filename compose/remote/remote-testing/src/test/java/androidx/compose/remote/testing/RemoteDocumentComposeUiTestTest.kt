@@ -496,6 +496,87 @@ class RemoteDocumentComposeUiTestTest {
             assertThat(exception).hasMessageThat().contains("Unknown operation encountered")
         }
 
+    @Test
+    fun setContent_withDisplayInfo_playsAtItsSize() = runRemoteDocumentComposeUiTest {
+        setUpDisplayInfo(RemoteCreationDisplayInfo(width = 110, height = 75, densityDpi = 160))
+
+        setContent(captureRedBoxBytes())
+
+        val bitmap = captureRootToImage().asAndroidBitmap()
+        assertThat(bitmap.width).isEqualTo(110)
+        assertThat(bitmap.height).isEqualTo(75)
+        assertThat(bitmap.getPixel(55, 37)).isEqualTo(Color.Red.toArgb())
+    }
+
+    @Test
+    @Config(qualifiers = "xhdpi")
+    fun setContent_withHighDensityDisplayInfo_playsAtLogicalDpSize() =
+        runRemoteDocumentComposeUiTest {
+            setUpDisplayInfo(RemoteCreationDisplayInfo(width = 220, height = 150, densityDpi = 320))
+
+            setContent(captureRedBoxBytes())
+
+            val bitmap = captureRootToImage().asAndroidBitmap()
+            assertThat(bitmap.width).isEqualTo(220)
+            assertThat(bitmap.height).isEqualTo(150)
+            assertThat(bitmap.getPixel(110, 75)).isEqualTo(Color.Red.toArgb())
+        }
+
+    @Test
+    fun setContent_withDisplayInfoAndCustomPlayer_passesItsSizeToThePlayer() =
+        runRemoteDocumentComposeUiTest {
+            var playedSize: Size? = null
+            setUpDisplayInfo(RemoteCreationDisplayInfo(width = 220, height = 150, densityDpi = 320))
+            setUpPlayer(player = RecordingDocPlayer { size -> playedSize = size })
+
+            setContent(captureRedBoxBytes())
+            captureRootToImage()
+
+            assertThat(playedSize).isEqualTo(Size(110f, 75f))
+        }
+
+    @Test
+    fun setUpDisplayInfo_calledWithoutArguments_revertsToFillingContainer() =
+        runRemoteDocumentComposeUiTest {
+            setUpPlayer(
+                decorator = { content ->
+                    Box(modifier = Modifier.size(100.dp, 60.dp)) { content() }
+                }
+            )
+            setUpDisplayInfo(RemoteCreationDisplayInfo(width = 40, height = 30, densityDpi = 160))
+            setUpDisplayInfo()
+
+            setContent(captureRedBoxBytes())
+
+            val bitmap = captureRootToImage().asAndroidBitmap()
+            assertThat(bitmap.width).isEqualTo(100)
+            assertThat(bitmap.height).isEqualTo(60)
+            assertThat(bitmap.getPixel(80, 50)).isEqualTo(Color.Red.toArgb())
+        }
+
+    @Test
+    fun setUpDisplayInfo_afterSetContent_throwsIllegalStateException() =
+        runRemoteDocumentComposeUiTest {
+            setContent(captureRedBoxBytes())
+
+            val exception =
+                assertFailsWith<IllegalStateException> { setUpDisplayInfo(DISPLAY_INFO) }
+
+            assertThat(exception).hasMessageThat().contains("setUpDisplayInfo")
+        }
+
+    @Test
+    fun runAndroidRemoteDocumentComposeUiTest_withDisplayInfo_playsAtItsSize() =
+        runAndroidRemoteDocumentComposeUiTest<CustomTestActivity> {
+            setUpDisplayInfo(RemoteCreationDisplayInfo(width = 110, height = 75, densityDpi = 160))
+
+            setContent(captureRedBoxBytes())
+
+            val bitmap = captureRootToImage().asAndroidBitmap()
+            assertThat(bitmap.width).isEqualTo(110)
+            assertThat(bitmap.height).isEqualTo(75)
+        }
+
     private suspend fun captureRedBoxBytes(): ByteArray =
         captureSingleRemoteDocument(
                 context = ApplicationProvider.getApplicationContext<Context>(),

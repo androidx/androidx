@@ -20,6 +20,7 @@ import androidx.annotation.RestrictTo
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.creation.compose.capture.RemoteClock
+import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.player.compose.RemoteDocumentPlayer
 import androidx.compose.runtime.Composable
@@ -43,6 +44,18 @@ import kotlin.math.roundToInt
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class RemoteDocContentTester
 internal constructor(internal val baseTester: RemoteBaseDocContentTester) {
+
+    private val defaultPlayer =
+        object : RemoteBaseDocContentTester.Player {
+            @Composable
+            override fun Play(coreDocument: CoreDocument, size: Size) {
+                if (baseTester.displayInfo != null) {
+                    DefaultDocPlayer.Play(coreDocument, size)
+                } else {
+                    FillContainerDocPlayer.Play(coreDocument, size)
+                }
+            }
+        }
 
     init {
         // The initial configuration comes from the defaults of setUpPlayer, so that setContent uses
@@ -70,7 +83,7 @@ internal constructor(internal val baseTester: RemoteBaseDocContentTester) {
         clock: RemoteClock = RemoteClock.System,
     ) {
         baseTester.setUpPlayer(
-            player = FillContainerDocPlayer,
+            player = defaultPlayer,
             profile = profile,
             decorator = decorator,
             clock = clock,
@@ -96,8 +109,20 @@ internal constructor(internal val baseTester: RemoteBaseDocContentTester) {
     }
 
     /**
+     * Sets the display info that gives the size at which [setContent] plays the document.
+     *
+     * With a display info, the default player plays the document at the width and height in dp of
+     * [remoteCreationDisplayInfo] instead of filling its parent container. Passing `null` (or
+     * calling without arguments) reverts to filling the parent container. See
+     * [RemoteBaseDocContentTester.setUpDisplayInfo].
+     */
+    public fun setUpDisplayInfo(remoteCreationDisplayInfo: RemoteCreationDisplayInfo? = null) {
+        baseTester.setUpDisplayInfo(remoteCreationDisplayInfo)
+    }
+
+    /**
      * Decodes the serialized Remote Compose [document] bytes and sets it as the content of the test
-     * host, using the configuration set with [setUpPlayer]. See
+     * host, using the configuration set with [setUpPlayer] and [setUpDisplayInfo]. See
      * [RemoteBaseDocContentTester.setContent].
      */
     public fun setContent(document: ByteArray) {
