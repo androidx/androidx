@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -458,6 +459,97 @@ class VerticalStackTest {
         performIndirectSwipe(itemHeight)
         rule.onNodeWithText("Last").assertIsDisplayed()
         assertThat(state.topItem).isEqualTo(7)
+    }
+
+    @Test
+    fun emptyListToNonEmptyList_displaysItems() {
+        val state = StackState()
+        var items by mutableStateOf(emptyList<String>())
+        rule.setContent {
+            val currentItems = items
+            VerticalStack(state = state) { items(currentItems) { StackItem(it) } }
+        }
+        rule.runOnIdle {
+            assertThat(state.itemCount).isEqualTo(0)
+            assertThat(state.canScrollForward).isFalse()
+        }
+        rule.onNodeWithText("Item 0").assertDoesNotExist()
+
+        rule.runOnIdle { items = listOf("Item 0", "Item 1", "Item 2") }
+
+        rule.onNodeWithText("Item 0").assertIsDisplayed()
+        rule.onNodeWithText("Item 1").assertIsDisplayed()
+        rule.onNodeWithText("Item 2").assertIsDisplayed()
+        rule.runOnIdle {
+            assertThat(state.itemCount).isEqualTo(3)
+            assertThat(state.topItem).isEqualTo(0)
+            assertThat(state.canScrollForward).isTrue()
+        }
+    }
+
+    @Test
+    fun emptyList_recomposeThenPopulate_displaysItems() {
+        val state = StackState()
+        var items by mutableStateOf(emptyList<String>())
+        var trigger by mutableStateOf(0)
+        rule.setContent {
+            val currentItems = items
+            val tag = "stack-$trigger"
+            VerticalStack(modifier = Modifier.testTag(tag), state = state) {
+                items(currentItems) { StackItem(it) }
+            }
+        }
+        rule.runOnIdle { trigger++ }
+        rule.runOnIdle { assertThat(state.itemCount).isEqualTo(0) }
+
+        rule.runOnIdle { items = listOf("Item 0", "Item 1") }
+
+        rule.onNodeWithText("Item 0").assertIsDisplayed()
+        rule.onNodeWithText("Item 1").assertIsDisplayed()
+        rule.runOnIdle { assertThat(state.itemCount).isEqualTo(2) }
+    }
+
+    @Test
+    fun emptyStateList_addItems_displaysItems() {
+        val state = StackState()
+        val items = mutableStateListOf<String>()
+        rule.setContent { VerticalStack(state = state) { items(items) { StackItem(it) } } }
+        rule.runOnIdle { assertThat(state.itemCount).isEqualTo(0) }
+        rule.onNodeWithText("Item 0").assertDoesNotExist()
+
+        rule.runOnIdle { items.addAll(listOf("Item 0", "Item 1")) }
+
+        rule.onNodeWithText("Item 0").assertIsDisplayed()
+        rule.onNodeWithText("Item 1").assertIsDisplayed()
+        rule.runOnIdle {
+            assertThat(state.itemCount).isEqualTo(2)
+            assertThat(state.topItem).isEqualTo(0)
+            assertThat(state.canScrollForward).isTrue()
+        }
+    }
+
+    @Test
+    fun itemsClearedThenRepopulated_displaysNewItems() {
+        val state = StackState()
+        var items by mutableStateOf(listOf("Item 0", "Item 1"))
+        rule.setContent {
+            val currentItems = items
+            VerticalStack(state = state) { items(currentItems) { StackItem(it) } }
+        }
+        rule.onNodeWithText("Item 0").assertIsDisplayed()
+        rule.runOnIdle { assertThat(state.itemCount).isEqualTo(2) }
+
+        rule.runOnIdle { items = emptyList() }
+        rule.onNodeWithText("Item 0").assertDoesNotExist()
+        rule.runOnIdle { assertThat(state.itemCount).isEqualTo(0) }
+
+        rule.runOnIdle { items = listOf("New 0", "New 1") }
+        rule.onNodeWithText("New 0").assertIsDisplayed()
+        rule.onNodeWithText("New 1").assertIsDisplayed()
+        rule.runOnIdle {
+            assertThat(state.itemCount).isEqualTo(2)
+            assertThat(state.topItem).isEqualTo(0)
+        }
     }
 
     @Test
@@ -1052,6 +1144,24 @@ class VerticalStackTest {
             assertThat(item1RecompositionCount).isEqualTo(1)
             assertThat(item2RecompositionCount).isEqualTo(1)
         }
+    }
+
+    @Test
+    fun recompositions_afterSameCountContentChange_doesNotRecomposeCanScrollForwardReader() {
+        val state = StackState()
+        var texts by mutableStateOf(listOf("Item 0", "Item 1"))
+        var recompositionCount = 0
+        rule.setContent {
+            VerticalStack(state = state) { items(texts) { StackItem(it) } }
+            Text("canScrollForward: ${state.canScrollForward}")
+            SideEffect { recompositionCount++ }
+        }
+        rule.runOnIdle { assertThat(recompositionCount).isEqualTo(1) }
+
+        rule.runOnIdle { texts = listOf("New 0", "New 1") }
+
+        rule.onNodeWithText("New 0").assertIsDisplayed()
+        rule.runOnIdle { assertThat(recompositionCount).isEqualTo(1) }
     }
 
     @Composable
