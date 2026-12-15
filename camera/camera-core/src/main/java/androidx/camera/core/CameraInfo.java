@@ -59,8 +59,8 @@ import java.util.concurrent.Executor;
  * <p>The capabilities reported by a {@code CameraInfo} can depend on the {@link SessionConfig} it
  * is obtained for. For example, a {@code CameraInfo} obtained for an
  * {@link androidx.camera.extensions.ExtensionSessionConfig} reflects the supported zoom range and
- * whether torch, focus and metering, and exposure compensation are supported while that extension
- * is enabled.
+ * whether flash, torch, focus and metering, and exposure compensation are supported while that
+ * extension is enabled.
  */
 public interface CameraInfo {
 
@@ -170,9 +170,25 @@ public interface CameraInfo {
     int getSensorRotationDegrees(@ImageOutputConfig.RotationValue int relativeRotation);
 
     /**
-     * Returns whether the camera has a flash unit.
+     * Returns whether a flash unit is available on this camera.
      *
-     * @return {@code true} if the camera has a flash unit, {@code false} otherwise.
+     * <p>The result can depend on the {@link SessionConfig} this {@code CameraInfo} is obtained
+     * for. For example, when obtained for an
+     * {@link androidx.camera.extensions.ExtensionSessionConfig} (via
+     * {@link CameraProvider#getCameraInfo(CameraSelector, SessionConfig)} or
+     * {@link Camera#getCameraInfo()} after binding), this method returns {@code false} if the
+     * extension does not support still-image flash, even when the camera has a physical flash
+     * unit. Note that torch support in an extension session is independent and is reflected by
+     * {@link #getTorchState()} and {@link CameraControl#enableTorch(boolean)}.
+     *
+     * <p>To check whether the camera has a physical flash unit regardless of extensions, query a
+     * {@code CameraInfo} obtained without an
+     * {@link androidx.camera.extensions.ExtensionSessionConfig} (for example, via
+     * {@link CameraProvider#getCameraInfo(CameraSelector)} or
+     * {@link CameraProvider#getAvailableCameraInfos()}).
+     *
+     * @return {@code true} if a flash unit is available for this {@code CameraInfo}, {@code false}
+     * otherwise.
      */
     boolean hasFlashUnit();
 
@@ -184,13 +200,16 @@ public interface CameraInfo {
      * immediate value via {@link LiveData#getValue()} or observe it via
      * {@link LiveData#observe(LifecycleOwner, Observer)} to update torch UI accordingly.
      *
-     * <p>If the camera doesn't have a flash unit (see {@link #hasFlashUnit()}), then the torch
-     * state will be {@link TorchState#OFF}.
+     * <p>If the camera doesn't have a physical flash unit or torch is not supported by the
+     * {@link SessionConfig} this {@code CameraInfo} is obtained for (such as an
+     * {@link androidx.camera.extensions.ExtensionSessionConfig}), then the torch state will be
+     * {@link TorchState#OFF}.
      *
-     * <p>When {@link CameraControl#enableTorch(boolean)} is called while the camera is open and
-     * has a flash unit, the value is updated without waiting for the camera to apply the change.
-     * The torch state is reset to {@link TorchState#OFF} when all {@link UseCase}s are unbound
-     * from the camera or the camera is closed because the lifecycle it is bound to is stopped.
+     * <p>When {@link CameraControl#enableTorch(boolean)} is called while the camera is open, has a
+     * physical flash unit, and torch is supported by the current {@link SessionConfig}, the value
+     * is updated without waiting for the camera to apply the change. The torch state is reset to
+     * {@link TorchState#OFF} when all {@link UseCase}s are unbound from the camera or the camera
+     * is closed because the lifecycle it is bound to is stopped.
      *
      * @return a {@link LiveData} containing current torch state.
      */

@@ -50,7 +50,10 @@ import androidx.camera.core.ViewPort
  *   provided to the constructor or added via [Builder.addUseCase] cannot be empty.
  *
  * Apps can use [CameraProvider.getCameraInfo] with an [ExtensionSessionConfig] to obtain the
- * [CameraInfo] of the camera which can support the given [ExtensionSessionConfig].
+ * [CameraInfo] of the camera which can support the given [ExtensionSessionConfig]. The returned
+ * [CameraInfo] reflects extension-scoped capabilities such as whether flash
+ * ([CameraInfo.hasFlashUnit]), torch, focus and metering, and exposure compensation are supported,
+ * as well as the supported zoom range.
  *
  * **Usage Example:**
  *

@@ -646,11 +646,20 @@ public final class ImageCapture extends UseCase {
     /**
      * Set the flash mode.
      *
-     * <p>The flash control for the subsequent photo capture requests. Applications can check if
-     * there is a flash unit via {@link CameraInfo#hasFlashUnit()} and update UI component if
-     * necessary. If there is no flash unit and {@code flashMode} is not {@link #FLASH_MODE_SCREEN},
-     * then calling this API will take no effect for the subsequent photo capture requests and
-     * they will act like {@link #FLASH_MODE_OFF}.
+     * <p>The flash control for the subsequent photo capture requests. Applications can check
+     * whether hardware flash ({@link #FLASH_MODE_AUTO} and {@link #FLASH_MODE_ON}) is available
+     * via {@link CameraInfo#hasFlashUnit()} and update UI components if necessary. When using a
+     * {@link androidx.camera.core.SessionConfig} such as
+     * {@link androidx.camera.extensions.ExtensionSessionConfig}, query the session-scoped
+     * {@code CameraInfo} via
+     * {@link CameraProvider#getCameraInfo(CameraSelector, androidx.camera.core.SessionConfig)} or
+     * {@link Camera#getCameraInfo()}. If there is no physical flash unit and {@code flashMode} is
+     * not {@link #FLASH_MODE_SCREEN}, calling this API takes no effect for the subsequent photo
+     * capture requests and they will act like {@link #FLASH_MODE_OFF}. If the {@code CameraInfo}
+     * obtained for the bound {@link androidx.camera.extensions.ExtensionSessionConfig} returns
+     * {@code false} from {@link CameraInfo#hasFlashUnit()}, {@link #FLASH_MODE_AUTO} and
+     * {@link #FLASH_MODE_ON} may have no effect, be overridden by the extension implementation, or
+     * add capture latency, so applications should use {@link #FLASH_MODE_OFF}.
      *
      * <p>When the torch is enabled via {@link CameraControl#enableTorch(boolean)}, the torch
      * will remain enabled during photo capture regardless of flashMode setting. When
@@ -1869,10 +1878,13 @@ public final class ImageCapture extends UseCase {
     /**
      * The flash mode options when taking a picture using ImageCapture.
      *
-     * <p>Applications can check if there is a flash unit via {@link CameraInfo#hasFlashUnit()} and
-     * update UI component if necessary. If there is no flash unit, then the FlashMode set to
-     * {@link #setFlashMode(int)} will take no effect for the subsequent photo capture requests
-     * and they will act like {@link #FLASH_MODE_OFF}.
+     * <p>Applications can check whether hardware flash is available via
+     * {@link CameraInfo#hasFlashUnit()} and update UI components if necessary; see
+     * {@link #setFlashMode(int)} for how a {@link androidx.camera.core.SessionConfig} (such as
+     * {@link androidx.camera.extensions.ExtensionSessionConfig}) can affect flash availability. If
+     * there is no physical flash unit and the flash mode is not {@link #FLASH_MODE_SCREEN}, then
+     * the {@code FlashMode} set to {@link #setFlashMode(int)} will take no effect for the
+     * subsequent photo capture requests and they will act like {@link #FLASH_MODE_OFF}.
      *
      * <p>When the torch is enabled via {@link CameraControl#enableTorch(boolean)}, the torch
      * will remain enabled during photo capture regardless of flash mode setting. When

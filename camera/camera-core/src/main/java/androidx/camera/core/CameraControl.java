@@ -60,15 +60,16 @@ public interface CameraControl {
      * Enables or disables the torch.
      *
      * <p>{@link CameraInfo#getTorchState()} can be used to query or observe the torch state. When
-     * called while the camera is open and has a flash unit, {@link CameraInfo#getTorchState()} is
-     * updated without waiting for the camera to apply the change.
+     * called while the camera is open, has a physical flash unit, and torch is supported by the
+     * current {@link SessionConfig}, {@link CameraInfo#getTorchState()} is updated without waiting
+     * for the camera to apply the change.
      *
      * <p>The returned {@link ListenableFuture} fails in the following cases:
      * <ul>
-     * <li>{@link IllegalStateException} if the camera doesn't have a flash unit (see
-     * {@link CameraInfo#hasFlashUnit()}) or torch is not supported by the current session
-     * configuration. The call does nothing, the future fails immediately, and the torch state
-     * remains {@link TorchState#OFF}.
+     * <li>{@link IllegalStateException} if the camera doesn't have a physical flash unit or torch
+     * is not supported by the current {@link SessionConfig} (such as an
+     * {@link androidx.camera.extensions.ExtensionSessionConfig}). The call does nothing, the
+     * future fails immediately, and the torch state remains {@link TorchState#OFF}.
      * <li>{@link OperationCanceledException} if a newer call is made or the camera is closed
      * before completion.
      * </ul>
