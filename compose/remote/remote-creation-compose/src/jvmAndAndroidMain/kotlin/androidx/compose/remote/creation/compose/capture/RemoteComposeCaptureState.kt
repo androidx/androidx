@@ -71,10 +71,9 @@ public open class RemoteComposeCaptureState : RemoteComposeCreationState, Intern
         writer: RemoteDocumentWriter,
         remoteDensity: RemoteDensity,
         layoutDirection: RemoteLayoutDirection = RemoteLayoutDirection.Ltr,
-    ) : super() {
+    ) : super(remoteDensity) {
         this.profile = profile
         this.document = writer
-        this.remoteDensity = remoteDensity
         this.layoutDirection = layoutDirection
         this.densityBehavior = RemoteDensityBehavior(writer.densityBehavior)
     }

@@ -55,10 +55,7 @@ class RemoteFloatOperationTest {
         } as RemoteDocumentWriter
 
     private val creationState =
-        RemoteComposeCreationState().apply {
-            document = testWriter
-            remoteDensity = RemoteDensity(1f.rf, 1f.rf)
-        }
+        RemoteComposeCreationState(RemoteDensity(1f.rf, 1f.rf)).apply { document = testWriter }
 
     enum class Operation(
         val opName: String,

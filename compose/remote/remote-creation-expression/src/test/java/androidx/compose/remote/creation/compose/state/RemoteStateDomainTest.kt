@@ -128,10 +128,7 @@ class RemoteStateDomainTest {
                 }
             } as RemoteDocumentWriter
         val creationState =
-            RemoteComposeCreationState().apply {
-                document = testWriter
-                remoteDensity = RemoteDensity(1f.rf, 1f.rf)
-            }
+            RemoteComposeCreationState(RemoteDensity(1f.rf, 1f.rf)).apply { document = testWriter }
 
         // Same local name ("temperature") in User vs Home vs None does not collide, while two
         // reads of the same (domain, name) deduplicate to one variable ID.
