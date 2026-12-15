@@ -182,9 +182,10 @@ class PokedexTransitionBenchmark(
         timeoutMs: Long = 2_000L,
     ) {
         trace("waitForTransition $name $active") {
-            // TODO (b/439803128): Investigate why UiAutomator is not picking up the transition tag
-            // in the Compose benchmarks. We're using the lenient wait method for now.
-            wait(Until.hasObject(By.text("pokedex-$name-transition-active-$active")), timeoutMs)
+            waitOrThrow(
+                Until.hasObject(By.text("pokedex-$name-transition-active-$active")),
+                timeoutMs,
+            )
         }
     }
 
