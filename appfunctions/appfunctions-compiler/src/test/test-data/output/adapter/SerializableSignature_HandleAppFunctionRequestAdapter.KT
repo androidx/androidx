@@ -17,7 +17,7 @@ import kotlin.Suppress
 
 @Generated("androidx.appfunctions.compiler.AppFunctionCompiler")
 @OptIn(ExperimentalAppFunctionsApi::class)
-public class `$SerializableSignature_HandleAppFunctionRequestAdapter` : HandleAppFunctionRequestAdapter<SerializableSignature> {
+public class SerializableSignature_HandleAppFunctionRequestAdapter : HandleAppFunctionRequestAdapter<SerializableSignature> {
   override val functionIdentifier: String = "com.test.SerializableSignature#processData"
 
   override fun adapt(instance: SerializableSignature): HandleAppFunctionRequest = HandleAppFunctionRequest(
