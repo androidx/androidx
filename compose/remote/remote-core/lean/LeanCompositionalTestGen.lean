@@ -21,8 +21,9 @@
   `evalIntrinsicChain`, `computeLinearIntrinsic`, `measureLinear`, `measureBox`, `measureFlow`,
   `collapsibleSelect`, `collapsibleSelectTree`, `fitBoxSelect`, `zOrderHitTest`, `Length.toPx`,
   `chainEffectiveVis`, `Track`, `PresenceTrack`, `IdealComponent`, `StateLayoutDriver`,
-  `bounceEasing`, `overshootEasing`, `applyLayoutTree`, `paintVisibleIds`, `tickTree`) using
-  exact rational (`Rat`) arithmetic and emits 2,100 cross-player oracle vectors to stdout
+  `bounceEasing`, `overshootEasing`, `applyLayoutTree`, `paintVisibleIds`, `tickTree`,
+  `ITree.partialPass`, `VTree.paintFrame`) using
+  exact rational (`Rat`) arithmetic and emits 2,350 cross-player oracle vectors to stdout
   (redirected into `src/test/resources/lean_compositional_oracles.txt` for JVM and
   cross-player verification).
 -/
@@ -1971,9 +1972,168 @@ private def genIncrementalVectors : Gen (List (String × String × String)) := d
       String.intercalate "/" frameExps)]
   pure out
 
+/-! ### 21. `FRAME_QUIESCENCE`: frame-loop visibility & idle-frame quiescence (`RemoteLayout.Incremental.VTree`)
+
+100 multi-frame documents across four topologies (`CR`: `CollapsibleRowLayout`, `CC`:
+`CollapsibleColumnLayout`, `FB`: `FitBoxLayout`, `GA`: `Column` → `Box(visVar)` →
+`CollapsibleRow` matching the `stocks.rc` `470x284` shape). Every node with an attached
+`ComponentVisibilityOperation` (including `VISIBLE` children!) is re-evaluated on every frame
+through `VTree.paintFrame VTree.setVisFixed VTree.layoutVis`. On every frame the generator asserts
+both MV=5 and MV≤4-poisoned 1-frame quiescence (`repaintNext == false`, `relayoutCount` unchanged
+on subsequent idle frames) and emits the expected per-node effective visibilities. -/
+
+private structure FQNodeSpec where
+  id : Nat
+  parent : Nat
+  kind : String -- "C", "B", "CR", "CC", "FB"
+  mainSize : Nat
+  visVar : Option Nat
+  deriving Inhabited
+
+private def fqStoreFromList (assigns : List (Nat × Visibility)) : VStore := fun vid =>
+  match assigns.find? (fun p => p.1 == vid) with
+  | some (_, v) => v
+  | none => .visible
+
+private def genFrameQuiescenceVectors : Gen (List (String × String × String)) := do
+  let mut out : List (String × String × String) := []
+  let visPool : Array Visibility := #[.visible, .visible, .invisible, .gone]
+  let childSizes : Array Nat := #[30, 45, 60, 80, 110]
+  let fitSizes : Array Nat := #[40, 70, 100, 140, 180]
+  let crLimits : Array Nat := #[40, 80, 110, 150, 220]
+  let fbLimits : Array Nat := #[30, 60, 100, 150, 220]
+
+  for idx in List.range 100 do
+    let family : String :=
+      if idx < 25 then "CR"
+      else if idx < 45 then "CC"
+      else if idx < 70 then "FB"
+      else "GA"
+    let limitsPool := if family == "FB" then fbLimits else crLimits
+    let lim0 ← gPick limitsPool
+    let mut specs : List FQNodeSpec := []
+    let mut varIds : List Nat := []
+    let mut initTree : VTree := default
+    let mut resizeTargetId : Nat := 10
+
+    if family == "GA" then
+      -- Column(1) -> Box(2, visVar=10) -> CollapsibleRow(3, optional visVar=11) -> 2..3 exact boxes
+      let hasCrVis := (idx % 2) == 0
+      let crVis : Option Nat := if hasCrVis then some 11 else none
+      let nKids ← gPick #[2, 3]
+      let mut kids : List VTree := []
+      let mut childSpecs : List FQNodeSpec := []
+      let mut nextVar := 12
+      for k in List.range nKids do
+        let sz ← gPick childSizes
+        let cid := 4 + k
+        let vid := nextVar
+        nextVar := nextVar + 1
+        varIds := varIds ++ [vid]
+        kids := kids ++ [.node cid .box sz (some vid) ⟨.visible, none⟩ ⟨.visible, none⟩ []]
+        childSpecs := childSpecs ++ [⟨cid, 3, "B", sz, some vid⟩]
+      varIds := (if hasCrVis then [10, 11] else [10]) ++ varIds
+      let crNode : VTree :=
+        .node 3 (.collapsibleRow lim0) lim0 crVis ⟨.visible, none⟩ ⟨.visible, none⟩ kids
+      let boxNode : VTree :=
+        .node 2 .box 240 (some 10) ⟨.visible, none⟩ ⟨.visible, none⟩ [crNode]
+      initTree := .node 1 .column 240 none ⟨.visible, none⟩ ⟨.visible, none⟩ [boxNode]
+      specs := [⟨1, 0, "C", 240, none⟩, ⟨2, 1, "B", 240, some 10⟩, ⟨3, 2, "CR", lim0, crVis⟩] ++
+        childSpecs
+      resizeTargetId := 3
+    else
+      -- Top-level CollapsibleRow / CollapsibleColumn / FitBox (id=10) with optional selfVisVar=10
+      let hasSelfVis := (idx % 2) == 0
+      let selfVis : Option Nat := if hasSelfVis then some 10 else none
+      if hasSelfVis then varIds := [10]
+      let nKids ← gPick #[2, 3, 4]
+      let szPool := if family == "FB" then fitSizes else childSizes
+      let mut kids : List VTree := []
+      let mut childSpecs : List FQNodeSpec := []
+      for k in List.range nKids do
+        let sz ← gPick szPool
+        let cid := 11 + k
+        let vid := 11 + k
+        varIds := varIds ++ [vid]
+        kids := kids ++ [.node cid .box sz (some vid) ⟨.visible, none⟩ ⟨.visible, none⟩ []]
+        childSpecs := childSpecs ++ [⟨cid, 10, "B", sz, some vid⟩]
+      let kKind : VKind := if family == "FB" then .fitBox lim0 else .collapsibleRow lim0
+      initTree := .node 10 kKind lim0 selfVis ⟨.visible, none⟩ ⟨.visible, none⟩ kids
+      specs := [⟨10, 0, family, lim0, selfVis⟩] ++ childSpecs
+      resizeTargetId := 10
+
+    let nFrames ← gPick #[2, 3]
+    let mut st : VTree.FrameState :=
+      { tree := initTree
+        rootNeedsMeasure := true
+        needsRepaintFlag := true
+        repaintNext := false
+        relayoutCount := 0 }
+    let mut stMv4 : VTree.FrameState := st
+    let mut curLim := lim0
+    let mut frameSpecs : List String := []
+    let mut frameExps : List String := []
+
+    for fi in List.range nFrames do
+      let newLim ← if fi == 0 then pure lim0 else gPick limitsPool
+      let mut assigns : List (Nat × Visibility) := []
+      for vid in varIds do
+        let v ←
+          if family == "GA" && fi == 0 && vid == 10 then
+            -- Force GONE outer ancestor on Frame 0 for 2/3 of GA cases (stocks.rc 470x284 shape)
+            if (idx % 3) != 2 then pure Visibility.gone else gPick visPool
+          else if family == "GA" && fi == 1 && vid == 10 then
+            -- Recover to VISIBLE (or stay GONE) on Frame 1
+            gPick #[.visible, .visible, .gone, .invisible]
+          else
+            gPick visPool
+        assigns := assigns ++ [(vid, v)]
+      let σ := fqStoreFromList assigns
+      if fi > 0 && newLim != curLim then
+        st := { st with
+          tree := VTree.setLimit resizeTargetId newLim st.tree
+          rootNeedsMeasure := true
+          needsRepaintFlag := true }
+        stMv4 := { stMv4 with
+          tree := VTree.setLimit resizeTargetId newLim stMv4.tree
+          rootNeedsMeasure := true
+          needsRepaintFlag := true }
+        curLim := newLim
+      -- Frame step + 2 idle follow-up frames to assert quiescence in the generator itself.
+      let st1 := VTree.paintFrame VTree.setVisFixed VTree.layoutVis σ st
+      let st2 := VTree.paintFrame VTree.setVisFixed VTree.layoutVis σ st1
+      let st3 := VTree.paintFrame VTree.setVisFixed VTree.layoutVis σ st2
+      if st2.repaintNext || st3.repaintNext || st2.relayoutCount != st1.relayoutCount ||
+          st3.relayoutCount != st1.relayoutCount then
+        panic! s!"FRAME_QUIESCENCE MV=5 failed to quiesce on vector {idx} frame {fi}"
+      let eff2 := VTree.effectiveVisList .visible st2.tree
+      let eff3 := VTree.effectiveVisList .visible st3.tree
+      if eff2 != eff3 then
+        panic! s!"FRAME_QUIESCENCE MV=5 effective vis drifted on vector {idx} frame {fi}"
+      -- Also verify MV≤4 poisoned layout quiesces.
+      let m1 := VTree.paintFrame VTree.setVisFixed VTree.layoutVisLegacyPoisoned σ stMv4
+      let m2 := VTree.paintFrame VTree.setVisFixed VTree.layoutVisLegacyPoisoned σ m1
+      if m2.repaintNext || m2.relayoutCount != m1.relayoutCount then
+        panic! s!"FRAME_QUIESCENCE MV<=4 failed to quiesce on vector {idx} frame {fi}"
+      st := st2
+      stMv4 := m2
+
+      let assignStr := String.intercalate "," (assigns.map fun (vid, v) => s!"{vid}={fmtVis v}")
+      frameSpecs := frameSpecs ++ [s!"{curLim}@{assignStr}"]
+      let expStr := String.intercalate "," (eff2.map fun (nid, v) => s!"{nid}:{fmtVis v}")
+      frameExps := frameExps ++ [expStr]
+
+    let nodeSpecStr := String.intercalate ";" (specs.map fun n =>
+      let vv := match n.visVar with | some v => s!"{v}" | none => "-"
+      s!"{n.id},{n.parent},{n.kind},{n.mainSize},{vv}")
+    let spec := s!"{family}|{nodeSpecStr}|{String.intercalate "/" frameSpecs}"
+    let exp := String.intercalate "/" frameExps
+    out := out ++ [(s!"quiesce_{family.toLower}_{idx}", spec, exp)]
+  pure out
+
 def main : IO Unit := do
   let seed : Rng := ⟨20260606⟩
-  let ((mods, lins, cfbs, anims, hits, dens, nests, boxes, flows, draws, scrolls, states, nColls, mfTrees, cVis, visHier, deepColl, intrs, fpms, incs), _) :=
+  let ((mods, lins, cfbs, anims, hits, dens, nests, boxes, flows, draws, scrolls, states, nColls, mfTrees, cVis, visHier, deepColl, intrs, fpms, incs, fqs), _) :=
     (do
       let m ← genModChainVectors
       let l ← genLinearVectors
@@ -1995,12 +2155,13 @@ def main : IO Unit := do
       let iv ← genIntrinsicVectors
       let fp ← genFillParentMaxVectors
       let inc ← genIncrementalVectors
-      pure (m, l, c, a, h, d, n, b, f, dr, sc, st, nc, mf, cv, vh, dc, iv, fp, inc)).run seed
+      let fq ← genFrameQuiescenceVectors
+      pure (m, l, c, a, h, d, n, b, f, dr, sc, st, nc, mf, cv, vh, dc, iv, fp, inc, fq)).run seed
   let total :=
     mods.length + lins.length + cfbs.length + anims.length + hits.length + dens.length +
     nests.length + boxes.length + flows.length + draws.length + scrolls.length + states.length +
     nColls.length + mfTrees.length + cVis.length + visHier.length + deepColl.length +
-    intrs.length + fpms.length + incs.length
+    intrs.length + fpms.length + incs.length + fqs.length
   IO.println s!"// GENERATED BY LeanCompositionalTestGen.lean ({total} IdealSpec vectors)"
   let emit (tag : String) (vs : List (String × String × String)) : IO Unit := do
     IO.println s!"BEGIN {tag} {vs.length}"
@@ -2027,3 +2188,4 @@ def main : IO Unit := do
   emit "INTRINSIC" intrs
   emit "FILL_PARENT_MAX" fpms
   emit "INCREMENTAL_RELAYOUT" incs
+  emit "FRAME_QUIESCENCE" fqs

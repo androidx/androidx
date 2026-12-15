@@ -1063,8 +1063,10 @@ public class Component extends PaintOperation
      * @param visibility can be VISIBLE, INVISIBLE or GONE
      */
     public void setVisibility(int visibility) {
-        if (visibility != mVisibility || visibility != mScheduledVisibility) {
-            mScheduledVisibility = visibility;
+        int baseVisibility = Visibility.clearOverride(visibility);
+        int currentBaseScheduled = Visibility.clearOverride(mScheduledVisibility);
+        mScheduledVisibility = baseVisibility;
+        if (baseVisibility != currentBaseScheduled) {
             invalidateMeasure();
             if (mParent != null) {
                 mParent.invalidateMeasure();

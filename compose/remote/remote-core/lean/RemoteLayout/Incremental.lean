@@ -33,6 +33,16 @@
 
   Plus the dataflow law behind aosp/4503514 (b/594295306): expressions owned by a container must
   be evaluated before its children are measured (`measureWithProducers_eq_resolved`).
+
+  Plus the frame-loop visibility quiescence law behind b/596730091: `Component.setVisibility`
+  is invoked on every frame by `ComponentVisibilityOperation.evaluateInLayout` (`CoreDocument.paint`)
+  and must compare and normalize only the base scheduled visibility — never the layout-resolved
+  `mVisibility` (which carries container `OVERRIDE_GONE` bits or lags behind under a `GONE`
+  ancestor). Proven for all trees, all static variable stores, and both MV=5 and MV≤4-poisoned
+  layouts (`paintFrame_fixed_quiescent`, `paintFrame_fixed_idempotent`), while the pre-fix
+  comparison is refuted by proven infinite repaint loops (`∀ n : Nat`) on `CollapsibleRow`
+  overflow, `CollapsibleRow` `selfHidden`, `FitBox` unselected children, and `GONE`-ancestor
+  descendants.
 -/
 import RemoteLayout.Types
 
@@ -825,5 +835,803 @@ theorem measureOrderedList_congr (A : List Nat) (σ σ' : Store) (ts : List PTre
 end
 
 end PTree
+
+/-! ## Frame-loop visibility evaluation & idle-frame quiescence (b/596730091 shape)
+
+On every frame, `CoreDocument.paint` (`CoreDocument.java:2463-2508`) evaluates every
+`LayoutCompute` (`ComponentVisibilityOperation.evaluateInLayout`), unconditionally calling
+`Component.setVisibility(v)` with the base visibility read from the variable store. Meanwhile,
+a component's resolved `mVisibility` legitimately diverges from its base `mScheduledVisibility`
+whenever:
+1. `CollapsibleRowLayout`, `CollapsibleColumnLayout`, `FitBoxLayout`, or `FlowLayout` applies
+   `OVERRIDE_GONE` to overflowed/unselected children (or to a `selfHidden` container itself),
+2. `LayoutManager.layout` leaves descendants of a `GONE` ancestor untouched (matching
+   `ideal_tree_layout_gone_preserves_unmeasured_children`), or
+3. Legacy MV≤4 (`ENFORCE_CONSTRAINTS`) copies override bits into `mScheduledVisibility`.
+
+Comparing and normalizing only base scheduled visibility (`setVisFixed`) guarantees 1-frame
+fixed-point quiescence for every tree and static store; comparing against resolved `mVisibility`
+(`setVisBuggy`, pre-fix) produces proven infinite repaint loops (`∀ n : Nat`). -/
+
+/-- Integer visibility variable store (`ComponentVisibilityOperation`). -/
+abbrev VStore := Nat → Visibility
+
+/-- Container visibility selection policy for the frame-loop quiescence model. -/
+inductive VKind where
+  | box
+  | column
+  | collapsibleRow (limit : Nat)
+  | fitBox (limit : Nat)
+  deriving DecidableEq, Repr, Inhabited
+
+/-- Component node carrying separate scheduled (`mScheduledVisibility`) and resolved
+    (`mVisibility`) visibility bitmasks (`EffectiveVis`), an optional attached
+    `ComponentVisibilityOperation` variable ID (`visVar`), and main-axis size (`mainSize`) for
+    `Collapsible*`/`FitBox` selection. -/
+inductive VTree where
+  | node
+      (id : Nat)
+      (kind : VKind)
+      (mainSize : Nat)
+      (visVar : Option Nat)
+      (scheduled : EffectiveVis)
+      (resolved : EffectiveVis)
+      (kids : List VTree)
+  deriving Repr, Inhabited
+
+namespace VTree
+
+def id : VTree → Nat
+  | .node i _ _ _ _ _ _ => i
+
+def mainSize : VTree → Nat
+  | .node _ _ w _ _ _ _ => w
+
+def scheduled : VTree → EffectiveVis
+  | .node _ _ _ _ s _ _ => s
+
+def resolved : VTree → EffectiveVis
+  | .node _ _ _ _ _ r _ => r
+
+def setResolved (r : EffectiveVis) : VTree → VTree
+  | .node i k w vv sched _ kids => .node i k w vv sched r kids
+
+def setScheduledAndResolved (s r : EffectiveVis) : VTree → VTree
+  | .node i k w vv _ _ kids => .node i k w vv s r kids
+
+mutual
+/-- Update a container's main-axis `limit` (modeling a host viewport resize). -/
+def setLimit (target : Nat) (newLimit : Nat) : VTree → VTree
+  | .node i k w vv sched res kids =>
+    let k' := if i = target then
+      match k with
+      | .collapsibleRow _ => .collapsibleRow newLimit
+      | .fitBox _ => .fitBox newLimit
+      | other => other
+    else k
+    .node i k' w vv sched res (setLimitList target newLimit kids)
+
+def setLimitList (target : Nat) (newLimit : Nat) : List VTree → List VTree
+  | [] => []
+  | t :: ts => setLimit target newLimit t :: setLimitList target newLimit ts
+end
+
+mutual
+/-- Effective visibility per node in pre-order (`visCombine ancestorVis resolved.effective`),
+    matching `Component.isVisible` / `isInvisible` / `isGone` (`Component.java:963-1018`). -/
+def effectiveVisList (ancVis : Visibility) : VTree → List (Nat × Visibility)
+  | .node i _ _ _ _ res kids =>
+    let eff := visCombine ancVis res.effective
+    (i, eff) :: effectiveVisListKids eff kids
+
+def effectiveVisListKids (ancVis : Visibility) : List VTree → List (Nat × Visibility)
+  | [] => []
+  | t :: ts => effectiveVisList ancVis t ++ effectiveVisListKids ancVis ts
+end
+
+/-- Semantics of `Component.setVisibility(v)` given `(incoming, mScheduledVisibility, mVisibility)`:
+    returns `(newScheduled, didInvalidateMeasure)`. -/
+abbrev SetVisFn := Visibility → EffectiveVis → EffectiveVis → EffectiveVis × Bool
+
+/-- **Fixed `Component.setVisibility`:** strips any override bits from `mScheduledVisibility` and
+    invalidates if and only if `v ≠ scheduled.base` (never comparing against `resolved`). -/
+def setVisFixed : SetVisFn := fun v scheduled _resolved =>
+  (⟨v, none⟩, v != scheduled.base)
+
+/-- **Pre-fix `Component.setVisibility`:** invalidates whenever raw `⟨v, none⟩` differs from
+    either `resolved` (`mVisibility`) or `scheduled` (`mScheduledVisibility`). -/
+def setVisBuggy : SetVisFn := fun v scheduled resolved =>
+  let incoming : EffectiveVis := ⟨v, none⟩
+  if incoming != resolved || incoming != scheduled then
+    (incoming, true)
+  else
+    (scheduled, false)
+
+mutual
+/-- Evaluate all `ComponentVisibilityOperation`s in the tree (`CoreDocument.paint:2469-2475`).
+    Returns the updated tree and whether any node triggered `invalidateMeasure()`. -/
+def evalLayoutCompute (sv : SetVisFn) (σ : VStore) : VTree → VTree × Bool
+  | .node i k w vv sched res kids =>
+    let (sched', invSelf) := match vv with
+      | none => (sched, false)
+      | some vid => sv (σ vid) sched res
+    let (kids', invKids) := evalLayoutComputeList sv σ kids
+    (.node i k w vv sched' res kids', invSelf || invKids)
+
+def evalLayoutComputeList (sv : SetVisFn) (σ : VStore) : List VTree → List VTree × Bool
+  | [] => ([], false)
+  | t :: ts =>
+    let (t', i1) := evalLayoutCompute sv σ t
+    let (ts', i2) := evalLayoutComputeList sv σ ts
+    (t' :: ts', i1 || i2)
+end
+
+mutual
+/-- Layout visibility pass under MV=5 (`COMPOSITIONAL_MEASURE`):
+    - A `GONE` node (`scheduled.base = .gone`) sets `resolved := ⟨.gone, none⟩` and preserves its
+      descendants untouched (matching `ideal_tree_layout_gone_preserves_unmeasured_children`).
+    - `box`/`column` resolve self to `⟨scheduled.base, none⟩` and recurse on children.
+    - `collapsibleRow limit` greedily fits non-`GONE` children; overflowed children get
+      `resolved := ⟨base, some .gone⟩` (leaving `scheduled` unpoisoned and subtrees untouched);
+      if zero children fit, the container gets `selfHidden` (`resolved := ⟨base, some .gone⟩`).
+    - `fitBox limit` selects the first non-`GONE` child with `mainSize ≤ limit`; unselected
+      children get `resolved := ⟨base, some .gone⟩`; if none fit, the container self-hides. -/
+def layoutVis : VTree → VTree
+  | .node i k w vv sched _res kids =>
+    if sched.base.isGone then
+      .node i k w vv sched ⟨.gone, none⟩ kids
+    else
+      match k with
+      | .box | .column =>
+        .node i k w vv sched ⟨sched.base, none⟩ (layoutVisList kids)
+      | .collapsibleRow limit =>
+        let (kids', keptCount) := layoutCollapsibleKids limit 0 false kids
+        let selfRes : EffectiveVis :=
+          if keptCount == 0 then ⟨sched.base, some .gone⟩ else ⟨sched.base, none⟩
+        .node i k w vv sched selfRes kids'
+      | .fitBox limit =>
+        let (kids', found) := layoutFitBoxKids limit false kids
+        let selfRes : EffectiveVis :=
+          if !found then ⟨sched.base, some .gone⟩ else ⟨sched.base, none⟩
+        .node i k w vv sched selfRes kids'
+
+def layoutVisList : List VTree → List VTree
+  | [] => []
+  | t :: ts => layoutVis t :: layoutVisList ts
+
+def layoutCollapsibleKids (limit used : Nat) (overflow : Bool) : List VTree → List VTree × Nat
+  | [] => ([], 0)
+  | t :: ts =>
+    if t.scheduled.base.isGone then
+      let (ts', cnt) := layoutCollapsibleKids limit used overflow ts
+      (t.setResolved ⟨.gone, none⟩ :: ts', cnt)
+    else if !overflow && used + t.mainSize ≤ limit then
+      let (ts', cnt) := layoutCollapsibleKids limit (used + t.mainSize) false ts
+      (layoutVis t :: ts', cnt + 1)
+    else
+      let (ts', cnt) := layoutCollapsibleKids limit used true ts
+      (t.setResolved ⟨t.scheduled.base, some .gone⟩ :: ts', cnt)
+
+def layoutFitBoxKids (limit : Nat) (found : Bool) : List VTree → List VTree × Bool
+  | [] => ([], found)
+  | t :: ts =>
+    if t.scheduled.base.isGone then
+      let (ts', f) := layoutFitBoxKids limit found ts
+      (t.setResolved ⟨.gone, none⟩ :: ts', f)
+    else if !found && t.mainSize ≤ limit then
+      let (ts', f) := layoutFitBoxKids limit true ts
+      (layoutVis t :: ts', f)
+    else
+      let (ts', f) := layoutFitBoxKids limit found ts
+      (t.setResolved ⟨t.scheduled.base, some .gone⟩ :: ts', f)
+end
+
+mutual
+/-- Legacy MV≤4 (`ENFORCE_CONSTRAINTS`) layout variant where `BaseModernMeasurePolicy` /
+    `LegacyMeasurePolicy` also copy `OVERRIDE_GONE` bits into `mScheduledVisibility`. -/
+def layoutVisLegacyPoisoned : VTree → VTree
+  | .node i k w vv sched _res kids =>
+    if sched.base.isGone then
+      .node i k w vv sched ⟨.gone, none⟩ kids
+    else
+      match k with
+      | .box | .column =>
+        .node i k w vv sched ⟨sched.base, none⟩ (layoutVisLegacyPoisonedList kids)
+      | .collapsibleRow limit =>
+        let (kids', keptCount) := layoutCollapsibleKidsPoisoned limit 0 false kids
+        let selfRes : EffectiveVis :=
+          if keptCount == 0 then ⟨sched.base, some .gone⟩ else ⟨sched.base, none⟩
+        let selfSched : EffectiveVis :=
+          if keptCount == 0 then ⟨sched.base, some .gone⟩ else sched
+        .node i k w vv selfSched selfRes kids'
+      | .fitBox limit =>
+        let (kids', found) := layoutFitBoxKidsPoisoned limit false kids
+        let selfRes : EffectiveVis :=
+          if !found then ⟨sched.base, some .gone⟩ else ⟨sched.base, none⟩
+        let selfSched : EffectiveVis :=
+          if !found then ⟨sched.base, some .gone⟩ else sched
+        .node i k w vv selfSched selfRes kids'
+
+def layoutVisLegacyPoisonedList : List VTree → List VTree
+  | [] => []
+  | t :: ts => layoutVisLegacyPoisoned t :: layoutVisLegacyPoisonedList ts
+
+def layoutCollapsibleKidsPoisoned (limit used : Nat) (overflow : Bool) :
+    List VTree → List VTree × Nat
+  | [] => ([], 0)
+  | t :: ts =>
+    if t.scheduled.base.isGone then
+      let (ts', cnt) := layoutCollapsibleKidsPoisoned limit used overflow ts
+      let poisoned : EffectiveVis := ⟨.gone, some .gone⟩
+      (t.setScheduledAndResolved poisoned poisoned :: ts', cnt)
+    else if !overflow && used + t.mainSize ≤ limit then
+      let (ts', cnt) := layoutCollapsibleKidsPoisoned limit (used + t.mainSize) false ts
+      (layoutVisLegacyPoisoned t :: ts', cnt + 1)
+    else
+      let (ts', cnt) := layoutCollapsibleKidsPoisoned limit used true ts
+      let poisoned : EffectiveVis := ⟨t.scheduled.base, some .gone⟩
+      (t.setScheduledAndResolved poisoned poisoned :: ts', cnt)
+
+def layoutFitBoxKidsPoisoned (limit : Nat) (found : Bool) : List VTree → List VTree × Bool
+  | [] => ([], found)
+  | t :: ts =>
+    if t.scheduled.base.isGone then
+      let (ts', f) := layoutFitBoxKidsPoisoned limit found ts
+      (t.setResolved ⟨.gone, none⟩ :: ts', f)
+    else if !found && t.mainSize ≤ limit then
+      let (ts', f) := layoutFitBoxKidsPoisoned limit true ts
+      (layoutVisLegacyPoisoned t :: ts', f)
+    else
+      let (ts', f) := layoutFitBoxKidsPoisoned limit found ts
+      let poisoned : EffectiveVis := ⟨t.scheduled.base, some .gone⟩
+      (t.setScheduledAndResolved poisoned poisoned :: ts', f)
+end
+
+/-- Frame-level engine state across `CoreDocument.paint` calls. -/
+structure FrameState where
+  tree : VTree
+  rootNeedsMeasure : Bool
+  needsRepaintFlag : Bool
+  repaintNext : Bool
+  relayoutCount : Nat
+  deriving Repr, Inhabited
+
+/-- One frame of `CoreDocument.paint` (`CoreDocument.java:2463-2508` +
+    `RootLayoutComponent.paint:619`):
+    1. Evaluate every `LayoutCompute` (`ComponentVisibilityOperation`). Any invalidation sets
+       `rootNeedsMeasure := true` and `needsRepaintFlag := true`.
+    2. If `rootNeedsMeasure`, run `lay` (clears `rootNeedsMeasure`, increments `relayoutCount`).
+    3. Latch `repaintNext := needsRepaintFlag` (line 2505, before `RootLayoutComponent.paint`).
+    4. Clear `needsRepaintFlag := false` during `RootLayoutComponent.paint` (line 619). -/
+def paintFrame (sv : SetVisFn) (lay : VTree → VTree) (σ : VStore) (st : FrameState) : FrameState :=
+  let (t1, inv) := evalLayoutCompute sv σ st.tree
+  let nm1 := st.rootNeedsMeasure || inv
+  let flag1 := st.needsRepaintFlag || inv
+  let (t2, rc2) := if nm1 then (lay t1, st.relayoutCount + 1) else (t1, st.relayoutCount)
+  { tree := t2
+    rootNeedsMeasure := false
+    needsRepaintFlag := false
+    repaintNext := flag1
+    relayoutCount := rc2 }
+
+def paintFrameN (sv : SetVisFn) (lay : VTree → VTree) (σ : VStore) :
+    Nat → FrameState → FrameState
+  | 0, st => st
+  | n + 1, st => paintFrameN sv lay σ n (paintFrame sv lay σ st)
+
+/-! ### Frame-loop quiescence laws -/
+
+mutual
+/-- `VisSynced σ t`: every node attached to a visibility variable has `scheduled.base = σ vid`. -/
+def VisSynced (σ : VStore) : VTree → Prop
+  | .node _ _ _ vv sched _ kids =>
+    (∀ vid, vv = some vid → sched.base = σ vid) ∧ VisSyncedList σ kids
+
+def VisSyncedList (σ : VStore) : List VTree → Prop
+  | [] => True
+  | t :: ts => VisSynced σ t ∧ VisSyncedList σ ts
+end
+
+mutual
+/-- `OverridesClean t`: every node attached to a visibility variable has `scheduled.override = none`. -/
+def OverridesClean : VTree → Prop
+  | .node _ _ _ vv sched _ kids =>
+    (∀ vid, vv = some vid → sched.override = none) ∧ OverridesCleanList kids
+
+def OverridesCleanList : List VTree → Prop
+  | [] => True
+  | t :: ts => OverridesClean t ∧ OverridesCleanList ts
+end
+
+theorem visSynced_setResolved (σ : VStore) (r : EffectiveVis) (t : VTree)
+    (h : VisSynced σ t) : VisSynced σ (t.setResolved r) := by
+  cases t with
+  | node i k w vv sched res kids => exact h
+
+theorem visSynced_setScheduledAndResolved_sameBase (σ : VStore) (o : Option Visibility)
+    (r : EffectiveVis) (t : VTree) (h : VisSynced σ t) :
+    VisSynced σ (t.setScheduledAndResolved ⟨t.scheduled.base, o⟩ r) := by
+  cases t with
+  | node i k w vv sched res kids => exact h
+
+theorem overridesClean_setResolved (r : EffectiveVis) (t : VTree)
+    (h : OverridesClean t) : OverridesClean (t.setResolved r) := by
+  cases t with
+  | node i k w vv sched res kids => exact h
+
+mutual
+/-- One `evalLayoutCompute setVisFixed` pass always establishes `VisSynced σ` and cleans
+    override bits on every variable-driven node's `mScheduledVisibility`. -/
+theorem evalLayoutCompute_fixed_establishes (σ : VStore) (t : VTree) :
+    VisSynced σ (evalLayoutCompute setVisFixed σ t).1 ∧
+      OverridesClean (evalLayoutCompute setVisFixed σ t).1 := by
+  cases t with
+  | node i k w vv sched res kids =>
+    have hk := evalLayoutComputeList_fixed_establishes σ kids
+    cases vv with
+    | none =>
+      simp only [evalLayoutCompute, VisSynced, OverridesClean, reduceCtorEq, false_implies,
+        implies_true, true_and]
+      exact hk
+    | some vid =>
+      simp only [evalLayoutCompute, setVisFixed, VisSynced, OverridesClean, Option.some.injEq]
+      exact ⟨⟨fun _ hv => by subst hv; rfl, hk.1⟩, ⟨fun _ _ => trivial, hk.2⟩⟩
+
+theorem evalLayoutComputeList_fixed_establishes (σ : VStore) (ts : List VTree) :
+    VisSyncedList σ (evalLayoutComputeList setVisFixed σ ts).1 ∧
+      OverridesCleanList (evalLayoutComputeList setVisFixed σ ts).1 := by
+  cases ts with
+  | nil => exact ⟨trivial, trivial⟩
+  | cons t ts =>
+    have ht := evalLayoutCompute_fixed_establishes σ t
+    have hts := evalLayoutComputeList_fixed_establishes σ ts
+    simp only [evalLayoutComputeList, VisSyncedList, OverridesCleanList]
+    exact ⟨⟨ht.1, hts.1⟩, ⟨ht.2, hts.2⟩⟩
+end
+
+mutual
+/-- **No spurious invalidation:** once `VisSynced σ t` holds, `evalLayoutCompute setVisFixed`
+    never triggers `invalidateMeasure()`, regardless of `resolved` overrides or stale subtrees
+    or MV≤4-poisoned `scheduled.override` bits. -/
+theorem evalLayoutCompute_fixed_synced_no_inv (σ : VStore) (t : VTree) (h : VisSynced σ t) :
+    (evalLayoutCompute setVisFixed σ t).2 = false := by
+  cases t with
+  | node i k w vv sched res kids =>
+    have hk := evalLayoutComputeList_fixed_synced_no_inv σ kids h.2
+    cases vv with
+    | none =>
+      simp only [evalLayoutCompute]
+      simpa using hk
+    | some vid =>
+      have hEq : sched.base = σ vid := h.1 vid rfl
+      simp only [evalLayoutCompute, setVisFixed, hEq, bne_self_eq_false]
+      simpa using hk
+
+theorem evalLayoutComputeList_fixed_synced_no_inv (σ : VStore) (ts : List VTree)
+    (h : VisSyncedList σ ts) : (evalLayoutComputeList setVisFixed σ ts).2 = false := by
+  cases ts with
+  | nil => rfl
+  | cons t ts =>
+    have ht := evalLayoutCompute_fixed_synced_no_inv σ t h.1
+    have hts := evalLayoutComputeList_fixed_synced_no_inv σ ts h.2
+    simp only [evalLayoutComputeList, ht, hts, Bool.false_or]
+end
+
+mutual
+/-- When `VisSynced σ t` and `OverridesClean t` both hold, `evalLayoutCompute setVisFixed` is an
+    exact identity on the tree with zero invalidations. -/
+theorem evalLayoutCompute_fixed_id (σ : VStore) (t : VTree)
+    (hs : VisSynced σ t) (hc : OverridesClean t) :
+    evalLayoutCompute setVisFixed σ t = (t, false) := by
+  cases t with
+  | node i k w vv sched res kids =>
+    have hk := evalLayoutComputeList_fixed_id σ kids hs.2 hc.2
+    cases vv with
+    | none =>
+      simp only [evalLayoutCompute, hk, Bool.false_or]
+    | some vid =>
+      have hBase : sched.base = σ vid := hs.1 vid rfl
+      have hOvr : sched.override = none := hc.1 vid rfl
+      have hSched : (⟨σ vid, none⟩ : EffectiveVis) = sched := by
+        cases sched with
+        | mk b o =>
+          simp only at hBase hOvr
+          subst hBase; subst hOvr; rfl
+      simp only [evalLayoutCompute, setVisFixed, hBase, bne_self_eq_false, hSched, hk, Bool.false_or]
+
+theorem evalLayoutComputeList_fixed_id (σ : VStore) (ts : List VTree)
+    (hs : VisSyncedList σ ts) (hc : OverridesCleanList ts) :
+    evalLayoutComputeList setVisFixed σ ts = (ts, false) := by
+  cases ts with
+  | nil => rfl
+  | cons t ts =>
+    have ht := evalLayoutCompute_fixed_id σ t hs.1 hc.1
+    have hts := evalLayoutComputeList_fixed_id σ ts hs.2 hc.2
+    simp only [evalLayoutComputeList, ht, hts, Bool.false_or]
+end
+
+mutual
+/-- MV=5 `layoutVis` preserves `VisSynced σ` on every tree (it never mutates `scheduled.base`). -/
+theorem layoutVis_preserves_synced (σ : VStore) (t : VTree)
+    (hs : VisSynced σ t) : VisSynced σ (layoutVis t) := by
+  cases t with
+  | node i k w vv sched res kids =>
+    simp only [layoutVis]
+    split
+    · exact hs
+    · cases k with
+      | box | column =>
+        exact ⟨hs.1, layoutVisList_preserves_synced σ kids hs.2⟩
+      | collapsibleRow limit =>
+        exact ⟨hs.1, layoutCollapsibleKids_preserves_synced σ limit 0 false kids hs.2⟩
+      | fitBox limit =>
+        exact ⟨hs.1, layoutFitBoxKids_preserves_synced σ limit false kids hs.2⟩
+
+theorem layoutVisList_preserves_synced (σ : VStore) (ts : List VTree)
+    (hs : VisSyncedList σ ts) : VisSyncedList σ (layoutVisList ts) := by
+  cases ts with
+  | nil => trivial
+  | cons t ts =>
+    exact ⟨layoutVis_preserves_synced σ t hs.1, layoutVisList_preserves_synced σ ts hs.2⟩
+
+theorem layoutCollapsibleKids_preserves_synced (σ : VStore) (limit used : Nat) (overflow : Bool)
+    (ts : List VTree) (hs : VisSyncedList σ ts) :
+    VisSyncedList σ (layoutCollapsibleKids limit used overflow ts).1 := by
+  cases ts with
+  | nil => trivial
+  | cons t ts =>
+    simp only [layoutCollapsibleKids]
+    split
+    · exact ⟨visSynced_setResolved σ _ t hs.1,
+             layoutCollapsibleKids_preserves_synced σ limit used overflow ts hs.2⟩
+    · split
+      · exact ⟨layoutVis_preserves_synced σ t hs.1,
+               layoutCollapsibleKids_preserves_synced σ limit (used + t.mainSize) false ts hs.2⟩
+      · exact ⟨visSynced_setResolved σ _ t hs.1,
+               layoutCollapsibleKids_preserves_synced σ limit used true ts hs.2⟩
+
+theorem layoutFitBoxKids_preserves_synced (σ : VStore) (limit : Nat) (found : Bool)
+    (ts : List VTree) (hs : VisSyncedList σ ts) :
+    VisSyncedList σ (layoutFitBoxKids limit found ts).1 := by
+  cases ts with
+  | nil => trivial
+  | cons t ts =>
+    simp only [layoutFitBoxKids]
+    split
+    · exact ⟨visSynced_setResolved σ _ t hs.1,
+             layoutFitBoxKids_preserves_synced σ limit found ts hs.2⟩
+    · split
+      · exact ⟨layoutVis_preserves_synced σ t hs.1,
+               layoutFitBoxKids_preserves_synced σ limit true ts hs.2⟩
+      · exact ⟨visSynced_setResolved σ _ t hs.1,
+               layoutFitBoxKids_preserves_synced σ limit found ts hs.2⟩
+end
+
+mutual
+/-- Even legacy MV≤4 `layoutVisLegacyPoisoned` preserves `VisSynced σ` (it only mutates
+    `scheduled.override`, never `scheduled.base`). -/
+theorem layoutVisLegacyPoisoned_preserves_synced (σ : VStore) (t : VTree)
+    (hs : VisSynced σ t) : VisSynced σ (layoutVisLegacyPoisoned t) := by
+  cases t with
+  | node i k w vv sched res kids =>
+    simp only [layoutVisLegacyPoisoned]
+    split
+    · exact hs
+    · cases k with
+      | box | column =>
+        exact ⟨hs.1, layoutVisLegacyPoisonedList_preserves_synced σ kids hs.2⟩
+      | collapsibleRow limit =>
+        have hk := layoutCollapsibleKidsPoisoned_preserves_synced σ limit 0 false kids hs.2
+        simp only [VisSynced]
+        exact ⟨fun vid hv => by split <;> exact hs.1 vid hv, hk⟩
+      | fitBox limit =>
+        have hk := layoutFitBoxKidsPoisoned_preserves_synced σ limit false kids hs.2
+        simp only [VisSynced]
+        exact ⟨fun vid hv => by split <;> exact hs.1 vid hv, hk⟩
+
+theorem layoutVisLegacyPoisonedList_preserves_synced (σ : VStore) (ts : List VTree)
+    (hs : VisSyncedList σ ts) : VisSyncedList σ (layoutVisLegacyPoisonedList ts) := by
+  cases ts with
+  | nil => trivial
+  | cons t ts =>
+    exact ⟨layoutVisLegacyPoisoned_preserves_synced σ t hs.1,
+           layoutVisLegacyPoisonedList_preserves_synced σ ts hs.2⟩
+
+theorem layoutCollapsibleKidsPoisoned_preserves_synced (σ : VStore) (limit used : Nat)
+    (overflow : Bool) (ts : List VTree) (hs : VisSyncedList σ ts) :
+    VisSyncedList σ (layoutCollapsibleKidsPoisoned limit used overflow ts).1 := by
+  cases ts with
+  | nil => trivial
+  | cons t ts =>
+    simp only [layoutCollapsibleKidsPoisoned]
+    split
+    · rename_i hGone
+      have hBaseGone : t.scheduled.base = .gone := by
+        cases hb : t.scheduled.base <;> simp [hb, Visibility.isGone] at hGone ⊢
+      have hts := layoutCollapsibleKidsPoisoned_preserves_synced σ limit used overflow ts hs.2
+      have ht : VisSynced σ (t.setScheduledAndResolved ⟨.gone, some .gone⟩ ⟨.gone, some .gone⟩) := by
+        cases t with
+        | node i k w vv sched res kids =>
+          simp only [setScheduledAndResolved, VisSynced]
+          exact ⟨fun vid hv => by rw [← hBaseGone]; exact hs.1.1 vid hv, hs.1.2⟩
+      exact ⟨ht, hts⟩
+    · split
+      · exact ⟨layoutVisLegacyPoisoned_preserves_synced σ t hs.1,
+               layoutCollapsibleKidsPoisoned_preserves_synced σ limit (used + t.mainSize) false ts hs.2⟩
+      · exact ⟨visSynced_setScheduledAndResolved_sameBase σ (some .gone) _ t hs.1,
+               layoutCollapsibleKidsPoisoned_preserves_synced σ limit used true ts hs.2⟩
+
+theorem layoutFitBoxKidsPoisoned_preserves_synced (σ : VStore) (limit : Nat) (found : Bool)
+    (ts : List VTree) (hs : VisSyncedList σ ts) :
+    VisSyncedList σ (layoutFitBoxKidsPoisoned limit found ts).1 := by
+  cases ts with
+  | nil => trivial
+  | cons t ts =>
+    simp only [layoutFitBoxKidsPoisoned]
+    split
+    · exact ⟨visSynced_setResolved σ _ t hs.1,
+             layoutFitBoxKidsPoisoned_preserves_synced σ limit found ts hs.2⟩
+    · split
+      · exact ⟨layoutVisLegacyPoisoned_preserves_synced σ t hs.1,
+               layoutFitBoxKidsPoisoned_preserves_synced σ limit true ts hs.2⟩
+      · exact ⟨visSynced_setScheduledAndResolved_sameBase σ (some .gone) _ t hs.1,
+               layoutFitBoxKidsPoisoned_preserves_synced σ limit found ts hs.2⟩
+end
+
+/-- **Universal Idle-Frame Quiescence Law (b/596730091):**
+    For *any* layout policy `lay` that preserves base scheduled visibilities (covering both MV=5
+    `layoutVis` and legacy MV≤4 `layoutVisLegacyPoisoned`), *any* tree `t`, *any* initial state
+    `st`, and *any* static visibility store `σ`, after at most one settling frame (`st1`), every
+    subsequent idle frame (`n + 1` steps after `st1`) has `repaintNext = false`
+    (`doc.needsRepaint() == -1`), `rootNeedsMeasure = false`, `needsRepaintFlag = false`, zero
+    extra relayouts, and clean override-free scheduled visibilities. -/
+theorem paintFrame_fixed_quiescent (lay : VTree → VTree)
+    (hLay : ∀ σ t, VisSynced σ t → VisSynced σ (lay t))
+    (σ : VStore) (st : FrameState) :
+    let st1 := paintFrame setVisFixed lay σ st
+    ∀ n : Nat,
+      let stN := paintFrameN setVisFixed lay σ (n + 1) st1
+      stN.repaintNext = false ∧
+        stN.rootNeedsMeasure = false ∧
+        stN.needsRepaintFlag = false ∧
+        stN.relayoutCount = st1.relayoutCount ∧
+        VisSynced σ stN.tree ∧
+        OverridesClean stN.tree := by
+  intro st1
+  have hSt1Sync : VisSynced σ st1.tree := by
+    have hE := (evalLayoutCompute_fixed_establishes σ st.tree).1
+    dsimp only [st1, paintFrame]
+    split
+    · exact hLay σ _ hE
+    · exact hE
+  have hSt1Flags : st1.rootNeedsMeasure = false ∧ st1.needsRepaintFlag = false := ⟨rfl, rfl⟩
+  have hStep : ∀ s : FrameState,
+      VisSynced σ s.tree → s.rootNeedsMeasure = false → s.needsRepaintFlag = false →
+      let s' := paintFrame setVisFixed lay σ s
+      s'.repaintNext = false ∧ s'.rootNeedsMeasure = false ∧ s'.needsRepaintFlag = false ∧
+        s'.relayoutCount = s.relayoutCount ∧ VisSynced σ s'.tree ∧ OverridesClean s'.tree := by
+    intro s hSync hNm hNf
+    have hNoInv := evalLayoutCompute_fixed_synced_no_inv σ s.tree hSync
+    have hEst := evalLayoutCompute_fixed_establishes σ s.tree
+    dsimp only [paintFrame]
+    rw [hNm, hNf, hNoInv]
+    exact ⟨rfl, rfl, rfl, rfl, hEst.1, hEst.2⟩
+  intro n
+  induction n with
+  | zero =>
+    simpa [paintFrameN] using hStep st1 hSt1Sync hSt1Flags.1 hSt1Flags.2
+  | succ k ih =>
+    have hPrev := ih
+    have hPrevStep := hStep (paintFrameN setVisFixed lay σ (k + 1) st1)
+      hPrev.2.2.2.2.1 hPrev.2.1 hPrev.2.2.1
+    have hUnfold : paintFrameN setVisFixed lay σ (k + 2) st1 =
+        paintFrame setVisFixed lay σ (paintFrameN setVisFixed lay σ (k + 1) st1) := by
+      clear hPrev hPrevStep ih
+      suffices ∀ m s, paintFrameN setVisFixed lay σ (m + 1) s =
+          paintFrame setVisFixed lay σ (paintFrameN setVisFixed lay σ m s) from this (k + 1) st1
+      intro m
+      induction m with
+      | zero => intro s; rfl
+      | succ j ihj => intro s; exact ihj (paintFrame setVisFixed lay σ s)
+    rw [hUnfold]
+    exact ⟨hPrevStep.1, hPrevStep.2.1, hPrevStep.2.2.1,
+           hPrevStep.2.2.2.1.trans hPrev.2.2.2.1,
+           hPrevStep.2.2.2.2.1, hPrevStep.2.2.2.2.2⟩
+
+/-- **Universal Strict Fixed-Point Law:** for any layout policy `lay` preserving base scheduled
+    visibilities (both MV=5 `layoutVis` and legacy MV≤4 `layoutVisLegacyPoisoned`), after one
+    settling frame `st1`, the next idle frame `st2` is an exact fixed point
+    (`paintFrame setVisFixed lay σ st2 = st2`). -/
+theorem paintFrame_fixed_idempotent (lay : VTree → VTree)
+    (hLay : ∀ σ t, VisSynced σ t → VisSynced σ (lay t))
+    (σ : VStore) (st : FrameState) :
+    let st1 := paintFrame setVisFixed lay σ st
+    let st2 := paintFrame setVisFixed lay σ st1
+    paintFrame setVisFixed lay σ st2 = st2 := by
+  intro st1 st2
+  have hQ : st2.repaintNext = false ∧ st2.rootNeedsMeasure = false ∧
+      st2.needsRepaintFlag = false ∧ st2.relayoutCount = st1.relayoutCount ∧
+      VisSynced σ st2.tree ∧ OverridesClean st2.tree :=
+    paintFrame_fixed_quiescent lay hLay σ st 0
+  obtain ⟨hRn, hNm, hNf, -, hSync, hClean⟩ := hQ
+  have hId := evalLayoutCompute_fixed_id σ st2.tree hSync hClean
+  cases hSt2 : st2 with
+  | mk tree nm nf rn rc =>
+    simp only [hSt2] at hRn hNm hNf hId
+    subst hRn; subst hNm; subst hNf
+    simp only [paintFrame, hId, Bool.false_or]
+    rfl
+
+/-- **MV=5 (`COMPOSITIONAL_MEASURE`) Idle-Frame Quiescence Law.** -/
+theorem paintFrame_mv5_quiescent (σ : VStore) (st : FrameState) :
+    let st1 := paintFrame setVisFixed layoutVis σ st
+    let st2 := paintFrame setVisFixed layoutVis σ st1
+    st2.repaintNext = false ∧ st2.relayoutCount = st1.relayoutCount ∧
+      paintFrame setVisFixed layoutVis σ st2 = st2 := by
+  have hQ := paintFrame_fixed_quiescent layoutVis layoutVis_preserves_synced σ st 0
+  have hId := paintFrame_fixed_idempotent layoutVis layoutVis_preserves_synced σ st
+  exact ⟨hQ.1, hQ.2.2.2.1, hId⟩
+
+/-- **Legacy MV≤4 (`ENFORCE_CONSTRAINTS` with override-poisoned `mScheduledVisibility`) Quiescence
+    and Self-Healing Law:** `setVisFixed` heals poisoned override bits on the first idle frame and
+    reaches an exact fixed point with zero extra relayouts. -/
+theorem paintFrame_mv4_poisoned_quiescent (σ : VStore) (st : FrameState) :
+    let st1 := paintFrame setVisFixed layoutVisLegacyPoisoned σ st
+    let st2 := paintFrame setVisFixed layoutVisLegacyPoisoned σ st1
+    st2.repaintNext = false ∧ st2.relayoutCount = st1.relayoutCount ∧
+      OverridesClean st2.tree ∧
+      paintFrame setVisFixed layoutVisLegacyPoisoned σ st2 = st2 := by
+  have hQ := paintFrame_fixed_quiescent layoutVisLegacyPoisoned
+    layoutVisLegacyPoisoned_preserves_synced σ st 0
+  have hId := paintFrame_fixed_idempotent layoutVisLegacyPoisoned
+    layoutVisLegacyPoisoned_preserves_synced σ st
+  exact ⟨hQ.1, hQ.2.2.2.1, hQ.2.2.2.2.2, hId⟩
+
+/-! ### Pre-fix infinite-loop refutations (b/596730091) -/
+
+/-- Helper lifting a 1-frame self-reproducing loop witness to `∀ n : Nat`. -/
+theorem paintFrameN_infinite_loop (sv : SetVisFn) (lay : VTree → VTree) (σ : VStore)
+    (t : VTree)
+    (hInv : (evalLayoutCompute sv σ t).2 = true)
+    (hFix : lay (evalLayoutCompute sv σ t).1 = t)
+    (n rc : Nat) :
+    paintFrameN sv lay σ n ⟨t, false, false, true, rc⟩ = ⟨t, false, false, true, rc + n⟩ := by
+  induction n generalizing rc with
+  | zero => rfl
+  | succ k ih =>
+    have hStep : paintFrame sv lay σ ⟨t, false, false, true, rc⟩ = ⟨t, false, false, true, rc + 1⟩ := by
+      simp only [paintFrame, hInv, Bool.false_or, ite_true, hFix]
+    simp only [paintFrameN, hStep]
+    rw [ih (rc + 1)]
+    congr 1
+    omega
+
+/-- Scenario 1: `CollapsibleRow(limit=100)` with a 60px child and an overflowed 60px `VISIBLE`
+    child carrying `ComponentVisibilityOperation(VISIBLE)`. -/
+def collapsibleOverflowTree : VTree :=
+  .node 10 (.collapsibleRow 100) 100 none ⟨.visible, none⟩ ⟨.visible, none⟩ [
+    .node 11 .box 60 none ⟨.visible, none⟩ ⟨.visible, none⟩ [],
+    .node 12 .box 60 (some 100) ⟨.visible, none⟩ ⟨.visible, none⟩ []
+  ]
+
+def collapsibleOverflowStore : VStore := fun _ => .visible
+
+def collapsibleOverflowInit : FrameState :=
+  { tree := collapsibleOverflowTree
+    rootNeedsMeasure := true
+    needsRepaintFlag := true
+    repaintNext := false
+    relayoutCount := 0 }
+
+/-- **Pre-fix bug 1:** `setVisBuggy` loops infinitely on an overflowed `VISIBLE` child in
+    `CollapsibleRow` (`repaintNext = true` and `relayoutCount = n + 1` on every frame `n + 1`). -/
+theorem buggySetVis_collapsibleRow_overflow_loops (n : Nat) :
+    let s := paintFrameN setVisBuggy layoutVis collapsibleOverflowStore (n + 1) collapsibleOverflowInit
+    s.repaintNext = true ∧ s.relayoutCount = n + 1 := by
+  have h1 : paintFrame setVisBuggy layoutVis collapsibleOverflowStore collapsibleOverflowInit =
+      ⟨layoutVis collapsibleOverflowTree, false, false, true, 1⟩ := rfl
+  have hInv : (evalLayoutCompute setVisBuggy collapsibleOverflowStore
+      (layoutVis collapsibleOverflowTree)).2 = true := rfl
+  have hFix : layoutVis (evalLayoutCompute setVisBuggy collapsibleOverflowStore
+      (layoutVis collapsibleOverflowTree)).1 = layoutVis collapsibleOverflowTree := rfl
+  dsimp only
+  rw [paintFrameN, h1, paintFrameN_infinite_loop _ _ _ _ hInv hFix n 1]
+  exact ⟨rfl, by simp [Nat.add_comm]⟩
+
+/-- Scenario 2: `CollapsibleRow(limit=100)` with its own `ComponentVisibilityOperation(VISIBLE)`
+    and a single 150px child (`selfHidden` -> `OVERRIDE_GONE`). -/
+def selfHiddenTree : VTree :=
+  .node 10 (.collapsibleRow 100) 100 (some 100) ⟨.visible, none⟩ ⟨.visible, none⟩ [
+    .node 11 .box 150 none ⟨.visible, none⟩ ⟨.visible, none⟩ []
+  ]
+
+def selfHiddenInit : FrameState :=
+  { tree := selfHiddenTree
+    rootNeedsMeasure := true
+    needsRepaintFlag := true
+    repaintNext := false
+    relayoutCount := 0 }
+
+/-- **Pre-fix bug 2:** `setVisBuggy` loops infinitely on a `selfHidden` `CollapsibleRow` carrying
+    its own `ComponentVisibilityOperation(VISIBLE)`. -/
+theorem buggySetVis_collapsibleRow_selfHidden_loops (n : Nat) :
+    let s := paintFrameN setVisBuggy layoutVis collapsibleOverflowStore (n + 1) selfHiddenInit
+    s.repaintNext = true ∧ s.relayoutCount = n + 1 := by
+  have h1 : paintFrame setVisBuggy layoutVis collapsibleOverflowStore selfHiddenInit =
+      ⟨layoutVis selfHiddenTree, false, false, true, 1⟩ := rfl
+  have hInv : (evalLayoutCompute setVisBuggy collapsibleOverflowStore
+      (layoutVis selfHiddenTree)).2 = true := rfl
+  have hFix : layoutVis (evalLayoutCompute setVisBuggy collapsibleOverflowStore
+      (layoutVis selfHiddenTree)).1 = layoutVis selfHiddenTree := rfl
+  dsimp only
+  rw [paintFrameN, h1, paintFrameN_infinite_loop _ _ _ _ hInv hFix n 1]
+  exact ⟨rfl, by simp [Nat.add_comm]⟩
+
+/-- Scenario 3: `FitBox(limit=100)` with two 80px children where the unselected second child
+    carries `ComponentVisibilityOperation(VISIBLE)`. -/
+def fitBoxUnselectedTree : VTree :=
+  .node 10 (.fitBox 100) 100 none ⟨.visible, none⟩ ⟨.visible, none⟩ [
+    .node 11 .box 80 none ⟨.visible, none⟩ ⟨.visible, none⟩ [],
+    .node 12 .box 80 (some 100) ⟨.visible, none⟩ ⟨.visible, none⟩ []
+  ]
+
+def fitBoxUnselectedInit : FrameState :=
+  { tree := fitBoxUnselectedTree
+    rootNeedsMeasure := true
+    needsRepaintFlag := true
+    repaintNext := false
+    relayoutCount := 0 }
+
+/-- **Pre-fix bug 3:** `setVisBuggy` loops infinitely on an unselected `VISIBLE` child in
+    `FitBox`. -/
+theorem buggySetVis_fitBox_unselected_loops (n : Nat) :
+    let s := paintFrameN setVisBuggy layoutVis collapsibleOverflowStore (n + 1) fitBoxUnselectedInit
+    s.repaintNext = true ∧ s.relayoutCount = n + 1 := by
+  have h1 : paintFrame setVisBuggy layoutVis collapsibleOverflowStore fitBoxUnselectedInit =
+      ⟨layoutVis fitBoxUnselectedTree, false, false, true, 1⟩ := rfl
+  have hInv : (evalLayoutCompute setVisBuggy collapsibleOverflowStore
+      (layoutVis fitBoxUnselectedTree)).2 = true := rfl
+  have hFix : layoutVis (evalLayoutCompute setVisBuggy collapsibleOverflowStore
+      (layoutVis fitBoxUnselectedTree)).1 = layoutVis fitBoxUnselectedTree := rfl
+  dsimp only
+  rw [paintFrameN, h1, paintFrameN_infinite_loop _ _ _ _ hInv hFix n 1]
+  exact ⟨rfl, by simp [Nat.add_comm]⟩
+
+/-- Scenario 4 (`stocks.rc` `470x284` shape): a `Column` containing a `GONE` `Box` (`var 1 = GONE`)
+    whose descendant `Box` (`var 2 = GONE`) still has initial `mVisibility = VISIBLE` because the
+    `GONE` ancestor skips laying out its subtree. -/
+def goneAncestorTree : VTree :=
+  .node 5 .column 200 none ⟨.visible, none⟩ ⟨.visible, none⟩ [
+    .node 10 .box 200 (some 1) ⟨.visible, none⟩ ⟨.visible, none⟩ [
+      .node 11 (.collapsibleRow 200) 200 none ⟨.visible, none⟩ ⟨.visible, none⟩ [
+        .node 12 .box 40 (some 2) ⟨.visible, none⟩ ⟨.visible, none⟩ []
+      ]
+    ]
+  ]
+
+def goneAncestorStore : VStore := fun _ => .gone
+
+def goneAncestorInit : FrameState :=
+  { tree := goneAncestorTree
+    rootNeedsMeasure := true
+    needsRepaintFlag := true
+    repaintNext := false
+    relayoutCount := 0 }
+
+/-- **Pre-fix bug 4 (`stocks.rc` `470x284`):** `setVisBuggy` loops infinitely on a descendant with
+    `ComponentVisibilityOperation(GONE)` beneath a `GONE` ancestor whose subtree is never laid out. -/
+theorem buggySetVis_goneAncestor_descendant_loops (n : Nat) :
+    let s := paintFrameN setVisBuggy layoutVis goneAncestorStore (n + 1) goneAncestorInit
+    s.repaintNext = true ∧ s.relayoutCount = n + 1 := by
+  let tAfter1 := layoutVis (evalLayoutCompute setVisBuggy goneAncestorStore goneAncestorTree).1
+  have h1 : paintFrame setVisBuggy layoutVis goneAncestorStore goneAncestorInit =
+      ⟨tAfter1, false, false, true, 1⟩ := rfl
+  have hInv : (evalLayoutCompute setVisBuggy goneAncestorStore tAfter1).2 = true := rfl
+  have hFix : layoutVis (evalLayoutCompute setVisBuggy goneAncestorStore tAfter1).1 = tAfter1 := rfl
+  dsimp only
+  rw [paintFrameN, h1, paintFrameN_infinite_loop _ _ _ _ hInv hFix n 1]
+  exact ⟨rfl, by simp [Nat.add_comm]⟩
+
+end VTree
 
 end RemoteLayout.IdealSpec
