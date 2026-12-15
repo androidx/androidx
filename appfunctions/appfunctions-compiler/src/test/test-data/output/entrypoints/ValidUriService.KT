@@ -86,7 +86,7 @@ public class ValidUriService : ValidUriConstraintService() {
     }
   }
 
-  override fun resolveInventory(): AppFunctionInventory = `$ValidUriConstraintService_AppFunctionInventory`()
+  override fun resolveInventory(): AppFunctionInventory = ValidUriConstraintService_AppFunctionInventory()
 
   public companion object {
     public const val FUNCTION_ID_FUNCTION_WITH_CONTENT_URI: String =

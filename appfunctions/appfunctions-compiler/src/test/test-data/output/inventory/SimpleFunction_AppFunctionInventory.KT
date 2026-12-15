@@ -18,7 +18,7 @@ import kotlin.collections.Map
  * SimpleFunction.....kt
  */
 @Generated("androidx.appfunctions.compiler.AppFunctionCompiler")
-public class `$SimpleFunction_AppFunctionInventory` : AppFunctionInventory {
+public class SimpleFunction_AppFunctionInventory : AppFunctionInventory {
   override val functionIdToMetadataMap: Map<String, CompileTimeAppFunctionMetadata> = mapOf(
     "com.testdata.SimpleFunction#simpleFunction" to ComTestdataSimpleFunctionSimpleFunctionMetadataObject.APP_FUNCTION_METADATA,
   )

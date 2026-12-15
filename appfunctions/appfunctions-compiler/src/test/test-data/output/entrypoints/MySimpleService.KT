@@ -58,7 +58,7 @@ public class MySimpleService : SimpleEntryPoint() {
     }
   }
 
-  override fun resolveInventory(): AppFunctionInventory = `$SimpleEntryPoint_AppFunctionInventory`()
+  override fun resolveInventory(): AppFunctionInventory = SimpleEntryPoint_AppFunctionInventory()
 
   public companion object {
     public const val FUNCTION_ID_SIMPLE_FUNCTION: String =

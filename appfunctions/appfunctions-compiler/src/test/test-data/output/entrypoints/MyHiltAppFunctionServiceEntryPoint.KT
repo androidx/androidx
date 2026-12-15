@@ -55,7 +55,7 @@ public class MyHiltAppFunctionServiceEntryPoint : HiltAppFunctionServiceEntryPoi
     }
   }
 
-  override fun resolveInventory(): AppFunctionInventory = `$HiltAppFunctionServiceEntryPoint_AppFunctionInventory`()
+  override fun resolveInventory(): AppFunctionInventory = HiltAppFunctionServiceEntryPoint_AppFunctionInventory()
 
   public companion object {
     public const val FUNCTION_ID_HELLO_WORLD: String =

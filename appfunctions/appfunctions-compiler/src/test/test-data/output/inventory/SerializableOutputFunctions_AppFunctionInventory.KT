@@ -21,7 +21,7 @@ import kotlin.collections.Map
  * SerializableOutputFunctions.kt
  */
 @Generated("androidx.appfunctions.compiler.AppFunctionCompiler")
-public class `$SerializableOutputFunctions_AppFunctionInventory` : AppFunctionInventory {
+public class SerializableOutputFunctions_AppFunctionInventory : AppFunctionInventory {
   override val functionIdToMetadataMap: Map<String, CompileTimeAppFunctionMetadata> = mapOf(
     "com.testdata.SerializableOutputFunctions#simpleFunction" to ComTestdataSerializableOutputFunctionsSimpleFunctionMetadataObject.APP_FUNCTION_METADATA,
     "com.testdata.SerializableOutputFunctions#simpleFunctionSerializableList" to ComTestdataSerializableOutputFunctionsSimpleFunctionSerializableListMetadataObject.APP_FUNCTION_METADATA,

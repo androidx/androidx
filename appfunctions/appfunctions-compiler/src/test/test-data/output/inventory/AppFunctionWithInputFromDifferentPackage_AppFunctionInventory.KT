@@ -11,6 +11,7 @@ import androidx.appfunctions.metadata.AppFunctionReferenceTypeMetadata
 import androidx.appfunctions.metadata.AppFunctionResponseMetadata
 import androidx.appfunctions.metadata.AppFunctionSchemaMetadata
 import androidx.appfunctions.metadata.AppFunctionStringTypeMetadata
+import androidx.appfunctions.metadata.AppFunctionUnitTypeMetadata
 import androidx.appfunctions.metadata.CompileTimeAppFunctionMetadata
 import javax.`annotation`.processing.Generated
 import kotlin.String
@@ -19,16 +20,15 @@ import kotlin.collections.Map
 
 /**
  * Source Files:
- * AppFunctionWithOutputFromDifferentPackage.kt
+ * AppFunctionWithInputFromDifferentPackage.kt
  * DiffPackageSchemas.kt
  * DiffPackageSerializable.kt
  * AnotherDiffPackageSerializable.kt
  */
 @Generated("androidx.appfunctions.compiler.AppFunctionCompiler")
-public class `$AppFunctionWithOutputFromDifferentPackage_AppFunctionInventory` : AppFunctionInventory {
+public class AppFunctionWithInputFromDifferentPackage_AppFunctionInventory : AppFunctionInventory {
   override val functionIdToMetadataMap: Map<String, CompileTimeAppFunctionMetadata> = mapOf(
-    "com.testdata.AppFunctionWithOutputFromDifferentPackage#functionWithDiffPackageOutput" to ComTestdataAppFunctionWithOutputFromDifferentPackageFunctionWithDiffPackageOutputMetadataObject.APP_FUNCTION_METADATA,
-    "com.testdata.AppFunctionWithOutputFromDifferentPackage#functionWithAnotherDiffPackageOutput" to ComTestdataAppFunctionWithOutputFromDifferentPackageFunctionWithAnotherDiffPackageOutputMetadataObject.APP_FUNCTION_METADATA,
+    "com.testdata.AppFunctionWithInputFromDifferentPackage#functionWithDiffPackageInput" to ComTestdataAppFunctionWithInputFromDifferentPackageFunctionWithDiffPackageInputMetadataObject.APP_FUNCTION_METADATA,
   )
 
   private val COM_TESTDATA_ANOTHERDIFFERENTPACKAGE_ANOTHERDIFFPACKAGESERIALIZABLE_OBJECT_DATA_TYPE_PROPERTIES_MAP_STRINGPARAM:
@@ -93,64 +93,66 @@ public class `$AppFunctionWithOutputFromDifferentPackage_AppFunctionInventory` :
           dataTypes = componentsMetadataDataTypesMap
       )
 
-  private object ComTestdataAppFunctionWithOutputFromDifferentPackageFunctionWithDiffPackageOutputMetadataObject {
+  private object ComTestdataAppFunctionWithInputFromDifferentPackageFunctionWithDiffPackageInputMetadataObject {
     private val SCHEMA_METADATA: AppFunctionSchemaMetadata? =
-        AppFunctionSchemaMetadata(category= "diff_package_schemas_category", name="diffPackageOutputSchemas", version=1)
+        AppFunctionSchemaMetadata(category= "diff_package_schemas_category", name="diffPackageInputSchemas", version=1)
 
-    private val PARAMETER_METADATA_LIST: List<AppFunctionParameterMetadata> = listOf(
-    )
-
-    private val REFERENCE_RESPONSE_VALUE_TYPE: AppFunctionReferenceTypeMetadata =
+    private val PARAMETER_METADATA_INPUT_REFERENCE_DATA_TYPE: AppFunctionReferenceTypeMetadata =
         AppFunctionReferenceTypeMetadata(
             referenceDataType = "com.testdata.differentPackage.DiffPackageSerializable",
             isNullable = false,
             description = ""
         )
 
-    private val RESPONSE_METADATA: AppFunctionResponseMetadata = AppFunctionResponseMetadata(
-            valueType = REFERENCE_RESPONSE_VALUE_TYPE,
-            description = ""
+    private val INPUT_PARAMETER_METADATA: AppFunctionParameterMetadata =
+        AppFunctionParameterMetadata(
+            name = "input",
+            isRequired = true,
+            dataType = PARAMETER_METADATA_INPUT_REFERENCE_DATA_TYPE,
+            description = "",
         )
 
-    public val APP_FUNCTION_METADATA: CompileTimeAppFunctionMetadata =
-        CompileTimeAppFunctionMetadata(
-            id = "com.testdata.AppFunctionWithOutputFromDifferentPackage#functionWithDiffPackageOutput",
-            isEnabledByDefault = true,
-            schema =  SCHEMA_METADATA,
-            parameters = PARAMETER_METADATA_LIST,
-            response = RESPONSE_METADATA,
-        )
-  }
-
-  private object ComTestdataAppFunctionWithOutputFromDifferentPackageFunctionWithAnotherDiffPackageOutputMetadataObject {
-    private val SCHEMA_METADATA: AppFunctionSchemaMetadata? =
-        AppFunctionSchemaMetadata(category= "diff_package_schemas_category", name="diffPackageOutputSchemas", version=1)
-
-    private val PARAMETER_METADATA_LIST: List<AppFunctionParameterMetadata> = listOf(
-    )
-
-    private val ARRAY_RESPONSE_VALUE_TYPE_REFERENCE_ITEM_TYPE: AppFunctionReferenceTypeMetadata =
-        AppFunctionReferenceTypeMetadata(
+    private val PARAMETER_METADATA_INPUTLIST_ARRAY_DATA_TYPE_REFERENCE_ITEM_TYPE:
+        AppFunctionReferenceTypeMetadata = AppFunctionReferenceTypeMetadata(
             referenceDataType = "com.testdata.anotherDifferentPackage.AnotherDiffPackageSerializable",
             isNullable = false,
             description = ""
         )
 
-    private val ARRAY_RESPONSE_VALUE_TYPE: AppFunctionArrayTypeMetadata =
+    private val PARAMETER_METADATA_INPUTLIST_ARRAY_DATA_TYPE: AppFunctionArrayTypeMetadata =
         AppFunctionArrayTypeMetadata(
-            itemType = ARRAY_RESPONSE_VALUE_TYPE_REFERENCE_ITEM_TYPE,
+            itemType = PARAMETER_METADATA_INPUTLIST_ARRAY_DATA_TYPE_REFERENCE_ITEM_TYPE,
+            isNullable = false,
+            description = ""
+        )
+
+    private val INPUTLIST_PARAMETER_METADATA: AppFunctionParameterMetadata =
+        AppFunctionParameterMetadata(
+            name = "inputList",
+            isRequired = true,
+            dataType = PARAMETER_METADATA_INPUTLIST_ARRAY_DATA_TYPE,
+            description = "",
+        )
+
+    private val PARAMETER_METADATA_LIST: List<AppFunctionParameterMetadata> = listOf(
+      INPUT_PARAMETER_METADATA,
+      INPUTLIST_PARAMETER_METADATA,
+    )
+
+    private val PRIMITIVE_RESPONSE_VALUE_TYPE: AppFunctionUnitTypeMetadata =
+        AppFunctionUnitTypeMetadata(
             isNullable = false,
             description = ""
         )
 
     private val RESPONSE_METADATA: AppFunctionResponseMetadata = AppFunctionResponseMetadata(
-            valueType = ARRAY_RESPONSE_VALUE_TYPE,
+            valueType = PRIMITIVE_RESPONSE_VALUE_TYPE,
             description = ""
         )
 
     public val APP_FUNCTION_METADATA: CompileTimeAppFunctionMetadata =
         CompileTimeAppFunctionMetadata(
-            id = "com.testdata.AppFunctionWithOutputFromDifferentPackage#functionWithAnotherDiffPackageOutput",
+            id = "com.testdata.AppFunctionWithInputFromDifferentPackage#functionWithDiffPackageInput",
             isEnabledByDefault = true,
             schema =  SCHEMA_METADATA,
             parameters = PARAMETER_METADATA_LIST,

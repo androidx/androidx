@@ -3,12 +3,12 @@ package com.testdata
 import androidx.appfunctions.`internal`.AppFunctionInventory
 import androidx.appfunctions.metadata.AppFunctionComponentsMetadata
 import androidx.appfunctions.metadata.AppFunctionDataTypeMetadata
-import androidx.appfunctions.metadata.AppFunctionIntTypeMetadata
 import androidx.appfunctions.metadata.AppFunctionObjectTypeMetadata
 import androidx.appfunctions.metadata.AppFunctionParameterMetadata
 import androidx.appfunctions.metadata.AppFunctionReferenceTypeMetadata
 import androidx.appfunctions.metadata.AppFunctionResponseMetadata
 import androidx.appfunctions.metadata.AppFunctionSchemaMetadata
+import androidx.appfunctions.metadata.AppFunctionStringTypeMetadata
 import androidx.appfunctions.metadata.AppFunctionUnitTypeMetadata
 import androidx.appfunctions.metadata.CompileTimeAppFunctionMetadata
 import javax.`annotation`.processing.Generated
@@ -18,70 +18,74 @@ import kotlin.collections.Map
 
 /**
  * Source Files:
- * IntEnumValueFunctions.kt
+ * StringEnumValueFunctions.kt
  */
 @Generated("androidx.appfunctions.compiler.AppFunctionCompiler")
-public class `$IntEnumValueFunctions_AppFunctionInventory` : AppFunctionInventory {
+public class StringEnumValueFunctions_AppFunctionInventory : AppFunctionInventory {
   override val functionIdToMetadataMap: Map<String, CompileTimeAppFunctionMetadata> = mapOf(
-    "com.testdata.IntEnumValueFunctions#intEnumParamFunction" to ComTestdataIntEnumValueFunctionsIntEnumParamFunctionMetadataObject.APP_FUNCTION_METADATA,
-    "com.testdata.IntEnumValueFunctions#intEnumReturnFunction" to ComTestdataIntEnumValueFunctionsIntEnumReturnFunctionMetadataObject.APP_FUNCTION_METADATA,
-    "com.testdata.IntEnumValueFunctions#intEnumSerializableFunction" to ComTestdataIntEnumValueFunctionsIntEnumSerializableFunctionMetadataObject.APP_FUNCTION_METADATA,
+    "com.testdata.StringEnumValueFunctions#stringEnumParamFunction" to ComTestdataStringEnumValueFunctionsStringEnumParamFunctionMetadataObject.APP_FUNCTION_METADATA,
+    "com.testdata.StringEnumValueFunctions#stringEnumReturnFunction" to ComTestdataStringEnumValueFunctionsStringEnumReturnFunctionMetadataObject.APP_FUNCTION_METADATA,
+    "com.testdata.StringEnumValueFunctions#stringEnumSerializableFunction" to ComTestdataStringEnumValueFunctionsStringEnumSerializableFunctionMetadataObject.APP_FUNCTION_METADATA,
   )
 
-  private val COM_TESTDATA_INTENUMPROPSERIALIZABLE_OBJECT_DATA_TYPE_PROPERTIES_MAP_INTPROP:
-      AppFunctionIntTypeMetadata = AppFunctionIntTypeMetadata(
+  private val COM_TESTDATA_STRINGENUMPROPSERIALIZABLE_OBJECT_DATA_TYPE_PROPERTIES_MAP_STRINGPROP:
+      AppFunctionStringTypeMetadata = AppFunctionStringTypeMetadata(
           isNullable = false,
           description = "",
-          enumValues = setOf(0, 1),
+          enumValues = setOf("ON", "OFF"),
+          patternMatchers = null,
+          format = null,
       )
 
-  private val COM_TESTDATA_INTENUMPROPSERIALIZABLE_OBJECT_DATA_TYPE_PROPERTIES_MAP:
+  private val COM_TESTDATA_STRINGENUMPROPSERIALIZABLE_OBJECT_DATA_TYPE_PROPERTIES_MAP:
       Map<String, AppFunctionDataTypeMetadata> = mapOf(
-    "intProp" to COM_TESTDATA_INTENUMPROPSERIALIZABLE_OBJECT_DATA_TYPE_PROPERTIES_MAP_INTPROP,
+    "stringProp" to COM_TESTDATA_STRINGENUMPROPSERIALIZABLE_OBJECT_DATA_TYPE_PROPERTIES_MAP_STRINGPROP,
   )
 
-  private val COM_TESTDATA_INTENUMPROPSERIALIZABLE_OBJECT_DATA_TYPE_REQUIRED_PROPERTIES_LIST:
+  private val COM_TESTDATA_STRINGENUMPROPSERIALIZABLE_OBJECT_DATA_TYPE_REQUIRED_PROPERTIES_LIST:
       List<String> = listOf(
-    "intProp",
+    "stringProp",
   )
 
-  private val COM_TESTDATA_INTENUMPROPSERIALIZABLE_OBJECT_DATA_TYPE: AppFunctionObjectTypeMetadata =
-      AppFunctionObjectTypeMetadata(
-          properties = COM_TESTDATA_INTENUMPROPSERIALIZABLE_OBJECT_DATA_TYPE_PROPERTIES_MAP,
-          required = COM_TESTDATA_INTENUMPROPSERIALIZABLE_OBJECT_DATA_TYPE_REQUIRED_PROPERTIES_LIST,
-          qualifiedName = "com.testdata.IntEnumPropSerializable",
+  private val COM_TESTDATA_STRINGENUMPROPSERIALIZABLE_OBJECT_DATA_TYPE:
+      AppFunctionObjectTypeMetadata = AppFunctionObjectTypeMetadata(
+          properties = COM_TESTDATA_STRINGENUMPROPSERIALIZABLE_OBJECT_DATA_TYPE_PROPERTIES_MAP,
+          required = COM_TESTDATA_STRINGENUMPROPSERIALIZABLE_OBJECT_DATA_TYPE_REQUIRED_PROPERTIES_LIST,
+          qualifiedName = "com.testdata.StringEnumPropSerializable",
           isNullable = true,
           description = ""
       )
 
   private val componentsMetadataDataTypesMap: Map<String, AppFunctionDataTypeMetadata> = mapOf(
-    "com.testdata.IntEnumPropSerializable" to COM_TESTDATA_INTENUMPROPSERIALIZABLE_OBJECT_DATA_TYPE,
+    "com.testdata.StringEnumPropSerializable" to COM_TESTDATA_STRINGENUMPROPSERIALIZABLE_OBJECT_DATA_TYPE,
     )
 
   override val componentsMetadata: AppFunctionComponentsMetadata = AppFunctionComponentsMetadata(
           dataTypes = componentsMetadataDataTypesMap
       )
 
-  private object ComTestdataIntEnumValueFunctionsIntEnumParamFunctionMetadataObject {
+  private object ComTestdataStringEnumValueFunctionsStringEnumParamFunctionMetadataObject {
     private val SCHEMA_METADATA: AppFunctionSchemaMetadata? = null
 
-    private val PARAMETER_METADATA_INTPARAM_PRIMITIVE_DATA_TYPE: AppFunctionIntTypeMetadata =
-        AppFunctionIntTypeMetadata(
+    private val PARAMETER_METADATA_STRINGPARAM_PRIMITIVE_DATA_TYPE: AppFunctionStringTypeMetadata =
+        AppFunctionStringTypeMetadata(
             isNullable = false,
             description = "",
-            enumValues = setOf(0, 1),
+            enumValues = setOf("ON", "OFF"),
+            patternMatchers = null,
+            format = null,
         )
 
-    private val INTPARAM_PARAMETER_METADATA: AppFunctionParameterMetadata =
+    private val STRINGPARAM_PARAMETER_METADATA: AppFunctionParameterMetadata =
         AppFunctionParameterMetadata(
-            name = "intParam",
+            name = "stringParam",
             isRequired = true,
-            dataType = PARAMETER_METADATA_INTPARAM_PRIMITIVE_DATA_TYPE,
+            dataType = PARAMETER_METADATA_STRINGPARAM_PRIMITIVE_DATA_TYPE,
             description = "",
         )
 
     private val PARAMETER_METADATA_LIST: List<AppFunctionParameterMetadata> = listOf(
-      INTPARAM_PARAMETER_METADATA,
+      STRINGPARAM_PARAMETER_METADATA,
     )
 
     private val PRIMITIVE_RESPONSE_VALUE_TYPE: AppFunctionUnitTypeMetadata =
@@ -97,7 +101,7 @@ public class `$IntEnumValueFunctions_AppFunctionInventory` : AppFunctionInventor
 
     public val APP_FUNCTION_METADATA: CompileTimeAppFunctionMetadata =
         CompileTimeAppFunctionMetadata(
-            id = "com.testdata.IntEnumValueFunctions#intEnumParamFunction",
+            id = "com.testdata.StringEnumValueFunctions#stringEnumParamFunction",
             isEnabledByDefault = true,
             schema =  SCHEMA_METADATA,
             parameters = PARAMETER_METADATA_LIST,
@@ -105,17 +109,19 @@ public class `$IntEnumValueFunctions_AppFunctionInventory` : AppFunctionInventor
         )
   }
 
-  private object ComTestdataIntEnumValueFunctionsIntEnumReturnFunctionMetadataObject {
+  private object ComTestdataStringEnumValueFunctionsStringEnumReturnFunctionMetadataObject {
     private val SCHEMA_METADATA: AppFunctionSchemaMetadata? = null
 
     private val PARAMETER_METADATA_LIST: List<AppFunctionParameterMetadata> = listOf(
     )
 
-    private val PRIMITIVE_RESPONSE_VALUE_TYPE: AppFunctionIntTypeMetadata =
-        AppFunctionIntTypeMetadata(
+    private val PRIMITIVE_RESPONSE_VALUE_TYPE: AppFunctionStringTypeMetadata =
+        AppFunctionStringTypeMetadata(
             isNullable = false,
             description = "",
-            enumValues = setOf(0, 1),
+            enumValues = setOf("ON", "OFF"),
+            patternMatchers = null,
+            format = null,
         )
 
     private val RESPONSE_METADATA: AppFunctionResponseMetadata = AppFunctionResponseMetadata(
@@ -125,7 +131,7 @@ public class `$IntEnumValueFunctions_AppFunctionInventory` : AppFunctionInventor
 
     public val APP_FUNCTION_METADATA: CompileTimeAppFunctionMetadata =
         CompileTimeAppFunctionMetadata(
-            id = "com.testdata.IntEnumValueFunctions#intEnumReturnFunction",
+            id = "com.testdata.StringEnumValueFunctions#stringEnumReturnFunction",
             isEnabledByDefault = true,
             schema =  SCHEMA_METADATA,
             parameters = PARAMETER_METADATA_LIST,
@@ -133,26 +139,26 @@ public class `$IntEnumValueFunctions_AppFunctionInventory` : AppFunctionInventor
         )
   }
 
-  private object ComTestdataIntEnumValueFunctionsIntEnumSerializableFunctionMetadataObject {
+  private object ComTestdataStringEnumValueFunctionsStringEnumSerializableFunctionMetadataObject {
     private val SCHEMA_METADATA: AppFunctionSchemaMetadata? = null
 
-    private val PARAMETER_METADATA_INTENUMPROPSERIALIZABLE_REFERENCE_DATA_TYPE:
+    private val PARAMETER_METADATA_STRINGENUMPROPSERIALIZABLE_REFERENCE_DATA_TYPE:
         AppFunctionReferenceTypeMetadata = AppFunctionReferenceTypeMetadata(
-            referenceDataType = "com.testdata.IntEnumPropSerializable",
+            referenceDataType = "com.testdata.StringEnumPropSerializable",
             isNullable = false,
             description = ""
         )
 
-    private val INTENUMPROPSERIALIZABLE_PARAMETER_METADATA: AppFunctionParameterMetadata =
+    private val STRINGENUMPROPSERIALIZABLE_PARAMETER_METADATA: AppFunctionParameterMetadata =
         AppFunctionParameterMetadata(
-            name = "intEnumPropSerializable",
+            name = "stringEnumPropSerializable",
             isRequired = true,
-            dataType = PARAMETER_METADATA_INTENUMPROPSERIALIZABLE_REFERENCE_DATA_TYPE,
+            dataType = PARAMETER_METADATA_STRINGENUMPROPSERIALIZABLE_REFERENCE_DATA_TYPE,
             description = "",
         )
 
     private val PARAMETER_METADATA_LIST: List<AppFunctionParameterMetadata> = listOf(
-      INTENUMPROPSERIALIZABLE_PARAMETER_METADATA,
+      STRINGENUMPROPSERIALIZABLE_PARAMETER_METADATA,
     )
 
     private val PRIMITIVE_RESPONSE_VALUE_TYPE: AppFunctionUnitTypeMetadata =
@@ -168,7 +174,7 @@ public class `$IntEnumValueFunctions_AppFunctionInventory` : AppFunctionInventor
 
     public val APP_FUNCTION_METADATA: CompileTimeAppFunctionMetadata =
         CompileTimeAppFunctionMetadata(
-            id = "com.testdata.IntEnumValueFunctions#intEnumSerializableFunction",
+            id = "com.testdata.StringEnumValueFunctions#stringEnumSerializableFunction",
             isEnabledByDefault = true,
             schema =  SCHEMA_METADATA,
             parameters = PARAMETER_METADATA_LIST,

@@ -58,7 +58,7 @@ public class MyExtensionService : ExtensionEntryPoint() {
     }
   }
 
-  override fun resolveInventory(): AppFunctionInventory = `$ExtensionEntryPoint_AppFunctionInventory`()
+  override fun resolveInventory(): AppFunctionInventory = ExtensionEntryPoint_AppFunctionInventory()
 
   public companion object {
     public const val FUNCTION_ID_SIMPLE_FUNCTION: String =

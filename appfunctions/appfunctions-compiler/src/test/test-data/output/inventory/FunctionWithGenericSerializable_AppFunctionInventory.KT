@@ -23,7 +23,7 @@ import kotlin.collections.Map
  * FunctionWithGenericSerializable.kt
  */
 @Generated("androidx.appfunctions.compiler.AppFunctionCompiler")
-public class `$FunctionWithGenericSerializable_AppFunctionInventory` : AppFunctionInventory {
+public class FunctionWithGenericSerializable_AppFunctionInventory : AppFunctionInventory {
   override val functionIdToMetadataMap: Map<String, CompileTimeAppFunctionMetadata> = mapOf(
     "com.testdata.FunctionWithGenericSerializable#test" to ComTestdataFunctionWithGenericSerializableTestMetadataObject.APP_FUNCTION_METADATA,
   )

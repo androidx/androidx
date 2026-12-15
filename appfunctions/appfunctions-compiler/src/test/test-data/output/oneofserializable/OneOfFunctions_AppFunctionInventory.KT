@@ -28,7 +28,7 @@ import kotlin.collections.Map
  * NonSealedOneOfSerializable.kt
  */
 @Generated("androidx.appfunctions.compiler.AppFunctionCompiler")
-public class `$OneOfFunctions_AppFunctionInventory` : AppFunctionInventory {
+public class OneOfFunctions_AppFunctionInventory : AppFunctionInventory {
   override val functionIdToMetadataMap: Map<String, CompileTimeAppFunctionMetadata> = mapOf(
     "com.testdata.oneofserializable.OneOfFunctions#oneOfSealedParam" to ComTestdataOneofserializableOneOfFunctionsOneOfSealedParamMetadataObject.APP_FUNCTION_METADATA,
     "com.testdata.oneofserializable.OneOfFunctions#oneOfSealedReturn" to ComTestdataOneofserializableOneOfFunctionsOneOfSealedReturnMetadataObject.APP_FUNCTION_METADATA,

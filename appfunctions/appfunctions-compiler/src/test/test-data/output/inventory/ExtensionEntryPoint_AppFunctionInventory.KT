@@ -16,12 +16,12 @@ import kotlin.collections.Map
 
 /**
  * Source Files:
- * SimpleEntryPoint.kt
+ * ExtensionEntryPoint.kt
  */
 @Generated("androidx.appfunctions.compiler.AppFunctionCompiler")
-public class `$SimpleEntryPoint_AppFunctionInventory` : AppFunctionInventory {
+public class ExtensionEntryPoint_AppFunctionInventory : AppFunctionInventory {
   override val functionIdToMetadataMap: Map<String, CompileTimeAppFunctionMetadata> = mapOf(
-    "com.testdata.SimpleEntryPoint#simpleFunction" to ComTestdataSimpleEntryPointSimpleFunctionMetadataObject.APP_FUNCTION_METADATA,
+    "com.testdata.ExtensionEntryPoint#simpleFunction" to ComTestdataExtensionEntryPointSimpleFunctionMetadataObject.APP_FUNCTION_METADATA,
   )
 
   private val componentsMetadataDataTypesMap: Map<String, AppFunctionDataTypeMetadata> = mapOf(
@@ -31,7 +31,7 @@ public class `$SimpleEntryPoint_AppFunctionInventory` : AppFunctionInventory {
           dataTypes = componentsMetadataDataTypesMap
       )
 
-  private object ComTestdataSimpleEntryPointSimpleFunctionMetadataObject {
+  private object ComTestdataExtensionEntryPointSimpleFunctionMetadataObject {
     private val SCHEMA_METADATA: AppFunctionSchemaMetadata? = null
 
     private val PARAMETER_METADATA_INT_PRIMITIVE_DATA_TYPE: AppFunctionIntTypeMetadata =
@@ -86,7 +86,7 @@ public class `$SimpleEntryPoint_AppFunctionInventory` : AppFunctionInventory {
 
     public val APP_FUNCTION_METADATA: CompileTimeAppFunctionMetadata =
         CompileTimeAppFunctionMetadata(
-            id = "com.testdata.SimpleEntryPoint#simpleFunction",
+            id = "com.testdata.ExtensionEntryPoint#simpleFunction",
             isEnabledByDefault = true,
             schema =  SCHEMA_METADATA,
             parameters = PARAMETER_METADATA_LIST,

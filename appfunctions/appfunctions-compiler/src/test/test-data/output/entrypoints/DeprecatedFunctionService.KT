@@ -56,7 +56,7 @@ public class DeprecatedFunctionService : DeprecatedFunction() {
     }
   }
 
-  override fun resolveInventory(): AppFunctionInventory = `$DeprecatedFunction_AppFunctionInventory`()
+  override fun resolveInventory(): AppFunctionInventory = DeprecatedFunction_AppFunctionInventory()
 
   public companion object {
     public const val FUNCTION_ID_DEPRECATED_FUNCTION: String =

@@ -24,7 +24,7 @@ import kotlin.collections.Map
  * SerializableWithProxyType.kt
  */
 @Generated("androidx.appfunctions.compiler.AppFunctionCompiler")
-public class `$FunctionWithSerializableProxyInput_AppFunctionInventory` : AppFunctionInventory {
+public class FunctionWithSerializableProxyInput_AppFunctionInventory : AppFunctionInventory {
   override val functionIdToMetadataMap: Map<String, CompileTimeAppFunctionMetadata> = mapOf(
     "com.testdata.FunctionWithSerializableProxyInput#simpleFunctionWithLocalDateTime" to ComTestdataFunctionWithSerializableProxyInputSimpleFunctionWithLocalDateTimeMetadataObject.APP_FUNCTION_METADATA,
     "com.testdata.FunctionWithSerializableProxyInput#simpleFunctionWithSerializableWithProxy" to ComTestdataFunctionWithSerializableProxyInputSimpleFunctionWithSerializableWithProxyMetadataObject.APP_FUNCTION_METADATA,
