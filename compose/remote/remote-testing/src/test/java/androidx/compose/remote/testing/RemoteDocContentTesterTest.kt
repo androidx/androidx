@@ -200,6 +200,47 @@ class RemoteDocContentTesterTest {
             tester.setContent(document = invalidHeaderBytes)
         }
     }
+
+    @Test
+    fun setContent_withOnlyDocument_usesPlayerSetUp() = runTest {
+        val tester = RemoteDocContentTester(composeTestRule)
+        val bytes = captureRedBoxBytes()
+        tester.setUpPlayer(
+            decorator = { content -> Box(modifier = Modifier.size(100.dp, 60.dp)) { content() } }
+        )
+
+        tester.setContent(document = bytes)
+
+        val bitmap = tester.captureRootToImage().asAndroidBitmap()
+        assertThat(bitmap.width).isEqualTo(100)
+        assertThat(bitmap.height).isEqualTo(60)
+        assertThat(bitmap.getPixel(50, 30)).isEqualTo(Color.Red.toArgb())
+    }
+
+    @Test
+    fun setContent_withMoreParameters_ignoresPlayerSetUp() = runTest {
+        val tester = RemoteDocContentTester(composeTestRule)
+        val bytes = captureRedBoxBytes()
+        tester.setUpPlayer(profile = RemoteProfile(supportedOperations = emptyIntSet()))
+        // The profile set above cannot decode the document.
+        assertFailsWith<RuntimeException> { tester.setContent(document = bytes) }
+
+        // The explicit clock selects the overload with more parameters.
+        tester.setContent(document = bytes, clock = RemoteClock.System)
+
+        val bitmap = tester.captureRootToImage().asAndroidBitmap()
+        assertThat(bitmap.getPixel(0, 0)).isEqualTo(Color.Red.toArgb())
+    }
+
+    private suspend fun captureRedBoxBytes(): ByteArray =
+        captureSingleRemoteDocument(
+                context = ApplicationProvider.getApplicationContext<Context>(),
+                creationDisplayInfo =
+                    RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160),
+            ) {
+                RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
+            }
+            .bytes
 }
 
 @RunWith(RobolectricTestRunner::class)

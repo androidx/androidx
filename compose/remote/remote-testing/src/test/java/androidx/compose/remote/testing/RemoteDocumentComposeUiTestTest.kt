@@ -22,7 +22,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.remote.core.CoreDocument
+import androidx.compose.remote.core.Operations
+import androidx.compose.remote.core.RcProfiles
+import androidx.compose.remote.core.operations.RootContentBehavior
+import androidx.compose.remote.creation.CreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.AndroidX
+import androidx.compose.remote.creation.compose.capture.Profile
 import androidx.compose.remote.creation.compose.capture.RemoteClock
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.RemoteProfile
@@ -286,4 +291,161 @@ class RemoteDocumentComposeUiTestTest {
             assertThat(bitmap.height).isEqualTo(60)
             assertThat(bitmap.getPixel(40, 30)).isEqualTo(Color.Yellow.toArgb())
         }
+
+    @Test
+    fun setContent_withoutSetUpPlayer_rejectsOperationOutsideAndroidXProfile() =
+        runRemoteDocumentComposeUiTest {
+            val bytes = createDeprecatedOperationBytes()
+
+            val exception = assertFailsWith<RuntimeException> { setContent(bytes) }
+
+            assertThat(exception)
+                .hasMessageThat()
+                .contains("Unknown operation encountered ${Operations.ROOT_CONTENT_BEHAVIOR}")
+            assertThat(
+                    decodeNonEmptyDocument(
+                            document = bytes,
+                            profile = null,
+                            clock = RemoteClock.System,
+                        )
+                        .operations
+                )
+                .isNotEmpty()
+        }
+
+    @Test
+    fun setUpPlayer_calledAgain_resetsParametersThatAreLeftOut() = runRemoteDocumentComposeUiTest {
+        val firstClock = TrackingClock()
+        var isFirstWrapperUsed = false
+        setUpPlayer(
+            profile = PROFILE_WITHOUT_OPERATIONS,
+            decorator = { content ->
+                isFirstWrapperUsed = true
+                content()
+            },
+            clock = firstClock,
+        )
+        setUpPlayer()
+
+        setContent(captureRedBoxBytes())
+
+        val bitmap = captureRootToImage().asAndroidBitmap()
+        assertThat(firstClock.isQueried).isFalse()
+        assertThat(isFirstWrapperUsed).isFalse()
+        assertThat(bitmap.getPixel(0, 0)).isEqualTo(Color.Red.toArgb())
+    }
+
+    @Test
+    fun setUpPlayer_afterSetContent_throwsIllegalStateException() = runRemoteDocumentComposeUiTest {
+        setContent(captureRedBoxBytes())
+
+        val exception = assertFailsWith<IllegalStateException> { setUpPlayer() }
+
+        assertThat(exception).hasMessageThat().contains("setUpPlayer")
+    }
+
+    @Test
+    fun setUpPlayer_afterSetContentWithCoreDocument_throwsIllegalStateException() =
+        runRemoteDocumentComposeUiTest {
+            setContent(coreDocument = captureRedBoxDocument(), size = Size(120f, 80f))
+
+            val exception = assertFailsWith<IllegalStateException> { setUpPlayer() }
+
+            assertThat(exception).hasMessageThat().contains("setUpPlayer")
+        }
+
+    @Test
+    fun setContent_afterFailedDecode_usesPlayerConfiguredAfterwards() =
+        runRemoteDocumentComposeUiTest {
+            val bytes = captureRedBoxBytes()
+            setUpPlayer(profile = PROFILE_WITHOUT_OPERATIONS)
+            assertFailsWith<RuntimeException> { setContent(bytes) }
+            setUpPlayer(
+                decorator = { content ->
+                    Box(modifier = Modifier.size(100.dp, 60.dp)) { content() }
+                }
+            )
+
+            setContent(bytes)
+
+            val bitmap = captureRootToImage().asAndroidBitmap()
+            assertThat(bitmap.width).isEqualTo(100)
+            assertThat(bitmap.height).isEqualTo(60)
+        }
+
+    @Test
+    fun runAndroidRemoteDocumentComposeUiTest_withConfiguredPlayer_usesClockAndWrapper() =
+        runAndroidRemoteDocumentComposeUiTest<CustomTestActivity> {
+            val clock = TrackingClock()
+            setUpPlayer(
+                decorator = { content ->
+                    Box(modifier = Modifier.size(100.dp, 60.dp)) { content() }
+                },
+                clock = clock,
+            )
+
+            setContent(captureRedBoxBytes())
+
+            val bitmap = captureRootToImage().asAndroidBitmap()
+            assertThat(clock.isQueried).isTrue()
+            assertThat(bitmap.width).isEqualTo(100)
+            assertThat(bitmap.height).isEqualTo(60)
+        }
+
+    @Test
+    fun runAndroidRemoteDocumentComposeUiTest_withIncompatibleProfile_throwsRuntimeException() =
+        runAndroidRemoteDocumentComposeUiTest<CustomTestActivity> {
+            val bytes = captureRedBoxBytes()
+            setUpPlayer(profile = PROFILE_WITHOUT_OPERATIONS)
+
+            val exception = assertFailsWith<RuntimeException> { setContent(bytes) }
+
+            assertThat(exception).hasMessageThat().contains("Unknown operation encountered")
+        }
+
+    private suspend fun captureRedBoxBytes(): ByteArray =
+        captureSingleRemoteDocument(
+                context = ApplicationProvider.getApplicationContext<Context>(),
+                creationDisplayInfo = DISPLAY_INFO,
+            ) {
+                RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
+            }
+            .bytes
+
+    private suspend fun captureRedBoxDocument(): CoreDocument =
+        captureRule.captureDocument(
+            context = ApplicationProvider.getApplicationContext(),
+            creationDisplayInfo = DISPLAY_INFO,
+        ) {
+            RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
+        }
+
+    private fun createDeprecatedOperationBytes(): ByteArray {
+        val profile =
+            Profile(profileFlags = RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_DEPRECATED)
+        val writer = profile.create(CreationDisplayInfo(120, 80, 160), null)
+        writer.setRootContentBehavior(
+            RootContentBehavior.NONE,
+            RootContentBehavior.ALIGNMENT_CENTER,
+            RootContentBehavior.SIZING_SCALE,
+            RootContentBehavior.SCALE_FILL_BOUNDS,
+        )
+        return writer.encodeToByteArray()
+    }
+
+    companion object {
+        private val DISPLAY_INFO =
+            RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
+        private val PROFILE_WITHOUT_OPERATIONS = RemoteProfile(supportedOperations = emptyIntSet())
+    }
+}
+
+/** A system clock that records whether its time has been read. */
+private class TrackingClock : RemoteClock by RemoteClock.System {
+    var isQueried = false
+        private set
+
+    override fun instant(): Instant = RemoteClock.System.instant().also { isQueried = true }
+
+    override fun nanoTime(): Long = RemoteClock.System.nanoTime().also { isQueried = true }
 }
