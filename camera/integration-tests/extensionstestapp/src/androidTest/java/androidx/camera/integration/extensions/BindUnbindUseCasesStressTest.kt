@@ -116,6 +116,9 @@ class BindUnbindUseCasesStressTest(private val cameraId: String, private val ext
 
     companion object {
         private const val CAMERA_PROVIDER_SHUTDOWN_TIMEOUT_SECONDS = 30L
+        // Multi-frame extension captures (e.g. NIGHT mode) under repeated bind/unbind stress
+        // can exceed 10s (sensor reopen + RAW burst + OEM multi-frame processing).
+        private const val IMAGE_CAPTURE_TIMEOUT_MS = 20_000L
         @ClassRule @JvmField val stressTest = StressTestRule()
 
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -377,7 +380,7 @@ class BindUnbindUseCasesStressTest(private val cameraId: String, private val ext
                 }
             }
 
-        fun awaitCaptureSuccessAndAssert(timeoutDurationMs: Long = 10000) {
+        fun awaitCaptureSuccessAndAssert(timeoutDurationMs: Long = IMAGE_CAPTURE_TIMEOUT_MS) {
             assertWithMessage("Timed out waiting for ImageCapture callback")
                 .that(captureSuccessCountDownLatch.await(timeoutDurationMs, TimeUnit.MILLISECONDS))
                 .isTrue()
