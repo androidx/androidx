@@ -27,7 +27,9 @@ import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.BuildRejected
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.defaultParameters
+import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.defaultPhysicalParameters
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.graphParameters
+import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.graphPhysicalParameters
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.isAbort
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.isCapture
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.isClose
@@ -37,11 +39,14 @@ import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Compani
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.listeners
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.requests
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.requiredParameters
+import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.requiredPhysicalParameters
 import androidx.camera.camera2.pipe.testing.FakeFrameInfo
 import androidx.camera.camera2.pipe.testing.FakeImage
 import androidx.camera.camera2.pipe.testing.FakeMetadata.Companion.TEST_KEY
+import androidx.camera.camera2.pipe.testing.FakeMetadata.Companion.TEST_KEY_ABSENT
 import androidx.camera.camera2.pipe.testing.FakeSurfaces
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
+import androidx.camera.common.CameraId
 import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
@@ -1657,4 +1662,55 @@ class GraphLoopTest {
             verify(mockListener, times(1)).onAborted(reprocessingRequest)
             verify(requestListener1, times(1)).onAborted(reprocessingRequest)
         }
+
+    @Test
+    fun physicalParametersForwardedAcrossRepeatingCaptureAndTrigger() = testScope.runTest {
+        val physicalCam = CameraId("5")
+        val defaultPhysical = mapOf(physicalCam to mapOf<Any, Any?>(TEST_KEY to 1))
+        val requiredPhysical = mapOf(physicalCam to mapOf<Any, Any?>(TEST_KEY_ABSENT to 2))
+        val physicalGraphLoop =
+            GraphLoop(
+                cameraGraphId = CameraGraphId.nextId(),
+                defaultParameters = emptyMap<Any, Any?>(),
+                defaultPhysicalParameters = defaultPhysical,
+                requiredParameters = emptyMap<Any, Any?>(),
+                requiredPhysicalParameters = requiredPhysical,
+                requiredListeners = listOf(mockListener),
+                listeners = emptyList(),
+                shutdownScope = testScope,
+                dispatcher = testDispatcher,
+            )
+
+        physicalGraphLoop.requestProcessor = grp1
+        physicalGraphLoop.repeatingRequest = request1
+        advanceUntilIdle()
+
+        // Update physical parameters only (logical parameters unchanged) -> must reissue repeating.
+        val graphPhysical = mapOf(physicalCam to mapOf<Any, Any?>(TEST_KEY to 3))
+        physicalGraphLoop.graphParameters = GraphParameters(physicalParameters = graphPhysical)
+        physicalGraphLoop.submit(listOf(request2))
+        physicalGraphLoop.trigger(mapOf<Any, Any?>(TEST_KEY to 4))
+        advanceUntilIdle()
+
+        // Event 0: initial repeating; Event 1: reissued repeating; Event 2: capture; Event 3:
+        // trigger.
+        assertThat(csp1.events).hasSize(4)
+
+        assertThat(csp1.events[0].isRepeating).isTrue()
+        assertThat(csp1.events[0].defaultPhysicalParameters).isEqualTo(defaultPhysical)
+        assertThat(csp1.events[0].graphPhysicalParameters).isEmpty()
+        assertThat(csp1.events[0].requiredPhysicalParameters).isEqualTo(requiredPhysical)
+
+        for (idx in 1..3) {
+            assertThat(csp1.events[idx].defaultPhysicalParameters).isEqualTo(defaultPhysical)
+            assertThat(csp1.events[idx].graphPhysicalParameters).isEqualTo(graphPhysical)
+            assertThat(csp1.events[idx].requiredPhysicalParameters).isEqualTo(requiredPhysical)
+        }
+        assertThat(csp1.events[1].isRepeating).isTrue()
+        assertThat(csp1.events[2].isCapture).isTrue()
+        assertThat(csp1.events[3].isCapture).isTrue()
+        assertThat(csp1.events[3].requiredParameters).containsEntry(TEST_KEY, 4)
+
+        physicalGraphLoop.close()
+    }
 }

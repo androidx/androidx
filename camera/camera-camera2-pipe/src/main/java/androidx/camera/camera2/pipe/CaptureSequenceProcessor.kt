@@ -17,8 +17,10 @@
 package androidx.camera.camera2.pipe
 
 import androidx.annotation.RestrictTo
+import androidx.camera.common.CameraId
 
 /** Create and submit [CaptureSequence]s to an active camera instance. */
+@JvmDefaultWithCompatibility
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public interface CaptureSequenceProcessor<
     out TCaptureRequest,
@@ -55,6 +57,41 @@ public interface CaptureSequenceProcessor<
         sequenceListener: CaptureSequence.CaptureSequenceListener,
         listeners: List<Request.Listener>,
     ): TCaptureSequence?
+
+    /**
+     * Build a [CaptureSequence] instance with per-physical-camera parameter maps.
+     *
+     * By default, delegates to the 7-argument [build] overload for backward compatibility with
+     * implementations that do not handle physical camera parameters.
+     *
+     * @param defaultPhysicalParameters default per-physical-camera parameters from
+     *   [CameraGraph.Config.defaultPhysicalParameters].
+     * @param graphPhysicalParameters persistent graph-wide per-physical-camera parameters from
+     *   [Parameters].
+     * @param requiredPhysicalParameters required per-physical-camera parameters from
+     *   [CameraGraph.Config.requiredPhysicalParameters].
+     */
+    public fun build(
+        isRepeating: Boolean,
+        requests: List<Request>,
+        defaultParameters: Map<*, Any?>,
+        defaultPhysicalParameters: Map<CameraId, Map<*, Any?>>,
+        graphParameters: Map<*, Any?>,
+        graphPhysicalParameters: Map<CameraId, Map<Any, Any?>>,
+        requiredParameters: Map<*, Any?>,
+        requiredPhysicalParameters: Map<CameraId, Map<*, Any?>>,
+        sequenceListener: CaptureSequence.CaptureSequenceListener,
+        listeners: List<Request.Listener>,
+    ): TCaptureSequence? =
+        build(
+            isRepeating = isRepeating,
+            requests = requests,
+            defaultParameters = defaultParameters,
+            graphParameters = graphParameters,
+            requiredParameters = requiredParameters,
+            sequenceListener = sequenceListener,
+            listeners = listeners,
+        )
 
     /** Issue a previously created [CaptureSequence] to the active camera instance. */
     public fun submit(captureSequence: TCaptureSequence): Int?

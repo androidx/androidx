@@ -23,6 +23,7 @@ import androidx.camera.camera2.pipe.CaptureSequence.CaptureSequenceListener
 import androidx.camera.camera2.pipe.CaptureSequenceProcessor
 import androidx.camera.camera2.pipe.Request
 import androidx.camera.camera2.pipe.RequestTemplate
+import androidx.camera.camera2.pipe.StreamGraph
 import androidx.camera.camera2.pipe.StreamId
 import androidx.camera.common.CameraId
 import kotlinx.atomicfu.atomic
@@ -93,6 +94,10 @@ public class FakeCaptureSequenceProcessor(
                 println("Configured surfaceMap for $this")
             }
 
+    public var streamGraph: StreamGraph? = null
+        get() = synchronized(lock) { field }
+        set(value) = synchronized(lock) { field = value }
+
     @Volatile public var throwOnBuild: Boolean = false
 
     @Volatile public var throwOnSubmit: Boolean = false
@@ -111,22 +116,51 @@ public class FakeCaptureSequenceProcessor(
         requiredParameters: Map<*, Any?>,
         sequenceListener: CaptureSequenceListener,
         listeners: List<Request.Listener>,
+    ): FakeCaptureSequence? =
+        build(
+            isRepeating = isRepeating,
+            requests = requests,
+            defaultParameters = defaultParameters,
+            defaultPhysicalParameters = emptyMap(),
+            graphParameters = graphParameters,
+            graphPhysicalParameters = emptyMap(),
+            requiredParameters = requiredParameters,
+            requiredPhysicalParameters = emptyMap(),
+            sequenceListener = sequenceListener,
+            listeners = listeners,
+        )
+
+    override fun build(
+        isRepeating: Boolean,
+        requests: List<Request>,
+        defaultParameters: Map<*, Any?>,
+        defaultPhysicalParameters: Map<CameraId, Map<*, Any?>>,
+        graphParameters: Map<*, Any?>,
+        graphPhysicalParameters: Map<CameraId, Map<Any, Any?>>,
+        requiredParameters: Map<*, Any?>,
+        requiredPhysicalParameters: Map<CameraId, Map<*, Any?>>,
+        sequenceListener: CaptureSequenceListener,
+        listeners: List<Request.Listener>,
     ): FakeCaptureSequence? {
         throwTestExceptionIf(throwOnBuild)
 
         val captureSequence =
             FakeCaptureSequence.create(
-                cameraId,
-                isRepeating,
-                requests,
-                surfaceMap,
-                defaultTemplate,
-                defaultParameters,
-                requiredParameters,
-                graphParameters,
-                listeners,
-                sequenceListener,
-                requestTemplateParameters,
+                cameraId = cameraId,
+                repeating = isRepeating,
+                requests = requests,
+                surfaceMap = surfaceMap,
+                defaultTemplate = defaultTemplate,
+                defaultParameters = defaultParameters,
+                requiredParameters = requiredParameters,
+                graphParameters = graphParameters,
+                listeners = listeners,
+                sequenceListener = sequenceListener,
+                requestTemplateParameters = requestTemplateParameters,
+                defaultPhysicalParameters = defaultPhysicalParameters,
+                graphPhysicalParameters = graphPhysicalParameters,
+                requiredPhysicalParameters = requiredPhysicalParameters,
+                streamGraph = streamGraph,
             )
         synchronized(lock) {
             if (rejectBuild || shutdown || captureSequence == null) {
@@ -236,6 +270,15 @@ public class FakeCaptureSequenceProcessor(
 
         public val Event.graphParameters: Map<*, Any?>
             get() = checkNotNull(captureSequence).graphParameters
+
+        public val Event.defaultPhysicalParameters: Map<CameraId, Map<*, Any?>>
+            get() = checkNotNull(captureSequence).defaultPhysicalParameters
+
+        public val Event.graphPhysicalParameters: Map<CameraId, Map<Any, Any?>>
+            get() = checkNotNull(captureSequence).graphPhysicalParameters
+
+        public val Event.requiredPhysicalParameters: Map<CameraId, Map<*, Any?>>
+            get() = checkNotNull(captureSequence).requiredPhysicalParameters
 
         public val Event.listeners: List<Request.Listener>
             get() = checkNotNull(captureSequence).listeners

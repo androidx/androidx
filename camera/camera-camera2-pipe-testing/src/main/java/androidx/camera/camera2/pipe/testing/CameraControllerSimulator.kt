@@ -113,6 +113,7 @@ public class CameraControllerSimulator(
                     requestTemplateParameters,
                 )
             val graphRequestProcessor = GraphRequestProcessor.from(captureSequenceProcessor)
+            captureSequenceProcessor.streamGraph = streamGraph
             captureSequenceProcessor.surfaceMap =
                 checkNotNull(currentSurfaceMap) { "Surfaces have not been initialized!" }
             currentCaptureSequenceProcessor = captureSequenceProcessor

@@ -32,6 +32,7 @@ import androidx.camera.camera2.pipe.config.ForCameraGraph
 import androidx.camera.camera2.pipe.core.Log.debug
 import androidx.camera.camera2.pipe.core.Log.info
 import androidx.camera.camera2.pipe.core.Threads
+import androidx.camera.common.CameraId
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -81,6 +82,7 @@ internal interface GraphProcessor {
     fun updateGraphParameters(
         parameters: Map<*, Any?>,
         listeners: List<Request.Listener> = emptyList(),
+        physicalParameters: Map<CameraId, Map<Any, Any?>> = emptyMap(),
     )
 
     /** Update [androidx.camera.camera2.pipe.Parameters] changes to current repeating request. */
@@ -153,7 +155,9 @@ constructor(
             GraphLoop(
                 cameraGraphId = cameraGraphId,
                 defaultParameters = defaultParameters,
+                defaultPhysicalParameters = cameraGraphConfig.defaultPhysicalParameters,
                 requiredParameters = requiredParameters,
+                requiredPhysicalParameters = cameraGraphConfig.requiredPhysicalParameters,
                 requiredListeners = graphListeners + listOfNotNull(captureLimiter),
                 listeners = listOfNotNull(graphListener3A, captureLimiter),
                 shutdownScope = threads.cameraPipeScope,
@@ -252,8 +256,9 @@ constructor(
     override fun updateGraphParameters(
         parameters: Map<*, Any?>,
         listeners: List<Request.Listener>,
+        physicalParameters: Map<CameraId, Map<Any, Any?>>,
     ) {
-        graphLoop.graphParameters = GraphParameters(parameters, listeners)
+        graphLoop.graphParameters = GraphParameters(parameters, listeners, physicalParameters)
     }
 
     override fun update3AParameters(parameters: Map<*, Any?>) {
