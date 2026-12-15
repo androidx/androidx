@@ -126,6 +126,13 @@ data class ViewfinderTestScope(
     override val coroutineContext: CoroutineContext,
     private var attached: Boolean = false,
 ) : CoroutineScope {
+    fun attachViewfinder() {
+        if (!attached) {
+            activityScenario.onActivity { activity -> activity.setContentView(viewfinder) }
+            attached = true
+        }
+    }
+
     fun detachViewfinder() {
         if (attached) {
             activityScenario.onActivity {

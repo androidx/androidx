@@ -129,14 +129,20 @@ final class SurfaceViewImplementation extends ViewfinderImplementation {
                                 format
                         );
 
+                Surface activeSurface = surfaceControl.newSurface();
+                // Only release the surface if it was created from SurfaceControl. On API < 29,
+                // SurfaceControlCompat is a stub and the surface comes from SurfaceView's
+                // SurfaceHolder, whose lifecycle is owned by SurfaceView.
+                boolean ownsSurface = activeSurface != null;
                 mActiveSurface = new RefCounted<>(false, (surface) -> {
-                    surface.release();
+                    if (ownsSurface) {
+                        surface.release();
+                    }
                     surfaceControl.release();
                     rotationSurfaceControl.release();
                     return Unit.INSTANCE;
                 });
 
-                Surface activeSurface = surfaceControl.newSurface();
                 if (activeSurface != null) {
                     mActiveSurface.initialize(activeSurface);
                 } else {
