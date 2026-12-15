@@ -18,7 +18,7 @@ import kotlin.Suppress
 
 @Generated("androidx.appfunctions.compiler.AppFunctionCompiler")
 @OptIn(ExperimentalAppFunctionsApi::class)
-public class `$GlobalSignature_HandleAppFunctionRequestAdapter` : HandleAppFunctionRequestAdapter<GlobalSignature> {
+public class GlobalSignature_HandleAppFunctionRequestAdapter : HandleAppFunctionRequestAdapter<GlobalSignature> {
   override val functionIdentifier: String = "com.test.GlobalSignature#doSomething"
 
   override fun adapt(instance: GlobalSignature): HandleAppFunctionRequest = HandleAppFunctionRequest(

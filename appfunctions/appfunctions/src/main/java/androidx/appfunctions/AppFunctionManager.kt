@@ -571,7 +571,7 @@ public constructor(
         try {
             @Suppress("UNCHECKED_CAST")
             return interfaceClass.findImpl(
-                prefix = "$",
+                prefix = "",
                 suffix = "_HandleAppFunctionRequestAdapter",
             ) as HandleAppFunctionRequestAdapter<T>
         } catch (e: Exception) {
