@@ -39,8 +39,8 @@ public class PictureInPictureModeChangedInfo(
      * with the new picture-in-picture mode applied.
      *
      * @param isInPictureInPictureMode True if the activity is in picture-in-picture mode.
-     * @param newConfig The new configuration of the activity with the state {@param
-     *   isInPictureInPictureMode}.
+     * @param newConfig The new configuration of the activity with the state
+     *   [isInPictureInPictureMode].
      */
     @RequiresApi(26)
     public constructor(

@@ -41,8 +41,7 @@ public object MultiProcessDataStoreFactory {
      * immutability guarantees, a simple API and efficient serialization.
      *
      * @param storage Storage to handle file reads and writes used with DataStore. The type T must
-     *   be immutable. The storage must operate on the same file as the one passed in {@link
-     *   produceFile}.
+     *   be immutable. The storage must operate on the same file as the one passed in `produceFile`.
      * @param corruptionHandler The [ReplaceFileCorruptionHandler] is invoked if DataStore
      *   encounters a [CorruptionException] when attempting to read data. CorruptionExceptions are
      *   thrown by serializers when data can not be de-serialized.
@@ -80,8 +79,7 @@ public object MultiProcessDataStoreFactory {
      *
      * @param serializer Serializer for the type T used with DataStore. The type T must be
      *   immutable.
-     * @param corruptionHandler The {@link
-     *   androidx.datastore.core.handlers.ReplaceFileCorruptionHandler} is invoked if DataStore
+     * @param corruptionHandler The [ReplaceFileCorruptionHandler] is invoked if DataStore
      *   encounters a [CorruptionException] when attempting to read data. CorruptionExceptions are
      *   thrown by serializers when data can not be de-serialized.
      * @param migrations Migrations are run before any access to data can occur. Migrations must be

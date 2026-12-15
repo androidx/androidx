@@ -160,7 +160,7 @@ public interface SupportSQLiteDatabase : Closeable {
     )
 
     /**
-     * Begins a transaction in read-only mode with a {@link SQLiteTransactionListener} listener. The
+     * Begins a transaction in read-only mode with a [SQLiteTransactionListener] listener. The
      * database may not be modified inside a read-only transaction otherwise a
      * [android.database.sqlite.SQLiteDatabaseLockedException] might be thrown.
      *

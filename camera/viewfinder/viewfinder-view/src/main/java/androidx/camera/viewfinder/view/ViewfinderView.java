@@ -232,24 +232,24 @@ public final class ViewfinderView extends FrameLayout {
      * <p> The result is a {@link ListenableFuture} of {@link ViewfinderSurfaceSession}, which
      * provides the functionality to attach listeners and propagate exceptions.
      *
-     * <pre>{@code
+     * <pre><code>
      * ViewfinderSurfaceRequest request = new ViewfinderSurfaceRequest(width, height);
      *
-     * ListenableFuture<ViewfinderSurfaceSession> sessionFuture =
+     * ListenableFuture&lt;ViewfinderSurfaceSession&gt; sessionFuture =
      *     mViewfinder.requestSurfaceSessionAsync(request);
      *
-     * Futures.addCallback(sessionFuture, new FutureCallback<ViewfinderSurfaceSession>() {
-     *     {@literal @}Override
-     *     public void onSuccess({@literal @}Nullable ViewfinderSurfaceSession session) {
+     * Futures.addCallback(sessionFuture, new FutureCallback&lt;ViewfinderSurfaceSession&gt;() {
+     *     &#64;Override
+     *     public void onSuccess(&#64;Nullable ViewfinderSurfaceSession session) {
      *         if (session != null) {
      *             createCaptureSession(session);
      *         }
      *     }
      *
-     *     {@literal @}Override
+     *     &#64;Override
      *     public void onFailure(Throwable t) {}
      * }, ContextCompat.getMainExecutor(getContext()));
-     * }</pre>
+     * </code></pre>
      *
      * <p> If the source will produce frames that are rotated, mirrored, or require a crop, relative
      * to the display orientation, use {@link #setTransformationInfo(TransformationInfo)}.

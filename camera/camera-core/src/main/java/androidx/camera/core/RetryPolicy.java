@@ -54,7 +54,7 @@ import java.lang.annotation.RetentionPolicy;
  *
  * <p>Examples of configuring the {@link RetryPolicy}:
  * <pre>{@code
- * // Configuring {@link RetryPolicy#RETRY_UNAVAILABLE_CAMERA} to the CameraXConfig
+ * // Configuring RetryPolicy.RETRY_UNAVAILABLE_CAMERA to the CameraXConfig
  * ProcessCameraProvider.configureInstance(
  *    CameraXConfig.Builder.fromConfig(Camera2Config.defaultConfig())
  *      .setCameraProviderInitRetryPolicy(RetryPolicy.RETRY_UNAVAILABLE_CAMERA)

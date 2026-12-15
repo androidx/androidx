@@ -70,8 +70,8 @@ public open class DynamicNavHostFragment : NavHostFragment() {
     public companion object {
 
         /**
-         * Create a new [DynamicNavHostFragment] instance with an inflated {@link NavGraph}
-         * resource.
+         * Create a new [DynamicNavHostFragment] instance with an inflated
+         * [androidx.navigation.NavGraph] resource.
          *
          * @param graphResId Resource id of the navigation graph to inflate.
          * @param startDestinationArgs Arguments to send to the start destination of the graph.

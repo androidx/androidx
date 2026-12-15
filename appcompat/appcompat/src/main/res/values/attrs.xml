@@ -1003,7 +1003,7 @@
               If both this attribute and {@code titleMargin} are specified, then this
               attribute takes precedence. Margin values should be positive. -->
         <attr name="titleMarginBottom" format="dimension" />
-        <!-- {@deprecated Use titleMargin} -->
+        <!-- @deprecated Use titleMargin -->
         <attr name="titleMargins" format="dimension" />
         <attr name="contentInsetStart" />
         <attr name="contentInsetEnd" />

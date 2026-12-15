@@ -69,8 +69,8 @@ private constructor(
     }
 
     /**
-     * Returns true if the user has any candidate credentials for the given {@code credentialType},
-     * and false otherwise.
+     * Returns true if the user has any candidate credentials for the given `credentialType`, and
+     * false otherwise.
      *
      * Note: this API will always return false at API level < 34.
      */

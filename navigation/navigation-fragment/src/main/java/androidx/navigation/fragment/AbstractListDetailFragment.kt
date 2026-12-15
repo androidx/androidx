@@ -59,8 +59,7 @@ public abstract class AbstractListDetailFragment : Fragment() {
     /**
      * Return the [NavHostFragment] this fragment uses
      *
-     * @throws IllegalStateException if the NavHostFragment has not been created by
-     *   {@link #onCreateView}.
+     * @throws IllegalStateException if the NavHostFragment has not been created by [onCreateView].
      */
     public val detailPaneNavHostFragment: NavHostFragment
         get() {

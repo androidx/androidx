@@ -30,7 +30,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
  * Returns an existing
  * [HiltViewModel](https://dagger.dev/api/latest/dagger/hilt/android/lifecycle/HiltViewModel)
  * -annotated [ViewModel] or creates a new one scoped to the current navigation graph present on the
- * {@link NavController} back stack.
+ * [androidx.navigation.NavController] back stack.
  *
  * If no navigation graph is currently present then the current scope will be used, usually, a
  * fragment or an activity.
@@ -59,7 +59,8 @@ public inline fun <reified VM : ViewModel> hiltViewModel(
  * Returns an existing
  * [HiltViewModel](https://dagger.dev/api/latest/dagger/hilt/android/lifecycle/HiltViewModel)
  * -annotated [ViewModel] with an [@AssistedInject]-annotated constructor or creates a new one
- * scoped to the current navigation graph present on the {@link NavController} back stack.
+ * scoped to the current navigation graph present on the [androidx.navigation.NavController] back
+ * stack.
  *
  * If no navigation graph is currently present then the current scope will be used, usually, a
  * fragment or an activity.

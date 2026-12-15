@@ -73,12 +73,12 @@ public final class PackageInfoCompat {
      * </note>
      *
      * @param packageManager The {@link PackageManager} instance to query against.
-     * @param packageName    The package to query the {@param packageManager} for. Query by app
+     * @param packageName    The package to query the {@code packageManager} for. Query by app
      *                       UID is only supported by manually choosing a package name
      *                       returned in {@link PackageManager#getPackagesForUid(int)}.
      * @return an array of certificates the app is signed with
      * @throws PackageManager.NameNotFoundException if the package cannot be found through the
-     *                                              provided {@param packageManager}
+     *                                              provided {@code packageManager}
      */
     @SuppressWarnings("deprecation")
     public static @NonNull List<Signature> getSignatures(@NonNull PackageManager packageManager,
@@ -114,7 +114,7 @@ public final class PackageInfoCompat {
      * SHA-256 bytes.
      *
      * @param packageManager      The {@link PackageManager} instance to query against.
-     * @param packageName         The package to query the {@param packageManager} for. Query by
+     * @param packageName         The package to query the {@code packageManager} for. Query by
      *                            app UID is only supported by manually choosing a package name
      *                            returned in {@link PackageManager#getPackagesForUid(int)}.
      * @param certificatesAndType The bytes of the certificate mapped to the type, either
@@ -131,7 +131,7 @@ public final class PackageInfoCompat {
      * @return true if the package is considered signed by the given certificate set, or false
      * otherwise
      * @throws PackageManager.NameNotFoundException if the package cannot be found through the
-     *                                              provided {@param packageManager}
+     *                                              provided {@code packageManager}
      */
     public static boolean hasSignatures(@NonNull PackageManager packageManager,
             @NonNull String packageName,

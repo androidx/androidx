@@ -603,8 +603,8 @@ public class Configuration internal constructor(builder: Builder) {
 
         /**
          * Specifies a `Consumer<Throwable>` that can be used to intercept exceptions caused when
-         * trying to initialize {@link WorkManager}, that usually happens when WorkManager cannot
-         * access its internal datastore.
+         * trying to initialize [WorkManager], that usually happens when WorkManager cannot access
+         * its internal datastore.
          *
          * This exception handler will be invoked on a thread bound to [Configuration.taskExecutor].
          *

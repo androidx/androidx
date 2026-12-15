@@ -38,8 +38,7 @@ public class MultiWindowModeChangedInfo(
      * the new multi-window mode applied.
      *
      * @param isInMultiWindowMode True if the activity is in multi-window mode.
-     * @param newConfig The new configuration of the activity with the state {@param
-     *   isInMultiWindowMode}.
+     * @param newConfig The new configuration of the activity with the state [isInMultiWindowMode].
      */
     @RequiresApi(26)
     public constructor(
