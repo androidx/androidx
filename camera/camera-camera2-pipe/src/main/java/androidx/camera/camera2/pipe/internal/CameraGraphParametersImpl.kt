@@ -18,6 +18,7 @@ package androidx.camera.camera2.pipe.internal
 
 import android.hardware.camera2.CaptureRequest
 import androidx.annotation.GuardedBy
+import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.CameraTimestamp
 import androidx.camera.camera2.pipe.FrameInfo
 import androidx.camera.camera2.pipe.ParameterUpdateListener
@@ -30,6 +31,7 @@ import androidx.camera.camera2.pipe.config.ForCameraGraph
 import androidx.camera.camera2.pipe.core.Log.warn
 import androidx.camera.camera2.pipe.graph.GraphProcessor
 import androidx.camera.common.CameraFrameNumber
+import androidx.camera.common.CameraId
 import androidx.camera.common.Metadata
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -47,17 +49,31 @@ internal constructor(
     private val sessionLock: GraphSessionLock,
     private val graphProcessor: GraphProcessor,
     @ForCameraGraph private val graphScope: CoroutineScope,
+    graphConfig: CameraGraph.Config,
 ) : Parameters {
+    private val logicalCameraId: CameraId = graphConfig.camera
+    private val configuredPhysicalCameras: Set<CameraId> = buildSet {
+        for (stream in graphConfig.streams) {
+            for (output in stream.outputs) {
+                val outputCamera = output.camera
+                if (outputCamera != null && outputCamera != logicalCameraId) {
+                    add(outputCamera)
+                }
+            }
+        }
+    }
+
     private val lock = Any()
 
     @GuardedBy("lock") private val parameters = mutableMapOf<Any, Any?>()
-    @GuardedBy("lock") private val listeners = mutableListOf<ParameterUpdateRequestListener>()
     @GuardedBy("lock")
-    private val listenerMap = mutableMapOf<CaptureRequest.Key<*>, Request.Listener>()
+    private val physicalParameters = mutableMapOf<CameraId, MutableMap<Any, Any?>>()
+    @GuardedBy("lock") private val listeners = mutableListOf<ParameterUpdateRequestListener>()
+    @GuardedBy("lock") private val listenerMap = mutableMapOf<ParameterKey, Request.Listener>()
     /**
-     * It tracks if the [parameters] map contains changes that have not been applied. It is set to
-     * true when we detect changes to [parameters] and is set to false when a snapshot is taken to
-     * be sent to the graphProcessor.
+     * It tracks if the [parameters] or [physicalParameters] maps contain changes that have not been
+     * applied. It is set to true when we detect changes and is set to false when a snapshot is
+     * taken to be sent to the graphProcessor.
      */
     @GuardedBy("lock") private var dirty = false
 
@@ -69,12 +85,36 @@ internal constructor(
     public override operator fun <T : Any> get(key: Metadata.Key<T>): T? =
         synchronized(lock) { parameters[key] as T? }
 
+    @Suppress("UNCHECKED_CAST")
+    public override operator fun <T> get(camera: CameraId, key: CaptureRequest.Key<T>): T? {
+        validatePhysicalCamera(camera)
+        return synchronized(lock) { physicalParameters[camera]?.get(key) as T? }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    public override operator fun <T : Any> get(camera: CameraId, key: Metadata.Key<T>): T? {
+        validatePhysicalCamera(camera)
+        return synchronized(lock) { physicalParameters[camera]?.get(key) as T? }
+    }
+
     public override operator fun <T : Any> set(key: CaptureRequest.Key<T>, value: T?) {
         setAll(mapOf(key to value))
     }
 
     public override operator fun <T : Any> set(key: Metadata.Key<T>, value: T?) {
         setAll(mapOf(key to value))
+    }
+
+    public override operator fun <T : Any> set(
+        camera: CameraId,
+        key: CaptureRequest.Key<T>,
+        value: T?,
+    ) {
+        setAll(camera, mapOf(key to value))
+    }
+
+    public override operator fun <T : Any> set(camera: CameraId, key: Metadata.Key<T>, value: T?) {
+        setAll(camera, mapOf(key to value))
     }
 
     public override fun setAll(newParameters: Map<Any, Any?>) {
@@ -92,6 +132,74 @@ internal constructor(
         if (invokeUpdate) {
             applyUpdate()
         }
+    }
+
+    public override fun setAll(camera: CameraId, newParameters: Map<Any, Any?>) {
+        validatePhysicalCamera(camera)
+        val invokeUpdate =
+            synchronized(lock) {
+                val modified = modifyPhysical(camera, newParameters)
+                shouldApplyUpdate(modified)
+            }
+        if (invokeUpdate) {
+            applyUpdate()
+        }
+    }
+
+    public override fun setAll(
+        newParameters: Map<Any, Any?>,
+        newPhysicalParameters: Map<CameraId, Map<Any, Any?>>,
+    ) {
+        for (camera in newPhysicalParameters.keys) {
+            validatePhysicalCamera(camera)
+        }
+        val invokeUpdate =
+            synchronized(lock) {
+                var modified = false
+                for ((key, value) in newParameters.entries) {
+                    if (modify(parameters, key, value)) {
+                        modified = true
+                    }
+                }
+                for ((camera, cameraParams) in newPhysicalParameters) {
+                    if (modifyPhysical(camera, cameraParams)) {
+                        modified = true
+                    }
+                }
+                shouldApplyUpdate(modified)
+            }
+        if (invokeUpdate) {
+            applyUpdate()
+        }
+    }
+
+    @GuardedBy("lock")
+    private fun modifyPhysical(camera: CameraId, newParameters: Map<Any, Any?>): Boolean {
+        if (newParameters.isEmpty()) {
+            return false
+        }
+        var modified = false
+        val existingMap = physicalParameters[camera]
+        var targetMap = existingMap
+        for ((key, value) in newParameters.entries) {
+            if (key !is CaptureRequest.Key<*> && key !is Metadata.Key<*>) {
+                warn {
+                    "Skipping set physical parameter (camera=$camera, key=$key, value=$value). " +
+                        "$key is not a valid parameter type."
+                }
+                continue
+            }
+            if (targetMap == null) {
+                targetMap = mutableMapOf()
+                physicalParameters[camera] = targetMap
+            }
+            if (targetMap.containsKey(key) && targetMap[key] == value) {
+                continue
+            }
+            targetMap[key] = value
+            modified = true
+        }
+        return modified
     }
 
     @GuardedBy("lock")
@@ -121,10 +229,45 @@ internal constructor(
                     skipListener = true
                     false
                 } else {
-                    val wrappedListener = ParameterUpdateRequestListener(key, listener, this)
+                    val wrappedListener = ParameterUpdateRequestListener(null, key, listener, this)
                     modify(parameters, key, value)
                     listeners.add(wrappedListener)
-                    listenerMap[key] = wrappedListener
+                    listenerMap[ParameterKey(null, key)] = wrappedListener
+                    shouldApplyUpdate(modified = true)
+                }
+            }
+        if (skipListener) {
+            listener.onUpdateSkipped(null)
+        } else if (invokeUpdate) {
+            applyUpdate()
+        }
+    }
+
+    public override fun <T : Any> apply(
+        camera: CameraId,
+        key: CaptureRequest.Key<T>,
+        value: T?,
+        listener: ParameterUpdateListener,
+    ) {
+        validatePhysicalCamera(camera)
+        var skipListener = false
+        val invokeUpdate =
+            synchronized(lock) {
+                val cameraParams = physicalParameters[camera]
+                if (
+                    cameraParams != null &&
+                        cameraParams.containsKey(key) &&
+                        cameraParams[key] == value
+                ) {
+                    skipListener = true
+                    false
+                } else {
+                    val wrappedListener =
+                        ParameterUpdateRequestListener(camera, key, listener, this)
+                    val targetMap = physicalParameters.getOrPut(camera) { mutableMapOf() }
+                    modify(targetMap, key, value)
+                    listeners.add(wrappedListener)
+                    listenerMap[ParameterKey(camera, key)] = wrappedListener
                     shouldApplyUpdate(modified = true)
                 }
             }
@@ -136,16 +279,18 @@ internal constructor(
     }
 
     // A listener is purged (meaning it receives an onUpdateSkipped callback and is removed) only
-    // when it is superseded by a newer apply() call for the same parameter key before it ever gets
-    // a chance to be sent to the camera framework.
+    // when it is superseded by a newer apply() call for the same parameter key (and camera) before
+    // it ever gets a chance to be sent to the camera framework.
     //
     // This avoids premature updates to the listener collection and prevents accidental listener
     // removal when apply() and other lifecycle methods are called in rapid succession.
     internal fun removeAndPurgePriors(
+        camera: CameraId?,
         key: CaptureRequest.Key<*>,
         listener: ParameterUpdateRequestListener,
     ) {
         val listenersToPurge = mutableSetOf<ParameterUpdateRequestListener>()
+        val parameterKey = ParameterKey(camera, key)
         synchronized(lock) {
             val iterator = listeners.listIterator()
             while (iterator.hasNext()) {
@@ -154,13 +299,13 @@ internal constructor(
                 // listenerMap.
                 if (currentListener == listener) {
                     iterator.remove()
-                    if (listenerMap[key] == listener) {
-                        listenerMap.remove(key)
+                    if (listenerMap[parameterKey] == listener) {
+                        listenerMap.remove(parameterKey)
                     }
                     break
                 }
-                // Only remove the listener with matching Key.
-                if (currentListener.key == key) {
+                // Only remove the listener with matching camera and Key.
+                if (currentListener.camera == camera && currentListener.key == key) {
                     listenersToPurge.add(currentListener)
                     iterator.remove()
                 }
@@ -174,8 +319,26 @@ internal constructor(
     public override fun clear() {
         val invokeUpdate =
             synchronized(lock) {
-                if (parameters.isNotEmpty()) {
+                if (parameters.isNotEmpty() || physicalParameters.isNotEmpty()) {
                     parameters.clear()
+                    physicalParameters.clear()
+                    shouldApplyUpdate(modified = true)
+                } else {
+                    false
+                }
+            }
+
+        if (invokeUpdate) {
+            applyUpdate()
+        }
+    }
+
+    public override fun clear(camera: CameraId) {
+        validatePhysicalCamera(camera)
+        val invokeUpdate =
+            synchronized(lock) {
+                val removed = physicalParameters.remove(camera)
+                if (!removed.isNullOrEmpty()) {
                     shouldApplyUpdate(modified = true)
                 } else {
                     false
@@ -195,20 +358,62 @@ internal constructor(
         return removeAll(setOf(key))
     }
 
+    public override fun <T> remove(camera: CameraId, key: CaptureRequest.Key<T>): Boolean {
+        return removeAll(camera, setOf(key))
+    }
+
+    public override fun <T : Any> remove(camera: CameraId, key: Metadata.Key<T>): Boolean {
+        return removeAll(camera, setOf(key))
+    }
+
     public override fun removeAll(keys: Set<*>): Boolean {
         var modified = false
         val invokeUpdate =
             synchronized(lock) {
-                for (key in keys) {
-                    checkNotNull(key) { "Parameter key should not be null!" }
-                    if (parameters.containsKey(key)) {
-                        parameters.remove(key)
+                modified = removeKeysLocked(parameters, keys)
+                shouldApplyUpdate(modified)
+            }
+        if (invokeUpdate) {
+            applyUpdate()
+        }
+        return modified
+    }
+
+    public override fun removeAll(camera: CameraId, keys: Set<*>): Boolean {
+        validatePhysicalCamera(camera)
+        var modified = false
+        val invokeUpdate =
+            synchronized(lock) {
+                modified = removePhysicalKeysLocked(camera, keys)
+                shouldApplyUpdate(modified)
+            }
+        if (invokeUpdate) {
+            applyUpdate()
+        }
+        return modified
+    }
+
+    public override fun removeAll(keys: Set<*>, physicalKeys: Map<CameraId, Set<*>>): Boolean {
+        for (camera in physicalKeys.keys) {
+            validatePhysicalCamera(camera)
+        }
+        for (key in keys) {
+            checkNotNull(key) { "Parameter key should not be null!" }
+        }
+        for (cameraKeys in physicalKeys.values) {
+            for (key in cameraKeys) {
+                checkNotNull(key) { "Parameter key should not be null!" }
+            }
+        }
+        var modified = false
+        val invokeUpdate =
+            synchronized(lock) {
+                if (removeKeysLocked(parameters, keys)) {
+                    modified = true
+                }
+                for ((camera, cameraKeys) in physicalKeys) {
+                    if (removePhysicalKeysLocked(camera, cameraKeys)) {
                         modified = true
-                    }
-                    if (key !is CaptureRequest.Key<*> && key !is Metadata.Key<*>) {
-                        warn {
-                            "Skipping removing parameter with key $key. $key is not a valid parameter type."
-                        }
                     }
                 }
                 shouldApplyUpdate(modified)
@@ -218,6 +423,76 @@ internal constructor(
         }
         return modified
     }
+
+    @GuardedBy("lock")
+    private fun removeKeysLocked(map: MutableMap<Any, Any?>, keys: Set<*>): Boolean {
+        var modified = false
+        for (key in keys) {
+            checkNotNull(key) { "Parameter key should not be null!" }
+            if (map.containsKey(key)) {
+                map.remove(key)
+                modified = true
+            }
+            if (key !is CaptureRequest.Key<*> && key !is Metadata.Key<*>) {
+                warn {
+                    "Skipping removing parameter with key $key. $key is not a valid parameter type."
+                }
+            }
+        }
+        return modified
+    }
+
+    @GuardedBy("lock")
+    private fun removePhysicalKeysLocked(camera: CameraId, keys: Set<*>): Boolean {
+        var modified = false
+        val cameraParams = physicalParameters[camera]
+        for (key in keys) {
+            checkNotNull(key) { "Parameter key should not be null!" }
+            if (cameraParams != null && cameraParams.containsKey(key)) {
+                cameraParams.remove(key)
+                modified = true
+            }
+            if (key !is CaptureRequest.Key<*> && key !is Metadata.Key<*>) {
+                warn {
+                    "Skipping removing physical parameter (camera=$camera, key=$key). " +
+                        "$key is not a valid parameter type."
+                }
+            }
+        }
+        if (cameraParams != null && cameraParams.isEmpty()) {
+            physicalParameters.remove(camera)
+        }
+        return modified
+    }
+
+    private fun validatePhysicalCamera(camera: CameraId) {
+        require(camera != logicalCameraId) {
+            "Cannot use physical parameter API for logical camera $logicalCameraId. " +
+                "Use logical parameter methods instead."
+        }
+        require(camera in configuredPhysicalCameras) {
+            "Physical camera $camera is not configured in this CameraGraph. " +
+                "Configured physical cameras: $configuredPhysicalCameras"
+        }
+    }
+
+    /** Returns a defensive snapshot of all currently stored physical camera parameters. */
+    public fun fetchPhysicalParameters(): Map<CameraId, Map<Any, Any?>> =
+        synchronized(lock) { snapshotPhysicalParametersLocked() }
+
+    @GuardedBy("lock")
+    private fun snapshotPhysicalParametersLocked(): Map<CameraId, Map<Any, Any?>> =
+        if (physicalParameters.isEmpty()) {
+            emptyMap()
+        } else {
+            buildMap(physicalParameters.size) {
+                for ((camera, params) in physicalParameters) {
+                    if (params.isNotEmpty()) {
+                        put(camera, HashMap(params))
+                    }
+                }
+            }
+        }
 
     // We should apply the update only if we the parameters are modified, and we are the one setting
     // dirty to true. If the dirty was already true then someone else should "flush" the parameters
@@ -241,6 +516,7 @@ internal constructor(
     // Note: this must be called only when caller has an active sessionLock token.
     public fun flush() {
         var snapshotListeners: List<Request.Listener> = emptyList()
+        var snapshotPhysical: Map<CameraId, Map<Any, Any?>> = emptyMap()
         val snapshot =
             synchronized(lock) {
                 if (!dirty) {
@@ -248,13 +524,17 @@ internal constructor(
                 }
                 dirty = false
                 snapshotListeners = listenerMap.values.toList()
+                snapshotPhysical = snapshotPhysicalParametersLocked()
                 HashMap(parameters)
             }
-        graphProcessor.updateGraphParameters(snapshot, snapshotListeners)
+        graphProcessor.updateGraphParameters(snapshot, snapshotListeners, snapshotPhysical)
     }
+
+    private data class ParameterKey(val camera: CameraId?, val key: CaptureRequest.Key<*>)
 }
 
 internal class ParameterUpdateRequestListener(
+    val camera: CameraId?,
     val key: CaptureRequest.Key<*>,
     val clientListener: ParameterUpdateListener,
     private val cameraGraphParameters: CameraGraphParametersImpl,
@@ -285,7 +565,7 @@ internal class ParameterUpdateRequestListener(
     ) {
         if (completed.compareAndSet(false, true)) {
             clientListener.onUpdateCompleted(requestMetadata, frameNumber, result)
-            cameraGraphParameters.removeAndPurgePriors(key, this)
+            cameraGraphParameters.removeAndPurgePriors(camera, key, this)
         }
     }
 

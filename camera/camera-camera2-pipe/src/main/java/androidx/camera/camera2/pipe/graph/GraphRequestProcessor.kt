@@ -25,6 +25,7 @@ import androidx.camera.camera2.pipe.Request
 import androidx.camera.camera2.pipe.compat.ObjectUnavailableException
 import androidx.camera.camera2.pipe.core.Debug
 import androidx.camera.camera2.pipe.core.Log
+import androidx.camera.common.CameraId
 import kotlinx.atomicfu.atomic
 
 internal val graphRequestProcessorIds = atomic(0)
@@ -115,8 +116,11 @@ private constructor(
         isRepeating: Boolean,
         requests: List<Request>,
         defaultParameters: Map<*, Any?>,
+        defaultPhysicalParameters: Map<CameraId, Map<*, Any?>> = emptyMap(),
         graphParameters: Map<*, Any?>,
+        graphPhysicalParameters: Map<CameraId, Map<Any, Any?>> = emptyMap(),
         requiredParameters: Map<*, Any?>,
+        requiredPhysicalParameters: Map<CameraId, Map<*, Any?>> = emptyMap(),
         listeners: List<Request.Listener>,
     ): Boolean {
         // Reject incoming requests if this instance has been stopped or closed.
@@ -129,13 +133,16 @@ private constructor(
         val captureSequence =
             Debug.trace("CXCP#buildCaptureSequence") {
                 captureSequenceProcessor.build(
-                    isRepeating,
-                    requests,
-                    defaultParameters,
-                    graphParameters,
-                    requiredParameters,
-                    activeBurstListener,
-                    listeners,
+                    isRepeating = isRepeating,
+                    requests = requests,
+                    defaultParameters = defaultParameters,
+                    defaultPhysicalParameters = defaultPhysicalParameters,
+                    graphParameters = graphParameters,
+                    graphPhysicalParameters = graphPhysicalParameters,
+                    requiredParameters = requiredParameters,
+                    requiredPhysicalParameters = requiredPhysicalParameters,
+                    sequenceListener = activeBurstListener,
+                    listeners = listeners,
                 )
             }
 

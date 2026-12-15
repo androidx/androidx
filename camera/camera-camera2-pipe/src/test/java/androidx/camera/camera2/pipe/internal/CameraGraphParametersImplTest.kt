@@ -16,13 +16,17 @@
 package androidx.camera.camera2.pipe.internal
 
 import android.hardware.camera2.CaptureRequest
+import android.util.Size
+import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.CameraGraphId
+import androidx.camera.camera2.pipe.CameraStream
 import androidx.camera.camera2.pipe.CameraTimestamp
 import androidx.camera.camera2.pipe.FrameInfo
 import androidx.camera.camera2.pipe.ParameterUpdateListener
 import androidx.camera.camera2.pipe.Request
 import androidx.camera.camera2.pipe.RequestFailure
 import androidx.camera.camera2.pipe.RequestMetadata
+import androidx.camera.camera2.pipe.StreamFormat
 import androidx.camera.camera2.pipe.StreamId
 import androidx.camera.camera2.pipe.StrictMode
 import androidx.camera.camera2.pipe.compat.Camera2Quirks
@@ -33,6 +37,7 @@ import androidx.camera.camera2.pipe.testing.FakeCamera2MetadataProvider
 import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.graphParameters
+import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.graphPhysicalParameters
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.isRepeating
 import androidx.camera.camera2.pipe.testing.FakeFrameInfo
 import androidx.camera.camera2.pipe.testing.FakeGraphConfigs
@@ -47,6 +52,7 @@ import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
 import androidx.camera.common.CameraFrameNumber
 import androidx.camera.common.CameraId
+import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -62,8 +68,35 @@ import org.junit.runner.RunWith
 @org.robolectric.annotation.Config(sdk = [org.robolectric.annotation.Config.TARGET_SDK])
 class CameraGraphParametersImplTest {
     private val testScope = TestScope()
+    private val logicalCamera = CameraId("0")
+    private val physicalCamera5 = CameraId("5")
+    private val physicalCamera6 = CameraId("6")
+    private val unconfiguredCamera = CameraId("9")
+    private val multiCameraGraphConfig =
+        CameraGraph.Config(
+            camera = logicalCamera,
+            streams =
+                listOf(
+                    CameraStream.Config.create(Size(640, 480), StreamFormat.YUV_420_888),
+                    CameraStream.Config.create(
+                        Size(640, 480),
+                        StreamFormat.RAW_SENSOR,
+                        camera = physicalCamera5,
+                    ),
+                    CameraStream.Config.create(
+                        Size(640, 480),
+                        StreamFormat.RAW_SENSOR,
+                        camera = physicalCamera6,
+                    ),
+                ),
+        )
     private var parameters =
-        CameraGraphParametersImpl(GraphSessionLock(), FakeGraphProcessor(), testScope)
+        CameraGraphParametersImpl(
+            GraphSessionLock(),
+            FakeGraphProcessor(),
+            testScope,
+            multiCameraGraphConfig,
+        )
 
     private val cameraMetadata =
         FakeCameraMetadata.fromTemplate(template = HighEndDeviceTemplate, cameraId = CameraId("0"))
@@ -146,7 +179,13 @@ class CameraGraphParametersImplTest {
         graphProcessor.onGraphStarted(grp1)
         graphProcessor.repeatingRequest = request1
 
-        val parameters = CameraGraphParametersImpl(GraphSessionLock(), graphProcessor, testScope)
+        val parameters =
+            CameraGraphParametersImpl(
+                GraphSessionLock(),
+                graphProcessor,
+                testScope,
+                multiCameraGraphConfig,
+            )
         parameters[TEST_KEY] = 42
         advanceUntilIdle()
 
@@ -161,7 +200,13 @@ class CameraGraphParametersImplTest {
         graphProcessor.onGraphStarted(grp1)
         graphProcessor.repeatingRequest = request1
 
-        val parameters = CameraGraphParametersImpl(GraphSessionLock(), graphProcessor, testScope)
+        val parameters =
+            CameraGraphParametersImpl(
+                GraphSessionLock(),
+                graphProcessor,
+                testScope,
+                multiCameraGraphConfig,
+            )
 
         parameters[TEST_KEY] = 1
         parameters[TEST_KEY] = 2
@@ -179,7 +224,13 @@ class CameraGraphParametersImplTest {
         graphProcessor.onGraphStarted(grp1)
         graphProcessor.repeatingRequest = request1
 
-        val parameters = CameraGraphParametersImpl(GraphSessionLock(), graphProcessor, testScope)
+        val parameters =
+            CameraGraphParametersImpl(
+                GraphSessionLock(),
+                graphProcessor,
+                testScope,
+                multiCameraGraphConfig,
+            )
         parameters[TEST_KEY] = 42
 
         parameters.flush()
@@ -197,7 +248,8 @@ class CameraGraphParametersImplTest {
 
         val lock = GraphSessionLock()
         val token = lock.tryAcquireToken()!!
-        val parameters = CameraGraphParametersImpl(lock, graphProcessor, testScope)
+        val parameters =
+            CameraGraphParametersImpl(lock, graphProcessor, testScope, multiCameraGraphConfig)
 
         val eventsBeforeFlush = csp1.events.size
 
@@ -218,7 +270,13 @@ class CameraGraphParametersImplTest {
         graphProcessor.onGraphStarted(grp1)
         graphProcessor.repeatingRequest = request1
         advanceUntilIdle()
-        val parameters = CameraGraphParametersImpl(GraphSessionLock(), graphProcessor, testScope)
+        val parameters =
+            CameraGraphParametersImpl(
+                GraphSessionLock(),
+                graphProcessor,
+                testScope,
+                multiCameraGraphConfig,
+            )
 
         parameters.apply(CAPTURE_REQUEST_KEY, 42, listener1)
         advanceUntilIdle()
@@ -240,7 +298,13 @@ class CameraGraphParametersImplTest {
         graphProcessor.onGraphStarted(grp1)
         graphProcessor.repeatingRequest = request1
         advanceUntilIdle()
-        val parameters = CameraGraphParametersImpl(GraphSessionLock(), graphProcessor, testScope)
+        val parameters =
+            CameraGraphParametersImpl(
+                GraphSessionLock(),
+                graphProcessor,
+                testScope,
+                multiCameraGraphConfig,
+            )
 
         parameters.apply(CAPTURE_REQUEST_KEY, 42, listener1)
         advanceUntilIdle()
@@ -260,7 +324,13 @@ class CameraGraphParametersImplTest {
         graphProcessor.onGraphStarted(grp1)
         graphProcessor.repeatingRequest = request1
         advanceUntilIdle()
-        val parameters = CameraGraphParametersImpl(GraphSessionLock(), graphProcessor, testScope)
+        val parameters =
+            CameraGraphParametersImpl(
+                GraphSessionLock(),
+                graphProcessor,
+                testScope,
+                multiCameraGraphConfig,
+            )
 
         parameters.apply(CAPTURE_REQUEST_KEY, 42, listener1)
         advanceUntilIdle()
@@ -284,7 +354,12 @@ class CameraGraphParametersImplTest {
             graphProcessor.repeatingRequest = request1
             advanceUntilIdle()
             val parameters =
-                CameraGraphParametersImpl(GraphSessionLock(), graphProcessor, testScope)
+                CameraGraphParametersImpl(
+                    GraphSessionLock(),
+                    graphProcessor,
+                    testScope,
+                    multiCameraGraphConfig,
+                )
 
             parameters.apply(CAPTURE_REQUEST_KEY, 42, listener1)
             parameters.apply(CAPTURE_REQUEST_KEY, 43, listener2)
@@ -312,7 +387,13 @@ class CameraGraphParametersImplTest {
         graphProcessor.onGraphStarted(grp1)
         graphProcessor.repeatingRequest = request1
         advanceUntilIdle()
-        val parameters = CameraGraphParametersImpl(GraphSessionLock(), graphProcessor, testScope)
+        val parameters =
+            CameraGraphParametersImpl(
+                GraphSessionLock(),
+                graphProcessor,
+                testScope,
+                multiCameraGraphConfig,
+            )
 
         parameters.apply(CAPTURE_REQUEST_KEY, 42, listener1)
         advanceUntilIdle()
@@ -343,7 +424,13 @@ class CameraGraphParametersImplTest {
         graphProcessor.onGraphStarted(grp1)
         graphProcessor.repeatingRequest = request1
         advanceUntilIdle()
-        val parameters = CameraGraphParametersImpl(GraphSessionLock(), graphProcessor, testScope)
+        val parameters =
+            CameraGraphParametersImpl(
+                GraphSessionLock(),
+                graphProcessor,
+                testScope,
+                multiCameraGraphConfig,
+            )
 
         parameters.apply(CAPTURE_REQUEST_KEY, 42, listener1)
         advanceUntilIdle()
@@ -382,7 +469,13 @@ class CameraGraphParametersImplTest {
 
     @Test
     fun apply_thenSet_doesNotPurgePriorListener() = testScope.runTest {
-        val parameters = CameraGraphParametersImpl(GraphSessionLock(), graphProcessor, testScope)
+        val parameters =
+            CameraGraphParametersImpl(
+                GraphSessionLock(),
+                graphProcessor,
+                testScope,
+                multiCameraGraphConfig,
+            )
 
         parameters.apply(CAPTURE_REQUEST_KEY, 42, listener1)
         advanceUntilIdle()
@@ -394,7 +487,13 @@ class CameraGraphParametersImplTest {
 
     @Test
     fun apply_thenRemove_doesNotPurgePriorListener() = testScope.runTest {
-        val parameters = CameraGraphParametersImpl(GraphSessionLock(), graphProcessor, testScope)
+        val parameters =
+            CameraGraphParametersImpl(
+                GraphSessionLock(),
+                graphProcessor,
+                testScope,
+                multiCameraGraphConfig,
+            )
 
         parameters.apply(CAPTURE_REQUEST_KEY, 42, listener1)
         advanceUntilIdle()
@@ -406,7 +505,13 @@ class CameraGraphParametersImplTest {
 
     @Test
     fun apply_thenClear_doesNotPurgePriorListener() = testScope.runTest {
-        val parameters = CameraGraphParametersImpl(GraphSessionLock(), graphProcessor, testScope)
+        val parameters =
+            CameraGraphParametersImpl(
+                GraphSessionLock(),
+                graphProcessor,
+                testScope,
+                multiCameraGraphConfig,
+            )
 
         parameters.apply(CAPTURE_REQUEST_KEY, 42, listener1)
         advanceUntilIdle()
@@ -421,7 +526,13 @@ class CameraGraphParametersImplTest {
         graphProcessor.onGraphStarted(grp1)
         graphProcessor.repeatingRequest = request1
         advanceUntilIdle()
-        val parameters = CameraGraphParametersImpl(GraphSessionLock(), graphProcessor, testScope)
+        val parameters =
+            CameraGraphParametersImpl(
+                GraphSessionLock(),
+                graphProcessor,
+                testScope,
+                multiCameraGraphConfig,
+            )
 
         parameters.apply(CAPTURE_REQUEST_KEY, 42, listener1)
         advanceUntilIdle()
@@ -441,7 +552,13 @@ class CameraGraphParametersImplTest {
         graphProcessor.onGraphStarted(grp1)
         graphProcessor.repeatingRequest = request1
         advanceUntilIdle()
-        val parameters = CameraGraphParametersImpl(GraphSessionLock(), graphProcessor, testScope)
+        val parameters =
+            CameraGraphParametersImpl(
+                GraphSessionLock(),
+                graphProcessor,
+                testScope,
+                multiCameraGraphConfig,
+            )
 
         parameters.apply(CAPTURE_REQUEST_KEY, 42, listener1)
         advanceUntilIdle()
@@ -464,7 +581,13 @@ class CameraGraphParametersImplTest {
         graphProcessor.onGraphStarted(grp1)
         graphProcessor.repeatingRequest = request1
         advanceUntilIdle()
-        val parameters = CameraGraphParametersImpl(GraphSessionLock(), graphProcessor, testScope)
+        val parameters =
+            CameraGraphParametersImpl(
+                GraphSessionLock(),
+                graphProcessor,
+                testScope,
+                multiCameraGraphConfig,
+            )
 
         parameters.apply(CAPTURE_REQUEST_KEY, 42, listener1)
         advanceUntilIdle()
@@ -482,8 +605,214 @@ class CameraGraphParametersImplTest {
         assertThat(listener1.updateRequestSubmitted).isTrue()
     }
 
-    private class FakeParameterUpdateListener(override val key: CaptureRequest.Key<*>) :
-        ParameterUpdateListener {
+    @Test
+    fun physicalGetSetRemoveAndClear_operatesPerCameraIndependently() {
+        parameters[CAPTURE_REQUEST_KEY] = 1
+        parameters[physicalCamera5, CAPTURE_REQUEST_KEY] = 2
+        parameters[physicalCamera5, TEST_KEY] = 42
+        parameters[physicalCamera6, CAPTURE_REQUEST_KEY] = 3
+
+        assertThat(parameters[CAPTURE_REQUEST_KEY]).isEqualTo(1)
+        assertThat(parameters[physicalCamera5, CAPTURE_REQUEST_KEY]).isEqualTo(2)
+        assertThat(parameters[physicalCamera5, TEST_KEY]).isEqualTo(42)
+        assertThat(parameters[physicalCamera6, CAPTURE_REQUEST_KEY]).isEqualTo(3)
+        assertThat(parameters.fetchPhysicalParameters())
+            .containsExactly(
+                physicalCamera5,
+                mapOf(CAPTURE_REQUEST_KEY to 2, TEST_KEY to 42),
+                physicalCamera6,
+                mapOf(CAPTURE_REQUEST_KEY to 3),
+            )
+
+        assertThat(parameters.remove(physicalCamera5, CAPTURE_REQUEST_KEY)).isTrue()
+        assertThat(parameters.remove(physicalCamera5, CAPTURE_REQUEST_KEY)).isFalse()
+        assertThat(parameters[physicalCamera5, CAPTURE_REQUEST_KEY]).isNull()
+        assertThat(parameters[physicalCamera5, TEST_KEY]).isEqualTo(42)
+        assertThat(parameters[CAPTURE_REQUEST_KEY]).isEqualTo(1)
+
+        assertThat(parameters.remove(physicalCamera5, TEST_KEY)).isTrue()
+        assertThat(parameters.fetchPhysicalParameters()).doesNotContainKey(physicalCamera5)
+
+        parameters.clear(physicalCamera6)
+        assertThat(parameters[physicalCamera6, CAPTURE_REQUEST_KEY]).isNull()
+        assertThat(parameters.fetchPhysicalParameters()).isEmpty()
+        assertThat(parameters[CAPTURE_REQUEST_KEY]).isEqualTo(1)
+    }
+
+    @Test
+    fun clear_clearsBothLogicalAndPhysicalParameters() = testScope.runTest {
+        val fakeGraphProcessor = FakeGraphProcessor()
+        val params =
+            CameraGraphParametersImpl(
+                GraphSessionLock(),
+                fakeGraphProcessor,
+                testScope,
+                multiCameraGraphConfig,
+            )
+        params[CAPTURE_REQUEST_KEY] = 1
+        params[physicalCamera5, CAPTURE_REQUEST_KEY] = 2
+        advanceUntilIdle()
+        assertThat(fakeGraphProcessor.graphPhysicalParameters)
+            .containsExactly(physicalCamera5, mapOf(CAPTURE_REQUEST_KEY to 2))
+
+        params.clear()
+        advanceUntilIdle()
+
+        assertThat(params[CAPTURE_REQUEST_KEY]).isNull()
+        assertThat(params[physicalCamera5, CAPTURE_REQUEST_KEY]).isNull()
+        assertThat(params.fetchPhysicalParameters()).isEmpty()
+        assertThat(fakeGraphProcessor.graphPhysicalParameters).isEmpty()
+    }
+
+    @Test
+    fun atomicSetAllAndRemoveAll_updatesLogicalAndPhysicalTogether() = testScope.runTest {
+        graphProcessor.onGraphStarted(grp1)
+        graphProcessor.repeatingRequest = request1
+        advanceUntilIdle()
+
+        val params =
+            CameraGraphParametersImpl(
+                GraphSessionLock(),
+                graphProcessor,
+                testScope,
+                multiCameraGraphConfig,
+            )
+        val eventsBefore = csp1.events.size
+
+        params.setAll(
+            newParameters = mapOf(CAPTURE_REQUEST_KEY to 1),
+            newPhysicalParameters =
+                mapOf(
+                    physicalCamera5 to mapOf(CAPTURE_REQUEST_KEY to 2, TEST_KEY to 10),
+                    physicalCamera6 to mapOf(TEST_KEY to 20),
+                ),
+        )
+        advanceUntilIdle()
+
+        assertThat(csp1.events.size).isEqualTo(eventsBefore + 1)
+        val setEvent = csp1.events.last()
+        assertThat(setEvent.graphParameters).containsExactly(CAPTURE_REQUEST_KEY, 1)
+        assertThat(setEvent.graphPhysicalParameters)
+            .containsExactly(
+                physicalCamera5,
+                mapOf(CAPTURE_REQUEST_KEY to 2, TEST_KEY to 10),
+                physicalCamera6,
+                mapOf(TEST_KEY to 20),
+            )
+
+        val removed =
+            params.removeAll(
+                keys = setOf(CAPTURE_REQUEST_KEY),
+                physicalKeys =
+                    mapOf(
+                        physicalCamera5 to setOf(CAPTURE_REQUEST_KEY, TEST_KEY),
+                        physicalCamera6 to setOf(TEST_KEY),
+                    ),
+            )
+        advanceUntilIdle()
+
+        assertThat(removed).isTrue()
+        assertThat(params[CAPTURE_REQUEST_KEY]).isNull()
+        assertThat(params.fetchPhysicalParameters()).isEmpty()
+        assertThat(csp1.events.last().graphPhysicalParameters).isEmpty()
+    }
+
+    @Test
+    fun physicalMethods_rejectLogicalAndUnconfiguredCameras() {
+        for (invalidCamera in listOf(logicalCamera, unconfiguredCamera)) {
+            assertThrows<IllegalArgumentException> {
+                parameters[invalidCamera, CAPTURE_REQUEST_KEY]
+            }
+            assertThrows<IllegalArgumentException> { parameters[invalidCamera, TEST_KEY] }
+            assertThrows<IllegalArgumentException> {
+                parameters[invalidCamera, CAPTURE_REQUEST_KEY] = 1
+            }
+            assertThrows<IllegalArgumentException> { parameters[invalidCamera, TEST_KEY] = 1 }
+            assertThrows<IllegalArgumentException> {
+                parameters.setAll(invalidCamera, mapOf(CAPTURE_REQUEST_KEY to 1))
+            }
+            assertThrows<IllegalArgumentException> {
+                parameters.setAll(
+                    mapOf(CAPTURE_REQUEST_KEY to 99),
+                    mapOf(invalidCamera to mapOf(CAPTURE_REQUEST_KEY to 1)),
+                )
+            }
+            assertThrows<IllegalArgumentException> {
+                parameters.apply(invalidCamera, CAPTURE_REQUEST_KEY, 1, listener1)
+            }
+            assertThrows<IllegalArgumentException> {
+                parameters.remove(invalidCamera, CAPTURE_REQUEST_KEY)
+            }
+            assertThrows<IllegalArgumentException> { parameters.remove(invalidCamera, TEST_KEY) }
+            assertThrows<IllegalArgumentException> {
+                parameters.removeAll(invalidCamera, setOf(CAPTURE_REQUEST_KEY))
+            }
+            assertThrows<IllegalArgumentException> {
+                parameters.removeAll(
+                    setOf(CAPTURE_REQUEST_KEY),
+                    mapOf(invalidCamera to setOf(CAPTURE_REQUEST_KEY)),
+                )
+            }
+            assertThrows<IllegalArgumentException> { parameters.clear(invalidCamera) }
+        }
+        // Atomic setAll rejection must not leave partial logical mutation.
+        assertThat(parameters[CAPTURE_REQUEST_KEY]).isNull()
+    }
+
+    @Test
+    fun setAllPhysical_ignoresInvalidKeyTypeWithoutLeavingEmptyCameraMap() {
+        parameters.setAll(physicalCamera5, mapOf("not-a-key" to 123))
+        assertThat(parameters.fetchPhysicalParameters()).isEmpty()
+    }
+
+    @Test
+    fun applyPhysical_isolatesListenersFromLogicalAndOtherPhysicalCameras() = testScope.runTest {
+        graphProcessor.onGraphStarted(grp1)
+        graphProcessor.repeatingRequest = request1
+        advanceUntilIdle()
+
+        val params =
+            CameraGraphParametersImpl(
+                GraphSessionLock(),
+                graphProcessor,
+                testScope,
+                multiCameraGraphConfig,
+            )
+        val logicalListener = FakeParameterUpdateListener(CAPTURE_REQUEST_KEY, camera = null)
+        val cam5Listener1 =
+            FakeParameterUpdateListener(CAPTURE_REQUEST_KEY, camera = physicalCamera5)
+        val cam5Listener2 =
+            FakeParameterUpdateListener(CAPTURE_REQUEST_KEY, camera = physicalCamera5)
+        val cam6Listener =
+            FakeParameterUpdateListener(CAPTURE_REQUEST_KEY, camera = physicalCamera6)
+
+        params.apply(CAPTURE_REQUEST_KEY, 1, logicalListener)
+        params.apply(physicalCamera5, CAPTURE_REQUEST_KEY, 2, cam5Listener1)
+        params.apply(physicalCamera5, CAPTURE_REQUEST_KEY, 3, cam5Listener2)
+        params.apply(physicalCamera6, CAPTURE_REQUEST_KEY, 4, cam6Listener)
+        advanceUntilIdle()
+
+        val submitEvent = csp1.events.filterIsInstance<FakeCaptureSequenceProcessor.Submit>().last()
+        val updateListeners =
+            submitEvent.captureSequence.listeners.filterIsInstance<ParameterUpdateRequestListener>()
+        // Expect 3 active listeners: logical, cam5Listener2 (superseding cam5Listener1), cam6.
+        assertThat(updateListeners.map { it.clientListener })
+            .containsExactly(logicalListener, cam5Listener2, cam6Listener)
+
+        val cam5RequestListener = updateListeners.single { it.clientListener === cam5Listener2 }
+        cam5RequestListener.onComplete(requestMetadata, frameNumber, frameInfo)
+
+        // Only cam5Listener1 is purged; logicalListener and cam6Listener remain untouched.
+        assertThat(cam5Listener1.updateSkipped).isTrue()
+        assertThat(cam5Listener2.updateCompleted).isTrue()
+        assertThat(logicalListener.updateSkipped).isFalse()
+        assertThat(cam6Listener.updateSkipped).isFalse()
+    }
+
+    private class FakeParameterUpdateListener(
+        override val key: CaptureRequest.Key<*>,
+        override val camera: CameraId? = null,
+    ) : ParameterUpdateListener {
         var updateStarted = false
         var updateCompleted = false
         var updateSkipped = false

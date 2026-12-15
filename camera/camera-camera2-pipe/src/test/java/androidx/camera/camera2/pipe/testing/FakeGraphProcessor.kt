@@ -28,6 +28,7 @@ import androidx.camera.camera2.pipe.graph.GraphProcessor
 import androidx.camera.camera2.pipe.graph.GraphRequestProcessor
 import androidx.camera.camera2.pipe.graph.Listener3A
 import androidx.camera.camera2.pipe.putAllMetadata
+import androidx.camera.common.CameraId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -38,6 +39,8 @@ internal class FakeGraphProcessor(
     val graphListener3A: Listener3A = Listener3A(),
     val defaultParameters: Map<*, Any?> = emptyMap<Any, Any?>(),
     val defaultListeners: List<Request.Listener> = emptyList(),
+    val defaultPhysicalParameters: Map<CameraId, Map<*, Any?>> = emptyMap(),
+    val requiredPhysicalParameters: Map<CameraId, Map<*, Any?>> = emptyMap(),
 ) : GraphProcessor, GraphListener {
     var active = true
         private set
@@ -56,6 +59,9 @@ internal class FakeGraphProcessor(
         }
 
     private var graphParameters: Map<*, Any?> = emptyMap<Any, Any?>()
+    var graphPhysicalParameters: Map<CameraId, Map<Any, Any?>> = emptyMap()
+        private set
+
     private var graph3AParameters: Map<*, Any?> = emptyMap<Any, Any?>()
     private var requestListeners: List<Request.Listener> = emptyList()
 
@@ -95,6 +101,9 @@ internal class FakeGraphProcessor(
                 graphParameters = graphParameters,
                 requiredParameters = requiredParameters,
                 listeners = (defaultListeners + requestListeners).distinct(),
+                defaultPhysicalParameters = defaultPhysicalParameters,
+                graphPhysicalParameters = graphPhysicalParameters,
+                requiredPhysicalParameters = requiredPhysicalParameters,
             )
         }
         return true
@@ -189,8 +198,10 @@ internal class FakeGraphProcessor(
     override fun updateGraphParameters(
         parameters: Map<*, Any?>,
         listeners: List<Request.Listener>,
+        physicalParameters: Map<CameraId, Map<Any, Any?>>,
     ) {
         graphParameters = parameters
+        graphPhysicalParameters = physicalParameters
         requestListeners = requestListeners + listeners
         updateRepeatingRequest()
     }
@@ -224,6 +235,9 @@ internal class FakeGraphProcessor(
             graphParameters = graphParameters,
             requiredParameters = graph3AParameters,
             listeners = (requestListeners + defaultListeners).toList(),
+            defaultPhysicalParameters = defaultPhysicalParameters,
+            graphPhysicalParameters = graphPhysicalParameters,
+            requiredPhysicalParameters = requiredPhysicalParameters,
         )
     }
 }

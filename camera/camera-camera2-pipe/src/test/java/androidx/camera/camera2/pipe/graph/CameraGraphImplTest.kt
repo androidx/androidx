@@ -149,7 +149,12 @@ internal class CameraGraphImplTest {
             frameCaptureQueue,
             audioRestriction,
             graphId,
-            CameraGraphParametersImpl(sessionLock, fakeGraphProcessor, testBackgroundScope),
+            CameraGraphParametersImpl(
+                sessionLock,
+                fakeGraphProcessor,
+                testBackgroundScope,
+                graphConfig,
+            ),
             CameraGraphRequestListenersImpl(sessionLock, fakeGraphProcessor, testScope),
             sessionLock,
             testBackgroundScope,

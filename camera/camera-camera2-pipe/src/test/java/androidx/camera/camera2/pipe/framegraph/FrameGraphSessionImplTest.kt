@@ -145,7 +145,7 @@ class FrameGraphSessionImplTest {
                     sessionLock.acquireToken(),
                     graphProcessor,
                     controller3A,
-                    CameraGraphParametersImpl(sessionLock, graphProcessor, testScope),
+                    CameraGraphParametersImpl(sessionLock, graphProcessor, testScope, graphConfig),
                     CameraGraphRequestListenersImpl(sessionLock, graphProcessor, testScope),
                 )
             val session =
@@ -186,7 +186,7 @@ class FrameGraphSessionImplTest {
                     sessionLock.acquireToken(),
                     graphProcessor,
                     controller3A,
-                    CameraGraphParametersImpl(sessionLock, graphProcessor, testScope),
+                    CameraGraphParametersImpl(sessionLock, graphProcessor, testScope, graphConfig),
                     CameraGraphRequestListenersImpl(sessionLock, graphProcessor, testScope),
                 )
             val session =
@@ -228,7 +228,7 @@ class FrameGraphSessionImplTest {
                     sessionLock.acquireToken(),
                     graphProcessor,
                     controller3A,
-                    CameraGraphParametersImpl(sessionLock, graphProcessor, testScope),
+                    CameraGraphParametersImpl(sessionLock, graphProcessor, testScope, graphConfig),
                     CameraGraphRequestListenersImpl(sessionLock, graphProcessor, testScope),
                 )
             val session =
@@ -278,7 +278,7 @@ class FrameGraphSessionImplTest {
                 sessionLock.acquireToken(),
                 graphProcessor,
                 controller3A,
-                CameraGraphParametersImpl(sessionLock, graphProcessor, testScope),
+                CameraGraphParametersImpl(sessionLock, graphProcessor, testScope, graphConfig),
                 CameraGraphRequestListenersImpl(sessionLock, graphProcessor, testScope),
             )
         val session =

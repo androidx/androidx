@@ -23,6 +23,7 @@ import androidx.camera.camera2.pipe.core.Log
 import androidx.camera.camera2.pipe.core.ProcessingQueue
 import androidx.camera.camera2.pipe.core.ProcessingQueue.Companion.processIn
 import androidx.camera.camera2.pipe.putAllMetadata
+import androidx.camera.common.CameraId
 import java.io.Closeable
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineDispatcher
@@ -41,7 +42,9 @@ import kotlinx.coroutines.launch
 internal class GraphLoop(
     private val cameraGraphId: CameraGraphId,
     private val defaultParameters: Map<*, Any?>,
+    private val defaultPhysicalParameters: Map<CameraId, Map<*, Any?>> = emptyMap(),
     private val requiredParameters: Map<*, Any?>,
+    private val requiredPhysicalParameters: Map<CameraId, Map<*, Any?>> = emptyMap(),
     private val requiredListeners: List<Request.Listener>,
     private val listeners: List<Listener>,
     private val shutdownScope: CoroutineScope,
@@ -598,8 +601,11 @@ internal class GraphLoop(
                     isRepeating = true,
                     requests = listOf(request),
                     defaultParameters = defaultParameters,
+                    defaultPhysicalParameters = defaultPhysicalParameters,
                     graphParameters = currentGraphParameters.parameters,
+                    graphPhysicalParameters = currentGraphParameters.physicalParameters,
                     requiredParameters = currentRequiredParameters,
+                    requiredPhysicalParameters = requiredPhysicalParameters,
                     listeners = currentActiveListeners,
                 )
             }
@@ -664,7 +670,9 @@ internal class GraphLoop(
                 isRepeating = isRepeating,
                 requests = requests,
                 defaultParameters = defaultParameters,
+                defaultPhysicalParameters = defaultPhysicalParameters,
                 graphParameters = currentGraphParameters.parameters,
+                graphPhysicalParameters = currentGraphParameters.physicalParameters,
                 requiredParameters =
                     if (oneTimeRequiredParameters.isEmpty()) {
                         currentRequiredParameters
@@ -675,6 +683,7 @@ internal class GraphLoop(
                             this.putAllMetadata(requiredParameters)
                         }
                     },
+                requiredPhysicalParameters = requiredPhysicalParameters,
                 listeners = currentActiveListeners,
             )
 
@@ -747,4 +756,5 @@ internal sealed interface GraphCommand {
 internal data class GraphParameters(
     val parameters: Map<*, Any?> = emptyMap<Any, Any?>(),
     val listeners: List<Request.Listener> = emptyList(),
+    val physicalParameters: Map<CameraId, Map<Any, Any?>> = emptyMap(),
 )
