@@ -278,7 +278,7 @@ private constructor(
          *   each event
          * @return A [ProjectedActivityCompat] instance
          * @throws IllegalStateException if the projected service is not found or binding is not
-         *   permitted
+         *   permitted, or if the connection times out
          * @throws IllegalArgumentException if provided Activity is not running on a Projected
          *   device
          */
@@ -320,7 +320,7 @@ private constructor(
          * method.
          *
          * @throws IllegalStateException if the projected service is not found or binding is not
-         *   permitted
+         *   permitted, or if the connection times out
          * @throws IllegalArgumentException if provided Activity is not running on a Projected
          *   device
          */
