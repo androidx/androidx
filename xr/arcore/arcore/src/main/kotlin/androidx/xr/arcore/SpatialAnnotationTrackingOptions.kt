@@ -182,7 +182,9 @@ private constructor(
         /**
          * Builds a new [SpatialAnnotationTrackingOptions] instance.
          *
-         * @throws IllegalStateException if required fields were not explicitly set
+         * @throws IllegalArgumentException if any configured option is invalid (for example, a
+         *   non-direct buffer, non-zero buffer position, non-positive image size, negative
+         *   timestamp, empty quads, invalid row stride, or insufficient buffer capacity)
          */
         public fun build(): SpatialAnnotationTrackingOptions {
             val buffer = imageBuffer
@@ -191,10 +193,11 @@ private constructor(
             val h = size.height
             val timestamp = timestampNanos
 
-            check(buffer.isDirect) { "imageBuffer must be a direct ByteBuffer." }
-            check(buffer.position() == 0) { "imageBuffer position must be 0." }
-            check(w > 0 && h > 0) { "Width and height must be strictly positive." }
-            check(quads.isNotEmpty()) { "At least one Quad must be provided to start tracking." }
+            require(buffer.isDirect) { "imageBuffer must be a direct ByteBuffer." }
+            require(buffer.position() == 0) { "imageBuffer position must be 0." }
+            require(w > 0 && h > 0) { "Width and height must be strictly positive." }
+            require(timestamp >= 0) { "timestampNanos ($timestamp) must be non-negative." }
+            require(quads.isNotEmpty()) { "At least one Quad must be provided to start tracking." }
 
             val bytesPerPixel =
                 when (format.value) {
@@ -203,14 +206,22 @@ private constructor(
                     else -> throw IllegalArgumentException("Unknown format: $format")
                 }
 
-            val stride = rowStride ?: (w * bytesPerPixel)
+            val minRowBytes = w.toLong() * bytesPerPixel
+            val stride =
+                rowStride
+                    ?: run {
+                        require(minRowBytes <= Int.MAX_VALUE) {
+                            "Computed row stride ($minRowBytes) exceeds Int.MAX_VALUE."
+                        }
+                        minRowBytes.toInt()
+                    }
 
-            check(stride >= w * bytesPerPixel) {
+            require(stride.toLong() >= minRowBytes) {
                 "Row stride ($stride) must be at least width ($w) * bytesPerPixel ($bytesPerPixel)."
             }
 
-            val minBufferSize = stride * (h - 1) + w * bytesPerPixel
-            check(buffer.remaining() >= minBufferSize) {
+            val minBufferSize = stride.toLong() * (h - 1) + minRowBytes
+            require(buffer.remaining().toLong() >= minBufferSize) {
                 "Image buffer remaining size (${buffer.remaining()}) must be at least $minBufferSize bytes."
             }
 
