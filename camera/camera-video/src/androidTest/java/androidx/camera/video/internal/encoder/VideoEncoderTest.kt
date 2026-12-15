@@ -24,6 +24,7 @@ import android.os.SystemClock
 import androidx.camera.camera2.Camera2Config
 import androidx.camera.core.CameraXConfig
 import androidx.camera.core.DynamicRange
+import androidx.camera.core.Logger
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
 import androidx.camera.core.impl.CameraInfoInternal
@@ -77,6 +78,7 @@ import org.mockito.Mockito.timeout
 import org.mockito.Mockito.verify
 import org.mockito.invocation.InvocationOnMock
 
+private const val TAG = "VideoEncoderTest"
 private const val MIME_TYPE = MediaFormat.MIMETYPE_VIDEO_AVC
 private const val BIT_RATE = 10 * 1024 * 1024 // 10M
 private const val COLOR_FORMAT = MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface
@@ -152,6 +154,12 @@ class VideoEncoderTest(private val implName: String, private val cameraConfig: C
 
     @After
     fun tearDown() {
+        // Stop the encoder while its input surface is still attached to the camera to avoid
+        // crashing mediaserver on devices with StopCodecAfterSurfaceRemovalCrashMediaServerQuirk.
+        if (::videoEncoder.isInitialized) {
+            stopVideoEncoder()
+        }
+
         if (::camera.isInitialized) {
             camera.apply {
                 instrumentation.runOnMainSync {
@@ -173,6 +181,52 @@ class VideoEncoderTest(private val implName: String, private val cameraConfig: C
 
         // Ensure all cameras are released for the next test
         CameraXUtil.shutdown()[10, TimeUnit.SECONDS]
+    }
+
+    private fun stopVideoEncoder() {
+        val stopLatch = CountDownLatch(1)
+        videoEncoder.mEncoderExecutor.execute {
+            when (videoEncoder.mState) {
+                EncoderImpl.InternalState.CONFIGURED,
+                EncoderImpl.InternalState.RELEASED -> stopLatch.countDown()
+                EncoderImpl.InternalState.PENDING_RELEASE ->
+                    videoEncoder.releasedFuture.addListener(
+                        stopLatch::countDown,
+                        CameraXExecutors.directExecutor(),
+                    )
+                else -> {
+                    val completeAfterReset = {
+                        // Defer onto mEncoderExecutor so resetStoppedCodec() finishes before
+                        // tearDown() removes the camera surface.
+                        videoEncoder.mEncoderExecutor.execute(stopLatch::countDown)
+                    }
+                    videoEncoder.setEncoderCallback(
+                        object : EncoderCallback {
+                            override fun onEncodeStart() {}
+
+                            override fun onEncodeStop() = completeAfterReset()
+
+                            override fun onEncodeError(e: EncodeException) = completeAfterReset()
+
+                            override fun onEncodedData(encodedData: EncodedData) =
+                                encodedData.close()
+
+                            override fun onOutputConfigUpdate(outputConfig: OutputConfig) {}
+                        },
+                        CameraXExecutors.directExecutor(),
+                    )
+                    // No-op in STOPPING/ERROR; callback still fires once the in-flight stop ends.
+                    videoEncoder.stop()
+                }
+            }
+        }
+        try {
+            if (!stopLatch.await(5, TimeUnit.SECONDS)) {
+                Logger.w(TAG, "Timed out stopping video encoder in tearDown.")
+            }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
     }
 
     @Test
