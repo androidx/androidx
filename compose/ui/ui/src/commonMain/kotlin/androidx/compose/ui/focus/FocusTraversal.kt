@@ -162,6 +162,7 @@ internal val FocusTargetNode.isEligibleForFocusSearch: Boolean
     get() =
         coordinator?.layoutNode?.isPlaced == true &&
             coordinator?.layoutNode?.isAttached == true &&
+            !isDetaching &&
             !isInUserInteractionDisabledSubtree() &&
             !isOccludedByInteractionBarrier()
 

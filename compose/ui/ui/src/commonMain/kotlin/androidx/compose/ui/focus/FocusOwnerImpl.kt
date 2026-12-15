@@ -587,9 +587,26 @@ internal class FocusOwnerImpl(
     override val listeners: MutableObjectList<FocusListener> = MutableObjectList(1)
 
     override var activeFocusTargetNode: FocusTargetNode? = null
-        get() = if (field?.isAttached == true) field else null
+        get() {
+            val current = field
+            if (current != null && !current.isAttached) {
+                @OptIn(ExperimentalComposeUiApi::class)
+                if (ComposeUiFlags.isRejectFocusDuringDetachEnabled) {
+                    field = null
+                    isFocusCaptured = false
+                }
+                return null
+            }
+            return current
+        }
         set(value) {
-            val previousValue = field
+            @OptIn(ExperimentalComposeUiApi::class)
+            val previousValue =
+                if (ComposeUiFlags.isRejectFocusDuringDetachEnabled) {
+                    activeFocusTargetNode
+                } else {
+                    field
+                }
             field = value
             if (value == null || previousValue !== value) isFocusCaptured = false
             listeners.forEach { it.onFocusChanged(previousValue, value) }
@@ -648,7 +665,10 @@ internal fun DelegatableNode.lastLocalNode(type: NodeKind<*>): Modifier.Node? {
     visitLocalDescendants(Nodes.FocusTarget or type) { modifierNode ->
         if (modifierNode.isKind(Nodes.FocusTarget)) return focusedNode
 
-        focusedNode = modifierNode
+        @OptIn(ExperimentalComposeUiApi::class)
+        if (!ComposeUiFlags.isRejectFocusDuringDetachEnabled || modifierNode.isAttached) {
+            focusedNode = modifierNode
+        }
     }
     return focusedNode
 }

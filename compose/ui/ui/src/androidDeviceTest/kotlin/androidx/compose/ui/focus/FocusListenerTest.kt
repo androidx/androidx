@@ -24,6 +24,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ComposeUiFlags
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
@@ -178,6 +183,64 @@ class FocusListenerTest {
                         }
                     )
                 )
+        }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun focusedItemRequestsFocusDuringDetach_doesNotCrashOrPassDetachedPrevious() {
+        val previousFlag = ComposeUiFlags.isRejectFocusDuringDetachEnabled
+        ComposeUiFlags.isRejectFocusDuringDetachEnabled = true
+        try {
+            // Arrange.
+            val listener = TestFocusListener()
+            val focusRequester = FocusRequester()
+            var showFirstItem by mutableStateOf(true)
+            var showSecondItem by mutableStateOf(false)
+            var reRequestOnBlur = false
+            var reRequestResult: Boolean? = null
+            rule.setContent(listener) {
+                Column {
+                    if (showFirstItem) {
+                        Box(
+                            Modifier.size(10.dp)
+                                .testTag("item1")
+                                .focusRequester(focusRequester)
+                                .onFocusChanged {
+                                    if (reRequestOnBlur && !it.isFocused) {
+                                        reRequestResult = focusRequester.requestFocus()
+                                    }
+                                }
+                                .focusable()
+                        )
+                    }
+                    if (showSecondItem) {
+                        Box(Modifier.size(10.dp).testTag("item2").focusable())
+                    }
+                }
+            }
+            rule.runOnIdle { focusRequester.requestFocus() }
+            rule.runOnIdle {
+                reRequestOnBlur = true
+                showFirstItem = false
+            }
+            rule.runOnIdle {
+                assertThat(reRequestResult).isFalse()
+                listener.reset()
+                showSecondItem = true
+            }
+            val item2Id = rule.onNodeWithTag("item2").semanticsId()
+
+            // Act.
+            rule.onNodeWithTag("item2").requestFocus()
+
+            // Assert.
+            rule.runOnIdle {
+                assertThat(listener)
+                    .isEqualTo(TestFocusListener(mutableListOf(Pair(null, item2Id))))
+            }
+        } finally {
+            ComposeUiFlags.isRejectFocusDuringDetachEnabled = previousFlag
         }
     }
 

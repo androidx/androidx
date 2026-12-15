@@ -194,7 +194,7 @@ private fun FocusTargetNode.searchChildren(
             visitChildren(Nodes.FocusTarget) {
                 // TODO(b/278765590): Find the root issue why visitChildren returns unattached
                 // nodes.
-                if (it.isAttached) this.add(it)
+                if (it.isAttached && !it.isDetaching) this.add(it)
             }
         }
     while (children.isNotEmpty()) {
@@ -224,6 +224,7 @@ private fun DelegatableNode.collectAccessibleChildren(
         // TODO(b/278765590): Find the root issue why visitChildren returns unattached nodes.
         if (
             !it.isAttached ||
+                it.isDetaching ||
                 it.requireLayoutNode().isDeactivated ||
                 it.isInUserInteractionDisabledSubtree()
         ) {
