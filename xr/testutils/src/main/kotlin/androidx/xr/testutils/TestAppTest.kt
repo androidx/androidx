@@ -22,6 +22,7 @@ import android.app.UiAutomation
 import android.content.ComponentName
 import android.graphics.Bitmap
 import android.os.Debug
+import androidx.annotation.VisibleForTesting
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.lang.ref.WeakReference
@@ -72,16 +73,19 @@ abstract class TestAppTest(val activityClass: Class<out Activity>) {
     }
     protected val uiAutomation: UiAutomation by lazy { instrumentation.uiAutomation }
 
-    protected fun startActivity(): Activity {
-        val monitor = instrumentation.addMonitor(activityClass.name, null, false)
+    protected fun startActivity(): Activity = startActivity(activityClass)
+
+    @VisibleForTesting
+    internal open fun startActivity(targetActivityClass: Class<out Activity>): Activity {
+        val monitor = instrumentation.addMonitor(targetActivityClass.name, null, false)
         val packageName = instrumentation.targetContext.packageName
-        val componentName = ComponentName(packageName, activityClass.name)
+        val componentName = ComponentName(packageName, targetActivityClass.name)
         val command = "am start -f 0x10008000 -n ${componentName.flattenToString()}"
         uiAutomation.executeShellCommand(command).checkError()
         val activity =
             assertNotNull(
                 monitor.waitForActivityWithTimeout(20000),
-                "Failed to launch Activity ${activityClass.name} within 20 seconds timeout.",
+                "Failed to launch Activity ${targetActivityClass.name} within 20 seconds timeout.",
             )
 
         instrumentation.removeMonitor(monitor)
@@ -128,7 +132,8 @@ abstract class TestAppTest(val activityClass: Class<out Activity>) {
         }
     }
 
-    protected fun assertGarbageCollected(weakRef: WeakReference<*>, maxAttempts: Int = 50) {
+    @VisibleForTesting
+    internal open fun assertGarbageCollected(weakRef: WeakReference<*>, maxAttempts: Int = 50) {
         var attempts = 0
         while ((weakRef.get() != null) && (attempts < maxAttempts)) {
             Runtime.getRuntime().gc()
@@ -141,7 +146,7 @@ abstract class TestAppTest(val activityClass: Class<out Activity>) {
             val fileName = "leak_${activityClass.simpleName}.hprof"
             val hprofFile = File(instrumentation.targetContext.filesDir, fileName)
             try {
-                Debug.dumpHprofData(hprofFile.absolutePath)
+                dumpHeap(hprofFile)
             } catch (e: Exception) {
                 fail(
                     "Activity ${activityClass.simpleName} was not garbage collected " +
@@ -166,5 +171,10 @@ abstract class TestAppTest(val activityClass: Class<out Activity>) {
                     .trimIndent()
             )
         }
+    }
+
+    @VisibleForTesting
+    internal open fun dumpHeap(hprofFile: File) {
+        Debug.dumpHprofData(hprofFile.absolutePath)
     }
 }
