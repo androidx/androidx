@@ -35,7 +35,7 @@ import java.util.Set;
 
 /**
  * <p>QuirkSummary
- *     Bug Id: 359062845, 259335612, 578276420
+ *     Bug Id: 359062845, 259335612, 578276420, 595991402
  *     Description: Quirk required to check whether still image capture can run failed when a
  *     specific combination of UseCases are bound together.
  *     Device(s): OnePlus 12, Pixel 4a, 5, 5a, Sony Xperia 10 III (SO-52B)
@@ -79,7 +79,7 @@ public final class ImageCaptureFailedForSpecificCombinationQuirk implements Quir
         } else if (isPixelProblematicDevice()) {
             return shouldForceEnableStreamSharingForPixelDevice(cameraId, appUseCases);
         } else if (isSonySo52b()) {
-            return shouldForceEnableStreamSharingForSonySo52b(cameraId, appUseCases);
+            return shouldForceEnableStreamSharingForSonySo52b(appUseCases);
         }
         return false;
     }
@@ -103,12 +103,13 @@ public final class ImageCaptureFailedForSpecificCombinationQuirk implements Quir
     }
 
     /**
-     * On Sony Xperia 10 III (SO-52B), still image capture fails on the back camera when the
-     * UseCase combination is Preview + VideoCapture + ImageCapture.
+     * On Sony Xperia 10 III (SO-52B), binding Preview + VideoCapture + ImageCapture directly
+     * fails HAL stream configuration across all cameras (max_buffers=0 / -38 ENOSYS) when
+     * Preview uses SurfaceView and VideoCapture uses SurfaceProcessorNode.
      */
-    private boolean shouldForceEnableStreamSharingForSonySo52b(@NonNull String cameraId,
+    private boolean shouldForceEnableStreamSharingForSonySo52b(
             @NonNull Collection<UseCase> appUseCases) {
-        return cameraId.equals("0") && isVideoCapturePreviewImageCaptureCombination(appUseCases);
+        return isVideoCapturePreviewImageCaptureCombination(appUseCases);
     }
 
     private boolean isVideoCapturePreviewImageCaptureCombination(
