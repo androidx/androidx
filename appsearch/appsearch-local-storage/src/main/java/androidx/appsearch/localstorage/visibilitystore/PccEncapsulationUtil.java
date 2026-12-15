@@ -24,7 +24,6 @@ import androidx.appsearch.annotation.HideInPlatform;
 import androidx.appsearch.app.AppSearchSchema;
 import androidx.appsearch.app.InternalVisibilityConfig;
 import androidx.appsearch.exceptions.AppSearchException;
-import androidx.appsearch.flags.Flags;
 import androidx.appsearch.localstorage.util.PrefixUtil;
 import androidx.collection.ArraySet;
 
@@ -75,8 +74,7 @@ public final class PccEncapsulationUtil {
             int callingUid,
             @NonNull List<AppSearchSchema> schemas,
             @NonNull List<InternalVisibilityConfig> visibilityConfigs) {
-        if (!Flags.enablePccDataEncapsulation()
-                || callingUid == InternalVisibilityConfig.INVALID_UID) {
+        if (callingUid == InternalVisibilityConfig.INVALID_UID) {
             return;
         }
 
@@ -146,8 +144,7 @@ public final class PccEncapsulationUtil {
             @NonNull String databaseName,
             int callingUid,
             @NonNull List<AppSearchSchema> schemas) {
-        if (!Flags.enablePccDataEncapsulation()
-                || callingUid == InternalVisibilityConfig.INVALID_UID
+        if (callingUid == InternalVisibilityConfig.INVALID_UID
                 || visibilityStore == null
                 || visibilityChecker == null) {
             return Collections.emptyList();
@@ -208,8 +205,7 @@ public final class PccEncapsulationUtil {
             @NonNull List<InternalVisibilityConfig> visibilityConfigs,
             @Nullable Set<String> existingPrefixedBlobNamespaces)
             throws AppSearchException {
-        if (!Flags.enablePccDataEncapsulation()
-                || callingUid == InternalVisibilityConfig.INVALID_UID) {
+        if (callingUid == InternalVisibilityConfig.INVALID_UID) {
             return;
         }
 
@@ -282,8 +278,7 @@ public final class PccEncapsulationUtil {
             @NonNull List<InternalVisibilityConfig> visibilityConfigs,
             @Nullable Set<String> existingPrefixedBlobNamespaces)
             throws AppSearchException {
-        if (!Flags.enablePccDataEncapsulation()
-                || callingUid == InternalVisibilityConfig.INVALID_UID
+        if (callingUid == InternalVisibilityConfig.INVALID_UID
                 || blobVisibilityStore == null
                 || visibilityChecker == null) {
             return Collections.emptyList();

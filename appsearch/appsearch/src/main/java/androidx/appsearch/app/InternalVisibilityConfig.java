@@ -187,7 +187,6 @@ public final class InternalVisibilityConfig extends AbstractSafeParcelable {
     }
 
     /** Returns the UID of the process that wrote this schema. */
-    @FlaggedApi(Flags.FLAG_ENABLE_PCC_DATA_ENCAPSULATION)
     @ExperimentalAppSearchApi
     public int getWriterUid() {
         return mWriterUid;
@@ -292,7 +291,6 @@ public final class InternalVisibilityConfig extends AbstractSafeParcelable {
         }
 
         /** Sets the UID of the process that wrote this schema. */
-        @FlaggedApi(Flags.FLAG_ENABLE_PCC_DATA_ENCAPSULATION)
         @CanIgnoreReturnValue
         @ExperimentalAppSearchApi
         public @NonNull Builder setWriterUid(int writerUid) {

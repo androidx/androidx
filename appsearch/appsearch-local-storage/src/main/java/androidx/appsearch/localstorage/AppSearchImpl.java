@@ -888,8 +888,7 @@ public final class AppSearchImpl implements Closeable {
 
             List<String> pccSchemasToWipeUnprefixed = new ArrayList<>();
             Pair<InternalSetSchemaResponse, SetSchemaResultProto> wipeResult = null;
-            if (Flags.enablePccDataEncapsulation()
-                    && callingUid != InternalVisibilityConfig.INVALID_UID) {
+            if (callingUid != InternalVisibilityConfig.INVALID_UID) {
                 visibilityConfigs = new ArrayList<>(visibilityConfigs);
                 PccEncapsulationUtil.updateSetSchemaVisibilityConfigs(
                         callingUid, schemas, visibilityConfigs);
@@ -2666,16 +2665,13 @@ public final class AppSearchImpl implements Closeable {
             }
             PropertyProto.BlobHandleProto blobHandleProto =
                     BlobHandleToProtoConverter.toBlobHandleProto(handle);
-            // Same as openReadBlob: with PCC data encapsulation or tag-scoped package visibility,
-            // self-access is verified by the VisibilityChecker.
-            if ((Flags.enablePccDataEncapsulation()
-                            || Flags.enableSchemaVisibleToPackageWithTags())
-                    && !VisibilityUtil.isSchemaSearchableByCaller(
-                            callerAccess,
-                            packageName,
-                            createPrefix(packageName, databaseName) + handle.getNamespace(),
-                            mBlobVisibilityStoreLocked,
-                            mVisibilityCheckerLocked)) {
+            // Same as openReadBlob: self-access is verified by the VisibilityChecker.
+            if (!VisibilityUtil.isSchemaSearchableByCaller(
+                    callerAccess,
+                    packageName,
+                    createPrefix(packageName, databaseName) + handle.getNamespace(),
+                    mBlobVisibilityStoreLocked,
+                    mVisibilityCheckerLocked)) {
                 // Caller doesn't have access to this namespace.
                 throw new AppSearchException(AppSearchResult.RESULT_NOT_FOUND,
                         "Cannot find the blob for handle: "
@@ -2814,8 +2810,8 @@ public final class AppSearchImpl implements Closeable {
      *
      * <p>The target must be committed via {@link #commitBlob};
      *
-     * <p>When PCC data encapsulation is enabled, the caller's access to the blob's namespace is
-     * verified through {@code callerAccess} and the {@link VisibilityChecker}.
+     * <p>The caller's access to the blob's namespace is verified through {@code callerAccess} and
+     * the {@link VisibilityChecker}.
      *
      * @param packageName  The package name that owns this blob.
      * @param databaseName The databaseName this blob resides in.
@@ -2851,17 +2847,14 @@ public final class AppSearchImpl implements Closeable {
             mRevocableFileDescriptorStore.checkBlobStoreLimit(packageName);
             PropertyProto.BlobHandleProto blobHandleProto =
                     BlobHandleToProtoConverter.toBlobHandleProto(handle);
-            // Before PCC data encapsulation and tag-scoped package visibility, the owning package
-            // always has access to its own blobs. With either enabled, self-access is verified by
-            // the VisibilityChecker. We are using namespace to check blob's visibility.
-            if ((Flags.enablePccDataEncapsulation()
-                            || Flags.enableSchemaVisibleToPackageWithTags())
-                    && !VisibilityUtil.isSchemaSearchableByCaller(
-                            callerAccess,
-                            packageName,
-                            createPrefix(packageName, databaseName) + handle.getNamespace(),
-                            mBlobVisibilityStoreLocked,
-                            mVisibilityCheckerLocked)) {
+            // Self-access is verified by the VisibilityChecker. We are using namespace to check
+            // blob's visibility.
+            if (!VisibilityUtil.isSchemaSearchableByCaller(
+                    callerAccess,
+                    packageName,
+                    createPrefix(packageName, databaseName) + handle.getNamespace(),
+                    mBlobVisibilityStoreLocked,
+                    mVisibilityCheckerLocked)) {
                 // Caller doesn't have access to this namespace.
                 throw new AppSearchException(AppSearchResult.RESULT_NOT_FOUND,
                         "Cannot find the blob for handle: "
@@ -3030,8 +3023,7 @@ public final class AppSearchImpl implements Closeable {
                     removedVisibilityConfigs = new ArraySet<>(removedVisibilityConfigs);
                 }
 
-                if (Flags.enablePccDataEncapsulation()
-                        && callingUid != InternalVisibilityConfig.INVALID_UID) {
+                if (callingUid != InternalVisibilityConfig.INVALID_UID) {
                     List<String> downgradedPccNamespacesUnprefixed =
                             PccEncapsulationUtil.calculateDowngradedPccBlobNamespaces(
                                     mBlobVisibilityStoreLocked,
@@ -3131,13 +3123,11 @@ public final class AppSearchImpl implements Closeable {
 
     /**
      * Returns whether PCC data encapsulation needs to be enforced for the data written by the
-     * caller with {@code callingUid}, which is the case if it is enabled and the caller is a PCC
-     * component.
+     * caller with {@code callingUid}, which is the case if the caller is a PCC component.
      */
     @OptIn(markerClass = ExperimentalAppSearchApi.class)
     private boolean doesCallerRequirePccEnforcement(int callingUid) {
-        return Flags.enablePccDataEncapsulation()
-                && callingUid != InternalVisibilityConfig.INVALID_UID
+        return callingUid != InternalVisibilityConfig.INVALID_UID
                 && PccEncapsulationUtil.isPccUid(mVisibilityCheckerLocked, callingUid);
     }
 
@@ -3648,12 +3638,8 @@ public final class AppSearchImpl implements Closeable {
                     new SearchSpecToProtoConverter(queryExpression, searchSpec,
                             Collections.singleton(prefix), mNamespaceCacheLocked,
                             mSchemaCacheLocked, mConfig);
-            if (callerAccess != null
-                    && (Flags.enablePccDataEncapsulation()
-                            || Flags.enableSchemaVisibleToPackageWithTags())) {
-                // Before PCC data encapsulation and tag-scoped package visibility, the owning
-                // package can always query its own documents. With either enabled, self-access is
-                // verified by the VisibilityChecker.
+            if (callerAccess != null) {
+                // Verify self-access through the VisibilityChecker.
                 searchSpecToProtoConverter.removeInaccessibleSchemaFilter(
                         callerAccess, mDocumentVisibilityStoreLocked, mVisibilityCheckerLocked);
             }
@@ -4076,12 +4062,9 @@ public final class AppSearchImpl implements Closeable {
                             Collections.singleton(prefix),
                             mNamespaceCacheLocked,
                             mSchemaCacheLocked);
-            if (Flags.enablePccDataEncapsulation()
-                    || Flags.enableSchemaVisibleToPackageWithTags()) {
-                // Remove inaccessible schema types after verifying through the Visibility checker.
-                searchSuggestionSpecToProtoConverter.removeInaccessibleSchemaFilters(
-                        callerAccess, mDocumentVisibilityStoreLocked, mVisibilityCheckerLocked);
-            }
+            // Remove inaccessible schema types after verifying through the Visibility checker.
+            searchSuggestionSpecToProtoConverter.removeInaccessibleSchemaFilters(
+                    callerAccess, mDocumentVisibilityStoreLocked, mVisibilityCheckerLocked);
 
             if (searchSuggestionSpecToProtoConverter.hasNothingToSearch()) {
                 // there is nothing to search over given their search filters, so we can return an

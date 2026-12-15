@@ -309,13 +309,6 @@ public class FlagsTest {
     }
 
     @Test
-    public void testFlagValue_enablePccDataEncapsulation() {
-        assertThat(Flags.FLAG_ENABLE_PCC_DATA_ENCAPSULATION)
-                .isEqualTo(
-                        "com.android.appsearch.flags.enable_pcc_data_encapsulation");
-    }
-
-    @Test
     public void testFlagValue_enableQuantizationScoringOptimization() {
         assertThat(Flags.FLAG_ENABLE_QUANTIZATION_SCORING_OPTIMIZATION)
                 .isEqualTo("com.android.appsearch.flags.enable_quantization_scoring_optimization");
