@@ -24,3 +24,11 @@
 -keepclassmembers class androidx.webkit.Page {
     private final org.chromium.support_lib_boundary.WebViewPageBoundaryInterface mPageImpl;
 }
+
+# Keep VariationsIdBuffer and setConsumer only if the app references VariationsIdBuffer
+# (e.g. via WebViewCompat.addVariationsId), so apps that do not use the API can strip it
+# and avoid reflection overhead during WebView startup.
+-if class androidx.webkit.internal.VariationsIdBuffer
+-keep class androidx.webkit.internal.VariationsIdBuffer {
+    public static void setConsumer(java.util.function.Consumer);
+}
