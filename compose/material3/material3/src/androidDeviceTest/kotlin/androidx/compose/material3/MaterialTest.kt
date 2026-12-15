@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.testutils.assertShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
@@ -72,17 +73,19 @@ fun ComposeContentTestRule.setMaterialContent(
             // UI test flakes.
             CompositionLocalProvider(LocalCursorBlinkEnabled provides false) {
                 Surface(modifier = modifier) {
-                    CompositionLocalProvider(LocalWindowInfo provides WindowInfoFocused, composable)
+                    val windowInfo = LocalWindowInfo.current
+                    val focusedWindowInfo =
+                        remember(windowInfo) {
+                            object : WindowInfo by windowInfo {
+                                override val isWindowFocused = true
+                            }
+                        }
+                    CompositionLocalProvider(LocalWindowInfo provides focusedWindowInfo, composable)
                 }
             }
         }
     }
 }
-
-private val WindowInfoFocused =
-    object : WindowInfo {
-        override val isWindowFocused = true
-    }
 
 fun <T> ComposeTestRule.runOnIdleWithDensity(action: Density.() -> T): T {
     return runOnIdle { density.action() }

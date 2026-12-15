@@ -48,9 +48,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -165,7 +164,7 @@ fun TimePickerSwitchableSample() {
             TimePickerDisplayMode.Input
         }
     val snackScope = rememberCoroutineScope()
-    val configuration = LocalConfiguration.current
+    val windowInfo = LocalWindowInfo.current
 
     Box(propagateMinConstraints = false) {
         Button(modifier = Modifier.align(Alignment.Center), onClick = { showTimePicker = true }) {
@@ -197,7 +196,7 @@ fun TimePickerSwitchableSample() {
             },
             dismissButton = { TextButton(onClick = { showTimePicker = false }) { Text("Cancel") } },
             modeToggleButton = {
-                if (configuration.screenHeightDp.dp > MinHeightForTimePicker) {
+                if (windowInfo.containerDpSize.height > MinHeightForTimePicker) {
                     TimePickerDialogDefaults.DisplayModeToggle(
                         onDisplayModeChange = { isPickerMode = !isPickerMode },
                         displayMode = displayMode,
@@ -207,7 +206,7 @@ fun TimePickerSwitchableSample() {
         ) {
             if (
                 displayMode == TimePickerDisplayMode.Picker &&
-                    configuration.screenHeightDp.dp > MinHeightForTimePicker
+                    windowInfo.containerDpSize.height > MinHeightForTimePicker
             ) {
                 TimePicker(state = state)
             } else {
@@ -317,7 +316,7 @@ fun VibrantTimePickerSwitchableSample() {
             TimePickerDisplayMode.Input
         }
     val snackScope = rememberCoroutineScope()
-    val configuration = LocalConfiguration.current
+    val windowInfo = LocalWindowInfo.current
     Box(propagateMinConstraints = false) {
         Button(modifier = Modifier.align(Alignment.Center), onClick = { showTimePicker = true }) {
             Text("Set Time (Switchable)")
@@ -346,7 +345,7 @@ fun VibrantTimePickerSwitchableSample() {
             },
             dismissButton = { TextButton(onClick = { showTimePicker = false }) { Text("Cancel") } },
             modeToggleButton = {
-                if (configuration.screenHeightDp.dp > MinHeightForTimePicker) {
+                if (windowInfo.containerDpSize.height > MinHeightForTimePicker) {
                     TimePickerDialogDefaults.DisplayModeToggle(
                         onDisplayModeChange = { isPickerMode = !isPickerMode },
                         displayMode = displayMode,
@@ -356,7 +355,7 @@ fun VibrantTimePickerSwitchableSample() {
         ) {
             if (
                 displayMode == TimePickerDisplayMode.Picker &&
-                    configuration.screenHeightDp.dp > MinHeightForTimePicker
+                    windowInfo.containerDpSize.height > MinHeightForTimePicker
             ) {
                 TimePicker(state = state, shapes = TimePickerDefaults.shapes())
             } else {

@@ -183,6 +183,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.debugInspectorInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -723,7 +724,10 @@ public object TimePickerDefaults {
                     .also { defaultVibrantTimePickerColorsCached = it }
         }
 
-    /** Default layout type, uses the screen dimensions to choose an appropriate layout. */
+    /**
+     * Default layout type, uses the window container dimensions from [LocalWindowInfo] to choose an
+     * appropriate layout.
+     */
     @ReadOnlyComposable
     @Composable
     public fun layoutType(): TimePickerLayoutType = defaultTimePickerLayoutType
@@ -2462,7 +2466,7 @@ private fun ClockDisplayNumbers(
     colors: TimePickerColors,
     shapes: TimePickerShapes? = null,
 ) {
-    val isPortrait = defaultTimePickerLayoutType() == TimePickerLayoutType.Vertical
+    val isPortrait = defaultTimePickerLayoutType == TimePickerLayoutType.Vertical
 
     val vibrantSelectorWidth =
         if (isPortrait && state.is24hour) {
@@ -4097,13 +4101,17 @@ private val KeyEvent.isEnter: Boolean
             else -> false
         }
 
-// TODO(https://github.com/JetBrains/compose-multiplatform/issues/3373) fix expect composable getter
 internal val defaultTimePickerLayoutType: TimePickerLayoutType
-    @Composable @ReadOnlyComposable get() = defaultTimePickerLayoutType()
-
-@Composable
-@ReadOnlyComposable
-internal expect fun defaultTimePickerLayoutType(): TimePickerLayoutType
+    @Composable
+    @ReadOnlyComposable
+    get() =
+        with(LocalWindowInfo.current.containerSize) {
+            if (height < width) {
+                TimePickerLayoutType.Horizontal
+            } else {
+                TimePickerLayoutType.Vertical
+            }
+        }
 
 private const val FullCircle: Float = (PI * 2).toFloat()
 private const val HalfCircle: Float = FullCircle / 2f

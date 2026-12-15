@@ -19,26 +19,12 @@ package androidx.compose.material3
 import android.content.Context
 import android.media.AudioManager
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType.Companion.Reject
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-@ReadOnlyComposable
-internal actual fun defaultTimePickerLayoutType(): TimePickerLayoutType =
-    with(LocalConfiguration.current) {
-        if (screenHeightDp < screenWidthDp) {
-            TimePickerLayoutType.Horizontal
-        } else {
-            TimePickerLayoutType.Vertical
-        }
-    }
 
 @Composable
 internal actual fun rememberTimeInputErrorHandler(
