@@ -329,9 +329,16 @@ class PreviewViewDisplayRotationTest {
     @Test
     fun externalDisplay_quarterTurnOnDefaultDisplayAcceptedImmediately() {
         val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
-        val externalDisplayId = ShadowDisplayManager.addDisplay("w1920dp-h1080dp")
+        val externalDisplayId =
+            ShadowDisplayManager.addDisplay("w1920dp-h1080dp", /* displayType= */ 2)
         addedDisplayIds.add(externalDisplayId)
         val externalDisplay = displayManager.getDisplay(externalDisplayId)
+        assertThat(
+                displayManager.getDisplays(DisplayManager.DISPLAY_CATEGORY_BUILT_IN_DISPLAYS).map {
+                    it.displayId
+                }
+            )
+            .doesNotContain(externalDisplayId)
         shadowOf(externalDisplay).setRotation(Surface.ROTATION_0)
         shadowOf(defaultDisplay).setRotation(Surface.ROTATION_0)
 
@@ -351,11 +358,120 @@ class PreviewViewDisplayRotationTest {
 
         // Rotating DEFAULT_DISPLAY by 90 degrees does not relayout the external display's window,
         // so PreviewView must accept the quarter-turn and redraw immediately.
+        assertThat(attachedPreviewView.viewPort?.rotation).isEqualTo(Surface.ROTATION_0)
         shadowOf(defaultDisplay).setRotation(Surface.ROTATION_90)
         shadowOf(getMainLooper()).idle()
 
+        assertThat(attachedPreviewView.viewPort?.rotation).isEqualTo(Surface.ROTATION_90)
         assertThat(attachedPreviewView.sensorToViewTransform).isNotEqualTo(initialTransform)
-        assertThat(textureView.getTransform(null)).isNotEqualTo(initialCorrection)
+        val transformAt90 = Matrix(checkNotNull(attachedPreviewView.sensorToViewTransform))
+        val correctionAt90 = textureView.getTransform(null)
+        assertThat(correctionAt90).isNotEqualTo(initialCorrection)
+
+        // Rotating the external display itself must be ignored.
+        shadowOf(externalDisplay).setRotation(Surface.ROTATION_180)
+        shadowOf(getMainLooper()).idle()
+        assertThat(attachedPreviewView.viewPort?.rotation).isEqualTo(Surface.ROTATION_90)
+        assertThat(attachedPreviewView.sensorToViewTransform).isEqualTo(transformAt90)
+        assertThat(textureView.getTransform(null)).isEqualTo(correctionAt90)
+    }
+
+    @Test
+    fun secondaryBuiltInDisplay_followsOwnDisplayRotationAndIgnoresDefaultDisplay() {
+        val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val builtInDisplayId =
+            ShadowDisplayManager.addDisplay("w1080dp-h1920dp", /* displayType= */ 1)
+        addedDisplayIds.add(builtInDisplayId)
+        val builtInDisplay = displayManager.getDisplay(builtInDisplayId)
+        assertThat(
+                displayManager.getDisplays(DisplayManager.DISPLAY_CATEGORY_BUILT_IN_DISPLAYS).map {
+                    it.displayId
+                }
+            )
+            .contains(builtInDisplayId)
+        shadowOf(builtInDisplay).setRotation(Surface.ROTATION_0)
+        shadowOf(defaultDisplay).setRotation(Surface.ROTATION_90)
+
+        val (container, attachedPreviewView) =
+            createAttachedPreviewView(
+                width = 200,
+                height = 300,
+                mode = PreviewView.ImplementationMode.COMPATIBLE,
+                displayOverride = builtInDisplay,
+            )
+        val camera = createFakeCamera(sensorRotation = 90, CameraSelector.LENS_FACING_BACK)
+        bindPreview(attachedPreviewView, camera)
+        val textureView = attachedPreviewView.provideTextureViewSurface()
+        assertThat(attachedPreviewView.display.displayId).isEqualTo(builtInDisplayId)
+        assertThat(attachedPreviewView.viewPort?.rotation).isEqualTo(Surface.ROTATION_0)
+        // Initial rotation matches builtInDisplay (ROTATION_0, identity TextureView correction)
+        // rather than defaultDisplay (ROTATION_90).
+        val initialTransform = Matrix(checkNotNull(attachedPreviewView.sensorToViewTransform))
+        val initialCorrection = textureView.getTransform(null)
+        assertThat(initialCorrection.isIdentity).isTrue()
+
+        // Rotating DEFAULT_DISPLAY must be ignored on a secondary built-in display.
+        shadowOf(defaultDisplay).setRotation(Surface.ROTATION_180)
+        shadowOf(getMainLooper()).idle()
+        assertThat(attachedPreviewView.viewPort?.rotation).isEqualTo(Surface.ROTATION_0)
+        assertThat(attachedPreviewView.sensorToViewTransform).isEqualTo(initialTransform)
+        assertThat(textureView.getTransform(null)).isEqualTo(initialCorrection)
+
+        // Quarter-turn on the followed built-in display waits for layout bounds change.
+        shadowOf(builtInDisplay).setRotation(Surface.ROTATION_90)
+        shadowOf(getMainLooper()).idle()
+        assertThat(attachedPreviewView.sensorToViewTransform).isEqualTo(initialTransform)
+        assertThat(textureView.getTransform(null)).isEqualTo(initialCorrection)
+
+        // Half-turn updates immediately.
+        shadowOf(builtInDisplay).setRotation(Surface.ROTATION_180)
+        shadowOf(getMainLooper()).idle()
+        assertThat(attachedPreviewView.viewPort?.rotation).isEqualTo(Surface.ROTATION_180)
+        assertThat(attachedPreviewView.sensorToViewTransform).isNotEqualTo(initialTransform)
+        val transformAt180 = Matrix(checkNotNull(attachedPreviewView.sensorToViewTransform))
+        val correctionAt180 = textureView.getTransform(null)
+        assertThat(correctionAt180).isNotEqualTo(initialCorrection)
+
+        // Quarter-turn updates once PreviewView layout bounds change.
+        shadowOf(builtInDisplay).setRotation(Surface.ROTATION_270)
+        resizePreviewView(container, attachedPreviewView, width = 300, height = 200)
+        assertThat(attachedPreviewView.viewPort?.rotation).isEqualTo(Surface.ROTATION_270)
+        assertThat(attachedPreviewView.sensorToViewTransform).isNotEqualTo(transformAt180)
+        assertThat(textureView.getTransform(null)).isNotEqualTo(correctionAt180)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.VANILLA_ICE_CREAM, Build.VERSION_CODES.BAKLAVA])
+    fun preApi36Point1_secondaryBuiltInDisplay_fallsBackToDefaultDisplay() {
+        val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val builtInDisplayId =
+            ShadowDisplayManager.addDisplay("w1080dp-h1920dp", /* displayType= */ 1)
+        addedDisplayIds.add(builtInDisplayId)
+        val builtInDisplay = displayManager.getDisplay(builtInDisplayId)
+        shadowOf(builtInDisplay).setRotation(Surface.ROTATION_0)
+        shadowOf(defaultDisplay).setRotation(Surface.ROTATION_90)
+
+        val (_, attachedPreviewView) =
+            createAttachedPreviewView(
+                width = 200,
+                height = 300,
+                mode = PreviewView.ImplementationMode.COMPATIBLE,
+                displayOverride = builtInDisplay,
+            )
+        val camera = createFakeCamera(sensorRotation = 90, CameraSelector.LENS_FACING_BACK)
+        bindPreview(attachedPreviewView, camera)
+        val textureView = attachedPreviewView.provideTextureViewSurface()
+        assertThat(attachedPreviewView.display.displayId).isEqualTo(builtInDisplayId)
+        assertThat(attachedPreviewView.viewPort?.rotation).isEqualTo(Surface.ROTATION_90)
+        val transformAt90 = Matrix(checkNotNull(attachedPreviewView.sensorToViewTransform))
+        val correctionAt90 = textureView.getTransform(null)
+
+        shadowOf(defaultDisplay).setRotation(Surface.ROTATION_0)
+        shadowOf(getMainLooper()).idle()
+
+        assertThat(attachedPreviewView.viewPort?.rotation).isEqualTo(Surface.ROTATION_0)
+        assertThat(attachedPreviewView.sensorToViewTransform).isNotEqualTo(transformAt90)
+        assertThat(textureView.getTransform(null)).isNotEqualTo(correctionAt90)
     }
 
     @Test
@@ -869,7 +985,7 @@ class PreviewViewDisplayRotationTest {
         val camera2 = createFakeCamera(sensorRotation = 90, CameraSelector.LENS_FACING_BACK)
         bindPreview(previewView, camera2)
         val textureView2 = previewView.provideTextureViewSurface()
-        // While detached, getDefaultDisplay() was null, so ROTATION_270 wasn't applied yet.
+        // While detached, getTargetDisplay() was null, so ROTATION_270 wasn't applied yet.
         assertThat(previewView.sensorToViewTransform).isNull()
 
         container.addView(previewView, FrameLayout.LayoutParams(200, 100))

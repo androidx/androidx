@@ -54,6 +54,7 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.ColorRes;
 import androidx.annotation.MainThread;
 import androidx.annotation.OptIn;
+import androidx.annotation.RequiresApi;
 import androidx.annotation.RestrictTo;
 import androidx.annotation.UiThread;
 import androidx.annotation.VisibleForTesting;
@@ -188,6 +189,10 @@ public final class PreviewView extends FrameLayout {
     // Whether any display rotation is accepted on the next layout pass, after a configuration
     // change. See onConfigurationChanged().
     private boolean mAcceptAnyRotationOnNextLayout = false;
+    // Cache for isSecondaryBuiltInDisplay() while listening to display changes.
+    private boolean mIsListeningToDisplayChange = false;
+    private int mCachedBuiltInCheckDisplayId = Display.INVALID_DISPLAY;
+    private boolean mCachedIsBuiltInDisplay = false;
 
     private final OnLayoutChangeListener mOnLayoutChangeListener =
             (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
@@ -644,12 +649,12 @@ public final class PreviewView extends FrameLayout {
     @UiThread
     public @Nullable ViewPort getViewPort() {
         checkMainThread();
-        Display defaultDisplay = getDefaultDisplay();
-        if (defaultDisplay == null) {
+        Display targetDisplay = getTargetDisplay();
+        if (targetDisplay == null) {
             // Returns null if the layout is not ready.
             return null;
         }
-        return getViewPort(defaultDisplay.getRotation());
+        return getViewPort(targetDisplay.getRotation());
     }
 
     /**
@@ -817,7 +822,7 @@ public final class PreviewView extends FrameLayout {
      * Updates the display rotation used to orient the preview, so that it is consistent with the
      * layout of {@link PreviewView}.
      *
-     * <p>The rotation of {@link #getDefaultDisplay()} is accepted only when it cannot run ahead of
+     * <p>The rotation of {@link #getTargetDisplay()} is accepted only when it cannot run ahead of
      * the layout:
      * <ul>
      *     <li>Any rotation is accepted on the layout pass following a configuration change, with
@@ -826,9 +831,9 @@ public final class PreviewView extends FrameLayout {
      *     <li>Otherwise, such as from a {@link DisplayManager.DisplayListener} or a same-size
      *     relayout, only a half turn is accepted, since a half turn does not change the
      *     configuration or the window size.
-     *     <li>Any rotation is accepted when {@link PreviewView} is on another display, e.g. an
-     *     external display, since the rotation of {@link #getDefaultDisplay()} doesn't relayout
-     *     its window.
+     *     <li>Any rotation is accepted when {@link #getTargetDisplay()} differs from the view's
+     *     display, e.g. on an external display, since the rotation of {@link #getTargetDisplay()}
+     *     doesn't relayout its window.
      * </ul>
      *
      * @return whether the accepted display rotation changed.
@@ -836,7 +841,11 @@ public final class PreviewView extends FrameLayout {
     // Synthetic access
     @SuppressWarnings("WeakerAccess")
     boolean updateAcceptedDisplayRotation(boolean acceptAnyRotation) {
-        Display display = getDefaultDisplay();
+        return updateAcceptedDisplayRotation(acceptAnyRotation, getTargetDisplay());
+    }
+
+    private boolean updateAcceptedDisplayRotation(
+            boolean acceptAnyRotation, @Nullable Display display) {
         if (display == null) {
             return false;
         }
@@ -1219,12 +1228,16 @@ public final class PreviewView extends FrameLayout {
         if (displayManager == null) {
             return;
         }
+        mIsListeningToDisplayChange = true;
+        mCachedBuiltInCheckDisplayId = Display.INVALID_DISPLAY;
         displayManager.registerDisplayListener(mDisplayRotationListener,
                 new Handler(Looper.getMainLooper()));
     }
 
     @VisibleForTesting
     void stopListeningToDisplayChange() {
+        mIsListeningToDisplayChange = false;
+        mCachedBuiltInCheckDisplayId = Display.INVALID_DISPLAY;
         DisplayManager displayManager = getDisplayManager();
         if (displayManager == null) {
             return;
@@ -1318,21 +1331,65 @@ public final class PreviewView extends FrameLayout {
     }
 
     /**
-     * Gets the default display that will normally have the camera attached.
-     * To avoid the orientation issue when apps run in connected external display,
-     * use the rotation of the default display if possible.
+     * Returns the view's display if it is {@link Display#DEFAULT_DISPLAY} or (on API 36.1+)
+     * another built-in display; otherwise returns {@link Display#DEFAULT_DISPLAY}, falling back
+     * to the view's display if unavailable.
      *
-     * It will return null when getDisplay() returns null to indicate the layout is not ready.
+     * <p>Returns {@code null} when {@link #getDisplay()} returns {@code null} to indicate the
+     * layout is not ready.
      */
     @Nullable
-    Display getDefaultDisplay() {
-        if (getDisplay() == null) {
+    Display getTargetDisplay() {
+        Display viewDisplay = getDisplay();
+        if (viewDisplay == null) {
             // Let it return null to indicate layout is not ready.
             return null;
         }
+        int viewDisplayId = viewDisplay.getDisplayId();
+        if (viewDisplayId == Display.DEFAULT_DISPLAY) {
+            return viewDisplay;
+        }
         DisplayManager displayManager = getDisplayManager();
-        Display display = displayManager.getDisplay(Display.DEFAULT_DISPLAY);
-        return display != null ? display : getDisplay();
+        if (isSecondaryBuiltInDisplay(displayManager, viewDisplayId)) {
+            return viewDisplay;
+        }
+        Display display = displayManager != null
+                ? displayManager.getDisplay(Display.DEFAULT_DISPLAY) : null;
+        return display != null ? display : viewDisplay;
+    }
+
+    private boolean isSecondaryBuiltInDisplay(
+            @Nullable DisplayManager displayManager, int displayId) {
+        if (mIsListeningToDisplayChange && displayId == mCachedBuiltInCheckDisplayId) {
+            return mCachedIsBuiltInDisplay;
+        }
+        boolean isBuiltIn = false;
+        if (displayManager != null
+                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
+                && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) {
+            for (Display builtInDisplay : Api36Point1Impl.getBuiltInDisplays(displayManager)) {
+                if (builtInDisplay.getDisplayId() == displayId) {
+                    isBuiltIn = true;
+                    break;
+                }
+            }
+        }
+        if (mIsListeningToDisplayChange) {
+            mCachedBuiltInCheckDisplayId = displayId;
+            mCachedIsBuiltInDisplay = isBuiltIn;
+        }
+        return isBuiltIn;
+    }
+
+    @RequiresApi(Build.VERSION_CODES_FULL.BAKLAVA_1)
+    private static final class Api36Point1Impl {
+        private Api36Point1Impl() {
+        }
+
+        static Display @NonNull [] getBuiltInDisplays(@NonNull DisplayManager displayManager) {
+            return displayManager.getDisplays(
+                    DisplayManager.DISPLAY_CATEGORY_BUILT_IN_DISPLAYS);
+        }
     }
 
     /**
@@ -1348,6 +1405,7 @@ public final class PreviewView extends FrameLayout {
     class DisplayRotationListener implements DisplayManager.DisplayListener {
         @Override
         public void onDisplayAdded(int displayId) {
+            mCachedBuiltInCheckDisplayId = Display.INVALID_DISPLAY;
             if (mCameraController != null && !mIsAttachedToController) {
                 attachToControllerIfReady(true);
             }
@@ -1355,13 +1413,19 @@ public final class PreviewView extends FrameLayout {
 
         @Override
         public void onDisplayRemoved(int displayId) {
+            mCachedBuiltInCheckDisplayId = Display.INVALID_DISPLAY;
         }
 
         @Override
         public void onDisplayChanged(int displayId) {
-            Display display = getDefaultDisplay();
+            Display viewDisplay = getDisplay();
+            if (displayId != Display.DEFAULT_DISPLAY
+                    && (viewDisplay == null || viewDisplay.getDisplayId() != displayId)) {
+                return;
+            }
+            Display display = getTargetDisplay();
             if (display != null && display.getDisplayId() == displayId) {
-                if (updateAcceptedDisplayRotation(/* acceptAnyRotation= */ false)) {
+                if (updateAcceptedDisplayRotation(/* acceptAnyRotation= */ false, display)) {
                     redrawPreview();
                 }
                 if (mCameraController != null && !mIsAttachedToController) {
