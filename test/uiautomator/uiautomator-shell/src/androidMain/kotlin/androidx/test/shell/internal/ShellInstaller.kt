@@ -16,14 +16,14 @@
 
 package androidx.test.shell.internal
 
+import android.app.UiAutomation
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import androidx.annotation.RequiresApi
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import kotlin.io.copyTo
-import kotlin.io.outputStream
-import kotlin.use
+import java.security.MessageDigest
 
 /**
  * Installs the native cli copying it from the library assets to /data/local/tmp. It supports non
@@ -31,50 +31,93 @@ import kotlin.use
  */
 internal object ShellInstaller {
 
-    private const val DEFAULT_INSTALL_FILE_PATH = "/data/local/tmp/socket-shell"
+    private const val INSTALL_DIR = "/data/local/tmp"
+    private const val INSTALL_FILE_PREFIX = "socket-shell"
 
-    val shellExecutableFile by lazy {
-        val outputFile = File(DEFAULT_INSTALL_FILE_PATH)
-        install(outputFile = outputFile)
-        outputFile.deleteOnExit()
+    val shellExecutableFile: File by lazy {
+        val binaryBytes = inputStreamForFirstSupportedAbi().use { it.readBytes() }
+        val expectedSha256 = sha256(binaryBytes)
+        val digestPrefix = expectedSha256.toHexStringLower().substring(0, 16)
+        val outputFile = File(INSTALL_DIR, "$INSTALL_FILE_PREFIX-$digestPrefix")
+        install(binaryBytes = binaryBytes, expectedSha256 = expectedSha256, outputFile = outputFile)
         outputFile
     }
 
-    private fun install(outputFile: File) {
+    internal fun sha256(bytes: ByteArray): ByteArray =
+        MessageDigest.getInstance("SHA-256").digest(bytes)
 
-        val outputFilePath = outputFile.absolutePath
-
-        // Input stream to the shell exec in the assets
-        val inputStream = inputStreamForFirstSupportedAbi()
-
+    internal fun install(binaryBytes: ByteArray, expectedSha256: ByteArray, outputFile: File) {
         if (UserInfo.isUnsupportedNonPrimaryUser) {
-
-            // In this case we cannot copy the apk to a location where it can be executed.
+            // In this case we cannot copy the binary to a location where it can be executed.
             throw IllegalStateException("Shell is not supported on non-primary users on API 30.")
-        } else if (UserInfo.isNonPrimaryUser) {
-
-            val (_, inDescriptor) =
-                uiAutomation.executeShellCommandRw("cp /dev/stdin $outputFilePath")
-            ParcelFileDescriptor.AutoCloseOutputStream(inDescriptor).use { oStream ->
-                inputStream.use { iStream -> iStream.copyTo(oStream) }
-            }
-
-            // The file might still be in cache. Sync will force the writing.
-            // Without this, trying to read the file just written may result in file not found.
-            command("sync")
-        } else {
-
-            // If this is a primary user, shell can read user 0 space so we can just
-            // decompress to a temp location and then copy the file to /data/local/tmp.
-            // This is compatible with any version of android.
-            val tmpFile =
-                File(instrumentationPackageMediaDir, randomHexString(8)).also { it.deleteOnExit() }
-            inputStream.use { it.copyTo(tmpFile.outputStream()) }
-            command("cp ${tmpFile.absolutePath} $outputFilePath")
-            tmpFile.delete()
         }
 
-        command("chmod +x $outputFilePath")
+        val finalDestPath = outputFile.absolutePath
+        val tmpDestPath = "$INSTALL_DIR/$INSTALL_FILE_PREFIX-${randomHexString(8)}.tmp"
+
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                stageViaPrivatePipe(binaryBytes = binaryBytes, tmpDestPath = tmpDestPath)
+            } else {
+                stageViaExternalMediaDir(binaryBytes = binaryBytes, tmpDestPath = tmpDestPath)
+            }
+
+            // Lock permissions to shell-only before verifying integrity, so untrusted apps cannot
+            // modify the staged file during or after verification.
+            command("chmod 0600 $tmpDestPath")
+
+            val readBackBytes =
+                ParcelFileDescriptor.AutoCloseInputStream(
+                        uiAutomation.executeShellCommand("cat $tmpDestPath")
+                    )
+                    .use { it.readBytes() }
+            if (!MessageDigest.isEqual(sha256(readBackBytes), expectedSha256)) {
+                throw SecurityException(
+                    "Installed shell binary failed SHA-256 integrity verification."
+                )
+            }
+
+            command("chmod 0700 $tmpDestPath")
+            command("mv -f $tmpDestPath $finalDestPath")
+        } catch (t: Throwable) {
+            val _ = runCatching { command("rm -f $tmpDestPath") }
+            throw t
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun stageViaPrivatePipe(binaryBytes: ByteArray, tmpDestPath: String) {
+        val descriptors =
+            Api31Impl.executeShellCommandRw(uiAutomation, "cp /dev/stdin $tmpDestPath")
+        val copyOutput =
+            ParcelFileDescriptor.AutoCloseInputStream(descriptors[0]).use { outStream ->
+                ParcelFileDescriptor.AutoCloseOutputStream(descriptors[1]).use { inStream ->
+                    inStream.write(binaryBytes)
+                    inStream.flush()
+                }
+                outStream.bufferedReader().readText()
+            }
+        if (copyOutput.isNotBlank()) {
+            throw IllegalStateException("Failed to stream shell binary: $copyOutput")
+        }
+
+        // The file might still be in cache. Sync will force the writing.
+        // Without this, trying to read the file just written may result in file not found.
+        command("sync")
+    }
+
+    private fun stageViaExternalMediaDir(binaryBytes: ByteArray, tmpDestPath: String) {
+        val tmpFile = File(instrumentationPackageMediaDir, randomHexString(8))
+        val tmpPath = tmpFile.absolutePath
+        check(tmpPath.none { it.isWhitespace() }) {
+            "Staging path must not contain whitespace: $tmpPath"
+        }
+        try {
+            tmpFile.outputStream().use { it.write(binaryBytes) }
+            command("cp $tmpPath $tmpDestPath")
+        } finally {
+            tmpFile.delete()
+        }
     }
 
     private fun inputStreamForFirstSupportedAbi(): InputStream {
@@ -90,5 +133,13 @@ internal object ShellInstaller {
         }
         val errorStr = unsupportedAbis.joinToString(separator = ", ") { "`$it`" }
         throw IOException("Shell native not found for abi $errorStr. ")
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private object Api31Impl {
+        fun executeShellCommandRw(
+            uiAutomation: UiAutomation,
+            command: String,
+        ): Array<ParcelFileDescriptor> = uiAutomation.executeShellCommandRw(command)
     }
 }

@@ -23,11 +23,13 @@ import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.BufferedReader
 import java.lang.Thread.sleep
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import java.security.SecureRandom
+import java.util.Locale
 import java.util.concurrent.TimeoutException
 
 internal const val TAG = "Shell"
+
+private val secureRandom = SecureRandom()
 
 internal val instrumentation = InstrumentationRegistry.getInstrumentation()
 internal val uiAutomation = instrumentation.uiAutomation
@@ -38,10 +40,11 @@ internal val uiAutomation = instrumentation.uiAutomation
  * instead use [android.content.Context.externalMediaDirs].
  */
 @Suppress("DEPRECATION")
-internal val instrumentationPackageMediaDir =
+internal val instrumentationPackageMediaDir by lazy {
     instrumentation.targetContext.externalMediaDirs.firstOrNull {
         Environment.getExternalStorageState(it) == Environment.MEDIA_MOUNTED
     } ?: throw IllegalStateException("Cannot get external storage because it's not mounted")
+}
 
 internal fun command(
     cmd: String,
@@ -55,13 +58,11 @@ internal fun command(
         .also { if (isFailureBlock(it)) throw IllegalStateException(it) }
 }
 
-internal fun randomHexString(len: Int) =
-    ByteBuffer.allocate(Long.SIZE_BYTES)
-        .order(ByteOrder.BIG_ENDIAN)
-        .putLong(System.nanoTime())
-        .array()
-        .take(len)
-        .joinToString("") { "%02x".format(it) }
+internal fun randomHexString(byteCount: Int): String =
+    ByteArray(byteCount).also { secureRandom.nextBytes(it) }.toHexStringLower()
+
+internal fun ByteArray.toHexStringLower(): String =
+    joinToString("") { "%02x".format(Locale.US, it) }
 
 internal fun waitFor(
     timeoutMs: Long = 10000L,
