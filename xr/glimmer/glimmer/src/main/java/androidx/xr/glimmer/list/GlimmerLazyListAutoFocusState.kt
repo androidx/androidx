@@ -20,6 +20,8 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.ui.focus.requestFocusForChildInLocalBounds
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.node.requireLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastRoundToInt
 
@@ -47,20 +49,35 @@ internal class GlimmerLazyListAutoFocusState {
     internal var isAutoFocusEnabled: Boolean = true
 
     private var beforeContentPadding: Int = 0
+    private var afterContentPadding: Int = 0
 
     internal fun applyAutoFocusProperties(
         newProperties: GlimmerLazyListAutoFocusProperties?,
         newBeforeContentPadding: Int,
+        newAfterContentPadding: Int,
     ) {
         beforeContentPadding = newBeforeContentPadding
+        afterContentPadding = newAfterContentPadding
         properties = newProperties
         pendingRequestFocus = newProperties != null
     }
 
     internal fun onAfterLayout(node: DelegatableNode) {
+        if (pendingRequestFocus) {
+            requestFocusAtFocusLine(node)
+        }
+    }
+
+    internal fun requestFocusAtFocusLine(node: DelegatableNode) {
         val properties = properties
-        if (isAutoFocusEnabled && pendingRequestFocus && properties != null) {
-            val focusLinePosition = getFocusLinePosition(properties, beforeContentPadding)
+        if (isAutoFocusEnabled && properties != null) {
+            val focusLinePosition =
+                getFocusLinePosition(
+                    state = properties,
+                    beforeContentPadding = beforeContentPadding,
+                    afterContentPadding = afterContentPadding,
+                    layoutDirection = node.requireLayoutDirection(),
+                )
             val size = node.requireLayoutCoordinates().size
 
             if (properties.orientation == Orientation.Vertical) {
@@ -92,12 +109,20 @@ internal class GlimmerLazyListAutoFocusState {
 private fun getFocusLinePosition(
     state: GlimmerLazyListAutoFocusProperties,
     beforeContentPadding: Int,
+    afterContentPadding: Int,
+    layoutDirection: LayoutDirection,
 ): Int {
-    // The FocusScroll doesn't include paddings, but the RectList API requires us to respect them.
-    val focusLinePosition = beforeContentPadding + state.focusScroll.fastRoundToInt()
-    // Specifies the boundaries where the focus line can be.
-    val start = beforeContentPadding
+    val isHorizontalRtl =
+        state.orientation == Orientation.Horizontal && layoutDirection == LayoutDirection.Rtl
+    val isReversed = state.reverseLayout xor isHorizontalRtl
+    val start = if (isReversed) afterContentPadding else beforeContentPadding
     val end = start + state.viewportSize
+    val focusLinePosition =
+        if (isReversed) {
+            end - state.focusScroll.fastRoundToInt()
+        } else {
+            start + state.focusScroll.fastRoundToInt()
+        }
     // If the focus line lies exactly on the edge of an item, they are considered non-overlapping.
     // This breaks the behavior at the very beginning and end of the list. To avoid this, we shrink
     // the area where the focus line can exist by one pixel on both sides.

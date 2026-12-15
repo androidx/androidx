@@ -17,6 +17,9 @@
 package androidx.xr.glimmer.list
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusEnterExitScope
+import androidx.compose.ui.focus.FocusProperties
+import androidx.compose.ui.focus.FocusPropertiesModifierNode
 import androidx.compose.ui.focus.FocusTargetModifierNode
 import androidx.compose.ui.focus.Focusability
 import androidx.compose.ui.input.indirect.IndirectPointerEvent
@@ -73,6 +76,7 @@ private class GlimmerLazyListAutoFocusNodeElement(
 
 private class GlimmerLazyListAutoFocusNode(private var state: GlimmerLazyListAutoFocusState) :
     DelegatingNode(),
+    FocusPropertiesModifierNode,
     KeyInputModifierNode,
     IndirectPointerInputModifierNode,
     PointerInputModifierNode,
@@ -81,6 +85,14 @@ private class GlimmerLazyListAutoFocusNode(private var state: GlimmerLazyListAut
 
     private val focusTargetModifierNode =
         delegate(FocusTargetModifierNode(focusability = Focusability.Never))
+
+    private val onEnter: FocusEnterExitScope.() -> Unit = {
+        state.requestFocusAtFocusLine(this@GlimmerLazyListAutoFocusNode)
+    }
+
+    override fun applyFocusProperties(focusProperties: FocusProperties) {
+        focusProperties.onEnter = onEnter
+    }
 
     fun update(state: GlimmerLazyListAutoFocusState) {
         this.state = state

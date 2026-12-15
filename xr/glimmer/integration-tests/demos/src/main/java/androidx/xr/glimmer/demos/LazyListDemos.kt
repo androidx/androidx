@@ -55,7 +55,17 @@ internal val LazyListDemos =
         ComposableDemo("List with a controllable number of items") {
             GlimmerLazyColumnWithControllableNumberOfItems()
         },
+        ComposableDemo("Reversed list") { GlimmerLazyColumnReversed() },
     )
+
+@Composable
+private fun GlimmerLazyColumnReversed() {
+    GlimmerLazyColumn(reverseLayout = true) {
+        items(20) { index ->
+            ListItemWithLeadingIcon(icon = Icons.SendIcon, text = "Item $index")
+        }
+    }
+}
 
 @Composable
 private fun GlimmerLazyColumnOneLineItems() {

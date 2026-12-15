@@ -130,6 +130,123 @@ class GlimmerLazyListFocusSnapFlingBehaviorTest(orientation: Orientation) :
     }
 
     @Test
+    fun focusLine_isInitiallyAtEnd_reverseLayout() {
+        val state = GlimmerLazyListState()
+        rule.setContentWithDensity(Density(1f)) {
+            TestList(
+                state = state,
+                itemsCount = 100,
+                reverseLayout = true,
+                modifier = Modifier.mainAxisSize(300.dp),
+            ) {
+                FocusableItem(it, Modifier.size(50.dp))
+            }
+        }
+
+        val firstItem = rule.onNodeWithTag("item-0")
+        firstItem.assertIsFocused()
+
+        val listBounds = rule.onNodeWithTag(LIST_TEST_TAG).fetchSemanticsNode().boundsInRoot
+        val itemBounds = firstItem.fetchSemanticsNode().boundsInRoot
+        val focusLine =
+            state.layoutInfo.mainAxisViewportSize -
+                state.layoutInfo.beforeContentPadding -
+                requireNotNull(state.autoFocusState.properties).focusScroll.toFloat()
+
+        if (orientation == Orientation.Vertical) {
+            assertThat(itemBounds.bottom).isEqualTo(listBounds.bottom)
+            assertThat(focusLine).isEqualTo(listBounds.bottom)
+        } else {
+            assertThat(itemBounds.right).isEqualTo(listBounds.right)
+            assertThat(focusLine).isEqualTo(listBounds.right)
+        }
+    }
+
+    @Test
+    fun focusLineSnapsToTheCenter_reverseLayout_ifItIsBeforeCenter() {
+        val state = GlimmerLazyListState()
+        rule.setContentWithDensity(Density(1f)) {
+            TestList(
+                state = state,
+                itemsCount = 100,
+                reverseLayout = true,
+                modifier = Modifier.mainAxisSize(300.dp),
+            ) {
+                FocusableItem(it, Modifier.size(50.dp))
+            }
+        }
+
+        val targetItem = rule.onNodeWithTag("item-4")
+        rule.mainClock.withFrozenTime {
+            rule.oneMoveSwipeAlongXAxis(-205f, 20_000L)
+            advanceTimeByFrame()
+            targetItem.assertIsFocused()
+            val focusLine =
+                state.layoutInfo.mainAxisViewportSize -
+                    state.layoutInfo.beforeContentPadding -
+                    requireNotNull(state.autoFocusState.properties).focusScroll.toFloat()
+            val itemBounds = targetItem.fetchSemanticsNode().boundsInRoot
+            val itemCenter =
+                if (orientation == Orientation.Vertical) itemBounds.center.y
+                else itemBounds.center.x
+            assertThat(focusLine).isGreaterThan(itemCenter)
+        }
+
+        rule.waitForIdle()
+
+        val focusLine =
+            state.layoutInfo.mainAxisViewportSize -
+                state.layoutInfo.beforeContentPadding -
+                requireNotNull(state.autoFocusState.properties).focusScroll.toFloat()
+        val itemBounds = targetItem.fetchSemanticsNode().boundsInRoot
+        val itemCenter =
+            if (orientation == Orientation.Vertical) itemBounds.center.y else itemBounds.center.x
+        assertThat(focusLine).isWithin(1f).of(itemCenter)
+    }
+
+    @Test
+    fun focusLineSnapsToTheCenter_reverseLayout_ifItIsAfterCenter() {
+        val state = GlimmerLazyListState()
+        rule.setContentWithDensity(Density(1f)) {
+            TestList(
+                state = state,
+                itemsCount = 100,
+                reverseLayout = true,
+                modifier = Modifier.mainAxisSize(300.dp),
+            ) {
+                FocusableItem(it, Modifier.size(50.dp))
+            }
+        }
+
+        val targetItem = rule.onNodeWithTag("item-3")
+        rule.mainClock.withFrozenTime {
+            rule.oneMoveSwipeAlongXAxis(-195f, 20_000L)
+            advanceTimeByFrame()
+            targetItem.assertIsFocused()
+            val focusLine =
+                state.layoutInfo.mainAxisViewportSize -
+                    state.layoutInfo.beforeContentPadding -
+                    requireNotNull(state.autoFocusState.properties).focusScroll.toFloat()
+            val itemBounds = targetItem.fetchSemanticsNode().boundsInRoot
+            val itemCenter =
+                if (orientation == Orientation.Vertical) itemBounds.center.y
+                else itemBounds.center.x
+            assertThat(focusLine).isLessThan(itemCenter)
+        }
+
+        rule.waitForIdle()
+
+        val focusLine =
+            state.layoutInfo.mainAxisViewportSize -
+                state.layoutInfo.beforeContentPadding -
+                requireNotNull(state.autoFocusState.properties).focusScroll.toFloat()
+        val itemBounds = targetItem.fetchSemanticsNode().boundsInRoot
+        val itemCenter =
+            if (orientation == Orientation.Vertical) itemBounds.center.y else itemBounds.center.x
+        assertThat(focusLine).isWithin(1f).of(itemCenter)
+    }
+
+    @Test
     fun noFlingBehavior_doesNotMoveFocusLine() {
         val state = GlimmerLazyListState()
         rule.setContentWithDensity(Density(1f)) {

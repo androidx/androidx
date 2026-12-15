@@ -369,6 +369,7 @@ internal fun GlimmerLazyList(
                     state = state,
                     orientation = orientation,
                     enabled = scrollEnabled,
+                    reverseScrolling = reverseLayout,
                     interactionSource = state.internalInteractionSource,
                     overscrollEffect = overscrollEffect,
                     flingBehavior = flingBehavior,

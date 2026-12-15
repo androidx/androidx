@@ -28,9 +28,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -46,26 +48,37 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions.ScrollBy
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastAny
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
+import androidx.xr.glimmer.Button
 import androidx.xr.glimmer.Text
+import androidx.xr.glimmer.TitleChip
 import androidx.xr.glimmer.oneMoveSwipeAlongXAxis
+import androidx.xr.glimmer.setGlimmerThemeContent
 import com.google.common.truth.Truth
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -434,6 +447,370 @@ class GlimmerLazyListAutoFocusTest : BaseGlimmerLazyListTestWithOrientation(Orie
         Truth.assertThat(postScrollCalled).isTrue()
     }
 
+    @Test
+    fun firstItem_is_initiallyFocused_reverseLayout() {
+        rule.setAutoFocusContent {
+            FocusableTestList(reverseLayout = true) { index ->
+                Box(Modifier.testTag("item-$index").requiredSize(ItemWidth, ItemHeight).focusable())
+            }
+        }
+
+        rule.onListItem(0).assertIsFocused()
+    }
+
+    @Test
+    fun indirectPointerSwipeBackward_reverseLayout_movesAutoFocusForward() {
+        rule.setAutoFocusContent { FocusableTestList(itemsCount = 100, reverseLayout = true) }
+
+        val swipe = with(rule.density) { ItemHeight.toPx() * 5.5f }
+        rule.oneMoveSwipeAlongXAxis(-swipe)
+        rule.waitForIdle()
+
+        rule.onListItem(5).assertIsFocused()
+    }
+
+    @Test
+    fun indirectPointerSwipeForward_reverseLayout_movesAutoFocusBackward() {
+        rule.setAutoFocusContent { FocusableTestList(itemsCount = 100, reverseLayout = true) }
+
+        val swipe = with(rule.density) { ItemHeight.toPx() * 5.5f }
+        rule.oneMoveSwipeAlongXAxis(-swipe)
+        rule.waitForIdle()
+        rule.onListItem(5).assertIsFocused()
+
+        rule.oneMoveSwipeAlongXAxis(with(rule.density) { ItemHeight.toPx() * 3f })
+        rule.waitForIdle()
+
+        rule.onListItem(2).assertIsFocused()
+    }
+
+    @Test
+    fun touchScrollDown_reverseLayout_scrollsForward() {
+        rule.setAutoFocusContent { FocusableTestList(itemsCount = 100, reverseLayout = true) }
+
+        rule.onListItem(0).assertIsDisplayed()
+        rule.onListItem(5).assertIsNotDisplayed()
+
+        rule.onNodeWithTag(LIST_TEST_TAG).performTouchInput {
+            val distancePx = with(rule.density) { (ItemHeight * 2 + 10.dp).toPx() }
+            swipeWithVelocity(
+                start = center,
+                end = Offset(center.x, center.y + distancePx),
+                endVelocity = 0f,
+            )
+        }
+        rule.waitForIdle()
+
+        rule.onListItem(0).assertIsNotDisplayed()
+        rule.onListItem(1).assertIsNotDisplayed()
+        rule.onListItem(5).assertIsDisplayed()
+    }
+
+    @Test
+    fun lastItem_focused_after_fastScrollToEnd_reverseLayout() {
+        rule.setAutoFocusContent { FocusableTestList(itemsCount = 50, reverseLayout = true) }
+        val largeScroll = with(rule.density) { 10000.dp.toPx() }
+
+        rule.onNodeWithTag(LIST_TEST_TAG).performSemanticsAction(ScrollBy) {
+            val _ = it.invoke(0f, largeScroll)
+        }
+        rule.waitForIdle()
+
+        rule.onListItem(49).assertIsFocused()
+    }
+
+    @Test
+    fun scrollBy_longList_reverseLayout_focusesStartMiddleAndEnd() {
+        val state = GlimmerLazyListState()
+        rule.setAutoFocusContent {
+            FocusableTestList(state = state, itemsCount = 15, reverseLayout = true)
+        }
+
+        rule.onListItem(0).assertIsFocused()
+
+        state.scrollByAndWaitForIdle(ItemHeight * 7 + ItemHeight / 2)
+        rule.onListItem(7).assertIsFocused()
+
+        state.scrollByAndWaitForIdle(ItemHeight * 7)
+        rule.onListItem(14).assertIsFocused()
+    }
+
+    @Test
+    fun scrollBy_shortList_reverseLayout_focusesStartMiddleAndEnd() {
+        val state = GlimmerLazyListState()
+        rule.setAutoFocusContent {
+            FocusableTestList(state = state, itemsCount = 6, reverseLayout = true)
+        }
+
+        rule.onListItem(0).assertIsFocused()
+
+        state.scrollByAndWaitForIdle(ItemHeight * 2 + ItemHeight / 2)
+        rule.onListItem(2).assertIsFocused()
+
+        state.scrollByAndWaitForIdle(ItemHeight * 3)
+        rule.onListItem(5).assertIsFocused()
+    }
+
+    @Test
+    fun asymmetricContentPadding_reverseLayout_focusesFirstAndLastItems() {
+        val state = GlimmerLazyListState()
+        val itemSize = 50.dp
+        val itemsCount = 10
+        rule.setAutoFocusContent {
+            TestList(
+                state = state,
+                itemsCount = itemsCount,
+                reverseLayout = true,
+                contentPadding = PaddingValues(top = 150.dp, bottom = 20.dp),
+                modifier = Modifier.requiredSize(ItemWidth * 3, 370.dp),
+            ) { index ->
+                FocusableItem(
+                    index = index,
+                    modifier = Modifier.requiredSize(ItemWidth, itemSize),
+                )
+            }
+        }
+
+        rule.onListItem(0).assertIsFocused()
+
+        state.scrollByAndWaitForIdle(itemSize * itemsCount)
+
+        rule.onListItem(itemsCount - 1).assertIsFocused()
+    }
+
+    @Test
+    fun listWithTitle_reverseLayout_focusesFirstAndLastItems() {
+        val state = GlimmerLazyListState()
+        val itemsCount = 10
+        rule.setGlimmerThemeContent {
+            GlimmerLazyColumn(
+                title = { TitleChip { Text("Title") } },
+                state = state,
+                reverseLayout = true,
+                modifier = Modifier.requiredSize(ItemWidth * 3, ItemHeight * ItemsPerScreen),
+            ) {
+                items(itemsCount) { index -> FocusableListItem(index) }
+            }
+        }
+
+        rule.onListItem(0).assertIsFocused()
+
+        state.scrollByAndWaitForIdle(ItemHeight * itemsCount * 2)
+
+        rule.onListItem(itemsCount - 1).assertIsFocused()
+    }
+
+    @Test
+    fun animateScrollToItem_reverseLayout_focusesTargetItems() {
+        lateinit var scope: CoroutineScope
+        val state = GlimmerLazyListState()
+        rule.setAutoFocusContent {
+            scope = rememberCoroutineScope()
+            FocusableTestList(state = state, itemsCount = 100, reverseLayout = true)
+        }
+
+        rule.onListItem(0).assertIsFocused()
+
+        rule.runOnIdle { scope.launch { state.animateScrollToItem(50) } }
+        rule.waitForIdle()
+        rule.onListItem(50).assertIsFocused()
+
+        rule.runOnIdle { scope.launch { state.animateScrollToItem(99) } }
+        rule.waitForIdle()
+        rule.onListItem(99).assertIsFocused()
+
+        rule.runOnIdle { scope.launch { state.animateScrollToItem(0) } }
+        rule.waitForIdle()
+        rule.onListItem(0).assertIsFocused()
+    }
+
+    @Test
+    fun moveFocus_fromButtonAboveReversedScrollableList_focusesFirstItem() {
+        rule.setGlimmerThemeContent {
+            focusManager = LocalFocusManager.current
+            Column {
+                Button(onClick = {}, modifier = Modifier.testTag("button")) { Text("Button") }
+                FocusableTestList(itemsCount = 100, reverseLayout = true) { index ->
+                    Box(
+                        Modifier.testTag("item-$index")
+                            .requiredSize(ItemWidth, ItemHeight)
+                            .focusable()
+                    )
+                }
+            }
+        }
+
+        rule.onNodeWithTag("button").assertIsFocused()
+
+        rule.runOnIdle { focusManager.moveFocus(FocusDirection.Down) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("button").assertIsNotFocused()
+        rule.onListItem(0).assertIsFocused()
+    }
+
+    @Test
+    fun verticalList_rtl_focusesFirstAndLastItems() {
+        val state = GlimmerLazyListState()
+        val itemSize = 50.dp
+        val itemsCount = 10
+        rule.setAutoFocusContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                TestList(
+                    state = state,
+                    itemsCount = itemsCount,
+                    listOrientation = Orientation.Vertical,
+                    reverseLayout = false,
+                    contentPadding = PaddingValues(top = 150.dp, bottom = 20.dp),
+                    modifier = Modifier.requiredSize(ItemWidth * 3, 370.dp),
+                ) { index ->
+                    FocusableItem(
+                        index = index,
+                        modifier = Modifier.requiredSize(ItemWidth, itemSize),
+                    )
+                }
+            }
+        }
+
+        rule.onListItem(0).assertIsFocused()
+
+        state.scrollByAndWaitForIdle(itemSize * itemsCount)
+
+        rule.onListItem(itemsCount - 1).assertIsFocused()
+    }
+
+    @Test
+    fun verticalList_rtl_reverseLayout_focusesFirstAndLastItems() {
+        val state = GlimmerLazyListState()
+        val itemSize = 50.dp
+        val itemsCount = 10
+        rule.setAutoFocusContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                TestList(
+                    state = state,
+                    itemsCount = itemsCount,
+                    listOrientation = Orientation.Vertical,
+                    reverseLayout = true,
+                    contentPadding = PaddingValues(top = 150.dp, bottom = 20.dp),
+                    modifier = Modifier.requiredSize(ItemWidth * 3, 370.dp),
+                ) { index ->
+                    FocusableItem(
+                        index = index,
+                        modifier = Modifier.requiredSize(ItemWidth, itemSize),
+                    )
+                }
+            }
+        }
+
+        rule.onListItem(0).assertIsFocused()
+
+        state.scrollByAndWaitForIdle(itemSize * itemsCount)
+
+        rule.onListItem(itemsCount - 1).assertIsFocused()
+    }
+
+    @Test
+    fun horizontalList_ltr_reverseLayout_focusesFirstAndAdvancesOnBackwardSwipe() {
+        val state = GlimmerLazyListState()
+        val itemSize = 50.dp
+        val itemsCount = 10
+        rule.setAutoFocusContent {
+            TestList(
+                state = state,
+                itemsCount = itemsCount,
+                listOrientation = Orientation.Horizontal,
+                reverseLayout = true,
+                contentPadding = PaddingValues(start = 150.dp, end = 20.dp),
+                modifier = Modifier.requiredSize(370.dp, ItemHeight),
+            ) { index ->
+                FocusableItem(index = index, modifier = Modifier.requiredSize(itemSize, ItemHeight))
+            }
+        }
+
+        rule.onListItem(0).assertIsFocused()
+
+        val swipe = with(rule.density) { itemSize.toPx() * 5.5f }
+        rule.oneMoveSwipeAlongXAxis(-swipe)
+        rule.waitForIdle()
+
+        rule.onListItem(5).assertIsFocused()
+
+        state.scrollByAndWaitForIdle(itemSize * itemsCount)
+
+        rule.onListItem(itemsCount - 1).assertIsFocused()
+    }
+
+    @Test
+    fun horizontalList_rtl_focusesFirstAndAdvancesOnForwardSwipe() {
+        val state = GlimmerLazyListState()
+        val itemSize = 50.dp
+        val itemsCount = 10
+        rule.setAutoFocusContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                TestList(
+                    state = state,
+                    itemsCount = itemsCount,
+                    listOrientation = Orientation.Horizontal,
+                    reverseLayout = false,
+                    contentPadding = PaddingValues(start = 150.dp, end = 20.dp),
+                    modifier = Modifier.requiredSize(370.dp, ItemHeight),
+                ) { index ->
+                    FocusableItem(
+                        index = index,
+                        modifier = Modifier.requiredSize(itemSize, ItemHeight),
+                    )
+                }
+            }
+        }
+
+        rule.onListItem(0).assertIsFocused()
+
+        val swipe = with(rule.density) { itemSize.toPx() * 5.5f }
+        rule.oneMoveSwipeAlongXAxis(swipe)
+        rule.waitForIdle()
+
+        rule.onListItem(5).assertIsFocused()
+
+        state.scrollByAndWaitForIdle(itemSize * itemsCount)
+
+        rule.onListItem(itemsCount - 1).assertIsFocused()
+    }
+
+    @Test
+    fun horizontalList_rtl_reverseLayout_focusesFirstAndAdvancesOnBackwardSwipe() {
+        val state = GlimmerLazyListState()
+        val itemSize = 50.dp
+        val itemsCount = 10
+        rule.setAutoFocusContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                TestList(
+                    state = state,
+                    itemsCount = itemsCount,
+                    listOrientation = Orientation.Horizontal,
+                    reverseLayout = true,
+                    contentPadding = PaddingValues(start = 150.dp, end = 20.dp),
+                    modifier = Modifier.requiredSize(370.dp, ItemHeight),
+                ) { index ->
+                    FocusableItem(
+                        index = index,
+                        modifier = Modifier.requiredSize(itemSize, ItemHeight),
+                    )
+                }
+            }
+        }
+
+        rule.onListItem(0).assertIsFocused()
+
+        val swipe = with(rule.density) { itemSize.toPx() * 5.5f }
+        rule.oneMoveSwipeAlongXAxis(-swipe)
+        rule.waitForIdle()
+
+        rule.onListItem(5).assertIsFocused()
+
+        state.scrollByAndWaitForIdle(itemSize * itemsCount)
+
+        rule.onListItem(itemsCount - 1).assertIsFocused()
+    }
+
     private fun scrollListBy(scroll: Dp) {
         val pixels = with(rule.density) { scroll.toPx() }
         rule.onNodeWithTag(LIST_TEST_TAG).performSemanticsAction(ScrollBy) {
@@ -483,6 +860,7 @@ class GlimmerLazyListAutoFocusTest : BaseGlimmerLazyListTestWithOrientation(Orie
         listOrientation: Orientation = orientation,
         state: GlimmerLazyListState = rememberGlimmerLazyListState(),
         contentPadding: PaddingValues = PaddingValues(),
+        reverseLayout: Boolean = false,
         itemContent: @Composable (Int) -> Unit = { FocusableListItem(it) },
     ) {
         TestList(
@@ -491,6 +869,7 @@ class GlimmerLazyListAutoFocusTest : BaseGlimmerLazyListTestWithOrientation(Orie
             listOrientation = listOrientation,
             userScrollEnabled = userScrollEnabled,
             contentPadding = contentPadding,
+            reverseLayout = reverseLayout,
             modifier = modifier.requiredSize(ItemWidth * 3, ItemHeight * ItemsPerScreen),
         ) { index ->
             itemContent(index)

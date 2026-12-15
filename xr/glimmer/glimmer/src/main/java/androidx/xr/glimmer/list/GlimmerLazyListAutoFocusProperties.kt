@@ -55,6 +55,8 @@ import androidx.compose.foundation.gestures.Orientation
 internal class GlimmerLazyListAutoFocusProperties(
     /** The orientation of the list's main-axis. */
     val orientation: Orientation,
+    /** Whether the direction of scrolling and layout is reversed. */
+    val reverseLayout: Boolean,
     /**
      * The position of the focus line relative to the start of the viewport and it doesn't include
      * the paddings.
