@@ -37,8 +37,10 @@
     <string name="track_template_entry">Track Template</string>
     <string name="track_template_entry_subtitle">Daily steps progress ring, 7-day bar chart &amp; zone badge</string>
     <string name="track_use_case_instructions">Choose a Track Template use case to configure and pin.</string>
-    <string name="track_steps_use_case_title">Steps Activity</string>
+    <string name="track_steps_use_case_title">Steps Tracker - Sample Data</string>
     <string name="track_steps_use_case_subtitle">11,056 steps, progress ring, 7-day average bar chart &amp; zone badge</string>
+    <string name="track_health_connect_use_case_title">Steps Tracker - Health Connect</string>
+    <string name="track_health_connect_use_case_subtitle">Live daily steps &amp; 7-day bar chart powered by Health Connect</string>
 
     <string name="quick_actions_template_entry">Quick Actions Template</string>
     <string name="quick_actions_template_entry_subtitle">Workouts &amp; Favorite Contacts</string>
@@ -70,4 +72,7 @@
     <!-- Shown when rendering the in-app widget preview fails. %1$s is the error detail. -->
     <string name="widget_preview_error">Couldn\'t render preview: %1$s</string>
     <string name="widget_preview_error_generic">Couldn\'t render preview.</string>
+
+    <string name="step_counter_widget_name">Step Counter</string>
+    <string name="step_counter_widget_description">Adaptive Track template widget powered by Health Connect steps</string>
 </resources>

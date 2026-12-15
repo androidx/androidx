@@ -41,6 +41,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation:1.13.0")
     implementation("androidx.compose.foundation:foundation-layout:1.13.0")
     implementation("androidx.compose.material3:material3:1.5.0")
+    implementation("androidx.health.connect:connect-client:1.1.0")
     implementation(project(":lifecycle:lifecycle-runtime"))
 
     debugImplementation("androidx.compose.ui:ui-tooling:1.13.0")
