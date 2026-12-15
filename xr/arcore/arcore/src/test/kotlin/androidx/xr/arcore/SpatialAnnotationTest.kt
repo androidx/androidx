@@ -553,4 +553,29 @@ class SpatialAnnotationTest {
             assertThat(underTest.first { it.id == TEST_ANNOTATION_ID }.state.value.trackingState)
                 .isEqualTo(TrackingState.TRACKING)
         }
+
+    @Test
+    fun getMaxAnnotationCount_returnsRuntimeMaxCount() {
+        assertThat(SpatialAnnotation.getMaxAnnotationCount(session)).isEqualTo(10)
+    }
+
+    @Test
+    fun getMaxAnnotationCount_trackingDisabled_returnsRuntimeMaxCount() {
+        session.configure(
+            Config.Builder()
+                .setSpatialAnnotationTracking(SpatialAnnotationTrackingMode.DISABLED)
+                .build()
+        )
+
+        val maxCount = SpatialAnnotation.getMaxAnnotationCount(session)
+
+        assertThat(maxCount).isEqualTo(10)
+    }
+
+    @Test
+    fun getMaxAnnotationCount_destroyedSession_throwsIllegalStateException() {
+        activityController.pause().stop().destroy()
+
+        assertFailsWith<IllegalStateException> { SpatialAnnotation.getMaxAnnotationCount(session) }
+    }
 }

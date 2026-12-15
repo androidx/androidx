@@ -16,6 +16,7 @@
 
 package androidx.xr.arcore
 
+import androidx.annotation.IntRange
 import androidx.xr.arcore.runtime.SpatialAnnotation as RuntimeSpatialAnnotation
 import androidx.xr.arcore.runtime.SpatialAnnotationId as RuntimeSpatialAnnotationId
 import androidx.xr.arcore.runtime.SpatialAnnotationImageFormat as RuntimeSpatialAnnotationImageFormat
@@ -92,6 +93,32 @@ internal constructor(internal val runtimeSpatialAnnotation: RuntimeSpatialAnnota
                         ?.filterIsInstance<SpatialAnnotation.State>()
                         ?.map { it.owner } ?: emptyList(),
                 )
+        }
+
+        /**
+         * Returns the maximum number of [SpatialAnnotation] instances this device can track
+         * simultaneously.
+         *
+         * Call this before [startTracking] to ensure active and requested annotations stay within
+         * the device's capacity. This queries device capability and may be called regardless of
+         * whether [SpatialAnnotationTrackingMode] is currently enabled.
+         *
+         * @param session the active [Session]
+         * @return the maximum number of simultaneously tracked annotations supported by the runtime
+         * @throws IllegalStateException if [session] has been destroyed
+         * @throws UnsupportedOperationException if spatial annotation tracking is not supported or
+         *   the maximum annotation count is unavailable on this device
+         */
+        @JvmStatic
+        @IntRange(from = 1)
+        public fun getMaxAnnotationCount(session: Session): Int {
+            val maxCount = session.perceptionRuntime.perceptionManager.maxSpatialAnnotationCount
+            if (maxCount <= 0) {
+                throw UnsupportedOperationException(
+                    "Spatial annotation tracking is not supported or the maximum annotation count is unavailable."
+                )
+            }
+            return maxCount
         }
 
         /**

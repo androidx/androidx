@@ -707,6 +707,7 @@ package androidx.xr.arcore {
 
   @SuppressCompatibility @androidx.xr.runtime.ExperimentalSpatialAnnotationsApi public final class SpatialAnnotation implements androidx.xr.arcore.Trackable<androidx.xr.arcore.SpatialAnnotation.State> {
     method @InaccessibleFromKotlin public androidx.xr.arcore.SpatialAnnotationId getId();
+    method @IntRange(from=1L) public static int getMaxAnnotationCount(androidx.xr.runtime.Session session);
     method @InaccessibleFromKotlin public androidx.xr.arcore.SpatialAnnotationQuadAlignment? getQuadAlignment();
     method @InaccessibleFromKotlin public kotlinx.coroutines.flow.StateFlow<androidx.xr.arcore.SpatialAnnotation.State> getState();
     method public static suspend Object? startTracking(androidx.xr.runtime.Session session, androidx.xr.arcore.SpatialAnnotationTrackingOptions options, kotlin.coroutines.Continuation<? super kotlin.Unit>);
@@ -720,6 +721,7 @@ package androidx.xr.arcore {
   }
 
   @SuppressCompatibility @androidx.xr.runtime.ExperimentalSpatialAnnotationsApi public static final class SpatialAnnotation.Companion {
+    method @IntRange(from=1L) public int getMaxAnnotationCount(androidx.xr.runtime.Session session);
     method public suspend Object? startTracking(androidx.xr.runtime.Session session, androidx.xr.arcore.SpatialAnnotationTrackingOptions options, kotlin.coroutines.Continuation<? super kotlin.Unit>);
     method public void stopTracking(androidx.xr.runtime.Session session, java.util.List<androidx.xr.arcore.SpatialAnnotationId> ids);
     method public void stopTrackingAllAnnotations(androidx.xr.runtime.Session session);
