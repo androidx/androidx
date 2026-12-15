@@ -256,8 +256,6 @@ internal abstract class SourceMetalavaTask(workerExecutor: WorkerExecutor) :
                 "--api-surface",
                 apiSurfaceName,
                 "--format=5.0:surface=$apiSurfaceName",
-                "--format-defaults",
-                "add-additional-overrides=minimal",
                 "--warnings-as-errors",
             )
 
