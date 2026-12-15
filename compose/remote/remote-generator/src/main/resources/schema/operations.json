@@ -123,7 +123,10 @@
               "description": "Magic marker 0x048C written in modern layout"
             }
           ],
-          "description": "Signed values < 0x10000 select legacy layout; values >= 0x10000 select property-map layout with version in bits 0..15"
+          "description": "Signed values < 0x10000 select legacy layout; values >= 0x10000 select property-map layout with version in bits 0..15",
+          "validation": {
+            "bits": []
+          }
         },
         {
           "name": "minorVersion",
@@ -163,7 +166,10 @@
           "maxLength": 1000,
           "javaLimit": "Limits.MAX_TABLE_SIZE",
           "presentIf": "majorVersion >= 65536",
-          "description": "Header property map entries (modern layout)"
+          "description": "Header property map entries (modern layout)",
+          "validation": {
+            "limit": "HEADER_PROPERTIES"
+          }
         }
       ],
       "extensions": {
@@ -331,6 +337,12 @@
             "tag": 32,
             "type": "int",
             "description": "Declared scroll directions (1=horizontal, 2=vertical, 3=both)"
+          },
+          {
+            "name": "FEATURE_UNIFIED_POINTER_INPUT",
+            "tag": 33,
+            "type": "int",
+            "description": "Enable unified pointer input routing (0=disabled, 1=enabled)"
           }
         ]
       },
@@ -351,12 +363,29 @@
         {
           "name": "type",
           "type": "int",
-          "description": "Component type identifier"
+          "description": "Component type identifier",
+          "validation": {
+            "domain": {
+              "range": "-1..16"
+            }
+          }
         },
         {
           "name": "componentId",
           "type": "int",
-          "description": "Component identifier"
+          "role": "idDef",
+          "idKind": "component",
+          "description": "Component identifier",
+          "validation": {
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "COMPONENT",
+              "absentValues": [
+                -1
+              ],
+              "createsIfAbsent": true
+            }
+          }
         },
         {
           "name": "width",
@@ -391,7 +420,20 @@
         {
           "name": "animationId",
           "type": "int",
-          "description": "The ID of the animation"
+          "role": "idRef",
+          "idKind": "animation",
+          "description": "The ID of the animation",
+          "validation": {
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "COMPONENT",
+              "absentValues": [
+                -1,
+                0
+              ],
+              "createsIfAbsent": true
+            }
+          }
         },
         {
           "name": "motionDuration",
@@ -422,14 +464,27 @@
             {
               "name": "enterType",
               "range": "0..7",
-              "description": "Entry animation type"
+              "description": "Entry animation type",
+              "validation": {
+                "domain": {
+                  "range": "0..8"
+                }
+              }
             },
             {
               "name": "enterSequence",
               "range": "8..15",
-              "description": "Entry sequence"
+              "description": "Entry sequence",
+              "validation": {
+                "domain": {
+                  "range": "0..2"
+                }
+              }
             }
-          ]
+          ],
+          "validation": {
+            "reservedMask": "~0xFFFF"
+          }
         },
         {
           "name": "exitAnimation",
@@ -440,28 +495,59 @@
             {
               "name": "exitType",
               "range": "0..7",
-              "description": "Exit animation type"
+              "description": "Exit animation type",
+              "validation": {
+                "domain": {
+                  "range": "0..8"
+                }
+              }
             },
             {
               "name": "exitSequence",
               "range": "8..15",
-              "description": "Exit sequence"
+              "description": "Exit sequence",
+              "validation": {
+                "domain": {
+                  "range": "0..2"
+                }
+              }
             }
-          ]
+          ],
+          "validation": {
+            "reservedMask": "~0xFFFF"
+          }
         },
         {
           "name": "enterFunctionId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "function",
           "defaultValue": "-1",
           "presentIf": "(enterAnimation & 255) == 8 || (exitAnimation & 255) == 8",
-          "description": "Custom enter animation function ID when enter or exit type is CUSTOM (8)"
+          "description": "Custom enter animation function ID when enter or exit type is CUSTOM (8)",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "exitFunctionId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "function",
           "defaultValue": "-1",
           "presentIf": "(enterAnimation & 255) == 8 || (exitAnimation & 255) == 8",
-          "description": "Custom exit animation function ID when enter or exit type is CUSTOM (8)"
+          "description": "Custom exit animation function ID when enter or exit type is CUSTOM (8)",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         }
       ],
       "profiles": [
@@ -492,12 +578,34 @@
             "FILL_PARENT_MAX_WIDTH": 7,
             "FILL_PARENT_MAX_HEIGHT": 8
           },
-          "description": "Dimension sizing mode"
+          "description": "Dimension sizing mode",
+          "validation": {
+            "domain": {
+              "range": "0..8"
+            }
+          }
         },
         {
           "name": "value",
           "type": "float_or_id",
-          "description": "Target width value or variable ID"
+          "description": "Target width value or variable ID",
+          "validation": {
+            "idUses": [
+              {
+                "role": "REFERENCES",
+                "kind": "FLOAT",
+                "absentValues": [
+                  "canonicalNan"
+                ],
+                "onlyIf": "type == 1"
+              },
+              {
+                "role": "REFERENCES",
+                "kind": "FLOAT",
+                "onlyIf": "!(type == 1)"
+              }
+            ]
+          }
         }
       ],
       "profiles": [
@@ -541,9 +649,17 @@
                 "XOR": 4,
                 "REVERSE_DIFFERENCE": 5,
                 "UNDEFINED": 6
+              },
+              "validation": {
+                "domain": {
+                  "range": "0..6"
+                }
               }
             }
-          ]
+          ],
+          "validation": {
+            "reservedMask": "0x00F00000"
+          }
         }
       ],
       "restrictToLibraryGroup": true
@@ -595,7 +711,11 @@
           "lengthType": "int",
           "maxLength": 1024,
           "encoding": "paint_bundle",
-          "description": "Serialized PaintBundle 32-bit command stream"
+          "description": "Serialized PaintBundle 32-bit command stream",
+          "validation": {
+            "limit": "PAINT_BUNDLE_WORDS",
+            "nestedContent": "PAINT_BUNDLE"
+          }
         }
       ],
       "profiles": [
@@ -620,7 +740,16 @@
         {
           "name": "id",
           "type": "int",
-          "description": "The id the blob is registered under"
+          "role": "idDef",
+          "idKind": "binary",
+          "description": "The id the blob is registered under",
+          "validation": {
+            "readerIdCall": "READ_ID",
+            "idUse": {
+              "role": "DEFINES",
+              "kind": "ANY"
+            }
+          }
         },
         {
           "name": "type",
@@ -641,10 +770,14 @@
           "type": "bytes",
           "maxLength": 100000,
           "javaLimit": "Limits.MAX_BINARY_DATA",
-          "description": "The bytes"
+          "description": "The bytes",
+          "validation": {
+            "limit": "BINARY_DATA_BYTES"
+          }
         }
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 42,
@@ -677,7 +810,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 43,
@@ -690,6 +824,8 @@
         {
           "name": "textId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "text",
           "description": "The ID of the text to render"
         },
         {
@@ -731,7 +867,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 44,
@@ -743,7 +880,12 @@
         {
           "name": "imageId",
           "type": "int",
-          "description": "The ID of the bitmap"
+          "role": "idRef",
+          "idKind": "bitmap",
+          "description": "The ID of the bitmap",
+          "validation": {
+            "paintOperationIdKind": "BITMAP"
+          }
         },
         {
           "name": "left",
@@ -768,13 +910,23 @@
         {
           "name": "descriptionId",
           "type": "int",
-          "description": "The ID of the content description string"
+          "role": "idRef",
+          "idKind": "text",
+          "description": "The ID of the content description string",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                0
+              ]
+            }
+          }
         }
       ],
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 45,
@@ -818,7 +970,10 @@
               "range": "16..23",
               "derivedFrom": "len(bitmapUniforms)"
             }
-          ]
+          ],
+          "validation": {
+            "reservedMask": "~0xFFFFFF"
+          }
         },
         {
           "name": "floatUniforms",
@@ -842,7 +997,8 @@
       "profiles": [
         "androidx"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 46,
@@ -870,7 +1026,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 47,
@@ -903,7 +1060,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 48,
@@ -969,7 +1127,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 49,
@@ -1038,7 +1197,8 @@
         "androidx",
         "widgets"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 51,
@@ -1081,7 +1241,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 52,
@@ -1124,7 +1285,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 53,
@@ -1145,7 +1307,10 @@
           "type": "int",
           "role": "idRef",
           "idKind": "path",
-          "description": "The ID of the path"
+          "description": "The ID of the path",
+          "validation": {
+            "paintOperationIdKind": "PATH"
+          }
         },
         {
           "name": "vOffset",
@@ -1161,7 +1326,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 54,
@@ -1216,7 +1382,22 @@
         {
           "name": "colorId",
           "type": "int",
-          "description": "Dynamic color resource ID when COLOR_REF is set"
+          "description": "Dynamic color resource ID when COLOR_REF is set",
+          "conditionalRoles": [
+            {
+              "when": "(flags & 2) != 0",
+              "role": "idRef",
+              "idKind": "color"
+            }
+          ],
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "COLOR",
+              "onlyIf": "(flags & 2) != 0"
+            }
+          }
         },
         {
           "name": "reserve1",
@@ -1255,7 +1436,12 @@
             "RECTANGLE": 0,
             "CIRCLE": 1
           },
-          "description": "Background shape type"
+          "description": "Background shape type",
+          "validation": {
+            "domain": {
+              "range": "0..1"
+            }
+          }
         }
       ],
       "profiles": [
@@ -1294,7 +1480,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 57,
@@ -1346,7 +1533,12 @@
             "CENTER": 1,
             "END": 2
           },
-          "description": "Text alignment along the circle"
+          "description": "Text alignment along the circle",
+          "validation": {
+            "domain": {
+              "range": "0..2"
+            }
+          }
         },
         {
           "name": "placement",
@@ -1355,10 +1547,16 @@
             "OUTSIDE": 0,
             "INSIDE": 1
           },
-          "description": "Text placement relative to the circle"
+          "description": "Text placement relative to the circle",
+          "validation": {
+            "domain": {
+              "range": "0..1"
+            }
+          }
         }
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 58,
@@ -1428,12 +1626,34 @@
         {
           "name": "componentId",
           "type": "int",
-          "description": "Unique ID for this component"
+          "role": "idDef",
+          "idKind": "component",
+          "description": "Unique ID for this component",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "animationId",
           "type": "int",
-          "description": "ID for animation purposes"
+          "role": "idDef",
+          "idKind": "animation",
+          "description": "ID for animation purposes",
+          "validation": {
+            "readerIdCall": "DECLARE_ID",
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "COMPONENT",
+              "absentValues": [
+                -1
+              ],
+              "createsIfAbsent": true
+            }
+          }
         },
         {
           "name": "textId",
@@ -1489,8 +1709,20 @@
           "id": 6,
           "name": "hintId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "text",
           "defaultValue": "0",
-          "description": "Id of the hint string, 0 for none"
+          "description": "Id of the hint string, 0 for none",
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "TEXT",
+              "absentValues": [
+                0
+              ]
+            }
+          }
         },
         {
           "id": 7,
@@ -1526,6 +1758,11 @@
             "UNSPECIFIED": -1,
             "DARK": -2,
             "LIGHT": -3
+          },
+          "validation": {
+            "domain": {
+              "range": "-3..0"
+            }
           }
         }
       ],
@@ -1544,12 +1781,31 @@
         {
           "name": "id",
           "type": "int",
-          "description": "The id of the click area"
+          "role": "idDef",
+          "idKind": "clickArea",
+          "description": "The id of the click area",
+          "validation": {
+            "readerIdCall": "DECLARE_ID",
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "COMPONENT",
+              "createsIfAbsent": true
+            }
+          }
         },
         {
           "name": "contentDescription",
           "type": "int",
-          "description": "The content description (as a textId)"
+          "role": "idRef",
+          "idKind": "text",
+          "description": "The content description (as a textId)",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                0
+              ]
+            }
+          }
         },
         {
           "name": "left",
@@ -1574,7 +1830,16 @@
         {
           "name": "metadata",
           "type": "int",
-          "description": "User defined string (as a textId) accessible in callback"
+          "role": "idRef",
+          "idKind": "text",
+          "description": "User defined string (as a textId) accessible in callback",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                0
+              ]
+            }
+          }
         }
       ],
       "profiles": [
@@ -1597,6 +1862,11 @@
             "NONE": 0,
             "SCROLL_HORIZONTAL": 1,
             "SCROLL_VERTICAL": 2
+          },
+          "validation": {
+            "domain": {
+              "range": "0..2"
+            }
           }
         },
         {
@@ -1621,6 +1891,11 @@
             "NONE": 0,
             "SIZING_LAYOUT": 1,
             "SIZING_SCALE": 2
+          },
+          "validation": {
+            "domain": {
+              "range": "0..2"
+            }
           }
         },
         {
@@ -1662,7 +1937,12 @@
         {
           "name": "imageId",
           "type": "int",
-          "description": "The ID of the bitmap"
+          "role": "idRef",
+          "idKind": "bitmap",
+          "description": "The ID of the bitmap",
+          "validation": {
+            "paintOperationIdKind": "BITMAP"
+          }
         },
         {
           "name": "srcLeft",
@@ -1707,13 +1987,23 @@
         {
           "name": "cdId",
           "type": "int",
-          "description": "The ID of the content description string"
+          "role": "idRef",
+          "idKind": "text",
+          "description": "The ID of the content description string",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                0
+              ]
+            }
+          }
         }
       ],
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 67,
@@ -1738,12 +2028,34 @@
             "FILL_PARENT_MAX_WIDTH": 7,
             "FILL_PARENT_MAX_HEIGHT": 8
           },
-          "description": "Dimension sizing mode"
+          "description": "Dimension sizing mode",
+          "validation": {
+            "domain": {
+              "range": "0..8"
+            }
+          }
         },
         {
           "name": "value",
           "type": "float_or_id",
-          "description": "Target height value or variable ID"
+          "description": "Target height value or variable ID",
+          "validation": {
+            "idUses": [
+              {
+                "role": "REFERENCES",
+                "kind": "FLOAT",
+                "absentValues": [
+                  "canonicalNan"
+                ],
+                "onlyIf": "type == 1"
+              },
+              {
+                "role": "REFERENCES",
+                "kind": "FLOAT",
+                "onlyIf": "!(type == 1)"
+              }
+            ]
+          }
         }
       ],
       "profiles": [
@@ -1775,7 +2087,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 81,
@@ -1823,14 +2136,19 @@
           "type": "float_or_id[]",
           "countFrom": "animationLength",
           "description": "Optional spring/tween animation specification floats",
-          "encoding": "float_animation_spec"
+          "encoding": "float_animation_spec",
+          "validation": {
+            "limit": "ANIMATION_SPEC_LENGTH",
+            "nestedContent": "ANIMATION_SPEC"
+          }
         }
       ],
       "profiles": [
         "baseline"
       ],
       "restrictToLibraryGroup": true,
-      "encoding": "rpn_float_expression"
+      "encoding": "rpn_float_expression",
+      "isLazyDeclaration": true
     },
     {
       "id": 83,
@@ -1843,7 +2161,12 @@
         {
           "name": "clickType",
           "type": "int",
-          "description": "Type of click (0=single, 1=long, 2=double)"
+          "description": "Type of click (0=single, 1=long, 2=double)",
+          "validation": {
+            "domain": {
+              "range": "0..2"
+            }
+          }
         }
       ],
       "profiles": [
@@ -1870,19 +2193,49 @@
         {
           "name": "componentId",
           "type": "int",
-          "description": "Unique ID for this component"
+          "role": "idDef",
+          "idKind": "component",
+          "description": "Unique ID for this component",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            },
+            "readerIdCall": "NONE"
+          }
         },
         {
           "name": "animationId",
           "type": "int",
-          "description": "ID of associated AnimationSpec (-1 if none)"
+          "role": "idDef",
+          "idKind": "animation",
+          "description": "ID of associated AnimationSpec (-1 if none)",
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "COMPONENT",
+              "absentValues": [
+                -1
+              ],
+              "createsIfAbsent": true
+            }
+          }
         },
         {
           "name": "configId",
           "type": "int",
           "role": "idRef",
           "idKind": "text",
-          "description": "Configuration string ID"
+          "description": "Configuration string ID",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "properties",
@@ -1910,7 +2263,14 @@
         {
           "name": "version",
           "type": "int",
-          "description": "Wire format version (currently 0)"
+          "description": "Wire format version (currently 0)",
+          "validation": {
+            "requiredValues": {
+              "values": [
+                0
+              ]
+            }
+          }
         },
         {
           "name": "bundleId",
@@ -1948,7 +2308,14 @@
         {
           "name": "version",
           "type": "int",
-          "description": "Wire format version (currently 0)"
+          "description": "Wire format version (currently 0)",
+          "validation": {
+            "requiredValues": {
+              "values": [
+                0
+              ]
+            }
+          }
         },
         {
           "name": "valueId",
@@ -1960,7 +2327,16 @@
         {
           "name": "componentId",
           "type": "int",
-          "description": "The ID of the component to reference (-1 for the enclosing component)"
+          "role": "idRef",
+          "idKind": "component",
+          "description": "The ID of the component to reference (-1 for the enclosing component)",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "propertyId",
@@ -2035,7 +2411,14 @@
         {
           "name": "version",
           "type": "int",
-          "description": "Wire version"
+          "description": "Wire version",
+          "validation": {
+            "requiredValues": {
+              "values": [
+                0
+              ]
+            }
+          }
         },
         {
           "name": "type",
@@ -2060,11 +2443,24 @@
         {
           "name": "dataIds",
           "type": "int[]",
+          "role": "idRef",
+          "idKind": "variable",
           "lengthType": "int",
           "maxLength": 32,
           "javaLimit": "Limits.MAX_FUNCTION_ARGUMENTS",
           "presentIf": "(commonFlags & 2) == 0",
-          "description": "Optional event payload variable IDs"
+          "description": "Optional event payload variable IDs",
+          "validation": {
+            "limit": "EVENT_ACTION_DATA_IDS",
+            "readerIdCall": "NONE",
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "FLOAT",
+              "absentValues": [
+                0
+              ]
+            }
+          }
         },
         {
           "name": "condition",
@@ -2073,7 +2469,10 @@
           "maxLength": 32,
           "javaLimit": "Limits.MAX_EXPRESSION_SIZE",
           "presentIf": "(commonFlags & 1) == 0",
-          "description": "Optional RPN condition expression"
+          "description": "Optional RPN condition expression",
+          "validation": {
+            "nestedContent": "FLOAT_EXPRESSION"
+          }
         }
       ],
       "restrictToLibraryGroup": true,
@@ -2099,7 +2498,10 @@
           "type": "int",
           "role": "idDef",
           "idKind": "bitmap",
-          "description": "The ID of the bitmap"
+          "description": "The ID of the bitmap",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "widthAndType",
@@ -2125,7 +2527,10 @@
                 "TYPE_PNG_ALPHA_8": 4
               }
             }
-          ]
+          ],
+          "validation": {
+            "reservedMask": "0x80000000"
+          }
         },
         {
           "name": "heightAndEncoding",
@@ -2151,7 +2556,10 @@
                 "ENCODING_COMPONENT_OFFSCREEN_BUFFER": 4
               }
             }
-          ]
+          ],
+          "validation": {
+            "reservedMask": "0x80000000"
+          }
         },
         {
           "name": "bitmap",
@@ -2162,7 +2570,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 102,
@@ -2175,6 +2584,8 @@
         {
           "name": "textId",
           "type": "int",
+          "role": "idDef",
+          "idKind": "text",
           "description": "The ID of the text"
         },
         {
@@ -2188,7 +2599,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 103,
@@ -2200,7 +2612,16 @@
         {
           "name": "id",
           "type": "int",
-          "description": "Text resource or variable ID containing the accessibility content description"
+          "role": "idRef",
+          "idKind": "text",
+          "description": "Text resource or variable ID containing the accessibility content description",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                0
+              ]
+            }
+          }
         }
       ],
       "profiles": [
@@ -2221,7 +2642,10 @@
           "type": "int",
           "role": "idDef",
           "idKind": "mesh",
-          "description": "Mesh asset ID"
+          "description": "Mesh asset ID",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "type",
@@ -2233,7 +2657,12 @@
             "PATH_SPLINE_STRIP": 3,
             "SPLINE_ROUND_STRIP": 4
           },
-          "description": "Mesh encoding variant discriminator"
+          "description": "Mesh encoding variant discriminator",
+          "validation": {
+            "domain": {
+              "range": "0..4"
+            }
+          }
         },
         {
           "name": "layout",
@@ -2266,12 +2695,25 @@
               "range": "8",
               "description": "Edge antialiasing skirt flag"
             }
-          ]
+          ],
+          "validation": {
+            "bits": []
+          }
         },
         {
           "name": "aux",
           "type": "int",
-          "description": "Auxiliary path/mesh reference ID"
+          "role": "idRef",
+          "idKind": "path",
+          "description": "Auxiliary path/mesh reference ID",
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "PATH",
+              "onlyIf": "!(layout != 5 || type == 1 || type == 2)"
+            }
+          }
         },
         {
           "name": "expX",
@@ -2280,7 +2722,10 @@
           "maxLength": 32,
           "javaLimit": "Limits.MAX_EXPRESSION_SIZE",
           "presentIf": "type == 0",
-          "description": "Vertex X expression"
+          "description": "Vertex X expression",
+          "validation": {
+            "nestedContent": "FLOAT_EXPRESSION"
+          }
         },
         {
           "name": "expY",
@@ -2289,7 +2734,10 @@
           "maxLength": 32,
           "javaLimit": "Limits.MAX_EXPRESSION_SIZE",
           "presentIf": "type == 0",
-          "description": "Vertex Y expression"
+          "description": "Vertex Y expression",
+          "validation": {
+            "nestedContent": "FLOAT_EXPRESSION"
+          }
         },
         {
           "name": "expTexU",
@@ -2298,7 +2746,10 @@
           "maxLength": 32,
           "javaLimit": "Limits.MAX_EXPRESSION_SIZE",
           "presentIf": "type == 0",
-          "description": "Texcoord U expression"
+          "description": "Texcoord U expression",
+          "validation": {
+            "nestedContent": "FLOAT_EXPRESSION"
+          }
         },
         {
           "name": "expTexV",
@@ -2307,7 +2758,10 @@
           "maxLength": 32,
           "javaLimit": "Limits.MAX_EXPRESSION_SIZE",
           "presentIf": "type == 0",
-          "description": "Texcoord V expression"
+          "description": "Texcoord V expression",
+          "validation": {
+            "nestedContent": "FLOAT_EXPRESSION"
+          }
         },
         {
           "name": "expColorA",
@@ -2316,7 +2770,10 @@
           "maxLength": 32,
           "javaLimit": "Limits.MAX_EXPRESSION_SIZE",
           "presentIf": "type == 0",
-          "description": "Vertex alpha expression"
+          "description": "Vertex alpha expression",
+          "validation": {
+            "nestedContent": "FLOAT_EXPRESSION"
+          }
         },
         {
           "name": "expColorR",
@@ -2325,7 +2782,10 @@
           "maxLength": 32,
           "javaLimit": "Limits.MAX_EXPRESSION_SIZE",
           "presentIf": "type == 0",
-          "description": "Vertex red expression"
+          "description": "Vertex red expression",
+          "validation": {
+            "nestedContent": "FLOAT_EXPRESSION"
+          }
         },
         {
           "name": "expColorG",
@@ -2334,7 +2794,10 @@
           "maxLength": 32,
           "javaLimit": "Limits.MAX_EXPRESSION_SIZE",
           "presentIf": "type == 0",
-          "description": "Vertex green expression"
+          "description": "Vertex green expression",
+          "validation": {
+            "nestedContent": "FLOAT_EXPRESSION"
+          }
         },
         {
           "name": "expColorB",
@@ -2343,7 +2806,10 @@
           "maxLength": 32,
           "javaLimit": "Limits.MAX_EXPRESSION_SIZE",
           "presentIf": "type == 0",
-          "description": "Vertex blue expression"
+          "description": "Vertex blue expression",
+          "validation": {
+            "nestedContent": "FLOAT_EXPRESSION"
+          }
         },
         {
           "name": "expWidth",
@@ -2352,7 +2818,10 @@
           "maxLength": 32,
           "javaLimit": "Limits.MAX_EXPRESSION_SIZE",
           "presentIf": "type == 0",
-          "description": "Strip width expression"
+          "description": "Strip width expression",
+          "validation": {
+            "nestedContent": "FLOAT_EXPRESSION"
+          }
         },
         {
           "name": "indices",
@@ -2503,6 +2972,8 @@
         {
           "name": "meshId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "mesh",
           "description": "The mesh to draw"
         },
         {
@@ -2512,12 +2983,27 @@
           "enum": {
             "BLEND_COLORS_ONLY": 0,
             "BLEND_MODULATE": 1
+          },
+          "validation": {
+            "domain": {
+              "range": "0..1"
+            }
           }
         },
         {
           "name": "imageId",
           "type": "int",
-          "description": "The bitmap to sample, 0 = untextured"
+          "role": "idRef",
+          "idKind": "bitmap",
+          "description": "The bitmap to sample, 0 = untextured",
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUse": {
+              "absentValues": [
+                0
+              ]
+            }
+          }
         }
       ],
       "profiles": [
@@ -2525,7 +3011,8 @@
         "widgets",
         "experimental"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 106,
@@ -2538,6 +3025,8 @@
         {
           "name": "meshId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "mesh",
           "description": "The mesh to read the surface from"
         },
         {
@@ -2559,6 +3048,11 @@
             "FLAG_ROTATION": 1,
             "FLAG_SCALE": 2,
             "FLAG_FULL": 3
+          },
+          "validation": {
+            "domain": {
+              "range": "0..3"
+            }
           }
         }
       ],
@@ -2588,7 +3082,22 @@
         {
           "name": "colorId",
           "type": "int",
-          "description": "The ID of the color if flags include COLOR_REF"
+          "description": "The ID of the color if flags include COLOR_REF",
+          "conditionalRoles": [
+            {
+              "when": "(flags & 2) != 0",
+              "role": "idRef",
+              "idKind": "color"
+            }
+          ],
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "COLOR",
+              "onlyIf": "(flags & 2) != 0"
+            }
+          }
         },
         {
           "name": "reserve1",
@@ -2642,6 +3151,11 @@
             "RECTANGLE": 0,
             "CIRCLE": 1,
             "ROUNDED_RECTANGLE": 2
+          },
+          "validation": {
+            "domain": {
+              "range": "0..2"
+            }
           }
         }
       ],
@@ -2679,6 +3193,8 @@
         {
           "name": "pathId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "path",
           "description": "The id of the path to clip with"
         }
       ]
@@ -2701,16 +3217,40 @@
         {
           "name": "componentId",
           "type": "int",
-          "description": "Unique ID for this component"
+          "role": "idDef",
+          "idKind": "component",
+          "description": "Unique ID for this component",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "animationId",
           "type": "int",
-          "description": "ID used to match components for animation purposes"
+          "role": "idDef",
+          "idKind": "animation",
+          "description": "ID used to match components for animation purposes",
+          "validation": {
+            "readerIdCall": "DECLARE_ID",
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "COMPONENT",
+              "absentValues": [
+                -1
+              ],
+              "createsIfAbsent": true
+            }
+          }
         },
         {
           "name": "urlId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "text",
           "description": "Text ID of the document URL or identifier"
         }
       ],
@@ -2737,6 +3277,8 @@
         {
           "name": "docId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "component",
           "description": "The component ID of the target RcDocLayout"
         },
         {
@@ -2748,17 +3290,45 @@
             "REVERSE": 1,
             "BIDIRECTIONAL": 2,
             "HOST_ACTION": 3
+          },
+          "validation": {
+            "domain": {
+              "range": "0..3"
+            }
           }
         },
         {
           "name": "localId",
           "type": "int",
-          "description": "The variable ID in the host document"
+          "role": "idRef",
+          "idKind": "variable",
+          "description": "The variable ID in the host document",
+          "validation": {
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "ANY"
+            }
+          }
         },
         {
           "name": "remoteTarget",
           "type": "int",
-          "description": "Text ID of the remote variable name (modes 0..2) or action ID (mode 3)"
+          "description": "Text ID of the remote variable name (modes 0..2) or action ID (mode 3)",
+          "conditionalRoles": [
+            {
+              "when": "mode != 3",
+              "role": "idRef",
+              "idKind": "text"
+            }
+          ],
+          "validation": {
+            "readerIdCall": "READ_ID",
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "TEXT",
+              "onlyIf": "mode != 3"
+            }
+          }
         }
       ],
       "restrictToLibraryGroup": true
@@ -2812,7 +3382,8 @@
         }
       ],
       "restrictToLibraryGroup": true,
-      "encoding": "path_commands"
+      "encoding": "path_commands",
+      "isLazyDeclaration": true
     },
     {
       "id": 124,
@@ -2824,13 +3395,19 @@
         {
           "name": "id",
           "type": "int",
-          "description": "The ID of the path to draw"
+          "role": "idRef",
+          "idKind": "path",
+          "description": "The ID of the path to draw",
+          "validation": {
+            "paintOperationIdKind": "PATH"
+          }
         }
       ],
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 125,
@@ -2842,12 +3419,24 @@
         {
           "name": "path1Id",
           "type": "int",
-          "description": "The ID of the first path"
+          "role": "idRef",
+          "idKind": "path",
+          "description": "The ID of the first path",
+          "validation": {
+            "paintOperationIdKind": "PATH",
+            "paintOperationIdDereferenced": true
+          }
         },
         {
           "name": "path2Id",
           "type": "int",
-          "description": "The ID of the second path"
+          "role": "idRef",
+          "idKind": "path",
+          "description": "The ID of the second path",
+          "validation": {
+            "paintOperationIdKind": "PATH",
+            "paintOperationIdDereferenced": true
+          }
         },
         {
           "name": "tween",
@@ -2868,7 +3457,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 126,
@@ -2890,12 +3480,30 @@
         {
           "name": "pivotX",
           "type": "float_or_id",
-          "description": "The x-coordinate for the pivot point"
+          "description": "The x-coordinate for the pivot point",
+          "validation": {
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "FLOAT",
+              "absentValues": [
+                "canonicalNan"
+              ]
+            }
+          }
         },
         {
           "name": "pivotY",
           "type": "float_or_id",
-          "description": "The y-coordinate for the pivot point"
+          "description": "The y-coordinate for the pivot point",
+          "validation": {
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "FLOAT",
+              "absentValues": [
+                "canonicalNan"
+              ]
+            }
+          }
         }
       ],
       "profiles": [
@@ -2964,12 +3572,38 @@
         {
           "name": "pivotX",
           "type": "float_or_id",
-          "description": "X Pivot point"
+          "description": "X Pivot point",
+          "validation": {
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "FLOAT",
+              "absentValues": [
+                "canonicalNan"
+              ]
+            }
+          }
         },
         {
           "name": "pivotY",
           "type": "float_or_id",
-          "description": "Y Pivot point"
+          "description": "Y Pivot point",
+          "validation": {
+            "idUses": [
+              {
+                "role": "REFERENCES",
+                "kind": "FLOAT",
+                "absentValues": [
+                  "canonicalNan"
+                ],
+                "onlyIf": "pivotX == canonicalNan"
+              },
+              {
+                "role": "REFERENCES",
+                "kind": "FLOAT",
+                "onlyIf": "!(pivotX == canonicalNan)"
+              }
+            ]
+          }
         }
       ],
       "profiles": [
@@ -3010,6 +3644,8 @@
         {
           "name": "textId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "text",
           "description": "The ID of the text to render"
         },
         {
@@ -3030,7 +3666,16 @@
         {
           "name": "panY",
           "type": "float_or_id",
-          "description": "The vertical pan from top(-1) to bottom(1), 0 being centered"
+          "description": "The vertical pan from top(-1) to bottom(1), 0 being centered",
+          "validation": {
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "FLOAT",
+              "absentValues": [
+                "canonicalNan"
+              ]
+            }
+          }
         },
         {
           "name": "flags",
@@ -3047,7 +3692,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 134,
@@ -3083,15 +3729,30 @@
                 "ARGB_MODE": 5,
                 "IDARGB_MODE": 6
               },
-              "strictEnum": true
+              "strictEnum": true,
+              "validation": {
+                "domain": {
+                  "range": "0..6"
+                }
+              }
             },
             {
               "name": "upperParam",
               "range": "16..31",
               "signed": true,
-              "description": "Fixed-point alpha * 1024 (modes 4..5) or alpha variable ID (mode 6)"
+              "description": "Fixed-point alpha * 1024 (modes 4..5) or alpha variable ID (mode 6)",
+              "validation": {
+                "idUse": {
+                  "role": "REFERENCES",
+                  "kind": "FLOAT",
+                  "onlyIf": "(flagsAndMode & 255) == 6"
+                }
+              }
             }
-          ]
+          ],
+          "validation": {
+            "reservedMask": "0xFF00"
+          }
         },
         {
           "name": "arg1",
@@ -3117,7 +3778,23 @@
               "role": "idRef",
               "idKind": "color"
             }
-          ]
+          ],
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUses": [
+              {
+                "role": "REFERENCES",
+                "kind": "COLOR",
+                "onlyIf": "(flagsAndMode & 255) == 1 || (flagsAndMode & 255) == 3"
+              },
+              {
+                "role": "REFERENCES",
+                "kind": "FLOAT",
+                "encoding": "NAN_FLOAT",
+                "onlyIf": "(flagsAndMode & 255) == 4 || (flagsAndMode & 255) == 5 || (flagsAndMode & 255) == 6"
+              }
+            ]
+          }
         },
         {
           "name": "arg2",
@@ -3143,7 +3820,23 @@
               "role": "idRef",
               "idKind": "color"
             }
-          ]
+          ],
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUses": [
+              {
+                "role": "REFERENCES",
+                "kind": "COLOR",
+                "onlyIf": "(flagsAndMode & 255) == 2 || (flagsAndMode & 255) == 3"
+              },
+              {
+                "role": "REFERENCES",
+                "kind": "FLOAT",
+                "encoding": "NAN_FLOAT",
+                "onlyIf": "(flagsAndMode & 255) == 4 || (flagsAndMode & 255) == 5 || (flagsAndMode & 255) == 6"
+              }
+            ]
+          }
         },
         {
           "name": "arg3",
@@ -3154,13 +3847,22 @@
               "when": "(flagsAndMode & 255) <= 6",
               "type": "float_or_id"
             }
-          ]
+          ],
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "FLOAT",
+              "encoding": "NAN_FLOAT"
+            }
+          }
         }
       ],
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 135,
@@ -3172,6 +3874,8 @@
         {
           "name": "textId",
           "type": "int",
+          "role": "idDef",
+          "idKind": "text",
           "description": "The ID of the resulting text"
         },
         {
@@ -3256,13 +3960,17 @@
               "range": "12",
               "description": "Use raw Float.toString formatting when 1"
             }
-          ]
+          ],
+          "validation": {
+            "bits": []
+          }
         }
       ],
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 136,
@@ -3274,23 +3982,30 @@
         {
           "name": "textId",
           "type": "int",
+          "role": "idDef",
+          "idKind": "text",
           "description": "The ID of the resulting text"
         },
         {
           "name": "srcId1",
           "type": "int",
+          "role": "idRef",
+          "idKind": "text",
           "description": "The ID of the first source string"
         },
         {
           "name": "srcId2",
           "type": "int",
+          "role": "idRef",
+          "idKind": "text",
           "description": "The ID of the second source string"
         }
       ],
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 137,
@@ -3302,7 +4017,17 @@
         {
           "name": "varId",
           "type": "int",
-          "description": "Variable ID"
+          "role": "idDef",
+          "idKind": "variable",
+          "description": "Variable ID",
+          "validation": {
+            "readerIdCall": "DECLARE_ID",
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "ANY",
+              "createsIfAbsent": true
+            }
+          }
         },
         {
           "name": "varType",
@@ -3317,6 +4042,11 @@
             "LONG": 5,
             "FLOAT_ARRAY": 6,
             "PATH": 6
+          },
+          "validation": {
+            "domain": {
+              "range": "0..6"
+            }
           }
         },
         {
@@ -3330,7 +4060,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 138,
@@ -3342,6 +4073,8 @@
         {
           "name": "colorId",
           "type": "int",
+          "role": "idDef",
+          "idKind": "color",
           "description": "The ID of the color"
         },
         {
@@ -3353,7 +4086,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 139,
@@ -3377,6 +4111,8 @@
         {
           "name": "id",
           "type": "int",
+          "role": "idDef",
+          "idKind": "int",
           "description": "Unique variable ID"
         },
         {
@@ -3388,7 +4124,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 141,
@@ -3405,6 +4142,8 @@
         {
           "name": "soundExpressionId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "sound",
           "description": "ID of the SoundExpression to play"
         }
       ],
@@ -3426,6 +4165,8 @@
         {
           "name": "id",
           "type": "int",
+          "role": "idDef",
+          "idKind": "referencedOperations",
           "description": "The ID of the operations container"
         }
       ],
@@ -3443,6 +4184,8 @@
         {
           "name": "id",
           "type": "int",
+          "role": "idDef",
+          "idKind": "int",
           "description": "Unique variable ID"
         },
         {
@@ -3454,7 +4197,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 144,
@@ -3489,7 +4233,8 @@
         "baseline"
       ],
       "restrictToLibraryGroup": true,
-      "encoding": "rpn_integer_expression"
+      "encoding": "rpn_integer_expression",
+      "isLazyDeclaration": true
     },
     {
       "id": 145,
@@ -3518,7 +4263,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 146,
@@ -3538,17 +4284,26 @@
         {
           "name": "ids",
           "type": "int[]",
+          "role": "idRef",
+          "idKind": "variable",
           "lengthType": "int",
           "maxLength": 2000,
           "javaLimit": "DataListIds.MAX_LIST",
-          "description": "Array of element IDs"
+          "description": "Array of element IDs",
+          "validation": {
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "ANY"
+            }
+          }
         }
       ],
       "profiles": [
         "baseline"
       ],
       "restrictToLibraryGroup": true,
-      "javaClass": "DataListIds"
+      "javaClass": "DataListIds",
+      "isLazyDeclaration": true
     },
     {
       "id": 147,
@@ -3578,7 +4333,8 @@
         "baseline"
       ],
       "restrictToLibraryGroup": true,
-      "javaClass": "DataListFloat"
+      "javaClass": "DataListFloat",
+      "isLazyDeclaration": true
     },
     {
       "id": 148,
@@ -3607,7 +4363,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 149,
@@ -3619,7 +4376,13 @@
         {
           "name": "imageId",
           "type": "int",
-          "description": "The ID of the bitmap"
+          "role": "idRef",
+          "idKind": "bitmap",
+          "description": "The ID of the bitmap",
+          "validation": {
+            "paintOperationIdKind": "BITMAP",
+            "paintOperationIdAlsoDereferencedBy": "(scaleType & 256) == 256"
+          }
         },
         {
           "name": "srcLeft",
@@ -3690,14 +4453,22 @@
                 "SCALE_FILL_BOUNDS": 6,
                 "SCALE_FIXED_SCALE": 7
               },
-              "description": "Image scaling mode"
+              "description": "Image scaling mode",
+              "validation": {
+                "domain": {
+                  "range": "0..7"
+                }
+              }
             },
             {
               "name": "dereferenceImageId",
               "range": "8",
               "description": "When 1, dereferences imageId as a variable pointer"
             }
-          ]
+          ],
+          "validation": {
+            "reservedMask": "~0x1FF"
+          }
         },
         {
           "name": "scaleFactor",
@@ -3707,13 +4478,23 @@
         {
           "name": "cdId",
           "type": "int",
-          "description": "The ID of the content description string"
+          "role": "idRef",
+          "idKind": "text",
+          "description": "The ID of the content description string",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                0
+              ]
+            }
+          }
         }
       ],
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 150,
@@ -3735,17 +4516,36 @@
             "POS_ROOT_Y": 5,
             "CONTENT_WIDTH": 6,
             "CONTENT_HEIGHT": 7
+          },
+          "validation": {
+            "domain": {
+              "range": "0..7"
+            }
           }
         },
         {
           "name": "componentId",
           "type": "int",
-          "description": "The ID of the component to reference"
+          "role": "idRef",
+          "idKind": "component",
+          "description": "The ID of the component to reference",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "valueId",
           "type": "int",
-          "description": "The ID of the variable to store the value in"
+          "role": "idDef",
+          "idKind": "float",
+          "description": "The ID of the variable to store the value in",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         }
       ],
       "profiles": [
@@ -3763,11 +4563,15 @@
         {
           "name": "textId",
           "type": "int",
+          "role": "idDef",
+          "idKind": "text",
           "description": "The ID of the resulting text"
         },
         {
           "name": "dataSetId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "idList",
           "description": "The ID of the string collection"
         },
         {
@@ -3779,7 +4583,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 152,
@@ -3822,7 +4627,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 153,
@@ -3834,23 +4640,30 @@
         {
           "name": "textId",
           "type": "int",
+          "role": "idDef",
+          "idKind": "text",
           "description": "The ID of the resulting text"
         },
         {
           "name": "dataSetId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "idList",
           "description": "The ID of the string collection"
         },
         {
           "name": "indexId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "int",
           "description": "The ID of the integer index variable"
         }
       ],
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 154,
@@ -3862,23 +4675,47 @@
         {
           "name": "id",
           "type": "int",
-          "description": "The ID of the output value"
+          "role": "idDef",
+          "idKind": "int",
+          "description": "The ID of the output value",
+          "validation": {
+            "readerIdCall": "READ_ID",
+            "idUse": {
+              "role": "DEFINES",
+              "kind": "ANY"
+            }
+          }
         },
         {
           "name": "dataMapId",
           "type": "int",
-          "description": "The ID of the data map"
+          "role": "idRef",
+          "idKind": "dataMap",
+          "description": "The ID of the data map",
+          "validation": {
+            "idUse": {
+              "isDereferenced": true
+            }
+          }
         },
         {
           "name": "stringId",
           "type": "int",
-          "description": "The ID of the string to look up"
+          "role": "idRef",
+          "idKind": "text",
+          "description": "The ID of the string to look up",
+          "validation": {
+            "idUse": {
+              "isDereferenced": true
+            }
+          }
         }
       ],
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 155,
@@ -3890,11 +4727,15 @@
         {
           "name": "id",
           "type": "int",
+          "role": "idDef",
+          "idKind": "float",
           "description": "The ID of the float variable to store the result"
         },
         {
           "name": "textId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "text",
           "description": "The ID of the text to measure"
         },
         {
@@ -3922,7 +4763,12 @@
                 "MEASURE_TOP": 4,
                 "MEASURE_BOTTOM": 5
               },
-              "description": "Measurement kind"
+              "description": "Measurement kind",
+              "validation": {
+                "domain": {
+                  "range": "0..5"
+                }
+              }
             },
             {
               "name": "measureFlags",
@@ -3936,7 +4782,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 156,
@@ -3948,18 +4795,28 @@
         {
           "name": "lengthId",
           "type": "int",
+          "role": "idDef",
+          "idKind": "float",
           "description": "The ID of the float variable to store the length"
         },
         {
           "name": "textId",
           "type": "int",
-          "description": "The ID of the text to measure"
+          "role": "idRef",
+          "idKind": "text",
+          "description": "The ID of the text to measure",
+          "validation": {
+            "idUse": {
+              "isDereferenced": true
+            }
+          }
         }
       ],
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 157,
@@ -3973,7 +4830,11 @@
           "type": "int",
           "role": "idDef",
           "idKind": "float",
-          "description": "Output float variable ID"
+          "description": "Output float variable ID",
+          "mutated": true,
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "value",
@@ -3983,7 +4844,16 @@
         {
           "name": "min",
           "type": "float_or_id",
-          "description": "Minimum touch bound (or NaN if flags bit set)"
+          "description": "Minimum touch bound (or NaN if flags bit set)",
+          "validation": {
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "FLOAT",
+              "absentValues": [
+                "canonicalNan"
+              ]
+            }
+          }
         },
         {
           "name": "max",
@@ -3998,7 +4868,26 @@
         {
           "name": "touchEffects",
           "type": "int",
-          "description": "Haptic and touch behavior flags"
+          "description": "Haptic and touch behavior flags",
+          "validation": {
+            "bits": [
+              {
+                "name": "hapticTypeId",
+                "lowBit": 0,
+                "bitCount": 15,
+                "idUse": {
+                  "role": "REFERENCES",
+                  "kind": "INTEGER",
+                  "onlyIf": "(touchEffects & 32768) == 32768"
+                }
+              },
+              {
+                "name": "isHapticTypeId",
+                "lowBit": 15,
+                "bitCount": 1
+              }
+            ]
+          }
         },
         {
           "name": "expressionLen",
@@ -4010,7 +4899,11 @@
               "range": "0..15",
               "derivedFrom": "len(expression)"
             }
-          ]
+          ],
+          "validation": {
+            "reservedMask": "~0xFFFF",
+            "bits": []
+          }
         },
         {
           "name": "expression",
@@ -4035,7 +4928,12 @@
               "name": "stopMode",
               "range": "16..31",
               "signed": true,
-              "description": "Touch stop mode"
+              "description": "Touch stop mode",
+              "validation": {
+                "domain": {
+                  "range": "0..7"
+                }
+              }
             }
           ]
         },
@@ -4071,17 +4969,36 @@
         {
           "name": "outId",
           "type": "int",
-          "description": "The ID of the resulting interpolated path"
+          "role": "idDef",
+          "idKind": "path",
+          "description": "The ID of the resulting interpolated path",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "pathId1",
           "type": "int",
-          "description": "The ID of the first source path"
+          "role": "idRef",
+          "idKind": "path",
+          "description": "The ID of the first source path",
+          "validation": {
+            "idUse": {
+              "isDereferenced": true
+            }
+          }
         },
         {
           "name": "pathId2",
           "type": "int",
-          "description": "The ID of the second source path"
+          "role": "idRef",
+          "idKind": "path",
+          "description": "The ID of the second source path",
+          "validation": {
+            "idUse": {
+              "isDereferenced": true
+            }
+          }
         },
         {
           "name": "tween",
@@ -4092,7 +5009,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 159,
@@ -4104,6 +5022,8 @@
         {
           "name": "id",
           "type": "int",
+          "role": "idDef",
+          "idKind": "path",
           "description": "The ID of the path to create"
         },
         {
@@ -4120,7 +5040,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 160,
@@ -4135,7 +5056,14 @@
           "type": "int",
           "role": "idRef",
           "idKind": "path",
-          "description": "Target path ID"
+          "description": "Target path ID",
+          "validation": {
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "PATH",
+              "createsIfAbsent": true
+            }
+          }
         },
         {
           "name": "pathData",
@@ -4150,7 +5078,8 @@
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 161,
@@ -4165,12 +5094,18 @@
           "type": "int",
           "role": "idDef",
           "idKind": "particles",
-          "description": "Particle system ID"
+          "description": "Particle system ID",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "particleCount",
           "type": "int",
-          "description": "Number of particles"
+          "description": "Number of particles",
+          "validation": {
+            "limit": "PARTICLE_COUNT"
+          }
         },
         {
           "name": "variables",
@@ -4178,7 +5113,10 @@
           "lengthType": "int",
           "maxLength": 2000,
           "javaLimit": "ParticlesCreate.MAX_FLOAT_ARRAY",
-          "description": "Particle state variables and initial equations"
+          "description": "Particle state variables and initial equations",
+          "validation": {
+            "limit": "PARTICLE_VARIABLES"
+          }
         }
       ],
       "profiles": [
@@ -4199,7 +5137,12 @@
           "type": "int",
           "role": "idRef",
           "idKind": "particles",
-          "description": "Particle system ID"
+          "description": "Particle system ID",
+          "validation": {
+            "idUse": {
+              "isDereferenced": true
+            }
+          }
         },
         {
           "name": "restartEquation",
@@ -4216,7 +5159,10 @@
           "lengthType": "int",
           "maxLength": 2000,
           "javaLimit": "Limits.MAX_PARTICLE_FLOAT_ARRAY_SIZE",
-          "description": "Update RPN expressions for each particle variable"
+          "description": "Update RPN expressions for each particle variable",
+          "validation": {
+            "limit": "PARTICLE_LOOP_EXPRESSIONS"
+          }
         }
       ],
       "profiles": [
@@ -4281,7 +5227,12 @@
           "type": "int",
           "role": "idRef",
           "idKind": "function",
-          "description": "Function ID"
+          "description": "Function ID",
+          "validation": {
+            "idUse": {
+              "isDereferenced": true
+            }
+          }
         },
         {
           "name": "args",
@@ -4307,7 +5258,10 @@
           "type": "int",
           "role": "idDef",
           "idKind": "bitmapFont",
-          "description": "Bitmap font ID"
+          "description": "Bitmap font ID",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "versionAndNumGlyphs",
@@ -4323,7 +5277,12 @@
               "name": "version",
               "range": "16..31",
               "signed": true,
-              "derivedFrom": "nonEmpty(kerningTable)"
+              "derivedFrom": "nonEmpty(kerningTable)",
+              "validation": {
+                "domain": {
+                  "range": "0..1"
+                }
+              }
             }
           ]
         },
@@ -4331,20 +5290,27 @@
           "name": "glyphs",
           "type": "Glyph[]",
           "countFrom": "numGlyphs",
-          "description": "Glyph definitions"
+          "description": "Glyph definitions",
+          "validation": {
+            "limit": "BITMAP_FONT_GLYPHS"
+          }
         },
         {
           "name": "kerningTable",
           "type": "KerningPair[]",
           "lengthType": "ushort",
           "presentIf": "version >= 1",
-          "description": "Optional kerning adjustment pairs (present when version >= 1)"
+          "description": "Optional kerning adjustment pairs (present when version >= 1)",
+          "validation": {
+            "limit": "BITMAP_FONT_KERNING_ENTRIES"
+          }
         }
       ],
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 168,
@@ -4362,15 +5328,28 @@
           "type": "int",
           "role": "idDef",
           "idKind": "function",
-          "description": "Function ID"
+          "description": "Function ID",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "argIds",
           "type": "int[]",
+          "role": "idDef",
+          "idKind": "float",
           "lengthType": "int",
           "maxLength": 32,
           "javaLimit": "Limits.MAX_FUNCTION_ARGUMENTS",
-          "description": "Local parameter variable IDs"
+          "description": "Local parameter variable IDs",
+          "validation": {
+            "readerIdCall": "READ_ID",
+            "idUse": {
+              "role": "DEFINES",
+              "kind": "FLOAT",
+              "scope": "CONTAINER"
+            }
+          }
         }
       ],
       "restrictToLibraryGroup": true,
@@ -4393,7 +5372,12 @@
         {
           "name": "soundId",
           "type": "int",
-          "description": "The ID of the sound resource"
+          "role": "idDef",
+          "idKind": "sound",
+          "description": "The ID of the sound resource",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "data",
@@ -4403,7 +5387,8 @@
           "description": "SC-format raw audio bytes"
         }
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 170,
@@ -4416,11 +5401,18 @@
         {
           "name": "id",
           "type": "int",
-          "description": "The ID of the float variable to store the result"
+          "role": "idDef",
+          "idKind": "float",
+          "description": "The ID of the float variable to store the result",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "textId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "text",
           "description": "The ID of the text variable to measure"
         },
         {
@@ -4450,7 +5442,12 @@
                 "MEASURE_BOTTOM": 5,
                 "TEXT_LENGTH": 6
               },
-              "description": "Text property kind"
+              "description": "Text property kind",
+              "validation": {
+                "domain": {
+                  "range": "0..6"
+                }
+              }
             },
             {
               "name": "measureFlags",
@@ -4463,13 +5460,21 @@
         {
           "name": "unused",
           "type": "short",
-          "description": "unused field"
+          "description": "unused field",
+          "validation": {
+            "domain": {
+              "values": [
+                0
+              ]
+            }
+          }
         }
       ],
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 171,
@@ -4482,29 +5487,53 @@
         {
           "name": "id",
           "type": "int",
-          "description": "The ID of the float variable to store the result"
+          "role": "idDef",
+          "idKind": "float",
+          "description": "The ID of the float variable to store the result",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "imageId",
           "type": "int",
-          "description": "The ID of the image variable to extract from"
+          "role": "idRef",
+          "idKind": "bitmap",
+          "description": "The ID of the image variable to extract from",
+          "validation": {
+            "idUse": {
+              "isDereferenced": true
+            }
+          }
         },
         {
           "name": "type",
           "type": "short",
-          "description": "The type of property to extract (0=WIDTH, 1=HEIGHT)"
+          "description": "The type of property to extract (0=WIDTH, 1=HEIGHT)",
+          "validation": {
+            "domain": {
+              "range": "0..1"
+            }
+          }
         },
         {
           "name": "args",
           "type": "int[]",
+          "role": "idRef",
+          "idKind": "variable",
           "lengthType": "short",
-          "description": "Support for additional arguments"
+          "description": "Support for additional arguments",
+          "validation": {
+            "signedLength": true,
+            "readerIdCall": "READ_ID"
+          }
         }
       ],
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 172,
@@ -4517,31 +5546,76 @@
         {
           "name": "id",
           "type": "int",
-          "description": "The ID of the float variable to store the result"
+          "role": "idDef",
+          "idKind": "float",
+          "description": "The ID of the float variable to store the result",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "timeId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "long",
           "description": "The ID of the time variable to extract from"
         },
         {
           "name": "type",
           "type": "short",
-          "description": "The type of time information to extract"
+          "description": "The type of time information to extract",
+          "validation": {
+            "bits": [
+              {
+                "name": "kind",
+                "lowBit": 0,
+                "bitCount": 8,
+                "domain": {
+                  "values": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4,
+                    5,
+                    6,
+                    7,
+                    8,
+                    9,
+                    10,
+                    11,
+                    12,
+                    14,
+                    15
+                  ]
+                }
+              }
+            ]
+          }
         },
         {
           "name": "args",
           "type": "int[]",
+          "role": "idRef",
+          "idKind": "variable",
           "lengthType": "short",
           "maxLength": 32,
           "javaLimit": "TimeAttribute.MAX_ARG_LEN",
-          "description": "The optional arguments"
+          "description": "The optional arguments",
+          "validation": {
+            "signedLength": true,
+            "readerIdCall": "READ_ID",
+            "idUse": {
+              "role": "NONE"
+            }
+          }
         }
       ],
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 173,
@@ -4578,16 +5652,25 @@
         {
           "name": "outId",
           "type": "int",
-          "description": "The ID of the resulting path"
+          "role": "idDef",
+          "idKind": "path",
+          "description": "The ID of the resulting path",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "pathId1",
           "type": "int",
+          "role": "idRef",
+          "idKind": "path",
           "description": "The ID of the first source path"
         },
         {
           "name": "pathId2",
           "type": "int",
+          "role": "idRef",
+          "idKind": "path",
           "description": "The ID of the second source path"
         },
         {
@@ -4600,13 +5683,19 @@
             "OP_REVERSE_DIFFERENCE": 2,
             "OP_UNION": 3,
             "OP_XOR": 4
+          },
+          "validation": {
+            "domain": {
+              "range": "0..4"
+            }
           }
         }
       ],
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 176,
@@ -4619,12 +5708,34 @@
         {
           "name": "componentId",
           "type": "int",
-          "description": "Unique ID for this component"
+          "role": "idDef",
+          "idKind": "component",
+          "description": "Unique ID for this component",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "animationId",
           "type": "int",
-          "description": "ID used to match components for animation purposes"
+          "role": "idDef",
+          "idKind": "animation",
+          "description": "ID used to match components for animation purposes",
+          "validation": {
+            "readerIdCall": "DECLARE_ID",
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "COMPONENT",
+              "absentValues": [
+                -1
+              ],
+              "createsIfAbsent": true
+            }
+          }
         },
         {
           "name": "horizontalPositioning",
@@ -4664,7 +5775,10 @@
         {
           "name": "hapticFeedbackType",
           "type": "int",
-          "description": "Type of haptic feedback"
+          "description": "Type of haptic feedback",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         }
       ],
       "profiles": [
@@ -4691,6 +5805,11 @@
             "TYPE_GT": 4,
             "TYPE_GTE": 5,
             "TYPE_CHANGED": 6
+          },
+          "validation": {
+            "domain": {
+              "range": "0..6"
+            }
           }
         },
         {
@@ -4721,6 +5840,8 @@
         {
           "name": "textId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "text",
           "description": "The ID of the text to print"
         },
         {
@@ -4750,11 +5871,18 @@
         {
           "name": "id",
           "type": "int",
-          "description": "The ID to output the result to"
+          "role": "idDef",
+          "idKind": "float",
+          "description": "The ID to output the result to",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "colorId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "color",
           "description": "The ID of the source color"
         },
         {
@@ -4769,13 +5897,26 @@
             "COLOR_GREEN": 4,
             "COLOR_BLUE": 5,
             "COLOR_ALPHA": 6
+          },
+          "validation": {
+            "bits": [
+              {
+                "name": "kind",
+                "lowBit": 0,
+                "bitCount": 8,
+                "domain": {
+                  "range": "0..6"
+                }
+              }
+            ]
           }
         }
       ],
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 181,
@@ -4787,6 +5928,8 @@
         {
           "name": "pathId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "path",
           "description": "The ID of the path"
         },
         {
@@ -4825,12 +5968,21 @@
         {
           "name": "textId",
           "type": "int",
+          "role": "idDef",
+          "idKind": "text",
           "description": "The ID of the resulting substring"
         },
         {
           "name": "srcId1",
           "type": "int",
-          "description": "The ID of the source string"
+          "role": "idRef",
+          "idKind": "text",
+          "description": "The ID of the source string",
+          "validation": {
+            "idUse": {
+              "isDereferenced": true
+            }
+          }
         },
         {
           "name": "start",
@@ -4847,7 +5999,8 @@
         "androidx",
         "widgets"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 183,
@@ -4886,26 +6039,54 @@
           "type": "int",
           "role": "idRef",
           "idKind": "text",
-          "description": "The ID of the text to measure"
+          "description": "The ID of the text to measure",
+          "validation": {
+            "idUse": {
+              "isDereferenced": true
+            }
+          }
         },
         {
           "name": "bitmapFontId",
           "type": "int",
           "role": "idRef",
           "idKind": "bitmapFont",
-          "description": "The ID of the bitmap font"
+          "description": "The ID of the bitmap font",
+          "validation": {
+            "idUse": {
+              "isDereferenced": true
+            }
+          }
         },
         {
           "name": "type",
           "type": "int",
-          "description": "Measurement type and flags"
+          "description": "Measurement type and flags",
+          "validation": {
+            "bits": [
+              {
+                "name": "kind",
+                "lowBit": 0,
+                "bitCount": 8,
+                "domain": {
+                  "range": "0..5"
+                }
+              },
+              {
+                "name": "flags",
+                "lowBit": 8,
+                "bitCount": 24
+              }
+            ]
+          }
         }
       ],
       "profiles": [
         "androidx",
         "widgets"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 184,
@@ -4934,7 +6115,36 @@
               "range": "31",
               "derivedFrom": "present(glyphSpacing)"
             }
-          ]
+          ],
+          "validation": {
+            "bits": [
+              {
+                "name": "textId",
+                "lowBit": 0,
+                "bitCount": 31,
+                "idUse": {
+                  "role": "REFERENCES",
+                  "kind": "TEXT",
+                  "onlyIf": "(textId & 0x80000000) == 0"
+                }
+              },
+              {
+                "name": "textIdWithGlyphSpacing",
+                "lowBit": 0,
+                "bitCount": 16,
+                "idUse": {
+                  "role": "REFERENCES",
+                  "kind": "TEXT",
+                  "onlyIf": "(textId & 0x80000000) == 0x80000000"
+                }
+              },
+              {
+                "name": "hasGlyphSpacing",
+                "lowBit": 31,
+                "bitCount": 1
+              }
+            ]
+          }
         },
         {
           "name": "glyphSpacing",
@@ -4985,7 +6195,8 @@
         "androidx",
         "widgets"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isDrawOperation": true
     },
     {
       "id": 185,
@@ -4999,7 +6210,10 @@
           "type": "string",
           "maxLength": 4000,
           "javaLimit": "Limits.MAX_STRING_SIZE",
-          "description": "The comment string"
+          "description": "The comment string",
+          "validation": {
+            "limit": "REM_BYTES"
+          }
         }
       ],
       "profiles": [
@@ -5019,7 +6233,10 @@
           "type": "int",
           "role": "idDef",
           "idKind": "matrix",
-          "description": "Matrix variable ID"
+          "description": "Matrix variable ID",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "type",
@@ -5031,13 +6248,17 @@
           "type": "float_or_id[]",
           "lengthType": "int",
           "maxLength": 16,
-          "description": "Matrix float elements"
+          "description": "Matrix float elements",
+          "validation": {
+            "limit": "MATRIX_CONSTANT_VALUES"
+          }
         }
       ],
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 187,
@@ -5051,7 +6272,10 @@
           "type": "int",
           "role": "idDef",
           "idKind": "matrix",
-          "description": "Matrix variable ID"
+          "description": "Matrix variable ID",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "type",
@@ -5064,13 +6288,18 @@
           "lengthType": "int",
           "maxLength": 32,
           "encoding": "rpn_float_expression",
-          "description": "Matrix construction expression stream"
+          "description": "Matrix construction expression stream",
+          "validation": {
+            "limit": "MATRIX_EXPRESSION_LENGTH",
+            "nestedContent": "MATRIX_EXPRESSION"
+          }
         }
       ],
       "profiles": [
         "baseline"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 188,
@@ -5089,15 +6318,32 @@
           "type": "int",
           "role": "idRef",
           "idKind": "matrix",
-          "description": "Input matrix ID"
+          "description": "Input matrix ID",
+          "validation": {
+            "idUse": {
+              "isDereferenced": true
+            }
+          }
         },
         {
           "name": "outputs",
           "type": "int[]",
+          "role": "idDef",
+          "idKind": "float",
           "lengthType": "int",
           "minLength": 1,
           "maxLength": 4,
-          "description": "Output float variable IDs"
+          "description": "Output float variable IDs",
+          "validation": {
+            "limit": "MATRIX_VECTOR_COMPONENTS",
+            "minimumCount": 1,
+            "readerIdCall": "READ_ID",
+            "idUse": {
+              "role": "DEFINES",
+              "kind": "FLOAT",
+              "initialValueOpcode": 80
+            }
+          }
         },
         {
           "name": "inputs",
@@ -5105,7 +6351,11 @@
           "lengthType": "int",
           "minLength": 1,
           "maxLength": 4,
-          "description": "Input vector components"
+          "description": "Input vector components",
+          "validation": {
+            "limit": "MATRIX_VECTOR_COMPONENTS",
+            "minimumCount": 1
+          }
         }
       ],
       "profiles": [
@@ -5124,7 +6374,12 @@
         {
           "name": "fontId",
           "type": "int",
-          "description": "The ID of the font"
+          "role": "idDef",
+          "idKind": "font",
+          "description": "The ID of the font",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "type",
@@ -5142,7 +6397,8 @@
       "profiles": [
         "androidx"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 190,
@@ -5154,7 +6410,15 @@
         {
           "name": "bitmapId",
           "type": "int",
-          "description": "The bitmap to draw to or 0 to draw to the canvas"
+          "role": "idRef",
+          "idKind": "bitmap",
+          "description": "The bitmap to draw to or 0 to draw to the canvas",
+          "validation": {
+            "paintOperationIdKind": "BITMAP",
+            "paintOperationIdMutates": true,
+            "paintOperationIdDereferenced": true,
+            "paintOperationIdAbsent": 0
+          }
         },
         {
           "name": "mode",
@@ -5164,7 +6428,15 @@
         {
           "name": "color",
           "type": "int",
-          "description": "set the initial of the bitmap"
+          "description": "set the initial of the bitmap",
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "ANY",
+              "onlyIf": "(mode & 2) == 2"
+            }
+          }
         }
       ],
       "profiles": [
@@ -5204,7 +6476,14 @@
           "type": "int",
           "role": "idDef",
           "idKind": "int",
-          "description": "Output ID variable"
+          "description": "Output ID variable",
+          "validation": {
+            "readerIdCall": "READ_ID",
+            "idUse": {
+              "role": "DEFINES",
+              "kind": "INTEGER"
+            }
+          }
         },
         {
           "name": "dataSetId",
@@ -5223,7 +6502,8 @@
         "androidx",
         "widgets"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 193,
@@ -5241,7 +6521,10 @@
           "type": "int",
           "role": "idDef",
           "idKind": "path",
-          "description": "Output path ID"
+          "description": "Output path ID",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "flags",
@@ -5269,7 +6552,10 @@
           "lengthType": "int",
           "maxLength": 32,
           "javaLimit": "Limits.MAX_EXPRESSION_SIZE",
-          "description": "X/radius RPN expression"
+          "description": "X/radius RPN expression",
+          "validation": {
+            "nestedContent": "FLOAT_EXPRESSION"
+          }
         },
         {
           "name": "expressionY",
@@ -5277,10 +6563,14 @@
           "lengthType": "int",
           "maxLength": 32,
           "javaLimit": "Limits.MAX_EXPRESSION_SIZE",
-          "description": "Y/angle RPN expression (may be empty)"
+          "description": "Y/angle RPN expression (may be empty)",
+          "validation": {
+            "nestedContent": "FLOAT_EXPRESSION"
+          }
         }
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 194,
@@ -5295,7 +6585,12 @@
           "type": "int",
           "role": "idRef",
           "idKind": "particles",
-          "description": "Particle system ID"
+          "description": "Particle system ID",
+          "validation": {
+            "idUse": {
+              "isDereferenced": true
+            }
+          }
         },
         {
           "name": "flags",
@@ -5318,7 +6613,11 @@
           "lengthType": "int",
           "maxLength": 46,
           "javaLimit": "ParticlesCompare.MAX_EQU_LENGTH",
-          "description": "Comparison RPN expression"
+          "description": "Comparison RPN expression",
+          "validation": {
+            "limit": "PARTICLE_COMPARE_EXPRESSION_LENGTH",
+            "nestedContent": "FLOAT_EXPRESSION"
+          }
         },
         {
           "name": "equations1",
@@ -5326,7 +6625,10 @@
           "lengthType": "int",
           "maxLength": 2000,
           "javaLimit": "ParticlesCompare.MAX_FLOAT_ARRAY",
-          "description": "First branch particle equations"
+          "description": "First branch particle equations",
+          "validation": {
+            "limit": "PARTICLE_VARIABLES"
+          }
         },
         {
           "name": "equations2",
@@ -5334,7 +6636,10 @@
           "lengthType": "int",
           "maxLength": 2000,
           "javaLimit": "ParticlesCompare.MAX_FLOAT_ARRAY",
-          "description": "Second branch particle equations"
+          "description": "Second branch particle equations",
+          "validation": {
+            "limit": "PARTICLE_VARIABLES"
+          }
         }
       ],
       "profiles": [
@@ -5355,12 +6660,26 @@
         {
           "name": "id",
           "type": "int",
-          "description": "The ID of the color"
+          "role": "idDef",
+          "idKind": "color",
+          "description": "The ID of the color",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "groupId",
           "type": "int",
-          "description": "The ID of the color group name string"
+          "role": "idRef",
+          "idKind": "text",
+          "description": "The ID of the color group name string",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                0
+              ]
+            }
+          }
         },
         {
           "name": "lightModeIndex",
@@ -5387,7 +6706,8 @@
         "androidx",
         "widgets"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 197,
@@ -5407,14 +6727,18 @@
         {
           "name": "length",
           "type": "float_or_id",
-          "description": "The length of the list"
+          "description": "The length of the list",
+          "validation": {
+            "limit": "DYNAMIC_FLOAT_LIST_ENTRIES"
+          }
         }
       ],
       "profiles": [
         "androidx",
         "widgets"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 198,
@@ -5428,7 +6752,13 @@
           "type": "int",
           "role": "idRef",
           "idKind": "floatList",
-          "description": "The ID of the array"
+          "description": "The ID of the array",
+          "validation": {
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "FLOAT_LIST"
+            }
+          }
         },
         {
           "name": "index",
@@ -5457,12 +6787,21 @@
         {
           "name": "textId",
           "type": "int",
+          "role": "idDef",
+          "idKind": "text",
           "description": "The ID of the resulting transformed text"
         },
         {
           "name": "srcId1",
           "type": "int",
-          "description": "The ID of the source string"
+          "role": "idRef",
+          "idKind": "text",
+          "description": "The ID of the source string",
+          "validation": {
+            "idUse": {
+              "isDereferenced": true
+            }
+          }
         },
         {
           "name": "start",
@@ -5484,6 +6823,11 @@
             "TEXT_TRIM": 3,
             "TEXT_CAPITALIZE": 4,
             "TEXT_UPPERCASE_FIRST_CHAR": 5
+          },
+          "validation": {
+            "domain": {
+              "range": "1..5"
+            }
           }
         }
       ],
@@ -5491,7 +6835,8 @@
         "androidx",
         "widgets"
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 200,
@@ -5504,7 +6849,16 @@
         {
           "name": "componentId",
           "type": "int",
-          "description": "Unique ID for this component"
+          "role": "idDef",
+          "idKind": "component",
+          "description": "Unique ID for this component",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         }
       ],
       "profiles": [
@@ -5525,7 +6879,16 @@
         {
           "name": "componentId",
           "type": "int",
-          "description": "Unique ID for this component"
+          "role": "idDef",
+          "idKind": "component",
+          "description": "Unique ID for this component",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         }
       ],
       "profiles": [
@@ -5549,12 +6912,34 @@
         {
           "name": "componentId",
           "type": "int",
-          "description": "Component identifier"
+          "role": "idDef",
+          "idKind": "component",
+          "description": "Component identifier",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "animationId",
           "type": "int",
-          "description": "Animation identifier"
+          "role": "idDef",
+          "idKind": "animation",
+          "description": "Animation identifier",
+          "validation": {
+            "readerIdCall": "DECLARE_ID",
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "COMPONENT",
+              "absentValues": [
+                -1
+              ],
+              "createsIfAbsent": true
+            }
+          }
         },
         {
           "name": "horizontalPositioning",
@@ -5600,12 +6985,34 @@
         {
           "name": "componentId",
           "type": "int",
-          "description": "Component identifier"
+          "role": "idDef",
+          "idKind": "component",
+          "description": "Component identifier",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "animationId",
           "type": "int",
-          "description": "Animation identifier"
+          "role": "idDef",
+          "idKind": "animation",
+          "description": "Animation identifier",
+          "validation": {
+            "readerIdCall": "DECLARE_ID",
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "COMPONENT",
+              "absentValues": [
+                -1
+              ],
+              "createsIfAbsent": true
+            }
+          }
         },
         {
           "name": "horizontalPositioning",
@@ -5633,7 +7040,10 @@
         {
           "name": "spacedBy",
           "type": "float",
-          "description": "Spacing between children"
+          "description": "Spacing between children",
+          "validation": {
+            "wireType": "float_or_id"
+          }
         }
       ],
       "profiles": [
@@ -5659,12 +7069,34 @@
         {
           "name": "componentId",
           "type": "int",
-          "description": "Component identifier"
+          "role": "idDef",
+          "idKind": "component",
+          "description": "Component identifier",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "animationId",
           "type": "int",
-          "description": "Animation identifier"
+          "role": "idDef",
+          "idKind": "animation",
+          "description": "Animation identifier",
+          "validation": {
+            "readerIdCall": "DECLARE_ID",
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "COMPONENT",
+              "absentValues": [
+                -1
+              ],
+              "createsIfAbsent": true
+            }
+          }
         },
         {
           "name": "horizontalPositioning",
@@ -5692,7 +7124,10 @@
         {
           "name": "spacedBy",
           "type": "float",
-          "description": "Spacing between children"
+          "description": "Spacing between children",
+          "validation": {
+            "wireType": "float_or_id"
+          }
         }
       ],
       "profiles": [
@@ -5716,12 +7151,34 @@
         {
           "name": "componentId",
           "type": "int",
-          "description": "Unique ID for this component"
+          "role": "idDef",
+          "idKind": "component",
+          "description": "Unique ID for this component",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "animationId",
           "type": "int",
-          "description": "ID used to match components for animation purposes"
+          "role": "idDef",
+          "idKind": "animation",
+          "description": "ID used to match components for animation purposes",
+          "validation": {
+            "readerIdCall": "DECLARE_ID",
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "COMPONENT",
+              "absentValues": [
+                -1
+              ],
+              "createsIfAbsent": true
+            }
+          }
         }
       ],
       "profiles": [
@@ -5746,7 +7203,12 @@
         {
           "name": "id",
           "type": "int",
-          "description": "Sound expression ID"
+          "role": "idDef",
+          "idKind": "sound",
+          "description": "Sound expression ID",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "leftVolume",
@@ -5772,7 +7234,8 @@
           "javaLimit": "SoundExpression.MAX_PARAMS"
         }
       ],
-      "restrictToLibraryGroup": true
+      "restrictToLibraryGroup": true,
+      "isLazyDeclaration": true
     },
     {
       "id": 207,
@@ -5789,7 +7252,16 @@
         {
           "name": "componentId",
           "type": "int",
-          "description": "Unique ID for this component"
+          "role": "idDef",
+          "idKind": "component",
+          "description": "Unique ID for this component",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         }
       ],
       "restrictToLibraryGroup": true,
@@ -5811,17 +7283,48 @@
         {
           "name": "componentId",
           "type": "int",
-          "description": "Unique ID for this component"
+          "role": "idDef",
+          "idKind": "component",
+          "description": "Unique ID for this component",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "animationId",
           "type": "int",
-          "description": "ID used to match components for animation purposes"
+          "role": "idDef",
+          "idKind": "animation",
+          "description": "ID used to match components for animation purposes",
+          "validation": {
+            "readerIdCall": "DECLARE_ID",
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "COMPONENT",
+              "absentValues": [
+                -1
+              ],
+              "createsIfAbsent": true
+            }
+          }
         },
         {
           "name": "textId",
           "type": "int",
-          "description": "The ID of the text to display"
+          "role": "idRef",
+          "idKind": "text",
+          "description": "The ID of the text to display",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "color",
@@ -5844,7 +7347,16 @@
               "idKind": "color"
             }
           ],
-          "resolvedAfter": "textAlign"
+          "resolvedAfter": "textAlign",
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "COLOR",
+              "onlyIf": "(textAlign & 65536) == 65536",
+              "firstApiLevel": 7
+            }
+          }
         },
         {
           "name": "fontSize",
@@ -5858,6 +7370,11 @@
           "enum": {
             "FONT_STYLE_NORMAL": 0,
             "FONT_STYLE_ITALIC": 1
+          },
+          "validation": {
+            "domain": {
+              "range": "0..1"
+            }
           }
         },
         {
@@ -5868,7 +7385,17 @@
         {
           "name": "fontFamilyId",
           "type": "int",
-          "description": "The ID of the font family name string"
+          "role": "idRef",
+          "idKind": "text",
+          "description": "The ID of the font family name string",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1,
+                0
+              ]
+            }
+          }
         },
         {
           "name": "textAlign",
@@ -5901,7 +7428,23 @@
               "signed": true,
               "description": "Upper textAlign flags"
             }
-          ]
+          ],
+          "validation": {
+            "bits": [
+              {
+                "name": "alignment",
+                "lowBit": 0,
+                "bitCount": 16,
+                "isSigned": true
+              },
+              {
+                "name": "flags",
+                "lowBit": 16,
+                "bitCount": 16,
+                "isSigned": true
+              }
+            ]
+          }
         },
         {
           "name": "overflow",
@@ -5913,6 +7456,11 @@
             "OVERFLOW_ELLIPSIS": 3,
             "OVERFLOW_START_ELLIPSIS": 4,
             "OVERFLOW_MIDDLE_ELLIPSIS": 5
+          },
+          "validation": {
+            "domain": {
+              "range": "1..5"
+            }
           }
         },
         {
@@ -5938,7 +7486,15 @@
         {
           "name": "actionId",
           "type": "int",
-          "description": "Host Action ID"
+          "role": "idRef",
+          "idKind": "action",
+          "description": "Host Action ID",
+          "validation": {
+            "readerIdCall": "READ_ID",
+            "idUse": {
+              "role": "NONE"
+            }
+          }
         }
       ],
       "profiles": [
@@ -5971,12 +7527,28 @@
             "INT_TYPE": 1,
             "STRING_TYPE": 2,
             "FLOAT_ARRAY_TYPE": 3
+          },
+          "validation": {
+            "domain": {
+              "range": "-1..3"
+            }
           }
         },
         {
           "name": "valueId",
           "type": "int",
-          "description": "Dynamic argument variable ID (-1 if none)"
+          "role": "idRef",
+          "idKind": "variable",
+          "description": "Dynamic argument variable ID (-1 if none)",
+          "validation": {
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "ANY",
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         }
       ],
       "profiles": [
@@ -5996,6 +7568,8 @@
         {
           "name": "visibilityId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "int",
           "description": "The ID of the integer variable representing visibility"
         }
       ],
@@ -6015,7 +7589,16 @@
         {
           "name": "targetValueId",
           "type": "int",
-          "description": "The ID of the integer variable to update"
+          "role": "idRef",
+          "idKind": "int",
+          "description": "The ID of the integer variable to update",
+          "mutated": true,
+          "validation": {
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "INTEGER"
+            }
+          }
         },
         {
           "name": "value",
@@ -6039,11 +7622,22 @@
         {
           "name": "targetValueId",
           "type": "int",
-          "description": "The ID of the string variable to update"
+          "role": "idRef",
+          "idKind": "text",
+          "description": "The ID of the string variable to update",
+          "mutated": true,
+          "validation": {
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "TEXT"
+            }
+          }
         },
         {
           "name": "valueId",
           "type": "int",
+          "role": "idRef",
+          "idKind": "text",
           "description": "The ID of the new string value to assign"
         }
       ],
@@ -6077,7 +7671,21 @@
         {
           "name": "indexId",
           "type": "int",
-          "description": "The ID of the variable to store the loop index"
+          "role": "idDef",
+          "idKind": "float",
+          "description": "The ID of the variable to store the loop index",
+          "mutated": true,
+          "validation": {
+            "readerIdCall": "READ_ID",
+            "idUse": {
+              "role": "DEFINES",
+              "kind": "FLOAT",
+              "absentValues": [
+                0
+              ],
+              "scope": "CONTAINER"
+            }
+          }
         },
         {
           "name": "from",
@@ -6112,12 +7720,30 @@
         {
           "name": "actionId",
           "type": "int",
-          "description": "Host Action ID"
+          "role": "idRef",
+          "idKind": "action",
+          "description": "Host Action ID",
+          "validation": {
+            "readerIdCall": "READ_ID",
+            "idUse": {
+              "role": "NONE"
+            }
+          }
         },
         {
           "name": "mETADATA",
           "type": "int",
-          "description": "Host Action Text Metadata ID"
+          "role": "idRef",
+          "idKind": "text",
+          "description": "Host Action Text Metadata ID",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1,
+                0
+              ]
+            }
+          }
         }
       ],
       "profiles": [
@@ -6137,12 +7763,34 @@
         {
           "name": "componentId",
           "type": "int",
-          "description": "Unique ID for this component"
+          "role": "idDef",
+          "idKind": "component",
+          "description": "Unique ID for this component",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "animationId",
           "type": "int",
-          "description": "ID for animation purposes"
+          "role": "idDef",
+          "idKind": "animation",
+          "description": "ID for animation purposes",
+          "validation": {
+            "readerIdCall": "DECLARE_ID",
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "COMPONENT",
+              "absentValues": [
+                -1
+              ],
+              "createsIfAbsent": true
+            }
+          }
         },
         {
           "name": "horizontalPositioning",
@@ -6157,7 +7805,16 @@
         {
           "name": "indexId",
           "type": "int",
-          "description": "The ID of the variable providing the current state index"
+          "role": "idRef",
+          "idKind": "int",
+          "description": "The ID of the variable providing the current state index",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                0
+              ]
+            }
+          }
         }
       ],
       "profiles": [
@@ -6183,7 +7840,14 @@
           "idKind": "integerVariable",
           "encoding": "longEncodedId",
           "offset": "0x100000000",
-          "lookupBit": 30
+          "lookupBit": 30,
+          "mutated": true,
+          "validation": {
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "INTEGER"
+            }
+          }
         },
         {
           "name": "valueExpressionId",
@@ -6193,7 +7857,13 @@
           "idKind": "integerExpression",
           "encoding": "longEncodedId",
           "offset": "0x100000000",
-          "lookupBit": 30
+          "lookupBit": 30,
+          "validation": {
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "INTEGER"
+            }
+          }
         }
       ],
       "profiles": [
@@ -6266,7 +7936,16 @@
         {
           "name": "targetValueId",
           "type": "int",
-          "description": "The ID of the float variable to update"
+          "role": "idRef",
+          "idKind": "float",
+          "description": "The ID of the float variable to update",
+          "mutated": true,
+          "validation": {
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "FLOAT"
+            }
+          }
         },
         {
           "name": "value",
@@ -6311,7 +7990,10 @@
           "type": "GraphicsLayerAttribute[]",
           "lengthType": "int",
           "description": "Tagged graphics layer attributes",
-          "maxLength": 22
+          "maxLength": 22,
+          "validation": {
+            "limit": "GRAPHICS_LAYER_ATTRIBUTES"
+          }
         }
       ],
       "profiles": [
@@ -6350,17 +8032,34 @@
         {
           "name": "position",
           "type": "float_or_id",
-          "description": "The current scroll position (expression)"
+          "description": "The current scroll position (expression)",
+          "mutated": true
         },
         {
           "name": "max",
           "type": "float_or_id",
-          "description": "The maximum scroll position"
+          "description": "The maximum scroll position",
+          "validation": {
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "FLOAT",
+              "createsIfAbsent": true
+            }
+          },
+          "mutated": true
         },
         {
           "name": "notchMax",
           "type": "float_or_id",
-          "description": "The maximum notch position"
+          "description": "The maximum notch position",
+          "validation": {
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "FLOAT",
+              "createsIfAbsent": true
+            }
+          },
+          "mutated": true
         }
       ],
       "profiles": [
@@ -6381,12 +8080,29 @@
         {
           "name": "targetValueId",
           "type": "int",
-          "description": "The ID of the float variable to update"
+          "role": "idRef",
+          "idKind": "float",
+          "description": "The ID of the float variable to update",
+          "mutated": true,
+          "validation": {
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "FLOAT"
+            }
+          }
         },
         {
           "name": "valueExpressionId",
           "type": "int",
-          "description": "The ID of the expression to evaluate"
+          "role": "idRef",
+          "idKind": "float",
+          "description": "The ID of the expression to evaluate",
+          "validation": {
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "FLOAT"
+            }
+          }
         }
       ],
       "profiles": [
@@ -6462,12 +8178,34 @@
         {
           "name": "componentId",
           "type": "int",
-          "description": "Unique ID for this component"
+          "role": "idDef",
+          "idKind": "component",
+          "description": "Unique ID for this component",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "animationId",
           "type": "int",
-          "description": "ID for animation purposes"
+          "role": "idDef",
+          "idKind": "animation",
+          "description": "ID for animation purposes",
+          "validation": {
+            "readerIdCall": "DECLARE_ID",
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "COMPONENT",
+              "absentValues": [
+                -1
+              ],
+              "createsIfAbsent": true
+            }
+          }
         },
         {
           "name": "horizontalPositioning",
@@ -6495,7 +8233,10 @@
         {
           "name": "spacedBy",
           "type": "float",
-          "description": "Horizontal spacing between components"
+          "description": "Horizontal spacing between components",
+          "validation": {
+            "wireType": "float_or_id"
+          }
         }
       ],
       "profiles": [
@@ -6565,12 +8306,34 @@
         {
           "name": "componentId",
           "type": "int",
-          "description": "Unique ID for this component"
+          "role": "idDef",
+          "idKind": "component",
+          "description": "Unique ID for this component",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "animationId",
           "type": "int",
-          "description": "ID for animation purposes"
+          "role": "idDef",
+          "idKind": "animation",
+          "description": "ID for animation purposes",
+          "validation": {
+            "readerIdCall": "DECLARE_ID",
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "COMPONENT",
+              "absentValues": [
+                -1
+              ],
+              "createsIfAbsent": true
+            }
+          }
         },
         {
           "name": "horizontalPositioning",
@@ -6598,7 +8361,10 @@
         {
           "name": "spacedBy",
           "type": "float",
-          "description": "Vertical spacing between components"
+          "description": "Vertical spacing between components",
+          "validation": {
+            "wireType": "float_or_id"
+          }
         }
       ],
       "profiles": [
@@ -6620,17 +8386,48 @@
         {
           "name": "componentId",
           "type": "int",
-          "description": "Unique ID for this component"
+          "role": "idDef",
+          "idKind": "component",
+          "description": "Unique ID for this component",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "animationId",
           "type": "int",
-          "description": "ID used to match components for animation purposes"
+          "role": "idDef",
+          "idKind": "animation",
+          "description": "ID used to match components for animation purposes",
+          "validation": {
+            "readerIdCall": "DECLARE_ID",
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "COMPONENT",
+              "absentValues": [
+                -1
+              ],
+              "createsIfAbsent": true
+            }
+          }
         },
         {
           "name": "bitmapId",
           "type": "int",
-          "description": "The ID of the bitmap to display"
+          "role": "idRef",
+          "idKind": "bitmap",
+          "description": "The ID of the bitmap to display",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "scaleType",
@@ -6751,12 +8548,25 @@
         {
           "name": "type",
           "type": "int",
-          "description": "Type of computation (0=MEASURE, 1=POSITION)"
+          "description": "Type of computation (0=MEASURE, 1=POSITION)",
+          "validation": {
+            "domain": {
+              "range": "0..1"
+            }
+          }
         },
         {
           "name": "boundsId",
           "type": "int",
-          "description": "The ID of the float list variable to store the bounds"
+          "role": "idRef",
+          "idKind": "floatList",
+          "description": "The ID of the float list variable to store the bounds",
+          "validation": {
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "FLOAT_LIST"
+            }
+          }
         },
         {
           "name": "animateChanges",
@@ -6786,7 +8596,14 @@
           "type": "int",
           "role": "idRef",
           "idKind": "text",
-          "description": "The ID of the text to display"
+          "description": "The ID of the text to display",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         }
       ],
       "profiles": [
@@ -6800,13 +8617,38 @@
           "id": 1,
           "name": "componentId",
           "type": "int",
-          "defaultValue": "-1"
+          "role": "idDef",
+          "idKind": "component",
+          "defaultValue": "-1",
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUse": {
+              "role": "DEFINES",
+              "kind": "COMPONENT",
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "id": 2,
           "name": "animationId",
           "type": "int",
-          "defaultValue": "-1"
+          "role": "idDef",
+          "idKind": "animation",
+          "defaultValue": "-1",
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "COMPONENT",
+              "absentValues": [
+                -1
+              ],
+              "createsIfAbsent": true
+            }
+          }
         },
         {
           "id": 3,
@@ -6818,7 +8660,19 @@
           "id": 4,
           "name": "colorId",
           "type": "int",
-          "defaultValue": "-1"
+          "role": "idRef",
+          "idKind": "color",
+          "defaultValue": "-1",
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "COLOR",
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "id": 5,
@@ -6854,7 +8708,19 @@
           "id": 8,
           "name": "fontFamilyId",
           "type": "int",
-          "defaultValue": "-1"
+          "role": "idRef",
+          "idKind": "text",
+          "defaultValue": "-1",
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "TEXT",
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "id": 9,
@@ -6926,13 +8792,24 @@
           "id": 20,
           "name": "fontAxis",
           "type": "int[]",
-          "lengthType": "ushort"
+          "role": "idRef",
+          "idKind": "text",
+          "lengthType": "ushort",
+          "validation": {
+            "limit": "FONT_AXES",
+            "idUse": {
+              "role": "NONE"
+            }
+          }
         },
         {
           "id": 21,
           "name": "fontAxisValues",
           "type": "float_or_id[]",
-          "lengthType": "ushort"
+          "lengthType": "ushort",
+          "validation": {
+            "limit": "FONT_AXES"
+          }
         },
         {
           "id": 22,
@@ -6950,7 +8827,20 @@
           "id": 24,
           "name": "textStyleId",
           "type": "int",
-          "defaultValue": "-1"
+          "role": "idRef",
+          "idKind": "textStyle",
+          "defaultValue": "-1",
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "TEXT_STYLE",
+              "absentValues": [
+                -1,
+                0
+              ]
+            }
+          }
         }
       ],
       "isContainer": true,
@@ -6969,12 +8859,34 @@
         {
           "name": "componentId",
           "type": "int",
-          "description": "Unique ID for this component"
+          "role": "idDef",
+          "idKind": "component",
+          "description": "Unique ID for this component",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "animationId",
           "type": "int",
-          "description": "ID for animation purposes"
+          "role": "idDef",
+          "idKind": "animation",
+          "description": "ID for animation purposes",
+          "validation": {
+            "readerIdCall": "DECLARE_ID",
+            "idUse": {
+              "role": "MUTATES",
+              "kind": "COMPONENT",
+              "absentValues": [
+                -1
+              ],
+              "createsIfAbsent": true
+            }
+          }
         },
         {
           "name": "horizontalPositioning",
@@ -7002,7 +8914,10 @@
         {
           "name": "spacedBy",
           "type": "float",
-          "description": "Horizontal spacing between components"
+          "description": "Horizontal spacing between components",
+          "validation": {
+            "wireType": "float_or_id"
+          }
         },
         {
           "name": "maxItemsInEachRow",
@@ -7110,7 +9025,10 @@
               "description": "Signed low 16 bits evaluated by the reader; unknown values never take the skip"
             }
           ],
-          "description": "32-bit condition word; reader keeps only the signed low 16 bits and never skips on unknown types"
+          "description": "32-bit condition word; reader keeps only the signed low 16 bits and never skips on unknown types",
+          "validation": {
+            "bits": []
+          }
         },
         {
           "name": "value",
@@ -7129,7 +9047,10 @@
           "countFrom": "skipLength",
           "presentIf": "skipTaken",
           "payloadKind": "operations",
-          "description": "Raw skipped operation bytes consumed when the skip condition holds; omitted (decoded inline) when not taken"
+          "description": "Raw skipped operation bytes consumed when the skip condition holds; omitted (decoded inline) when not taken",
+          "validation": {
+            "nestedContent": "SKIPPED_OPERATIONS"
+          }
         }
       ],
       "restrictToLibraryGroup": true
@@ -7152,14 +9073,34 @@
           "id": 1,
           "name": "id",
           "type": "int",
-          "defaultValue": "-1"
+          "role": "idDef",
+          "idKind": "textStyle",
+          "defaultValue": "-1",
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUse": {
+              "role": "DEFINES",
+              "kind": "TEXT_STYLE",
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "id": 2,
           "name": "animationId",
           "type": "int",
+          "role": "idDef",
+          "idKind": "animation",
           "defaultValue": "-1",
-          "ignored": true
+          "ignored": true,
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUse": {
+              "role": "NONE"
+            }
+          }
         },
         {
           "id": 3,
@@ -7171,7 +9112,19 @@
           "id": 4,
           "name": "colorId",
           "type": "int",
-          "defaultValue": "-1"
+          "role": "idRef",
+          "idKind": "color",
+          "defaultValue": "-1",
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "COLOR",
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "id": 5,
@@ -7207,7 +9160,19 @@
           "id": 8,
           "name": "fontFamilyId",
           "type": "int",
-          "defaultValue": "-1"
+          "role": "idRef",
+          "idKind": "text",
+          "defaultValue": "-1",
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "TEXT",
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "id": 9,
@@ -7279,13 +9244,24 @@
           "id": 20,
           "name": "fontAxis",
           "type": "int[]",
-          "lengthType": "ushort"
+          "role": "idRef",
+          "idKind": "text",
+          "lengthType": "ushort",
+          "validation": {
+            "limit": "FONT_AXES",
+            "idUse": {
+              "role": "NONE"
+            }
+          }
         },
         {
           "id": 21,
           "name": "fontAxisValues",
           "type": "float_or_id[]",
-          "lengthType": "ushort"
+          "lengthType": "ushort",
+          "validation": {
+            "limit": "FONT_AXES"
+          }
         },
         {
           "id": 22,
@@ -7304,11 +9280,24 @@
           "id": 24,
           "name": "parentId",
           "type": "int",
-          "defaultValue": "-1"
+          "role": "idRef",
+          "idKind": "textStyle",
+          "defaultValue": "-1",
+          "validation": {
+            "readerIdCall": "NONE",
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "TEXT_STYLE",
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         }
       ],
       "sparseCountType": "ushort",
-      "sparseKeyType": "ubyte"
+      "sparseKeyType": "ubyte",
+      "isLazyDeclaration": true
     },
     {
       "id": 243,
@@ -7327,6 +9316,11 @@
             "VERTICAL": 1,
             "REQUIRED_HORIZONTAL": 2,
             "REQUIRED_VERTICAL": 3
+          },
+          "validation": {
+            "domain": {
+              "range": "0..3"
+            }
           }
         },
         {
@@ -7364,12 +9358,30 @@
         {
           "name": "collectionId",
           "type": "int",
-          "description": "The collection variable ID to iterate over"
+          "role": "idRef",
+          "idKind": "idList",
+          "description": "The collection variable ID to iterate over",
+          "validation": {
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "LIST"
+            }
+          }
         },
         {
           "name": "localItemId",
           "type": "int",
-          "description": "Local item variable ID bound during iteration"
+          "role": "idDef",
+          "idKind": "variable",
+          "description": "Local item variable ID bound during iteration",
+          "validation": {
+            "readerIdCall": "READ_ID",
+            "idUse": {
+              "role": "DEFINES",
+              "kind": "ANY",
+              "scope": "CONTAINER"
+            }
+          }
         }
       ],
       "restrictToLibraryGroup": true,
@@ -7390,6 +9402,8 @@
         {
           "name": "id",
           "type": "int",
+          "role": "idRef",
+          "idKind": "referencedOperations",
           "description": "The ID of the ReferencedOperations container to include"
         }
       ],
@@ -7414,19 +9428,35 @@
           "type": "int",
           "role": "idDef",
           "idKind": "pattern",
-          "description": "The ID of the pattern template"
+          "description": "The ID of the pattern template",
+          "validation": {
+            "readerIdCall": "READ_ID"
+          }
         },
         {
           "name": "paramIds",
           "type": "int[]",
+          "role": "idDef",
+          "idKind": "variable",
           "lengthType": "int",
-          "description": "Parameter variable IDs"
+          "description": "Parameter variable IDs",
+          "validation": {
+            "readerIdCall": "READ_ID",
+            "idUse": {
+              "role": "DEFINES",
+              "kind": "ANY",
+              "scope": "PATTERN"
+            }
+          }
         },
         {
           "name": "bodyBytes",
           "type": "bytes",
           "payloadKind": "operations",
-          "description": "Serialized pattern body operations"
+          "description": "Serialized pattern body operations",
+          "validation": {
+            "nestedContent": "PATTERN_BODY"
+          }
         }
       ],
       "restrictToLibraryGroup": true,
@@ -7451,13 +9481,26 @@
           "type": "int",
           "role": "idRef",
           "idKind": "pattern",
-          "description": "The ID of the pattern template to inflate"
+          "description": "The ID of the pattern template to inflate",
+          "validation": {
+            "idUse": {
+              "isDereferenced": true
+            }
+          }
         },
         {
           "name": "argIds",
           "type": "int[]",
+          "role": "idRef",
+          "idKind": "variable",
           "lengthType": "int",
-          "description": "Argument variable IDs"
+          "description": "Argument variable IDs",
+          "validation": {
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "ANY"
+            }
+          }
         }
       ],
       "restrictToLibraryGroup": true,
@@ -7521,7 +9564,17 @@
         {
           "name": "contentDescriptionId",
           "type": "int",
-          "description": "ID of the content description string"
+          "role": "idRef",
+          "idKind": "text",
+          "description": "ID of the content description string",
+          "validation": {
+            "readerIdCall": "DECLARE_ID",
+            "idUse": {
+              "absentValues": [
+                0
+              ]
+            }
+          }
         },
         {
           "name": "role",
@@ -7544,12 +9597,32 @@
         {
           "name": "textId",
           "type": "int",
-          "description": "ID of the text string"
+          "role": "idRef",
+          "idKind": "text",
+          "description": "ID of the text string",
+          "validation": {
+            "readerIdCall": "DECLARE_ID",
+            "idUse": {
+              "absentValues": [
+                0
+              ]
+            }
+          }
         },
         {
           "name": "stateDescriptionId",
           "type": "int",
-          "description": "ID of the state description string"
+          "role": "idRef",
+          "idKind": "text",
+          "description": "ID of the state description string",
+          "validation": {
+            "readerIdCall": "DECLARE_ID",
+            "idUse": {
+              "absentValues": [
+                0
+              ]
+            }
+          }
         },
         {
           "name": "mode",
@@ -7559,6 +9632,11 @@
             "MODE_SET": 0,
             "MODE_CLEAR_AND_SET": 1,
             "MODE_MERGE": 2
+          },
+          "validation": {
+            "domain": {
+              "range": "0..2"
+            }
           }
         },
         {
@@ -7585,12 +9663,25 @@
         {
           "name": "character",
           "type": "string",
-          "description": "Character or ligature string"
+          "description": "Character or ligature string",
+          "validation": {
+            "minimumLength": 1,
+            "tooShortNote": "A glyph that stands for no characters is refused by the AndroidX reader, and the Android 16 and Rust players never get past it in a text that has a character no other glyph covers."
+          }
         },
         {
           "name": "bitmapId",
           "type": "int",
-          "description": "Bitmap asset ID"
+          "role": "idRef",
+          "idKind": "bitmap",
+          "description": "Bitmap asset ID",
+          "validation": {
+            "idUse": {
+              "absentValues": [
+                -1
+              ]
+            }
+          }
         },
         {
           "name": "marginLeft",
@@ -7675,13 +9766,23 @@
                 "SHAPE": 20,
                 "SHAPE_RADIUS": 21
               },
-              "strictEnum": true
+              "strictEnum": true,
+              "validation": {
+                "domain": {
+                  "range": "0..21"
+                }
+              }
             },
             {
               "name": "dataType",
               "range": "10..31",
               "signed": true,
-              "description": "0=int, 1=float_or_id; any other value omits the value word"
+              "description": "0=int, 1=float_or_id; any other value omits the value word",
+              "validation": {
+                "domain": {
+                  "range": "0..1"
+                }
+              }
             }
           ],
           "unpackBits": false
@@ -7708,7 +9809,21 @@
               "idKind": "color"
             }
           ],
-          "description": "Integer value (dataType == 0) or raw float/NaN-ID bits (dataType == 1)"
+          "description": "Integer value (dataType == 0) or raw float/NaN-ID bits (dataType == 1)",
+          "validation": {
+            "expandedFields": [
+              {
+                "name": "floatValue",
+                "type": "float_or_id",
+                "presentIf": "(tag & ~0x3FF) == 1024"
+              },
+              {
+                "name": "intValue",
+                "type": "int",
+                "presentIf": "(tag & ~0x3FF) == 0"
+              }
+            ]
+          }
         }
       ]
     },
@@ -7828,7 +9943,72 @@
               "idKind": "color"
             }
           ],
-          "description": "Raw 32-bit int, ARGB color, ID reference, or float/NaN-ID bit payload"
+          "description": "Raw 32-bit int, ARGB color, ID reference, or float/NaN-ID bit payload",
+          "validation": {
+            "expandedFields": [
+              {
+                "name": "floatValue",
+                "type": "float_or_id",
+                "presentIf": "dataType == 1"
+              },
+              {
+                "name": "floatReturnId",
+                "type": "float_or_id",
+                "presentIf": "dataType == 3",
+                "idUse": {
+                  "role": "MUTATES",
+                  "kind": "FLOAT",
+                  "createsIfAbsent": true
+                }
+              },
+              {
+                "name": "stringId",
+                "type": "int",
+                "presentIf": "dataType == 2",
+                "readerIdCall": "NONE",
+                "idUse": {
+                  "role": "REFERENCES",
+                  "kind": "TEXT"
+                }
+              },
+              {
+                "name": "colorId",
+                "type": "int",
+                "presentIf": "dataType == 7",
+                "readerIdCall": "NONE",
+                "idUse": {
+                  "role": "REFERENCES",
+                  "kind": "COLOR"
+                }
+              },
+              {
+                "name": "integerId",
+                "type": "int",
+                "presentIf": "dataType == 9",
+                "readerIdCall": "NONE",
+                "idUse": {
+                  "role": "REFERENCES",
+                  "kind": "INTEGER"
+                }
+              },
+              {
+                "name": "returnId",
+                "type": "int",
+                "presentIf": "dataType == 4 || dataType == 5 || dataType == 6",
+                "readerIdCall": "NONE",
+                "idUse": {
+                  "role": "MUTATES",
+                  "kind": "ANY",
+                  "createsIfAbsent": true
+                }
+              },
+              {
+                "name": "intValue",
+                "type": "int",
+                "presentIf": "!(dataType == 1 || dataType == 2 || dataType == 3 || dataType == 4 || dataType == 5 || dataType == 6 || dataType == 7 || dataType == 9)"
+              }
+            ]
+          }
         }
       ]
     },
@@ -7843,13 +10023,24 @@
         {
           "name": "type",
           "type": "byte",
-          "description": "Variable data type"
+          "description": "Variable data type",
+          "validation": {
+            "domain": {
+              "range": "0..4"
+            }
+          }
         },
         {
           "name": "varId",
           "type": "int",
           "role": "idRef",
-          "description": "Referenced variable ID"
+          "description": "Referenced variable ID",
+          "validation": {
+            "idUse": {
+              "role": "REFERENCES",
+              "kind": "ANY"
+            }
+          }
         }
       ]
     },
@@ -7861,7 +10052,15 @@
           "type": "int",
           "role": "idDef",
           "idKind": "float",
-          "description": "Variable ID"
+          "description": "Variable ID",
+          "mutated": true,
+          "validation": {
+            "readerIdCall": "READ_ID",
+            "idUse": {
+              "role": "DEFINES",
+              "kind": "FLOAT"
+            }
+          }
         },
         {
           "name": "equation",
@@ -7870,7 +10069,10 @@
           "maxLength": 32,
           "javaLimit": "ParticlesCreate.MAX_EQU_LENGTH",
           "encoding": "rpn_float_expression",
-          "description": "Initialization RPN float expression"
+          "description": "Initialization RPN float expression",
+          "validation": {
+            "limit": "FLOAT_EXPRESSION_LENGTH"
+          }
         }
       ]
     },
@@ -7884,7 +10086,7 @@
           "maxLength": 32,
           "javaLimit": "Limits.MAX_EXPRESSION_SIZE",
           "encoding": "rpn_float_expression",
-          "description": "Update RPN float expression"
+          "description": "Scalar update RPN float expression (vector equations using the high-short length flag and dim/flags header bytes are not yet modeled)"
         }
       ]
     },
@@ -7898,7 +10100,10 @@
           "maxLength": 46,
           "javaLimit": "ParticlesCompare.MAX_EQU_LENGTH",
           "encoding": "rpn_float_expression",
-          "description": "Branch update RPN float expression"
+          "description": "Scalar branch update RPN float expression (vector equations using the high-short length flag and dim/flags header bytes are not yet modeled)",
+          "validation": {
+            "limit": "PARTICLE_COMPARE_EXPRESSION_LENGTH"
+          }
         }
       ]
     },
@@ -7958,7 +10163,10 @@
               }
             }
           ],
-          "unpackBits": false
+          "unpackBits": false,
+          "validation": {
+            "bits": []
+          }
         },
         {
           "name": "itemLen",
@@ -9573,6 +11781,14 @@
       "COMPRESSION_NONE": 0,
       "COMPRESSION_DEFLATE": 1
     },
+    "measureVersion": {
+      "MEASURE_VERSION_LEGACY": 0,
+      "MEASURE_VERSION_BASE_MODERN": 1,
+      "MEASURE_VERSION_INSET_WRAP": 2,
+      "MEASURE_VERSION_INLINE_EXPRESSION": 3,
+      "MEASURE_VERSION_ENFORCE_CONSTRAINTS": 4,
+      "MEASURE_VERSION_COMPOSITIONAL": 5
+    },
     "dataTypes": {
       "DATA_TYPE_INT": 0,
       "DATA_TYPE_FLOAT": 1,
@@ -9822,7 +12038,33 @@
     "OVERRIDE_INVISIBLE": 64,
     "CLEAR_OVERRIDE": 128
   },
+  "graphicsLayerConstants": {
+    "shape": {
+      "SHAPE_RECT": 0,
+      "SHAPE_ROUND_RECT": 1,
+      "SHAPE_CIRCLE": 2
+    },
+    "tileMode": {
+      "TILE_MODE_CLAMP": 0,
+      "TILE_MODE_REPEATED": 1,
+      "TILE_MODE_MIRROR": 2,
+      "TILE_MODE_DECAL": 3
+    },
+    "dataType": {
+      "DATA_TYPE_INT": 0,
+      "DATA_TYPE_FLOAT": 1
+    }
+  },
   "reservedOpcodes": [
+    {
+      "id": 4,
+      "name": "LoadBitmap",
+      "opCodeName": "LOAD_BITMAP",
+      "description": "Legacy reserved opcode (Operations.LOAD_BITMAP).",
+      "profiles": [
+        "reserved"
+      ]
+    },
     {
       "id": 110,
       "name": "DefineMesh3D",
@@ -9943,6 +12185,33 @@
       "description": "3D mesh primitive (experimental 3D profile)"
     },
     {
+      "id": 132,
+      "name": "MatrixSet",
+      "opCodeName": "MATRIX_SET",
+      "description": "Legacy reserved opcode (Operations.MATRIX_SET).",
+      "profiles": [
+        "reserved"
+      ]
+    },
+    {
+      "id": 162,
+      "name": "ParticleProcess",
+      "opCodeName": "PARTICLE_PROCESS",
+      "description": "Legacy reserved opcode (Operations.PARTICLE_PROCESS).",
+      "profiles": [
+        "reserved"
+      ]
+    },
+    {
+      "id": 195,
+      "name": "Update",
+      "opCodeName": "UPDATE",
+      "description": "Legacy reserved opcode (Operations.UPDATE).",
+      "profiles": [
+        "reserved"
+      ]
+    },
+    {
       "id": 251,
       "name": "ExtensionRangeReserved4",
       "opCodeName": "EXTENSION_RANGE_RESERVED_4",
@@ -9987,5 +12256,84 @@
       ],
       "description": "Escape opcode for extended opcodes"
     }
-  ]
+  ],
+  "headerTagExpectedTypes": {
+    "DOC_WIDTH": "INT",
+    "DOC_HEIGHT": "INT",
+    "DOC_DENSITY_AT_GENERATION": "FLOAT",
+    "DOC_DESIRED_FPS": "INT",
+    "DOC_CONTENT_DESCRIPTION": "STRING",
+    "DOC_SOURCE": "INT",
+    "DOC_DATA_UPDATE": "INT",
+    "HOST_EXCEPTION_HANDLER": "INT",
+    "DOC_PROFILES": "INT",
+    "FEATURE_PAINT_MEASURE": "INT",
+    "DEBUG": "INT",
+    "FEATURE_MEASURE_VERSION": "INT",
+    "FEATURE_TOUCH_VERSION": "INT",
+    "TEST_TIME": "LONG",
+    "TEST_AFTER": "FLOAT",
+    "TEST_COLOR_THEME": "STRING",
+    "TEST_ACTIONS": "STRING",
+    "FEATURE_PRIORITY_FIX": "INT",
+    "FEATURE_LT_RESIZE": "INT",
+    "FEATURE_ARRAY_LISTENERS": "INT",
+    "FEATURE_CLICK_VERSION": "INT",
+    "DOC_DENSITY_BEHAVIOR": "INT",
+    "FEATURE_OPTIMIZATION_LEVEL": "INT",
+    "FEATURE_DISALLOW_INTERCEPT_TOUCH": "INT",
+    "FEATURE_DATA_PASS_CANVAS_OPS": "INT",
+    "COMPRESS": "INT",
+    "DOC_SCROLL": "INT",
+    "FEATURE_UNIFIED_POINTER_INPUT": "INT"
+  },
+  "headerTagDomains": {
+    "FEATURE_PAINT_MEASURE": {
+      "range": "0..1"
+    },
+    "FEATURE_MEASURE_VERSION": {
+      "range": "0..5",
+      "note": "The player maps this via LayoutManager.getMeasurePolicy(int), which clamps both ends to [0..5] (0 = legacy through 5 = compositional measure); -1 is ignored in CoreDocument.initFromBuffer."
+    },
+    "FEATURE_TOUCH_VERSION": {
+      "range": "0..1"
+    },
+    "FEATURE_PRIORITY_FIX": {
+      "range": "0..1"
+    },
+    "FEATURE_LT_RESIZE": {
+      "range": "0..1"
+    },
+    "FEATURE_ARRAY_LISTENERS": {
+      "range": "0..1"
+    },
+    "FEATURE_CLICK_VERSION": {
+      "range": "0..1"
+    },
+    "DOC_DENSITY_BEHAVIOR": {
+      "range": "0..2",
+      "note": "Defined values are 0 (legacy), 1 (pixels), and 2 (dp)."
+    },
+    "FEATURE_OPTIMIZATION_LEVEL": {
+      "range": "0..15",
+      "note": "Four optimization bit flags are defined (0x0..0xF)."
+    },
+    "FEATURE_DISALLOW_INTERCEPT_TOUCH": {
+      "range": "0..1"
+    },
+    "FEATURE_DATA_PASS_CANVAS_OPS": {
+      "range": "0..1"
+    },
+    "DOC_SCROLL": {
+      "range": "0..3",
+      "note": "Only bit 0 (horizontal) and bit 1 (vertical) are defined; other bits are reserved."
+    },
+    "FEATURE_UNIFIED_POINTER_INPUT": {
+      "range": "0..1"
+    },
+    "COMPRESS": {
+      "range": "0..1",
+      "note": "0 = COMPRESSION_NONE, 1 = COMPRESSION_DEFLATE; Header.decompressDocument throws IOException for any other value."
+    }
+  }
 }
