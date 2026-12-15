@@ -20,6 +20,7 @@ package androidx.xr.projected
 
 import android.app.Application
 import android.os.Build
+import android.os.Looper
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
@@ -33,6 +34,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -46,6 +48,7 @@ import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalProjectedApi::class)
@@ -148,6 +151,29 @@ class ProjectedDeviceLifecycleTest {
 
         projectedDeviceLifecycle.addObserver(lifecycleObserver)
         testScheduler.advanceUntilIdle()
+
+        assertThat(projectedDeviceLifecycle.currentState).isEqualTo(Lifecycle.State.STARTED)
+    }
+
+    @Test
+    fun addObserver_whenServiceReportsConnectedBeforeConnectReturns_transitionsToConfiguredState() {
+        // The device is already active, like glasses that are already worn when a call starts.
+        projectedTestRule.lifecycleState = Lifecycle.State.STARTED
+        // Like on a device, binding delivers onServiceConnected through the main looper, so
+        // connect() suspends until then.
+        shadowOf(context).setBindServiceCallsOnServiceConnectedDirectly(false)
+        // The main thread handles each lifecycle event as soon as it's posted, while the
+        // connection is watched and connected on another dispatcher.
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        val projectedDeviceLifecycle =
+            ProjectedDeviceLifecycle(lifecycleOwner, context, StandardTestDispatcher(testScheduler))
+        projectedDeviceLifecycle.addObserver(lifecycleObserver)
+        // Starts connecting. runCurrent() doesn't advance time, so connect() doesn't time out.
+        testScheduler.runCurrent()
+
+        // ProjectedServiceConnection reports the connection before connect() returns the service.
+        shadowOf(Looper.getMainLooper()).idle()
+        testScheduler.runCurrent()
 
         assertThat(projectedDeviceLifecycle.currentState).isEqualTo(Lifecycle.State.STARTED)
     }
