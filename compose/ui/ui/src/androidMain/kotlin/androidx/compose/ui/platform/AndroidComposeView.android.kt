@@ -2513,14 +2513,14 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
             invalidateLayers(root)
         }
         // Open the draw pass before layout so layer moves during layout are flushed in this pass.
-        var contentDrawn = false
-        var handledInDraw = false
+        var forwardExceptionToHandler = false
         try {
             graphicsContext.withDrawPass(canvas) {
                 measureAndLayout()
                 Snapshot.notifyObjectsInitialized()
 
                 isDrawingContent = true
+                forwardExceptionToHandler = true
                 // we don't have to observe here because the root has a layer modifier
                 // that will observe all children. The AndroidComposeView has only the
                 // root, so it doesn't have to invalidate itself based on model changes.
@@ -2550,10 +2550,6 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
 
                         dirtyLayers.clear()
                     }
-                    contentDrawn = true
-                } catch (t: Throwable) {
-                    handledInDraw = true
-                    throw t
                 } finally {
                     isDrawingContent = false
                 }
@@ -2561,7 +2557,7 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
         } catch (t: Throwable) {
             // Rethrow measureAndLayout exceptions unchanged; draw-phase and post-draw backdrop
             // flush exceptions are forwarded to uncaughtExceptionHandler.
-            if (!handledInDraw && !contentDrawn) throw t
+            if (!forwardExceptionToHandler) throw t
             uncaughtExceptionHandler?.onUncaughtException(t) ?: throw t
         }
 

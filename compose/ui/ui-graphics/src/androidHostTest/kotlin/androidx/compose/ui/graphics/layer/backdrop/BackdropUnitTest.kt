@@ -22,9 +22,11 @@ import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.OffsetEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.decalBlurMarginPx
+import androidx.compose.ui.graphics.withDrawPass
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -285,6 +287,48 @@ class BackdropUnitTest {
         assertTrue(tracker.isInPass)
         tracker.endDrawPass()
         tracker.onDeactivate()
+    }
+
+    @Test
+    fun withDrawPass_nonLocalReturnCompletesAndExceptionAborts() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val container = FrameLayout(activity)
+        activity.setContentView(container)
+
+        val graphicsContext = GraphicsContext(container)
+        val provider = graphicsContext as BackdropHostProvider
+        val layer = graphicsContext.createGraphicsLayer()
+        layer.backdropRenderEffect = BlurEffect(10f, 10f, TileMode.Clamp)
+        assertTrue(provider.activeBackdropHost?.isActive == true)
+
+        // Clearing the last effect defers deactivation until a draw pass completes normally.
+        layer.backdropRenderEffect = null
+        assertTrue(provider.activeBackdropHost?.isActive == true)
+
+        val hwCanvas = hardwareCanvas()
+
+        // An exception inside block aborts the pass and leaves deactivation pending.
+        container.viewTreeObserver.dispatchOnDraw()
+        var threw = false
+        try {
+            graphicsContext.withDrawPass(hwCanvas) { throw IllegalStateException("boom") }
+        } catch (_: IllegalStateException) {
+            threw = true
+        }
+        assertTrue(threw)
+        assertTrue(provider.activeBackdropHost?.isActive == true)
+
+        // A non-local return inside inline withDrawPass is a normal exit and completes the pass.
+        fun drawWithEarlyReturn() {
+            graphicsContext.withDrawPass(hwCanvas) {
+                return
+            }
+        }
+        container.viewTreeObserver.dispatchOnDraw()
+        drawWithEarlyReturn()
+        assertTrue(provider.activeBackdropHost == null)
+
+        graphicsContext.releaseGraphicsLayer(layer)
     }
 
     private fun hardwareCanvas(): NativeCanvas =
