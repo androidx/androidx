@@ -391,7 +391,7 @@ class SpatialAnnotationTest {
     }
 
     @Test
-    fun builder_nonDirectBuffer_throwsIllegalStateException() {
+    fun builder_nonDirectBuffer_throwsIllegalArgumentException() {
         val heapBuffer = ByteBuffer.allocate(100)
         val quadMap =
             mapOf(
@@ -403,24 +403,22 @@ class SpatialAnnotationTest {
                         Vector2(0f, 0f),
                     )
             )
+        val builder =
+            SpatialAnnotationTrackingOptions.Builder(
+                    heapBuffer,
+                    IntSize2d(10, 10),
+                    1000L,
+                    SpatialAnnotationQuadAlignment.SCREEN,
+                )
+                .setQuads(quadMap)
 
-        val exception =
-            assertFailsWith<IllegalStateException> {
-                SpatialAnnotationTrackingOptions.Builder(
-                        heapBuffer,
-                        IntSize2d(10, 10),
-                        1000L,
-                        SpatialAnnotationQuadAlignment.SCREEN,
-                    )
-                    .setQuads(quadMap)
-                    .build()
-            }
+        val exception = assertFailsWith<IllegalArgumentException> { builder.build() }
 
         assertThat(exception).hasMessageThat().contains("imageBuffer must be a direct ByteBuffer")
     }
 
     @Test
-    fun builder_bufferNonZeroPosition_throwsIllegalStateException() {
+    fun builder_bufferNonZeroPosition_throwsIllegalArgumentException() {
         val directBuffer = ByteBuffer.allocateDirect(400)
         directBuffer.position(10)
         val quadMap =
@@ -433,20 +431,186 @@ class SpatialAnnotationTest {
                         Vector2(0f, 0f),
                     )
             )
+        val builder =
+            SpatialAnnotationTrackingOptions.Builder(
+                    directBuffer,
+                    IntSize2d(10, 10),
+                    1000L,
+                    SpatialAnnotationQuadAlignment.SCREEN,
+                )
+                .setQuads(quadMap)
 
-        val exception =
-            assertFailsWith<IllegalStateException> {
-                SpatialAnnotationTrackingOptions.Builder(
-                        directBuffer,
-                        IntSize2d(10, 10),
-                        1000L,
-                        SpatialAnnotationQuadAlignment.SCREEN,
-                    )
-                    .setQuads(quadMap)
-                    .build()
-            }
+        val exception = assertFailsWith<IllegalArgumentException> { builder.build() }
 
         assertThat(exception).hasMessageThat().contains("imageBuffer position must be 0")
+    }
+
+    @Test
+    fun builder_emptyQuads_throwsIllegalArgumentException() {
+        val directBuffer = ByteBuffer.allocateDirect(400)
+        val builder =
+            SpatialAnnotationTrackingOptions.Builder(
+                directBuffer,
+                IntSize2d(10, 10),
+                1000L,
+                SpatialAnnotationQuadAlignment.SCREEN,
+            )
+
+        assertFailsWith<IllegalArgumentException> { builder.build() }
+    }
+
+    @Test
+    fun builder_nonPositiveWidth_throwsIllegalArgumentException() {
+        val directBuffer = ByteBuffer.allocateDirect(400)
+        val quadMap =
+            mapOf(
+                SpatialAnnotationId.fromString("teapot") to
+                    Quad.fromCorners(
+                        Vector2(0f, 0f),
+                        Vector2(0f, 0f),
+                        Vector2(0f, 0f),
+                        Vector2(0f, 0f),
+                    )
+            )
+        val builder =
+            SpatialAnnotationTrackingOptions.Builder(
+                    directBuffer,
+                    IntSize2d(0, 10),
+                    1000L,
+                    SpatialAnnotationQuadAlignment.SCREEN,
+                )
+                .setQuads(quadMap)
+
+        assertFailsWith<IllegalArgumentException> { builder.build() }
+    }
+
+    @Test
+    fun builder_nonPositiveHeight_throwsIllegalArgumentException() {
+        val directBuffer = ByteBuffer.allocateDirect(400)
+        val quadMap =
+            mapOf(
+                SpatialAnnotationId.fromString("teapot") to
+                    Quad.fromCorners(
+                        Vector2(0f, 0f),
+                        Vector2(0f, 0f),
+                        Vector2(0f, 0f),
+                        Vector2(0f, 0f),
+                    )
+            )
+        val builder =
+            SpatialAnnotationTrackingOptions.Builder(
+                    directBuffer,
+                    IntSize2d(10, 0),
+                    1000L,
+                    SpatialAnnotationQuadAlignment.SCREEN,
+                )
+                .setQuads(quadMap)
+
+        assertFailsWith<IllegalArgumentException> { builder.build() }
+    }
+
+    @Test
+    fun builder_negativeTimestamp_throwsIllegalArgumentException() {
+        val directBuffer = ByteBuffer.allocateDirect(400)
+        val quadMap =
+            mapOf(
+                SpatialAnnotationId.fromString("teapot") to
+                    Quad.fromCorners(
+                        Vector2(0f, 0f),
+                        Vector2(0f, 0f),
+                        Vector2(0f, 0f),
+                        Vector2(0f, 0f),
+                    )
+            )
+        val builder =
+            SpatialAnnotationTrackingOptions.Builder(
+                    directBuffer,
+                    IntSize2d(10, 10),
+                    -1L,
+                    SpatialAnnotationQuadAlignment.SCREEN,
+                )
+                .setQuads(quadMap)
+
+        assertFailsWith<IllegalArgumentException> { builder.build() }
+    }
+
+    @Test
+    fun builder_explicitRowStrideTooSmall_throwsIllegalArgumentException() {
+        val directBuffer = ByteBuffer.allocateDirect(400)
+        val quadMap =
+            mapOf(
+                SpatialAnnotationId.fromString("teapot") to
+                    Quad.fromCorners(
+                        Vector2(0f, 0f),
+                        Vector2(0f, 0f),
+                        Vector2(0f, 0f),
+                        Vector2(0f, 0f),
+                    )
+            )
+        val builder =
+            SpatialAnnotationTrackingOptions.Builder(
+                    directBuffer,
+                    IntSize2d(10, 10),
+                    1000L,
+                    SpatialAnnotationQuadAlignment.SCREEN,
+                )
+                .setFormat(SpatialAnnotationImageFormat.RGBA)
+                .setRowStride(39)
+                .setQuads(quadMap)
+
+        assertFailsWith<IllegalArgumentException> { builder.build() }
+    }
+
+    @Test
+    fun builder_minBufferSizeIntOverflow_throwsIllegalArgumentException() {
+        val smallBuffer = ByteBuffer.allocateDirect(16)
+        val quadMap =
+            mapOf(
+                SpatialAnnotationId.fromString("teapot") to
+                    Quad.fromCorners(
+                        Vector2(0f, 0f),
+                        Vector2(0f, 0f),
+                        Vector2(0f, 0f),
+                        Vector2(0f, 0f),
+                    )
+            )
+        val builder =
+            SpatialAnnotationTrackingOptions.Builder(
+                    smallBuffer,
+                    IntSize2d(65_536, 65_536),
+                    1000L,
+                    SpatialAnnotationQuadAlignment.SCREEN,
+                )
+                .setFormat(SpatialAnnotationImageFormat.GRAYSCALE)
+                .setQuads(quadMap)
+
+        assertFailsWith<IllegalArgumentException> { builder.build() }
+    }
+
+    @Test
+    fun builder_computedRowStrideIntOverflow_throwsIllegalArgumentException() {
+        val smallBuffer = ByteBuffer.allocateDirect(16)
+        val quadMap =
+            mapOf(
+                SpatialAnnotationId.fromString("teapot") to
+                    Quad.fromCorners(
+                        Vector2(0f, 0f),
+                        Vector2(0f, 0f),
+                        Vector2(0f, 0f),
+                        Vector2(0f, 0f),
+                    )
+            )
+        val builder =
+            SpatialAnnotationTrackingOptions.Builder(
+                    smallBuffer,
+                    IntSize2d(Int.MAX_VALUE / 2, 1),
+                    1000L,
+                    SpatialAnnotationQuadAlignment.SCREEN,
+                )
+                .setFormat(SpatialAnnotationImageFormat.RGBA)
+                .setQuads(quadMap)
+
+        assertFailsWith<IllegalArgumentException> { builder.build() }
     }
 
     @Test
@@ -553,4 +717,29 @@ class SpatialAnnotationTest {
             assertThat(underTest.first { it.id == TEST_ANNOTATION_ID }.state.value.trackingState)
                 .isEqualTo(TrackingState.TRACKING)
         }
+
+    @Test
+    fun getMaxAnnotationCount_returnsRuntimeMaxCount() {
+        assertThat(SpatialAnnotation.getMaxAnnotationCount(session)).isEqualTo(10)
+    }
+
+    @Test
+    fun getMaxAnnotationCount_trackingDisabled_returnsRuntimeMaxCount() {
+        session.configure(
+            Config.Builder()
+                .setSpatialAnnotationTracking(SpatialAnnotationTrackingMode.DISABLED)
+                .build()
+        )
+
+        val maxCount = SpatialAnnotation.getMaxAnnotationCount(session)
+
+        assertThat(maxCount).isEqualTo(10)
+    }
+
+    @Test
+    fun getMaxAnnotationCount_destroyedSession_throwsIllegalStateException() {
+        activityController.pause().stop().destroy()
+
+        assertFailsWith<IllegalStateException> { SpatialAnnotation.getMaxAnnotationCount(session) }
+    }
 }
