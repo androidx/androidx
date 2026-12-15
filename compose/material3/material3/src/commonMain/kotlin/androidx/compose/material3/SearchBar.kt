@@ -124,6 +124,7 @@ import androidx.compose.material3.tokens.SearchBarTokens
 import androidx.compose.material3.tokens.SearchViewTokens
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
@@ -148,6 +149,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -170,14 +172,23 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.Ref
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -192,6 +203,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -202,6 +214,8 @@ import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.isUnspecified
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.util.fastFirst
@@ -292,7 +306,11 @@ private fun SearchBarImpl(
 ) {
     DisableSoftKeyboard {
         Surface(
-            modifier = modifier.onGloballyPositioned { state.collapsedCoords = it },
+            modifier =
+                modifier.onGloballyPositioned {
+                    state.collapsedCoords = it
+                    state.collapsedSize = it.size
+                },
             shape = shape,
             color = containerColor,
             contentColor = contentColorFor(containerColor),
@@ -420,6 +438,14 @@ public fun TopSearchBar(
  * @param scrollBehavior a [SearchBarScrollBehavior] which works in conjunction with a scrolled
  *   content to change the search bar appearance as the content scrolls. If null, the search bar
  *   will not automatically react to scrolling.
+ * @param searchBarHorizontalAlignment horizontal alignment of the search bar within the space
+ *   between [navigationIcon] and [actions]. This has no visible effect while the search bar fills
+ *   the available space.
+ * @param searchBarWidth [SearchBarWidth] policy that controls the width of the search bar
+ *   container. Defaults to [SearchBarWidth.Bounded], which constrains width between 360.dp and
+ *   720.dp. Use [SearchBarWidth.adaptive] for adaptive Material 3 sizing. With
+ *   [SearchBarWidth.adaptive], the [inputField] is measured at the resulting fixed width, so width
+ *   modifiers set on the input field itself are ignored.
  */
 @Suppress("ComposableLambdaParameterNaming", "ComposableLambdaParameterPosition")
 @ExperimentalMaterial3Api
@@ -437,6 +463,8 @@ public fun AppBarWithSearch(
     contentPadding: PaddingValues = SearchBarDefaults.AppBarContentPadding,
     windowInsets: WindowInsets = SearchBarDefaults.windowInsets,
     scrollBehavior: SearchBarScrollBehavior? = null,
+    searchBarHorizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
+    searchBarWidth: SearchBarWidth = SearchBarWidth.Bounded,
 ) {
     AppBarWithSearchImpl(
         state = state,
@@ -456,9 +484,51 @@ public fun AppBarWithSearch(
         contentPadding = contentPadding,
         windowInsets = windowInsets,
         scrollBehavior = scrollBehavior,
+        searchBarHorizontalAlignment = searchBarHorizontalAlignment,
+        searchBarWidth = searchBarWidth,
     )
 }
 
+@Deprecated(
+    message = "Maintained for binary compatibility. Use overload with alignment and width.",
+    level = DeprecationLevel.HIDDEN,
+)
+@Suppress("ComposableLambdaParameterNaming", "ComposableLambdaParameterPosition")
+@ExperimentalMaterial3Api
+@Composable
+public fun AppBarWithSearch(
+    state: SearchBarState,
+    inputField: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    navigationIcon: @Composable (() -> Unit)? = null,
+    actions: @Composable (RowScope.() -> Unit)? = null,
+    shape: Shape = SearchBarDefaults.inputFieldShape,
+    colors: AppBarWithSearchColors = SearchBarDefaults.appBarWithSearchColors(),
+    tonalElevation: Dp = SearchBarDefaults.TonalElevation,
+    shadowElevation: Dp = SearchBarDefaults.ShadowElevation,
+    contentPadding: PaddingValues = SearchBarDefaults.AppBarContentPadding,
+    windowInsets: WindowInsets = SearchBarDefaults.windowInsets,
+    scrollBehavior: SearchBarScrollBehavior? = null,
+) {
+    AppBarWithSearch(
+        state = state,
+        inputField = inputField,
+        modifier = modifier,
+        navigationIcon = navigationIcon,
+        actions = actions,
+        shape = shape,
+        colors = colors,
+        tonalElevation = tonalElevation,
+        shadowElevation = shadowElevation,
+        contentPadding = contentPadding,
+        windowInsets = windowInsets,
+        scrollBehavior = scrollBehavior,
+        searchBarHorizontalAlignment = Alignment.CenterHorizontally,
+        searchBarWidth = SearchBarWidth.Bounded,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Suppress("ComposableLambdaParameterNaming", "ComposableLambdaParameterPosition")
 @Composable
 private fun AppBarWithSearchImpl(
@@ -479,7 +549,18 @@ private fun AppBarWithSearchImpl(
     contentPadding: PaddingValues,
     windowInsets: WindowInsets,
     scrollBehavior: SearchBarScrollBehavior?,
+    searchBarHorizontalAlignment: Alignment.Horizontal,
+    searchBarWidth: SearchBarWidth,
 ) {
+    if (
+        !ComposeMaterial3Flags.isDockedSearchBarMatchCollapsedWidthEnabled &&
+            searchBarWidth.isAdaptive
+    ) {
+        DisposableEffect(state) {
+            state.isAdaptiveWidth = true
+            onDispose { state.isAdaptiveWidth = false }
+        }
+    }
     // TODO Load the motionScheme tokens from the component tokens file
     val animationSpec = MotionSchemeKeyTokens.DefaultEffects
 
@@ -559,11 +640,23 @@ private fun AppBarWithSearchImpl(
                             )
                         }
                     }
-                    val isVisible =
-                        !state.expandsToFullScreen ||
-                            !state.isExpanded ||
-                            state.targetValue == SearchBarValue.Expanded // prevent flickering
-                    Box(modifier = Modifier.weight(1f).alpha(if (isVisible) 1f else 0f)) {
+                    val searchBarAlignment =
+                        remember(searchBarHorizontalAlignment) {
+                            searchBarHorizontalAlignment + Alignment.CenterVertically
+                        }
+                    Box(
+                        modifier =
+                            Modifier.weight(1f).graphicsLayer {
+                                // Keep the collapsed bar visible until the full-screen dialog has
+                                // drawn its first frame to prevent flickering, then hide it so it
+                                // cannot peek out or show through while expanding or collapsing.
+                                val isVisible =
+                                    !state.expandsToFullScreen ||
+                                        !state.isExpanded ||
+                                        !state.isFullScreenDialogDrawn
+                                alpha = if (isVisible) 1f else 0f
+                            }
+                    ) {
                         SearchBarImpl(
                             state = state,
                             inputField = inputField,
@@ -572,8 +665,8 @@ private fun AppBarWithSearchImpl(
                                         horizontal = SearchBarAsTopBarPadding,
                                         vertical = AppBarWithSearchVerticalPadding,
                                     )
-                                    .widthIn(min = SearchBarMinWidth, max = SearchBarMaxWidth)
-                                    .align(Alignment.Center),
+                                    .appBarSearchBarWidth(searchBarWidth)
+                                    .align(searchBarAlignment),
                             shape = shape,
                             containerColor = searchBarContainerColor,
                             tonalElevation = if (isContainerTransparent) tonalElevation else 0.dp,
@@ -770,6 +863,8 @@ private fun ExpandedFullScreenSearchBarImpl(
     ) { predictiveBackState ->
         val focusRequester = remember { FocusRequester() }
 
+        DisposableEffect(state) { onDispose { state.isFullScreenDialogDrawn = false } }
+
         content(focusRequester, predictiveBackState)
 
         // Focus the input field on the first expansion,
@@ -799,7 +894,9 @@ private fun ExpandedFullScreenSearchBarImpl(
  *   and the collapsed search bar.
  * @param inputField the input field of this search bar that allows entering a query, typically a
  *   [SearchBarDefaults.InputField].
- * @param modifier the [Modifier] to be applied to this expanded search bar.
+ * @param modifier the [Modifier] to be applied to this expanded search bar. By default, the
+ *   expanded search bar matches the width of the collapsed search bar. A width modifier overrides
+ *   this.
  * @param shape the shape of the container wrapping both the [inputField] and [content].
  * @param dropdownShape the shape of the drop-down containing search results.
  * @param dropdownGapSize the size of the gap between the drop-down containing search results and
@@ -873,7 +970,9 @@ public fun ExpandedDockedSearchBarWithGap(
  *   and the collapsed search bar.
  * @param inputField the input field of this search bar that allows entering a query, typically a
  *   [SearchBarDefaults.InputField].
- * @param modifier the [Modifier] to be applied to this expanded search bar.
+ * @param modifier the [Modifier] to be applied to this expanded search bar. By default, the
+ *   expanded search bar matches the width of the collapsed search bar. A width modifier overrides
+ *   this.
  * @param shape the shape of the container wrapping both the [inputField] and [content].
  * @param colors [SearchBarColors] that will be used to resolve the colors used for this search bar
  *   in different states. See [SearchBarDefaults.colors].
@@ -1261,11 +1360,35 @@ private constructor(
 
     internal var expandsToFullScreen by mutableStateOf(false)
 
+    internal var isFullScreenDialogDrawn by mutableStateOf(false)
+
+    /**
+     * Whether the collapsed search bar is configured with an adaptive width
+     * ([SearchBarWidth.adaptive]), used by docked expanded search bars to match the collapsed
+     * width.
+     */
+    // TODO(b/594474383): Remove along with
+    // ComposeMaterial3Flags.isDockedSearchBarMatchCollapsedWidthEnabled.
+    internal var isAdaptiveWidth by mutableStateOf(false)
+
     /**
      * The layout coordinates, if available, of the search bar when it is collapsed. Used to
      * coordinate the expansion animation.
      */
     internal var collapsedCoords: LayoutCoordinates? by mutableStateOf(null)
+
+    /**
+     * The measured size of the collapsed search bar. Stored separately from [collapsedCoords] so
+     * size changes invalidate snapshot readers even when [onGloballyPositioned] reuses the same
+     * [LayoutCoordinates] instance.
+     */
+    internal var collapsedSize: IntSize by mutableStateOf(IntSize.Zero)
+
+    /**
+     * Collapsed bounds snapshotted when [animateToExpanded] begins, held while the expand animation
+     * runs so layout shifts in the collapsed search bar do not jump the animation's origin.
+     */
+    internal var expandOriginBounds: IntRect? = null
 
     /**
      * The animation progress of the search bar, where 0 represents [SearchBarValue.Collapsed] and 1
@@ -1309,6 +1432,10 @@ private constructor(
 
     /** Animate the search bar to its expanded state. */
     public suspend fun animateToExpanded() {
+        val isAlreadyExpanding = targetValue == SearchBarValue.Expanded && isAnimating
+        if (!isAlreadyExpanding || expandOriginBounds == null) {
+            expandOriginBounds = collapsedBounds.takeIf { it != IntRect.Zero }
+        }
         coroutineScope {
             launch {
                 animatable.animateTo(targetValue = Expanded, animationSpec = animationSpecForExpand)
@@ -2937,6 +3064,152 @@ public class AppBarWithSearchColors(
 }
 
 /**
+ * Controls the width of the search bar container inside an [AppBarWithSearch].
+ *
+ * * [Bounded]: constrains the search bar between 360.dp and 720.dp.
+ * * [adaptive]: fills the available space up to 312.dp, stays 312.dp wide while the available space
+ *   is between 312.dp and 624.dp, and is 50% of the available space above 624.dp.
+ *
+ * @sample androidx.compose.material3.samples.DockedSearchBarScaffoldSample
+ */
+@ExperimentalMaterial3Api
+@Immutable
+public class SearchBarWidth
+internal constructor(internal val isAdaptive: Boolean, internal val maxWidth: Dp) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is SearchBarWidth) return false
+        if (isAdaptive != other.isAdaptive) return false
+        if (maxWidth != other.maxWidth) return false
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = isAdaptive.hashCode()
+        result = 31 * result + maxWidth.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        if (isAdaptive) {
+            "SearchBarWidth.adaptive(maxWidth=$maxWidth)"
+        } else {
+            "SearchBarWidth.Bounded"
+        }
+
+    public companion object {
+        private val AdaptiveUnspecified: SearchBarWidth =
+            SearchBarWidth(isAdaptive = true, maxWidth = Dp.Unspecified)
+
+        /** Constrains the search bar container between 360.dp and 720.dp. */
+        public val Bounded: SearchBarWidth =
+            SearchBarWidth(isAdaptive = false, maxWidth = Dp.Unspecified)
+
+        /**
+         * Sizes the search bar adaptively based on the available space, which is the space between
+         * the leading and trailing app bar elements after the horizontal search bar padding.
+         *
+         * * Up to 312.dp of available space: the search bar fills the available space.
+         * * Between 312.dp and 624.dp of available space: the search bar stays 312.dp wide.
+         * * Above 624.dp of available space: the search bar is 50% of the available space.
+         *
+         * The input field is measured at the resulting fixed width, so width modifiers set on the
+         * input field itself are ignored.
+         *
+         * @sample androidx.compose.material3.samples.DockedSearchBarScaffoldSample
+         * @param maxWidth maximum width cap for the search bar container, or [Dp.Unspecified] /
+         *   [Dp.Infinity] for no upper cap. The cap is applied after the rules above, so a value
+         *   below 312.dp also limits the first two ranges.
+         * @return a [SearchBarWidth] that sizes the search bar adaptively
+         * @throws IllegalArgumentException if [maxWidth] is not positive
+         */
+        public fun adaptive(maxWidth: Dp = Dp.Unspecified): SearchBarWidth {
+            require(maxWidth.isUnspecified || maxWidth > 0.dp) {
+                "maxWidth must be > 0.dp or Dp.Unspecified"
+            }
+            return if (maxWidth.isUnspecified || maxWidth == Dp.Infinity) {
+                AdaptiveUnspecified
+            } else {
+                SearchBarWidth(isAdaptive = true, maxWidth = maxWidth)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+private fun Modifier.appBarSearchBarWidth(searchBarWidth: SearchBarWidth): Modifier =
+    if (!searchBarWidth.isAdaptive) {
+        this.widthIn(min = SearchBarMinWidth, max = SearchBarMaxWidth)
+    } else {
+        this then AppBarSearchBarWidthElement(searchBarWidth.maxWidth)
+    }
+
+private class AppBarSearchBarWidthElement(private val maxWidth: Dp) :
+    ModifierNodeElement<AppBarSearchBarWidthNode>() {
+    override fun create(): AppBarSearchBarWidthNode = AppBarSearchBarWidthNode(maxWidth)
+
+    override fun update(node: AppBarSearchBarWidthNode) {
+        node.maxWidth = maxWidth
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "appBarSearchBarWidth"
+        properties["maxWidth"] = maxWidth
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is AppBarSearchBarWidthElement) return false
+        return maxWidth == other.maxWidth
+    }
+
+    override fun hashCode(): Int = maxWidth.hashCode()
+}
+
+private class AppBarSearchBarWidthNode(var maxWidth: Dp) : LayoutModifierNode, Modifier.Node() {
+
+    private fun Density.calculateTargetWidth(availableWidth: Int): Int {
+        val breakpointPx = SearchBarAdaptiveWidthBreakpoint.roundToPx()
+        val targetWidth =
+            if (availableWidth == Constraints.Infinity) {
+                breakpointPx
+            } else if (availableWidth <= breakpointPx) {
+                availableWidth
+            } else {
+                max(breakpointPx, (availableWidth * SearchBarAdaptiveWidthFraction).roundToInt())
+            }
+        return if (maxWidth.isSpecified) {
+            targetWidth.coerceAtMost(maxWidth.roundToPx())
+        } else {
+            targetWidth
+        }
+    }
+
+    override fun MeasureScope.measure(
+        measurable: Measurable,
+        constraints: Constraints,
+    ): MeasureResult {
+        val finalWidth = constraints.constrainWidth(calculateTargetWidth(constraints.maxWidth))
+        val placeable =
+            measurable.measure(constraints.copy(minWidth = finalWidth, maxWidth = finalWidth))
+        return layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(
+        measurable: IntrinsicMeasurable,
+        height: Int,
+    ): Int =
+        measurable
+            .minIntrinsicWidth(height)
+            .coerceAtMost(calculateTargetWidth(Constraints.Infinity))
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(
+        measurable: IntrinsicMeasurable,
+        height: Int,
+    ): Int = calculateTargetWidth(Constraints.Infinity)
+}
+
+/**
  * Represents the container color used for the search bar.
  *
  * A [colorTransitionFraction] provides a percentage value that can be used to generate a color.
@@ -3452,7 +3725,8 @@ private fun DockedSearchBarLayout(
                 Box(
                     modifier =
                         Modifier.background(color = containerColor, shape = searchBarShape)
-                            .clip(searchBarShape)
+                            .clip(searchBarShape),
+                    propagateMinConstraints = true,
                 ) {
                     inputField()
                 }
@@ -3549,18 +3823,28 @@ private fun DockedSearchBarLayoutImpl(
                     maxHeight.roundToPx(),
                     state.animatable.value.coerceAtLeast(0f),
                 )
+            val collapsedCoords = state.collapsedCoords?.takeIf { it.isAttached }
+            val collapsedWidth = if (collapsedCoords != null) state.collapsedSize.width else -1
+            val isTightWidth =
+                collapsedWidth >= 0 &&
+                    (ComposeMaterial3Flags.isDockedSearchBarMatchCollapsedWidthEnabled ||
+                        state.isAdaptiveWidth)
             val constraints =
                 baseConstraints.constrain(
                     Constraints(
-                        maxWidth = state.collapsedCoords?.size?.width ?: baseConstraints.maxWidth,
+                        minWidth = if (isTightWidth) collapsedWidth else 0,
+                        maxWidth =
+                            if (collapsedWidth >= 0) collapsedWidth else baseConstraints.maxWidth,
                         minHeight = minHeight.roundToPx().coerceAtMost(constraintMaxHeight),
                         maxHeight = constraintMaxHeight,
                     )
                 )
             val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+            val inputFieldConstraints =
+                if (isTightWidth) constraints.copy(minHeight = 0) else looseConstraints
 
             val inputFieldPlaceables = inputFieldMeasurables.fastMap {
-                it.measure(looseConstraints)
+                it.measure(inputFieldConstraints)
             }
             val inputFieldWidth = inputFieldPlaceables.fastMaxOfOrNull { it.width } ?: 0
             val inputFieldHeight = inputFieldPlaceables.fastMaxOfOrNull { it.height } ?: 0
@@ -3651,13 +3935,21 @@ private fun FullScreenSearchBarLayout(
     val unconsumedInsets = remember { MutableWindowInsets() }
     val nonTopInsets =
         unconsumedInsets.insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+    val notifiedDialogDrawn = remember(state) { Ref<Boolean>() }
     Layout(
         modifier =
             modifier
                 .onConsumedWindowInsetsChanged { consumedInsets ->
                     unconsumedInsets.insets = windowInsets.exclude(consumedInsets)
                 }
-                .consumeWindowInsets(windowInsets),
+                .consumeWindowInsets(windowInsets)
+                .drawWithContent {
+                    drawContent()
+                    if (notifiedDialogDrawn.value != true) {
+                        notifiedDialogDrawn.value = true
+                        state.isFullScreenDialogDrawn = true
+                    }
+                },
         content = {
             Box(
                 modifier =
@@ -3687,11 +3979,26 @@ private fun FullScreenSearchBarLayout(
             )
         },
     ) { measurables, constraints ->
+        // While the expand animation runs, keep using the collapsed bounds snapshotted when
+        // expansion began (falling back to the first non-zero bounds if expansion started before
+        // layout), so that layout changes in the app bar (e.g. icons being removed) do not move the
+        // animation's origin. Otherwise, follow the current bounds of the collapsed search bar.
+        val isExpanding = state.targetValue == SearchBarValue.Expanded && state.isAnimating
+        val collapsedBounds =
+            if (isExpanding) {
+                state.expandOriginBounds
+                    ?: state.collapsedBounds.also {
+                        if (it != IntRect.Zero) state.expandOriginBounds = it
+                    }
+            } else {
+                state.collapsedBounds
+            }
+
         val predictiveBackProgress = lastInProgressValue.value.transform()
         val collapsedWidth =
-            state.collapsedBounds.width.takeIf { it != 0 } ?: SearchBarMinWidth.roundToPx()
+            collapsedBounds.width.takeIf { it != 0 } ?: SearchBarMinWidth.roundToPx()
         val collapsedHeight =
-            state.collapsedBounds.height.takeIf { it != 0 } ?: InputFieldHeight.roundToPx()
+            collapsedBounds.height.takeIf { it != 0 } ?: InputFieldHeight.roundToPx()
 
         val predictiveBackEndWidth =
             (constraints.maxWidth * SearchBarPredictiveBackMinScale)
@@ -3763,8 +4070,8 @@ private fun FullScreenSearchBarLayout(
                     } else {
                         SearchBarPredictiveBackMinMargin.roundToPx()
                     })
-                    .coerceAtLeast(state.collapsedBounds.right - predictiveBackEndWidth)
-                    .coerceAtMost(state.collapsedBounds.left)
+                    .coerceAtLeast(collapsedBounds.right - predictiveBackEndWidth)
+                    .coerceAtMost(collapsedBounds.left)
 
             fun BackEventProgress.InProgress.endOffsetY(): Int {
                 val absoluteDeltaY = this.touchY - (firstInProgressValue.value?.touchY ?: return 0)
@@ -3778,7 +4085,7 @@ private fun FullScreenSearchBarLayout(
                     min(availableVerticalSpace, SearchBarPredictiveBackMaxOffsetY.roundToPx())
                 val interpolatedOffsetY = lerp(0, totalOffsetY, relativeDeltaY)
                 return (interpolatedOffsetY * sign(absoluteDeltaY).toInt() + topPadding)
-                    .coerceAtMost(state.collapsedBounds.top)
+                    .coerceAtMost(collapsedBounds.top)
             }
 
             val predictiveBackOffsetX =
@@ -3787,17 +4094,17 @@ private fun FullScreenSearchBarLayout(
                 if (isContained) {
                     predictiveBackOffsetX
                 } else {
-                    lerp(state.collapsedBounds.left, predictiveBackOffsetX, state.progress)
+                    lerp(collapsedBounds.left, predictiveBackOffsetX, state.progress)
                 }
             val currentCenterX =
                 lerp(
-                    state.collapsedBounds.center.x.toFloat(),
+                    collapsedBounds.center.x.toFloat(),
                     offsetX + width / 2f,
                     state.animatable.value,
                 )
             val offsetY =
                 lerp(0, lastInProgressValue.value?.endOffsetY() ?: 0, predictiveBackProgress)
-            val animatedOffsetY = lerp(state.collapsedBounds.top, offsetY, state.progress)
+            val animatedOffsetY = lerp(collapsedBounds.top, offsetY, state.progress)
 
             surfacePlaceable.placeWithLayer(
                 x = offsetX,
@@ -3987,6 +4294,9 @@ internal val SearchBarMinWidth: Dp
     get() = 360.dp
 internal val SearchBarMaxWidth: Dp
     get() = 720.dp
+internal val SearchBarAdaptiveWidthBreakpoint: Dp
+    get() = 312.dp
+internal const val SearchBarAdaptiveWidthFraction: Float = 0.5f
 internal val SearchBarVerticalPadding: Dp
     get() = 8.dp
 

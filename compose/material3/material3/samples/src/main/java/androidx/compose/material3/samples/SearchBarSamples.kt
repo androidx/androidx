@@ -56,6 +56,7 @@ import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarState
 import androidx.compose.material3.SearchBarValue
+import androidx.compose.material3.SearchBarWidth
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
@@ -66,6 +67,7 @@ import androidx.compose.material3.rememberSearchBarWithGapState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -207,6 +209,8 @@ fun DockedSearchBarScaffoldSample() {
                 scrollBehavior = scrollBehavior,
                 state = searchBarState,
                 colors = appBarWithSearchColors,
+                searchBarHorizontalAlignment = Alignment.Start,
+                searchBarWidth = SearchBarWidth.adaptive(),
                 inputField = inputField,
                 navigationIcon = { SampleNavigationIcon(searchBarState) },
                 actions = { SampleActions(searchBarState) },

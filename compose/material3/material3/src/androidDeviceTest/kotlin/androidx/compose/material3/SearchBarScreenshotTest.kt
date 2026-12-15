@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.testutils.assertAgainstGolden
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -42,9 +43,12 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
@@ -913,6 +917,68 @@ class SearchBarScreenshotTest(private val scheme: ColorSchemeWrapper) {
             )
         }
         assertAgainstGolden("appBarWithSearch_withScrolledContainerColor_${scheme.name}")
+    }
+
+    @Test
+    fun appBarWithSearch_adaptiveWidth_centerAligned() {
+        assertAdaptiveAppBarWithSearchGolden(
+            alignment = Alignment.CenterHorizontally,
+            goldenSuffix = "centerAligned",
+        )
+    }
+
+    @Test
+    fun appBarWithSearch_adaptiveWidth_startAligned() {
+        assertAdaptiveAppBarWithSearchGolden(
+            alignment = Alignment.Start,
+            goldenSuffix = "startAligned",
+        )
+    }
+
+    @Test
+    fun appBarWithSearch_adaptiveWidth_endAligned() {
+        assertAdaptiveAppBarWithSearchGolden(alignment = Alignment.End, goldenSuffix = "endAligned")
+    }
+
+    private fun assertAdaptiveAppBarWithSearchGolden(
+        alignment: Alignment.Horizontal,
+        goldenSuffix: String,
+    ) {
+        rule.setMaterialContent(scheme.colorScheme) {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(800.dp, 200.dp))
+            ) {
+                val searchBarState = rememberSearchBarState()
+                AppBarWithSearch(
+                    modifier = Modifier.testTag(testTag),
+                    state = searchBarState,
+                    searchBarHorizontalAlignment = alignment,
+                    searchBarWidth = SearchBarWidth.adaptive(),
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            searchBarState = searchBarState,
+                            textFieldState = rememberTextFieldState(),
+                            onSearch = {},
+                            placeholder = { Text("Hint") },
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = {}) {
+                            Icon(imageVector = Icons.Default.Menu, contentDescription = null)
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = {}) {
+                            Icon(
+                                imageVector = Icons.Default.AccountCircle,
+                                contentDescription = null,
+                            )
+                        }
+                    },
+                )
+            }
+        }
+        assertAgainstGolden("appBarWithSearch_adaptiveWidth_${goldenSuffix}_${scheme.name}")
     }
 
     private fun assertAgainstGolden(goldenName: String, threshold: Double = 0.98) {

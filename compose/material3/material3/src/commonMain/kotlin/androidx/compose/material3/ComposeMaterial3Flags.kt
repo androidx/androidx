@@ -160,4 +160,19 @@ public object ComposeMaterial3Flags {
     @field:Suppress("MutableBareField")
     @JvmField
     public var isTabIndicatorOffsetNodeEnabled: Boolean = true
+
+    /**
+     * This flag affects [ExpandedDockedSearchBar] and [ExpandedDockedSearchBarWithGap].
+     *
+     * When true (default), docked expanded search bars always match the width of their connected
+     * collapsed search bar (unless overridden by a width modifier on the expanded search bar).
+     *
+     * When false, the legacy loose width constraint is used when the collapsed search bar does not
+     * use [SearchBarWidth.adaptive], allowing the expanded input field to measure narrower than the
+     * collapsed search bar.
+     */
+    // TODO: b/594474383
+    @field:Suppress("MutableBareField")
+    @JvmField
+    public var isDockedSearchBarMatchCollapsedWidthEnabled: Boolean = true
 }
