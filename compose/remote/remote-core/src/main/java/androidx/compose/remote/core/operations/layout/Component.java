@@ -1351,6 +1351,9 @@ public class Component extends PaintOperation
         if (!canAnimate) {
             snapToAuthoritativeLayout(
                     context, /* triggerLayout= */ false, /* syncDecorators= */ false);
+            if (holdingBefore) {
+                m.setVisibility(mLayoutVisibility);
+            }
             mFirstLayout = false;
             return;
         }
@@ -1369,6 +1372,9 @@ public class Component extends PaintOperation
                     targetVisibility)) {
                 snapToAuthoritativeLayout(
                         context, /* triggerLayout= */ false, /* syncDecorators= */ false);
+                if (holdingBefore) {
+                    m.setVisibility(mLayoutVisibility);
+                }
                 mFirstLayout = false;
                 return;
             }
@@ -1399,15 +1405,22 @@ public class Component extends PaintOperation
             // exits) so descendants continue painting inside the exit layer; for entering
             // animations (including INVISIBLE -> VISIBLE with BEFORE), propagate VISIBLE right away
             // so child components render inside the enter layer instead of popping in at
-            // completion.
+            // completion, and sync MeasurePass visibility so cached ancestor relayouts do not
+            // observe stale pre-enter INVISIBLE after holdingBefore becomes false.
             if (!mComponentAnimation.isExiting()) {
                 setCurrentVisibility(mLayoutVisibility);
+                if (holdingBefore) {
+                    m.setVisibility(mLayoutVisibility);
+                }
             }
             updateComponentValues(context, mWidth, mHeight);
             markNeedsBoundsAnimation();
         } else {
             snapToAuthoritativeLayout(
                     context, mComponentAnimation.isHoldingLayout(), /* syncDecorators= */ false);
+            if (holdingBefore) {
+                m.setVisibility(mLayoutVisibility);
+            }
         }
         mFirstLayout = false;
     }

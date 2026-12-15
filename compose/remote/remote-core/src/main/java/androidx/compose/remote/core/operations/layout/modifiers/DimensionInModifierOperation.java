@@ -46,6 +46,14 @@ public abstract class DimensionInModifierOperation extends Operation
         mParent = parent;
     }
 
+    @Override
+    public void markDirty() {
+        super.markDirty();
+        if (mParent != null && mParent.isCompositionalMeasure()) {
+            mParent.invalidateMeasure();
+        }
+    }
+
     public DimensionInModifierOperation(int opcode, float min, float max) {
         mOpCode = opcode;
         mValue1 = min;
@@ -76,7 +84,9 @@ public abstract class DimensionInModifierOperation extends Operation
         if (LayoutManager.isCompositionalMeasure(context)
                 && (Float.compare(prevV1, mV1) != 0 || Float.compare(prevV2, mV2) != 0)) {
             if (mParent != null) {
-                mParent.invalidateMeasure();
+                if (!mParent.needsMeasure()) {
+                    mParent.invalidateMeasure();
+                }
             } else if (context.getDocument() != null
                     && context.getDocument().getRootLayoutComponent() != null) {
                 context.getDocument().getRootLayoutComponent().invalidateMeasure();
