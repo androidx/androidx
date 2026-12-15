@@ -22,17 +22,22 @@ tracking checks:
 
 *   **Never call `requestFullSpace()` or access `session.scene`**: `xr/arcore`
     has no SceneCore scene or Full Space Mode.
-*   **Default rule stack with explicit `order`** (omitting `order` defaults to
-    `Rule.DEFAULT_ORDER = -1`, placing `Timeout` *outside* `order = 0`):
-    1.  `@get:Rule(order = 0) val permissionRule =
-        GrantPermissionRule.grant(*filterSupportedPermissions(...))`
-    2.  `@get:Rule(order = 1) val sessionRule = createXrSessionRule()`
-    3.  `@get:Rule(order = 2) val timeout: Timeout = Timeout.seconds(30)` Use
-        manual `ActivityScenario.launch(...).use { ... }` only when testing
-        multi-stage `ON_PAUSE`/`ON_STOP` occlusion (e.g.,
-        `EmptyFloatingActivity` → `STARTED` vs. `EmptyActivity` → `CREATED`),
-        repeated `recreate()` stress cycles, or pre-`Session.create` `XrDevice`
-        behavior.
+*   **Default single rule (aosp/4510482)**: declare one `@get:Rule` via
+    `createXrSessionRule(permissionRule =
+    GrantPermissionRule.grant(*filterSupportedPermissions(...)))` (omit
+    `permissionRule` when no runtime permission is needed). `XrSessionRule`
+    grants permissions before launch and applies a default 60 s innermost
+    `timeoutRule`; override it with `timeoutRule = Timeout.seconds(...)` (or
+    `null`) instead of stacking a second `Timeout` rule, which leaves the 60 s
+    default active. Use manual `ActivityScenario.launch(...).use { ... }` only
+    when testing multi-stage `ON_PAUSE`/`ON_STOP` occlusion (e.g.,
+    `EmptyFloatingActivity` → `STARTED` vs. `EmptyActivity` → `CREATED`),
+    repeated `recreate()` stress cycles, or pre-`Session.create` `XrDevice`
+    behavior. When pairing `GrantPermissionRule` with a standalone `Timeout`
+    (such as `Timeout.seconds(XrSessionRule.DEFAULT_TIMEOUT_SECONDS)`) in those
+    tests, wrap them in a single `RuleChain` or set explicit `order` on every
+    `@get:Rule` with `Timeout` innermost (omitting `order` defaults to
+    `Rule.DEFAULT_ORDER = -1`, placing `Timeout` *outside* `order = 0`).
 *   **Ban `ArCoreTestUtils.runWithActivity`
     (`scenario.onActivity { runBlocking { ... } }`, b/584835486)**: legacy
     helpers `runWithActivity`, `initSessionAndRunTest`, and
@@ -150,11 +155,14 @@ tracking checks:
 @XrDeviceTest // Defaults to SPATIAL_API_V2+ (omit redundant SPATIAL_API_V2).
 class PlaneHitTestAndAnchorTest {
 
-    @get:Rule(order = 0)
-    val permissionRule: GrantPermissionRule =
-        GrantPermissionRule.grant(*filterSupportedPermissions("android.permission.SCENE_UNDERSTANDING_COARSE"))
-    @get:Rule(order = 1) val sessionRule = createXrSessionRule()
-    @get:Rule(order = 2) val timeout: Timeout = Timeout.seconds(30)
+    @get:Rule
+    val sessionRule =
+        createXrSessionRule(
+            permissionRule =
+                GrantPermissionRule.grant(
+                    *filterSupportedPermissions("android.permission.SCENE_UNDERSTANDING_COARSE")
+                )
+        )
 
     @Test // Layer A: zero-stimulus deterministic contract (never skipped).
     fun hitTest_whenPlaneTrackingDisabled_throwsIllegalStateException() {
@@ -218,7 +226,10 @@ class PlaneHitTestAndAnchorTest {
 
 1.  No `requestFullSpace()`, `session.scene`, or
     `ArCoreTestUtils.runWithActivity` (`onActivity { runBlocking }`).
-2.  Explicit `order` on all `@get:Rule`s (`Timeout` innermost); no
+2.  Single `createXrSessionRule(permissionRule = ...)` with no stacked
+    `GrantPermissionRule` or duplicate `Timeout` `@get:Rule` (use `RuleChain` or
+    explicit `order` with `Timeout` innermost only on multi-rule
+    manual-`ActivityScenario` tests or pre-aosp/4510482 checkouts); no
     `xr-device-tests.gradle` or default `FakeHeadTrackingRule` added to
     `xr/arcore/.../build.gradle` (b/575892124).
 3.  Minimal permissions only; no `SessionConfigurePermissionsNotGranted`,

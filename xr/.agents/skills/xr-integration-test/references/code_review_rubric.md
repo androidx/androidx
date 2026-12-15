@@ -46,9 +46,9 @@ diff (`xr_session_rule.md`, `xr_arcore_testing.md`, `xr_compose_testing.md`,
         `QrCodeTrackingMode`), and bounded `waitUntilFoundOrNull` stimulus
         timeouts with `TODO(b/<id>)` (still fail on `ERROR_*` or undecodable
         detected QR codes).
-2.  **Session Lifecycle, Explicit Rule `order`, `Timeout`, Module Boundaries &
-    KDoc (`SKILL.md` Step 3, 4.2, 4.7; `xr_session_rule.md`,
-    `xr_arcore_testing.md`, `xr_compose_testing.md`)**:
+2.  **Session Lifecycle, Bundled Rules, `Timeout`, Module Boundaries & KDoc
+    (`SKILL.md` Step 3, 4.2, 4.7; `xr_session_rule.md`, `xr_arcore_testing.md`,
+    `xr_compose_testing.md`)**:
     *   Flag removed `manage` / `onCleanup` / `XrSessionScope.scene`, legacy
         `runTestWithSession` / `requestFullSpaceAndAwait()` (deleted in
         aosp/4449747), duplicate session or origin-wait wrappers,
@@ -57,28 +57,41 @@ diff (`xr_session_rule.md`, `xr_arcore_testing.md`, `xr_compose_testing.md`,
         fields.
     *   Flag blanket use of `XrResourceLeakRule` (aosp/4439501) on ordinary
         functional tests (dedicated leak regression tests only) and flag
-        `XrResourceLeakRule` wrapping outside `XrSessionRule` (must be inner
-        `order` after `XrSessionRule` or via `assertWithinBudget` due to hidden
-        Recents entries after `ActivityScenario.close()`).
+        `XrResourceLeakRule` wrapping outside `XrSessionRule` (nest inside
+        `XrSessionRule` via `RuleChain` with `timeoutRule = null` and `Timeout`
+        innermost, or use `assertWithinBudget`, due to hidden Recents entries
+        after `ActivityScenario.close()`).
     *   In `xr/arcore`: flag `requestFullSpace()`, `session.scene`, legacy
         `ArCoreTestUtils.runWithActivity` / `initSessionAndRunTest`, and **flag
         applying `xr-device-tests.gradle` or defaulting to
         `FakeHeadTrackingRule`** in `xr/arcore/.../build.gradle` (b/575892124).
         Keep `src/main/.../e2e/*ScenarioActivity.kt` in `xr/scenecore` intact
         (`b/578615105`).
-    *   **Explicit `order`, `XrTestRuleSet`, & class-wide `Timeout`**: in
-        `xr/compose`, expect a single `createXrComposeRule(...)` /
-        `createAndroidXrComposeRule<T>(...)` backed by `XrTestRuleSet` and flag
-        separate `XrSessionRule`, `XrScreenshotTestRule`, `FakeHeadTrackingRule`,
-        `GrantPermissionRule`, or duplicate `Timeout` `@get:Rule` fields (and
-        flag omitting `DeviceTrackingMode.SPATIAL` in `@Before` before
-        `setContent`). In `xr/scenecore` and `xr/arcore` (until migrated to
-        `XrTestRuleSet`), flag missing `order` when > 1 `@get:Rule` exists
-        (`Rule.DEFAULT_ORDER = -1` trap puts `Timeout` outermost!), flag
-        `XrScreenshotTestRule` placed after `XrSessionRule` (must be outermost
-        so `Assume` skips and `TOAST_WINDOW` suppression run before activity
-        launch), and flag repeated `@Test(timeout = ...)` methods instead of
-        innermost `Timeout.seconds(30)`.
+    *   **Single-rule bundling & class-wide `Timeout` (aosp/4510482)**: across
+        `xr/scenecore`, `xr/arcore`, and `xr/compose`, expect a single
+        `createXrSessionRule(...)` / `createAndroidXrSessionRule<T>(...)` or
+        `createXrComposeRule(...)` / `createAndroidXrComposeRule<T>(...)`
+        (backed directly by `XrSessionRule`, default 60 s innermost
+        `timeoutRule`). Flag removed `XrTestRuleSet` (aosp/4510482) and separate
+        `XrScreenshotTestRule`, `FakeHeadTrackingRule`, `GrantPermissionRule`,
+        or duplicate `Timeout` `@get:Rule` fields (plus a separate
+        `XrSessionRule` in `xr/compose`); note that a separate
+        `Timeout.seconds(120)` is still cut off by the default 60 s
+        `timeoutRule`. Flag repeated `@Test(timeout = ...)` methods and
+        recommend relying on the default 60 s `timeoutRule` or passing
+        `timeoutRule = Timeout.seconds(...)` (for example, `Timeout.seconds(30)`
+        to preserve a 30 s budget) instead of adding a separate `Timeout`
+        `@get:Rule`. When `> 1` `@get:Rule` exists (including
+        `XrScreenshotTestRule` placed after `XrSessionRule` / `composeTestRule`,
+        manual `ActivityScenario` tests, or pre-aosp/4510482 checkouts), flag
+        misordered rules and, when `order` is omitted, the
+        `Rule.DEFAULT_ORDER = -1` trap (wrapping an unordered `Timeout` outside
+        `order = 0` `sessionRule`, risking incomplete teardown); recommend
+        folding into `XrSessionRule` / `createXrComposeRule` (or `RuleChain`
+        with `timeoutRule = null` for unbundled inner rules, or explicit `order`
+        with `Timeout` innermost when `XrSessionRule` is not used). In
+        `xr/compose`, also flag omitting `DeviceTrackingMode.SPATIAL` in
+        `@Before` before `setContent` for head-following tests.
     *   **Hoist `requestFullSpace()` into `@Before`** for multi-test pure-FSM
         suites (except Compose `*ScreenshotTest.kt`, where
         `setXrScreenshotContent` enters FSM).
@@ -209,14 +222,17 @@ diff (`xr_session_rule.md`, `xr_arcore_testing.md`, `xr_compose_testing.md`,
     untouched lines**:
     *   **In-Scope for This CL**: logic directly added or modified by the author
         (new CPM assertions replaceable by public APIs, duplicate helpers, bad
-        annotations/assumes/timeouts, missing `order`, off-main-thread
-        `b/586576069` calls, `onActivity { runBlocking }`, mixed golden tests).
+        annotations/assumes/timeouts, stacked `@get:Rule`s or missing `order`,
+        removed `XrTestRuleSet`, off-main-thread `b/586576069` calls,
+        `onActivity { runBlocking }`, mixed golden tests).
     *   **Pre-Existing Tech Debt (Suggest Follow-up Bug/CL, Do Not Block)**:
         violations in untouched legacy code (untouched CPM state assertions in
         the same file, legacy `runTestWithSession`, untouched
-        `ArCoreTestUtils.runWithActivity`, untouched `@Test(timeout = ...)` /
-        `Assume` calls). Classify under **Pre-Existing Tech Debt** rather than
-        blocking small fix CLs.
+        `ArCoreTestUtils.runWithActivity`, untouched legacy stacked `@get:Rule`s
+        or `createAndroidComposeRule` suites pending b/596056073, b/596093714,
+        and b/596094488, untouched `@Test(timeout = ...)` / `Assume` calls).
+        Classify under **Pre-Existing Tech Debt** rather than blocking small fix
+        CLs.
     *   **Related Recent Context (`Nit / Question`)**: frame potentially
         superseded workarounds politely.
 

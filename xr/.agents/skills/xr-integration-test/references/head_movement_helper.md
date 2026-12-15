@@ -34,11 +34,20 @@ Read this guide before simulating head movement or reviewing a test that does.
         untouched and warn the developer about b/575892124 (manual local `adb
         root; adb shell "setprop cpm.fake_headtracking true && stop && start"`
         or a dedicated CI target).
-*   **Rule & explicit `order`**:
-    `@get:Rule(order = 0) val headTrackingRule = FakeHeadTrackingRule()` (always
-    set explicit `order` on all `@get:Rule`s so `Timeout` stays innermost, since
-    omitting `order` defaults to `-1`). It resets the head to `Pose.Identity`
-    before and after each test, so do not add an `@After` reset.
+*   **Rule bundling (aosp/4510482)**: pass
+    `fakeHeadTrackingRule = FakeHeadTrackingRule()` into
+    `createXrSessionRule(...)` (read via
+    `checkNotNull(sessionRule.fakeHeadTrackingRule)`) or
+    `createXrComposeRule(...)` (read via
+    `composeTestRule.fakeHeadTrackingRule`). Do not annotate
+    `FakeHeadTrackingRule` with a separate `@get:Rule`, which runs it twice;
+    `XrSessionRule` nests it outside `permissionRule`, the activity/`Session`,
+    and `timeoutRule` (behind the XR device `Assume` guard and any
+    `screenshotRule`). Only on tests without `XrSessionRule` or pre-aosp/4510482
+    checkouts, place it outermost via `RuleChain` or `@get:Rule(order = 0)` with
+    explicit `order` on every `@get:Rule` (omitting `order` defaults to `-1`).
+    It resets the head to `Pose.Identity` before and after each test, so do not
+    add an `@After` reset.
 *   **Threading**: `performHeadMovement { ... }` and `resetHeadMovement()` are
     `@WorkerThread` and block (one or two shell calls per frame). Call them in
     the test body on the instrumentation thread, never inside `onMainThread`.
@@ -84,21 +93,25 @@ both (walk up to a panel, then select it).
 ## 4. Template (`XrSessionRule` + `ArDevice`)
 
 *(Intended for `xr/scenecore` and other `XrSessionRule` modules applying
-`xr-device-tests.gradle`. In `xr/compose`, pass `fakeHeadTrackingRule =
-FakeHeadTrackingRule()` and `permissionRule` into `createXrComposeRule(...)`
-instead of stacking separate ordered `@get:Rule`s; see `xr_compose_testing.md`
-§6. See §1 for `xr/arcore` b/575892124 constraints.)*
+`xr-device-tests.gradle`. In `xr/compose`, pass the same arguments into
+`createXrComposeRule(...)` and read `composeTestRule.fakeHeadTrackingRule`; see
+`xr_compose_testing.md` §6. See §1 for `xr/arcore` b/575892124 constraints.)*
 
 ```kotlin
 @RunWith(AndroidJUnit4::class)
 @LargeTest
 @XrDeviceTest // Defaults to SPATIAL_API_V2+ (omit redundant SPATIAL_API_V2).
 class HeadMovementTest {
-    @get:Rule(order = 0) val headTrackingRule = FakeHeadTrackingRule()
-    @get:Rule(order = 1)
-    val permissionRule = GrantPermissionRule.grant(*filterSupportedPermissions(HEAD_TRACKING))
-    @get:Rule(order = 2) val sessionRule = createXrSessionRule()
-    @get:Rule(order = 3) val timeout: Timeout = Timeout.seconds(30)
+    @get:Rule
+    val sessionRule =
+        createXrSessionRule(
+            fakeHeadTrackingRule = FakeHeadTrackingRule(),
+            permissionRule =
+                GrantPermissionRule.grant(*filterSupportedPermissions(HEAD_TRACKING)),
+        )
+
+    private val headTrackingRule: FakeHeadTrackingRule
+        get() = checkNotNull(sessionRule.fakeHeadTrackingRule)
 
     @Test
     // Session.configure and ArDevice are thread-agnostic; performHeadMovement blocks on the instrumentation thread.
@@ -138,10 +151,9 @@ class HeadMovementTest {
     **flag adding `xr-device-tests.gradle` to
     `xr/arcore/integration-tests/xr-integration-tests/build.gradle`**
     (b/575892124).
-2.  In `xr/compose`, pass `fakeHeadTrackingRule` into `createXrComposeRule(...)`
-    instead of declaring separate ordered `@get:Rule`s; in `xr/scenecore`, use
-    explicit `order` on all `@get:Rule`s (`FakeHeadTrackingRule` at `order = 0`,
-    `Timeout` innermost); in both, no manual `@After` head reset.
+2.  Pass `fakeHeadTrackingRule` into `createXrSessionRule(...)` or
+    `createXrComposeRule(...)` (no separate `FakeHeadTrackingRule` or duplicate
+    `Timeout` `@get:Rule`, and no manual `@After` head reset).
 3.  `performHeadMovement` / `resetHeadMovement` run on the instrumentation
     thread, never inside `onMainThread`.
 4.  Outcomes are polled through `ArDevice`, Compose semantics, or screenshots

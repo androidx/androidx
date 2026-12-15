@@ -10,21 +10,23 @@ unit-test sources).
 
 *   **Single Compose XR rule via `createXrComposeRule(...)` or
     `createAndroidXrComposeRule<T>(...)` (`XrComposeTestRuleExtensions.kt`)**:
-    use one `@get:Rule` backed by `XrTestRuleSet` so `screenshotRule`,
-    `fakeHeadTrackingRule`, `permissionRule`, `sessionRule`, and `timeoutRule`
-    (default 60 s, innermost) nest in order without manual
-    `@get:Rule(order = ...)` annotations. Pass a custom `ComponentActivity`
-    subclass with `createAndroidXrComposeRule<MyActivity>(...)`, and override
-    `timeoutRule` (for example `Timeout.seconds(90)` or `null`) directly on the
-    factory call rather than declaring a second `Timeout` rule. Reach wrapped
-    rules through `composeTestRule.sessionRule` (`.session`,
+    use one `@get:Rule` backed directly by `XrSessionRule` (aosp/4510482) so
+    `screenshotRule`, `fakeHeadTrackingRule`, `permissionRule`, `activityRule` /
+    `Session`, and `timeoutRule` (default 60 s, innermost) nest in order behind
+    the XR device `Assume` guard without manual `@get:Rule(order = ...)`
+    annotations. Pass a custom `ComponentActivity` subclass with
+    `createAndroidXrComposeRule<MyActivity>(...)`, and override `timeoutRule`
+    (for example `Timeout.seconds(90)` or `null`) directly on the factory call
+    rather than declaring a second `Timeout` rule. Reach wrapped rules through
+    the non-null extension properties `composeTestRule.sessionRule` (`.session`,
     `.onMainThread { }`, `.captureToBitmap()`, optionally chained with
     `.trimUniformBackground()`), `composeTestRule.fakeHeadTrackingRule`, and
-    `composeTestRule.screenshotRule`. Never declare separate `@get:Rule` fields
-    for those rules alongside `composeTestRule`. Existing single-rule
+    `composeTestRule.screenshotRule` (the latter two throw
+    `IllegalStateException` if omitted). Never declare separate `@get:Rule`
+    fields for those rules alongside `composeTestRule`. Existing single-rule
     `createAndroidComposeRule<ComponentActivity>()` suites in
-    `xr-integration-tests` will migrate to `createXrComposeRule()` in a
-    follow-up under b/586642859; new Compose XR tests should use
+    `xr-integration-tests` migrate to `createXrComposeRule()` under b/596093714
+    (parent b/586642859); new Compose XR tests should use
     `createXrComposeRule(...)` or `createAndroidXrComposeRule<T>(...)`:
 
     ```kotlin
@@ -74,12 +76,12 @@ unit-test sources).
 
 | Helper / API | Behavior & Constraints |
 | :--- | :--- |
-| `createXrComposeRule(...)`, `createAndroidXrComposeRule<T>(...)`, `composeTestRule.sessionRule` / `.fakeHeadTrackingRule` / `.screenshotRule` | Single `@get:Rule` backed by `XrTestRuleSet` (default 60 s innermost timeout); launches the activity through an internal `XrSessionRule` and exposes wrapped rules via extension properties. Use `sessionRule` for `session`, `onMainThread`, and uncropped `captureToBitmap()` (chain `.crop(...)` or `.trimUniformBackground(...)` when needed). |
+| `createXrComposeRule(...)`, `createAndroidXrComposeRule<T>(...)`, `composeTestRule.sessionRule` / `.fakeHeadTrackingRule` / `.screenshotRule` | Single `@get:Rule` backed directly by `XrSessionRule` (aosp/4510482, default 60 s innermost timeout); launches the activity and creates the `Session` through `XrSessionRule`, exposing wrapped rules via non-null extension properties. Use `sessionRule` for `session`, `onMainThread`, and uncropped `captureToBitmap()` (chain `.crop(...)` or `.trimUniformBackground(...)` when needed). |
 | `composeTestRule.requestFullSpace()` / `requestHomeSpace()` | Instrumentation-thread space-mode request with a 5 s timeout; fails on non-`Success` results and calls `waitForIdle()`. |
 | `composeTestRule.performSpatialClickOn2dNode(node, panelNode)` | Must run on the instrumentation thread (`aosp/4447937`): aims a 3D pointer at a 2D node's `boundsInWindow` inside `panelNode` and calls `select()` via `performSpatialInteraction` (auto-resets on close) to transfer panel focus. |
 | `composeTestRule.setXrScreenshotContent(passthroughOpacity = 0f, preferredEnvironment = null, defaultIblAssetPath = STUDIO_LIGHTING_IBL_ASSET_PATH) { ... }` | Transitions to FSM, sets passthrough opacity, loads `skyboxes/studio_lighting_ibl.zip` with `geometry = null` (even 360° PBR lighting on a black void; pass `defaultIblAssetPath = null` when IBL is unwanted), hides `mainPanelEntity` via top-level `Subspace`, and restores/closes in `DisposableEffect`. |
 | `composeTestRule.waitForGltfModelToLoad(modelState)` | Polls until loaded, **fails fast with the underlying exception** on `SpatialGltfModelStatus.Failed`, and awaits **18 `Choreographer` VSync frames** so SplitEngine skinning/materials flush. Never hand-write `waitUntil { !state.isLoading }`. |
-| `composeTestRule.captureToBitmap(padding = 0)` / `onSubspaceNodeWithTag(tag).captureToBitmap(padding = 0)` | Projects 3D `SubspaceSemanticsInfo` bounds from the default origin head pose. **Cannot capture non-Subspace popups (`SpatialDialog`, `SpatialPopup`, outer `Orbiter`) and mis-crops after `FakeHeadTrackingRule` moves the head** — use `captureSceneToBitmap().trimUniformBackground(padding = 16)` or `sessionRule.captureToBitmap().trimUniformBackground(padding = 16)` on black-void backgrounds (or uncropped `captureSceneToBitmap()` / `sessionRule.captureToBitmap()` for full frames) instead, and assert goldens via `androidx.xr.testutils.assertAgainstGolden(screenshotRule, "snake_case_id")` (default `XrSsimMatcher`). |
+| `composeTestRule.captureToBitmap(padding = 0)` / `onSubspaceNodeWithTag(tag).captureToBitmap(padding = 0)` | Projects 3D `SubspaceSemanticsInfo` bounds from the default origin head pose. **Cannot capture non-Subspace popups (`SpatialDialog`, `SpatialPopup`, outer `Orbiter`) and mis-crops after `FakeHeadTrackingRule` moves the head** — use `captureSceneToBitmap().trimUniformBackground(padding = 16)` or `sessionRule.captureToBitmap().trimUniformBackground(padding = 16)` on black-void backgrounds (or uncropped `captureSceneToBitmap()` / `sessionRule.captureToBitmap()` for full frames) instead, and assert goldens via `androidx.xr.testutils.assertAgainstGolden(composeTestRule.screenshotRule, "snake_case_id")` (default `XrSsimMatcher`). |
 
 ## 3. Dual Semantics Trees (2D vs. 3D), `semanticsEntity` & Subspace APIs
 
@@ -164,7 +166,7 @@ unit-test sources).
 @XrDeviceTest // Defaults to SPATIAL_API_V2+.
 class LookAtHeadTest {
 
-    // Single rule backed by XrTestRuleSet (includes default 60 s innermost Timeout).
+    // Single rule backed directly by XrSessionRule (includes default 60 s innermost Timeout).
     @get:Rule
     val composeTestRule =
         createXrComposeRule(
@@ -245,9 +247,9 @@ class LookAtHeadTest {
 ## 7. Review Checklist
 
 1.  Single `@get:Rule` via `createXrComposeRule(...)` or
-    `createAndroidXrComposeRule<T>(...)` (backed by `XrTestRuleSet`, no separate
-    `@get:Rule` fields, manual `order` values, or duplicate `Timeout` rule);
-    `DeviceTrackingMode.SPATIAL` and FSM enabled in `@Before` before
+    `createAndroidXrComposeRule<T>(...)` (backed directly by `XrSessionRule`, no
+    separate `@get:Rule` fields, manual `order` values, or duplicate `Timeout`
+    rule); `DeviceTrackingMode.SPATIAL` and FSM enabled in `@Before` before
     `setContent` for head-following tests.
 2.  FSM entered via `composeTestRule.requestFullSpace()` (flag inline
     `runBlocking { activity.requestFullSpace() }`, ignored `SpaceRequestResult`,
