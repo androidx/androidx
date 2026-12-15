@@ -46,6 +46,15 @@ internal val LocalFontWeightAdjustment: ProvidableCompositionLocal<Int> = static
     0
 }
 
+/**
+ * Constant creation-time display metrics used as a fallback when a wire field requires constant
+ * pixels under a dynamic [LocalRemoteDensity].
+ */
+internal val LocalFallbackDensity: ProvidableCompositionLocal<RemoteDensity> =
+    staticCompositionLocalOf {
+        error("LocalFallbackDensity not provided")
+    }
+
 /** Composition local for 24-hour time format setting. */
 @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public val LocalIs24HourFormat: ProvidableCompositionLocal<RemoteBoolean> =
