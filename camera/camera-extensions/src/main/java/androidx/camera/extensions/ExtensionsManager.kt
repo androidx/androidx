@@ -29,6 +29,7 @@ import androidx.camera.core.CameraFilter
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraProvider
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraXThreads
 import androidx.camera.core.DynamicRange
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
@@ -38,14 +39,19 @@ import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.utils.CompareSizesByArea
 import androidx.camera.core.impl.utils.ContextUtil
+import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.core.impl.utils.futures.Futures
 import androidx.camera.core.internal.utils.SizeUtil
 import androidx.camera.extensions.ExtensionsManager.Companion.getInstanceAsync
 import androidx.concurrent.futures.CallbackToFutureAdapter
 import androidx.concurrent.futures.await
+import androidx.core.util.Preconditions
 import androidx.lifecycle.LifecycleOwner
 import com.google.common.util.concurrent.ListenableFuture
-import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executor
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /**
  * Provides interfaces for third party app developers to get capabilities info of extension
@@ -98,6 +104,8 @@ public final class ExtensionsManager
 internal constructor(
     internal val extensionsAvailability: ExtensionsAvailability,
     private val cameraProvider: CameraProvider,
+    private val unavailableCameraIds: Set<String> = emptySet(),
+    private val unavailableCameraModes: Map<String, Set<Int>> = emptyMap(),
 ) {
     internal enum class ExtensionsAvailability {
         /** The device extensions library exists and has been correctly loaded. */
@@ -129,33 +137,50 @@ internal constructor(
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public fun shutdown(): ListenableFuture<Void> {
         synchronized(EXTENSIONS_LOCK) {
+            // If already in progress of deinit then return the future.
+            val existingDeinitFuture = sDeinitializeFuture
+            if (existingDeinitFuture != null && !existingDeinitFuture.isDone) {
+                return Futures.nonCancellationPropagating(existingDeinitFuture)
+            }
+
             // If initialization not yet attempted then deinit should succeed immediately.
-            if (sInitializeFuture == null) {
+            val initFuture = sInitializeFuture
+            if (initFuture == null) {
+                sExtensionsManager = null
                 return Futures.immediateFuture<Void>(null)
             }
 
-            // If already in progress of deinit then return the future
-            if (sDeinitializeFuture != null) {
-                return sDeinitializeFuture!!
-            }
-
-            // Wait for the extension to be initialized before deinitializing. Block since
-            // this is only used for testing.
-            try {
-                sInitializeFuture!!.get()
-                sInitializeFuture = null
-                sExtensionsManager!!.extensionsAvailability
-                sExtensionsManager = null
-            } catch (e: ExecutionException) {
-                sDeinitializeFuture = Futures.immediateFailedFuture<Void>(e)
-                return sDeinitializeFuture!!
-            } catch (e: InterruptedException) {
-                sDeinitializeFuture = Futures.immediateFailedFuture<Void>(e)
-                return sDeinitializeFuture!!
-            }
-
-            sDeinitializeFuture = Futures.immediateFuture<Void>(null)
-            return sDeinitializeFuture!!
+            // Chain deinitialization asynchronously onto sInitializeFuture without blocking under
+            // EXTENSIONS_LOCK, avoiding a deadlock with async getOrCreateExtensionsManager().
+            val deinitFuture =
+                CallbackToFutureAdapter.getFuture {
+                    completer: CallbackToFutureAdapter.Completer<Void> ->
+                    initFuture.addListener(
+                        {
+                            synchronized(EXTENSIONS_LOCK) {
+                                if (sInitializeFuture === initFuture) {
+                                    sInitializeFuture = null
+                                    sExtensionsManager = null
+                                }
+                            }
+                            try {
+                                initFuture.get()
+                            } catch (e: InterruptedException) {
+                                Thread.currentThread().interrupt()
+                                completer.setException(e)
+                                return@addListener
+                            } catch (t: Throwable) {
+                                completer.setException(t)
+                                return@addListener
+                            }
+                            completer.set(null)
+                        },
+                        CameraXExecutors.directExecutor(),
+                    )
+                    "Deinitialize extensions"
+                }
+            sDeinitializeFuture = deinitFuture
+            return Futures.nonCancellationPropagating(deinitFuture)
         }
     }
 
@@ -211,7 +236,7 @@ internal constructor(
         }
 
         return CameraSelector.Builder.fromSelector(cameraSelector)
-            .addCameraFilter(ExtensionCameraFilter(mode))
+            .addCameraFilter(createExtensionCameraFilter(mode))
             .build()
     }
 
@@ -228,7 +253,7 @@ internal constructor(
                 "ExtensionSessionConfig or calling getExtensionEnabledCameraSelector."
         }
 
-        return ExtensionCameraFilter(mode)
+        return createExtensionCameraFilter(mode)
     }
 
     /**
@@ -328,12 +353,19 @@ internal constructor(
         return mode == ExtensionMode.NONE
     }
 
+    private fun createExtensionCameraFilter(mode: Int): ExtensionCameraFilter =
+        ExtensionCameraFilter(
+            extensionMode = mode,
+            unavailableCameraIds = unavailableCameraIds,
+            unavailableCameraModes = unavailableCameraModes,
+        )
+
     private fun findExtensionCameraInfos(
         cameraSelector: CameraSelector,
         mode: Int,
     ): List<CameraInfo> {
         return CameraSelector.Builder.fromSelector(cameraSelector)
-            .addCameraFilter(ExtensionCameraFilter(mode))
+            .addCameraFilter(createExtensionCameraFilter(mode))
             .build()
             .filter(cameraProvider.availableCameraInfos)
     }
@@ -366,7 +398,26 @@ internal constructor(
         CameraExtensionsInfos.from(cameraInfo)
 
     public companion object {
-        private const val TAG = "ExtensionsManager"
+        private val STANDARD_EXTENSION_MODES =
+            intArrayOf(
+                ExtensionMode.BOKEH,
+                ExtensionMode.HDR,
+                ExtensionMode.NIGHT,
+                ExtensionMode.FACE_RETOUCH,
+                ExtensionMode.AUTO,
+            )
+
+        // Dedicated single-thread executor keeps potentially stalling vendor extension IPC off the
+        // shared 2-thread IoExecutor used by ImageCapture and VideoCapture, and reclaims the thread
+        // when idle.
+        private val INIT_EXECUTOR: Executor by lazy {
+            ThreadPoolExecutor(1, 1, 30L, TimeUnit.SECONDS, LinkedBlockingQueue()) { runnable ->
+                    Thread(runnable, "${CameraXThreads.TAG}extensions_init").apply {
+                        isDaemon = true
+                    }
+                }
+                .apply { allowCoreThreadTimeOut(true) }
+        }
 
         // Singleton instance of the Extensions object
         private val EXTENSIONS_LOCK = Any()
@@ -413,42 +464,146 @@ internal constructor(
                 }
 
                 if (sInitializeFuture == null) {
-                    sInitializeFuture =
+                    val cameraInfos = cameraProvider.availableCameraInfos.toList()
+                    // EXTENSIONS_LOCK is held across CallbackToFutureAdapter.getFuture and
+                    // sInitializeFuture assignment, so the worker observes the assigned initFuture
+                    // before acquiring EXTENSIONS_LOCK.
+                    lateinit var initFuture: ListenableFuture<ExtensionsManager>
+                    initFuture =
                         CallbackToFutureAdapter.getFuture {
                             completer: CallbackToFutureAdapter.Completer<ExtensionsManager> ->
-                            val isCamera2ExtensionsSupported =
-                                cameraProvider.availableCameraInfos.any { cameraInfo ->
-                                    (cameraInfo as CameraInfoInternal)
-                                        .supportedExtensions
-                                        .isNotEmpty()
-                                }
-
-                            completer.set(
-                                getOrCreateExtensionsManager(
-                                    if (!isCamera2ExtensionsSupported) {
-                                        ExtensionsAvailability.NONE
-                                    } else {
-                                        ExtensionsAvailability.LIBRARY_AVAILABLE
-                                    },
-                                    cameraProvider,
-                                )
-                            )
+                            INIT_EXECUTOR.execute {
+                                val manager =
+                                    try {
+                                        val result = queryExtensionAvailability(cameraInfos)
+                                        getOrCreateExtensionsManager(
+                                            result.availability,
+                                            cameraProvider,
+                                            result.unavailableCameraIds,
+                                            result.unavailableCameraModes,
+                                        )
+                                    } catch (t: Throwable) {
+                                        synchronized(EXTENSIONS_LOCK) {
+                                            if (sInitializeFuture === initFuture) {
+                                                sInitializeFuture = null
+                                                sExtensionsManager = null
+                                            }
+                                        }
+                                        completer.setException(t)
+                                        return@execute
+                                    }
+                                // Call completer.set outside try/catch so errors thrown by direct
+                                // listeners do not roll back the singleton state.
+                                completer.set(manager)
+                            }
                             "Initialize extensions"
                         }
+                    sInitializeFuture = initFuture
                 }
-                return sInitializeFuture!!
+                return Futures.nonCancellationPropagating(sInitializeFuture!!)
             }
+        }
+
+        private class ExtensionAvailabilityResult(
+            val availability: ExtensionsAvailability,
+            val unavailableCameraIds: Set<String>,
+            val unavailableCameraModes: Map<String, Set<Int>>,
+        )
+
+        /**
+         * Pre-warms extension metadata caches for every camera on the background thread so
+         * main-thread callers read cached state instead of triggering blocking binder IPC.
+         *
+         * Cameras or individual `(cameraId, mode)` pairs whose init query fails remain excluded for
+         * the lifetime of this [ExtensionsManager] instance to avoid retrying stalled IPC on the
+         * main thread.
+         */
+        private fun queryExtensionAvailability(
+            cameraInfos: List<CameraInfo>
+        ): ExtensionAvailabilityResult {
+            var isCamera2ExtensionsSupported = false
+            val unavailableCameraIds = mutableSetOf<String>()
+            val unavailableCameraModes = mutableMapOf<String, MutableSet<Int>>()
+
+            for (cameraInfo in cameraInfos) {
+                Preconditions.checkArgument(
+                    cameraInfo is CameraInfoInternal,
+                    "The camera info doesn't contain internal implementation.",
+                )
+                val cameraInfoInternal = cameraInfo as CameraInfoInternal
+                val cameraId = cameraInfoInternal.cameraId
+                var queryFailed = false
+                val supportedExtensions =
+                    queryCameraExtensionOrDefault(
+                        cameraId = cameraId,
+                        operation = "retrieve supported extensions",
+                        defaultValue = emptySet(),
+                        onError = { queryFailed = true },
+                    ) {
+                        cameraInfoInternal.supportedExtensions
+                    }
+                if (queryFailed) {
+                    unavailableCameraIds.add(cameraId)
+                    continue
+                }
+                if (supportedExtensions.isNotEmpty()) {
+                    isCamera2ExtensionsSupported = true
+                }
+
+                // Pre-warm per-mode support caches for standard modes and any vendor-defined
+                // hidden modes returned by supportedExtensions (needed on API 37+ where
+                // isExtensionSupported does not consult supportedExtensions).
+                val modesToWarm = linkedSetOf<Int>()
+                STANDARD_EXTENSION_MODES.forEach { modesToWarm.add(it) }
+                modesToWarm.addAll(supportedExtensions)
+                for (mode in modesToWarm) {
+                    val modeSupported =
+                        queryCameraExtensionOrDefault(
+                            cameraId = cameraId,
+                            operation = "check extension $mode support",
+                            defaultValue = false,
+                            onError = {
+                                unavailableCameraModes
+                                    .getOrPut(cameraId) { mutableSetOf() }
+                                    .add(mode)
+                            },
+                        ) {
+                            cameraInfoInternal.isExtensionSupported(mode)
+                        }
+                    if (modeSupported) {
+                        isCamera2ExtensionsSupported = true
+                    }
+                }
+            }
+
+            val availability =
+                if (!isCamera2ExtensionsSupported) {
+                    ExtensionsAvailability.NONE
+                } else {
+                    ExtensionsAvailability.LIBRARY_AVAILABLE
+                }
+            return ExtensionAvailabilityResult(
+                availability = availability,
+                unavailableCameraIds = unavailableCameraIds.toSet(),
+                unavailableCameraModes = unavailableCameraModes.mapValues { it.value.toSet() },
+            )
         }
 
         private fun getOrCreateExtensionsManager(
             extensionsAvailability: ExtensionsAvailability,
             cameraProvider: CameraProvider,
+            unavailableCameraIds: Set<String> = emptySet(),
+            unavailableCameraModes: Map<String, Set<Int>> = emptyMap(),
         ): ExtensionsManager =
             synchronized(EXTENSIONS_LOCK) {
                 sExtensionsManager
-                    ?: ExtensionsManager(extensionsAvailability, cameraProvider).also {
-                        sExtensionsManager = it
-                    }
+                    ?: ExtensionsManager(
+                            extensionsAvailability,
+                            cameraProvider,
+                            unavailableCameraIds,
+                            unavailableCameraModes,
+                        )
+                        .also { sExtensionsManager = it }
             }
 
         /**
