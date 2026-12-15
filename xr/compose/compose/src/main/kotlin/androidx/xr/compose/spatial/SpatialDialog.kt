@@ -314,7 +314,7 @@ private class SpatialDialogRenderer(
                             view = view,
                             pixelDimensions = IntSize2d(IntSize.Zero.width, IntSize.Zero.height),
                             name = "ElevatedPanel:${view.id}",
-                            parent = session.scene.activitySpace,
+                            parent = null,
                         ),
                 )
                 .apply {
@@ -352,8 +352,8 @@ private class SpatialDialogRenderer(
     override fun onForgotten() {
         panelEntity?.dispose()
         panelEntity = null
-        view?.setContent {}
-        view?.disposeComposition()
+        view?.clearContentAndDispose()
+        view = null
     }
 
     override fun onAbandoned() {

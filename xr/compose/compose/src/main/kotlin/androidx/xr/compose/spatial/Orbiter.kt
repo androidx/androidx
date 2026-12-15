@@ -958,7 +958,9 @@ private class SpatialOrbiter(
 
     override fun onForgotten() {
         panelEntity?.dispose()
-        view?.disposeComposition()
+        panelEntity = null
+        view?.clearContentAndDispose()
+        view = null
     }
 
     override fun onAbandoned() {

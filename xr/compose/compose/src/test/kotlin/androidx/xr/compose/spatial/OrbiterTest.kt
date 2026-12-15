@@ -17,12 +17,15 @@
 package androidx.xr.compose.spatial
 
 import android.app.Activity
+import android.view.View
+import android.view.View.MeasureSpec
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -45,12 +49,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.xr.compose.R
 import androidx.xr.compose.platform.LocalSession
 import androidx.xr.compose.platform.LocalSpatialCapabilities
 import androidx.xr.compose.platform.SpatialCapabilities
 import androidx.xr.compose.spatial.OrbiterPosition.EdgeAlignment
 import androidx.xr.compose.subspace.MAX_SAFE_PANEL_HEIGHT_PX
 import androidx.xr.compose.subspace.MAX_SAFE_PANEL_WIDTH_PX
+import androidx.xr.compose.subspace.SpatialComposeView
 import androidx.xr.compose.subspace.SpatialMainPanel
 import androidx.xr.compose.subspace.SpatialPanel
 import androidx.xr.compose.subspace.layout.SpatialRoundedCornerShape
@@ -1143,5 +1149,72 @@ class OrbiterTest {
         composeTestRule.waitForIdle()
 
         assertThat(placementCount).isEqualTo(0)
+    }
+
+    @Test
+    fun orbiter_inFullSpace_whenRemovedFromComposition_disposesInnerContentAndDoesNotRecomposeOnMeasure() {
+        var showOrbiter by mutableStateOf(true)
+        var innerEnterCount = 0
+        var innerDisposeCount = 0
+        var popupEnterCount = 0
+        var popupDisposeCount = 0
+        var orbiterComposeView: SpatialComposeView? = null
+
+        composeTestRule.setContent {
+            if (showOrbiter) {
+                Orbiter(position = OrbiterPosition.TopCenter()) {
+                    val internalView = LocalView.current
+                    orbiterComposeView = internalView.parent as? SpatialComposeView
+                    DisposableEffect(Unit) {
+                        innerEnterCount++
+                        onDispose { innerDisposeCount++ }
+                    }
+                    Box(modifier = Modifier.size(48.dp).testTag("orbiterContent")) {
+                        SpatialPopup {
+                            DisposableEffect(Unit) {
+                                popupEnterCount++
+                                onDispose { popupDisposeCount++ }
+                            }
+                            Text("Tooltip", modifier = Modifier.testTag("orbiterPopup"))
+                        }
+                    }
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        val hostedView = assertNotNull(orbiterComposeView)
+        assertThat(innerEnterCount).isEqualTo(1)
+        assertThat(innerDisposeCount).isEqualTo(0)
+        assertThat(popupEnterCount).isEqualTo(1)
+        assertThat(popupDisposeCount).isEqualTo(0)
+        composeTestRule.onNodeWithTag("orbiterContent").assertExists()
+        composeTestRule.onNodeWithTag("orbiterPopup").assertExists()
+
+        showOrbiter = false
+        composeTestRule.waitForIdle()
+
+        assertThat(innerDisposeCount).isEqualTo(1)
+        assertThat(popupDisposeCount).isEqualTo(1)
+        assertThat(hostedView.visibility).isEqualTo(View.GONE)
+        assertThat(hostedView.getTag(R.id.compose_xr_local_view_entity)).isNull()
+        composeTestRule.onNodeWithTag("orbiterContent").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("orbiterPopup").assertDoesNotExist()
+
+        // Simulate a pre-GC layout pass on the still-attached SurfaceControlViewHost;
+        // onMeasure() calls ensureCompositionCreated(), recomposing unless content is cleared.
+        composeTestRule.runOnUiThread {
+            val spec = MeasureSpec.makeMeasureSpec(200, MeasureSpec.AT_MOST)
+            hostedView.measure(spec, spec)
+            hostedView.layout(0, 0, hostedView.measuredWidth, hostedView.measuredHeight)
+        }
+        composeTestRule.waitForIdle()
+
+        assertThat(innerEnterCount).isEqualTo(1)
+        assertThat(innerDisposeCount).isEqualTo(1)
+        assertThat(popupEnterCount).isEqualTo(1)
+        assertThat(popupDisposeCount).isEqualTo(1)
+        composeTestRule.onNodeWithTag("orbiterContent").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("orbiterPopup").assertDoesNotExist()
     }
 }

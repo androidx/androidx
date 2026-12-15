@@ -300,7 +300,7 @@ private class SpatialPopupRenderer(
                             view = view,
                             pixelDimensions = IntSize2d(IntSize.Zero.width, IntSize.Zero.height),
                             name = "ElevatedPanel:${view.id}",
-                            parent = session.scene.activitySpace,
+                            parent = null,
                         ),
                 )
                 .apply { view.setTag(R.id.compose_xr_local_view_entity, this) }
@@ -371,8 +371,8 @@ private class SpatialPopupRenderer(
     override fun onForgotten() {
         panelEntity?.dispose()
         panelEntity = null
-        view?.setContent {}
-        view?.disposeComposition()
+        view?.clearContentAndDispose()
+        view = null
     }
 
     override fun onAbandoned() {

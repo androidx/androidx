@@ -16,6 +16,8 @@
 
 package androidx.xr.compose.spatial
 
+import android.view.View
+import android.view.View.MeasureSpec
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
@@ -59,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
@@ -78,11 +81,14 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.xr.compose.R
 import androidx.xr.compose.platform.LocalSpatialCapabilities
 import androidx.xr.compose.platform.SpatialCapabilities
 import androidx.xr.compose.subspace.MAX_SAFE_PANEL_HEIGHT_PX
 import androidx.xr.compose.subspace.MAX_SAFE_PANEL_WIDTH_PX
+import androidx.xr.compose.subspace.SpatialComposeView
 import androidx.xr.compose.subspace.SpatialPanel
+import androidx.xr.compose.subspace.layout.CoreGroupEntity
 import androidx.xr.compose.subspace.layout.SubspaceModifier
 import androidx.xr.compose.subspace.semantics.testTag
 import androidx.xr.compose.testing.ShadowActivityEmbeddingController
@@ -90,6 +96,7 @@ import androidx.xr.compose.testing.SubspaceTestingActivity
 import androidx.xr.compose.testing.configureFakeSession
 import androidx.xr.compose.testing.onSubspaceNodeWithTag
 import androidx.xr.compose.testing.session
+import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.PanelEntity
 import androidx.xr.scenecore.scene
 import com.google.common.truth.Truth.assertThat
@@ -1527,5 +1534,86 @@ class SpatialPopupTest {
                 .single { !it.isMainPanelEntity }
         assertThat(popupEntity.sizeInPixels.width).isEqualTo(MAX_SAFE_PANEL_WIDTH_PX)
         assertThat(popupEntity.sizeInPixels.height).isEqualTo(MAX_SAFE_PANEL_HEIGHT_PX)
+    }
+
+    @Test
+    fun spatialPopup_withDisposedParentEntity_remainsDetachedFromActivitySpace() {
+        val session = composeTestRule.configureFakeSession()
+        val disposedParent =
+            CoreGroupEntity(
+                    session.scene.virtualPixelDensity,
+                    Entity.create(session = session, name = "disposedParent"),
+                )
+                .apply { dispose() }
+        // Tag decorView so findNearestParentEntity() resolves disposedParent via the view tree.
+        val decorView = composeTestRule.activity.window.decorView
+        decorView.setTag(R.id.compose_xr_local_view_entity, disposedParent)
+
+        try {
+            composeTestRule.setContent {
+                Box(modifier = Modifier.size(100.dp)) {
+                    SpatialPopup { Text("Popup", modifier = Modifier.testTag("popupContent")) }
+                }
+            }
+
+            composeTestRule.waitForIdle()
+            val popupEntity =
+                session.scene.getEntitiesOfType(PanelEntity::class.java).single {
+                    !it.isMainPanelEntity
+                }
+            assertThat(popupEntity.parent).isNull()
+        } finally {
+            decorView.setTag(R.id.compose_xr_local_view_entity, null)
+        }
+    }
+
+    @Test
+    fun spatialPopup_whenRemovedFromComposition_disposesInnerContentAndDoesNotRecomposeOnMeasure() {
+        var showPopup by mutableStateOf(true)
+        var innerEnterCount = 0
+        var innerDisposeCount = 0
+        var popupComposeView: SpatialComposeView? = null
+
+        composeTestRule.setContent {
+            Box(modifier = Modifier.size(100.dp)) {
+                if (showPopup) {
+                    SpatialPopup {
+                        val internalView = LocalView.current
+                        popupComposeView = internalView.parent as? SpatialComposeView
+                        DisposableEffect(Unit) {
+                            innerEnterCount++
+                            onDispose { innerDisposeCount++ }
+                        }
+                        Text("Popup", modifier = Modifier.testTag("popupContent"))
+                    }
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        val hostedView = checkNotNull(popupComposeView)
+        assertThat(innerEnterCount).isEqualTo(1)
+        assertThat(innerDisposeCount).isEqualTo(0)
+
+        showPopup = false
+        composeTestRule.waitForIdle()
+
+        assertThat(innerDisposeCount).isEqualTo(1)
+        assertThat(hostedView.visibility).isEqualTo(View.GONE)
+        assertThat(hostedView.getTag(R.id.compose_xr_local_view_entity)).isNull()
+        composeTestRule.onNodeWithTag("popupContent").assertDoesNotExist()
+
+        // Simulate a pre-GC layout pass on the still-attached SurfaceControlViewHost;
+        // onMeasure() calls ensureCompositionCreated(), recomposing unless content is cleared.
+        composeTestRule.runOnUiThread {
+            val spec = MeasureSpec.makeMeasureSpec(200, MeasureSpec.AT_MOST)
+            hostedView.measure(spec, spec)
+            hostedView.layout(0, 0, hostedView.measuredWidth, hostedView.measuredHeight)
+        }
+        composeTestRule.waitForIdle()
+
+        assertThat(innerEnterCount).isEqualTo(1)
+        assertThat(innerDisposeCount).isEqualTo(1)
+        composeTestRule.onNodeWithTag("popupContent").assertDoesNotExist()
     }
 }
