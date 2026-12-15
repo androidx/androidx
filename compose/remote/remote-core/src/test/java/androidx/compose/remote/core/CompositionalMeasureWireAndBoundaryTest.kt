@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.core
 
+import androidx.compose.remote.core.operations.ComponentValue
 import androidx.compose.remote.core.operations.FloatConstant
 import androidx.compose.remote.core.operations.FloatExpression
 import androidx.compose.remote.core.operations.Header
@@ -1762,6 +1763,465 @@ class CompositionalMeasureWireAndBoundaryTest {
             assertThat(doc.needsMeasure()).isFalse()
             assertQuiescent("invisibleNestedExprNaN", doc, ctx)
         }
+    }
+
+    @Test
+    fun performDynamicPartialLayoutPass_twoPhaseLayout_preventsDoubleLayoutAndPreservesReentrySnap() {
+        val gpWrapW = 801
+        val gpWrapH = 802
+        val gpW = 803
+        val gpH = 804
+        val gpVis = 805
+        val pRootX = 806
+
+        val buffer = newWireBuffer(1000, 1000)
+        val wb = buffer.buffer
+        FloatConstant.apply(wb, gpWrapW, 500f)
+        FloatConstant.apply(wb, gpWrapH, 360f)
+        FloatConstant.apply(wb, gpW, 400f)
+        FloatConstant.apply(wb, gpH, 320f)
+        IntegerConstant.apply(wb, gpVis, Component.Visibility.VISIBLE)
+
+        RootLayoutComponent.apply(wb, -1)
+        // rootBox (id=1): tight boundary 1000x1000
+        BoxLayout.apply(wb, 1, -1, BoxLayout.START, BoxLayout.TOP)
+        WidthModifierOperation.apply(wb, DimensionModifierOperation.Type.EXACT.ordinal, 1000f)
+        HeightModifierOperation.apply(wb, DimensionModifierOperation.Type.EXACT.ordinal, 1000f)
+        LayoutComponentContent.apply(wb, -1)
+
+        // gpWrap (id=2): tight boundary (END/BOTTOM, no animation) positions gp at (wrapW-w,
+        // wrapH-h)
+        BoxLayout.apply(wb, 2, -1, BoxLayout.END, BoxLayout.BOTTOM)
+        AnimationSpec.apply(wb, 0, 0f, 0, 0f, 0, 0, 0)
+        WidthModifierOperation.apply(
+            wb,
+            DimensionModifierOperation.Type.EXACT.ordinal,
+            Utils.asNan(gpWrapW),
+        )
+        HeightModifierOperation.apply(
+            wb,
+            DimensionModifierOperation.Type.EXACT.ordinal,
+            Utils.asNan(gpWrapH),
+        )
+        LayoutComponentContent.apply(wb, -1)
+
+        // gp (id=3): tight boundary with 400ms motion & visibility animations
+        BoxLayout.apply(wb, 3, -1, BoxLayout.START, BoxLayout.TOP)
+        AnimationSpec.apply(
+            wb,
+            100,
+            400f,
+            GeneralEasing.CUBIC_LINEAR,
+            400f,
+            GeneralEasing.CUBIC_LINEAR,
+            AnimationSpec.ANIMATION.FADE_IN.ordinal,
+            AnimationSpec.ANIMATION.FADE_OUT.ordinal,
+        )
+        WidthModifierOperation.apply(
+            wb,
+            DimensionModifierOperation.Type.EXACT.ordinal,
+            Utils.asNan(gpW),
+        )
+        HeightModifierOperation.apply(
+            wb,
+            DimensionModifierOperation.Type.EXACT.ordinal,
+            Utils.asNan(gpH),
+        )
+        ComponentVisibilityOperation.apply(wb, gpVis)
+        LayoutComponentContent.apply(wb, -1)
+
+        // p (id=4): child inside gp reporting POS_ROOT_X
+        BoxLayout.apply(wb, 4, -1, BoxLayout.START, BoxLayout.TOP)
+        WidthModifierOperation.apply(wb, DimensionModifierOperation.Type.EXACT.ordinal, 100f)
+        HeightModifierOperation.apply(wb, DimensionModifierOperation.Type.EXACT.ordinal, 80f)
+        LayoutComponentContent.apply(wb, -1)
+        ContainerEnd.apply(wb)
+        ContainerEnd.apply(wb)
+
+        ContainerEnd.apply(wb) // gp content
+        ContainerEnd.apply(wb) // gp
+        ContainerEnd.apply(wb) // gpWrap content
+        ContainerEnd.apply(wb) // gpWrap
+        ContainerEnd.apply(wb) // rootBox content
+        ContainerEnd.apply(wb) // rootBox
+        ContainerEnd.apply(wb) // root
+        ComponentValue.apply(wb, ComponentValue.POS_ROOT_X, 4, pRootX)
+
+        val doc = CoreDocument()
+        doc.initFromBuffer(buffer)
+        val ctx = WireTestContext()
+        ctx.mWidth = 1000f
+        ctx.mHeight = 1000f
+        ctx.currentTime = 1000L
+        ctx.isAnimationEnabled = true
+        doc.initializeContext(ctx)
+        doc.applyDataOperations(ctx)
+        doc.measure(ctx, 0f, 1000f, 0f, 1000f)
+        doc.paint(ctx, 0)
+
+        val root = doc.rootLayoutComponent!!
+        val rootBox = doc.getComponent(1) as LayoutComponent
+        val gpWrap = doc.getComponent(2) as LayoutComponent
+        val gp = doc.getComponent(3) as LayoutComponent
+
+        // Frame 1: gp at x = 500 - 400 = 100, y = 360 - 320 = 40
+        assertThat(gp.x).isWithin(TOL).of(100f)
+        assertThat(ctx.getFloat(pRootX)).isWithin(TOL).of(100f)
+
+        // Frame 2: hide gp and let exit animation complete (t=1200..1700)
+        ctx.currentTime = 1200L
+        ctx.loadInteger(gpVis, Component.Visibility.GONE)
+        doc.paint(ctx, 0)
+        ctx.currentTime = 1700L
+        doc.paint(ctx, 0)
+        assertThat(gp.isGone).isTrue()
+
+        // Frame 3 (t=1800): re-enter gp at new position (510 - 380 = 130, 415 - 350 = 65) with
+        // dirty boundaries explicitly registered child-before-ancestor (gp before gpWrap).
+        // Two-phase partial layout must measure/escalate first and lay out gp once at x=130
+        // (snapping on GONE -> VISIBLE instead of committing stale x=100 and animating).
+        ctx.currentTime = 1800L
+        ctx.loadInteger(gpVis, Component.Visibility.VISIBLE)
+        ctx.loadFloat(gpWrapW, 510f)
+        ctx.loadFloat(gpWrapH, 415f)
+        ctx.loadFloat(gpW, 380f)
+        ctx.loadFloat(gpH, 350f)
+        // Force deterministic child-before-ancestor dirty boundary registration order.
+        root.clearDirtyBoundaries()
+        gp.mNeedsMeasure = true
+        gpWrap.mNeedsMeasure = true
+        rootBox.mNeedsMeasure = true
+        root.registerDirtyBoundary(gp)
+        root.registerDirtyBoundary(gpWrap)
+        root.registerDirtyBoundary(rootBox)
+        doc.paint(ctx, 0)
+
+        assertWithMessage("gp must snap directly to x=130 on GONE->VISIBLE re-entry")
+            .that(gp.x)
+            .isWithin(TOL)
+            .of(130f)
+        assertWithMessage("gp must snap directly to y=65 on GONE->VISIBLE re-entry")
+            .that(gp.y)
+            .isWithin(TOL)
+            .of(65f)
+        assertWithMessage("child POS_ROOT_X must reflect final gp.x=130")
+            .that(ctx.getFloat(pRootX))
+            .isWithin(TOL)
+            .of(130f)
+
+        // Mid-way through the 400ms FADE_IN enter animation (t=2000), gp must remain anchored at
+        // (130, 65) rather than interpolating from stale (100, 40).
+        ctx.currentTime = 2000L
+        doc.paint(ctx, 0)
+        assertWithMessage("gp must stay at x=130 mid-enter (no bogus motion from stale x=100)")
+            .that(gp.x)
+            .isWithin(TOL)
+            .of(130f)
+        assertWithMessage("gp must stay at y=65 mid-enter (no bogus motion from stale y=40)")
+            .that(gp.y)
+            .isWithin(TOL)
+            .of(65f)
+        assertWithMessage("child POS_ROOT_X must stay 130 mid-enter")
+            .that(ctx.getFloat(pRootX))
+            .isWithin(TOL)
+            .of(130f)
+
+        // After enter animation finishes (t=2300), state settles and is quiescent.
+        ctx.currentTime = 2300L
+        doc.paint(ctx, 0)
+        assertThat(gp.mComponentAnimation).isNull()
+        assertThat(gp.x).isWithin(TOL).of(130f)
+        assertThat(gp.y).isWithin(TOL).of(65f)
+        assertQuiescent("twoPhaseReentrySnap", doc, ctx)
+    }
+
+    @Test
+    fun rootLayout_clearsDirtyBoundariesBeforeLayout_preservesPhase2Invalidation() {
+        fun runBeforeExitCompletionPass(useRootMeasure: Boolean) {
+            val ctx = WireTestContext()
+            ctx.mWidth = 200f
+            ctx.mHeight = 200f
+            ctx.currentTime = 1000L
+            ctx.isAnimationEnabled = true
+
+            val doc =
+                CoreDocument().apply {
+                    setMeasureVersion(LayoutManager.COMPOSITIONAL_MEASURE)
+                    setOptimizationLevel(CoreDocument.OPTIMIZATION_ALL)
+                }
+            ctx.mDocument = doc
+            val root = RootLayoutComponent(0)
+            root.setDocument(doc)
+
+            // Nested tight boundaries (outer -> container) so Phase-2 child/container
+            // invalidations register dirty boundaries on root without setting root.mNeedsMeasure.
+            val outer = BoxLayout(root, 1, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP)
+            outer.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 200f))
+            outer.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 200f))
+
+            val container =
+                ColumnLayout(outer, 2, -1, 0f, 0f, 0f, 0f, ColumnLayout.START, ColumnLayout.TOP, 0f)
+            container.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 200f))
+            container.mList.add(
+                HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 200f)
+            )
+
+            val child = BoxLayout(container, 3, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP)
+            child.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 80f))
+            child.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 40f))
+            child.mList.add(
+                AnimationSpec(
+                    10,
+                    200f,
+                    GeneralEasing.CUBIC_LINEAR,
+                    200f,
+                    GeneralEasing.CUBIC_LINEAR,
+                    AnimationSpec.ANIMATION.FADE_IN,
+                    AnimationSpec.ANIMATION.FADE_OUT,
+                    0,
+                    0,
+                    AnimationSpec.SEQUENCE.BEFORE,
+                    AnimationSpec.SEQUENCE.BEFORE,
+                )
+            )
+            child.inflate()
+
+            val sibling =
+                BoxLayout(container, 4, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP)
+            sibling.mList.add(AnimationSpec.DISABLED)
+            sibling.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 80f))
+            sibling.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 40f))
+            sibling.inflate()
+
+            container.mList.add(child)
+            container.mList.add(sibling)
+            container.inflate()
+            outer.mList.add(container)
+            outer.inflate()
+            root.mList.add(outer)
+            root.assignIds(-2)
+
+            // Frame 1: initial VISIBLE layout (sibling sits below child at y=40)
+            root.measure(ctx, 0f, 200f, 0f, 200f)
+            assertThat(sibling.y).isWithin(TOL).of(40f)
+
+            // Frame 2: transition child to GONE with BEFORE exit (holds layout while fading out)
+            ctx.currentTime = 1100L
+            child.setVisibility(Component.Visibility.GONE)
+            root.measure(ctx, 0f, 200f, 0f, 200f)
+            assertThat(child.mComponentAnimation).isNotNull()
+            assertThat(sibling.y).isWithin(TOL).of(40f)
+
+            // Frame 3 (t=1300): BEFORE exit completes during a full root pass and triggers Phase-2
+            // invalidation on container/outer. Clearing mDirtyBoundaries before layout() preserves
+            // those dirty boundaries so Phase-2 relayout runs and moves sibling to y=0.
+            ctx.currentTime = 1300L
+            if (useRootMeasure) {
+                root.measure(ctx, 0f, 200f, 0f, 200f)
+            } else {
+                root.mNeedsMeasure = true
+                root.layout(ctx)
+            }
+            val label = if (useRootMeasure) "root.measure" else "root.layout"
+            assertWithMessage("$label must preserve Phase-2 dirty boundaries from BEFORE exit")
+                .that(root.needsMeasure())
+                .isTrue()
+
+            // Phase-2 partial relayout reclaims child's space and moves sibling to y=0
+            root.layout(ctx)
+            assertWithMessage("$label Phase-2 relayout must move sibling to y=0")
+                .that(sibling.y)
+                .isWithin(TOL)
+                .of(0f)
+            assertThat(root.needsMeasure()).isFalse()
+        }
+
+        runBeforeExitCompletionPass(useRootMeasure = false)
+        runBeforeExitCompletionPass(useRootMeasure = true)
+    }
+
+    @Test
+    fun component_holdingBeforeEnter_syncsMeasurePassVisibility() {
+        val ctx = WireTestContext()
+        ctx.currentTime = 1000L
+        ctx.isAnimationEnabled = true
+
+        val doc =
+            CoreDocument().apply {
+                setMeasureVersion(LayoutManager.COMPOSITIONAL_MEASURE)
+                setOptimizationLevel(CoreDocument.OPTIMIZATION_ALL)
+            }
+        ctx.mDocument = doc
+        val root = RootLayoutComponent(0)
+        root.setDocument(doc)
+        val box = BoxLayout(root, 1, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP)
+        box.mList.add(
+            AnimationSpec(
+                20,
+                200f,
+                GeneralEasing.CUBIC_LINEAR,
+                200f,
+                GeneralEasing.CUBIC_LINEAR,
+                AnimationSpec.ANIMATION.FADE_IN,
+                AnimationSpec.ANIMATION.FADE_OUT,
+                0,
+                0,
+                AnimationSpec.SEQUENCE.BEFORE,
+                AnimationSpec.SEQUENCE.BEFORE,
+            )
+        )
+        box.inflate()
+        root.mList.add(box)
+        root.assignIds(-2)
+
+        val mp = MeasurePass()
+        // Initial frame: INVISIBLE
+        mp.get(box).apply {
+            x = 0f
+            y = 0f
+            w = 80f
+            h = 40f
+            visibility = Component.Visibility.INVISIBLE
+        }
+        box.setVisibility(Component.Visibility.INVISIBLE)
+        box.layout(ctx, mp)
+
+        // Move + flip INVISIBLE -> VISIBLE under BEFORE enter: during holdingBefore, MeasurePass
+        // entry still holds INVISIBLE while mScheduledVisibility is VISIBLE;
+        // applyCompositionalLayout
+        // must sync MeasurePass visibility to VISIBLE so cached ancestor relayouts don't see stale
+        // INVISIBLE and cancel the enter animation.
+        ctx.currentTime = 1100L
+        box.setVisibility(Component.Visibility.VISIBLE)
+        mp.get(box).apply {
+            x = 40f
+            y = 0f
+            w = 80f
+            h = 40f
+            visibility = Component.Visibility.INVISIBLE
+        }
+        box.applyCompositionalLayout(ctx, mp)
+        assertWithMessage("MeasurePass visibility must be synced to VISIBLE during holdingBefore")
+            .that(mp.get(box).visibility)
+            .isEqualTo(Component.Visibility.VISIBLE)
+    }
+
+    @Test
+    fun wireRoundTrip_dynamicDimensionInAndPaddingInsideGoneAncestor_invalidateOnReentry() {
+        val visVar = 820
+        val minWVar = 821
+        val padVar = 822
+
+        val buffer = newWireBuffer(400, 200)
+        val wb = buffer.buffer
+        IntegerConstant.apply(wb, visVar, Component.Visibility.VISIBLE)
+        FloatConstant.apply(wb, minWVar, 80f)
+        FloatConstant.apply(wb, padVar, 10f)
+
+        RootLayoutComponent.apply(wb, -1)
+        // Nested tight boundaries (outer id=8 -> inner id=9) so toggling col 10 runs a partial
+        // relayout without escalating to root (which would wipe MeasurePass caches on descendants).
+        BoxLayout.apply(wb, 8, -1, BoxLayout.START, BoxLayout.TOP)
+        WidthModifierOperation.apply(wb, DimensionModifierOperation.Type.EXACT.ordinal, 400f)
+        HeightModifierOperation.apply(wb, DimensionModifierOperation.Type.EXACT.ordinal, 200f)
+        LayoutComponentContent.apply(wb, -1)
+        BoxLayout.apply(wb, 9, -1, BoxLayout.START, BoxLayout.TOP)
+        WidthModifierOperation.apply(wb, DimensionModifierOperation.Type.EXACT.ordinal, 400f)
+        HeightModifierOperation.apply(wb, DimensionModifierOperation.Type.EXACT.ordinal, 200f)
+        LayoutComponentContent.apply(wb, -1)
+        // Outer container toggled GONE -> VISIBLE (id=10)
+        ColumnLayout.apply(wb, 10, -1, ColumnLayout.START, ColumnLayout.TOP, 0f)
+        ComponentVisibilityOperation.apply(wb, visVar)
+        LayoutComponentContent.apply(wb, -1)
+
+        // Child 11: variable WidthIn min width
+        BoxLayout.apply(wb, 11, -1, BoxLayout.START, BoxLayout.TOP)
+        WidthInModifierOperation.apply(wb, Utils.asNan(minWVar), 300f)
+        HeightModifierOperation.apply(wb, DimensionModifierOperation.Type.EXACT.ordinal, 40f)
+        LayoutComponentContent.apply(wb, -1)
+        ContainerEnd.apply(wb)
+        ContainerEnd.apply(wb)
+
+        // Child 12: variable Padding left around inner box 13
+        BoxLayout.apply(wb, 12, -1, BoxLayout.START, BoxLayout.TOP)
+        WidthModifierOperation.apply(wb, DimensionModifierOperation.Type.EXACT.ordinal, 200f)
+        HeightModifierOperation.apply(wb, DimensionModifierOperation.Type.EXACT.ordinal, 40f)
+        PaddingModifierOperation.apply(wb, Utils.asNan(padVar), 0f, 0f, 0f)
+        LayoutComponentContent.apply(wb, -1)
+        BoxLayout.apply(wb, 13, -1, BoxLayout.START, BoxLayout.TOP)
+        WidthModifierOperation.apply(wb, DimensionModifierOperation.Type.EXACT.ordinal, 20f)
+        HeightModifierOperation.apply(wb, DimensionModifierOperation.Type.EXACT.ordinal, 20f)
+        LayoutComponentContent.apply(wb, -1)
+        ContainerEnd.apply(wb)
+        ContainerEnd.apply(wb)
+        ContainerEnd.apply(wb) // child 12 content
+        ContainerEnd.apply(wb) // child 12
+
+        ContainerEnd.apply(wb) // col 10 content
+        ContainerEnd.apply(wb) // col 10
+        ContainerEnd.apply(wb) // box 9 content
+        ContainerEnd.apply(wb) // box 9
+        ContainerEnd.apply(wb) // box 8 content
+        ContainerEnd.apply(wb) // box 8
+        ContainerEnd.apply(wb) // root
+
+        val doc = CoreDocument()
+        doc.initFromBuffer(buffer)
+        val ctx = WireTestContext()
+        ctx.mWidth = 400f
+        ctx.mHeight = 200f
+        ctx.isAnimationEnabled = false
+        doc.initializeContext(ctx)
+        doc.applyDataOperations(ctx)
+        doc.measure(ctx, 0f, 400f, 0f, 200f)
+        doc.paint(ctx, 0)
+
+        val c11 = doc.getComponent(11) as LayoutComponent
+        val c12 = doc.getComponent(12) as LayoutComponent
+        val c13 = doc.getComponent(13) as LayoutComponent
+        assertThat(c11.width).isWithin(TOL).of(80f)
+        assertThat(c12.paddingLeft).isWithin(TOL).of(10f)
+        assertThat(c13.x).isWithin(TOL).of(0f)
+        assertQuiescent("dimInAndPadding frame1", doc, ctx)
+
+        // Frame 2: direct dynamic update while visible must apply on the same frame
+        ctx.loadFloat(minWVar, 110f)
+        ctx.loadFloat(padVar, 20f)
+        doc.paint(ctx, 0)
+        assertWithMessage("WidthIn min must update on same frame when visible")
+            .that(c11.width)
+            .isWithin(TOL)
+            .of(110f)
+        assertWithMessage("Padding left must update on same frame when visible")
+            .that(c12.paddingLeft)
+            .isWithin(TOL)
+            .of(20f)
+        assertThat(doc.needsMeasure()).isFalse()
+        assertQuiescent("dimInAndPadding frame2", doc, ctx)
+
+        // Frame 3-4: hide ancestor (GONE), update both variable modifiers while hidden, then show
+        // again under partial relayout (MeasurePass caches on c11/c12 remain intact)
+        ctx.loadInteger(visVar, Component.Visibility.GONE)
+        doc.paint(ctx, 0)
+        ctx.loadFloat(minWVar, 140f)
+        ctx.loadFloat(padVar, 30f)
+        ctx.loadInteger(visVar, Component.Visibility.VISIBLE)
+        doc.paint(ctx, 0)
+
+        assertWithMessage(
+                "WidthIn min must update on GONE->VISIBLE re-entry instead of hitting cache"
+            )
+            .that(c11.width)
+            .isWithin(TOL)
+            .of(140f)
+        assertWithMessage(
+                "Padding left must update on GONE->VISIBLE re-entry instead of hitting cache"
+            )
+            .that(c12.paddingLeft)
+            .isWithin(TOL)
+            .of(30f)
+        assertThat(doc.needsMeasure()).isFalse()
+        assertQuiescent("dimInAndPadding frame4", doc, ctx)
     }
 
     companion object {

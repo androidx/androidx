@@ -92,6 +92,7 @@ public class RootLayoutComponent extends Component {
 
     private final java.util.ArrayList<Component> mDirtyBoundaries = new java.util.ArrayList<>();
     private final java.util.ArrayList<Component> mDirtyBoundaryQueue = new java.util.ArrayList<>();
+    private final java.util.ArrayList<Component> mPartialLayoutRoots = new java.util.ArrayList<>();
 
     /** Register a dirty boundary component for incremental measurement. */
     public void registerDirtyBoundary(@NonNull Component boundary) {
@@ -195,6 +196,10 @@ public class RootLayoutComponent extends Component {
         }
         mDirtyBoundaries.clear();
 
+        // Phase 1: measure and escalate without running layout() yet, so a descendant boundary
+        // never commits stale (x, y) or transitions mLayoutVisibility / ComponentAnimation twice
+        // in the same frame when an ancestor boundary is also queued or escalated.
+        mPartialLayoutRoots.clear();
         boolean needFullRootLayout = false;
         int index = 0;
         while (index < mDirtyBoundaryQueue.size()) {
@@ -233,19 +238,19 @@ public class RootLayoutComponent extends Component {
                         boundary.getLastMinH(),
                         boundary.getLastMaxH(),
                         measurePass);
-                boundary.layout(context, measurePass);
             } finally {
                 context.mViewportWidth = savedViewportWidth;
                 context.mViewportHeight = savedViewportHeight;
             }
 
+            ComponentMeasure measured = measurePass.get(boundary);
             float newAlign =
                     alignBy != null ? alignBy.getValue(context.getPaintContext()) : Float.NaN;
             boolean alignChanged = alignBy != null && Float.compare(oldAlign, newAlign) != 0;
             boolean changed =
-                    boundary.getLayoutWidth() != oldWidth
-                            || boundary.getLayoutHeight() != oldHeight
-                            || boundary.isLayoutSelfHidden() != oldSelfHidden
+                    measured.getW() != oldWidth
+                            || measured.getH() != oldHeight
+                            || measured.isSelfHidden() != oldSelfHidden
                             || alignChanged;
             if (changed) {
                 Component p = boundary.getParent();
@@ -264,14 +269,51 @@ public class RootLayoutComponent extends Component {
                     needFullRootLayout = true;
                     break;
                 }
+            } else if (!mPartialLayoutRoots.contains(boundary)) {
+                mPartialLayoutRoots.add(boundary);
             }
         }
         mDirtyBoundaryQueue.clear();
-        measurePass.setContext(null);
         if (needFullRootLayout) {
+            mPartialLayoutRoots.clear();
+            measurePass.setContext(null);
             mNeedsMeasure = true;
             layout(context);
+            return;
         }
+        // Phase 2: lay out only top-most surviving boundaries so each dirty subtree runs
+        // layout() once with final ancestor positions.
+        for (int i = 0; i < mPartialLayoutRoots.size(); i++) {
+            Component boundary = mPartialLayoutRoots.get(i);
+            if (!hasProperAncestorIn(boundary, mPartialLayoutRoots)) {
+                float savedViewportWidth = context.mViewportWidth;
+                float savedViewportHeight = context.mViewportHeight;
+                context.mViewportWidth = boundary.getLastViewportWidth();
+                context.mViewportHeight = boundary.getLastViewportHeight();
+                try {
+                    boundary.layout(context, measurePass);
+                } finally {
+                    context.mViewportWidth = savedViewportWidth;
+                    context.mViewportHeight = savedViewportHeight;
+                }
+            }
+        }
+        mPartialLayoutRoots.clear();
+        measurePass.setContext(null);
+    }
+
+    private static boolean hasProperAncestorIn(
+            @NonNull Component component, @NonNull List<Component> candidates) {
+        Component p = component.getParent();
+        while (p != null) {
+            for (int i = 0; i < candidates.size(); i++) {
+                if (candidates.get(i) == p) {
+                    return true;
+                }
+            }
+            p = p.getParent();
+        }
+        return false;
     }
 
     private static boolean containsFrom(
@@ -429,6 +471,7 @@ public class RootLayoutComponent extends Component {
             DebugLog.clear();
         }
         mNeedsMeasure = false;
+        mDirtyBoundaries.clear();
         context.mLastComponent = this;
         float newWidth = context.mWidth;
         float newHeight = context.mHeight;
@@ -463,7 +506,6 @@ public class RootLayoutComponent extends Component {
         mHasRootTargetSize = true;
 
         layout(context, measurePass);
-        mDirtyBoundaries.clear();
         measurePass.setContext(null);
         if (context.isLayoutDebug()) {
             DebugLog.display();
@@ -478,6 +520,7 @@ public class RootLayoutComponent extends Component {
             float minHeight,
             float maxHeight) {
         mNeedsMeasure = false;
+        mDirtyBoundaries.clear();
         context.mLastComponent = this;
         float newWidth = context.mWidth;
         float newHeight = context.mHeight;
@@ -536,7 +579,6 @@ public class RootLayoutComponent extends Component {
         mHasRootTargetSize = true;
 
         layout(context, measurePass);
-        mDirtyBoundaries.clear();
         measurePass.setContext(null);
     }
 

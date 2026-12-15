@@ -277,6 +277,14 @@ public class PaddingModifierOperation extends Operation
     }
 
     @Override
+    public void markDirty() {
+        super.markDirty();
+        if (mParent != null && mParent.isCompositionalMeasure()) {
+            mParent.invalidateMeasure();
+        }
+    }
+
+    @Override
     public void updateVariables(@NonNull RemoteContext context) {
         float prevL = mLeftValue;
         float prevT = mTopValue;
@@ -305,7 +313,11 @@ public class PaddingModifierOperation extends Operation
                         || prevT != mTopValue
                         || prevR != mRightValue
                         || prevB != mBottomValue)) {
-            mParent.onPaddingUpdated();
+            if (!mParent.needsMeasure()) {
+                mParent.onPaddingUpdated();
+            } else {
+                mParent.updatePaddingFromModifiers();
+            }
         }
     }
 }
