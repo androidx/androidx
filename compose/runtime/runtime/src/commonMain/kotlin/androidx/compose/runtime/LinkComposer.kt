@@ -1340,7 +1340,7 @@ internal class LinkComposer(
                     it.apply {
                         changeListWriter.updateRememberOrdering(
                             holder = it.asLinkRememberObserverHolder(),
-                            after = readerTable.addressSpace.anchorOfAddress(lastPlacedChildGroup),
+                            after = lastPlacedChildAnchor(),
                         )
                     }
                 } else it
@@ -1659,7 +1659,10 @@ internal class LinkComposer(
                 insertFixups.endNodeInsert()
                 expectedNodeCount = 1
             }
-            lastPlacedChildGroup = builder.parentGroup
+            // Negate to indicate that the last placed child is in the builder's address space,
+            // which might be different from the reader's. Offset to avoid colliding with
+            // NULL_ADDRESS. The reverse is done in lastPlacedChildAnchor().
+            lastPlacedChildGroup = -(builder.parentGroup + 1)
             reader.endEmpty()
             builder.endGroup()
             if (!reader.inEmpty) {
@@ -2700,7 +2703,7 @@ internal class LinkComposer(
                 val holder =
                     LinkRememberObserverHolder(
                         wrapped = value,
-                        after = readerTable.addressSpace.anchorOfAddress(lastPlacedChildGroup),
+                        after = lastPlacedChildAnchor(),
                     )
                 if (inserting) changeListWriter.remember(holder)
                 abandonSet.add(value)
@@ -2708,6 +2711,18 @@ internal class LinkComposer(
                 holder
             } else value
         updateValue(toStore)
+    }
+
+    private fun lastPlacedChildAnchor(): LinkAnchor {
+        // `lastPlacedChildGroup` is negative to indicate that the group is in the builder, which
+        // may have a different address space. Addresses from the builder are also offset to
+        // ensure that group address 1 isn't mistakenly treated as NULL_ADDRESS.
+        val lastPlacedChildGroup = lastPlacedChildGroup
+        return if (lastPlacedChildGroup < NULL_ADDRESS) {
+            builder.table.addressSpace.anchorOfAddress(-lastPlacedChildGroup - 1)
+        } else {
+            readerTable.addressSpace.anchorOfAddress(lastPlacedChildGroup)
+        }
     }
 
     private fun updateChildNodeCount(virtualGroup: VirtualGroupHandle, count: Int) {
