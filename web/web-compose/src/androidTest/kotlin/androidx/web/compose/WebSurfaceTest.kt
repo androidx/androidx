@@ -31,6 +31,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
+import android.webkit.WebChromeClient
+import android.webkit.WebChromeClient.CustomViewCallback
 import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
@@ -2314,6 +2316,61 @@ class WebSurfaceTest {
             showSurface = true
         }
         composeTestRule.runOnIdle { assertEquals(1, factoryCalls) }
+    }
+
+    @Test
+    @Suppress("DEPRECATION") // setWebChromeClient
+    fun testPageGoesFullscreenInCustomViewAndBack() {
+        var customView by mutableStateOf<Pair<View, CustomViewCallback>?>(null)
+        lateinit var bridge: WebViewBridge
+        composeTestRule.setContent {
+            val shown = customView
+            if (shown == null) {
+                WebSurface(
+                    content = webContent,
+                    modifier = Modifier.size(150.dp).testTag("surface"),
+                    bridgeFactory = { context ->
+                        WebViewBridge(context).apply {
+                            bridge = this
+                            setWebChromeClient(
+                                object : WebChromeClient() {
+                                    override fun onShowCustomView(
+                                        view: View,
+                                        callback: CustomViewCallback,
+                                    ) {
+                                        customView = view to callback
+                                    }
+
+                                    override fun onHideCustomView() {
+                                        customView = null
+                                    }
+                                }
+                            )
+                        }
+                    },
+                )
+            } else {
+                AndroidView(factory = { shown.first }, modifier = Modifier.fillMaxSize())
+            }
+        }
+        bridge.loadHtml(
+            """
+            <html>
+            <body style='margin:0;' onclick='document.body.requestFullscreen()'>
+                <div style='width:100vw;height:100vh;'></div>
+            </body>
+            </html>
+            """
+        )
+        assumeTrue(bridge.evaluateJs("document.fullscreenEnabled") == "true")
+        val fullscreenBridge = bridge
+
+        composeTestRule.onNodeWithTag("surface").performClick()
+        composeTestRule.waitUntil(TIMEOUT_MS) { customView?.first?.isAttachedToWindow == true }
+
+        composeTestRule.runOnIdle { checkNotNull(customView).second.onCustomViewHidden() }
+        composeTestRule.waitUntil(TIMEOUT_MS) { customView == null && bridge !== fullscreenBridge }
+        assertEquals("false", bridge.evaluateJs("document.fullscreenElement !== null"))
     }
 
     private fun obtainDragEvent(action: Int, x: Float, y: Float): DragEvent {

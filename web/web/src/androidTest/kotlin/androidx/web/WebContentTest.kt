@@ -17,6 +17,7 @@
 package androidx.web
 
 import android.content.ComponentCallbacks
+import android.content.Context
 import android.content.ContextWrapper
 import android.os.Bundle
 import android.view.ContextThemeWrapper
@@ -29,15 +30,20 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.lang.ref.WeakReference
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.function.Function
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.chromium.support_lib_boundary.web.WebContentBoundaryInterface
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -825,6 +831,66 @@ class WebContentTest {
                     }
                 assertEquals(OTHER_URL, view.url)
             }
+        }
+    }
+
+    @Test
+    fun testContextCleanupWaitsForFullscreenToExit() {
+        val isFullscreen = MutableStateFlow(false)
+        val webContent = WebContent(FakeWebContentBoundary(), isFullscreen = isFullscreen)
+        launch<TestActivity>().use { scenario ->
+            scenario.onActivity { activity ->
+                webContent.use { content ->
+                    lateinit var attachedContext: ContextWrapper
+                    content.attach(activity) { context ->
+                        attachedContext = context as ContextWrapper
+                        WebContentView(context)
+                    }
+
+                    isFullscreen.value = true
+                    content.detach()
+                    assertSame(activity, attachedContext.baseContext)
+
+                    isFullscreen.value = false
+                    assertNotSame(activity, attachedContext.baseContext)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun testCloseCleansUpDeferredFullscreenContext() {
+        val isFullscreen = MutableStateFlow(false)
+        val webContent = WebContent(FakeWebContentBoundary(), isFullscreen = isFullscreen)
+        launch<TestActivity>().use { scenario ->
+            scenario.onActivity { activity ->
+                lateinit var attachedContext: ContextWrapper
+                webContent.attach(activity) { context ->
+                    attachedContext = context as ContextWrapper
+                    WebContentView(context)
+                }
+
+                isFullscreen.value = true
+                webContent.detach()
+                assertSame(activity, attachedContext.baseContext)
+
+                webContent.close()
+                assertNotSame(activity, attachedContext.baseContext)
+            }
+        }
+    }
+
+    private class FakeWebContentBoundary : WebContentBoundaryInterface {
+        private val views = mutableListOf<WebView>()
+
+        override fun <T : WebView> executeViewFactory(
+            baseContext: Context,
+            factory: Function<Context, T>,
+        ): T = factory.apply(baseContext).also(views::add)
+
+        override fun destroy() {
+            views.forEach(WebView::destroy)
+            views.clear()
         }
     }
 }

@@ -29,7 +29,16 @@ import androidx.web.WebGlueCommunicator.asProxy
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Proxy
 import java.util.function.BiConsumer
+import java.util.function.Consumer
 import java.util.function.Function
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.chromium.support_lib_boundary.web.WebContentBoundaryInterface
 import org.chromium.support_lib_boundary.web.WebContentConfig
 
@@ -88,6 +97,7 @@ internal constructor(
     private val boundaryInterface: WebContentBoundaryInterface,
     private val useMutableContextWrapper: Boolean = true,
     private var initialUrl: String? = null,
+    private val isFullscreen: StateFlow<Boolean> = MutableStateFlow(false),
 ) : AutoCloseable {
 
     internal fun getInvocationHandler(): InvocationHandler =
@@ -97,6 +107,7 @@ internal constructor(
     private var isDestroyed: Boolean = false
     private var currentView: WebContentView? = null
     private var currentContext: Context? = null
+    private val contextCleanUps = CoroutineScope(Dispatchers.Unconfined)
 
     /** Returns whether this [WebContent] is currently attached to a [WebContentView]. */
     @InternalWebApi
@@ -213,6 +224,7 @@ internal constructor(
             boundaryInterface.destroy()
         } finally {
             isDestroyed = true
+            contextCleanUps.cancel()
             cleanUpContext(currentContext)
             currentView = null
             currentContext = null
@@ -244,8 +256,14 @@ internal constructor(
         isDetached = nextView is DetachedWebContentView
         // Clean up the previous context only after executeViewFactory() finishes, so Chromium's
         // detach/adopt teardown still observes the original Activity (e.g. when unregistering
-        // ComponentCallbacks).
-        cleanUpContext(previousContext)
+        // ComponentCallbacks), and only once the page has left fullscreen.
+        contextCleanUps.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                isFullscreen.first { !it }
+            } finally {
+                cleanUpContext(previousContext)
+            }
+        }
         loadInitialUrlIfPending(nextView)
         return nextView
     }
@@ -301,18 +319,31 @@ internal constructor(
             WebFeature.checkSupported(WebFeature.WEB_CONTENT)
         }
 
-        private fun transfer(chromiumConfig: BiConsumer<@WebContentConfig Int, Any>) {
+        private fun transfer(
+            chromiumConfig: BiConsumer<@WebContentConfig Int, Any>,
+            isFullscreen: MutableStateFlow<Boolean>,
+        ) {
             // Transfer config fields to Chromium.
+            chromiumConfig.accept(
+                WebContentConfig.FULLSCREEN_LISTENER,
+                Consumer<Boolean> { isFullscreen.value = it },
+            )
         }
 
         /** Builds a [WebContent] instance. */
         public fun build(): WebContent {
+            val isFullscreen = MutableStateFlow(false)
             val contentBoundary =
                 WebGlueCommunicator.factory
-                    .buildWebContent(::transfer)
+                    .buildWebContent { transfer(it, isFullscreen) }
                     .asProxy<WebContentBoundaryInterface>()
 
-            return WebContent(contentBoundary, useMutableContextWrapper, initialUrl)
+            return WebContent(
+                contentBoundary,
+                useMutableContextWrapper,
+                initialUrl,
+                isFullscreen,
+            )
         }
     }
 }
