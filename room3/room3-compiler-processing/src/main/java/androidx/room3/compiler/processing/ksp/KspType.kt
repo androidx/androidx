@@ -17,7 +17,6 @@
 package androidx.room3.compiler.processing.ksp
 
 import androidx.room3.compiler.codegen.XTypeName
-import androidx.room3.compiler.processing.XEquality
 import androidx.room3.compiler.processing.XNullability
 import androidx.room3.compiler.processing.XType
 import androidx.room3.compiler.processing.XTypeArgument
@@ -53,7 +52,7 @@ internal abstract class KspType(
     /** Type resolver to convert KSType into its JVM representation. */
     val scope: KSTypeVarianceResolverScope?,
     val knownTypeName: Lazy<XTypeName>? = null,
-) : KspAnnotated(env), XType, XEquality {
+) : KspAnnotated(env), XType {
     val ksType by lazy {
         if (originalKSType.declaration is KSTypeAlias) {
             originalKSType.replaceTypeAliases(env.resolver)
@@ -353,14 +352,13 @@ internal abstract class KspType(
         return ksType == other.ksType
     }
 
-    override val equalityItems: Array<out Any?> by lazy { arrayOf(ksType) }
-
     override fun equals(other: Any?): Boolean {
-        return XEquality.equals(this, other)
+        if (this === other) return true
+        return other is KspType && other !is KspTypeVariableType && ksType == other.ksType
     }
 
     override fun hashCode(): Int {
-        return XEquality.hashCode(equalityItems)
+        return ksType.hashCode()
     }
 
     override fun toString(): String {

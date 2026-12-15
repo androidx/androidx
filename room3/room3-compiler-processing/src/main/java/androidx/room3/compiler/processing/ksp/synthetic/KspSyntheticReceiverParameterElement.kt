@@ -17,7 +17,6 @@
 package androidx.room3.compiler.processing.ksp.synthetic
 
 import androidx.room3.compiler.processing.XAnnotated
-import androidx.room3.compiler.processing.XEquality
 import androidx.room3.compiler.processing.XExecutableParameterElement
 import androidx.room3.compiler.processing.XMemberContainer
 import androidx.room3.compiler.processing.XType
@@ -35,7 +34,6 @@ internal class KspSyntheticReceiverParameterElement(
     val receiverType: KSTypeReference,
 ) :
     XExecutableParameterElement,
-    XEquality,
     XAnnotated by KspAnnotated.create(
         env = env,
         delegate = receiverType, // for @receiver use-site annotations
@@ -56,8 +54,6 @@ internal class KspSyntheticReceiverParameterElement(
     }
 
     override val jvmName = name
-
-    override val equalityItems: Array<out Any?> by lazy { arrayOf(enclosingElement, receiverType) }
 
     override val hasDefaultValue: Boolean
         get() = false
@@ -109,7 +105,10 @@ internal class KspSyntheticReceiverParameterElement(
     }
 
     override fun equals(other: Any?): Boolean {
-        return XEquality.equals(this, other)
+        if (this === other) return true
+        return other is KspSyntheticReceiverParameterElement &&
+            enclosingElement == other.enclosingElement &&
+            receiverType == other.receiverType
     }
 
     override fun toString(): String {
@@ -117,6 +116,6 @@ internal class KspSyntheticReceiverParameterElement(
     }
 
     override fun hashCode(): Int {
-        return XEquality.hashCode(equalityItems)
+        return 31 * enclosingElement.hashCode() + receiverType.hashCode()
     }
 }

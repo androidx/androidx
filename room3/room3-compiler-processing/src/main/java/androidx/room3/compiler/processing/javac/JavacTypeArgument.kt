@@ -17,7 +17,6 @@
 package androidx.room3.compiler.processing.javac
 
 import androidx.room3.compiler.codegen.XTypeName
-import androidx.room3.compiler.processing.XEquality
 import androidx.room3.compiler.processing.XNullability
 import androidx.room3.compiler.processing.XType
 import androidx.room3.compiler.processing.XTypeArgument
@@ -35,7 +34,7 @@ internal class JavacTypeArgument(
     val typeMirror: TypeMirror,
     kotlinType: KmBaseTypeContainer? = null,
     elementNullability: XNullability? = null,
-) : XTypeArgument, XEquality {
+) : XTypeArgument {
 
     override val type: JavacType by lazy {
         when (variance) {
@@ -69,14 +68,13 @@ internal class JavacTypeArgument(
         )
     }
 
-    override val equalityItems: Array<out Any?> by lazy { arrayOf(typeMirror) }
-
     override fun equals(other: Any?): Boolean {
-        return XEquality.equals(this, other)
+        if (this === other) return true
+        return other is JavacTypeArgument && typeMirror == other.typeMirror
     }
 
     override fun hashCode(): Int {
-        return XEquality.hashCode(equalityItems)
+        return typeMirror.hashCode()
     }
 
     override fun toString(): String {

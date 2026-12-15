@@ -19,7 +19,6 @@ package androidx.room3.compiler.processing.javac
 import androidx.room3.compiler.codegen.XTypeName
 import androidx.room3.compiler.processing.InternalXAnnotated
 import androidx.room3.compiler.processing.XAnnotation
-import androidx.room3.compiler.processing.XEquality
 import androidx.room3.compiler.processing.XNullability
 import androidx.room3.compiler.processing.XRawType
 import androidx.room3.compiler.processing.XType
@@ -39,7 +38,7 @@ internal abstract class JavacType(
     internal val env: JavacProcessingEnv,
     open val typeMirror: TypeMirror,
     internal val maybeNullability: XNullability?,
-) : XType, XEquality, InternalXAnnotated {
+) : XType, InternalXAnnotated {
 
     // Kotlin type information about the type if this type is driven from Kotlin code.
     abstract val kotlinType: KmBaseTypeContainer?
@@ -128,11 +127,12 @@ internal abstract class JavacType(
     }
 
     override fun equals(other: Any?): Boolean {
-        return XEquality.equals(this, other)
+        if (this === other) return true
+        return other is JavacType && typeMirror == other.typeMirror
     }
 
     override fun hashCode(): Int {
-        return XEquality.hashCode(equalityItems)
+        return typeMirror.hashCode()
     }
 
     override fun defaultValue(): String {

@@ -19,7 +19,6 @@ package androidx.room3.compiler.processing.javac
 import androidx.room3.compiler.processing.InternalXAnnotated
 import androidx.room3.compiler.processing.XAnnotation
 import androidx.room3.compiler.processing.XElement
-import androidx.room3.compiler.processing.XEquality
 import androidx.room3.compiler.processing.XHasModifiers
 import androidx.room3.compiler.processing.javac.kotlin.KmData
 import androidx.room3.compiler.processing.javac.kotlin.KmVisibility
@@ -36,7 +35,7 @@ import kotlin.reflect.KClass
 internal abstract class JavacElement(
     internal val env: JavacProcessingEnv,
     open val element: Element,
-) : XElement, XEquality, InternalXAnnotated, XHasModifiers {
+) : XElement, InternalXAnnotated, XHasModifiers {
 
     abstract val kotlinMetadata: KmData?
 
@@ -88,14 +87,13 @@ internal abstract class JavacElement(
         return element.toString()
     }
 
-    final override val equalityItems: Array<out Any?> by lazy { arrayOf(element) }
-
     override fun equals(other: Any?): Boolean {
-        return XEquality.equals(this, other)
+        if (this === other) return true
+        return other is JavacElement && element == other.element
     }
 
     override fun hashCode(): Int {
-        return XEquality.hashCode(equalityItems)
+        return element.hashCode()
     }
 
     override fun kindName(): String {

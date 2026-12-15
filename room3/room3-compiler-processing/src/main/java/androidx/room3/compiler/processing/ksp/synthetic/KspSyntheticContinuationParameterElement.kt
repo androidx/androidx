@@ -17,7 +17,6 @@
 package androidx.room3.compiler.processing.ksp.synthetic
 
 import androidx.room3.compiler.processing.XAnnotated
-import androidx.room3.compiler.processing.XEquality
 import androidx.room3.compiler.processing.XExecutableParameterElement
 import androidx.room3.compiler.processing.XMemberContainer
 import androidx.room3.compiler.processing.XType
@@ -41,7 +40,6 @@ internal class KspSyntheticContinuationParameterElement(
     override val enclosingElement: KspMethodElement,
 ) :
     XExecutableParameterElement,
-    XEquality,
     XAnnotated by KspAnnotated.create(
         env = env,
         delegate = null, // does not matter, this is synthetic and has no annotations.
@@ -68,8 +66,6 @@ internal class KspSyntheticContinuationParameterElement(
     }
 
     override val jvmName = name
-
-    override val equalityItems: Array<out Any?> by lazy { arrayOf(PARAM_NAME, enclosingElement) }
 
     override val hasDefaultValue: Boolean
         get() = false
@@ -133,11 +129,13 @@ internal class KspSyntheticContinuationParameterElement(
     }
 
     override fun equals(other: Any?): Boolean {
-        return XEquality.equals(this, other)
+        if (this === other) return true
+        return other is KspSyntheticContinuationParameterElement &&
+            enclosingElement == other.enclosingElement
     }
 
     override fun hashCode(): Int {
-        return XEquality.hashCode(equalityItems)
+        return enclosingElement.hashCode()
     }
 
     override fun toString(): String {

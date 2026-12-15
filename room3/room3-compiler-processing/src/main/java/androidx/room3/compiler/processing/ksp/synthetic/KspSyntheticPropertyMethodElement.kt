@@ -17,7 +17,6 @@
 package androidx.room3.compiler.processing.ksp.synthetic
 
 import androidx.room3.compiler.processing.XAnnotated
-import androidx.room3.compiler.processing.XEquality
 import androidx.room3.compiler.processing.XExecutableParameterElement
 import androidx.room3.compiler.processing.XHasModifiers
 import androidx.room3.compiler.processing.XMemberContainer
@@ -63,20 +62,13 @@ internal sealed class KspSyntheticPropertyMethodElement(
     val prop: KspPropertyElement,
     val isSyntheticStatic: Boolean,
     open val accessor: KSPropertyAccessor,
-) :
-    XMethodElement,
-    XEquality,
-    XHasModifiers by KspHasModifiers.create(accessor, isSyntheticStatic) {
+) : XMethodElement, XHasModifiers by KspHasModifiers.create(accessor, isSyntheticStatic) {
 
     override val propertyName = prop.name
 
     @OptIn(KspExperimental::class)
     override val jvmName: String by lazy {
         env.resolver.getJvmName(accessor) ?: error("Cannot find the name for accessor $accessor")
-    }
-
-    override val equalityItems: Array<out Any?> by lazy {
-        arrayOf(prop, accessor, isSyntheticStatic)
     }
 
     // NOTE: modifiers of the property are not necessarily my modifiers.
@@ -162,11 +154,18 @@ internal sealed class KspSyntheticPropertyMethodElement(
     }
 
     override fun equals(other: Any?): Boolean {
-        return XEquality.equals(this, other)
+        if (this === other) return true
+        return other is KspSyntheticPropertyMethodElement &&
+            prop == other.prop &&
+            accessor == other.accessor &&
+            isSyntheticStatic == other.isSyntheticStatic
     }
 
     override fun hashCode(): Int {
-        return XEquality.hashCode(equalityItems)
+        var result = prop.hashCode()
+        result = 31 * result + accessor.hashCode()
+        result = 31 * result + isSyntheticStatic.hashCode()
+        return result
     }
 
     override fun toString(): String {

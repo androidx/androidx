@@ -17,7 +17,6 @@
 package androidx.room3.compiler.processing.ksp
 
 import androidx.room3.compiler.codegen.XTypeName
-import androidx.room3.compiler.processing.XEquality
 import androidx.room3.compiler.processing.XType
 import androidx.room3.compiler.processing.XTypeArgument
 import androidx.room3.compiler.processing.XVariance
@@ -29,7 +28,7 @@ private constructor(
     val env: KspProcessingEnv,
     val ksTypeArgument: KSTypeArgument,
     val knownTypeName: Lazy<XTypeName>? = null,
-) : XTypeArgument, XEquality {
+) : XTypeArgument {
 
     override val type: KspType by lazy {
         val ksType =
@@ -63,14 +62,13 @@ private constructor(
         return KspTypeArgument(env, ksTypeArgument, lazy { knownTypeName() })
     }
 
-    override val equalityItems: Array<out Any?> by lazy { arrayOf(variance, type) }
-
     override fun equals(other: Any?): Boolean {
-        return XEquality.equals(this, other)
+        if (this === other) return true
+        return other is KspTypeArgument && variance == other.variance && type == other.type
     }
 
     override fun hashCode(): Int {
-        return XEquality.hashCode(equalityItems)
+        return 31 * variance.hashCode() + type.hashCode()
     }
 
     override fun toString(): String {
