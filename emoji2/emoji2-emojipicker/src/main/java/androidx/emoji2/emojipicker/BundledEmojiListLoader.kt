@@ -44,20 +44,32 @@ internal object BundledEmojiListLoader {
     private var emojiVariantsLookup: Map<String, List<String>>? = null
 
     internal suspend fun load(context: Context) {
+        // Read whether EmojiCompat is loaded only once. It can finish loading during this load,
+        // and the emoji that were picked and filtered without it must not be cached under the
+        // file names for the emoji that were loaded with it, or the other way around.
+        val emojiCompatLoaded = EmojiPickerView.emojiCompatLoaded
+        val isEmoji12Supported = UnicodeRenderableManager.isEmoji12Supported(emojiCompatLoaded)
         val categoryNames = context.resources.getStringArray(R.array.category_names)
         val categoryHeaderIconIds =
             context.resources.obtainTypedArray(R.array.emoji_categories_icons).use { typedArray ->
                 IntArray(typedArray.length()) { typedArray.getResourceId(it, 0) }
             }
         val resources =
-            if (UnicodeRenderableManager.isEmoji12Supported())
-                R.array.emoji_by_category_raw_resources_gender_inclusive
+            if (isEmoji12Supported) R.array.emoji_by_category_raw_resources_gender_inclusive
             else R.array.emoji_by_category_raw_resources
         val emojiFileCache = FileCache.getInstance(context)
 
         categorizedEmojiData =
             context.resources.obtainTypedArray(resources).use { ta ->
-                loadEmoji(ta, categoryHeaderIconIds, categoryNames, emojiFileCache, context)
+                loadEmoji(
+                    ta,
+                    categoryHeaderIconIds,
+                    categoryNames,
+                    emojiFileCache,
+                    context,
+                    emojiCompatLoaded,
+                    isEmoji12Supported,
+                )
             }
         emojiVariantsLookup =
             categorizedEmojiData!!
@@ -89,13 +101,15 @@ internal object BundledEmojiListLoader {
         categoryNames: Array<String>,
         emojiFileCache: FileCache,
         context: Context,
+        emojiCompatLoaded: Boolean,
+        isEmoji12Supported: Boolean,
     ): List<EmojiDataCategory> = coroutineScope {
         (0 until ta.length())
             .map {
                 async {
                     emojiFileCache
-                        .getOrPut(getCacheFileName(it)) {
-                            loadSingleCategory(context, ta.getResourceId(it, 0))
+                        .getOrPut(getCacheFileName(it, emojiCompatLoaded, isEmoji12Supported)) {
+                            loadSingleCategory(context, ta.getResourceId(it, 0), emojiCompatLoaded)
                         }
                         .let { data ->
                             EmojiDataCategory(categoryHeaderIconIds[it], categoryNames[it], data)
@@ -105,15 +119,21 @@ internal object BundledEmojiListLoader {
             .awaitAll()
     }
 
-    private fun loadSingleCategory(context: Context, resId: Int): List<EmojiViewItem> =
+    private fun loadSingleCategory(
+        context: Context,
+        resId: Int,
+        emojiCompatLoaded: Boolean,
+    ): List<EmojiViewItem> =
         context.resources.openRawResource(resId).bufferedReader().useLines { lines ->
-            parseCategoryLines(lines)
+            parseCategoryLines(lines) {
+                UnicodeRenderableManager.isEmojiRenderable(it, emojiCompatLoaded)
+            }
         }
 
     @VisibleForTesting
     internal fun parseCategoryLines(
         lines: Sequence<String>,
-        isRenderable: (String) -> Boolean = UnicodeRenderableManager::isEmojiRenderable,
+        isRenderable: (String) -> Boolean,
     ): List<EmojiViewItem> =
         lines
             .map { filterRenderableEmojis(it.split(","), isRenderable) }
@@ -126,14 +146,18 @@ internal object BundledEmojiListLoader {
             }
             .toList()
 
-    private fun getCacheFileName(categoryIndex: Int) =
+    private fun getCacheFileName(
+        categoryIndex: Int,
+        emojiCompatLoaded: Boolean,
+        isEmoji12Supported: Boolean,
+    ) =
         StringBuilder()
             .append("emoji.v1.")
-            .append(if (EmojiPickerView.emojiCompatLoaded) 1 else 0)
+            .append(if (emojiCompatLoaded) 1 else 0)
             .append(".")
             .append(categoryIndex)
             .append(".")
-            .append(if (UnicodeRenderableManager.isEmoji12Supported()) 1 else 0)
+            .append(if (isEmoji12Supported) 1 else 0)
             .toString()
 
     /**

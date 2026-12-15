@@ -20,7 +20,6 @@ import android.os.Build
 import android.text.TextPaint
 import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.PaintCompat
-import androidx.emoji2.emojipicker.EmojiPickerView
 import androidx.emoji2.text.EmojiCompat
 
 /** Checks renderability of unicode characters. */
@@ -52,22 +51,26 @@ internal object UnicodeRenderableManager {
         )
 
     /**
-     * For a given emoji, check it's renderability with EmojiCompat if enabled. Otherwise, use
-     * [PaintCompat#hasGlyph].
+     * For a given emoji, check it's renderability with EmojiCompat if [emojiCompatLoaded].
+     * Otherwise, use [PaintCompat#hasGlyph].
+     *
+     * Callers that check several emojis for one result pass the same [emojiCompatLoaded] to all the
+     * checks, because [EmojiCompat] can finish loading in between.
      *
      * Note: For older API version, codepoints {@code U+0xFE0F} are removed.
      */
-    internal fun isEmojiRenderable(emoji: String) =
-        canRenderWithEmojiCompat(emoji) || getClosestRenderable(emoji) != null
+    internal fun isEmojiRenderable(emoji: String, emojiCompatLoaded: Boolean) =
+        canRenderWithEmojiCompat(emoji, emojiCompatLoaded) || getClosestRenderable(emoji) != null
 
-    internal fun canRenderWithEmojiCompat(emoji: String) =
-        if (EmojiPickerView.emojiCompatLoaded)
+    internal fun canRenderWithEmojiCompat(emoji: String, emojiCompatLoaded: Boolean) =
+        if (emojiCompatLoaded)
             EmojiCompat.get().getEmojiMatch(emoji, Int.MAX_VALUE) == EmojiCompat.EMOJI_SUPPORTED
         else false
 
     // Yawning face is added in emoji 12 which is the first version starts to support gender
     // inclusive emojis.
-    internal fun isEmoji12Supported() = isEmojiRenderable(YAWNING_FACE_EMOJI)
+    internal fun isEmoji12Supported(emojiCompatLoaded: Boolean) =
+        isEmojiRenderable(YAWNING_FACE_EMOJI, emojiCompatLoaded)
 
     @VisibleForTesting
     fun getClosestRenderable(emoji: String): String? {
