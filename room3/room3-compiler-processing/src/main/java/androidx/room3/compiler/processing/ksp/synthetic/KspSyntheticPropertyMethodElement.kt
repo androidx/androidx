@@ -257,7 +257,8 @@ internal sealed class KspSyntheticPropertyMethodElement(
         override val jvmDescriptor: String
             get() = this.jvmDescriptor()
 
-        override val returnType: XType by lazy { env.voidType }
+        override val returnType: XType
+            get() = env.voidType
 
         override val typeParameters: List<XTypeParameterElement>
             get() = emptyList()

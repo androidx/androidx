@@ -64,7 +64,8 @@ internal abstract class KspType(
 
     override val rawType by lazy { KspRawType(this) }
 
-    final override val typeName: TypeName by lazy { asTypeName().java }
+    final override val typeName: TypeName
+        get() = asTypeName().java
 
     override fun asTypeName() = knownTypeName?.value ?: xTypeName
 

@@ -25,7 +25,8 @@ internal class JavacRawType(env: JavacProcessingEnv, original: JavacType) : XRaw
     private val erased = env.typeUtils.erasure(original.typeMirror)
     private val typeUtils = env.delegate.typeUtils
 
-    override val typeName by lazy { xTypeName.java }
+    override val typeName
+        get() = xTypeName.java
 
     private val xTypeName: XTypeName by lazy {
         XTypeName(

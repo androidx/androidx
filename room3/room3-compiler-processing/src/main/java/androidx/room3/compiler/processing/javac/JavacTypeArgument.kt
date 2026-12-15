@@ -47,19 +47,19 @@ internal class JavacTypeArgument(
         }.let { env.wrap(typeMirror = it, kotlinType, elementNullability) }
     }
 
-    override val variance: XVariance by lazy {
-        when (typeMirror.kind) {
-            TypeKind.WILDCARD -> {
-                val wildcard = asWildcard(typeMirror)
-                when {
-                    (wildcard.superBound != null) -> XVariance.IN
-                    (wildcard.extendsBound != null) -> XVariance.OUT
-                    else -> XVariance.STAR
+    override val variance: XVariance
+        get() =
+            when (typeMirror.kind) {
+                TypeKind.WILDCARD -> {
+                    val wildcard = asWildcard(typeMirror)
+                    when {
+                        (wildcard.superBound != null) -> XVariance.IN
+                        (wildcard.extendsBound != null) -> XVariance.OUT
+                        else -> XVariance.STAR
+                    }
                 }
+                else -> XVariance.INVARIANT
             }
-            else -> XVariance.INVARIANT
-        }
-    }
 
     override fun asTypeName(): XTypeName {
         return XTypeName(

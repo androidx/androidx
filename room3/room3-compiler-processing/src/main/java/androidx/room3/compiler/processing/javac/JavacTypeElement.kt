@@ -47,7 +47,8 @@ internal sealed class JavacTypeElement(env: JavacProcessingEnv, override val ele
     override val name: String
         get() = element.simpleName.toString()
 
-    override val packageName: String by lazy { packageElement.qualifiedName }
+    override val packageName: String
+        get() = packageElement.qualifiedName
 
     @Suppress("UnstableApiUsage")
     override val packageElement: JavacPackageElement by lazy {
@@ -63,7 +64,8 @@ internal sealed class JavacTypeElement(env: JavacProcessingEnv, override val ele
         replaceWith =
             ReplaceWith("asClassName().toJavaPoet()", "androidx.room3.compiler.codegen.toJavaPoet"),
     )
-    override val className: ClassName by lazy { xClassName.java }
+    override val className: ClassName
+        get() = xClassName.java
 
     private val xClassName: XClassName by lazy {
         XClassName(JClassName.get(element), XTypeName.UNAVAILABLE_KTYPE_NAME, XNullability.NONNULL)
@@ -71,7 +73,8 @@ internal sealed class JavacTypeElement(env: JavacProcessingEnv, override val ele
 
     override fun asClassName() = xClassName
 
-    override val enclosingElement: XMemberContainer? by lazy { enclosingTypeElement }
+    override val enclosingElement: XMemberContainer?
+        get() = enclosingTypeElement
 
     override val typeParameters: List<XTypeParameterElement> by lazy {
         element.typeParameters.mapIndexed { index, typeParameter ->

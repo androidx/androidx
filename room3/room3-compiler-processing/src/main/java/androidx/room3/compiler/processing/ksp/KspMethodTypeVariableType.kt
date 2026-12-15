@@ -39,7 +39,8 @@ internal class KspMethodTypeVariableType(
     val ksTypeVariable: KSTypeParameter,
 ) : KspAnnotated(env), XTypeVariableType, XEquality {
 
-    override val typeName: TypeName by lazy { xTypeName.java }
+    override val typeName: TypeName
+        get() = xTypeName.java
 
     override fun asTypeName() = xTypeName
 
