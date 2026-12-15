@@ -150,9 +150,11 @@ class RegionTest {
     fun iteratorOutOfBounds() {
         val region = Region(0, 0, 4, 4) - Rect(2, 2, 6, 6)
         val it = region.iterator()
-        it.next()
-        it.next()
-        assertThrows<IndexOutOfBoundsException> { it.next() }
+        val _ = it.next()
+        val _ = it.next()
+        assertThrows<IndexOutOfBoundsException> {
+            val _ = it.next()
+        }
     }
 
     @Test

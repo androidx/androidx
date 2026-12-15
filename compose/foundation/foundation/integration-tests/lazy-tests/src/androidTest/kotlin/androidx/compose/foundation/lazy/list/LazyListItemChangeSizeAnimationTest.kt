@@ -3894,7 +3894,7 @@ class LazyListItemChangeSizeAnimationTest(orientation: Orientation) :
                 .that(it.size)
                 .isIn(minSize..ScrollingItemSize)
         }
-        visible.zipWithNext { item, next ->
+        val _ = visible.zipWithNext { item, next ->
             assertWithMessage("Index of the item after item ${item.key}")
                 .that(next.index)
                 .isEqualTo(item.index + 1)

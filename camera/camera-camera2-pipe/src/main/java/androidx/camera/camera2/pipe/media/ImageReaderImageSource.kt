@@ -105,10 +105,6 @@ constructor(
 
         val imageReaderCapacity = clampImageReaderCapacity(capacity, maxImageReaderCapacity)
 
-        cameraStream.outputs.associate {
-            it.id to StreamFormat.bytesPerImage(it.format, it.size.width, it.size.height)
-        }
-
         if (cameraStream.outputs.size == 1) {
             if (executor != null) {
                 Log.warn {

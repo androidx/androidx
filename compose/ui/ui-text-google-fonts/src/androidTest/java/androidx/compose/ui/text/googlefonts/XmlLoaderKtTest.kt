@@ -34,7 +34,7 @@ class XmlLoaderKtTest {
     fun whenMalformedQuery_throws() {
         val result = runCatching { GoogleFont(context, R.font.noname) }
         assertThat(result.exceptionOrNull()?.message).contains("noname")
-        result.getOrThrow()
+        val _ = result.getOrThrow()
     }
 
     @Test

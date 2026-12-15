@@ -580,7 +580,7 @@ class LazyLayoutTest {
         rule.setContent {
             LazyLayout(itemProvider) { constraints ->
                 if (needChild.value) {
-                    compose(0).map { it.measure(constraints) }
+                    val _ = compose(0).map { it.measure(constraints) }
                 }
                 layout(10, 10) {}
             }
@@ -693,7 +693,7 @@ class LazyLayoutTest {
             }
         rule.setContent {
             LazyLayout({ itemProvider }) { constraint ->
-                compose(0).map { it.measure(constraint) }
+                val _ = compose(0).map { it.measure(constraint) }
                 layout(100, 100) {}
             }
         }

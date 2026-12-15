@@ -925,7 +925,7 @@ class CameraControllerDeviceTest(
             assertThat(analysisLatch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue()
             assertThat(analyzerObservedMask.get()).isAtLeast(0)
         } finally {
-            runCatching {
+            val _ = runCatching {
                 scenario.onActivity { activity ->
                     controllerRef?.get()?.unbind()
                     val previewView = previewViewRef?.get()

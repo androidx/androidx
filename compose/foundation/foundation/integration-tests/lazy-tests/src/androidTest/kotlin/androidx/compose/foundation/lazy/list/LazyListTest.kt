@@ -993,7 +993,7 @@ class LazyListTest(orientation: Orientation) : BaseLazyListTestWithOrientation(o
                         Modifier.requiredSize(50.dp).drawBehind {
                             redrawCount[it]++
                             if (it == 1) {
-                                stateUsedInDrawScope.hashCode()
+                                val _ = stateUsedInDrawScope.hashCode()
                             }
                         }
                     )

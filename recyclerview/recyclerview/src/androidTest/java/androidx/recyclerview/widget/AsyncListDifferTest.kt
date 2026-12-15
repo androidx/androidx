@@ -61,21 +61,21 @@ class AsyncListDifferTest {
     @Test(expected = IndexOutOfBoundsException::class)
     fun getEmpty() {
         val differ = createDiffer()
-        differ.currentList[0]
+        val _ = differ.currentList[0]
     }
 
     @Test(expected = IndexOutOfBoundsException::class)
     fun getNegative() {
         val differ = createDiffer()
         differ.submitList(listOf("a", "b"))
-        differ.currentList[-1]
+        val _ = differ.currentList[-1]
     }
 
     @Test(expected = IndexOutOfBoundsException::class)
     fun getPastEnd() {
         val differ = createDiffer()
         differ.submitList(listOf("a", "b"))
-        differ.currentList[2]
+        val _ = differ.currentList[2]
     }
 
     @Test

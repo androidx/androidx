@@ -88,7 +88,6 @@ public class DateTimeFormatter {
                     // The locale is a 24h locale, the time period ( `a` or `B` ) does not matter
                     strSkeleton
                 } else {
-                    strSkeleton.replace("a", "")
                     strSkeleton.replace('j', 'h')
                 }
         }

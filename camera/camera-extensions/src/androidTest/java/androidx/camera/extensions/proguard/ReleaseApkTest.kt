@@ -245,7 +245,9 @@ class ReleaseApkTest(private val config: CameraXExtensionTestParams) {
                         // Shuts down the camera provider once its initialization completes, so
                         // that it won't be leaked to the tests when getInstance() timed out.
                         cameraProviderFuture.addListener(
-                            { runCatching { cameraProviderFuture.get().shutdownAsync() } },
+                            {
+                                val _ = runCatching { cameraProviderFuture.get().shutdownAsync() }
+                            },
                             directExecutor(),
                         )
                     }

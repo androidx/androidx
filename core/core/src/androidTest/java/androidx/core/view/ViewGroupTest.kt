@@ -181,7 +181,9 @@ class ViewGroupTest {
         assertTrue(iterator.hasNext())
         assertSame(view2, iterator.next())
         assertFalse(iterator.hasNext())
-        assertThrows<IndexOutOfBoundsException> { iterator.next() }
+        assertThrows<IndexOutOfBoundsException> {
+            val _ = iterator.next()
+        }
     }
 
     @Test
