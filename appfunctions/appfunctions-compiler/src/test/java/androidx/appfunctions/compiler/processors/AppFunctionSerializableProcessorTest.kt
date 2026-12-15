@@ -57,8 +57,8 @@ class AppFunctionSerializableProcessorTest {
 
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$EntityWithValidPropertiesFactory.kt",
-            goldenFileName = "factory/\$EntityWithValidPropertiesFactory.KT",
+            expectGeneratedSourceFileName = "EntityWithValidPropertiesFactory.kt",
+            goldenFileName = "factory/EntityWithValidPropertiesFactory.KT",
         )
     }
 
@@ -75,8 +75,8 @@ class AppFunctionSerializableProcessorTest {
 
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$EntityWithValidNullablePropertiesFactory.kt",
-            goldenFileName = "factory/\$EntityWithValidNullablePropertiesFactory.KT",
+            expectGeneratedSourceFileName = "EntityWithValidNullablePropertiesFactory.kt",
+            goldenFileName = "factory/EntityWithValidNullablePropertiesFactory.KT",
         )
     }
 
@@ -89,13 +89,13 @@ class AppFunctionSerializableProcessorTest {
 
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$DerivedSerializableFactory.kt",
-            goldenFileName = "factory/\$DerivedSerializableFactory.KT",
+            expectGeneratedSourceFileName = "DerivedSerializableFactory.kt",
+            goldenFileName = "factory/DerivedSerializableFactory.KT",
         )
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$LongBaseSerializableFactory.kt",
-            goldenFileName = "factory/\$LongBaseSerializableFactory.KT",
+            expectGeneratedSourceFileName = "LongBaseSerializableFactory.kt",
+            goldenFileName = "factory/LongBaseSerializableFactory.KT",
         )
     }
 
@@ -108,18 +108,18 @@ class AppFunctionSerializableProcessorTest {
 
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$NestedDerivedSerializableFactory.kt",
-            goldenFileName = "factory/\$NestedDerivedSerializableFactory.KT",
+            expectGeneratedSourceFileName = "NestedDerivedSerializableFactory.kt",
+            goldenFileName = "factory/NestedDerivedSerializableFactory.KT",
         )
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$NestedBaseSerializableFactory.kt",
-            goldenFileName = "factory/\$NestedBaseSerializableFactory.KT",
+            expectGeneratedSourceFileName = "NestedBaseSerializableFactory.kt",
+            goldenFileName = "factory/NestedBaseSerializableFactory.KT",
         )
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$NonNestedChildSerializableFactory.kt",
-            goldenFileName = "factory/\$NonNestedChildSerializableFactory.KT",
+            expectGeneratedSourceFileName = "NonNestedChildSerializableFactory.kt",
+            goldenFileName = "factory/NonNestedChildSerializableFactory.KT",
         )
     }
 
@@ -163,8 +163,8 @@ class AppFunctionSerializableProcessorTest {
 
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$EntityWithDiffPackageSerializablePropertyFactory.kt",
-            goldenFileName = "factory/\$EntityWithDiffPackageSerializablePropertyFactory.KT",
+            expectGeneratedSourceFileName = "EntityWithDiffPackageSerializablePropertyFactory.kt",
+            goldenFileName = "factory/EntityWithDiffPackageSerializablePropertyFactory.KT",
         )
     }
 
@@ -177,8 +177,8 @@ class AppFunctionSerializableProcessorTest {
 
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$RecursiveSerializableFactory.kt",
-            goldenFileName = "factory/\$RecursiveSerializableFactory.KT",
+            expectGeneratedSourceFileName = "RecursiveSerializableFactory.kt",
+            goldenFileName = "factory/RecursiveSerializableFactory.KT",
         )
     }
 
@@ -224,23 +224,23 @@ class AppFunctionSerializableProcessorTest {
         val report = compilationTestHelper.compileAll(sourceFileNames = listOf())
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$LocalDateTimeFactory.kt",
-            goldenFileName = "factory/\$LocalDateTimeFactory.KT",
+            expectGeneratedSourceFileName = "LocalDateTimeFactory.kt",
+            goldenFileName = "factory/LocalDateTimeFactory.KT",
         )
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$LocalDateFactory.kt",
-            goldenFileName = "factory/\$LocalDateFactory.KT",
+            expectGeneratedSourceFileName = "LocalDateFactory.kt",
+            goldenFileName = "factory/LocalDateFactory.KT",
         )
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$LocalTimeFactory.kt",
-            goldenFileName = "factory/\$LocalTimeFactory.KT",
+            expectGeneratedSourceFileName = "LocalTimeFactory.kt",
+            goldenFileName = "factory/LocalTimeFactory.KT",
         )
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$UriFactory.kt",
-            goldenFileName = "factory/\$UriFactory.KT",
+            expectGeneratedSourceFileName = "UriFactory.kt",
+            goldenFileName = "factory/UriFactory.KT",
         )
     }
 
@@ -253,8 +253,8 @@ class AppFunctionSerializableProcessorTest {
 
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$SerializableWithProxyTypeFactory.kt",
-            goldenFileName = "factory/\$SerializableWithProxyTypeFactory.KT",
+            expectGeneratedSourceFileName = "SerializableWithProxyTypeFactory.kt",
+            goldenFileName = "factory/SerializableWithProxyTypeFactory.KT",
         )
     }
 
@@ -292,8 +292,8 @@ class AppFunctionSerializableProcessorTest {
 
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "${'$'}SetFieldFactory.kt",
-            goldenFileName = "factory/${'$'}SetFieldFactory.KT",
+            expectGeneratedSourceFileName = "SetFieldFactory.kt",
+            goldenFileName = "factory/SetFieldFactory.KT",
         )
     }
 
@@ -306,8 +306,8 @@ class AppFunctionSerializableProcessorTest {
 
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "${'$'}UpdateNoteParamsFactory.kt",
-            goldenFileName = "factory/${'$'}UpdateNoteParamsFactory.KT",
+            expectGeneratedSourceFileName = "UpdateNoteParamsFactory.kt",
+            goldenFileName = "factory/UpdateNoteParamsFactory.KT",
         )
     }
 
@@ -320,8 +320,8 @@ class AppFunctionSerializableProcessorTest {
 
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "${'$'}EmptyFactory.kt",
-            goldenFileName = "factory/${'$'}EmptyFactory.KT",
+            expectGeneratedSourceFileName = "EmptyFactory.kt",
+            goldenFileName = "factory/EmptyFactory.KT",
         )
     }
 
@@ -334,13 +334,13 @@ class AppFunctionSerializableProcessorTest {
 
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "${'$'}MyNoteFactory.kt",
-            goldenFileName = "factory/${'$'}MyNoteFactory.KT",
+            expectGeneratedSourceFileName = "MyNoteFactory.kt",
+            goldenFileName = "factory/MyNoteFactory.KT",
         )
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "${'$'}ResponseFactory.kt",
-            goldenFileName = "factory/${'$'}ResponseFactory.KT",
+            expectGeneratedSourceFileName = "ResponseFactory.kt",
+            goldenFileName = "factory/ResponseFactory.KT",
         )
     }
 
@@ -354,40 +354,40 @@ class AppFunctionSerializableProcessorTest {
 
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$SimpleNoteFactory.kt",
-            goldenFileName = "factory/\$SimpleNoteFactory.KT",
+            expectGeneratedSourceFileName = "SimpleNoteFactory.kt",
+            goldenFileName = "factory/SimpleNoteFactory.KT",
         )
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$SimpleNote\$SimpleAttachmentFactory.kt",
-            goldenFileName = "factory/\$SimpleNote\$SimpleAttachmentFactory.KT",
+            expectGeneratedSourceFileName = "SimpleNote_SimpleAttachmentFactory.kt",
+            goldenFileName = "factory/SimpleNote_SimpleAttachmentFactory.KT",
         )
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$CreateSimpleNoteParamsFactory.kt",
-            goldenFileName = "factory/\$CreateSimpleNoteParamsFactory.KT",
-        )
-
-        compilationTestHelper.assertSuccessWithSourceContent(
-            report = report,
-            expectGeneratedSourceFileName = "\$SimpleMessageFactory.kt",
-            goldenFileName = "factory/\$SimpleMessageFactory.KT",
-        )
-        compilationTestHelper.assertSuccessWithSourceContent(
-            report = report,
-            expectGeneratedSourceFileName = "\$SimpleMessage\$SimpleAttachmentFactory.kt",
-            goldenFileName = "factory/\$SimpleMessage\$SimpleAttachmentFactory.KT",
-        )
-        compilationTestHelper.assertSuccessWithSourceContent(
-            report = report,
-            expectGeneratedSourceFileName = "\$UpdateSimpleMessageParamsFactory.kt",
-            goldenFileName = "factory/\$UpdateSimpleMessageParamsFactory.KT",
+            expectGeneratedSourceFileName = "CreateSimpleNoteParamsFactory.kt",
+            goldenFileName = "factory/CreateSimpleNoteParamsFactory.KT",
         )
 
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$ContainsBothAttachmentsFactory.kt",
-            goldenFileName = "factory/\$ContainsBothAttachmentsFactory.KT",
+            expectGeneratedSourceFileName = "SimpleMessageFactory.kt",
+            goldenFileName = "factory/SimpleMessageFactory.KT",
+        )
+        compilationTestHelper.assertSuccessWithSourceContent(
+            report = report,
+            expectGeneratedSourceFileName = "SimpleMessage_SimpleAttachmentFactory.kt",
+            goldenFileName = "factory/SimpleMessage_SimpleAttachmentFactory.KT",
+        )
+        compilationTestHelper.assertSuccessWithSourceContent(
+            report = report,
+            expectGeneratedSourceFileName = "UpdateSimpleMessageParamsFactory.kt",
+            goldenFileName = "factory/UpdateSimpleMessageParamsFactory.KT",
+        )
+
+        compilationTestHelper.assertSuccessWithSourceContent(
+            report = report,
+            expectGeneratedSourceFileName = "ContainsBothAttachmentsFactory.kt",
+            goldenFileName = "factory/ContainsBothAttachmentsFactory.KT",
         )
     }
 
@@ -400,8 +400,8 @@ class AppFunctionSerializableProcessorTest {
 
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "${'$'}SerializableWithDefaultValueFactory.kt",
-            goldenFileName = "factory/${'$'}SerializableWithDefaultValueFactory.KT",
+            expectGeneratedSourceFileName = "SerializableWithDefaultValueFactory.kt",
+            goldenFileName = "factory/SerializableWithDefaultValueFactory.KT",
         )
     }
 
@@ -428,8 +428,8 @@ class AppFunctionSerializableProcessorTest {
 
         compilationTestHelper.assertSuccessWithSourceContent(
             report,
-            "\$SerializableWithParcelablesFactory.kt",
-            "factory/\$SerializableWithParcelablesFactory.KT",
+            "SerializableWithParcelablesFactory.kt",
+            "factory/SerializableWithParcelablesFactory.KT",
         )
     }
 }

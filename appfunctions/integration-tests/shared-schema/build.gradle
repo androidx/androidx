@@ -13,6 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import com.google.devtools.ksp.gradle.KspAATask
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+
 plugins {
     id("AndroidXPlugin")
     id("com.android.library")
@@ -31,4 +34,25 @@ android {
 dependencies {
     implementation(project(":appfunctions:appfunctions"))
     ksp(project(":appfunctions:appfunctions-compiler"))
+}
+
+// TODO(b/575390454): TEMPORARY workaround — remove once the "$"-removal CLs have landed and
+// incremental CI classpath snapshots no longer contain old "$"-prefixed factory classes.
+//
+// While removing "$" from AppFunctionSerializable factory names to fix Kotlin IC (KT-80412),
+// deleting the pre-existing "$InstantFactory" / "$LocalDateFactory" classes from
+// `:appfunctions:appfunctions` temporarily triggers KT-80412 (`ClasspathChangesComputer`
+// `LookupSymbol` error) on warm incremental builds whose previous classpath snapshot still
+// contains those "$"-prefixed classes. Disabling incremental compilation here forces a clean
+// snapshot transition without keeping the old "$"-prefixed classes.
+//
+// Setting `ext["kotlin.incremental"] = "false"` is required in addition to `configureEach` because
+// AGP's built-in Kotlin registers `KotlinCompile` tasks during variant creation and configures
+// `task.incremental` from `kotlin.incremental` after `configureEach` actions run.
+ext["kotlin.incremental"] = "false"
+tasks.withType(KotlinCompile).configureEach {
+    incremental = false
+}
+tasks.withType(KspAATask).configureEach {
+    it.kspConfig.incremental.set(false)
 }

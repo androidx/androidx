@@ -52,7 +52,7 @@ interface AppFunctionSerializableType {
         get() =
             ClassName(
                 appFunctionSerializableTypeClassDeclaration.originalClassName.packageName,
-                "$${appFunctionSerializableTypeClassDeclaration.jvmClassName}Factory",
+                "${appFunctionSerializableTypeClassDeclaration.jvmClassName.replace("$", "_")}Factory",
             )
 
     /** The generated factory variable name. */

@@ -102,7 +102,7 @@ data class OpenableNote(
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-class `$AttachmentFactory` : AppFunctionSerializableFactory<Attachment> {
+class AttachmentFactory : AppFunctionSerializableFactory<Attachment> {
     override fun fromAppFunctionData(appFunctionData: AppFunctionData): Attachment {
         return Attachment(checkNotNull(appFunctionData.getString("uri")))
     }
@@ -118,7 +118,7 @@ class `$AttachmentFactory` : AppFunctionSerializableFactory<Attachment> {
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-class `$NoteFactory` : AppFunctionSerializableFactory<Note> {
+class NoteFactory : AppFunctionSerializableFactory<Note> {
     override fun fromAppFunctionData(appFunctionData: AppFunctionData): Note {
         return Note(
             title = checkNotNull(appFunctionData.getString("title")),
@@ -132,7 +132,7 @@ class `$NoteFactory` : AppFunctionSerializableFactory<Note> {
         spec: AppFunctionDataSpec?,
         appFunctionSerializable: Note,
     ): AppFunctionData {
-        val attachmentFactory = `$AttachmentFactory`()
+        val attachmentFactory = AttachmentFactory()
         return getAppFunctionDataBuilder(spec, "androidx.appfunctions.Note")
             .setString("title", appFunctionSerializable.title)
             .setAppFunctionData(
@@ -150,7 +150,7 @@ class `$NoteFactory` : AppFunctionSerializableFactory<Note> {
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-class `$OpenableNoteFactory` : AppFunctionSerializableFactory<OpenableNote> {
+class OpenableNoteFactory : AppFunctionSerializableFactory<OpenableNote> {
     override fun fromAppFunctionData(appFunctionData: AppFunctionData): OpenableNote {
         return OpenableNote(
             title = checkNotNull(appFunctionData.getString("title")),
@@ -165,7 +165,7 @@ class `$OpenableNoteFactory` : AppFunctionSerializableFactory<OpenableNote> {
         spec: AppFunctionDataSpec?,
         appFunctionSerializable: OpenableNote,
     ): AppFunctionData {
-        val attachmentFactory = `$AttachmentFactory`()
+        val attachmentFactory = AttachmentFactory()
         return getAppFunctionDataBuilder(spec, "androidx.appfunctions.OpenableNote")
             .setString("title", appFunctionSerializable.title)
             .setAppFunctionData(

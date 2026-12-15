@@ -103,7 +103,7 @@ data class AnnotatedAppFunctionSerializableProxy(
     override val factoryClassName: ClassName by lazy {
         ClassName(
             appFunctionSerializableTypeClassDeclaration.originalClassName.packageName,
-            "$${targetClassDeclaration.getJvmClassName()}Factory",
+            "${targetClassDeclaration.getJvmClassName().replace("$", "_")}Factory",
         )
     }
 
