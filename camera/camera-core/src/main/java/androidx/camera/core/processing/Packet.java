@@ -125,6 +125,12 @@ public abstract class Packet<T> {
     public abstract @NonNull CameraCaptureResult getCameraCaptureResult();
 
     /**
+     * Gets the explicit {@link androidx.camera.core.ColorSpace} associated with this frame, or
+     * {@link androidx.camera.core.ColorSpace#UNSPECIFIED} if unknown.
+     */
+    public abstract androidx.camera.core.@NonNull ColorSpace getColorSpace();
+
+    /**
      * Returns true if the {@link Packet} needs cropping.
      */
     public boolean hasCropping() {
@@ -137,9 +143,21 @@ public abstract class Packet<T> {
     public static @NonNull Packet<Bitmap> of(@NonNull Bitmap data, @NonNull Exif exif,
             @NonNull Rect cropRect, int rotationDegrees, @NonNull Matrix sensorToBufferTransform,
             @NonNull CameraCaptureResult cameraCaptureResult) {
+        return of(data, exif, cropRect, rotationDegrees, sensorToBufferTransform,
+                cameraCaptureResult, androidx.camera.core.ColorSpace.UNSPECIFIED);
+    }
+
+    /**
+     * Creates {@link Bitmap} based {@link Packet} with a {@link androidx.camera.core.ColorSpace}.
+     */
+    public static @NonNull Packet<Bitmap> of(@NonNull Bitmap data, @NonNull Exif exif,
+            @NonNull Rect cropRect, int rotationDegrees, @NonNull Matrix sensorToBufferTransform,
+            @NonNull CameraCaptureResult cameraCaptureResult,
+            androidx.camera.core.@NonNull ColorSpace colorSpace) {
         return new AutoValue_Packet<>(data, exif, ImageFormat.FLEX_RGBA_8888,
                 new Size(data.getWidth(), data.getHeight()),
-                cropRect, rotationDegrees, sensorToBufferTransform, cameraCaptureResult);
+                cropRect, rotationDegrees, sensorToBufferTransform, cameraCaptureResult,
+                colorSpace);
     }
 
     /**
@@ -153,6 +171,18 @@ public abstract class Packet<T> {
     }
 
     /**
+     * Creates {@link ImageProxy} based {@link Packet} with a
+     * {@link androidx.camera.core.ColorSpace}.
+     */
+    public static @NonNull Packet<ImageProxy> of(@NonNull ImageProxy data, @Nullable Exif exif,
+            @NonNull Rect cropRect, int rotationDegrees, @NonNull Matrix sensorToBufferTransform,
+            @NonNull CameraCaptureResult cameraCaptureResult,
+            androidx.camera.core.@NonNull ColorSpace colorSpace) {
+        return of(data, exif, new Size(data.getWidth(), data.getHeight()), cropRect,
+                rotationDegrees, sensorToBufferTransform, cameraCaptureResult, colorSpace);
+    }
+
+    /**
      * Creates {@link ImageProxy} based {@link Packet} with overridden image size.
      *
      * <p>When the image is rotated in the HAL, the size of the {@link Image} class do not
@@ -163,11 +193,24 @@ public abstract class Packet<T> {
             @NonNull Size size, @NonNull Rect cropRect, int rotationDegrees,
             @NonNull Matrix sensorToBufferTransform,
             @NonNull CameraCaptureResult cameraCaptureResult) {
+        return of(data, exif, size, cropRect, rotationDegrees, sensorToBufferTransform,
+                cameraCaptureResult, androidx.camera.core.ColorSpace.UNSPECIFIED);
+    }
+
+    /**
+     * Creates {@link ImageProxy} based {@link Packet} with overridden image size and a
+     * {@link androidx.camera.core.ColorSpace}.
+     */
+    public static @NonNull Packet<ImageProxy> of(@NonNull ImageProxy data, @Nullable Exif exif,
+            @NonNull Size size, @NonNull Rect cropRect, int rotationDegrees,
+            @NonNull Matrix sensorToBufferTransform,
+            @NonNull CameraCaptureResult cameraCaptureResult,
+            androidx.camera.core.@NonNull ColorSpace colorSpace) {
         if (isJpegFormats(data.getFormat())) {
             checkNotNull(exif, "JPEG image must have Exif.");
         }
         return new AutoValue_Packet<>(data, exif, data.getFormat(), size, cropRect, rotationDegrees,
-                sensorToBufferTransform, cameraCaptureResult);
+                sensorToBufferTransform, cameraCaptureResult, colorSpace);
     }
 
     /**
@@ -177,7 +220,19 @@ public abstract class Packet<T> {
             int format, @NonNull Size size, @NonNull Rect cropRect,
             int rotationDegrees, @NonNull Matrix sensorToBufferTransform,
             @NonNull CameraCaptureResult cameraCaptureResult) {
+        return of(data, exif, format, size, cropRect, rotationDegrees, sensorToBufferTransform,
+                cameraCaptureResult, androidx.camera.core.ColorSpace.UNSPECIFIED);
+    }
+
+    /**
+     * Creates byte array based {@link Packet} with a {@link androidx.camera.core.ColorSpace}.
+     */
+    public static @NonNull Packet<byte[]> of(byte @NonNull [] data, @NonNull Exif exif,
+            int format, @NonNull Size size, @NonNull Rect cropRect,
+            int rotationDegrees, @NonNull Matrix sensorToBufferTransform,
+            @NonNull CameraCaptureResult cameraCaptureResult,
+            androidx.camera.core.@NonNull ColorSpace colorSpace) {
         return new AutoValue_Packet<>(data, exif, format, size, cropRect,
-                rotationDegrees, sensorToBufferTransform, cameraCaptureResult);
+                rotationDegrees, sensorToBufferTransform, cameraCaptureResult, colorSpace);
     }
 }

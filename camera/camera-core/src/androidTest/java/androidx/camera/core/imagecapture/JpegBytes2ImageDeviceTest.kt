@@ -18,6 +18,7 @@ package androidx.camera.core.imagecapture
 
 import android.graphics.ImageFormat.JPEG
 import android.graphics.Matrix
+import androidx.camera.core.ColorSpace
 import androidx.camera.core.imagecapture.Utils.CAMERA_CAPTURE_RESULT
 import androidx.camera.core.imagecapture.Utils.CROP_RECT
 import androidx.camera.core.imagecapture.Utils.HEIGHT
@@ -74,5 +75,34 @@ class JpegBytes2ImageDeviceTest {
         assertThat(output.rotationDegrees).isEqualTo(ROTATION_DEGREES)
         assertThat(output.sensorToBufferTransform).isEqualTo(matrix)
         assertThat(output.cameraCaptureResult).isEqualTo(CAMERA_CAPTURE_RESULT)
+        assertThat(output.colorSpace).isEqualTo(ColorSpace.UNSPECIFIED)
+        assertThat(output.data.imageInfo.colorSpace).isEqualTo(ColorSpace.UNSPECIFIED)
+    }
+
+    @Test
+    fun processInput_preservesExplicitColorSpace() {
+        val jpegBytes = createJpegBytes(WIDTH, HEIGHT)
+        val exif = createExif(jpegBytes)
+        val matrix = Matrix()
+        val input =
+            Packet.of(
+                jpegBytes,
+                exif,
+                JPEG,
+                SIZE,
+                CROP_RECT,
+                ROTATION_DEGREES,
+                matrix,
+                CAMERA_CAPTURE_RESULT,
+                ColorSpace.SRGB,
+            )
+
+        val output = operation.apply(input)
+        try {
+            assertThat(output.colorSpace).isEqualTo(ColorSpace.SRGB)
+            assertThat(output.data.imageInfo.colorSpace).isEqualTo(ColorSpace.SRGB)
+        } finally {
+            output.data.close()
+        }
     }
 }

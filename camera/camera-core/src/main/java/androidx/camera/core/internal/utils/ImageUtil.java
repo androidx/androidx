@@ -100,13 +100,27 @@ public final class ImageUtil {
      */
     public static @NonNull Bitmap createBitmapFromPlane(
             @NonNull List<ImagePlane> planes, int width, int height) {
+        return createBitmapFromPlane(planes, width, height,
+                androidx.camera.core.ColorSpace.UNSPECIFIED);
+    }
+
+    /**
+     * Creates a {@link Bitmap} from an {@link ImageProxy.PlaneProxy} array, tagged with
+     * {@code colorSpace} when supported on API 26+.
+     *
+     * <p>This method expects a single plane with a pixel stride of 4 and a row stride of (width *
+     * 4).
+     */
+    public static @NonNull Bitmap createBitmapFromPlane(
+            @NonNull List<ImagePlane> planes, int width, int height,
+            androidx.camera.core.@NonNull ColorSpace colorSpace) {
         checkArgument(planes.size() == 1, "Expect a single plane");
         checkArgument(planes.get(0).getPixelStride() == DEFAULT_RGBA_PIXEL_STRIDE,
                 "Expect pixelStride=" + DEFAULT_RGBA_PIXEL_STRIDE);
         checkArgument(
                 planes.get(0).getRowStride() == DEFAULT_RGBA_PIXEL_STRIDE * width,
                 "Expect rowStride=width*" + DEFAULT_RGBA_PIXEL_STRIDE);
-        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Bitmap bitmap = createArgb8888BitmapWithColorSpace(width, height, colorSpace);
         // Rewind the buffer just to be safe.
         requireNonNull(planes.get(0).getBuffer()).rewind();
         ImageProcessingUtil.copyByteBufferToBitmap(bitmap, planes.get(0).getBuffer(),

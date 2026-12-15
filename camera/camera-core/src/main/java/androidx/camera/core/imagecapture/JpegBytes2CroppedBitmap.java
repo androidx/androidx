@@ -59,7 +59,8 @@ final class JpegBytes2CroppedBitmap implements Operation<Packet<byte[]>, Packet<
                 new Rect(0, 0, bitmap.getWidth(), bitmap.getHeight()),
                 packet.getRotationDegrees(),
                 updateSensorToBufferTransform(packet.getSensorToBufferTransform(), cropRect),
-                packet.getCameraCaptureResult());
+                packet.getCameraCaptureResult(),
+                packet.getColorSpace());
     }
 
     @SuppressWarnings("deprecation")

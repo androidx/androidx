@@ -80,7 +80,8 @@ final class ProcessingInput2Packet implements
     private static Packet<ImageProxy> createPacket(@NonNull ProcessingRequest request,
             @Nullable Exif exif, @NonNull ImageProxy image) {
         return Packet.of(image, exif, request.getCropRect(), request.getRotationDegrees(),
-                request.getSensorToBufferTransform(), getCameraCaptureResult(image));
+                request.getSensorToBufferTransform(), getCameraCaptureResult(image),
+                image.getImageInfo().getColorSpace());
     }
 
     /**
@@ -114,7 +115,7 @@ final class ProcessingInput2Packet implements
         return Packet.of(image, exif, imageSize,
                 getUpdatedCropRect(request.getCropRect(), halTransform), exif.getRotation(),
                 getUpdatedTransform(request.getSensorToBufferTransform(), halTransform),
-                getCameraCaptureResult(image));
+                getCameraCaptureResult(image), image.getImageInfo().getColorSpace());
     }
 
     private static CameraCaptureResult getCameraCaptureResult(@NonNull ImageProxy image) {

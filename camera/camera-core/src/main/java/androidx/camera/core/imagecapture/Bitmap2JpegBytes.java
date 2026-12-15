@@ -55,7 +55,8 @@ public class Bitmap2JpegBytes implements Operation<Bitmap2JpegBytes.In, Packet<b
                 packet.getCropRect(),
                 packet.getRotationDegrees(),
                 packet.getSensorToBufferTransform(),
-                packet.getCameraCaptureResult());
+                packet.getCameraCaptureResult(),
+                packet.getColorSpace());
     }
 
     private static int getOutputFormat(@NonNull Bitmap bitmap) {

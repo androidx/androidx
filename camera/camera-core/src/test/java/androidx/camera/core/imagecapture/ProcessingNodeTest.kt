@@ -56,6 +56,7 @@ import androidx.camera.testing.impl.fakes.FakeImageReaderProxy
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayInputStream
+import java.nio.ByteBuffer
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -614,5 +615,38 @@ class ProcessingNodeTest {
         } finally {
             noMetadataReader.close()
         }
+    }
+
+    @Test
+    fun rgbaImageProxy_preservesConfiguredColorSpace() {
+        val buffer = ByteBuffer.allocateDirect(8 * 8 * 4)
+        RgbaImageProxy(
+                buffer,
+                /* pixelStride= */ 4,
+                /* width= */ 8,
+                /* height= */ 8,
+                Rect(0, 0, 8, 8),
+                /* rotationDegrees= */ 0,
+                SENSOR_TO_BUFFER,
+                /* timestamp= */ 123L,
+                ColorSpace.DISPLAY_P3,
+            )
+            .use { proxy ->
+                assertThat(proxy.imageInfo.colorSpace).isEqualTo(ColorSpace.DISPLAY_P3)
+            }
+
+        RgbaImageProxy(
+                buffer,
+                /* pixelStride= */ 4,
+                /* width= */ 8,
+                /* height= */ 8,
+                Rect(0, 0, 8, 8),
+                /* rotationDegrees= */ 0,
+                SENSOR_TO_BUFFER,
+                /* timestamp= */ 123L,
+            )
+            .use { proxy ->
+                assertThat(proxy.imageInfo.colorSpace).isEqualTo(ColorSpace.UNSPECIFIED)
+            }
     }
 }

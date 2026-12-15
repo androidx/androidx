@@ -177,7 +177,7 @@ public class ProcessingNode implements Node<ProcessingNode.In, Void> {
             mJpegBytes2Image = new JpegBytes2Image();
         }
         if (mImageProcessor != null) {
-            mBitmapEffect = new BitmapEffect(mImageProcessor);
+            mBitmapEffect = new BitmapEffect(mImageProcessor, inputEdge.getColorSpace());
         }
         // No output. The request callback will be invoked to deliver the final result.
         return null;
