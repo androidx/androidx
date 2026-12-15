@@ -32,6 +32,7 @@ import androidx.recyclerview.widget.RecyclerView
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -81,7 +82,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         set(value) {
             _emojiGridRows = value.takeIf { it > 0 }
             // Refresh when emojiGridRows is reset
-            if (isLaidOut) {
+            if (firstShow.isCompleted) {
                 showEmojiPickerView()
             }
         }
@@ -98,7 +99,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         set(value) {
             field = value.takeIf { it > 0 } ?: EmojiPickerConstants.DEFAULT_BODY_COLUMNS
             // Refresh when emojiGridColumns is reset
-            if (isLaidOut) {
+            if (firstShow.isCompleted) {
                 showEmojiPickerView()
             }
         }
@@ -113,6 +114,13 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     private lateinit var emojiPickerItems: EmojiPickerItems
     private lateinit var bodyAdapter: EmojiPickerBodyAdapter
+
+    /**
+     * Completes when [showEmojiPickerView] has first run. Until then the bundled emoji list may
+     * still be loading and [bodyAdapter] is not created, so nothing may refresh the view; the first
+     * [showEmojiPickerView] call reads the latest grid attributes.
+     */
+    private val firstShow = Job()
 
     private var onEmojiPickedListener: Consumer<EmojiViewItem>? = null
 
@@ -142,13 +150,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                             object : EmojiCompat.InitCallback() {
                                 override fun onInitialized() {
                                     emojiCompatLoaded = true
-                                    scope.launch(Dispatchers.IO) {
-                                        BundledEmojiListLoader.load(context)
-                                        withContext(Dispatchers.Main) {
-                                            emojiPickerItems = buildEmojiPickerItems()
-                                            bodyAdapter.notifyDataSetChanged()
-                                        }
-                                    }
+                                    scope.launch(Dispatchers.IO) { reloadEmojiList() }
                                 }
 
                                 override fun onFailed(throwable: Throwable?) {}
@@ -165,6 +167,18 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             load.join()
 
             withContext(Dispatchers.Main) { showEmojiPickerView() }
+        }
+    }
+
+    /** Loads the bundled emoji list again, once [EmojiCompat] is loaded, and refreshes the view. */
+    private suspend fun reloadEmojiList() {
+        // Wait until the emoji list is first shown. That way this load finishes after the initial
+        // one, which may have run without EmojiCompat, and there is a body adapter to refresh.
+        firstShow.join()
+        BundledEmojiListLoader.load(context)
+        withContext(Dispatchers.Main) {
+            emojiPickerItems = buildEmojiPickerItems()
+            bodyAdapter.notifyDataSetChanged()
         }
     }
 
@@ -304,6 +318,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                 )
             }
         }
+        firstShow.complete()
     }
 
     internal suspend fun refreshRecent() {

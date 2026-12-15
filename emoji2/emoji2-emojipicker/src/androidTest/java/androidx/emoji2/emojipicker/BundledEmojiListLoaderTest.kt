@@ -17,10 +17,13 @@
 package androidx.emoji2.emojipicker
 
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.Resources
 import androidx.emoji2.emojipicker.utils.FileCache
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.SdkSuppress
 import androidx.test.filters.SmallTest
+import java.io.InputStream
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -85,6 +88,33 @@ class BundledEmojiListLoaderTest {
     }
 
     @Test
+    fun testLoad_emojiCompatLoadedDuringLoad_cachedAsLoadedWithoutEmojiCompat() = runBlocking {
+        val fileCache = FileCache.getInstance(context)
+        fileCache.emojiPickerCacheDir.deleteRecursively()
+        val savedEmojiCompatLoaded = EmojiPickerView.emojiCompatLoaded
+        EmojiPickerView.emojiCompatLoaded = false
+        try {
+            // EmojiCompat finishes loading while the first category is being loaded.
+            val loadingContext =
+                RawResourceObservingContext(context) { EmojiPickerView.emojiCompatLoaded = true }
+
+            BundledEmojiListLoader.load(loadingContext)
+
+            assertTrue(EmojiPickerView.emojiCompatLoaded)
+            val cacheFileNames =
+                fileCache.emojiPickerCacheDir.listFiles()!![0].listFiles()!!.map { it.name }
+            assertEquals(BundledEmojiListLoader.getCategorizedEmojiData().size, cacheFileNames.size)
+            // The load started without EmojiCompat, so none of it may be cached as loaded with it.
+            assertEquals(
+                emptyList<String>(),
+                cacheFileNames.filter { it.startsWith("emoji.v1.1.") },
+            )
+        } finally {
+            EmojiPickerView.emojiCompatLoaded = savedEmojiCompatLoaded
+        }
+    }
+
+    @Test
     fun testParseCategoryLines_clearsSingleItemVariantList() {
         val lines =
             sequenceOf(
@@ -129,5 +159,25 @@ class BundledEmojiListLoaderTest {
             ),
             cached.map { it.emoji to it.variants },
         )
+    }
+
+    /** A [Context] that calls [onOpenRawResource] before each raw resource is opened. */
+    private class RawResourceObservingContext(base: Context, onOpenRawResource: () -> Unit) :
+        ContextWrapper(base) {
+        @Suppress("DEPRECATION") // There is no other way to observe reads of Resources.
+        private val observingResources =
+            object :
+                Resources(
+                    base.assets,
+                    base.resources.displayMetrics,
+                    base.resources.configuration,
+                ) {
+                override fun openRawResource(id: Int): InputStream {
+                    onOpenRawResource()
+                    return super.openRawResource(id)
+                }
+            }
+
+        override fun getResources(): Resources = observingResources
     }
 }
