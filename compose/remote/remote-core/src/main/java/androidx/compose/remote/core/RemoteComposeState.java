@@ -186,7 +186,7 @@ public class RemoteComposeState implements CollectionsAccess {
         }
         if (!mDataOverride[id]) {
             Object previous = mIntDataMap.get(id);
-            if (previous != item) {
+            if (previous != item && !(previous instanceof String && previous.equals(item))) {
                 mDataIntMap.remove(previous);
                 mDataIntMap.put(item, id);
                 mIntDataMap.put(id, item);
@@ -416,8 +416,11 @@ public class RemoteComposeState implements CollectionsAccess {
         if (mColorOverride.contains(id)) {
             return;
         }
-        mColorMap.put(id, color);
-        updateListeners(id);
+        boolean hadColor = mColorMap.contains(id);
+        int previous = mColorMap.put(id, color);
+        if (!hadColor || previous != color) {
+            updateListeners(id);
+        }
     }
 
     private void updateListeners(int id) {

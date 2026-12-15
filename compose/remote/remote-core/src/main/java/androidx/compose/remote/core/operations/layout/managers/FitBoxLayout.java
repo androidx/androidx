@@ -403,7 +403,7 @@ public class FitBoxLayout extends LayoutManager {
                         (unboundedW || childMinW <= maxWidth)
                                 && (unboundedH || childMinH <= maxHeight);
                 if (minFits) {
-                    c.measure(context, childMinW, maxWidth, childMinH, maxHeight, measure);
+                    c.measure(context, 0f, maxWidth, 0f, maxHeight, measure);
                     ComponentModifiers childModifiers =
                             c instanceof LayoutComponent
                                     ? ((LayoutComponent) c).getComponentModifiers()
