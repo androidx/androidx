@@ -16,19 +16,19 @@
 
 package androidx.a2ui.model.processor
 
-import androidx.a2ui.model.protocol.A2uiServerToClientMessage
+import androidx.a2ui.model.protocol.A2uiAgentToRendererMessage
 
 /**
- * Parses raw input into [A2uiServerToClientMessage] protocol messages.
+ * Parses raw input into [A2uiAgentToRendererMessage] protocol messages.
  *
  * @param T the type of input to parse
  */
 public fun interface A2uiMessageParser<T> {
     /**
-     * Parses the [input] into an [A2uiServerToClientMessage].
+     * Parses the [input] into an [A2uiAgentToRendererMessage].
      *
      * @throws androidx.a2ui.model.protocol.A2uiException.A2uiValidationException if the input is
      *   malformed or invalid
      */
-    public fun parse(input: T): A2uiServerToClientMessage
+    public fun parse(input: T): A2uiAgentToRendererMessage
 }

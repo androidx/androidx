@@ -26,8 +26,8 @@ package androidx.a2ui.compose.ui.testing {
     method public void clearOutboundEvents();
     method public void failComponent(String id, androidx.a2ui.model.protocol.A2uiException exception);
     method @InaccessibleFromKotlin public java.util.List<androidx.a2ui.model.protocol.A2uiUserAction> getDispatchedActions();
-    method @InaccessibleFromKotlin public java.util.List<androidx.a2ui.model.protocol.A2uiClientErrorMessage> getOutboundErrors();
-    method @InaccessibleFromKotlin public java.util.List<androidx.a2ui.model.protocol.A2uiClientEventMessage> getOutboundEvents();
+    method @InaccessibleFromKotlin public java.util.List<androidx.a2ui.model.protocol.A2uiRendererErrorMessage> getOutboundErrors();
+    method @InaccessibleFromKotlin public java.util.List<androidx.a2ui.model.protocol.A2uiRendererEventMessage> getOutboundEvents();
     method public Object? getRawData(String path);
     method @InaccessibleFromKotlin public androidx.a2ui.model.processor.A2uiSurfaceModel getSurface();
     method public suspend Object? start(kotlin.coroutines.Continuation<? super androidx.a2ui.model.processor.A2uiSurfaceModel>);
@@ -36,8 +36,8 @@ package androidx.a2ui.compose.ui.testing {
     method public void updateData(String path, Object? value);
     method public suspend Object? waitForIdle(kotlin.coroutines.Continuation<? super kotlin.Unit>);
     property public abstract java.util.List<androidx.a2ui.model.protocol.A2uiUserAction> dispatchedActions;
-    property public abstract java.util.List<androidx.a2ui.model.protocol.A2uiClientErrorMessage> outboundErrors;
-    property public abstract java.util.List<androidx.a2ui.model.protocol.A2uiClientEventMessage> outboundEvents;
+    property public abstract java.util.List<androidx.a2ui.model.protocol.A2uiRendererErrorMessage> outboundErrors;
+    property public abstract java.util.List<androidx.a2ui.model.protocol.A2uiRendererEventMessage> outboundEvents;
     property public abstract androidx.a2ui.model.processor.A2uiSurfaceModel surface;
   }
 

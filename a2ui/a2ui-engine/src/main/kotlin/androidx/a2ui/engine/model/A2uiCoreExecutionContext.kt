@@ -31,7 +31,7 @@ import androidx.a2ui.model.protocol.A2uiExecutionContext
  * @param dispatchError callback run when an error is dispatched, receiving the `componentId`
  *   (String) and the `exception` ([A2uiException])
  * @param valueResolver resolver to retrieve state synchronously from the data model
- * @param dynamicEvaluator evaluator for resolving dynamic bindings and client functions
+ * @param dynamicEvaluator evaluator for resolving dynamic bindings and renderer functions
  * @param cacheProvider provider to retrieve or create a component-scoped cache
  */
 internal class A2uiCoreExecutionContext(

@@ -69,7 +69,7 @@ fun A2uiMessageProcessorSample() {
         launch(Dispatchers.Default) { processor.collectMessages() }
         launch {
             processor.outboundEvents.collect {
-                // Send the user action or client error to the agent.
+                // Send the user action or renderer error to the agent.
             }
         }
 

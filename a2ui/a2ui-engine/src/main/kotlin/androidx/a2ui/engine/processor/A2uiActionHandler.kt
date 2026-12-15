@@ -18,24 +18,24 @@ package androidx.a2ui.engine.processor
 
 import androidx.a2ui.engine.model.A2uiCoreExecutionContext
 import androidx.a2ui.model.processor.A2uiActionInterceptor
-import androidx.a2ui.model.protocol.A2uiClientDataModel
-import androidx.a2ui.model.protocol.A2uiClientEventMessage
-import androidx.a2ui.model.protocol.A2uiClientToServerMessage
 import androidx.a2ui.model.protocol.A2uiEventAction
 import androidx.a2ui.model.protocol.A2uiFunctionCallAction
+import androidx.a2ui.model.protocol.A2uiRendererDataModel
+import androidx.a2ui.model.protocol.A2uiRendererEventMessage
+import androidx.a2ui.model.protocol.A2uiRendererToAgentMessage
 import androidx.a2ui.model.protocol.A2uiUserAction
 
 /**
  * Processes user interactions on A2UI components.
  *
- * Routes [A2uiUserAction]s to the server via [A2uiEventAction] or executes them locally via
+ * Routes [A2uiUserAction]s to the agent via [A2uiEventAction] or executes them locally via
  * [A2uiFunctionCallAction]. Passes actions through a chain of [A2uiActionInterceptor]s before final
  * execution.
  */
 internal class A2uiActionHandler(
     private val actionInterceptors: List<A2uiActionInterceptor>,
-    private val clientDataModelProvider: () -> A2uiClientDataModel?,
-    private val emitToServer: (A2uiClientToServerMessage) -> Unit,
+    private val rendererDataModelProvider: () -> A2uiRendererDataModel?,
+    private val emitToAgent: (A2uiRendererToAgentMessage) -> Unit,
 ) {
 
     /** Executes the given user action within the specified execution context. */
@@ -49,15 +49,15 @@ internal class A2uiActionHandler(
             is A2uiEventAction -> {
                 val resolvedContext = resolvePayloadMap(executionContext, currentAction.context)
                 val eventMessage =
-                    A2uiClientEventMessage(
+                    A2uiRendererEventMessage(
                         type = currentAction.eventName,
                         surfaceId = currentAction.surfaceId,
                         componentId = currentAction.componentId,
                         timestamp = currentAction.timestamp,
                         context = resolvedContext,
-                        clientDataModel = clientDataModelProvider(),
+                        rendererDataModel = rendererDataModelProvider(),
                     )
-                emitToServer(eventMessage)
+                emitToAgent(eventMessage)
             }
             is A2uiFunctionCallAction -> {
                 val resolvedArgs = resolvePayloadMap(executionContext, currentAction.args)

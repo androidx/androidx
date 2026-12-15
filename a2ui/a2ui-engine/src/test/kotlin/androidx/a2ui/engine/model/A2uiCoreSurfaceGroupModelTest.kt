@@ -21,10 +21,10 @@ import androidx.a2ui.engine.platform.A2uiCoreDataModel
 import androidx.a2ui.model.catalog.A2uiCatalogDefinition
 import androidx.a2ui.model.catalog.A2uiComponentDefinitionCollection
 import androidx.a2ui.model.catalog.A2uiFunctionCollection
-import androidx.a2ui.model.protocol.A2uiClientErrorMessage
 import androidx.a2ui.model.protocol.A2uiComponentPayload
 import androidx.a2ui.model.protocol.A2uiDataPath
 import androidx.a2ui.model.protocol.A2uiException
+import androidx.a2ui.model.protocol.A2uiRendererErrorMessage
 import androidx.a2ui.model.protocol.A2uiUserAction
 import androidx.a2ui.model.schema.A2uiSchema
 import com.google.common.testing.EqualsTester
@@ -47,7 +47,7 @@ class A2uiCoreSurfaceGroupModelTest {
         const val NON_EXISTENT_ID = "non-existent"
 
         val emptyActionHandler: (A2uiUserAction) -> Unit = {}
-        val emptyErrorHandler: (A2uiClientErrorMessage) -> Unit = {}
+        val emptyErrorHandler: (A2uiRendererErrorMessage) -> Unit = {}
     }
 
     @Test

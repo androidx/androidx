@@ -16,12 +16,12 @@
 
 package androidx.a2ui.model.processor
 
-import androidx.a2ui.model.protocol.A2uiClientErrorMessage
-import androidx.a2ui.model.protocol.A2uiClientToServerMessage
+import androidx.a2ui.model.protocol.A2uiAgentToRendererMessage
 import androidx.a2ui.model.protocol.A2uiCreateSurfaceMessage
 import androidx.a2ui.model.protocol.A2uiException
 import androidx.a2ui.model.protocol.A2uiProtocolConstants
-import androidx.a2ui.model.protocol.A2uiServerToClientMessage
+import androidx.a2ui.model.protocol.A2uiRendererErrorMessage
+import androidx.a2ui.model.protocol.A2uiRendererToAgentMessage
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
 import kotlinx.coroutines.flow.Flow
@@ -127,19 +127,19 @@ class A2uiMessageProcessorTest {
     }
 
     private class TestMessageProcessor : A2uiMessageProcessor {
-        val processedMessages = mutableListOf<A2uiServerToClientMessage>()
-        val processedErrors = mutableListOf<A2uiClientErrorMessage>()
+        val processedMessages = mutableListOf<A2uiAgentToRendererMessage>()
+        val processedErrors = mutableListOf<A2uiRendererErrorMessage>()
 
         override val activeSurfaces: StateFlow<List<A2uiSurfaceModel>> =
             MutableStateFlow(emptyList())
-        override val outboundEvents: Flow<A2uiClientToServerMessage> =
-            MutableSharedFlow<A2uiClientToServerMessage>().asSharedFlow()
+        override val outboundEvents: Flow<A2uiRendererToAgentMessage> =
+            MutableSharedFlow<A2uiRendererToAgentMessage>().asSharedFlow()
 
-        override fun processMessage(message: A2uiServerToClientMessage) {
+        override fun processMessage(message: A2uiAgentToRendererMessage) {
             processedMessages.add(message)
         }
 
-        override fun processError(error: A2uiClientErrorMessage) {
+        override fun processError(error: A2uiRendererErrorMessage) {
             processedErrors.add(error)
         }
 

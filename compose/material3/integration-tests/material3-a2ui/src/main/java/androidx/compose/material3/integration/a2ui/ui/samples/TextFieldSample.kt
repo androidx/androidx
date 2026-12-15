@@ -123,7 +123,7 @@ internal fun TextFieldSample(
 
         ControlCard(
             title = "Validation Regexp",
-            subtitle = "Client-side regular expression check",
+            subtitle = "Renderer-side regular expression check",
         ) {
             Column {
                 ChoiceChips(

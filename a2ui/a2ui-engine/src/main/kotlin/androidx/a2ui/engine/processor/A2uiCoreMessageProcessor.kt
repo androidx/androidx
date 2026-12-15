@@ -27,11 +27,11 @@ import androidx.a2ui.model.catalog.A2uiCatalogDefinition
 import androidx.a2ui.model.processor.A2uiActionInterceptor
 import androidx.a2ui.model.processor.A2uiMessageProcessor
 import androidx.a2ui.model.processor.A2uiSurfaceModel
-import androidx.a2ui.model.protocol.A2uiClientCapabilities
-import androidx.a2ui.model.protocol.A2uiClientErrorMessage
-import androidx.a2ui.model.protocol.A2uiClientToServerMessage
+import androidx.a2ui.model.protocol.A2uiAgentToRendererMessage
 import androidx.a2ui.model.protocol.A2uiInlineCatalog
-import androidx.a2ui.model.protocol.A2uiServerToClientMessage
+import androidx.a2ui.model.protocol.A2uiRendererCapabilities
+import androidx.a2ui.model.protocol.A2uiRendererErrorMessage
+import androidx.a2ui.model.protocol.A2uiRendererToAgentMessage
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
@@ -65,14 +65,14 @@ public class A2uiCoreMessageProcessor(
     private val surfaceGroup = A2uiCoreSurfaceGroupModel()
 
     /**
-     * The global outbound stream of messages to be sent to the server.
+     * The global outbound stream of messages to be sent to the agent.
      *
      * We use DROP_OLDEST to prevent OutOfMemoryErrors if the network layer completely stalls, under
      * the assumption that dropping the oldest UI actions/errors is preferable to freezing the
      * entire Android app.
      */
     private val _outboundEvents =
-        MutableSharedFlow<A2uiClientToServerMessage>(
+        MutableSharedFlow<A2uiRendererToAgentMessage>(
             extraBufferCapacity = 64,
             onBufferOverflow = BufferOverflow.DROP_OLDEST,
         )
@@ -89,12 +89,12 @@ public class A2uiCoreMessageProcessor(
     private val activeActors = ConcurrentHashMap<String, A2uiCoreSurfaceActor>()
 
     /**
-     * The client capabilities supported by this processor instance, derived from the registered
+     * The renderer capabilities supported by this processor instance, derived from the registered
      * catalogs. Host applications can query this directly during system initialization to send to
      * the agent.
      */
     // TODO(b/536820249): Consider combining the catalogs before advertising the capabilities
-    public val clientCapabilities: A2uiClientCapabilities = run {
+    public val rendererCapabilities: A2uiRendererCapabilities = run {
         val supportedCatalogIds = mutableListOf<String>()
         val inlineCatalogs = mutableListOf<A2uiInlineCatalog>()
         for (catalog in catalogs) {
@@ -104,14 +104,14 @@ public class A2uiCoreMessageProcessor(
                 supportedCatalogIds.add(catalog.id)
             }
         }
-        A2uiClientCapabilities(
+        A2uiRendererCapabilities(
             supportedCatalogIds = supportedCatalogIds,
             inlineCatalogs = inlineCatalogs,
         )
     }
 
-    /** A flow of user actions and error payloads to be transmitted to the server. */
-    override val outboundEvents: Flow<A2uiClientToServerMessage> = _outboundEvents.asSharedFlow()
+    /** A flow of user actions and error payloads to be transmitted to the agent. */
+    override val outboundEvents: Flow<A2uiRendererToAgentMessage> = _outboundEvents.asSharedFlow()
 
     /** A flow of the list of active surface ids currently managed by the processor. */
     override val activeSurfaces: StateFlow<List<A2uiSurfaceModel>> = surfaceGroup.activeSurfaces
@@ -121,11 +121,11 @@ public class A2uiCoreMessageProcessor(
      *
      * This method is safe to call from any thread.
      */
-    override fun processMessage(message: A2uiServerToClientMessage) {
+    override fun processMessage(message: A2uiAgentToRendererMessage) {
         processInternalMessage(A2uiEngineExternalMessage(message))
     }
 
-    override fun processError(error: A2uiClientErrorMessage) {
+    override fun processError(error: A2uiRendererErrorMessage) {
         if (surfaceGroup.getSurface(error.surfaceId) == null) {
             _outboundEvents.tryEmit(error)
         } else {

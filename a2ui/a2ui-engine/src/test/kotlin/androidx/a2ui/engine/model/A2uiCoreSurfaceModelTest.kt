@@ -25,12 +25,12 @@ import androidx.a2ui.model.catalog.A2uiFunction
 import androidx.a2ui.model.catalog.A2uiFunctionCollection
 import androidx.a2ui.model.catalog.A2uiFunctionDefinition
 import androidx.a2ui.model.catalog.A2uiFunctionReturnType
-import androidx.a2ui.model.protocol.A2uiClientErrorMessage
 import androidx.a2ui.model.protocol.A2uiComponentPayload
 import androidx.a2ui.model.protocol.A2uiDataPath
 import androidx.a2ui.model.protocol.A2uiEventAction
 import androidx.a2ui.model.protocol.A2uiException
 import androidx.a2ui.model.protocol.A2uiExecutionContext
+import androidx.a2ui.model.protocol.A2uiRendererErrorMessage
 import androidx.a2ui.model.protocol.A2uiUserAction
 import androidx.a2ui.model.schema.A2uiAnySchema
 import androidx.a2ui.model.schema.A2uiObjectSchema
@@ -54,7 +54,7 @@ class A2uiCoreSurfaceModelTest {
         const val COMPONENT_ID_3 = "btn-3"
 
         val emptyActionHandler: (A2uiUserAction) -> Unit = {}
-        val emptyErrorHandler: (A2uiClientErrorMessage) -> Unit = {}
+        val emptyErrorHandler: (A2uiRendererErrorMessage) -> Unit = {}
     }
 
     @Test
@@ -125,7 +125,7 @@ class A2uiCoreSurfaceModelTest {
 
     @Test
     fun updateDataModel_relativeDataPath_dispatchesError() {
-        var dispatchedError: A2uiClientErrorMessage? = null
+        var dispatchedError: A2uiRendererErrorMessage? = null
         val surface = createTestSurface(onDispatchError = { dispatchedError = it })
 
         surface.updateDataModel("settings/volume", 10)
@@ -138,7 +138,7 @@ class A2uiCoreSurfaceModelTest {
 
     @Test
     fun updateDataModel_invalidEscapeSequence_dispatchesError() {
-        var dispatchedError: A2uiClientErrorMessage? = null
+        var dispatchedError: A2uiRendererErrorMessage? = null
         val surface = createTestSurface(onDispatchError = { dispatchedError = it })
 
         surface.updateDataModel("/~2/volume", 10)
@@ -151,7 +151,7 @@ class A2uiCoreSurfaceModelTest {
 
     @Test
     fun updateDataModel_trailingEscapeSequence_dispatchesError() {
-        var dispatchedError: A2uiClientErrorMessage? = null
+        var dispatchedError: A2uiRendererErrorMessage? = null
         val surface = createTestSurface(onDispatchError = { dispatchedError = it })
 
         surface.updateDataModel("/volume~", 10)
@@ -191,8 +191,8 @@ class A2uiCoreSurfaceModelTest {
     @Test
     fun updateComponents_componentNotInCatalog_dispatchesErrorAndSkipsComponent() {
         val registry = TestComponentRegistry()
-        var dispatchedError: A2uiClientErrorMessage? = null
-        val errorHandler: (A2uiClientErrorMessage) -> Unit = { dispatchedError = it }
+        var dispatchedError: A2uiRendererErrorMessage? = null
+        val errorHandler: (A2uiRendererErrorMessage) -> Unit = { dispatchedError = it }
         val surface =
             createTestSurface(componentRegistry = registry, onDispatchError = errorHandler)
         val props = mapOf<String, Any?>("text" to "Click Me")
@@ -211,8 +211,8 @@ class A2uiCoreSurfaceModelTest {
     @Test
     fun updateComponents_invalidSchema_dispatchesErrorAndSkipsComponent() {
         val registry = TestComponentRegistry()
-        var dispatchedError: A2uiClientErrorMessage? = null
-        val errorHandler: (A2uiClientErrorMessage) -> Unit = { dispatchedError = it }
+        var dispatchedError: A2uiRendererErrorMessage? = null
+        val errorHandler: (A2uiRendererErrorMessage) -> Unit = { dispatchedError = it }
         val catalog = TestCatalog()
         val surface =
             createTestSurface(
@@ -238,8 +238,8 @@ class A2uiCoreSurfaceModelTest {
     @Test
     fun updateComponents_mixedValidAndInvalid_updatesValidAndDispatchesErrors() {
         val registry = TestComponentRegistry()
-        val dispatchedErrors = mutableListOf<A2uiClientErrorMessage>()
-        val errorHandler: (A2uiClientErrorMessage) -> Unit = { dispatchedErrors.add(it) }
+        val dispatchedErrors = mutableListOf<A2uiRendererErrorMessage>()
+        val errorHandler: (A2uiRendererErrorMessage) -> Unit = { dispatchedErrors.add(it) }
         val surface =
             createTestSurface(componentRegistry = registry, onDispatchError = errorHandler)
         val validProps = mapOf<String, Any?>("text" to "Click Me")
@@ -280,12 +280,12 @@ class A2uiCoreSurfaceModelTest {
         surface.dispatchAction(COMPONENT_ID_1, actionDef)
 
         assertThat(dispatchedAction).isInstanceOf(A2uiEventAction::class.java)
-        val serverAction = dispatchedAction as A2uiEventAction
-        assertThat(serverAction.eventName).isEqualTo("click")
-        assertThat(serverAction.surfaceId).isEqualTo(SURFACE_ID_1)
-        assertThat(serverAction.componentId).isEqualTo(COMPONENT_ID_1)
-        assertThat(serverAction.context).isEqualTo(mapOf("x" to 100, "y" to 200))
-        assertThat(serverAction.timestamp).isEqualTo(123456789L)
+        val eventAction = dispatchedAction as A2uiEventAction
+        assertThat(eventAction.eventName).isEqualTo("click")
+        assertThat(eventAction.surfaceId).isEqualTo(SURFACE_ID_1)
+        assertThat(eventAction.componentId).isEqualTo(COMPONENT_ID_1)
+        assertThat(eventAction.context).isEqualTo(mapOf("x" to 100, "y" to 200))
+        assertThat(eventAction.timestamp).isEqualTo(123456789L)
     }
 
     @Test
@@ -299,8 +299,8 @@ class A2uiCoreSurfaceModelTest {
     @Test
     fun dispatchError_validException_reportsToRegistryAndPropagatesError() {
         val registry = TestComponentRegistry()
-        var dispatchedError: A2uiClientErrorMessage? = null
-        val errorHandler: (A2uiClientErrorMessage) -> Unit = { dispatchedError = it }
+        var dispatchedError: A2uiRendererErrorMessage? = null
+        val errorHandler: (A2uiRendererErrorMessage) -> Unit = { dispatchedError = it }
         val surface =
             createTestSurface(componentRegistry = registry, onDispatchError = errorHandler)
         val exception = A2uiException.A2uiValidationException("invalid name", "user/name")
@@ -582,7 +582,7 @@ class A2uiCoreSurfaceModelTest {
         dataModel: A2uiCoreDataModel = TestDataModel(),
         componentRegistry: A2uiCoreComponentRegistry = TestComponentRegistry(),
         onDispatchAction: (A2uiUserAction) -> Unit = emptyActionHandler,
-        onDispatchError: (A2uiClientErrorMessage) -> Unit = emptyErrorHandler,
+        onDispatchError: (A2uiRendererErrorMessage) -> Unit = emptyErrorHandler,
         timeProvider: () -> Long = { 0L },
     ): A2uiCoreSurfaceModel {
         return A2uiCoreSurfaceModel(

@@ -71,8 +71,8 @@ public sealed interface A2uiComponentScope {
     ): A2uiComponentState
 
     /**
-     * Dispatches an A2UI action (such as a server event or local function call) as defined in the
-     * component's properties.
+     * Dispatches an A2UI action (such as an event sent to the agent or a local function call) as
+     * defined in the component's properties.
      *
      * Interactive components call this from their event handlers with the payload of an
      * [A2uiProperty.action] property, as the agent sent it. The renderer evaluates the payload's
@@ -109,7 +109,7 @@ public sealed interface A2uiComponentScope {
      * This method resolves various payload types sent by the agent:
      * - Literal values.
      * - Data model bindings via JSON pointer paths (e.g., `{"path": "/user/name"}`).
-     * - Local client-side function executions (e.g., `{"call": "formatString", ...}`).
+     * - Local renderer-side function executions (e.g., `{"call": "formatString", ...}`).
      *
      * If the agent provides an invalid payload or a type mismatch occurs, this method returns
      * `null` to prevent crashes and automatically dispatches a runtime error back to the agent,

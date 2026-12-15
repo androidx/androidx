@@ -27,13 +27,13 @@ import androidx.a2ui.model.catalog.A2uiFunctionCollection
 import androidx.a2ui.model.catalog.A2uiFunctionDefinition
 import androidx.a2ui.model.catalog.A2uiFunctionReturnType
 import androidx.a2ui.model.processor.A2uiActionInterceptor
-import androidx.a2ui.model.protocol.A2uiClientDataModel
-import androidx.a2ui.model.protocol.A2uiClientEventMessage
-import androidx.a2ui.model.protocol.A2uiClientToServerMessage
 import androidx.a2ui.model.protocol.A2uiDataPath
 import androidx.a2ui.model.protocol.A2uiEventAction
 import androidx.a2ui.model.protocol.A2uiExecutionContext
 import androidx.a2ui.model.protocol.A2uiFunctionCallAction
+import androidx.a2ui.model.protocol.A2uiRendererDataModel
+import androidx.a2ui.model.protocol.A2uiRendererEventMessage
+import androidx.a2ui.model.protocol.A2uiRendererToAgentMessage
 import androidx.a2ui.model.schema.A2uiAnySchema
 import androidx.a2ui.model.schema.A2uiSchema
 import com.google.common.truth.Truth.assertThat
@@ -48,13 +48,13 @@ import org.junit.runners.JUnit4
 class A2uiActionHandlerTest {
 
     @Test
-    fun handleAction_serverEvent_resolvesContextAndEmits() = runTest {
-        var emittedMessage: A2uiClientToServerMessage? = null
+    fun handleAction_eventAction_resolvesContextAndEmits() = runTest {
+        var emittedMessage: A2uiRendererToAgentMessage? = null
         val handler =
             A2uiActionHandler(
                 actionInterceptors = emptyList(),
-                clientDataModelProvider = { null },
-                emitToServer = { emittedMessage = it },
+                rendererDataModelProvider = { null },
+                emitToAgent = { emittedMessage = it },
             )
 
         val action =
@@ -79,7 +79,7 @@ class A2uiActionHandlerTest {
 
         handler.handleAction(action, executionContext)
 
-        val eventMessage = assertIs<A2uiClientEventMessage>(emittedMessage)
+        val eventMessage = assertIs<A2uiRendererEventMessage>(emittedMessage)
         assertThat(eventMessage.type).isEqualTo("my_event")
         assertThat(eventMessage.surfaceId).isEqualTo("surf-1")
         assertThat(eventMessage.componentId).isEqualTo("comp-1")
@@ -88,16 +88,16 @@ class A2uiActionHandlerTest {
     }
 
     @Test
-    fun handleAction_withClientDataModelProvider_populatesClientDataModelInEmittedMessage() =
+    fun handleAction_withRendererDataModelProvider_populatesRendererDataModelInEmittedMessage() =
         runTest {
-            var emittedMessage: A2uiClientToServerMessage? = null
-            val expectedClientDataModel =
-                A2uiClientDataModel(surfaces = mapOf("surf-1" to mapOf("key" to "value")))
+            var emittedMessage: A2uiRendererToAgentMessage? = null
+            val expectedRendererDataModel =
+                A2uiRendererDataModel(surfaces = mapOf("surf-1" to mapOf("key" to "value")))
             val handler =
                 A2uiActionHandler(
                     actionInterceptors = emptyList(),
-                    clientDataModelProvider = { expectedClientDataModel },
-                    emitToServer = { emittedMessage = it },
+                    rendererDataModelProvider = { expectedRendererDataModel },
+                    emitToAgent = { emittedMessage = it },
                 )
 
             val action =
@@ -122,8 +122,8 @@ class A2uiActionHandlerTest {
 
             handler.handleAction(action, executionContext)
 
-            val eventMessage = assertIs<A2uiClientEventMessage>(emittedMessage)
-            assertThat(eventMessage.clientDataModel).isEqualTo(expectedClientDataModel)
+            val eventMessage = assertIs<A2uiRendererEventMessage>(emittedMessage)
+            assertThat(eventMessage.rendererDataModel).isEqualTo(expectedRendererDataModel)
         }
 
     @Test
@@ -134,8 +134,8 @@ class A2uiActionHandlerTest {
         val handler =
             A2uiActionHandler(
                 actionInterceptors = emptyList(),
-                clientDataModelProvider = { null },
-                emitToServer = {},
+                rendererDataModelProvider = { null },
+                emitToAgent = {},
             )
 
         val action =
@@ -188,13 +188,13 @@ class A2uiActionHandlerTest {
 
     @Test
     fun handleAction_interceptorReturnsNull_actionIsDropped() = runTest {
-        var emittedMessage: A2uiClientToServerMessage? = null
+        var emittedMessage: A2uiRendererToAgentMessage? = null
         val interceptor = A2uiActionInterceptor { null }
         val handler =
             A2uiActionHandler(
                 actionInterceptors = listOf(interceptor),
-                clientDataModelProvider = { null },
-                emitToServer = { emittedMessage = it },
+                rendererDataModelProvider = { null },
+                emitToAgent = { emittedMessage = it },
             )
 
         val action =
@@ -224,7 +224,7 @@ class A2uiActionHandlerTest {
 
     @Test
     fun handleAction_interceptorReturnsTransformedAction_transformedActionIsProcessed() = runTest {
-        var emittedMessage: A2uiClientToServerMessage? = null
+        var emittedMessage: A2uiRendererToAgentMessage? = null
         val interceptor = A2uiActionInterceptor { action ->
             if (action is A2uiEventAction) {
                 A2uiEventAction(
@@ -241,8 +241,8 @@ class A2uiActionHandlerTest {
         val handler =
             A2uiActionHandler(
                 actionInterceptors = listOf(interceptor),
-                clientDataModelProvider = { null },
-                emitToServer = { emittedMessage = it },
+                rendererDataModelProvider = { null },
+                emitToAgent = { emittedMessage = it },
             )
 
         val action =
@@ -267,13 +267,13 @@ class A2uiActionHandlerTest {
 
         handler.handleAction(action, executionContext)
 
-        val eventMessage = assertIs<A2uiClientEventMessage>(emittedMessage)
+        val eventMessage = assertIs<A2uiRendererEventMessage>(emittedMessage)
         assertThat(eventMessage.type).isEqualTo("transformed_event")
     }
 
     @Test
     fun handleAction_multipleInterceptors_executedInChain() = runTest {
-        var emittedMessage: A2uiClientToServerMessage? = null
+        var emittedMessage: A2uiRendererToAgentMessage? = null
         val interceptor1 = A2uiActionInterceptor { action ->
             if (action is A2uiEventAction) {
                 A2uiEventAction(
@@ -303,8 +303,8 @@ class A2uiActionHandlerTest {
         val handler =
             A2uiActionHandler(
                 actionInterceptors = listOf(interceptor1, interceptor2),
-                clientDataModelProvider = { null },
-                emitToServer = { emittedMessage = it },
+                rendererDataModelProvider = { null },
+                emitToAgent = { emittedMessage = it },
             )
 
         val action =
@@ -329,13 +329,13 @@ class A2uiActionHandlerTest {
 
         handler.handleAction(action, executionContext)
 
-        val eventMessage = assertIs<A2uiClientEventMessage>(emittedMessage)
+        val eventMessage = assertIs<A2uiRendererEventMessage>(emittedMessage)
         assertThat(eventMessage.type).isEqualTo("base_first_second")
     }
 
     @Test
     fun handleAction_multipleInterceptors_oneReturnsNull_abortsChainAndDropsAction() = runTest {
-        var emittedMessage: A2uiClientToServerMessage? = null
+        var emittedMessage: A2uiRendererToAgentMessage? = null
         var secondInterceptorCalled = false
         val interceptor1 = A2uiActionInterceptor { null }
         val interceptor2 = A2uiActionInterceptor { action ->
@@ -345,8 +345,8 @@ class A2uiActionHandlerTest {
         val handler =
             A2uiActionHandler(
                 actionInterceptors = listOf(interceptor1, interceptor2),
-                clientDataModelProvider = { null },
-                emitToServer = { emittedMessage = it },
+                rendererDataModelProvider = { null },
+                emitToAgent = { emittedMessage = it },
             )
 
         val action =

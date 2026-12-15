@@ -26,10 +26,10 @@ import androidx.a2ui.engine.schema.A2uiCoreSchemaValidator
 import androidx.a2ui.model.catalog.A2uiCatalogDefinition
 import androidx.a2ui.model.catalog.A2uiFunctionDefinition
 import androidx.a2ui.model.processor.A2uiSurfaceModel
-import androidx.a2ui.model.protocol.A2uiClientErrorMessage
 import androidx.a2ui.model.protocol.A2uiComponentPayload
 import androidx.a2ui.model.protocol.A2uiDataPath
 import androidx.a2ui.model.protocol.A2uiException
+import androidx.a2ui.model.protocol.A2uiRendererErrorMessage
 import androidx.a2ui.model.protocol.A2uiUserAction
 import java.util.concurrent.ConcurrentHashMap
 
@@ -47,7 +47,7 @@ import java.util.concurrent.ConcurrentHashMap
  * @param onDispatchError Callback to handle errors dispatched from this surface.
  * @param theme An optional map of theme-specific overrides for this surface.
  * @param shouldSendDataModel If true, indicates the data model of this surface should be appended
- *   as metadata to outgoing messages to the server.
+ *   as metadata to outgoing messages to the agent.
  * @param timeProvider Provider that returns the current epoch time in milliseconds.
  */
 public class A2uiCoreSurfaceModel(
@@ -56,7 +56,7 @@ public class A2uiCoreSurfaceModel(
     public val dataModel: A2uiCoreDataModel,
     public val componentRegistry: A2uiCoreComponentRegistry,
     private val onDispatchAction: (A2uiUserAction) -> Unit,
-    private val onDispatchError: (A2uiClientErrorMessage) -> Unit,
+    private val onDispatchError: (A2uiRendererErrorMessage) -> Unit,
     public val theme: Map<String, Any?> = emptyMap(),
     @get:JvmName("shouldSendDataModel") public val shouldSendDataModel: Boolean = false,
     private val timeProvider: () -> Long = { System.currentTimeMillis() },
@@ -125,7 +125,7 @@ public class A2uiCoreSurfaceModel(
      *
      * **Note:** The [componentId] is exclusively used to mark the error on the local component
      * registry for local UI error boundary rendering. It is **not** appended or injected into the
-     * exception context or path sent to the server. Callers must ensure the [exception] itself is
+     * exception context or path sent to the agent. Callers must ensure the [exception] itself is
      * initialized with all the relevant information, including the component id if relevant.
      *
      * @param exception The exception describing the failure.
@@ -138,7 +138,7 @@ public class A2uiCoreSurfaceModel(
             componentRegistry.reportError(componentId, exception)
         }
         val error =
-            A2uiClientErrorMessage(
+            A2uiRendererErrorMessage(
                 code = exception.code,
                 surfaceId = id,
                 message = exception.message ?: "",

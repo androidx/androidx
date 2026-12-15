@@ -16,16 +16,16 @@
 
 package androidx.a2ui.model.processor
 
+import androidx.a2ui.model.protocol.A2uiAgentToRendererMessage
 import androidx.a2ui.model.protocol.A2uiComponentPayload
 import androidx.a2ui.model.protocol.A2uiCreateSurfaceMessage
 import androidx.a2ui.model.protocol.A2uiDeleteSurfaceMessage
 import androidx.a2ui.model.protocol.A2uiException
-import androidx.a2ui.model.protocol.A2uiServerToClientMessage
 import androidx.a2ui.model.protocol.A2uiUpdateComponentsMessage
 import androidx.a2ui.model.protocol.A2uiUpdateDataModelMessage
 
 /**
- * Parses JSON strings into [A2uiServerToClientMessage] protocol messages.
+ * Parses JSON strings into [A2uiAgentToRendererMessage] protocol messages.
  *
  * Uses streaming [A2uiJsonReader]s to process inputs memory-efficiently.
  *
@@ -34,7 +34,7 @@ import androidx.a2ui.model.protocol.A2uiUpdateDataModelMessage
 public class A2uiJsonMessageParser(private val jsonReaderProvider: (String) -> A2uiJsonReader) :
     A2uiMessageParser<String> {
 
-    override fun parse(input: String): A2uiServerToClientMessage {
+    override fun parse(input: String): A2uiAgentToRendererMessage {
         return try {
             // Parse the JSON twice: first to extract and validate the protocol version,
             // ensuring it is supported before we try to parse specific protocol fields.
@@ -78,8 +78,8 @@ public class A2uiJsonMessageParser(private val jsonReaderProvider: (String) -> A
         }
     }
 
-    private fun parseMessage(reader: A2uiJsonReader): A2uiServerToClientMessage {
-        var message: A2uiServerToClientMessage? = null
+    private fun parseMessage(reader: A2uiJsonReader): A2uiAgentToRendererMessage {
+        var message: A2uiAgentToRendererMessage? = null
         reader.beginObject()
 
         while (reader.hasNext()) {

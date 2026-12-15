@@ -16,27 +16,27 @@
 
 package androidx.a2ui.model.protocol
 
-/** The unified interface for all messages sent from the A2A server to the A2UI client. */
-public sealed interface A2uiServerToClientMessage {
+/** The unified interface for all messages sent from the agent to the A2UI renderer. */
+public sealed interface A2uiAgentToRendererMessage {
     /** The unique identifier of the surface this message targets. */
     public val surfaceId: String
 }
 
 /**
- * Creates a new surface instance on the client.
+ * Creates a new surface instance on the renderer.
  *
  * @property surfaceId The unique ID to assign to the new surface.
  * @property catalogId The ID of the component catalog to use for this surface.
  * @property theme An optional map of theme-specific property overrides (e.g., colors, spacing).
- * @property shouldSendDataModel If true, the client will append its active UI data model state tree
- *   as metadata to subsequent outgoing messages. Defaults to false.
+ * @property shouldSendDataModel If true, the renderer will append its active UI data model state
+ *   tree as metadata to subsequent outgoing messages. Defaults to false.
  */
 public class A2uiCreateSurfaceMessage(
     public override val surfaceId: String,
     public val catalogId: String,
     public val theme: Map<String, Any?> = emptyMap(),
     @get:JvmName("shouldSendDataModel") public val shouldSendDataModel: Boolean = false,
-) : A2uiServerToClientMessage {
+) : A2uiAgentToRendererMessage {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is A2uiCreateSurfaceMessage) return false
@@ -70,7 +70,7 @@ public class A2uiCreateSurfaceMessage(
 public class A2uiUpdateComponentsMessage(
     public override val surfaceId: String,
     public val components: List<A2uiComponentPayload>,
-) : A2uiServerToClientMessage {
+) : A2uiAgentToRendererMessage {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is A2uiUpdateComponentsMessage) return false
@@ -101,7 +101,7 @@ public class A2uiUpdateDataModelMessage(
     public override val surfaceId: String,
     public val path: String = "/",
     public val value: Any? = null,
-) : A2uiServerToClientMessage {
+) : A2uiAgentToRendererMessage {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is A2uiUpdateDataModelMessage) return false
@@ -126,7 +126,7 @@ public class A2uiUpdateDataModelMessage(
  * @property surfaceId The ID of the surface to delete.
  */
 public class A2uiDeleteSurfaceMessage(public override val surfaceId: String) :
-    A2uiServerToClientMessage {
+    A2uiAgentToRendererMessage {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is A2uiDeleteSurfaceMessage) return false

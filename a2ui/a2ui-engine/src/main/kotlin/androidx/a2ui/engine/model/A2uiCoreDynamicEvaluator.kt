@@ -19,7 +19,7 @@ package androidx.a2ui.engine.model
 import androidx.a2ui.model.protocol.A2uiDataPath
 import androidx.a2ui.model.protocol.A2uiExecutionContext
 
-/** Evaluates dynamic payload by resolving data model bindings and client functions */
+/** Evaluates dynamic payload by resolving data model bindings and renderer functions */
 internal interface A2uiCoreDynamicEvaluator {
     /**
      * Evaluates a dynamic [payload] using [dataPath] for relative path resolution.
@@ -29,9 +29,9 @@ internal interface A2uiCoreDynamicEvaluator {
      * - **Path bindings**: Maps containing only a single `"path"` key, e.g., `{"path":
      *   "user/name"}`. These are resolved to actual values using
      *   [A2uiExecutionContext.resolveValue].
-     * - **Client function calls**: Maps containing a `"call"` key and optional `"args"` key, e.g.,
-     *   `{"call": "add", "args": {"a": 1, "b": 2}}`. Arguments themselves can be nested dynamic
-     *   payloads, which are fully resolved before the catalog function is executed.
+     * - **Renderer function calls**: Maps containing a `"call"` key and optional `"args"` key,
+     *   e.g., `{"call": "add", "args": {"a": 1, "b": 2}}`. Arguments themselves can be nested
+     *   dynamic payloads, which are fully resolved before the catalog function is executed.
      * - **Nested payloads**: Plain Maps and Lists, whose nested elements are recursively evaluated
      *   while maintaining their structural layout.
      *

@@ -16,21 +16,21 @@
 
 package androidx.a2ui.engine.processor
 
-import androidx.a2ui.model.protocol.A2uiClientErrorMessage
-import androidx.a2ui.model.protocol.A2uiServerToClientMessage
+import androidx.a2ui.model.protocol.A2uiAgentToRendererMessage
+import androidx.a2ui.model.protocol.A2uiRendererErrorMessage
 import androidx.a2ui.model.protocol.A2uiUserAction
 
 /**
  * The unified message type used internally by the [A2uiCoreSurfaceActor]'s sequential queue. This
- * encapsulates both external messages received from the server and internal events generated
+ * encapsulates both external messages received from the agent and internal events generated
  * locally.
  */
 internal sealed interface A2uiEngineMessage {
     val surfaceId: String
 }
 
-/** Wrapper for public external messages received from the server. */
-internal data class A2uiEngineExternalMessage(val message: A2uiServerToClientMessage) :
+/** Wrapper for public external messages received from the agent. */
+internal data class A2uiEngineExternalMessage(val message: A2uiAgentToRendererMessage) :
     A2uiEngineMessage {
     override val surfaceId: String
         get() = message.surfaceId
@@ -46,10 +46,10 @@ internal data class A2uiEngineActionMessage(
 ) : A2uiEngineMessage
 
 /**
- * An internal message used to route client errors sequentially through the [A2uiCoreSurfaceActor]
- * queue so they can be emitted to the server via a suspending call from within the actor coroutine.
+ * An internal message used to route renderer errors sequentially through the [A2uiCoreSurfaceActor]
+ * queue so they can be emitted to the agent via a suspending call from within the actor coroutine.
  */
 internal data class A2uiEngineErrorMessage(
     override val surfaceId: String,
-    val error: A2uiClientErrorMessage,
+    val error: A2uiRendererErrorMessage,
 ) : A2uiEngineMessage

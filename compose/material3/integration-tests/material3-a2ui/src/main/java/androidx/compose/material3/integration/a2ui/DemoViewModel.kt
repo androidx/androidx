@@ -22,12 +22,12 @@ import androidx.a2ui.compose.runtime.A2uiMessageProcessor
 import androidx.a2ui.model.processor.A2uiActionInterceptor
 import androidx.a2ui.model.processor.A2uiSurfaceModel
 import androidx.a2ui.model.processor.processInput
-import androidx.a2ui.model.protocol.A2uiClientErrorMessage
 import androidx.a2ui.model.protocol.A2uiComponentPayload
 import androidx.a2ui.model.protocol.A2uiCreateSurfaceMessage
 import androidx.a2ui.model.protocol.A2uiDeleteSurfaceMessage
 import androidx.a2ui.model.protocol.A2uiEventAction
 import androidx.a2ui.model.protocol.A2uiFunctionCallAction
+import androidx.a2ui.model.protocol.A2uiRendererErrorMessage
 import androidx.a2ui.model.protocol.A2uiUpdateComponentsMessage
 import androidx.a2ui.model.protocol.A2uiUpdateDataModelMessage
 import androidx.compose.material3.integration.a2ui.model.CanonicalExample
@@ -97,7 +97,7 @@ class DemoViewModel(private val application: Application) : AndroidViewModel(app
         viewModelScope.launch(Dispatchers.Default) { processor.collectMessages() }
         viewModelScope.launch {
             processor.outboundEvents.collect { event ->
-                if (event is A2uiClientErrorMessage) {
+                if (event is A2uiRendererErrorMessage) {
                     _snackbarMessages.tryEmit("A2UI Error: ${event.message}")
                 }
             }

@@ -23,7 +23,7 @@ import androidx.a2ui.model.schema.A2uiSchema
 import androidx.a2ui.model.schema.commontypes.internal.SCHEMA_ID_COMMON_TYPES
 
 /**
- * Enables client-side check validations.
+ * Enables renderer-side check validations.
  *
  * @property description semantic description of the schema
  */

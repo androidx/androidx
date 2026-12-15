@@ -258,7 +258,7 @@ public class A2uiBasicCatalogV1(
             )
 
         /**
-         * Holds client-side check validation rules for a component in the A2UI Basic Catalog V1.
+         * Holds renderer-side check validation rules for a component in the A2UI Basic Catalog V1.
          *
          * This property is part of the basic catalog infrastructure and is shared across checkable
          * components rather than belonging to a single component type. It must be included in the
@@ -359,9 +359,9 @@ public class A2uiBasicCatalogV1(
     }
 
     /**
-     * Holds the evaluated result of a client-side validation rule.
+     * Holds the evaluated result of a renderer-side validation rule.
      *
-     * Check rules define client-side constraints evaluated against dynamic data or user input.
+     * Check rules define renderer-side constraints evaluated against dynamic data or user input.
      * Components receive evaluated rules in `TypedContent` to show validation feedback or guard
      * actions.
      *
@@ -1914,8 +1914,8 @@ public class A2uiBasicCatalogV1(
      * * `weight` (Number, optional): The relative weight of this component within a Row or Column.
      *   This is similar to the CSS 'flex-grow' property. May only be set when the component is a
      *   direct descendant of a Row or Column. See [WeightProperty].
-     * * `checks` (Dynamic Custom, optional): Client-side check validation rules for the button. See
-     *   [CheckRule].
+     * * `checks` (Dynamic Custom, optional): Renderer-side check validation rules for the button.
+     *   See [CheckRule].
      * * `child` (Component ID String, required): The ID of the child component inside the button
      *   (e.g., a `"Text"` or `"Icon"` component).
      * * `variant` (String Enum, optional): A hint for the button style. This is a static
@@ -2062,14 +2062,14 @@ public class A2uiBasicCatalogV1(
      * * `weight` (Number, optional): The relative weight of this component within a Row or Column.
      *   This is similar to the CSS 'flex-grow' property. May only be set when the component is a
      *   direct descendant of a Row or Column. See [WeightProperty].
-     * * `checks` (Dynamic Custom, optional): Client-side check validation rules for the text field.
-     *   See [CheckRule].
+     * * `checks` (Dynamic Custom, optional): Renderer-side check validation rules for the text
+     *   field. See [CheckRule].
      * * `label` (Dynamic String, required): The text label for the input field.
      * * `value` (Dynamic String, optional): The value of the text field.
      * * `variant` (String Enum, optional): The type of input field to display. Valid options:
      *   `"longText"`, `"number"`, `"shortText"`, `"obscured"`. Defaults to `"shortText"`.
-     * * `validationRegexp` (String, optional): A regular expression used for client-side validation
-     *   of the input.
+     * * `validationRegexp` (String, optional): A regular expression used for renderer-side
+     *   validation of the input.
      */
     public interface TextField : A2uiComponent {
         override val name: String
@@ -2192,7 +2192,7 @@ public class A2uiBasicCatalogV1(
          * @param label the text label for the input field
          * @param value the current text value of the field, or `null` if not set
          * @param variant [Variant] input style of the text field
-         * @param validationRegexp an optional regex pattern for client-side input validation, or
+         * @param validationRegexp an optional regex pattern for renderer-side input validation, or
          *   `null` if none
          * @param onValueChange callback invoked when the user updates the text in the field
          * @param enabled controls the enabled state of the text field. When `false`, this component
@@ -2225,7 +2225,7 @@ public class A2uiBasicCatalogV1(
      * * `weight` (Number, optional): The relative weight of this component within a Row or Column.
      *   This is similar to the CSS 'flex-grow' property. May only be set when the component is a
      *   direct descendant of a Row or Column. See [WeightProperty].
-     * * `checks` (Dynamic Custom, optional): Client-side check validation rules for the checkbox.
+     * * `checks` (Dynamic Custom, optional): Renderer-side check validation rules for the checkbox.
      *   See [CheckRule].
      * * `label` (Dynamic String, required): The text to display next to the checkbox.
      * * `value` (Dynamic Boolean, required): The current state of the checkbox (true for checked,
@@ -2339,7 +2339,7 @@ public class A2uiBasicCatalogV1(
      * * `weight` (Number, optional): The relative weight of this component within a Row or Column.
      *   This is similar to the CSS 'flex-grow' property. May only be set when the component is a
      *   direct descendant of a Row or Column. See [WeightProperty].
-     * * `checks` (Dynamic Custom, optional): Client-side check validation rules for the choice
+     * * `checks` (Dynamic Custom, optional): Renderer-side check validation rules for the choice
      *   picker. See [CheckRule].
      * * `label` (Dynamic String, optional): The label for the group of options.
      * * `variant` (String Enum, optional): A hint for how the choice picker should be displayed and
@@ -2661,8 +2661,8 @@ public class A2uiBasicCatalogV1(
      * * `weight` (Number, optional): The relative weight of this component within a Row or Column.
      *   This is similar to the CSS 'flex-grow' property. May only be set when the component is a
      *   direct descendant of a Row or Column. See [WeightProperty].
-     * * `checks` (Dynamic Custom, optional): Client-side check validation rules for the slider. See
-     *   [CheckRule].
+     * * `checks` (Dynamic Custom, optional): Renderer-side check validation rules for the slider.
+     *   See [CheckRule].
      * * `label` (Dynamic String, optional): The label for the slider.
      * * `min` (Number, optional): The minimum value of the slider. Defaults to `0`.
      * * `max` (Number, required): The maximum value of the slider.
@@ -2803,7 +2803,7 @@ public class A2uiBasicCatalogV1(
      * * `weight` (Number, optional): The relative weight of this component within a Row or Column.
      *   This is similar to the CSS 'flex-grow' property. May only be set when the component is a
      *   direct descendant of a Row or Column. See [WeightProperty].
-     * * `checks` (Dynamic Custom, optional): Client-side check validation rules for the date/time
+     * * `checks` (Dynamic Custom, optional): Renderer-side check validation rules for the date/time
      *   input. See [CheckRule].
      * * `value` (Dynamic String, required): The selected date and/or time value in ISO 8601 format.
      *   If not yet set, initialize with an empty string.

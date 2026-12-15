@@ -16,15 +16,15 @@
 
 package androidx.a2ui.engine.model
 
-import androidx.a2ui.model.protocol.A2uiClientDataModel
 import androidx.a2ui.model.protocol.A2uiDataPath
+import androidx.a2ui.model.protocol.A2uiRendererDataModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * The central manager for all active surfaces on the client.
+ * The central manager for all active surfaces on the renderer.
  *
  * It exposes an observable list of active [A2uiCoreSurfaceModel]s and acts as a registry to resolve
  * active surfaces by their unique ID.
@@ -110,10 +110,10 @@ public class A2uiCoreSurfaceGroupModel internal constructor() {
     /**
      * Aggregates the data model for all active surfaces that have `sendDataModel` enabled.
      *
-     * @return The populated [A2uiClientDataModel], or `null` if no surfaces currently require data
-     *   synchronization.
+     * @return The populated [A2uiRendererDataModel], or `null` if no surfaces currently require
+     *   data synchronization.
      */
-    internal fun getClientDataModel(): A2uiClientDataModel? {
+    internal fun getRendererDataModel(): A2uiRendererDataModel? {
         val activeSurfaces = _activeSurfaces.value
         val surfacesToSend = mutableMapOf<String, Any?>()
 
@@ -128,7 +128,7 @@ public class A2uiCoreSurfaceGroupModel internal constructor() {
             return null
         }
 
-        return A2uiClientDataModel(surfacesToSend)
+        return A2uiRendererDataModel(surfacesToSend)
     }
 
     override fun equals(other: Any?): Boolean {
