@@ -50,6 +50,7 @@ import androidx.camera.video.MediaConstants.MIME_TYPE_UNSPECIFIED
 import androidx.camera.video.MediaSpec.Companion.OUTPUT_FORMAT_WEBM
 import androidx.camera.video.MediaSpec.OutputFormat
 import androidx.camera.video.VideoSpec
+import androidx.camera.video.internal.compat.quirk.CameraHalNotSetDataSpaceQuirk
 import androidx.camera.video.internal.compat.quirk.DeviceQuirks
 import androidx.camera.video.internal.compat.quirk.MediaCodecDefaultDataSpaceQuirk
 import androidx.camera.video.internal.encoder.VideoEncoderConfig
@@ -413,10 +414,19 @@ public object VideoConfigUtil {
         }
 
         // Apply workaround if required.
-        val quirk = DeviceQuirks.get(MediaCodecDefaultDataSpaceQuirk::class.java)
-        if (hasGlProcessing && quirk != null) {
-            val dataSpace = quirk.suggestedDataSpace
-            return config.toBuilder().setDataSpace(dataSpace).build()
+        if (hasGlProcessing) {
+            val quirk = DeviceQuirks.get(MediaCodecDefaultDataSpaceQuirk::class.java)
+            if (quirk != null) {
+                return config.toBuilder().setDataSpace(quirk.suggestedDataSpace).build()
+            }
+        } else {
+            val quirk = DeviceQuirks.get(CameraHalNotSetDataSpaceQuirk::class.java)
+            if (quirk != null) {
+                val dataSpace = quirk.getSuggestedDataSpace(config.resolution)
+                if (dataSpace != ENCODER_DATA_SPACE_UNSPECIFIED) {
+                    return config.toBuilder().setDataSpace(dataSpace).build()
+                }
+            }
         }
         return config
     }

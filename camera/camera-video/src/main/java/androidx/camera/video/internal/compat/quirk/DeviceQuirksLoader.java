@@ -170,6 +170,11 @@ public class DeviceQuirksLoader {
                 VideoEncoderMimeTypeUnsupportedQuirk.load())) {
             quirks.add(VideoEncoderMimeTypeUnsupportedQuirk.INSTANCE);
         }
+        if (quirkSettings.shouldEnableQuirk(
+                CameraHalNotSetDataSpaceQuirk.class,
+                CameraHalNotSetDataSpaceQuirk.load())) {
+            quirks.add(CameraHalNotSetDataSpaceQuirk.INSTANCE);
+        }
         return quirks;
     }
 }
