@@ -1000,8 +1000,8 @@ class AppFunctionCompilerTest {
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
             expectGeneratedSourceFileName =
-                "${'$'}Main_SerializableComponentRegistry_ab3f0fb32333c4fd.kt",
-            goldenFileName = "registry/${'$'}Main_SerializableComponentRegistry.KT",
+                "Main_SerializableComponentRegistry_ab3f0fb32333c4fd.kt",
+            goldenFileName = "registry/Main_SerializableComponentRegistry.KT",
         )
     }
 
@@ -1016,8 +1016,8 @@ class AppFunctionCompilerTest {
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
             expectGeneratedSourceFileName =
-                "${'$'}MyGroupMyModule_SerializableComponentRegistry_f94c6f7782c6925a.kt",
-            goldenFileName = "registry/${'$'}MyGroupMyModule_SerializableComponentRegistry.KT",
+                "MyGroupMyModule_SerializableComponentRegistry_f94c6f7782c6925a.kt",
+            goldenFileName = "registry/MyGroupMyModule_SerializableComponentRegistry.KT",
         )
     }
 
@@ -1037,8 +1037,8 @@ class AppFunctionCompilerTest {
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
             expectGeneratedSourceFileName =
-                "${'$'}Main_SchemaDefinitionComponentRegistry_924bdc11bc82c72b.kt",
-            goldenFileName = "registry/${'$'}Main_SchemaDefinitionComponentRegistry.KT",
+                "Main_SchemaDefinitionComponentRegistry_924bdc11bc82c72b.kt",
+            goldenFileName = "registry/Main_SchemaDefinitionComponentRegistry.KT",
         )
     }
 
