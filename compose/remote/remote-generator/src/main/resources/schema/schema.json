@@ -340,7 +340,8 @@
                 "idKind": { "type": "string" },
                 "ignored": { "type": "boolean" },
                 "defaultValue": { "type": "string" },
-                "description": { "type": "string" }
+                "description": { "type": "string" },
+                "validation": { "$ref": "#/definitions/sparseParamValidation" }
               }
             }
           },
@@ -448,7 +449,8 @@
                   "range": { "type": "string" }
                 }
               },
-              "description": { "type": "string" }
+              "description": { "type": "string" },
+              "validation": { "$ref": "#/definitions/bitFieldValidation" }
             }
           }
         },
@@ -509,8 +511,42 @@
         "encoding": { "type": "string" },
         "offset": { "type": ["string", "integer"] },
         "lookupBit": { "type": "integer" },
-        "mutated": { "type": "boolean" }
+        "mutated": { "type": "boolean" },
+        "validation": { "$ref": "#/definitions/fieldValidation" }
       }
+    },
+    "idKind": {
+      "type": "string",
+      "enum": [
+        "FLOAT",
+        "INTEGER",
+        "LONG",
+        "BOOLEAN",
+        "COLOR",
+        "TEXT",
+        "BITMAP",
+        "PATH",
+        "SHADER",
+        "FONT",
+        "BITMAP_FONT",
+        "DATA_MAP",
+        "ID_LIST",
+        "FLOAT_LIST",
+        "MATRIX",
+        "FUNCTION",
+        "PARTICLES",
+        "PATTERN",
+        "COMPONENT",
+        "MESH",
+        "SOUND",
+        "TEXT_STYLE",
+        "REFERENCED_OPERATIONS",
+        "LIST"
+      ]
+    },
+    "readerIdCall": {
+      "type": "string",
+      "enum": ["NONE", "DECLARE_ID", "READ_ID"]
     },
     "valueDomain": {
       "type": "object",
@@ -527,6 +563,162 @@
           "enum": ["NUMBERS", "VARIABLES"]
         },
         "note": { "type": "string" }
+      }
+    },
+    "idUse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["DEFINES", "REFERENCES", "MUTATES", "NONE"]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "ANY",
+            "FLOAT",
+            "INTEGER",
+            "LONG",
+            "BOOLEAN",
+            "COLOR",
+            "TEXT",
+            "BITMAP",
+            "PATH",
+            "SHADER",
+            "FONT",
+            "BITMAP_FONT",
+            "DATA_MAP",
+            "ID_LIST",
+            "FLOAT_LIST",
+            "MATRIX",
+            "FUNCTION",
+            "PARTICLES",
+            "PATTERN",
+            "COMPONENT",
+            "MESH",
+            "SOUND",
+            "TEXT_STYLE",
+            "REFERENCED_OPERATIONS",
+            "LIST"
+          ]
+        },
+        "absentValues": {
+          "type": "array",
+          "items": { "type": ["integer", "string"] }
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["STREAM", "CONTAINER", "PATTERN"]
+        },
+        "isDereferenced": { "type": "boolean" },
+        "createsIfAbsent": { "type": "boolean" },
+        "encoding": {
+          "type": "string",
+          "enum": ["INT", "NAN_FLOAT"]
+        },
+        "onlyIf": { "type": "string", "minLength": 1 },
+        "firstApiLevel": { "type": "integer", "minimum": 0 },
+        "initialValueOpcode": { "$ref": "#/definitions/intOrHex" }
+      }
+    },
+    "validatorBitRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "lowBit", "bitCount"],
+      "properties": {
+        "name": { "type": "string" },
+        "lowBit": { "type": "integer", "minimum": 0, "maximum": 31 },
+        "bitCount": { "type": "integer", "minimum": 1, "maximum": 32 },
+        "isSigned": { "type": "boolean" },
+        "idUse": { "$ref": "#/definitions/idUse" },
+        "domain": { "$ref": "#/definitions/valueDomain" }
+      }
+    },
+    "expandedField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type"],
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "presentIf": { "type": "string" },
+        "readerIdCall": { "$ref": "#/definitions/readerIdCall" },
+        "idUse": { "$ref": "#/definitions/idUse" },
+        "idUses": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/idUse" }
+        },
+        "domain": { "$ref": "#/definitions/valueDomain" },
+        "limit": { "type": "string" }
+      }
+    },
+    "fieldValidation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "wireType": { "type": "string" },
+        "readerIdCall": { "$ref": "#/definitions/readerIdCall" },
+        "limit": { "type": "string" },
+        "nestedContent": {
+          "type": "string",
+          "enum": [
+            "NONE",
+            "PAINT_BUNDLE",
+            "PATH",
+            "FLOAT_EXPRESSION",
+            "MATRIX_EXPRESSION",
+            "INTEGER_EXPRESSION",
+            "ANIMATION_SPEC",
+            "PATTERN_BODY",
+            "SKIPPED_OPERATIONS"
+          ]
+        },
+        "domain": { "$ref": "#/definitions/valueDomain" },
+        "requiredValues": { "$ref": "#/definitions/valueDomain" },
+        "reservedMask": { "$ref": "#/definitions/intOrHex" },
+        "signedLength": { "type": "boolean" },
+        "minimumCount": { "type": "integer", "minimum": 0 },
+        "minimumLength": { "type": "integer", "minimum": 0 },
+        "tooShortNote": { "type": "string" },
+        "idUse": { "$ref": "#/definitions/idUse" },
+        "idUses": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/idUse" }
+        },
+        "bits": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/validatorBitRange" }
+        },
+        "expandedFields": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/expandedField" }
+        },
+        "paintOperationIdKind": { "$ref": "#/definitions/idKind" },
+        "paintOperationIdDereferenced": { "type": "boolean" },
+        "paintOperationIdAlsoDereferencedBy": { "type": "string" },
+        "paintOperationIdMutates": { "type": "boolean" },
+        "paintOperationIdAbsent": { "type": ["integer", "string"] }
+      }
+    },
+    "bitFieldValidation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "domain": { "$ref": "#/definitions/valueDomain" },
+        "idUse": { "$ref": "#/definitions/idUse" },
+        "skip": { "type": "boolean" }
+      }
+    },
+    "sparseParamValidation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "idUse": { "$ref": "#/definitions/idUse" },
+        "limit": { "type": "string" },
+        "readerIdCall": { "$ref": "#/definitions/readerIdCall" }
       }
     }
   }

@@ -81,6 +81,7 @@ public object JsonSchemaParser {
 private class SchemaValidator(private val root: JsonObject) {
     private val errors = mutableListOf<String>()
     private val declaredTypes = mutableSetOf<String>()
+    private var declaredOperationIds = emptySet<Int>()
     private val operationIds = mutableSetOf<Int>()
     private val operationNames = mutableSetOf<String>()
     private val operationOpCodeNames = mutableSetOf<String>()
@@ -103,6 +104,9 @@ private class SchemaValidator(private val root: JsonObject) {
         val structs = entries(SchemaDto::structs) { "Struct $it" }
         val operations = items(SchemaDto::operations, OperationDto.serializer(), "Operation")
         declaredTypes += structs.keys
+        // Collected before any field is checked, because an idUse.initialValueOpcode may name an
+        // operation that is declared further down.
+        declaredOperationIds = operations.mapNotNull { it?.id }.filter { it in 0..255 }.toSet()
         for ((name, struct) in structs) {
             if (struct != null) checkFields("Struct $name", struct.fields)
         }
@@ -364,6 +368,11 @@ private class SchemaValidator(private val root: JsonObject) {
         ensure(!param.type.endsWith("[]") || param.lengthType != null) {
             "Sparse operation $opName array parameter ${param.name} must specify lengthType"
         }
+        val validation = param.validation ?: return
+        val validationOwner = "$owner validation"
+        checkNotBlank(validationOwner, "limit", validation.limit)
+        validation.idUse?.let { checkIdUse(validationOwner, it) }
+        checkOneOf(validationOwner, "readerIdCall", validation.readerIdCall, VALID_READER_ID_CALLS)
     }
 
     private fun checkConditionalSkip(
@@ -531,11 +540,169 @@ private class SchemaValidator(private val root: JsonObject) {
                 "$bitOwner has invalid whenBitSet.range '${whenBitSet.range}'"
             }
         }
+        for (bit in bits) {
+            val validation = bit.validation ?: continue
+            checkDomain("$owner bit ${bit.name} validation", validation.domain)
+            validation.idUse?.let { checkIdUse("$owner bit ${bit.name} validation", it) }
+        }
+        ensure(field.validation?.bits == null || bits.none { it.validation != null }) {
+            "$owner must not specify both bits[].validation and validation.bits"
+        }
+        field.validation?.let { checkFieldValidation("$owner validation", it, types) }
+    }
+
+    private fun checkNotBlank(owner: String, key: String, value: String?) {
+        ensure(value?.isBlank() != true) { "$owner.$key must not be blank" }
+    }
+
+    private fun checkNonNegative(owner: String, key: String, value: Int?) {
+        ensure(value == null || value >= 0) { "$owner.$key must be a non-negative integer" }
+    }
+
+    private fun checkFieldValidation(
+        owner: String,
+        validation: FieldValidationDto,
+        types: Set<String>,
+    ) {
+        checkNotBlank(owner, "limit", validation.limit)
+        checkNotBlank(owner, "tooShortNote", validation.tooShortNote)
+        validation.wireType?.let {
+            ensure(isDeclared(it, types)) { "$owner has undeclared wireType '$it'" }
+        }
+        checkOneOf(owner, "readerIdCall", validation.readerIdCall, VALID_READER_ID_CALLS)
+        checkOneOf(owner, "nestedContent", validation.nestedContent, VALID_NESTED_CONTENTS)
+        checkNonNegative(owner, "minimumCount", validation.minimumCount)
+        checkNonNegative(owner, "minimumLength", validation.minimumLength)
+        checkDomain("$owner.domain", validation.domain)
+        checkDomain("$owner.requiredValues", validation.requiredValues)
+        checkIdUses(owner, validation.idUse, validation.idUses)
+        checkPaintOperationId(owner, validation)
+        validation.bits?.forEachIndexed { index, bit ->
+            val bitOwner = "$owner.bits[$index]"
+            ensure(bit.name.isNotBlank()) { "$bitOwner must specify a non-blank name" }
+            ensure(bit.lowBit in 0..31 && bit.bitCount in 1..32 - bit.lowBit) {
+                "$bitOwner has invalid lowBit=${bit.lowBit} bitCount=${bit.bitCount}"
+            }
+            bit.idUse?.let { checkIdUse(bitOwner, it, requireRole = true) }
+            checkDomain(bitOwner, bit.domain)
+        }
+        validation.expandedFields?.forEachIndexed { index, expanded ->
+            val expandedOwner = "$owner.expandedFields[$index]"
+            ensure(expanded.name.isNotBlank()) { "$expandedOwner must specify a non-blank name" }
+            ensure(expanded.type.isNotBlank() && isDeclared(expanded.type, types)) {
+                "$expandedOwner has undeclared type '${expanded.type}'"
+            }
+            checkNotBlank(expandedOwner, "presentIf", expanded.presentIf)
+            checkNotBlank(expandedOwner, "limit", expanded.limit)
+            checkOneOf(expandedOwner, "readerIdCall", expanded.readerIdCall, VALID_READER_ID_CALLS)
+            checkIdUses(expandedOwner, expanded.idUse, expanded.idUses, requireRole = true)
+            checkDomain(expandedOwner, expanded.domain)
+        }
+    }
+
+    /** The paintOperationId* modifiers only mean something next to a paintOperationIdKind. */
+    private fun checkPaintOperationId(owner: String, validation: FieldValidationDto) {
+        val alsoDereferencedBy = validation.paintOperationIdAlsoDereferencedBy
+        checkNotBlank(owner, "paintOperationIdAlsoDereferencedBy", alsoDereferencedBy)
+        checkOneOf(owner, "paintOperationIdKind", validation.paintOperationIdKind, VALID_ID_KINDS)
+        if (validation.paintOperationIdKind != null) return
+        val modifiers =
+            mapOf(
+                "paintOperationIdDereferenced" to validation.paintOperationIdDereferenced,
+                "paintOperationIdAlsoDereferencedBy" to alsoDereferencedBy,
+                "paintOperationIdMutates" to validation.paintOperationIdMutates,
+                "paintOperationIdAbsent" to validation.paintOperationIdAbsent,
+            )
+        for ((key, value) in modifiers) {
+            ensure(value == null) { "$owner.$key requires paintOperationIdKind" }
+        }
+    }
+
+    private fun checkIdUses(
+        owner: String,
+        idUse: IdUseDto?,
+        idUses: List<IdUseDto>?,
+        requireRole: Boolean = false,
+    ) {
+        ensure(idUse == null || idUses == null) { "$owner must not specify both idUse and idUses" }
+        ensure(idUses?.isEmpty() != true) { "$owner.idUses must not be empty" }
+        idUse?.let { checkIdUse(owner, it, requireRole) }
+        idUses?.forEachIndexed { index, item ->
+            checkIdUse("$owner.idUses[$index]", item, requireRole)
+        }
+    }
+
+    /**
+     * Checks one ID-use declaration. A field can take a missing role from its wire-codec role, but
+     * bit ranges and expanded fields have nothing to inherit from, hence [requireRole].
+     */
+    private fun checkIdUse(owner: String, idUse: IdUseDto, requireRole: Boolean = false) {
+        ensure(!requireRole || idUse.role != null) { "$owner idUse must specify role" }
+        checkOneOf("$owner idUse", "role", idUse.role, VALID_ID_ROLES)
+        checkOneOf("$owner idUse", "kind", idUse.kind, VALID_ID_USE_KINDS)
+        checkOneOf("$owner idUse", "scope", idUse.scope, VALID_ID_SCOPES)
+        checkOneOf("$owner idUse", "encoding", idUse.encoding, VALID_ID_ENCODINGS)
+        checkNotBlank("$owner idUse", "onlyIf", idUse.onlyIf)
+        checkNonNegative("$owner idUse", "firstApiLevel", idUse.firstApiLevel)
+        val opcode = idUse.initialValueOpcode ?: return
+        if (opcode !in 0..255) {
+            errors.add(
+                "$owner idUse.initialValueOpcode $opcode is out of valid opcode range 0..255"
+            )
+        } else {
+            ensure(declaredOperationIds.isEmpty() || opcode in declaredOperationIds) {
+                "$owner idUse.initialValueOpcode $opcode does not match any declared operation ID"
+            }
+        }
     }
 }
 
 internal val VALID_HEADER_TAG_TYPES: Set<String> = setOf("INT", "FLOAT", "LONG", "STRING")
 internal val VALID_FLOAT_BITS: Set<String> = setOf("NUMBERS", "VARIABLES")
+internal val VALID_ID_ROLES: Set<String> = setOf("DEFINES", "REFERENCES", "MUTATES", "NONE")
+internal val VALID_ID_KINDS: Set<String> =
+    setOf(
+        "FLOAT",
+        "INTEGER",
+        "LONG",
+        "BOOLEAN",
+        "COLOR",
+        "TEXT",
+        "BITMAP",
+        "PATH",
+        "SHADER",
+        "FONT",
+        "BITMAP_FONT",
+        "DATA_MAP",
+        "ID_LIST",
+        "FLOAT_LIST",
+        "MATRIX",
+        "FUNCTION",
+        "PARTICLES",
+        "PATTERN",
+        "COMPONENT",
+        "MESH",
+        "SOUND",
+        "TEXT_STYLE",
+        "REFERENCED_OPERATIONS",
+        "LIST",
+    )
+internal val VALID_ID_USE_KINDS: Set<String> = VALID_ID_KINDS + "ANY"
+internal val VALID_ID_SCOPES: Set<String> = setOf("STREAM", "CONTAINER", "PATTERN")
+internal val VALID_ID_ENCODINGS: Set<String> = setOf("INT", "NAN_FLOAT")
+internal val VALID_READER_ID_CALLS: Set<String> = setOf("NONE", "DECLARE_ID", "READ_ID")
+internal val VALID_NESTED_CONTENTS: Set<String> =
+    setOf(
+        "NONE",
+        "PAINT_BUNDLE",
+        "PATH",
+        "FLOAT_EXPRESSION",
+        "MATRIX_EXPRESSION",
+        "INTEGER_EXPRESSION",
+        "ANIMATION_SPEC",
+        "PATTERN_BODY",
+        "SKIPPED_OPERATIONS",
+    )
 
 /** The DTO behind the object that schema.json describes at each path; a test compares keys. */
 internal val SCHEMA_JSON_DTOS: Map<String, SerialDescriptor> =
@@ -544,6 +711,12 @@ internal val SCHEMA_JSON_DTOS: Map<String, SerialDescriptor> =
         "properties/operations/items" to OperationDto.serializer().descriptor,
         "definitions/field" to FieldDto.serializer().descriptor,
         "definitions/valueDomain" to ValueDomainDto.serializer().descriptor,
+        "definitions/idUse" to IdUseDto.serializer().descriptor,
+        "definitions/fieldValidation" to FieldValidationDto.serializer().descriptor,
+        "definitions/validatorBitRange" to ValidatorBitRangeDto.serializer().descriptor,
+        "definitions/expandedField" to ExpandedFieldDto.serializer().descriptor,
+        "definitions/bitFieldValidation" to BitFieldValidationDto.serializer().descriptor,
+        "definitions/sparseParamValidation" to SparseParamValidationDto.serializer().descriptor,
     )
 
 private val REQUIRED_TOP_LEVEL_KEYS =
@@ -1183,6 +1356,48 @@ private data class ValueDomainDto(
 }
 
 @Serializable
+private data class IdUseDto(
+    val role: String? = null,
+    val kind: String? = null,
+    val absentValues: List<IntOrHexOrNan> = emptyList(),
+    val scope: String? = null,
+    val isDereferenced: StrictBoolean = false,
+    val createsIfAbsent: StrictBoolean = false,
+    val encoding: String? = null,
+    val onlyIf: String? = null,
+    val firstApiLevel: StrictInt = 0,
+    val initialValueOpcode: IntOrHex? = null,
+) {
+    fun toSchemaIdUse(): SchemaIdUse =
+        SchemaIdUse(
+            role = role,
+            kind = kind,
+            absentValues = absentValues,
+            scope = scope,
+            isDereferenced = isDereferenced,
+            createsIfAbsent = createsIfAbsent,
+            encoding = encoding,
+            onlyIf = onlyIf,
+            firstApiLevel = firstApiLevel,
+            initialValueOpcode = initialValueOpcode,
+        )
+}
+
+@Serializable
+private data class SparseParamValidationDto(
+    val idUse: IdUseDto? = null,
+    val limit: String? = null,
+    val readerIdCall: String? = null,
+) {
+    fun toSchemaSparseParamValidation(): SchemaSparseParamValidation =
+        SchemaSparseParamValidation(
+            idUse = idUse?.toSchemaIdUse(),
+            limit = limit,
+            readerIdCall = readerIdCall,
+        )
+}
+
+@Serializable
 private data class SparseParamDto(
     val id: StrictInt,
     val name: String,
@@ -1193,6 +1408,7 @@ private data class SparseParamDto(
     val role: String? = null,
     val idKind: String? = null,
     val ignored: StrictBoolean = false,
+    val validation: SparseParamValidationDto? = null,
 ) {
     fun toSchemaSparseParam(): SchemaSparseParam =
         SchemaSparseParam(
@@ -1205,6 +1421,7 @@ private data class SparseParamDto(
             role = role,
             idKind = idKind,
             ignored = ignored,
+            validation = validation?.toSchemaSparseParamValidation(),
         )
 }
 
@@ -1269,6 +1486,20 @@ private data class ConditionalRoleDto(
 }
 
 @Serializable
+private data class BitFieldValidationDto(
+    val domain: ValueDomainDto? = null,
+    val idUse: IdUseDto? = null,
+    val skip: StrictBoolean = false,
+) {
+    fun toSchemaBitFieldValidation(): SchemaBitFieldValidation =
+        SchemaBitFieldValidation(
+            domain = domain?.toSchemaValueDomain(),
+            idUse = idUse?.toSchemaIdUse(),
+            skip = skip,
+        )
+}
+
+@Serializable
 private data class BitFieldDto(
     val name: String,
     val range: String,
@@ -1280,6 +1511,7 @@ private data class BitFieldDto(
     @SerialName("enum") val enumValues: Map<String, IntOrHex>? = null,
     val strictEnum: StrictBoolean = false,
     val whenBitSet: ConditionalBitRangeDto? = null,
+    val validation: BitFieldValidationDto? = null,
 ) {
     fun toSchemaBitField(): SchemaBitField =
         SchemaBitField(
@@ -1293,7 +1525,106 @@ private data class BitFieldDto(
             enumValues = enumValues,
             strictEnum = strictEnum,
             whenBitSet = whenBitSet?.toSchemaConditionalBitRange(),
+            validation = validation?.toSchemaBitFieldValidation(),
         )
+}
+
+@Serializable
+private data class ValidatorBitRangeDto(
+    val name: String,
+    val lowBit: StrictInt,
+    val bitCount: StrictInt,
+    val isSigned: StrictBoolean = false,
+    val idUse: IdUseDto? = null,
+    val domain: ValueDomainDto? = null,
+) {
+    fun toSchemaValidatorBitRange(): SchemaValidatorBitRange =
+        SchemaValidatorBitRange(
+            name = name,
+            lowBit = lowBit,
+            bitCount = bitCount,
+            isSigned = isSigned,
+            idUse = idUse?.toSchemaIdUse(),
+            domain = domain?.toSchemaValueDomain(),
+        )
+}
+
+@Serializable
+private data class ExpandedFieldDto(
+    val name: String,
+    val type: String,
+    val presentIf: String? = null,
+    val readerIdCall: String? = null,
+    val idUse: IdUseDto? = null,
+    val idUses: List<IdUseDto>? = null,
+    val domain: ValueDomainDto? = null,
+    val limit: String? = null,
+) {
+    fun toSchemaExpandedField(): SchemaExpandedField {
+        require(idUses == null || idUses.isNotEmpty()) {
+            "expandedField '$name'.idUses must not be empty"
+        }
+        return SchemaExpandedField(
+            name = name,
+            type = type,
+            presentIf = presentIf,
+            readerIdCall = readerIdCall,
+            idUse = idUse?.toSchemaIdUse(),
+            idUses = idUses?.map { it.toSchemaIdUse() }.orEmpty(),
+            domain = domain?.toSchemaValueDomain(),
+            limit = limit,
+        )
+    }
+}
+
+@Serializable
+private data class FieldValidationDto(
+    val wireType: String? = null,
+    val readerIdCall: String? = null,
+    val limit: String? = null,
+    val nestedContent: String? = null,
+    val domain: ValueDomainDto? = null,
+    val requiredValues: ValueDomainDto? = null,
+    val reservedMask: IntOrHex? = null,
+    val signedLength: StrictBoolean = false,
+    val minimumCount: StrictInt? = null,
+    val minimumLength: StrictInt? = null,
+    val tooShortNote: String? = null,
+    val idUse: IdUseDto? = null,
+    val idUses: List<IdUseDto>? = null,
+    val bits: List<ValidatorBitRangeDto>? = null,
+    val expandedFields: List<ExpandedFieldDto>? = null,
+    val paintOperationIdKind: String? = null,
+    val paintOperationIdDereferenced: StrictBoolean? = null,
+    val paintOperationIdAlsoDereferencedBy: String? = null,
+    val paintOperationIdMutates: StrictBoolean? = null,
+    val paintOperationIdAbsent: IntOrHexOrNan? = null,
+) {
+    fun toSchemaFieldValidation(): SchemaFieldValidation {
+        require(idUses == null || idUses.isNotEmpty()) { "validation.idUses must not be empty" }
+        return SchemaFieldValidation(
+            wireType = wireType,
+            readerIdCall = readerIdCall,
+            limit = limit,
+            nestedContent = nestedContent,
+            domain = domain?.toSchemaValueDomain(),
+            requiredValues = requiredValues?.toSchemaValueDomain(),
+            reservedMask = reservedMask,
+            signedLength = signedLength,
+            minimumCount = minimumCount,
+            minimumLength = minimumLength,
+            tooShortNote = tooShortNote,
+            idUse = idUse?.toSchemaIdUse(),
+            idUses = idUses?.map { it.toSchemaIdUse() }.orEmpty(),
+            bits = bits?.map { it.toSchemaValidatorBitRange() },
+            expandedFields = expandedFields?.map { it.toSchemaExpandedField() },
+            paintOperationIdKind = paintOperationIdKind,
+            paintOperationIdDereferenced = paintOperationIdDereferenced ?: false,
+            paintOperationIdAlsoDereferencedBy = paintOperationIdAlsoDereferencedBy,
+            paintOperationIdMutates = paintOperationIdMutates ?: false,
+            paintOperationIdAbsent = paintOperationIdAbsent,
+        )
+    }
 }
 
 @Serializable
@@ -1327,6 +1658,7 @@ private data class FieldDto(
     val conditionalRoles: List<ConditionalRoleDto> = emptyList(),
     val resolvedAfter: String? = null,
     @SerialName("mutated") val isMutated: StrictBoolean = false,
+    val validation: FieldValidationDto? = null,
 ) {
     fun toSchemaField(): SchemaField =
         SchemaField(
@@ -1359,5 +1691,6 @@ private data class FieldDto(
             conditionalRoles = conditionalRoles.map { it.toSchemaConditionalRole() },
             resolvedAfter = resolvedAfter,
             isMutated = isMutated,
+            validation = validation?.toSchemaFieldValidation(),
         )
 }

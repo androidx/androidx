@@ -289,7 +289,14 @@ public class SchemaField(
     public val conditionalRoles: List<SchemaConditionalRole> = emptyList(),
     public val resolvedAfter: String? = null,
     public val isMutated: Boolean = false,
+    public val validation: SchemaFieldValidation? = null,
 ) {
+    init {
+        require(validation?.bits == null || bits.orEmpty().none { it.validation != null }) {
+            "Field '$name' must not specify both bits[].validation and validation.bits"
+        }
+    }
+
     public val effectiveLengthType: String
         get() = lengthType ?: "short"
 }
@@ -324,6 +331,206 @@ public class SchemaValueDomain(
         }
     }
 }
+
+/**
+ * Validator ID-use metadata describing how a field, bit range, or sparse parameter defines,
+ * references, or mutates a RemoteCompose ID.
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public class SchemaIdUse(
+    public val role: String? = null,
+    public val kind: String? = null,
+    public val absentValues: List<Int> = emptyList(),
+    public val scope: String? = null,
+    public val isDereferenced: Boolean = false,
+    public val createsIfAbsent: Boolean = false,
+    public val encoding: String? = null,
+    public val onlyIf: String? = null,
+    public val firstApiLevel: Int = 0,
+    public val initialValueOpcode: Int? = null,
+) {
+    init {
+        require(onlyIf == null || onlyIf.isNotBlank()) { "onlyIf must not be blank" }
+        require(firstApiLevel >= 0) { "firstApiLevel must be non-negative: $firstApiLevel" }
+        require(initialValueOpcode == null || initialValueOpcode in 0..255) {
+            "initialValueOpcode must be in 0..255: $initialValueOpcode"
+        }
+    }
+}
+
+/**
+ * Describes a validator bit range extracted from a packed integer field.
+ *
+ * Requires a non-blank [name], [lowBit] in `0..31`, [bitCount] in `1..32`, and `lowBit + bitCount
+ * <= 32`.
+ *
+ * @property name non-blank identifier for the extracted bit range
+ * @property lowBit zero-based index of the least significant bit in `0..31`
+ * @property bitCount width of the bit range in bits, within `1..32`
+ * @property isSigned whether the extracted bit range is sign-extended as a signed integer
+ * @property idUse optional validator ID-use rule applied to the extracted bit value
+ * @property domain optional allowed signed 32-bit value domain for the extracted bit value
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public class SchemaValidatorBitRange(
+    public val name: String,
+    public val lowBit: Int,
+    public val bitCount: Int,
+    public val isSigned: Boolean = false,
+    public val idUse: SchemaIdUse? = null,
+    public val domain: SchemaValueDomain? = null,
+) {
+    init {
+        require(name.isNotBlank()) { "Validator bit range name must not be blank" }
+        require(lowBit in 0..31 && bitCount in 1..32 - lowBit) {
+            "Invalid bit range '$name': lowBit=$lowBit, bitCount=$bitCount"
+        }
+    }
+}
+
+/**
+ * Describes an expanded sub-field decoded from a composite wire field.
+ *
+ * Requires non-blank [name] and [type]; [idUse] and [idUses] are mutually exclusive.
+ *
+ * @property name non-blank identifier for the expanded sub-field
+ * @property type non-blank declared schema wire type of the expanded sub-field
+ * @property presentIf optional condition expression gating whether the sub-field is present
+ * @property readerIdCall optional `ReaderIdCall` mode (`NONE`, `DECLARE_ID`, or `READ_ID`) used
+ *   when decoding the sub-field
+ * @property idUse optional single validator ID-use rule for the sub-field
+ * @property idUses optional list of validator ID-use rules for the sub-field
+ * @property domain optional allowed signed 32-bit value domain for the sub-field
+ * @property limit optional named limit constant bounding the sub-field length or count
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public class SchemaExpandedField(
+    public val name: String,
+    public val type: String,
+    public val presentIf: String? = null,
+    public val readerIdCall: String? = null,
+    public val idUse: SchemaIdUse? = null,
+    public val idUses: List<SchemaIdUse> = emptyList(),
+    public val domain: SchemaValueDomain? = null,
+    public val limit: String? = null,
+) {
+    init {
+        require(name.isNotBlank()) { "Expanded field name must not be blank" }
+        require(type.isNotBlank()) { "Expanded field type must not be blank" }
+        require(idUse == null || idUses.isEmpty()) {
+            "Expanded field '$name' must not specify both idUse and idUses"
+        }
+    }
+}
+
+/**
+ * Overrides and refines wire-validation rules attached to a [SchemaField].
+ *
+ * When a property here overlaps a wire-codec attribute on [SchemaField], the
+ * `SchemaFieldValidation` value takes precedence for validator code generation. [SchemaField.role]
+ * and [SchemaField.idKind] use wire-codec vocabulary (`idDef`/`idRef`, camelCase kinds such as
+ * `int`, `integerVariable`, `integerExpression`, `colorFilter`), whereas [SchemaIdUse] uses
+ * validator vocabulary (`DEFINES`/`REFERENCES`/`MUTATES`/`NONE`, `SCREAMING_SNAKE_CASE` kinds);
+ * translating and inheriting defaults between the two vocabularies belongs to downstream validator
+ * codegen (`KotlinValidatorTablesGenerator`). [idUse] and [idUses] are mutually exclusive.
+ *
+ * @property wireType schema type overriding [SchemaField.type] for validator wire decoding
+ * @property readerIdCall `ReaderIdCall` mode (`NONE`, `DECLARE_ID`, or `READ_ID`) used by the
+ *   validator when decoding the field
+ * @property limit named limit constant overriding [SchemaField.javaLimit] (use `"NONE"` to suppress
+ *   an inherited limit)
+ * @property nestedContent nested payload format overriding inference from [SchemaField.payloadKind]
+ *   and [SchemaField.encoding] (use `"NONE"` to suppress inference)
+ * @property domain allowed value domain checked as a semantic domain constraint on decoded values
+ * @property requiredValues required value domain enforced as a wire-framing/header match constraint
+ *   (distinct from [domain], which validates semantic field values)
+ * @property reservedMask arbitrary 32-bit reserved bitmask taking precedence over the contiguous
+ *   range in [SchemaField.mustBeZeroBits]
+ * @property signedLength whether the length prefix is decoded as signed rather than unsigned
+ * @property minimumCount minimum element count (`null` means unset; `0` explicitly sets zero)
+ * @property minimumLength minimum byte or string length taking precedence over
+ *   [SchemaField.minLength] (`null` falls back to [SchemaField.minLength]; `0` overrides it)
+ * @property tooShortNote diagnostic note reported when a payload is shorter than [minimumLength]
+ * @property idUse single validator ID-use override for [SchemaField.role] and [SchemaField.idKind]
+ *   (use `role = "NONE"` to suppress inherited ID-use inference)
+ * @property idUses multiple validator ID-use overrides when a field participates in several roles
+ * @property bits validator bit ranges replacing [SchemaField.bits] (`null` falls back to
+ *   [SchemaField.bits]; an empty list suppresses bit extraction; must not be combined with per-bit
+ *   [SchemaBitField.validation])
+ * @property expandedFields sub-fields replacing validator decoding of the parent field (`null`
+ *   means no expansion)
+ * @property paintOperationIdKind validator `IdKind` for a paint-operation ID field that may carry a
+ *   pointer-dereference bit
+ * @property paintOperationIdDereferenced whether the paint-operation ID is dereferenced during
+ *   paint
+ * @property paintOperationIdAlsoDereferencedBy optional condition expression under which the
+ *   paint-operation ID is also dereferenced
+ * @property paintOperationIdMutates whether the paint-operation ID mutates rather than merely
+ *   references its target
+ * @property paintOperationIdAbsent sentinel integer or bit-pattern value representing an absent
+ *   paint-operation ID
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public class SchemaFieldValidation(
+    public val wireType: String? = null,
+    public val readerIdCall: String? = null,
+    public val limit: String? = null,
+    public val nestedContent: String? = null,
+    public val domain: SchemaValueDomain? = null,
+    public val requiredValues: SchemaValueDomain? = null,
+    public val reservedMask: Int? = null,
+    public val signedLength: Boolean = false,
+    public val minimumCount: Int? = null,
+    public val minimumLength: Int? = null,
+    public val tooShortNote: String? = null,
+    public val idUse: SchemaIdUse? = null,
+    public val idUses: List<SchemaIdUse> = emptyList(),
+    public val bits: List<SchemaValidatorBitRange>? = null,
+    public val expandedFields: List<SchemaExpandedField>? = null,
+    public val paintOperationIdKind: String? = null,
+    public val paintOperationIdDereferenced: Boolean = false,
+    public val paintOperationIdAlsoDereferencedBy: String? = null,
+    public val paintOperationIdMutates: Boolean = false,
+    public val paintOperationIdAbsent: Int? = null,
+) {
+    init {
+        require(minimumCount == null || minimumCount >= 0) {
+            "minimumCount must be non-negative: $minimumCount"
+        }
+        require(minimumLength == null || minimumLength >= 0) {
+            "minimumLength must be non-negative: $minimumLength"
+        }
+        require(idUse == null || idUses.isEmpty()) {
+            "Field validation must not specify both idUse and idUses"
+        }
+    }
+}
+
+/**
+ * Validator metadata attached to an individual [SchemaBitField] inside a packed field.
+ *
+ * Overrides [SchemaBitField.role] and [SchemaBitField.idKind] when [idUse] is set (use `role =
+ * "NONE"` to suppress inherited ID-use inference), and excludes the bit range from validator checks
+ * when [skip] is `true`. Mutually exclusive with [SchemaFieldValidation.bits] on the enclosing
+ * [SchemaField].
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public class SchemaBitFieldValidation(
+    public val domain: SchemaValueDomain? = null,
+    public val idUse: SchemaIdUse? = null,
+    public val skip: Boolean = false,
+)
+
+/**
+ * Validator metadata attached to a [SchemaSparseParam] in a sparse-encoded operation, overriding
+ * [SchemaSparseParam.role] and [SchemaSparseParam.idKind] when [idUse] is set.
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public class SchemaSparseParamValidation(
+    public val idUse: SchemaIdUse? = null,
+    public val limit: String? = null,
+    public val readerIdCall: String? = null,
+)
 
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class SchemaSkipConditionBranch(
@@ -382,6 +589,7 @@ public class SchemaBitField(
     public val enumValues: Map<String, Int>? = null,
     public val strictEnum: Boolean = false,
     public val whenBitSet: SchemaConditionalBitRange? = null,
+    public val validation: SchemaBitFieldValidation? = null,
 ) {
     public val lowBit: Int
         get() = range.substringBefore("..").toInt()
@@ -407,6 +615,7 @@ public class SchemaSparseParam(
     public val role: String? = null,
     public val idKind: String? = null,
     public val ignored: Boolean = false,
+    public val validation: SchemaSparseParamValidation? = null,
 )
 
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
