@@ -17,9 +17,11 @@
 package androidx.glance.adaptive.appwidget
 
 import android.content.Context
+import android.widget.FrameLayout
 import android.widget.RemoteViews
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.runtime.Composable
+import androidx.glance.adaptive.appwidget.components.captureAndRender
 import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixContent
 import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatrixRenderer
@@ -38,13 +40,14 @@ import androidx.glance.adaptive.core.slots.Ring
 import androidx.glance.adaptive.core.slots.TemplateText
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import androidx.glance.adaptive.core.templates.TemplateIcon
-import androidx.glance.adaptive.core.templates.list.ListTemplate
+import androidx.glance.adaptive.core.templates.list.listTemplate
 import androidx.glance.adaptive.core.templates.quickactions.quickActionsTemplate
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.reflect.ClassPath
 import com.google.common.truth.Truth.assertThat
 import java.lang.reflect.Modifier
+import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -90,9 +93,7 @@ class AppWidgetTemplateRegistryTest {
                 .map { Class.forName(it.name, false, templateClassLoader) }
                 .filter {
                     GlanceAdaptiveTemplate::class.java.isAssignableFrom(it) &&
-                        !Modifier.isAbstract(it.modifiers) &&
-                        // Registered in ListRegistration follow-up (b/586433578).
-                        it != ListTemplate::class.java
+                        !Modifier.isAbstract(it.modifiers)
                 }
         val registeredTemplates =
             AppWidgetTemplateRegistry.builtInTemplates.map { it.renderer.templateClass }
@@ -275,6 +276,97 @@ class AppWidgetTemplateRegistryTest {
                 MatrixCardContent(primary = TemplateText(template.title))
             }
         matrixTemplateRegistration(selector = selector)
+    }
+
+    @Test
+    @Config(sdk = [37])
+    fun defaultTemplates_includeListTemplate() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val glyph = TemplateIcon.fromResource(R.drawable.glance_adaptive_appwidget_ic_list_fallback)
+        val template = listTemplate {
+            leading { icon(glyph) }
+            title { text("Today") }
+            items {
+                item("Weekly sync") { subtitle("10:00") }
+                item("Design review") { subtitle("14:00") }
+            }
+        }
+        for (targetSurface in AppWidgetSurface.ALL) {
+            val output =
+                AppWidgetTemplateRegistry.render(
+                    template,
+                    targetSurface.withDimensions(Dimensions(200, 140)),
+                )
+            assertThat(output).isInstanceOf(RemoteComposeRenderOutput::class.java)
+            val rendered =
+                captureAndRender(
+                    context = context,
+                    widthDp = 200,
+                    heightDp = 140,
+                    content = (output as RemoteComposeRenderOutput).content,
+                )
+            assertThat(rendered.captured.bytes).isNotEmpty()
+        }
+        val unsizedOutput =
+            AppWidgetTemplateRegistry.render(
+                template,
+                surface.withDimensions(Dimensions(0, 0)),
+            )
+        assertThat(unsizedOutput).isInstanceOf(RemoteComposeRenderOutput::class.java)
+        assertThat(
+                captureAndRender(
+                        context = context,
+                        widthDp = 56,
+                        heightDp = 56,
+                        content = (unsizedOutput as RemoteComposeRenderOutput).content,
+                    )
+                    .captured
+                    .bytes
+            )
+            .isNotEmpty()
+        assertThat(
+                AppWidgetTemplateRegistry.hasDroppedSlots(
+                    template,
+                    surface.withDimensions(Dimensions(348, 264)),
+                )
+            )
+            .isFalse()
+        assertThat(
+                AppWidgetTemplateRegistry.hasDroppedSlots(
+                    template,
+                    surface.withDimensions(Dimensions(168, 88)),
+                )
+            )
+            .isTrue()
+    }
+
+    @Test
+    @Config(sdk = [30, 36])
+    fun defaultTemplates_listTemplateBelowApi37_fallsBackToRemoteViews() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val template = listTemplate {
+            title { text("Today") }
+            items { item("Weekly sync") { subtitle("10:00") } }
+        }
+        for (targetSurface in AppWidgetSurface.ALL) {
+            val output =
+                AppWidgetTemplateRegistry.render(
+                    template,
+                    targetSurface.withDimensions(Dimensions(200, 140)),
+                )
+            assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
+            val rv = (output as RemoteViewsRenderOutput).provider(context)
+            assertThat(rv.apply(context, FrameLayout(context))).isNotNull()
+        }
+        val unsized =
+            AppWidgetTemplateRegistry.render(template, surface.withDimensions(Dimensions(0, 0)))
+        assertThat(unsized).isInstanceOf(RemoteViewsRenderOutput::class.java)
+        assertThat(
+                (unsized as RemoteViewsRenderOutput)
+                    .provider(context)
+                    .apply(context, FrameLayout(context))
+            )
+            .isNotNull()
     }
 
     @Test
