@@ -119,7 +119,18 @@ internal sealed class KspTypeElement(
     }
 
     private val superTypes by lazy {
-        declaration.superTypes.map { env.wrap(it).makeNonNullable() }.toList()
+        declaration.superTypes
+            .map { superTypeRef ->
+                env.wrap(superTypeRef)
+                    .copyWithScope(
+                        KSTypeVarianceResolverScope.SuperType(
+                            subDeclaration = declaration,
+                            superTypeRef = superTypeRef,
+                        )
+                    )
+                    .makeNonNullable()
+            }
+            .toList()
     }
 
     @Deprecated(

@@ -28,6 +28,7 @@ import com.google.devtools.ksp.symbol.KSTypeArgument
 import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.KSTypeReference
 import com.google.devtools.ksp.symbol.Nullability
+import com.google.devtools.ksp.symbol.Variance
 
 internal fun KSType.replaceTypeAliases(resolver: Resolver): KSType {
     return if (declaration is KSTypeAlias) {
@@ -198,6 +199,19 @@ internal fun KSNode.findSuppressWildcardsOverrideInHierarchy(): WildcardOverride
     }
     return parent?.findSuppressWildcardsOverrideInHierarchy() ?: WildcardOverride.NONE
 }
+
+/**
+ * Combines this outer variance with an [inner] substituted argument variance.
+ *
+ * Returns [inner] when this variance is invariant or matches [inner], this variance when [inner] is
+ * invariant, and [Variance.STAR] when projections conflict or either variance is [Variance.STAR].
+ */
+internal fun Variance.combineWith(inner: Variance): Variance =
+    when {
+        this == Variance.INVARIANT || this == inner -> inner
+        inner == Variance.INVARIANT -> this
+        else -> Variance.STAR
+    }
 
 /**
  * Returns the inner arguments for this type.

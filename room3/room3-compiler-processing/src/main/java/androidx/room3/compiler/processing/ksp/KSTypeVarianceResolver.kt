@@ -59,13 +59,78 @@ internal class KSTypeVarianceResolver(private val resolver: Resolver) {
      * @param type The Kotlin type declared by the user to resolve for JVM.
      * @param scope The [KSTypeVarianceResolverScope] associated with the given type.
      */
-    fun resolveJvmType(type: KSType, scope: KSTypeVarianceResolverScope?): JvmType =
+    fun resolveJvmType(type: KSType, scope: KSTypeVarianceResolverScope?): JvmType {
+        if (scope is KSTypeVarianceResolverScope.SuperType) {
+            return resolveSuperType(scope)
+        }
         // Convert KSType to JvmType and expand typealiases.
-        expandTypeAliases(type)
+        return expandTypeAliases(type)
             // Rewrite suspend functions into Function(N+1)<..., Continuation<R>, Any>.
             .replaceSuspendFunctionTypes()
             // Resolve declaration-site wildcards based on scope and wildcard annotations.
             .resolveWildcards(scope)
+    }
+
+    private fun resolveSuperType(scope: KSTypeVarianceResolverScope.SuperType): JvmType {
+        val declaredSuperType =
+            expandTypeAliases(scope.declarationType()).replaceSuspendFunctionTypes().let {
+                if (scope.needsWildcardResolution) {
+                    it.resolveWildcards(TypeMappingMode.SuperType)
+                } else {
+                    it
+                }
+            }
+        val asMemberOf = scope.asMemberOf ?: return declaredSuperType
+        val typeArgs =
+            collectTypeArguments(resolveJvmType(asMemberOf.originalKSType, asMemberOf.scope))
+        return declaredSuperType.substituteTypeArguments(typeArgs)
+    }
+
+    private fun collectTypeArguments(jvmType: JvmType): Map<KSTypeParameter, JvmTypeArgument> =
+        jvmType.declaration.typeParameters
+            .mapIndexed { index, param ->
+                val arg =
+                    jvmType.arguments.getOrNull(index)
+                        ?: // A raw Java type has empty arguments in KSP2; fall back to the
+                        // parameter's first upper bound to match KspType.superTypes (KSP1 parity).
+                        JvmTypeArgument(
+                            variance = Variance.INVARIANT,
+                            typeParam = param,
+                            type =
+                                expandTypeAliases(
+                                        param.bounds.firstOrNull()?.resolve()
+                                            ?: resolver.builtIns.anyType
+                                    )
+                                    .replaceSuspendFunctionTypes(),
+                        )
+                param to arg
+            }
+            .toMap()
+
+    private fun JvmType.substituteTypeArguments(
+        typeArgs: Map<KSTypeParameter, JvmTypeArgument>
+    ): JvmType {
+        if (isRaw || typeArgs.isEmpty()) {
+            return this
+        }
+        return copy(
+            arguments =
+                arguments.mapIndexed { index, arg ->
+                    val argType = arg.type ?: return@mapIndexed arg
+                    val argDecl = argType.declaration
+                    if (argDecl is KSTypeParameter) {
+                        val resolvedArg = typeArgs[argDecl] ?: return@mapIndexed arg
+                        resolvedArg.copy(
+                            variance = arg.variance.combineWith(resolvedArg.variance),
+                            typeParam = declaration.typeParameters[index],
+                        )
+                    } else {
+                        arg.copy(type = argType.substituteTypeArguments(typeArgs))
+                    }
+                },
+            outerType = outerType?.substituteTypeArguments(typeArgs),
+        )
+    }
 
     /** Converts [type] into an immutable [JvmType] tree while expanding typealiases. */
     @OptIn(KspExperimental::class)
@@ -443,6 +508,13 @@ private sealed class TypeMappingMode(val wildcardPolicy: WildcardPolicy) {
     /** Var or parameter position: emit wildcards if needed unless in an invariant argument. */
     data object ValueParameter : TypeMappingMode(WildcardPolicy.IF_NEEDED)
 
+    /**
+     * Supertype position (matching kotlinc's `TypeMappingMode.SUPER_TYPE`): suppress
+     * declaration-site wildcards on immediate type arguments, then force wildcards on nested
+     * arguments (matching `TypeMappingMode.GENERIC_ARGUMENT`).
+     */
+    data object SuperType : TypeMappingMode(WildcardPolicy.SUPPRESS)
+
     /** Contravariant argument of a return type: emit wildcards if needed for the subtree. */
     data object WildcardsIfNeeded : TypeMappingMode(WildcardPolicy.IF_NEEDED)
 
@@ -475,6 +547,7 @@ private sealed class TypeMappingMode(val wildcardPolicy: WildcardPolicy) {
             ReturnType ->
                 if (effectiveVariance == Variance.CONTRAVARIANT) WildcardsIfNeeded else this
             ValueParameter -> if (effectiveVariance == Variance.INVARIANT) ReturnType else this
+            SuperType -> ForceWildcards
             is JvmWildcard -> fallbackMode
             WildcardsIfNeeded,
             SuppressWildcards,

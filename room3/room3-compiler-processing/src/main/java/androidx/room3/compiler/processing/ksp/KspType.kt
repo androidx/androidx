@@ -91,7 +91,7 @@ internal abstract class KspType(
     }
 
     override val superTypes: List<XType> by lazy {
-        val resolvedTypeArguments: Map<String, KSTypeArgument> =
+        val resolvedTypeArguments: Map<KSTypeParameter, KSTypeArgument> =
             ksType.declaration.typeParameters
                 .mapIndexed { i, parameter ->
                     val argument: KSTypeArgument =
@@ -108,16 +108,24 @@ internal abstract class KspType(
                                 Variance.INVARIANT,
                             )
                         }
-                    parameter.name.asString() to argument
+                    parameter to argument
                 }
                 .toMap()
+        val declaration = ksType.declaration as? KSClassDeclaration
         val superTypes =
-            (ksType.declaration as? KSClassDeclaration)
+            declaration
                 ?.superTypes
                 ?.map {
                     env.wrap(
                             ksType = resolveTypeArguments(it.resolve(), resolvedTypeArguments),
                             allowPrimitives = false,
+                        )
+                        .copyWithScope(
+                            KSTypeVarianceResolverScope.SuperType(
+                                subDeclaration = declaration,
+                                superTypeRef = it,
+                                asMemberOf = this,
+                            )
                         )
                         .makeNonNullable()
                 }
@@ -162,24 +170,61 @@ internal abstract class KspType(
         }
     }
 
+    /**
+     * Substitutes this type's resolved arguments into an unsubstituted supertype.
+     *
+     * KSP only exposes [KSClassDeclaration.superTypes], which contains type variables (e.g. the
+     * supertype of `class Foo<T> : Bar<T>` is `Bar<T>`). Because KSP has no API for resolved
+     * supertypes on a [KSType] (e.g. the supertype of a resolved type `Foo<String>` should return
+     * `Bar<String>`), this method computes the resolved supertype manually.
+     */
     private fun resolveTypeArguments(
         type: KSType,
-        resolvedTypeArguments: Map<String, KSTypeArgument>,
+        resolvedTypeArguments: Map<KSTypeParameter, KSTypeArgument>,
         stack: List<KSType> = emptyList(),
     ): KSType {
+        if (resolvedTypeArguments.isEmpty()) {
+            return type
+        }
         return type.replace(
             type.arguments
-                .map { argument ->
-                    val argType = argument.type?.resolve() ?: return@map argument
+                .mapIndexed { index, argument ->
+                    val argType = argument.type?.resolve() ?: return@mapIndexed argument
                     val argDeclaration = argType.declaration
                     if (argDeclaration is KSTypeParameter) {
                         // If this is a type parameter, replace it with the resolved type argument.
-                        resolvedTypeArguments[argDeclaration.name.asString()] ?: argument
+                        val resolvedArg =
+                            resolvedTypeArguments[argDeclaration] ?: return@mapIndexed argument
+                        // Combine any use-site projection on the supertype with the substituted
+                        // argument's projection, then normalize against the target parameter's
+                        // declaration-site variance (conflicting projections collapse to `*`, and
+                        // redundant matching projections like `List<out String>` collapse to
+                        // invariant `List<String>`). Reuse `resolvedArg` when its variance is
+                        // unchanged to avoid unnecessary wrapping.
+                        val declVariance =
+                            type.declaration.typeParameters.getOrNull(index)?.variance
+                                ?: Variance.INVARIANT
+                        val combinedVariance =
+                            argument.variance.combineWith(resolvedArg.variance).let { combined ->
+                                when {
+                                    declVariance.combineWith(combined) == Variance.STAR ->
+                                        Variance.STAR
+                                    declVariance == combined -> Variance.INVARIANT
+                                    else -> combined
+                                }
+                            }
+                        if (combinedVariance == resolvedArg.variance) {
+                            resolvedArg
+                        } else {
+                            env.resolver.getTypeArgument(
+                                typeRef = resolvedArg.type ?: argument.type!!,
+                                variance = combinedVariance,
+                            )
+                        }
                     } else if (argType.arguments.isNotEmpty() && !stack.contains(argType)) {
                         // If this is a type with arguments, the arguments may contain a type
-                        // parameter,
-                        // e.g. Foo<T>, so try to resolve the type and then convert to a type
-                        // argument.
+                        // parameter, e.g. Foo<T>, so try to resolve the type and then convert to a
+                        // type argument.
                         env.resolver.getTypeArgument(
                             typeRef =
                                 resolveTypeArguments(
@@ -188,7 +233,7 @@ internal abstract class KspType(
                                         stack = stack + argType,
                                     )
                                     .createTypeReference(),
-                            variance = Variance.INVARIANT,
+                            variance = argument.variance,
                         )
                     } else {
                         argument
