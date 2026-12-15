@@ -26,12 +26,6 @@
       -->
     <uses-sdk tools:overrideLibrary="androidx.compose.remote.creation.compose,androidx.xr.glimmer.remote" />
 
-    <queries>
-        <intent>
-            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-        </intent>
-    </queries>
-
     <application>
         <!-- Stores the widgetId requested when pinning a widget, once the launcher has pinned it. -->
         <receiver
