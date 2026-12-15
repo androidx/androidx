@@ -76,6 +76,13 @@ internal object BundledEmojiListLoader {
         emojiVariantsLookup
             ?: throw IllegalStateException("BundledEmojiListLoader.load is not called or complete")
 
+    /** Clears the loaded data, so that tests can exercise the state before [load] completes. */
+    @VisibleForTesting
+    internal fun resetForTesting() {
+        categorizedEmojiData = null
+        emojiVariantsLookup = null
+    }
+
     private suspend fun loadEmoji(
         ta: TypedArray,
         @DrawableRes categoryHeaderIconIds: IntArray,

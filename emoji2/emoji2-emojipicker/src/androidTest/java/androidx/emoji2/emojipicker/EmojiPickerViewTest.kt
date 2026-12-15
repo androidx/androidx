@@ -18,7 +18,10 @@ package androidx.emoji2.emojipicker
 
 import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.Resources
 import android.os.Bundle
+import android.os.Looper
 import android.os.SystemClock
 import android.util.SparseArray
 import android.view.View
@@ -31,6 +34,7 @@ import androidx.core.view.isVisible
 import androidx.emoji2.emojipicker.R as EmojiPickerViewR
 import androidx.emoji2.emojipicker.test.R
 import androidx.emoji2.text.EmojiCompat
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ApplicationProvider
@@ -60,6 +64,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -141,23 +146,7 @@ class EmojiPickerViewTest {
         context = ApplicationProvider.getApplicationContext()
         // EmojiPickerView loads the bundled emoji list on a background coroutine before inflating
         // its header and body RecyclerViews on the main thread. Wait until inflation completes.
-        val inflated = CountDownLatch(1)
-        activityTestRule.scenario.onActivity {
-            if (it.emojiPickerView.childCount > 0) {
-                inflated.countDown()
-            } else {
-                it.emojiPickerView.setOnHierarchyChangeListener(
-                    object : ViewGroup.OnHierarchyChangeListener {
-                        override fun onChildViewAdded(parent: View?, child: View?) {
-                            inflated.countDown()
-                        }
-
-                        override fun onChildViewRemoved(parent: View?, child: View?) {}
-                    }
-                )
-            }
-        }
-        assertTrue(inflated.await(10, TimeUnit.SECONDS))
+        awaitInflated { it.emojiPickerView }
     }
 
     @Test
@@ -280,6 +269,102 @@ class EmojiPickerViewTest {
     @Test(expected = UnsupportedOperationException::class)
     fun testAddView_throwsException() {
         activityTestRule.scenario.onActivity { it.emojiPickerView.addView(View(context)) }
+    }
+
+    @Test
+    fun testSetGridAttributes_laidOutBeforeEmojiListLoaded_appliedOnceLoaded() {
+        val loadGate = CountDownLatch(1)
+        val laidOut = CountDownLatch(1)
+        lateinit var emojiPickerView: EmojiPickerView
+        try {
+            activityTestRule.scenario.onActivity {
+                // Put the loader back in its cold start state and hold the load, so that the view
+                // is laid out while the first EmojiPickerView of the process is still loading.
+                BundledEmojiListLoader.resetForTesting()
+                emojiPickerView = EmojiPickerView(LoadBlockingContext(it, loadGate))
+                emojiPickerView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                    laidOut.countDown()
+                }
+                it.setContentView(emojiPickerView)
+            }
+            assertTrue(laidOut.await(10, TimeUnit.SECONDS))
+            activityTestRule.scenario.onActivity {
+                assertTrue(emojiPickerView.isLaidOut)
+                assertThrows(IllegalStateException::class.java) {
+                    BundledEmojiListLoader.getCategorizedEmojiData()
+                }
+
+                // Must not try to show the emoji list that is not loaded yet (b/543076361).
+                emojiPickerView.emojiGridColumns = 5
+                emojiPickerView.emojiGridRows = 3f
+            }
+        } finally {
+            loadGate.countDown()
+        }
+
+        awaitInflated { emojiPickerView }
+        activityTestRule.scenario.onActivity {
+            assertEquals(5, emojiPickerView.bodySpanCount())
+            assertEquals(3f, emojiPickerView.emojiGridRows)
+        }
+    }
+
+    @Test
+    fun testSetEmojiGridColumns_shownBeforeLaidOut_applied() {
+        lateinit var emojiPickerView: EmojiPickerView
+        activityTestRule.scenario.onActivity { emojiPickerView = EmojiPickerView(it) }
+        // The view is never attached to a window, so it shows the emoji list without being laid
+        // out.
+        awaitInflated { emojiPickerView }
+
+        activityTestRule.scenario.onActivity {
+            assertFalse(emojiPickerView.isLaidOut)
+            emojiPickerView.emojiGridColumns = 5
+            assertEquals(5, emojiPickerView.bodySpanCount())
+        }
+    }
+
+    /** Waits until the [EmojiPickerView] returned by [emojiPickerView] has inflated its content. */
+    private fun awaitInflated(emojiPickerView: (EmojiPickerViewTestActivity) -> EmojiPickerView) {
+        val inflated = CountDownLatch(1)
+        activityTestRule.scenario.onActivity {
+            val view = emojiPickerView(it)
+            if (view.childCount > 0) {
+                inflated.countDown()
+            } else {
+                view.setOnHierarchyChangeListener(
+                    object : ViewGroup.OnHierarchyChangeListener {
+                        override fun onChildViewAdded(parent: View?, child: View?) {
+                            inflated.countDown()
+                        }
+
+                        override fun onChildViewRemoved(parent: View?, child: View?) {}
+                    }
+                )
+            }
+        }
+        assertTrue(inflated.await(10, TimeUnit.SECONDS))
+    }
+
+    private fun EmojiPickerView.bodySpanCount(): Int =
+        (findViewById<RecyclerView>(EmojiPickerViewR.id.emoji_picker_body).layoutManager
+                as GridLayoutManager)
+            .spanCount
+
+    /**
+     * A [Context] whose [getResources] blocks off the main thread until [gate] opens.
+     * [BundledEmojiListLoader.load] starts by reading resources on a background thread, so this
+     * holds the load of an [EmojiPickerView] created with this context, while the view itself keeps
+     * working on the main thread.
+     */
+    private class LoadBlockingContext(base: Context, private val gate: CountDownLatch) :
+        ContextWrapper(base) {
+        override fun getResources(): Resources {
+            if (Looper.myLooper() != Looper.getMainLooper()) {
+                gate.await()
+            }
+            return super.getResources()
+        }
     }
 
     private fun createEmojiViewHolderMatcher(emoji: String) =

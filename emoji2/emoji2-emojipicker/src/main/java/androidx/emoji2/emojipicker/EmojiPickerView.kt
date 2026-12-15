@@ -81,7 +81,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         set(value) {
             _emojiGridRows = value.takeIf { it > 0 }
             // Refresh when emojiGridRows is reset
-            if (isLaidOut) {
+            if (isEmojiPickerViewShown) {
                 showEmojiPickerView()
             }
         }
@@ -98,7 +98,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         set(value) {
             field = value.takeIf { it > 0 } ?: EmojiPickerConstants.DEFAULT_BODY_COLUMNS
             // Refresh when emojiGridColumns is reset
-            if (isLaidOut) {
+            if (isEmojiPickerViewShown) {
                 showEmojiPickerView()
             }
         }
@@ -113,6 +113,13 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     private lateinit var emojiPickerItems: EmojiPickerItems
     private lateinit var bodyAdapter: EmojiPickerBodyAdapter
+
+    /**
+     * Whether [showEmojiPickerView] has run. Until then the bundled emoji list may still be
+     * loading, so the grid attributes must not refresh the view; the first [showEmojiPickerView]
+     * call reads their latest values.
+     */
+    private var isEmojiPickerViewShown = false
 
     private var onEmojiPickedListener: Consumer<EmojiViewItem>? = null
 
@@ -304,6 +311,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                 )
             }
         }
+        isEmojiPickerViewShown = true
     }
 
     internal suspend fun refreshRecent() {
