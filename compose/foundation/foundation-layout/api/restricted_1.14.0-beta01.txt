@@ -653,6 +653,10 @@ package androidx.compose.foundation.layout {
   public sealed exhaustive interface GridTrackSpec {
   }
 
+  public final class HoldSizeKt {
+    method @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier holdSize(receiver androidx.compose.ui.Modifier, boolean enabled);
+  }
+
   public final class IntrinsicKt {
     method @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier height(receiver androidx.compose.ui.Modifier, androidx.compose.foundation.layout.IntrinsicSize intrinsicSize);
     method @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier requiredHeight(receiver androidx.compose.ui.Modifier, androidx.compose.foundation.layout.IntrinsicSize intrinsicSize);

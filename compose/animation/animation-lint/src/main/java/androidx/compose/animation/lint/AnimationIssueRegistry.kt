@@ -36,6 +36,7 @@ class AnimationIssueRegistry : IssueRegistry() {
                 SharedTransitionScopeDetector.UnusedSharedTransitionModifierParameter,
                 SharedTransitionScopeDetector.ConstantContentStateKeyInItemsCall,
                 LookaheadAnimationVisualDebuggingDetector.DisallowLookaheadAnimationVisualDebug,
+                HoldSizeModifierOrderDetector.HoldSizeModifierOrder,
             )
 
     override val vendor =
