@@ -129,4 +129,5 @@ internal val PUBLIC_FEATURE_UNHIDE_CLS =
         WF.WEBVIEW_NAVIGATE_REFERRER to "https://crrev.com/c/8836142",
         WF.HEADER_INTERCEPTOR to "https://crrev.com/c/8816455",
         WF.SERIALIZE_STATE to "https://crrev.com/c/8960411",
+        WF.PAGE_GET_CANONICAL_URL to "https://crrev.com/c/8932954",
     )
