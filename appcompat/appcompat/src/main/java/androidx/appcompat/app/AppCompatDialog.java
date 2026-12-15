@@ -80,9 +80,9 @@ public class AppCompatDialog extends ComponentDialog implements AppCompatCallbac
     /**
      * Support library version of {@link android.app.Dialog#getActionBar}.
      *
-     * <p>Retrieve a reference to this dialog's ActionBar.
+     * <p>Retrieve a reference to this dialog's {@link ActionBar}.
      *
-     * @return The Dialog's ActionBar, or null if it does not have one.
+     * @return The Dialog's {@link ActionBar}, or null if it does not have one.
      */
     public ActionBar getSupportActionBar() {
         return getDelegate().getSupportActionBar();

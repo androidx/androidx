@@ -84,8 +84,8 @@ public class AppCompatActivity extends FragmentActivity implements AppCompatCall
     private Resources mResources;
 
     /**
-     * Default constructor for AppCompatActivity. All Activities must have a default constructor
-     * for API 27 and lower devices or when using the default
+     * Default constructor for {@link AppCompatActivity}. All Activities must have a default
+     * constructor for API 27 and lower devices or when using the default
      * {@link android.app.AppComponentFactory}.
      */
     public AppCompatActivity() {
@@ -151,9 +151,9 @@ public class AppCompatActivity extends FragmentActivity implements AppCompatCall
     /**
      * Support library version of {@link android.app.Activity#getActionBar}.
      *
-     * <p>Retrieve a reference to this activity's ActionBar.
+     * <p>Retrieve a reference to this activity's {@link ActionBar}.
      *
-     * @return The Activity's ActionBar, or null if it does not have one.
+     * @return The Activity's {@link ActionBar}, or null if it does not have one.
      */
     public @Nullable ActionBar getSupportActionBar() {
         return getDelegate().getSupportActionBar();
@@ -488,8 +488,8 @@ public class AppCompatActivity extends FragmentActivity implements AppCompatCall
     }
 
     /**
-     * Returns true if sourceActivity should recreate the task when navigating 'up'
-     * by using targetIntent.
+     * Returns true if {@code sourceActivity} should recreate the task when navigating 'up'
+     * by using {@code targetIntent}.
      *
      * <p>If this method returns false the app can trivially call
      * {@link #supportNavigateUpTo(android.content.Intent)} using the same parameters to correctly perform
@@ -505,10 +505,10 @@ public class AppCompatActivity extends FragmentActivity implements AppCompatCall
     }
 
     /**
-     * Navigate from sourceActivity to the activity specified by upIntent, finishing sourceActivity
-     * in the process. upIntent will have the flag {@link android.content.Intent#FLAG_ACTIVITY_CLEAR_TOP} set
-     * by this method, along with any others required for proper up navigation as outlined
-     * in the Android Design Guide.
+     * Navigate from {@code sourceActivity} to the activity specified by {@code upIntent},
+     * finishing {@code sourceActivity} in the process. {@code upIntent} will have the flag
+     * {@link android.content.Intent#FLAG_ACTIVITY_CLEAR_TOP} set by this method, along with any
+     * others required for proper up navigation as outlined in the Android Design Guide.
      *
      * <p>This method should be used when performing up navigation from within the same task
      * as the destination. If up navigation should cross tasks in some cases, see

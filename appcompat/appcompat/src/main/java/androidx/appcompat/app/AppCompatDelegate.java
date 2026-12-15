@@ -287,7 +287,7 @@ public abstract class AppCompatDelegate {
      *
      * <p>This mode is especially useful with {@code View.SYSTEM_UI_FLAG_FULLSCREEN}, which allows
      * you to seamlessly hide the action bar in conjunction with other screen decorations.
-     * When an ActionBar is in this mode it will adjust the insets provided to
+     * When an {@link ActionBar} is in this mode it will adjust the insets provided to
      * {@link View#fitSystemWindows(android.graphics.Rect) View.fitSystemWindows(Rect)}
      * to include the content covered by the action bar, so you can do layout within
      * that space.
@@ -409,7 +409,7 @@ public abstract class AppCompatDelegate {
     public abstract void onConfigurationChanged(Configuration newConfig);
 
     /**
-     * Should be called from {@link Activity#onStart()} Activity.onStart()}
+     * Should be called from {@link Activity#onStart()}
      */
     public abstract void onStart();
 
@@ -727,15 +727,16 @@ public abstract class AppCompatDelegate {
      *
      * <p>Pass a {@link LocaleListCompat#getEmptyLocaleList()} to reset to the system locale.</p>
      *
-     * <p><b>Note: This API should always be called after Activity.onCreate(), apart from any
-     * exceptions explicitly mentioned in this documentation.</b></p>
+     * <p><b>Note: This API should always be called after {@link Activity#onCreate(Bundle)},
+     * apart from any exceptions explicitly mentioned in this documentation.</b></p>
      *
      * <p>On API level 33 and above, this API will handle storage automatically.</p>
      *
      * <p>For API levels below that, the developer has two options:</p>
      * <ul>
-     *     <li>They can opt-in to automatic storage handled through the library. They can do this by
-     *     adding a special metaData entry in their {@code AndroidManifest.xml}, similar to :
+     *     <li>They can opt-in to automatic storage handled through the library. They can do this
+     *          by adding a special {@code metaData} entry in their {@code AndroidManifest.xml},
+     *          similar to:
      *     <pre><code>
      *     &lt;service
      *         android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
@@ -746,30 +747,34 @@ public abstract class AppCompatDelegate {
      *             android:value="true" /&gt;
      *     &lt;/service&gt;
      *     </code></pre>
-     *     They should be mindful that this will cause a blocking diskRead and diskWrite
-     *     strictMode violation, and they might need to suppress it at their end.</li>
+     *     They should be mindful that this will cause a blocking {@code diskRead} and
+     *     {@code diskWrite} {@code strictMode} violation, and they might need to suppress it at
+     *     their end.</li>
      *
      *     <li>The second option is that they can choose to handle storage themselves. In order to
      *     do so they must use this API to initialize locales during app-start up and provide
-     *     their stored locales. In this case, API should be called before Activity.onCreate()
-     *     in the activity lifecycle, e.g. in attachBaseContext().
+     *     their stored locales. In this case, API should be called before
+     *     {@link Activity#onCreate(Bundle)} in the activity lifecycle, e.g. in
+     *     {@link #attachBaseContext(Context)}.
      *     <b>Note: Developers should gate this to API versions < 33.</b>
-     *     <p><b>This API should be called after Activity.onCreate() for all other cases.</b></p>
+     *     <p><b>This API should be called after {@link Activity#onCreate(Bundle)} for all other
+     *     cases.</b></p>
      *     </li>
      * </ul>
      *
      * <p>When the application using this API with API versions < 33 updates to a
      * version >= 33, then there can be two scenarios for this transition:
      * <ul>
-     *     <li>If the developer has opted-in for autoStorage then the locales will be automatically
-     *     synced to the framework. Developers must specify android:enabled="false" for the
-     *     AppLocalesMetadataHolderService as shown in the meta-data entry above.</li>
-     *     <li>If the developer has not opted-in for autoStorage then they will need to handle
-     *     this transition on their end.</li>
+     *     <li>If the developer has opted-in for {@code autoStorage} then the locales will be
+     *     automatically synced to the framework. Developers must specify
+     *     {@code android:enabled="false"} for the {@link AppLocalesMetadataHolderService} as shown
+     *     in the meta-data entry above.</li>
+     *     <li>If the developer has not opted-in for {@code autoStorage} then they will need to
+     *     handle this transition on their end.</li>
      * </ul>
      *
-     * <p><b>Note: This API work with the AppCompatActivity context, not for others context, for
-     * Android 12 (API level 32) and earlier. If there is a requirement to get the localized
+     * <p><b>Note: This API work with the {@link AppCompatActivity} context, not for others context,
+     * for Android 12 (API level 32) and earlier. If there is a requirement to get the localized
      * string which respects the per-app locale in non-AppCompatActivity context, please consider
      * using {@link androidx.core.content.ContextCompat#getString(Context, int)} or
      * {@link androidx.core.content.ContextCompat#getContextForLanguage(Context)}. </b></p>
@@ -809,8 +814,8 @@ public abstract class AppCompatDelegate {
      * <p>Returns a {@link LocaleListCompat#getEmptyLocaleList()} if no app-specific locales are
      * set.
      *
-     * <p><b>Note: This API only work at AppCompatDelegate and it should always be called after
-     * Activity.onCreate().</b></p>
+     * <p><b>Note: This API only work at {@link AppCompatDelegate} and it should always be called
+     * after {@link Activity#onCreate(Bundle)}.</b></p>
      */
     @AnyThread
     public static @NonNull LocaleListCompat getApplicationLocales() {

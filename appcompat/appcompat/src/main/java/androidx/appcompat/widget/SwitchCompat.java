@@ -65,9 +65,9 @@ import java.lang.ref.Reference;
 import java.lang.ref.WeakReference;
 
 /**
- * SwitchCompat is a complete backport of the core {@link Switch} widget that
+ * {@link SwitchCompat} is a complete backport of the core {@link Switch} widget that
  * brings the visuals and functionality of the toggle widget to older versions
- * of the Android platform. Unlike other widgets in this package, SwitchCompat
+ * of the Android platform. Unlike other widgets in this package, {@link SwitchCompat}
  * is not automatically used in layouts that include the
  * <code>&lt;Switch&gt;</code> element. Instead, you need to explicitly use
  * <code>&lt;androidx.appcompat.widget.SwitchCompat&gt;</code> and the matching
@@ -329,7 +329,7 @@ public class SwitchCompat extends CompoundButton implements EmojiCompatConfigura
 
     /**
      * Sets the switch text color, size, style, hint color, and highlight color
-     * from the specified TextAppearance resource.
+     * from the specified {@code TextAppearance} resource.
      *
      * @see android.R.attr#switchTextAppearance
      */

@@ -34,10 +34,9 @@ public class TooltipCompat  {
      * Sets the tooltip text for the view.
      * <p>
      * On API 26 and later, this method calls through to {@link View#setTooltipText(CharSequence)}.
-     * <p>
-     * Prior to API 26, this method sets or clears (when tooltipText is {@code null}) the view's
-     * {@code OnLongClickListener} and {@code OnHoverListener}. A tooltip-like sub-panel will be
-     * created on long-click or mouse hover.
+     * <p>Prior to API 26, this method sets or clears (when {@code tooltipText} is {@code null})
+     * the view's {@code OnLongClickListener} and {@code OnHoverListener}. A tooltip-like sub-panel
+     * will be created on long-click or mouse hover.
      *
      * @param view the view on which to set the tooltip text
      * @param tooltipText the tooltip text

@@ -51,8 +51,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Call {@link #syncState()} from your <code>Activity</code>'s
  * {@link android.app.Activity#onPostCreate(android.os.Bundle) onPostCreate} to synchronize the
- * indicator with the state of the linked DrawerLayout after <code>onRestoreInstanceState</code>
- * has occurred.</p>
+ * indicator with the state of the linked {@link DrawerLayout} after
+ * <code>onRestoreInstanceState</code> has occurred.</p>
  *
  * <p><code>ActionBarDrawerToggle</code> can be used directly as a
  * {@link DrawerLayout.DrawerListener}, or if you are already providing
@@ -61,18 +61,18 @@ import org.jspecify.annotations.Nullable;
  * <p>
  * You can customize the animated toggle by defining the
  * {@link androidx.appcompat.R.style#Widget_AppCompat_DrawerArrowToggle drawerArrowStyle} in your
- * ActionBar theme.
+ * {@link ActionBar} theme.
  */
 public class ActionBarDrawerToggle implements DrawerLayout.DrawerListener {
 
     /**
      * Allows an implementing Activity to return an {@link ActionBarDrawerToggle.Delegate} to use
-     * with ActionBarDrawerToggle.
+     * with {@link ActionBarDrawerToggle}.
      */
     public interface DelegateProvider {
 
         /**
-         * Returns the delegate to use for ActionBarDrawableToggles, or null if the Activity
+         * Returns the delegate to use for {@code ActionBarDrawableToggles}, or null if the Activity
          * does not wish to override the default behavior.
          */
         @Nullable Delegate getDrawerToggleDelegate();
@@ -96,18 +96,18 @@ public class ActionBarDrawerToggle implements DrawerLayout.DrawerListener {
         void setActionBarDescription(@StringRes int contentDescRes);
 
         /**
-         * Returns the drawable to be set as up button when DrawerToggle is disabled
+         * Returns the drawable to be set as up button when {@code DrawerToggle} is disabled
          */
         Drawable getThemeUpIndicator();
 
         /**
-         * Returns the context of ActionBar
+         * Returns the context of {@link ActionBar}
          */
         Context getActionBarThemedContext();
 
         /**
-         * Returns whether navigation icon is visible or not.
-         * Used to print warning messages in case developer forgets to set displayHomeAsUp to true
+         * Returns whether navigation icon is visible or not. Used to print warning messages in case
+         * developer forgets to set {@code displayHomeAsUp} to true
          */
         boolean isNavigationVisible();
     }
@@ -129,7 +129,7 @@ public class ActionBarDrawerToggle implements DrawerLayout.DrawerListener {
     private boolean mWarnedForDisplayHomeAsUp = false;
 
     /**
-     * Construct a new ActionBarDrawerToggle.
+     * Construct a new {@link ActionBarDrawerToggle}.
      *
      * <p>The given {@link Activity} will be linked to the specified {@link DrawerLayout} and
      * its Actionbar's Up button will be set to a custom drawable.
@@ -154,7 +154,7 @@ public class ActionBarDrawerToggle implements DrawerLayout.DrawerListener {
     }
 
     /**
-     * Construct a new ActionBarDrawerToggle with a Toolbar.
+     * Construct a new {@link ActionBarDrawerToggle} with a Toolbar.
      * <p>
      * The given {@link Activity} will be linked to the specified {@link DrawerLayout} and
      * the Toolbar's navigation icon will be set to a custom drawable. Using this constructor
@@ -167,11 +167,11 @@ public class ActionBarDrawerToggle implements DrawerLayout.DrawerListener {
      * accessibility services.
      * <p>
      * Please use {@link #ActionBarDrawerToggle(Activity, DrawerLayout, int, int)} if you are
-     * setting the Toolbar as the ActionBar of your activity.
+     * setting the Toolbar as the {@link ActionBar} of your activity.
      *
      * @param activity                  The Activity hosting the drawer.
      * @param toolbar                   The toolbar to use if you have an independent Toolbar.
-     * @param drawerLayout              The DrawerLayout to link to the given Activity's ActionBar
+     * @param drawerLayout The DrawerLayout to link to the given Activity's {@link ActionBar}
      * @param openDrawerContentDescRes  A String resource to describe the "open drawer" action
      *                                  for accessibility
      * @param closeDrawerContentDescRes A String resource to describe the "close drawer" action
@@ -223,13 +223,14 @@ public class ActionBarDrawerToggle implements DrawerLayout.DrawerListener {
     }
 
     /**
-     * Synchronize the state of the drawer indicator/affordance with the linked DrawerLayout.
+     * Synchronize the state of the drawer indicator/affordance with the linked {@link
+     * DrawerLayout}.
      *
      * <p>This should be called from your <code>Activity</code>'s
-     * {@link Activity#onPostCreate(android.os.Bundle) onPostCreate} method to synchronize after
-     * the DrawerLayout's instance state has been restored, and any other time when the state
-     * may have diverged in such a way that the ActionBarDrawerToggle was not notified.
-     * (For example, if you stop forwarding appropriate drawer events for a period of time.)</p>
+     * {@link Activity#onPostCreate(android.os.Bundle) onPostCreate} method to synchronize after the
+     * {@link DrawerLayout}'s instance state has been restored, and any other time when the state
+     * may have diverged in such a way that the {@link ActionBarDrawerToggle} was not notified. (For
+     * example, if you stop forwarding appropriate drawer events for a period of time.)</p>
      */
     public void syncState() {
         if (mDrawerLayout.isDrawerOpen(GravityCompat.START)) {
@@ -363,16 +364,19 @@ public class ActionBarDrawerToggle implements DrawerLayout.DrawerListener {
     }
 
     /**
-     * Returns the DrawerArrowDrawable that is currently shown by the ActionBarDrawerToggle.
+     * Returns the {@link DrawerArrowDrawable} that is currently shown by the
+     * {@link ActionBarDrawerToggle}.
      */
     public @NonNull DrawerArrowDrawable getDrawerArrowDrawable() {
         return mSlider;
     }
 
     /**
-     * Sets the DrawerArrowDrawable that should be shown by this ActionBarDrawerToggle.
+     * Sets the {@link DrawerArrowDrawable} that should be shown by this
+     * {@link ActionBarDrawerToggle}.
      *
-     * @param drawable DrawerArrowDrawable that should be shown by this ActionBarDrawerToggle
+     * @param drawable {@link DrawerArrowDrawable} that should be shown by this
+     *   {@link ActionBarDrawerToggle}
      */
     public void setDrawerArrowDrawable(@NonNull DrawerArrowDrawable drawable) {
         mSlider = drawable;
@@ -470,11 +474,11 @@ public class ActionBarDrawerToggle implements DrawerLayout.DrawerListener {
     }
 
     /**
-     * When DrawerToggle is constructed with a Toolbar, it sets the click listener on
-     * the Navigation icon. If you want to listen for clicks on the Navigation icon when
-     * DrawerToggle is disabled ({@link #setDrawerIndicatorEnabled(boolean)}, you should call this
-     * method with your listener and DrawerToggle will forward click events to that listener
-     * when drawer indicator is disabled.
+     * When {@code DrawerToggle} is constructed with a Toolbar, it sets the click listener on the
+     * Navigation icon. If you want to listen for clicks on the Navigation icon when
+     * {@code DrawerToggle} is disabled ({@link #setDrawerIndicatorEnabled(boolean)}, you should
+     * call this method with your listener and {@code DrawerToggle} will forward click events to
+     * that listener when drawer indicator is disabled.
      *
      * @see #setDrawerIndicatorEnabled(boolean)
      */

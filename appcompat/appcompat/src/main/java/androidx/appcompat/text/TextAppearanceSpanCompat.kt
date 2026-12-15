@@ -28,7 +28,7 @@ import androidx.core.content.res.ResourcesCompat
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicReference
 
-/** A TextAppearanceSpan works with Android X Downloadable Font */
+/** A [TextAppearanceSpan] works with Android X Downloadable Font */
 public class TextAppearanceSpanCompat
 private constructor(
     context: Context,
@@ -79,10 +79,10 @@ private constructor(
 
     public companion object {
         /**
-         * Creates a TextAppearanceSpanCompat.
+         * Creates a [TextAppearanceSpanCompat].
          *
-         * The android:fontFamily may need to fetched asynchronously. The returned
-         * TextAppearanceSpanCompat may not immediately reflect the custom font, but it will be
+         * The `android:fontFamily` may need to fetched asynchronously. The returned
+         * [TextAppearanceSpanCompat] may not immediately reflect the custom font, but it will be
          * updated once the font is fetched. The provided callback will not be executed if the
          * asynchronous fetch is not needed.
          *
@@ -93,7 +93,7 @@ private constructor(
          * @param onComplete A runnable to be executed when the font fetching is complete. This
          *   runnable will be executed on the executor's thread. The client is responsible for
          *   invalidating the text layout if necessary.
-         * @return A TextAppearanceSpanCompat.
+         * @return A [TextAppearanceSpanCompat].
          */
         @JvmStatic
         public fun create(

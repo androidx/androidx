@@ -35,8 +35,8 @@ import org.jspecify.annotations.NonNull;
  * is only used to expose metadata defined in the library's manifest. It is
  * never invoked.
  *
- * <p>This metadata boolean collected from the key "autoStoreLocales" is used as an opt-in from
- * the developers to automatically store locales provided by them through the API
+ * <p>This metadata boolean collected from the key {@code "autoStoreLocales"} is used as an opt-in
+ * from the developers to automatically store locales provided by them through the API
  * {@link AppCompatDelegate#setApplicationLocales(LocaleListCompat)}.</p>
  */
 public final class AppLocalesMetadataHolderService extends Service {
@@ -51,8 +51,9 @@ public final class AppLocalesMetadataHolderService extends Service {
     /**
      * Returns the {@link ServiceInfo} for the declared {@link AppLocalesMetadataHolderService}.
      *
-     * <p>This serviceInfo contains the attribute "autoStoreLocales", its value being a boolean
-     * that informs us if the developer wants us to handle the storage of locales or not.</p>
+     * <p>This {@code serviceInfo} contains the attribute {@code "autoStoreLocales"}, its value
+     * being a boolean that informs us if the developer wants us to handle the storage of locales or
+     * not.</p>
      */
     @SuppressWarnings("deprecation") // GET_DISABLED_COMPONENTS, getServiceInfo
     public static @NonNull ServiceInfo getServiceInfo(@NonNull Context context) throws

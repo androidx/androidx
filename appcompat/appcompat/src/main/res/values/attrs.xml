@@ -103,7 +103,7 @@
         <attr name="actionBarStyle" format="reference" />
         <!-- Reference to a style for the split Action Bar. This style
              controls the split component that holds the menu/action
-             buttons. actionBarStyle is still used for the primary
+             buttons. {@code actionBarStyle} is still used for the primary
              bar. -->
         <attr name="actionBarSplitStyle" format="reference" />
         <!-- Reference to a theme that should be used to inflate the
@@ -131,7 +131,7 @@
         <attr name="actionBarDivider" format="reference" />
         <!-- Custom item state list drawable background for action bar items. -->
         <attr name="actionBarItemBackground" format="reference" />
-        <!-- TextAppearance style that will be applied to text that
+        <!-- {@code TextAppearance} style that will be applied to text that
              appears within action menu items. -->
         <attr name="actionMenuTextAppearance" format="reference" />
         <!-- Color for text that appears within action menu items. -->
@@ -159,11 +159,11 @@
         <attr name="actionModePasteDrawable" format="reference"/>
         <!-- Drawable to use for the Select all action button in Contextual Action Bar -->
         <attr name="actionModeSelectAllDrawable" format="reference"/>
-        <!-- Drawable to use for the Share action button in WebView selection action modes -->
+        <!-- Drawable to use for the Share action button in {@link android.webkit.WebView} selection action modes -->
         <attr name="actionModeShareDrawable" format="reference"/>
-        <!-- Drawable to use for the Find action button in WebView selection action modes -->
+        <!-- Drawable to use for the Find action button in {@link android.webkit.WebView} selection action modes -->
         <attr name="actionModeFindDrawable" format="reference"/>
-        <!-- Drawable to use for the Web Search action button in WebView selection action modes -->
+        <!-- Drawable to use for the Web Search action button in {@link android.webkit.WebView} selection action modes -->
         <attr name="actionModeWebSearchDrawable" format="reference"/>
 
         <!-- Content description to use for the close action mode button -->
@@ -203,7 +203,7 @@
         <!-- =================== -->
         <eat-comment />
 
-        <!-- Default ActionBar dropdown style. -->
+        <!-- Default {@link androidx.appcompat.app.ActionBar} dropdown style. -->
         <attr name="actionDropDownStyle" format="reference"/>
         <!-- The preferred item height for dropdown lists. -->
         <attr name="dropdownListPreferredItemHeight" format="dimension"/>
@@ -236,20 +236,20 @@
 
         <!-- Default Toolbar style. -->
         <attr name="toolbarStyle" format="reference" />
-        <!-- Default Toolar NavigationButtonStyle -->
+        <!-- Default Toolbar {@code NavigationButtonStyle} -->
         <attr name="toolbarNavigationButtonStyle" format="reference" />
 
-        <!-- Default PopupMenu style. -->
+        <!-- Default {@link androidx.appcompat.widget.PopupMenu} style. -->
         <attr name="popupMenuStyle" format="reference"/>
-        <!-- Default PopupWindow style. -->
+        <!-- Default {@link android.widget.PopupWindow} style. -->
         <attr name="popupWindowStyle" format="reference" />
 
-        <!-- EditText text foreground color. -->
+        <!-- {@link android.widget.EditText} text foreground color. -->
         <attr name="editTextColor" format="reference|color" />
-        <!-- EditText background drawable. -->
+        <!-- {@link android.widget.EditText} background drawable. -->
         <attr name="editTextBackground" format="reference" />
 
-        <!-- ImageButton background drawable. -->
+        <!-- {@link android.widget.ImageButton} background drawable. -->
         <attr name="imageButtonStyle" format="reference" />
 
         <!-- ============================ -->
@@ -287,15 +287,15 @@
         <!-- The preferred padding along the end edge of list items. -->
         <attr name="listPreferredItemPaddingEnd" format="dimension"/>
 
-        <!-- ListPopupWindow compatibility -->
+        <!-- {@code ListPopupWindow} compatibility -->
         <attr name="dropDownListViewStyle" format="reference"/>
         <attr name="listPopupWindowStyle" format="reference"/>
 
-        <!-- The preferred TextAppearance for the primary text of list items. -->
+        <!-- The preferred {@code TextAppearance} for the primary text of list items. -->
         <attr name="textAppearanceListItem" format="reference"/>
-        <!-- The preferred TextAppearance for the secondary text of list items. -->
+        <!-- The preferred {@code TextAppearance} for the secondary text of list items. -->
         <attr name="textAppearanceListItemSecondary" format="reference" />
-        <!-- The preferred TextAppearance for the primary text of small list items. -->
+        <!-- The preferred {@code TextAppearance} for the primary text of small list items. -->
         <attr name="textAppearanceListItemSmall" format="reference"/>
 
         <!-- ============ -->
@@ -322,11 +322,11 @@
         <attr name="colorPrimary" format="color" />
 
         <!-- Dark variant of the primary branding color. By default, this is the color applied to
-             the status bar (via statusBarColor) and navigation bar (via navigationBarColor). -->
+             the status bar (via {@code statusBarColor}) and navigation bar (via {@code navigationBarColor}). -->
         <attr name="colorPrimaryDark" format="color" />
 
         <!-- Bright complement to the primary branding color. By default, this is the color applied
-             to framework controls (via colorControlActivated). -->
+             to framework controls (via {@code colorControlActivated}). -->
         <attr name="colorAccent" format="color" />
 
         <!-- The color applied to framework controls in their normal state. -->
@@ -377,7 +377,7 @@
         <!-- ===================== -->
         <eat-comment />
 
-        <!-- Default AutoCompleteTextView style. -->
+        <!-- Default {@link android.widget.AutoCompleteTextView} style. -->
         <attr name="autoCompleteTextViewStyle" format="reference" />
         <!-- Normal Button style. -->
         <attr name="buttonStyle" format="reference" />
@@ -385,19 +385,19 @@
         <attr name="buttonStyleSmall" format="reference" />
         <!-- Default Checkbox style. -->
         <attr name="checkboxStyle" format="reference" />
-        <!-- Default CheckedTextView style. -->
+        <!-- Default {@code CheckedTextView} style. -->
         <attr name="checkedTextViewStyle" format="reference" />
-        <!-- Default EditText style. -->
+        <!-- Default {@link android.widget.EditText} style. -->
         <attr name="editTextStyle" format="reference" />
-        <!-- Default RadioButton style. -->
+        <!-- Default {@link android.widget.RadioButton} style. -->
         <attr name="radioButtonStyle" format="reference" />
-        <!-- Default RatingBar style. -->
+        <!-- Default {@link android.widget.RatingBar} style. -->
         <attr name="ratingBarStyle" format="reference" />
-        <!-- Indicator RatingBar style. -->
+        <!-- Indicator {@link android.widget.RatingBar} style. -->
         <attr name="ratingBarStyleIndicator" format="reference" />
-        <!-- Small indicator RatingBar style. -->
+        <!-- Small indicator {@link android.widget.RatingBar} style. -->
         <attr name="ratingBarStyleSmall" format="reference" />
-        <!-- Default SeekBar style. -->
+        <!-- Default {@link android.widget.SeekBar} style. -->
         <attr name="seekBarStyle" format="reference" />
         <!-- Default Spinner style. -->
         <attr name="spinnerStyle" format="reference" />
@@ -467,7 +467,7 @@
         </attr>
         <!-- Specifies title text used for navigationMode="normal" -->
         <attr name="title"/>
-        <!-- Specifies subtitle text used for navigationMode="normal" -->
+        <!-- Specifies subtitle text used for {@code navigationMode}="normal" -->
         <attr name="subtitle" format="string"/>
         <!-- Specifies a style to use for title text. -->
         <attr name="titleTextStyle" format="reference"/>
@@ -485,7 +485,7 @@
         <attr name="backgroundStacked" format="reference|color"/>
         <!-- Specifies a background drawable for the bottom component of a split action bar. -->
         <attr name="backgroundSplit" format="reference|color"/>
-        <!-- Specifies a layout for custom navigation. Overrides navigationMode. -->
+        <!-- Specifies a layout for custom navigation. Overrides {@code navigationMode}. -->
         <attr name="customNavigationLayout" format="reference"/>
         <!-- Specifies a fixed height. -->
         <attr name="height"/>
@@ -724,7 +724,7 @@
         <!-- How this item should display in the Action Bar, if present. -->
         <attr name="showAsAction">
             <!-- Never show this item in an action bar, show it in the overflow menu instead.
-                 Mutually exclusive with "ifRoom" and "always". -->
+                 Mutually exclusive with "{@code ifRoom}" and "always". -->
             <flag name="never" value="0" />
             <!-- Show this item in an action bar if there is room for it as determined
                  by the system. Favor this option over "always" where possible.
@@ -733,7 +733,7 @@
             <!-- Always show this item in an actionbar, even if it would override
                  the system's limits of how much stuff to put there. This may make
                  your action bar look bad on some screens. In most cases you should
-                 use "ifRoom" instead. Mutually exclusive with "ifRoom" and "never". -->
+                 use "{@code ifRoom}" instead. Mutually exclusive with "{@code ifRoom}" and "never". -->
             <flag name="always" value="2" />
             <!-- When this item is shown as an action in the action bar, show a text
                  label with it even if it has an icon representation. -->
@@ -754,7 +754,7 @@
              for more info. -->
         <attr name="actionViewClass" format="string" />
 
-        <!-- The name of an optional ActionProvider class to instantiate an action view
+        <!-- The name of an optional {@code ActionProvider} class to instantiate an action view
              and perform operations such as default action for that menu item.
              See {@link android.view.MenuItem#setActionProvider(android.view.ActionProvider)}
              for more info. -->
@@ -808,7 +808,7 @@
     <declare-styleable name="SearchView">
         <!-- The layout to use for the search view. -->
         <attr name="layout" format="reference" />
-        <!-- The default state of the SearchView. If true, it will be iconified when not in
+        <!-- The default state of the {@link androidx.appcompat.widget.SearchView}. If true, it will be iconified when not in
              use and expanded when clicked. -->
         <attr name="iconifiedByDefault" format="boolean" />
         <!-- An optional maximum width of the SearchView. -->
@@ -859,15 +859,15 @@
     <declare-styleable name="AppCompatTextView">
         <!-- Present the text in ALL CAPS. This may use a small-caps form when available. -->
         <attr name="textAllCaps" format="reference|boolean" />
-        <!-- Set the textLocale by a comma-separated language tag string,
+        <!-- Set the {@code textLocale} by a comma-separated language tag string,
              for example "ja-JP,zh-CN". This attribute only takes effect on API 21 and above.
              Before API 24, only the first language tag is used. Starting from API 24,
              the string will be converted into a {@link android.os.LocaleList} and then used by
              {@link android.widget.TextView} -->
         <attr name="textLocale" format="string" />
         <attr name="android:textAppearance" />
-        <!-- Specify the type of auto-size. Note that this feature is not supported by EditText,
-        works only for TextView. -->
+        <!-- Specify the type of auto-size. Note that this feature is not supported by {@link android.widget.EditText},
+        works only for {@link android.widget.TextView}. -->
         <attr name="autoSizeTextType" format="enum">
             <!-- No auto-sizing (default). -->
             <enum name="none" value="0" />
@@ -890,13 +890,13 @@
         <!-- The attribute for the font family. -->
         <attr name="fontFamily" format="string" />
         <!-- Explicit height between lines of text. If set, this will override the values set
-             for lineSpacingExtra and lineSpacingMultiplier. -->
+             for {@code lineSpacingExtra} and {@code lineSpacingMultiplier}. -->
         <attr name="lineHeight" format="dimension" />
-        <!-- Distance from the top of the TextView to the first text baseline. If set, this
-             overrides the value set for paddingTop. -->
+        <!-- Distance from the top of the {@link android.widget.TextView} to the first text baseline. If set, this
+             overrides the value set for {@code paddingTop}. -->
         <attr name="firstBaselineToTopHeight" format="dimension" />
-        <!-- Distance from the bottom of the TextView to the last text baseline. If set, this
-             overrides the value set for paddingBottom. -->
+        <!-- Distance from the bottom of the {@link android.widget.TextView} to the last text baseline. If set, this
+             overrides the value set for {@code paddingBottom}. -->
         <attr name="lastBaselineToBottomHeight" format="dimension" />
         <!-- OpenType font variation settings, available after api 26. -->
         <attr name="fontVariationSettings" format="string" />
@@ -988,19 +988,19 @@
               of the toolbar's title. Margin values should be positive. -->
         <attr name="titleMargin" format="dimension" />
         <!--  Specifies extra space on the start side of the toolbar's title.
-              If both this attribute and titleMargin are specified, then this
+              If both this attribute and {@code titleMargin} are specified, then this
               attribute takes precedence. Margin values should be positive. -->
         <attr name="titleMarginStart" format="dimension" />
         <!--  Specifies extra space on the end side of the toolbar's title.
-              If both this attribute and titleMargin are specified, then this
+              If both this attribute and {@code titleMargin} are specified, then this
               attribute takes precedence. Margin values should be positive. -->
         <attr name="titleMarginEnd" format="dimension" />
         <!--  Specifies extra space on the top side of the toolbar's title.
-              If both this attribute and titleMargin are specified, then this
+              If both this attribute and {@code titleMargin} are specified, then this
               attribute takes precedence. Margin values should be positive. -->
         <attr name="titleMarginTop" format="dimension" />
         <!--  Specifies extra space on the bottom side of the toolbar's title.
-              If both this attribute and titleMargin are specified, then this
+              If both this attribute and {@code titleMargin} are specified, then this
               attribute takes precedence. Margin values should be positive. -->
         <attr name="titleMarginBottom" format="dimension" />
         <!-- {@deprecated Use titleMargin} -->
@@ -1211,7 +1211,7 @@
         <attr name="android:textOff" />
         <!-- Amount of padding on either side of text within the switch thumb. -->
         <attr name="thumbTextPadding" format="dimension" />
-        <!-- TextAppearance style for text displayed on the switch thumb. -->
+        <!-- {@code TextAppearance} style for text displayed on the switch thumb. -->
         <attr name="switchTextAppearance" format="reference" />
         <!-- Minimum width for the switch component -->
         <attr name="switchMinWidth" format="dimension" />
@@ -1234,7 +1234,7 @@
         <attr name="android:fontFamily" />
         <attr name="fontFamily" />
         <attr name="textAllCaps" />
-        <!-- Set the textLocale by a comma-separated language tag string,
+        <!-- Set the {@code textLocale} by a comma-separated language tag string,
              for example "ja-JP,zh-CN". This attribute only takes effect on API 21 and above.
              Before API 24, only the first language tag is used. Starting from API 24,
              the string will be converted into a {@link android.os.LocaleList} and then used by
@@ -1269,7 +1269,7 @@
 
     <declare-styleable name="AppCompatImageView">
         <attr name="android:src"/>
-        <!-- Sets a drawable as the content of this ImageView. Allows the use of vector drawable
+        <!-- Sets a drawable as the content of this {@code ImageView}. Allows the use of vector drawable
              when running on older versions of the platform. -->
         <attr name="srcCompat" format="reference" />
 

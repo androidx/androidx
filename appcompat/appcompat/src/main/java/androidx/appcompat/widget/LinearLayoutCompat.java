@@ -553,15 +553,15 @@ public class LinearLayoutCompat extends ViewGroup {
 
     /**
      * Defines the desired weights sum. If unspecified the weights sum is computed
-     * at layout time by adding the layout_weight of each child.
+     * at layout time by adding the {@code layout_weight} of each child.
      *
      * This can be used for instance to give a single child 50% of the total
-     * available space by giving it a layout_weight of 0.5 and setting the
-     * weightSum to 1.0.
+     * available space by giving it a {@code layout_weight} of 0.5 and setting the
+     * {@code weightSum} to 1.0.
      *
      * @param weightSum a number greater than 0.0f, or a number lower than or equals
      *        to 0.0f if the weight sum should be computed from the children's
-     *        layout_weight
+     *        {@code layout_weight}
      */
     public void setWeightSum(float weightSum) {
         mWeightSum = Math.max(0.0f, weightSum);
@@ -1693,7 +1693,7 @@ public class LinearLayoutCompat extends ViewGroup {
     }
 
     /**
-     * Describes how the child views are positioned. Defaults to GRAVITY_TOP. If
+     * Describes how the child views are positioned. Defaults to {@code GRAVITY_TOP}. If
      * this layout has a VERTICAL orientation, this controls where all the child
      * views are placed if there is extra vertical space. If this layout has a
      * HORIZONTAL orientation, this controls the alignment of the children.
@@ -1797,7 +1797,7 @@ public class LinearLayoutCompat extends ViewGroup {
     }
 
     /**
-     * Per-child layout information associated with ViewLinearLayout.
+     * Per-child layout information associated with {@link LinearLayoutCompat}.
      */
     public static class LayoutParams extends LinearLayout.LayoutParams {
 

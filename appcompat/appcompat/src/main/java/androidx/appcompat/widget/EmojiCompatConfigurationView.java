@@ -17,26 +17,30 @@
 package androidx.appcompat.widget;
 
 /**
- * Interface for Views that expose EmojiCompat configuration.
+ * Interface for Views that expose {@link androidx.emoji2.text.EmojiCompat} configuration.
  */
 public interface EmojiCompatConfigurationView {
 
     /**
-     * Configure emoji fallback behavior using EmojiCompat.
+     * Configure emoji fallback behavior using {@link androidx.emoji2.text.EmojiCompat}.
      *
-     * When enabled, this View will attempt to use EmojiCompat to enabled missing emojis.
-     * When disabled, this View will not display missing emojis using EmojiCompat.
+     * When enabled, this View will attempt to use {@link androidx.emoji2.text.EmojiCompat} to
+     * enabled missing emojis. When disabled, this View will not display missing emojis using
+     * {@link androidx.emoji2.text.EmojiCompat}.
      *
-     * EmojiCompat must be correctly configured on a device for this to have an effect, which
-     * will happen by default if a correct downloadable fonts provider is installed on the device.
+     * {@link androidx.emoji2.text.EmojiCompat} must be correctly configured on a device for this to
+     * have an effect, which will happen by default if a correct downloadable fonts provider is
+     * installed on the device.
      *
-     * If you manually configure EmojiCompat by calling EmojiCompat init after this View is
-     * constructed, you may call this method again to enable EmojiCompat on this text view.
+     * If you manually configure {@link androidx.emoji2.text.EmojiCompat} by calling
+     * {@link androidx.emoji2.text.EmojiCompat} init after this View is constructed, you may call
+     * this method again to enable {@link androidx.emoji2.text.EmojiCompat} on this text view.
      *
-     * For more information about EmojiCompat configuration see the emoji2 module.
+     * For more information about {@link androidx.emoji2.text.EmojiCompat} configuration see the
+     * emoji2 module.
      *
-     * @param enabled if true, display missing emoji using EmojiCompat, otherwise display
-     *                missing emoji using a fallback glyph "□" (known as tofu)
+     * @param enabled if true, display missing emoji using {@link androidx.emoji2.text.EmojiCompat},
+     *   otherwise display missing emoji using a fallback glyph "□" (known as tofu)
      */
     void setEmojiCompatEnabled(boolean enabled);
 

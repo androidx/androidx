@@ -46,17 +46,17 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A subclass of Dialog that can display one, two or three buttons. If you only want to
- * display a String in this dialog box, use the setMessage() method.  If you
- * want to display a more complex view, look up the FrameLayout called "custom"
- * and add your view to it:
+ * A subclass of Dialog that can display one, two or three buttons. If you only want to display a
+ * String in this dialog box, use the {@code setMessage()} method. If you want to display a more
+ * complex view, look up the {@link android.widget.FrameLayout} called "custom" and add your view to
+ * it:
  *
  * <pre>
  * FrameLayout fl = findViewById(android.R.id.custom);
  * fl.addView(myView, new LayoutParams(MATCH_PARENT, WRAP_CONTENT));
  * </pre>
  *
- * <p>The AlertDialog class takes care of automatically setting
+ * <p>The {@link AlertDialog} class takes care of automatically setting
  * {@link android.view.WindowManager.LayoutParams#FLAG_ALT_FOCUSABLE_IM
  * android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM} for you based on whether
  * any views in the dialog return true from {@link View#onCheckIsTextEditor()
@@ -90,8 +90,8 @@ public class AlertDialog extends AppCompatDialog implements DialogInterface {
     }
 
     /**
-     * Construct an AlertDialog that uses an explicit theme.  The actual style
-     * that an AlertDialog uses is a private implementation, however you can
+     * Construct an {@link AlertDialog} that uses an explicit theme.  The actual style
+     * that an {@link AlertDialog} uses is a private implementation, however you can
      * here supply either the name of an attribute in the theme from which
      * to get the dialog's style (such as {@link R.attr#alertDialogTheme}.
      */
@@ -245,7 +245,7 @@ public class AlertDialog extends AppCompatDialog implements DialogInterface {
     }
 
     /**
-     * Set resId to 0 if you don't want an icon.
+     * Set {@code resId} to 0 if you don't want an icon.
      * @param resId the resourceId of the drawable to use as the icon or 0
      * if you don't want an icon.
      */
@@ -263,7 +263,7 @@ public class AlertDialog extends AppCompatDialog implements DialogInterface {
     }
 
     /**
-     * Sets an icon as supplied by a theme attribute. e.g. android.R.attr.alertDialogIcon
+     * Sets an icon as supplied by a theme attribute. e.g. {@code android.R.attr.alertDialogIcon}
      *
      * @param attrId ID of a theme attribute that points to a drawable resource.
      */
@@ -347,9 +347,9 @@ public class AlertDialog extends AppCompatDialog implements DialogInterface {
 
         /**
          * Returns a {@link Context} with the appropriate theme for dialogs created by this Builder.
-         * Applications should use this Context for obtaining LayoutInflaters for inflating views
-         * that will be used in the resulting dialogs, as it will cause views to be inflated with
-         * the correct theme.
+         * Applications should use this Context for obtaining {@link android.view.LayoutInflater}s
+         * for inflating views that will be used in the resulting dialogs, as it will cause views to
+         * be inflated with the correct theme.
          *
          * @return A Context for built Dialogs.
          */

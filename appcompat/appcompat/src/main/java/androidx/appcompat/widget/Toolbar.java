@@ -90,8 +90,8 @@ import java.util.List;
  * using the {@link androidx.appcompat.app.AppCompatActivity#setSupportActionBar(Toolbar)
  * setSupportActionBar()} method.</p>
  *
- * <p>Toolbar supports a more focused feature set than ActionBar. From start to end, a toolbar
- * may contain a combination of the following optional elements:
+ * <p>Toolbar supports a more focused feature set than {@link ActionBar}. From start to end, a
+ * toolbar may contain a combination of the following optional elements:
  *
  * <ul>
  *     <li><em>A navigation button.</em> This may be an Up arrow, navigation menu toggle, close,
@@ -910,7 +910,7 @@ public class Toolbar extends ViewGroup implements MenuHost {
 
     /**
      * Sets the text color, size, style, hint color, and highlight color
-     * from the specified TextAppearance resource.
+     * from the specified {@code TextAppearance} resource.
      */
     public void setTitleTextAppearance(Context context, @StyleRes int resId) {
         mTitleTextAppearance = resId;
@@ -921,7 +921,7 @@ public class Toolbar extends ViewGroup implements MenuHost {
 
     /**
      * Sets the text color, size, style, hint color, and highlight color
-     * from the specified TextAppearance resource.
+     * from the specified {@code TextAppearance} resource.
      */
     public void setSubtitleTextAppearance(Context context, @StyleRes int resId) {
         mSubtitleTextAppearance = resId;
@@ -2546,11 +2546,10 @@ public class Toolbar extends ViewGroup implements MenuHost {
     /**
      * Layout information for child views of Toolbars.
      *
-     * <p>Toolbar.LayoutParams extends ActionBar.LayoutParams for compatibility with existing
-     * ActionBar API. See
-     * {@link androidx.appcompat.app.AppCompatActivity#setSupportActionBar(Toolbar)
-     * AppCompatActivity.setSupportActionBar}
-     * for more info on how to use a Toolbar as your Activity's ActionBar.</p>
+     * <p>{@link Toolbar.LayoutParams} extends {@link ActionBar.LayoutParams} for compatibility
+     * with existing {@link ActionBar} API. See
+     * {@link androidx.appcompat.app.AppCompatActivity#setSupportActionBar(Toolbar) AppCompatActivity.setSupportActionBar}
+     * for more info on how to use a Toolbar as your Activity's {@link ActionBar}.</p>
      */
     public static class LayoutParams extends ActionBar.LayoutParams {
         static final int CUSTOM = 0;
