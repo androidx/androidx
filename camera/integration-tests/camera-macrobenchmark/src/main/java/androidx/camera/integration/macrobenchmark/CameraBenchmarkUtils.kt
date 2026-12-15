@@ -26,6 +26,8 @@ import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.StartupTimingMetric
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.benchmark.perfetto.ExperimentalPerfettoCaptureApi
+import androidx.camera.testing.impl.RequireForegroundRule
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 
 object CameraBenchmarkUtils {
@@ -55,6 +57,7 @@ object CameraBenchmarkUtils {
         setupIntent: Intent.() -> Unit = {},
         measureBlock: MacrobenchmarkScope.() -> Unit = {},
     ) {
+        RequireForegroundRule.clearDeviceUI(InstrumentationRegistry.getInstrumentation())
         // Based on the default values in MacrobenchUtils.measureStartup()
         return measureRepeated(
             compilationMode = CompilationMode.DEFAULT,
@@ -66,6 +69,18 @@ object CameraBenchmarkUtils {
                 ExperimentalConfig(startupInsightsConfig = StartupInsightsConfig(true)),
             setupBlock = {
                 grantCameraPermission(device)
+                RequireForegroundRule.dismissForeignSystemErrorDialogs(
+                    device = device,
+                    protectedPackages = setOf(TARGET_PACKAGE),
+                )
+                // Deterministically force-stop the heavy camera target before pressHome() so
+                // DROP_SHADER_CACHE cold-spawns a clean receiver (matching iteration 0) rather than
+                // racing OEM lmkd after pressHome() demotes the process to PREVIOUS_APP_ADJ (700).
+                // Safe here because measureStartupDefault hardcodes StartupMode.COLD with
+                // CompilationMode.DEFAULT (warmupIterations = 0). Uses UiDevice.executeShellCommand
+                // directly (not MacrobenchmarkScope.killProcess()) to avoid extra
+                // temporaryScript_*.sh FUSE writes under Android/media/.
+                device.executeShellCommand("am force-stop $TARGET_PACKAGE")
                 pressHome()
             },
         ) {
