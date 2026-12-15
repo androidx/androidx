@@ -2179,6 +2179,58 @@
       "closedBy": "ContainerEnd"
     },
     {
+      "id": 84,
+      "name": "FocusActionOperation",
+      "opCodeName": "FOCUS_ACTION",
+      "category": "Actions & Events Operations",
+      "description": "Programmatic focus action (0..7 = REQUEST_*, 100..107 = MOVE_*, 200 = CLEAR, 201 = CLEAR_FORCE).",
+      "addedVersion": 7,
+      "profiles": [
+        "androidx",
+        "experimental"
+      ],
+      "fields": [
+        {
+          "name": "version",
+          "type": "int",
+          "description": "Wire format version (currently 0)"
+        },
+        {
+          "name": "type",
+          "type": "short",
+          "description": "Focus action type (0..7 = REQUEST_*, 100..107 = MOVE_*, 200 = CLEAR, 201 = CLEAR_FORCE)",
+          "enum": {
+            "REQUEST_NEXT": 0,
+            "REQUEST_PREVIOUS": 1,
+            "REQUEST_DOWN": 2,
+            "REQUEST_LEFT": 3,
+            "REQUEST_RIGHT": 4,
+            "REQUEST_UP": 5,
+            "REQUEST_ENTER": 6,
+            "REQUEST_EXIT": 7,
+            "MOVE_NEXT": 100,
+            "MOVE_PREVIOUS": 101,
+            "MOVE_DOWN": 102,
+            "MOVE_LEFT": 103,
+            "MOVE_RIGHT": 104,
+            "MOVE_UP": 105,
+            "MOVE_ENTER": 106,
+            "MOVE_EXIT": 107,
+            "CLEAR": 200,
+            "CLEAR_FORCE": 201
+          }
+        },
+        {
+          "name": "targetComponentId",
+          "type": "int",
+          "defaultValue": "-1",
+          "presentIf": "type >= 0 && type <= 7",
+          "description": "Target component ID to request focus on (present only when type is REQUEST_*, 0..7)"
+        }
+      ],
+      "restrictToLibraryGroup": true
+    },
+    {
       "id": 93,
       "name": "Custom",
       "opCodeName": "LAYOUT_CUSTOM",

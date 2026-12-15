@@ -5734,6 +5734,29 @@ public class RemoteComposeWriter {
     }
 
     /**
+     * Adds a {@code FocusActionOperation} for move or clear focus actions to the buffer.
+     *
+     * @param type one of the {@code FocusActionOperation.MOVE_*}, {@code
+     *     FocusActionOperation.CLEAR}, or {@code FocusActionOperation.CLEAR_FORCE} constants
+     */
+    public void addFocusActionOperation(short type) {
+        mBuffer.addFocusActionOperation(type);
+    }
+
+    /**
+     * Adds a {@code FocusActionOperation} to the buffer.
+     *
+     * @param type one of the {@code FocusActionOperation.REQUEST_*}, {@code
+     *     FocusActionOperation.MOVE_*}, {@code FocusActionOperation.CLEAR}, or {@code
+     *     FocusActionOperation.CLEAR_FORCE} constants
+     * @param targetComponentId target component ID written only when {@code
+     *     FocusActionOperation.isRequestType(type)} is {@code true}
+     */
+    public void addFocusActionOperation(short type, int targetComponentId) {
+        mBuffer.addFocusActionOperation(type, targetComponentId);
+    }
+
+    /**
      * Add a collapsible priority modifier
      *
      * @param orientation the orientation

@@ -93,6 +93,10 @@ public class RunActionOperation extends PaintOperation implements Container, Com
                 }
             }
 
+            if (op instanceof FocusActionOperation) {
+                continue; // FocusActionOperation cannot run during paint in RunActionOperation
+            }
+
             if (op instanceof ActionOperation) {
                 ActionOperation actionOperation = (ActionOperation) op;
                 actionOperation.runAction(context.getContext(), document);

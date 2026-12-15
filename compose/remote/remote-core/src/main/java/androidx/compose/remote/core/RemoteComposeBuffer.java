@@ -158,6 +158,7 @@ import androidx.compose.remote.core.operations.layout.modifiers.ComponentVisibil
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionConstraintsModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.DrawContentOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.EventHandlerModifierOperation;
+import androidx.compose.remote.core.operations.layout.modifiers.FocusActionOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.GraphicsLayerModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.HeightInModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.HeightModifierOperation;
@@ -3112,6 +3113,28 @@ public class RemoteComposeBuffer {
     public void addPropertyBundleListenerOperation(int propertyKey) {
         PropertyBundleListenerOperation.apply(
                 mBuffer, PropertyBundleListenerOperation.SELF_COMPONENT_ID, propertyKey);
+    }
+
+    /**
+     * Adds a {@link FocusActionOperation} for move or clear focus actions to the buffer.
+     *
+     * @param type one of the {@code MOVE_*}, {@link FocusActionOperation#CLEAR}, or {@link
+     *     FocusActionOperation#CLEAR_FORCE} constants
+     */
+    public void addFocusActionOperation(short type) {
+        FocusActionOperation.apply(mBuffer, type);
+    }
+
+    /**
+     * Adds a {@link FocusActionOperation} to the buffer.
+     *
+     * @param type one of the {@code REQUEST_*}, {@code MOVE_*}, {@link FocusActionOperation#CLEAR},
+     *     or {@link FocusActionOperation#CLEAR_FORCE} constants
+     * @param targetComponentId target component ID written only when {@link
+     *     FocusActionOperation#isRequestType(short)} is {@code true}
+     */
+    public void addFocusActionOperation(short type, int targetComponentId) {
+        FocusActionOperation.apply(mBuffer, type, targetComponentId);
     }
 
     /**

@@ -24,9 +24,11 @@ import android.view.View;
 import android.view.accessibility.AccessibilityEvent;
 
 import androidx.annotation.RestrictTo;
+import androidx.compose.remote.core.CoreDocument;
 import androidx.compose.remote.core.operations.layout.Component;
 import androidx.compose.remote.core.semantics.AccessibilitySemantics;
 import androidx.compose.remote.core.semantics.AccessibleComponent.Mode;
+import androidx.compose.remote.player.view.accessibility.CoreDocumentAccessibility;
 import androidx.compose.remote.player.view.accessibility.RemoteComposeDocumentAccessibility;
 import androidx.compose.remote.player.view.accessibility.SemanticNodeApplier;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -111,6 +113,24 @@ public class AndroidxRemoteComposeTouchHelper<N, C, S> extends ExploreByTouchHel
         this.mRemoteDocA11y = remoteDocA11y;
         this.mApplier = applier;
         this.mHost = host;
+    }
+
+    /**
+     * Returns {@code true} if this touch helper is backed by {@code document}.
+     *
+     * @param document document to check against
+     */
+    public boolean isForDocument(@NonNull CoreDocument document) {
+        return mRemoteDocA11y instanceof CoreDocumentAccessibility
+                && ((CoreDocumentAccessibility) mRemoteDocA11y).getDocument() == document;
+    }
+
+    /**
+     * Returns {@code true} if {@code virtualViewId} resolves to a component in the underlying
+     * document.
+     */
+    public boolean hasVirtualView(int virtualViewId) {
+        return mRemoteDocA11y.findComponentById(virtualViewId) != null;
     }
 
     /**

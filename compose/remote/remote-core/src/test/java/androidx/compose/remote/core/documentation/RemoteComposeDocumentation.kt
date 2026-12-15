@@ -137,6 +137,7 @@ import androidx.compose.remote.core.operations.layout.modifiers.CollapsiblePrior
 import androidx.compose.remote.core.operations.layout.modifiers.ComponentVisibilityOperation
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionConstraintsModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.DrawContentOperation
+import androidx.compose.remote.core.operations.layout.modifiers.FocusActionOperation
 import androidx.compose.remote.core.operations.layout.modifiers.GraphicsLayerModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.HeightInModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.HeightModifierOperation
@@ -599,6 +600,7 @@ class RemoteComposeDocumentation(val title: String) : DocumentationBuilder {
             Operations.VALUE_FLOAT_EXPRESSION_CHANGE_ACTION,
             ValueFloatExpressionChangeActionOperation::documentation,
         )
+        operationsMap.put(Operations.FOCUS_ACTION, FocusActionOperation::documentation)
         // Animation & Particles
         operationsMap.put(Operations.ANIMATION_SPEC, AnimationSpec::documentation)
         operationsMap.put(Operations.PARTICLE_DEFINE, ParticlesCreate::documentation)

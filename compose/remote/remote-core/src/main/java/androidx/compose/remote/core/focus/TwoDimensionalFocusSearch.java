@@ -18,6 +18,7 @@ package androidx.compose.remote.core.focus;
 
 import androidx.compose.remote.core.RemoteContext;
 import androidx.compose.remote.core.operations.layout.Component;
+import androidx.compose.remote.core.operations.layout.modifiers.FocusActionOperation.FocusDirection;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -42,10 +43,7 @@ final class TwoDimensionalFocusSearch {
     private TwoDimensionalFocusSearch() {}
 
     static boolean isSupportedDirection(int direction) {
-        return direction == FocusManager.FOCUS_LEFT
-                || direction == FocusManager.FOCUS_RIGHT
-                || direction == FocusManager.FOCUS_UP
-                || direction == FocusManager.FOCUS_DOWN;
+        return FocusDirection.isTwoDimensional(direction);
     }
 
     /**
@@ -56,8 +54,8 @@ final class TwoDimensionalFocusSearch {
      * @param context evaluation context for visibility checks
      * @param root document root layout component
      * @param currentComponent currently focused component, or {@code null} if none
-     * @param direction one of {@link FocusManager#FOCUS_LEFT}, {@link FocusManager#FOCUS_RIGHT},
-     *     {@link FocusManager#FOCUS_UP}, or {@link FocusManager#FOCUS_DOWN}
+     * @param direction one of {@link FocusDirection#LEFT}, {@link FocusDirection#RIGHT}, {@link
+     *     FocusDirection#UP}, or {@link FocusDirection#DOWN}
      * @param sourceBounds optional origin rect {@code [left, top, right, bottom]}; when {@code
      *     null}, uses {@code currentComponent}'s bounds or an entry corner of the top-level
      *     focusable bounding box
@@ -71,8 +69,7 @@ final class TwoDimensionalFocusSearch {
             float @Nullable [] sourceBounds) {
         if (currentComponent == null) {
             if (sourceBounds != null && sourceBounds.length >= 4) {
-                return searchChildren(
-                        context, root, sourceBounds, /* excluded= */ null, direction);
+                return searchChildren(context, root, sourceBounds, /* excluded= */ null, direction);
             }
             ArrayList<Component> topLevelFocusable = new ArrayList<>();
             FocusManager.collectDirectFocusableChildren(context, root, topLevelFocusable);
@@ -86,7 +83,7 @@ final class TwoDimensionalFocusSearch {
                     return best;
                 }
             }
-            return (direction == FocusManager.FOCUS_LEFT || direction == FocusManager.FOCUS_UP)
+            return (direction == FocusDirection.LEFT || direction == FocusDirection.UP)
                     ? topLevelFocusable.get(topLevelFocusable.size() - 1)
                     : topLevelFocusable.get(0);
         }
@@ -119,7 +116,7 @@ final class TwoDimensionalFocusSearch {
 
     /**
      * Finds the best eligible focusable descendant when entering {@code container} (either via
-     * {@link FocusManager#FOCUS_ENTER} or when a custom focus redirect targets a deactivated focus
+     * {@link FocusDirection#ENTER} or when a custom focus redirect targets a deactivated focus
      * group with {@code CAN_FOCUS == 0}).
      *
      * @param context evaluation context for visibility checks
@@ -139,8 +136,7 @@ final class TwoDimensionalFocusSearch {
         }
         int searchDirection = normalizeEnterDirection(direction);
         boolean pickLastFallback =
-                searchDirection == FocusManager.FOCUS_LEFT
-                        || searchDirection == FocusManager.FOCUS_UP;
+                searchDirection == FocusDirection.LEFT || searchDirection == FocusDirection.UP;
         Component best = null;
         float[] containerBounds = new float[4];
         if (FocusManager.getComponentBounds(container, containerBounds)) {
@@ -193,33 +189,31 @@ final class TwoDimensionalFocusSearch {
 
     private static int normalizeEnterDirection(int direction) {
         switch (direction) {
-            case FocusManager.FOCUS_LEFT:
-            case FocusManager.FOCUS_RIGHT:
-            case FocusManager.FOCUS_UP:
-            case FocusManager.FOCUS_DOWN:
+            case FocusDirection.LEFT:
+            case FocusDirection.RIGHT:
+            case FocusDirection.UP:
+            case FocusDirection.DOWN:
                 return direction;
-            case FocusManager.FOCUS_PREVIOUS:
-            case FocusManager.FOCUS_EXIT:
-                return FocusManager.FOCUS_LEFT;
-            case FocusManager.FOCUS_NEXT:
-            case FocusManager.FOCUS_ENTER:
+            case FocusDirection.PREVIOUS:
+            case FocusDirection.EXIT:
+                return FocusDirection.LEFT;
+            case FocusDirection.NEXT:
+            case FocusDirection.ENTER:
             default:
-                return FocusManager.FOCUS_RIGHT;
+                return FocusDirection.RIGHT;
         }
     }
 
     private static float @NonNull [] entryRectForDirection(
             float @NonNull [] bounds, int direction) {
-        if (direction == FocusManager.FOCUS_LEFT || direction == FocusManager.FOCUS_UP) {
+        if (direction == FocusDirection.LEFT || direction == FocusDirection.UP) {
             return new float[] {bounds[RIGHT], bounds[BOTTOM], bounds[RIGHT], bounds[BOTTOM]};
         }
         return new float[] {bounds[LEFT], bounds[TOP], bounds[LEFT], bounds[TOP]};
     }
 
     private static @Nullable Component findBestCandidate(
-            @NonNull List<Component> candidates,
-            float @NonNull [] originBounds,
-            int direction) {
+            @NonNull List<Component> candidates, float @NonNull [] originBounds, int direction) {
         Component bestComponent = null;
         float[] bestBounds = null;
         float[] candidateBounds = new float[4];
@@ -267,7 +261,7 @@ final class TwoDimensionalFocusSearch {
         if (!foundAny) {
             return null;
         }
-        if (direction == FocusManager.FOCUS_LEFT || direction == FocusManager.FOCUS_UP) {
+        if (direction == FocusDirection.LEFT || direction == FocusDirection.UP) {
             return new float[] {maxRight, maxBottom, maxRight, maxBottom};
         }
         return new float[] {minLeft, minTop, minLeft, minTop};
@@ -297,16 +291,16 @@ final class TwoDimensionalFocusSearch {
     private static boolean isCandidate(
             float @NonNull [] source, float @NonNull [] candidate, int direction) {
         switch (direction) {
-            case FocusManager.FOCUS_LEFT:
+            case FocusDirection.LEFT:
                 return (source[RIGHT] > candidate[RIGHT] || source[LEFT] >= candidate[RIGHT])
                         && source[LEFT] > candidate[LEFT];
-            case FocusManager.FOCUS_RIGHT:
+            case FocusDirection.RIGHT:
                 return (source[LEFT] < candidate[LEFT] || source[RIGHT] <= candidate[LEFT])
                         && source[RIGHT] < candidate[RIGHT];
-            case FocusManager.FOCUS_UP:
+            case FocusDirection.UP:
                 return (source[BOTTOM] > candidate[BOTTOM] || source[TOP] >= candidate[BOTTOM])
                         && source[TOP] > candidate[TOP];
-            case FocusManager.FOCUS_DOWN:
+            case FocusDirection.DOWN:
                 return (source[TOP] < candidate[TOP] || source[BOTTOM] <= candidate[TOP])
                         && source[BOTTOM] < candidate[BOTTOM];
             default:
@@ -325,7 +319,7 @@ final class TwoDimensionalFocusSearch {
         if (!isInDirectionOfSearch(source, rect2, direction)) {
             return true;
         }
-        if (direction == FocusManager.FOCUS_LEFT || direction == FocusManager.FOCUS_RIGHT) {
+        if (direction == FocusDirection.LEFT || direction == FocusDirection.RIGHT) {
             return true;
         }
         return majorAxisDistance(source, rect1, direction)
@@ -334,7 +328,7 @@ final class TwoDimensionalFocusSearch {
 
     private static boolean inSourceBeam(
             float @NonNull [] source, float @NonNull [] rect, int direction) {
-        if (direction == FocusManager.FOCUS_LEFT || direction == FocusManager.FOCUS_RIGHT) {
+        if (direction == FocusDirection.LEFT || direction == FocusDirection.RIGHT) {
             return rect[BOTTOM] > source[TOP] && rect[TOP] < source[BOTTOM];
         }
         return rect[RIGHT] > source[LEFT] && rect[LEFT] < source[RIGHT];
@@ -343,13 +337,13 @@ final class TwoDimensionalFocusSearch {
     private static boolean isInDirectionOfSearch(
             float @NonNull [] source, float @NonNull [] rect, int direction) {
         switch (direction) {
-            case FocusManager.FOCUS_LEFT:
+            case FocusDirection.LEFT:
                 return source[LEFT] >= rect[RIGHT];
-            case FocusManager.FOCUS_RIGHT:
+            case FocusDirection.RIGHT:
                 return source[RIGHT] <= rect[LEFT];
-            case FocusManager.FOCUS_UP:
+            case FocusDirection.UP:
                 return source[TOP] >= rect[BOTTOM];
-            case FocusManager.FOCUS_DOWN:
+            case FocusDirection.DOWN:
                 return source[BOTTOM] <= rect[TOP];
             default:
                 return false;
@@ -360,16 +354,16 @@ final class TwoDimensionalFocusSearch {
             float @NonNull [] source, float @NonNull [] dest, int direction) {
         float distance;
         switch (direction) {
-            case FocusManager.FOCUS_LEFT:
+            case FocusDirection.LEFT:
                 distance = source[LEFT] - dest[RIGHT];
                 break;
-            case FocusManager.FOCUS_RIGHT:
+            case FocusDirection.RIGHT:
                 distance = dest[LEFT] - source[RIGHT];
                 break;
-            case FocusManager.FOCUS_UP:
+            case FocusDirection.UP:
                 distance = source[TOP] - dest[BOTTOM];
                 break;
-            case FocusManager.FOCUS_DOWN:
+            case FocusDirection.DOWN:
                 distance = dest[TOP] - source[BOTTOM];
                 break;
             default:
@@ -382,16 +376,16 @@ final class TwoDimensionalFocusSearch {
             float @NonNull [] source, float @NonNull [] dest, int direction) {
         float distance;
         switch (direction) {
-            case FocusManager.FOCUS_LEFT:
+            case FocusDirection.LEFT:
                 distance = source[LEFT] - dest[LEFT];
                 break;
-            case FocusManager.FOCUS_RIGHT:
+            case FocusDirection.RIGHT:
                 distance = dest[RIGHT] - source[RIGHT];
                 break;
-            case FocusManager.FOCUS_UP:
+            case FocusDirection.UP:
                 distance = source[TOP] - dest[TOP];
                 break;
-            case FocusManager.FOCUS_DOWN:
+            case FocusDirection.DOWN:
                 distance = dest[BOTTOM] - source[BOTTOM];
                 break;
             default:
@@ -402,7 +396,7 @@ final class TwoDimensionalFocusSearch {
 
     private static float minorAxisDistance(
             float @NonNull [] source, float @NonNull [] dest, int direction) {
-        if (direction == FocusManager.FOCUS_LEFT || direction == FocusManager.FOCUS_RIGHT) {
+        if (direction == FocusDirection.LEFT || direction == FocusDirection.RIGHT) {
             return ((source[TOP] + source[BOTTOM]) * 0.5f) - ((dest[TOP] + dest[BOTTOM]) * 0.5f);
         }
         return ((source[LEFT] + source[RIGHT]) * 0.5f) - ((dest[LEFT] + dest[RIGHT]) * 0.5f);

@@ -76,6 +76,7 @@ import androidx.compose.remote.core.Operations.DRAW_TO_BITMAP
 import androidx.compose.remote.core.Operations.DRAW_TWEEN_PATH
 import androidx.compose.remote.core.Operations.DYNAMIC_FLOAT_LIST
 import androidx.compose.remote.core.Operations.FLOAT_LIST
+import androidx.compose.remote.core.Operations.FOCUS_ACTION
 import androidx.compose.remote.core.Operations.FUNCTION_CALL
 import androidx.compose.remote.core.Operations.FUNCTION_DEFINE
 import androidx.compose.remote.core.Operations.HAPTIC_FEEDBACK
@@ -359,6 +360,7 @@ import androidx.compose.remote.core.operations.layout.modifiers.ComponentVisibil
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionConstraintsModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.DrawContentOperation
 import androidx.compose.remote.core.operations.layout.modifiers.EventHandlerModifierOperation
+import androidx.compose.remote.core.operations.layout.modifiers.FocusActionOperation
 import androidx.compose.remote.core.operations.layout.modifiers.GraphicsLayerModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.HeightInModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.HeightModifierOperation
@@ -1021,6 +1023,7 @@ class OperationsProfilesTest {
                     MODIFIER_PROPERTY_BUNDLE to PropertyBundleModifierOperation::class.java,
                     PROPERTY_BUNDLE_LOOKUP to PropertyBundleLookupOperation::class.java,
                     PROPERTY_BUNDLE_LISTENER to PropertyBundleListenerOperation::class.java,
+                    FOCUS_ACTION to FocusActionOperation::class.java,
                     MODIFIER_EVENT_HANDLER to EventHandlerModifierOperation::class.java,
                     LAYOUT_TEXT_INPUT to TextInputLayout::class.java,
                     DATA_BITMAP to BitmapData::class.java,
@@ -1377,6 +1380,7 @@ class OperationsProfilesTest {
                     MODIFIER_PROPERTY_BUNDLE to PropertyBundleModifierOperation::class.java,
                     PROPERTY_BUNDLE_LOOKUP to PropertyBundleLookupOperation::class.java,
                     PROPERTY_BUNDLE_LISTENER to PropertyBundleListenerOperation::class.java,
+                    FOCUS_ACTION to FocusActionOperation::class.java,
                     MODIFIER_EVENT_HANDLER to EventHandlerModifierOperation::class.java,
                     LAYOUT_TEXT_INPUT to TextInputLayout::class.java,
                     DATA_BITMAP to BitmapData::class.java,

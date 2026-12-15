@@ -520,10 +520,12 @@ public class RemoteComposePlayer extends FrameLayout implements RemoteContextAct
 
                 RemoteComposeTouchHelper.REGISTRAR
                         .setAccessibilityDelegate(this, value.getDocument());
+                mInner.syncAccessibilityFocus();
 
             } else {
                 // TODO discuss with Nico
                 //            mInner.setDocument(null);
+                mInner.detachFocusCallback();
 
                 RemoteComposeTouchHelper.REGISTRAR
                         .clearAccessibilityDelegate(this);

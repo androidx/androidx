@@ -139,6 +139,7 @@ import androidx.compose.remote.core.operations.layout.modifiers.ComponentVisibil
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionConstraintsModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.DrawContentOperation;
+import androidx.compose.remote.core.operations.layout.modifiers.FocusActionOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.GraphicsLayerModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.HeightInModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.HeightModifierOperation;
@@ -354,6 +355,9 @@ public class BinaryRoundTripTest {
         originalOps.add(new HostActionOperation(1));
         originalOps.add(new HostActionMetadataOperation(1, 2));
         originalOps.add(new HostNamedActionOperation(1, 2, 3));
+        originalOps.add(new FocusActionOperation(FocusActionOperation.REQUEST_ENTER, 42));
+        originalOps.add(new FocusActionOperation(FocusActionOperation.MOVE_DOWN));
+        originalOps.add(new FocusActionOperation(FocusActionOperation.CLEAR_FORCE));
 
         // --- Macros, Loops & Animation ---
         originalOps.add(new PatternDefine(600, new int[] {1}));
