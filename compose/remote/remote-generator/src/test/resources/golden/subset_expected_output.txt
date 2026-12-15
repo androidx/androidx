@@ -1740,6 +1740,96 @@ public interface RemoteOperationSink {
     )
 }
 
+/**
+ * Forwards every [RemoteOperationSink] operation to [downstream].
+ *
+ * Streaming wire and AST rewriters can subclass `ForwardingOperationSink` and override only the
+ * specific operations they inspect or transform while forwarding all other operations unchanged.
+ *
+ * @property downstream target [RemoteOperationSink] receiving forwarded operations
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public open class ForwardingOperationSink(protected val downstream: RemoteOperationSink) :
+    RemoteOperationSink {
+    override fun drawCircle(
+        centerX: MaybeVariableFloat,
+        centerY: MaybeVariableFloat,
+        radius: MaybeVariableFloat,
+    ) {
+        downstream.drawCircle(centerX, centerY, radius)
+    }
+
+    override fun floatExpression(
+        id: Int,
+        expression: FloatArray,
+        animationSpec: FloatArray,
+    ) {
+        downstream.floatExpression(id, expression, animationSpec)
+    }
+
+    override fun bitmapData(
+        imageId: Int,
+        widthAndType: Int,
+        heightAndEncoding: Int,
+        bitmap: ByteArray,
+    ) {
+        downstream.bitmapData(imageId, widthAndType, heightAndEncoding, bitmap)
+    }
+
+    override fun textData(textId: Int, text: String) {
+        downstream.textData(textId, text)
+    }
+
+    override fun bitmapFontData(
+        id: Int,
+        glyphs: List<Glyph>,
+        kerningTable: List<KerningPair>,
+    ) {
+        downstream.bitmapFontData(id, glyphs, kerningTable)
+    }
+
+    @Suppress("NoByteOrShort")
+    override fun timeAttribute(
+        id: Int,
+        timeId: Int,
+        type: Short,
+        args: IntArray,
+    ) {
+        downstream.timeAttribute(id, timeId, type, args)
+    }
+
+    @Suppress("NoByteOrShort")
+    override fun conditionalOperations(
+        type: Byte,
+        varA: MaybeVariableFloat,
+        varB: MaybeVariableFloat,
+    ) {
+        downstream.conditionalOperations(type, varA, varB)
+    }
+
+    override fun bitmapTextMeasure(
+        id: Int,
+        glyphSpacing: MaybeVariableFloat?,
+        textId: Int,
+        bitmapFontId: Int,
+        type: Int,
+    ) {
+        downstream.bitmapTextMeasure(id, glyphSpacing, textId, bitmapFontId, type)
+    }
+
+    override fun containerEnd() {
+        downstream.containerEnd()
+    }
+
+    override fun textStyle(
+        id: Int?,
+        fontSize: MaybeVariableFloat?,
+        fontAxis: IntArray?,
+    ) {
+        downstream.textStyle(id, fontSize, fontAxis)
+    }
+}
+
 /** Replays this [OperationNode] into [sink] without manual `when` dispatch in callers. */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun OperationNode.emitTo(sink: RemoteOperationSink) {
@@ -1777,6 +1867,7 @@ public fun RemoteOperationSink.emit(node: OperationNode) {
  * @param targetApiLevel target wire protocol API level (defaults to 8)
  * @param supportedOpcodes optional set of allowed opcodes for profile validation
  * @param onOpcode optional callback invoked before each opcode is written
+ * @property opcodeValidator optional dynamic predicate validating each emitted opcode
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class WireBufferOperationSink(
@@ -1784,6 +1875,7 @@ public class WireBufferOperationSink(
     public val targetApiLevel: Int = DEFAULT_DOCUMENT_API_LEVEL,
     public val supportedOpcodes: Set<Int>? = null,
     private val onOpcode: ((Int) -> Unit)? = null,
+    public val opcodeValidator: ((Int) -> Boolean)? = null,
 ) : RemoteOperationSink {
     /** Total bytes written to [buffer] so far. */
     public val bytesWritten: Int
@@ -1792,6 +1884,12 @@ public class WireBufferOperationSink(
     private fun validateOpcode(opcode: Int, operationName: String) {
         val allowed = supportedOpcodes
         if (allowed != null && opcode !in allowed) {
+            throw IllegalArgumentException(
+                "Operation $operationName (opcode=$opcode) is not supported by active profile"
+            )
+        }
+        val validator = opcodeValidator
+        if (validator != null && !validator(opcode)) {
             throw IllegalArgumentException(
                 "Operation $operationName (opcode=$opcode) is not supported by active profile"
             )
@@ -1955,12 +2053,14 @@ public class WireBufferOperationSink(
  * @param mutableNodes backing list receiving emitted [DocumentNode] elements
  * @param supportedOpcodes optional set of allowed opcodes for profile validation
  * @param onOpcode optional callback invoked before each node is appended
+ * @property opcodeValidator optional dynamic predicate validating each emitted opcode
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class NodeListOperationSink(
     private val mutableNodes: MutableList<DocumentNode> = ArrayList(),
     public val supportedOpcodes: Set<Int>? = null,
     private val onOpcode: ((Int) -> Unit)? = null,
+    public val opcodeValidator: ((Int) -> Boolean)? = null,
 ) : RemoteOperationSink {
     /** Emitted [DocumentNode] list in stream order. */
     public val nodes: List<DocumentNode>
@@ -1973,6 +2073,12 @@ public class NodeListOperationSink(
     private fun validateOpcode(opcode: Int, operationName: String) {
         val allowed = supportedOpcodes
         if (allowed != null && opcode !in allowed) {
+            throw IllegalArgumentException(
+                "Operation $operationName (opcode=$opcode) is not supported by active profile"
+            )
+        }
+        val validator = opcodeValidator
+        if (validator != null && !validator(opcode)) {
             throw IllegalArgumentException(
                 "Operation $operationName (opcode=$opcode) is not supported by active profile"
             )

@@ -60,6 +60,7 @@ internal class KotlinProtocolAndSinkGenerator(private val schema: OperationSchem
         val fileBuilder =
             KotlinGenerator.newFileBuilder("RemoteOperationSink")
                 .addType(buildSinkInterface(sinkOps))
+                .addType(buildForwardingOperationSink(sinkOps))
                 .addFunction(buildEmitToExtension(sinkOps))
                 .addFunction(buildEmitExtension())
                 .addType(buildWireBufferOperationSink(sinkOps))
@@ -77,6 +78,8 @@ internal class KotlinProtocolAndSinkGenerator(private val schema: OperationSchem
                 .addAnnotation(KotlinGenerator.RESTRICT_TO_ANNOTATION)
                 .addModifiers(KModifier.PUBLIC)
 
+        // Keep in sync with remote-core's RcProfiles and remote-transform's ProfileMask /
+        // DocumentProfile.
         val profileConsts =
             listOf(
                 "PROFILE_BASELINE" to "0",
@@ -855,6 +858,60 @@ internal class KotlinProtocolAndSinkGenerator(private val schema: OperationSchem
         return fnBuilder.build()
     }
 
+    private fun buildForwardingOperationSink(sinkOps: List<SchemaOperation>): TypeSpec {
+        val kdoc =
+            """
+            Forwards every [RemoteOperationSink] operation to [downstream].
+
+            Streaming wire and AST rewriters can subclass `ForwardingOperationSink` and override
+            only the specific operations they inspect or transform while forwarding all other
+            operations unchanged.
+
+            @property downstream target [RemoteOperationSink] receiving forwarded operations
+            """
+                .trimIndent()
+
+        val builder =
+            TypeSpec.classBuilder("ForwardingOperationSink")
+                .addKdoc("%L", kdoc)
+                .addAnnotation(KotlinGenerator.RESTRICT_TO_ANNOTATION)
+                .addModifiers(KModifier.PUBLIC, KModifier.OPEN)
+                .addSuperinterface(REMOTE_OPERATION_SINK_CLASS)
+                .primaryConstructor(
+                    FunSpec.constructorBuilder()
+                        .addParameter("downstream", REMOTE_OPERATION_SINK_CLASS)
+                        .build()
+                )
+                .addProperty(
+                    PropertySpec.builder(
+                            "downstream",
+                            REMOTE_OPERATION_SINK_CLASS,
+                            KModifier.PROTECTED,
+                        )
+                        .initializer("downstream")
+                        .build()
+                )
+
+        for (op in sinkOps) {
+            val cleanMethodName = cleanMethodNameForOp(op)
+            val methodName = methodNameForOp(op)
+            val props = op.astProperties
+            val fnBuilder =
+                buildSinkFunBuilder(
+                    cleanMethodName = cleanMethodName,
+                    props = props,
+                    includeDefaults = false,
+                    modifiers = listOf(KModifier.OVERRIDE),
+                )
+            val callArgs =
+                props.joinToString(", ") { p -> KotlinGenerator.sanitizeIdentifier(p.name) }
+            fnBuilder.addStatement("downstream.%L(%L)", methodName, callArgs)
+            builder.addFunction(fnBuilder.build())
+        }
+
+        return builder.build()
+    }
+
     private fun buildEmitToExtension(sinkOps: List<SchemaOperation>): FunSpec =
         FunSpec.builder("emitTo")
             .addKdoc(
@@ -914,12 +971,16 @@ internal class KotlinProtocolAndSinkGenerator(private val schema: OperationSchem
             @param targetApiLevel target wire protocol API level (defaults to 8)
             @param supportedOpcodes optional set of allowed opcodes for profile validation
             @param onOpcode optional callback invoked before each opcode is written
+            @property opcodeValidator optional dynamic predicate validating each emitted opcode
             """
                 .trimIndent()
 
         val supportedOpcodesType = SET.parameterizedBy(INT).copy(nullable = true)
         val onOpcodeType =
             LambdaTypeName.get(parameters = arrayOf(INT), returnType = UNIT).copy(nullable = true)
+        val opcodeValidatorType =
+            LambdaTypeName.get(parameters = arrayOf(INT), returnType = BOOLEAN)
+                .copy(nullable = true)
 
         val builder =
             TypeSpec.classBuilder("WireBufferOperationSink")
@@ -946,6 +1007,11 @@ internal class KotlinProtocolAndSinkGenerator(private val schema: OperationSchem
                         )
                         .addParameter(
                             ParameterSpec.builder("onOpcode", onOpcodeType)
+                                .defaultValue("null")
+                                .build()
+                        )
+                        .addParameter(
+                            ParameterSpec.builder("opcodeValidator", opcodeValidatorType)
                                 .defaultValue("null")
                                 .build()
                         )
@@ -977,6 +1043,11 @@ internal class KotlinProtocolAndSinkGenerator(private val schema: OperationSchem
                 .addProperty(
                     PropertySpec.builder("onOpcode", onOpcodeType, KModifier.PRIVATE)
                         .initializer("onOpcode")
+                        .build()
+                )
+                .addProperty(
+                    PropertySpec.builder("opcodeValidator", opcodeValidatorType, KModifier.PUBLIC)
+                        .initializer("opcodeValidator")
                         .build()
                 )
                 .addProperty(
@@ -1109,6 +1180,7 @@ internal class KotlinProtocolAndSinkGenerator(private val schema: OperationSchem
             @param mutableNodes backing list receiving emitted [DocumentNode] elements
             @param supportedOpcodes optional set of allowed opcodes for profile validation
             @param onOpcode optional callback invoked before each node is appended
+            @property opcodeValidator optional dynamic predicate validating each emitted opcode
             """
                 .trimIndent()
 
@@ -1116,6 +1188,9 @@ internal class KotlinProtocolAndSinkGenerator(private val schema: OperationSchem
         val supportedOpcodesType = SET.parameterizedBy(INT).copy(nullable = true)
         val onOpcodeType =
             LambdaTypeName.get(parameters = arrayOf(INT), returnType = UNIT).copy(nullable = true)
+        val opcodeValidatorType =
+            LambdaTypeName.get(parameters = arrayOf(INT), returnType = BOOLEAN)
+                .copy(nullable = true)
 
         val builder =
             TypeSpec.classBuilder("NodeListOperationSink")
@@ -1140,6 +1215,11 @@ internal class KotlinProtocolAndSinkGenerator(private val schema: OperationSchem
                                 .defaultValue("null")
                                 .build()
                         )
+                        .addParameter(
+                            ParameterSpec.builder("opcodeValidator", opcodeValidatorType)
+                                .defaultValue("null")
+                                .build()
+                        )
                         .build()
                 )
                 .addProperty(
@@ -1159,6 +1239,11 @@ internal class KotlinProtocolAndSinkGenerator(private val schema: OperationSchem
                 .addProperty(
                     PropertySpec.builder("onOpcode", onOpcodeType, KModifier.PRIVATE)
                         .initializer("onOpcode")
+                        .build()
+                )
+                .addProperty(
+                    PropertySpec.builder("opcodeValidator", opcodeValidatorType, KModifier.PUBLIC)
+                        .initializer("opcodeValidator")
                         .build()
                 )
                 .addProperty(
@@ -1253,6 +1338,14 @@ internal class KotlinProtocolAndSinkGenerator(private val schema: OperationSchem
             .addParameter("operationName", STRING)
             .addStatement("val allowed = supportedOpcodes")
             .beginControlFlow("if (allowed != null && opcode !in allowed)")
+            .addStatement(
+                "throw %T(%L)",
+                IllegalArgumentException::class,
+                "\"Operation \$operationName (opcode=\$opcode) is not supported by active profile\"",
+            )
+            .endControlFlow()
+            .addStatement("val validator = opcodeValidator")
+            .beginControlFlow("if (validator != null && !validator(opcode))")
             .addStatement(
                 "throw %T(%L)",
                 IllegalArgumentException::class,
