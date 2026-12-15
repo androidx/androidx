@@ -792,6 +792,12 @@ class LiveEditTests {
             }
         }
     }
+
+    @Test
+    fun testNonRestartableTargetInsideKeyDoesNotInvalidateSibling() = liveEditTest {
+        key("item") { MarkAsTarget() }
+        EnsureStatePreservedAndNotRecomposedInRestartable("sibling")
+    }
 }
 
 @Composable
@@ -804,6 +810,11 @@ fun LiveEditTestScope.EnsureStatePreservedButRecomposed(ref: String) {
 @NonRestartableComposable
 fun LiveEditTestScope.EnsureStatePreservedAndNotRecomposed(ref: String) {
     Expect(ref, compose = 1, onRememberd = 1, onForgotten = 0, onAbandoned = 0)
+}
+
+@Composable
+fun LiveEditTestScope.EnsureStatePreservedAndNotRecomposedInRestartable(ref: String) {
+    EnsureStatePreservedAndNotRecomposed(ref)
 }
 
 @Composable
