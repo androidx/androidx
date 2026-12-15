@@ -105,9 +105,19 @@ public final class Page {
      * Asynchronously retrieves the canonical URL for this page, as declared by the page via a
      * {@code <link rel="canonical">} element.
      *
-     * <p>The {@code callback} is invoked on {@code executor} with the canonical URL, or
-     * {@code null} if the page does not declare a valid HTTP(S) canonical URL or if the page has
-     * been destroyed.
+     * <p>The live DOM is queried at call time: only the first direct
+     * {@code <link rel="canonical">} child of {@code <head>} is consulted, relative {@code href}
+     * values are resolved to absolute URLs, and HTTP {@code Link} response headers are not used.
+     * If the current page URL has a fragment identifier ({@code #...}) and the declared canonical
+     * URL does not, the current page's fragment identifier is appended to the returned canonical
+     * URL.
+     *
+     * <p>The {@code callback} is invoked once on {@code executor} with the canonical URL, or
+     * {@code null} if the page does not declare a valid HTTP(S) canonical URL, if the page has
+     * been destroyed, or if the renderer process is no longer live (for example, crashed or
+     * terminated). If this method is called while the page is in the back-forward cache or while
+     * the WebView is paused, callback invocation may be deferred until the page is restored or
+     * resumed, or invoked with {@code null} if the page is evicted.
      *
      * <p>Because the canonical URL is self-declared by the page's content without ownership
      * verification, a page may specify any arbitrary HTTP(S) URL, including one on a different
@@ -124,7 +134,6 @@ public final class Page {
      * @see #getCanonicalUrl(Consumer)
      */
     @UiThread
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @RequiresFeature(name = WebViewFeature.PAGE_GET_CANONICAL_URL,
             enforcement = "androidx.webkit.WebViewFeature#isFeatureSupported")
     public void getCanonicalUrl(
@@ -132,7 +141,9 @@ public final class Page {
             @NonNull Consumer<@Nullable String> callback) {
         ApiFeature.NoFramework feature = WebViewFeatureInternal.PAGE_GET_CANONICAL_URL;
         if (feature.isSupportedByWebView()) {
-            mPageImpl.getCanonicalUrl(executor, callback);
+            mPageImpl.getCanonicalUrl(
+                    Objects.requireNonNull(executor, "executor must not be null"),
+                    Objects.requireNonNull(callback, "callback must not be null"));
         } else {
             throw WebViewFeatureInternal.getUnsupportedOperationException();
         }
@@ -154,7 +165,6 @@ public final class Page {
      * @see #getCanonicalUrl(Executor, Consumer)
      */
     @UiThread
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @RequiresFeature(name = WebViewFeature.PAGE_GET_CANONICAL_URL,
             enforcement = "androidx.webkit.WebViewFeature#isFeatureSupported")
     public void getCanonicalUrl(@NonNull Consumer<@Nullable String> callback) {

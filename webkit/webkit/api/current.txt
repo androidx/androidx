@@ -175,6 +175,8 @@ package androidx.webkit {
 
   public final class Page {
     method @AnyThread @RequiresFeature(name=androidx.webkit.WebViewFeature.NAVIGATION_LISTENER_NAVIGATION_STATE, enforcement="androidx.webkit.WebViewFeature#isFeatureSupported") public androidx.webkit.PageState captureState();
+    method @RequiresFeature(name=androidx.webkit.WebViewFeature.PAGE_GET_CANONICAL_URL, enforcement="androidx.webkit.WebViewFeature#isFeatureSupported") @UiThread public void getCanonicalUrl(java.util.concurrent.Executor, java.util.function.Consumer<java.lang.String?>);
+    method @RequiresFeature(name=androidx.webkit.WebViewFeature.PAGE_GET_CANONICAL_URL, enforcement="androidx.webkit.WebViewFeature#isFeatureSupported") @UiThread public void getCanonicalUrl(java.util.function.Consumer<java.lang.String?>);
     method public String getUrl();
   }
 
@@ -857,6 +859,7 @@ package androidx.webkit {
     field @Deprecated public static final String NAVIGATION_LISTENER_V1 = "NAVIGATION_LISTENER_V1";
     field @Deprecated public static final String NAVIGATION_LISTENER_V2 = "NAVIGATION_LISTENER_V2";
     field public static final String OFF_SCREEN_PRERASTER = "OFF_SCREEN_PRERASTER";
+    field public static final String PAGE_GET_CANONICAL_URL = "PAGE_GET_CANONICAL_URL";
     field @Deprecated public static final String PAGE_GET_URL = "PAGE_GET_URL";
     field public static final String PAYMENT_REQUEST = "PAYMENT_REQUEST";
     field public static final String POST_WEB_MESSAGE = "POST_WEB_MESSAGE";
