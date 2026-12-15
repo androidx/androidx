@@ -16,6 +16,8 @@
 
 package androidx.xr.compose.spatial
 
+import android.view.View
+import android.view.View.MeasureSpec
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -34,6 +36,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
@@ -42,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
@@ -53,13 +57,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.xr.compose.R
 import androidx.xr.compose.platform.DefaultDialogManager
 import androidx.xr.compose.platform.LocalDialogManager
 import androidx.xr.compose.platform.LocalSpatialCapabilities
 import androidx.xr.compose.platform.SpatialCapabilities
 import androidx.xr.compose.subspace.MAX_SAFE_PANEL_HEIGHT_PX
 import androidx.xr.compose.subspace.MAX_SAFE_PANEL_WIDTH_PX
+import androidx.xr.compose.subspace.SpatialComposeView
 import androidx.xr.compose.subspace.SpatialPanel
+import androidx.xr.compose.subspace.layout.CoreGroupEntity
 import androidx.xr.compose.subspace.layout.SubspaceModifier
 import androidx.xr.compose.subspace.semantics.testTag
 import androidx.xr.compose.testing.ShadowActivityEmbeddingController
@@ -68,6 +75,7 @@ import androidx.xr.compose.testing.configureFakeSession
 import androidx.xr.compose.testing.onSubspaceNodeWithTag
 import androidx.xr.compose.testing.session
 import androidx.xr.compose.unit.toMeters
+import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.PanelEntity
 import androidx.xr.scenecore.scene
 import com.google.common.truth.Truth.assertThat
@@ -1169,5 +1177,84 @@ class SpatialDialogTest {
                 .single { !it.isMainPanelEntity }
         assertThat(dialogEntity.sizeInPixels.width).isEqualTo(MAX_SAFE_PANEL_WIDTH_PX)
         assertThat(dialogEntity.sizeInPixels.height).isEqualTo(MAX_SAFE_PANEL_HEIGHT_PX)
+    }
+
+    @Test
+    fun spatialDialog_withDisposedParentEntity_remainsDetachedFromActivitySpace() {
+        val session = composeTestRule.configureFakeSession()
+        val disposedParent =
+            CoreGroupEntity(
+                    session.scene.virtualPixelDensity,
+                    Entity.create(session = session, name = "disposedParent"),
+                )
+                .apply { dispose() }
+        // Tag decorView so findNearestParentEntity() resolves disposedParent via the view tree.
+        val decorView = composeTestRule.activity.window.decorView
+        decorView.setTag(R.id.compose_xr_local_view_entity, disposedParent)
+
+        try {
+            composeTestRule.setContent {
+                SpatialDialog(onDismissRequest = {}) {
+                    Text("Dialog", modifier = Modifier.testTag("dialogContent"))
+                }
+            }
+
+            composeTestRule.waitForIdle()
+            val dialogEntity =
+                session.scene.getEntitiesOfType(PanelEntity::class.java).single {
+                    !it.isMainPanelEntity
+                }
+            assertThat(dialogEntity.parent).isNull()
+        } finally {
+            decorView.setTag(R.id.compose_xr_local_view_entity, null)
+        }
+    }
+
+    @Test
+    fun spatialDialog_whenRemovedFromComposition_disposesInnerContentAndDoesNotRecomposeOnMeasure() {
+        var showDialog by mutableStateOf(true)
+        var innerEnterCount = 0
+        var innerDisposeCount = 0
+        var dialogComposeView: SpatialComposeView? = null
+
+        composeTestRule.setContent {
+            if (showDialog) {
+                SpatialDialog(onDismissRequest = {}) {
+                    val internalView = LocalView.current
+                    dialogComposeView = internalView.parent as? SpatialComposeView
+                    DisposableEffect(Unit) {
+                        innerEnterCount++
+                        onDispose { innerDisposeCount++ }
+                    }
+                    Text("Dialog", modifier = Modifier.testTag("dialogContent"))
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        val hostedView = checkNotNull(dialogComposeView)
+        assertThat(innerEnterCount).isEqualTo(1)
+        assertThat(innerDisposeCount).isEqualTo(0)
+
+        showDialog = false
+        composeTestRule.waitForIdle()
+
+        assertThat(innerDisposeCount).isEqualTo(1)
+        assertThat(hostedView.visibility).isEqualTo(View.GONE)
+        assertThat(hostedView.getTag(R.id.compose_xr_local_view_entity)).isNull()
+        composeTestRule.onNodeWithTag("dialogContent").assertDoesNotExist()
+
+        // Simulate a pre-GC layout pass on the still-attached SurfaceControlViewHost;
+        // onMeasure() calls ensureCompositionCreated(), recomposing unless content is cleared.
+        composeTestRule.runOnUiThread {
+            val spec = MeasureSpec.makeMeasureSpec(200, MeasureSpec.AT_MOST)
+            hostedView.measure(spec, spec)
+            hostedView.layout(0, 0, hostedView.measuredWidth, hostedView.measuredHeight)
+        }
+        composeTestRule.waitForIdle()
+
+        assertThat(innerEnterCount).isEqualTo(1)
+        assertThat(innerDisposeCount).isEqualTo(1)
+        composeTestRule.onNodeWithTag("dialogContent").assertDoesNotExist()
     }
 }

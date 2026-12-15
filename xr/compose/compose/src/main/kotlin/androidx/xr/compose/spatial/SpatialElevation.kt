@@ -226,7 +226,7 @@ private class SpatialElevationRenderer(
                             view = view,
                             pixelDimensions = IntSize2d(0, 0),
                             name = "SpatialElevation:${view.id}",
-                            parent = session.scene.activitySpace,
+                            parent = null,
                         ),
                 )
                 .apply {
@@ -264,7 +264,9 @@ private class SpatialElevationRenderer(
 
     override fun onForgotten() {
         panelEntity?.dispose()
-        view?.disposeComposition()
+        panelEntity = null
+        view?.clearContentAndDispose()
+        view = null
     }
 
     override fun onAbandoned() {

@@ -40,6 +40,7 @@ import androidx.xr.compose.subspace.layout.CorePanelEntity
 
 internal class SpatialComposeView(context: Context) : AbstractComposeView(context) {
     private val content = mutableStateOf<(@Composable () -> Unit)?>(null)
+    private var isDisposed: Boolean = false
 
     @Suppress("RedundantVisibilityModifier")
     protected override var shouldCreateCompositionOnAttachedToWindow: Boolean = false
@@ -51,11 +52,37 @@ internal class SpatialComposeView(context: Context) : AbstractComposeView(contex
     }
 
     public fun setContent(content: @Composable () -> Unit) {
+        check(!isDisposed) {
+            "Cannot call setContent() after clearContentAndDispose() on SpatialComposeView."
+        }
         shouldCreateCompositionOnAttachedToWindow = true
         this.content.value = content
         if (isAttachedToWindow) {
             createComposition()
         }
+    }
+
+    /**
+     * Clears content, detaches the view entity tag, disposes the composition, and hides this view.
+     *
+     * Because [androidx.xr.scenecore.PanelEntity] releases its underlying `SurfaceControlViewHost`
+     * asynchronously during garbage collection, calling [disposeComposition] alone calls
+     * [requestLayout] while the view is still attached to a window, causing `onMeasure` to recreate
+     * the composition on the next frame.
+     * - Clearing [content], disabling attach-time composition, and setting [View.GONE] prevent the
+     *   disposed content from re-composing before the host view detaches.
+     * - Clearing `R.id.compose_xr_local_view_entity` drops the strong reference to the disposed
+     *   [CorePanelEntity] and prevents [requestLayout] from requesting measurement on it.
+     * - Once called, this view cannot be reused; subsequent calls to [setContent] throw
+     *   [IllegalStateException].
+     */
+    internal fun clearContentAndDispose() {
+        isDisposed = true
+        shouldCreateCompositionOnAttachedToWindow = false
+        content.value = null
+        setTag(R.id.compose_xr_local_view_entity, null)
+        disposeComposition()
+        visibility = View.GONE
     }
 
     override fun requestLayout() {

@@ -16,6 +16,8 @@
 
 package androidx.xr.compose.spatial
 
+import android.view.View
+import android.view.View.MeasureSpec
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -53,13 +57,17 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.xr.compose.R
 import androidx.xr.compose.platform.LocalSpatialCapabilities
 import androidx.xr.compose.platform.SpatialCapabilities
 import androidx.xr.compose.subspace.MAX_SAFE_PANEL_HEIGHT_PX
 import androidx.xr.compose.subspace.MAX_SAFE_PANEL_WIDTH_PX
+import androidx.xr.compose.subspace.SpatialComposeView
+import androidx.xr.compose.subspace.layout.CoreGroupEntity
 import androidx.xr.compose.testing.SubspaceTestingActivity
 import androidx.xr.compose.testing.configureFakeSession
 import androidx.xr.compose.testing.session
+import androidx.xr.scenecore.Entity
 import androidx.xr.scenecore.PanelEntity
 import androidx.xr.scenecore.scene
 import com.google.common.truth.Truth.assertThat
@@ -879,5 +887,84 @@ class SpatialElevationTest {
                 .single { !it.isMainPanelEntity }
         assertThat(elevatedEntity.sizeInPixels.width).isEqualTo(MAX_SAFE_PANEL_WIDTH_PX)
         assertThat(elevatedEntity.sizeInPixels.height).isEqualTo(MAX_SAFE_PANEL_HEIGHT_PX)
+    }
+
+    @Test
+    fun spatialElevation_whenRemovedFromComposition_disposesInnerContentAndDoesNotRecomposeOnMeasure() {
+        var showElevation by mutableStateOf(true)
+        var innerEnterCount = 0
+        var innerDisposeCount = 0
+        var elevatedComposeView: SpatialComposeView? = null
+
+        composeTestRule.setContent {
+            if (showElevation) {
+                SpatialElevation {
+                    val internalView = LocalView.current
+                    elevatedComposeView = internalView.parent as? SpatialComposeView
+                    DisposableEffect(Unit) {
+                        innerEnterCount++
+                        onDispose { innerDisposeCount++ }
+                    }
+                    Box(modifier = Modifier.size(48.dp).testTag("elevatedContent"))
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        val hostedView = checkNotNull(elevatedComposeView)
+        assertThat(innerEnterCount).isEqualTo(1)
+        assertThat(innerDisposeCount).isEqualTo(0)
+
+        showElevation = false
+        composeTestRule.waitForIdle()
+
+        assertThat(innerDisposeCount).isEqualTo(1)
+        assertThat(hostedView.visibility).isEqualTo(View.GONE)
+        assertThat(hostedView.getTag(R.id.compose_xr_local_view_entity)).isNull()
+        composeTestRule.onNodeWithTag("elevatedContent").assertDoesNotExist()
+
+        // Simulate a pre-GC layout pass on the still-attached SurfaceControlViewHost;
+        // onMeasure() calls ensureCompositionCreated(), recomposing unless content is cleared.
+        composeTestRule.runOnUiThread {
+            val spec = MeasureSpec.makeMeasureSpec(200, MeasureSpec.AT_MOST)
+            hostedView.measure(spec, spec)
+            hostedView.layout(0, 0, hostedView.measuredWidth, hostedView.measuredHeight)
+        }
+        composeTestRule.waitForIdle()
+
+        assertThat(innerEnterCount).isEqualTo(1)
+        assertThat(innerDisposeCount).isEqualTo(1)
+        composeTestRule.onNodeWithTag("elevatedContent").assertDoesNotExist()
+    }
+
+    @Test
+    fun spatialElevation_withDisposedParentEntity_remainsDetachedFromActivitySpace() {
+        val session = composeTestRule.configureFakeSession()
+        val disposedParent =
+            CoreGroupEntity(
+                    session.scene.virtualPixelDensity,
+                    Entity.create(session = session, name = "disposedParent"),
+                )
+                .apply { dispose() }
+        // Tag decorView so findNearestParentEntity() resolves disposedParent via the view tree.
+        val decorView = composeTestRule.activity.window.decorView
+        decorView.setTag(R.id.compose_xr_local_view_entity, disposedParent)
+
+        try {
+            composeTestRule.setContent {
+                SpatialElevation {
+                    Box(modifier = Modifier.size(48.dp).testTag("elevatedContent"))
+                }
+            }
+
+            composeTestRule.waitForIdle()
+            val elevatedEntity =
+                session.scene.getEntitiesOfType(PanelEntity::class.java).single {
+                    !it.isMainPanelEntity
+                }
+            assertThat(elevatedEntity.parent).isNull()
+        } finally {
+            decorView.setTag(R.id.compose_xr_local_view_entity, null)
+        }
     }
 }

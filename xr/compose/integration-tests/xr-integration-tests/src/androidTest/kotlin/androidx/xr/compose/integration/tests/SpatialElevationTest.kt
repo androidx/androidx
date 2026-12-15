@@ -16,6 +16,7 @@
 
 package androidx.xr.compose.integration.tests
 
+import android.view.Choreographer
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +55,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +65,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onVisibilityChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -70,12 +74,15 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.xr.compose.spatial.Orbiter
@@ -87,7 +94,14 @@ import androidx.xr.compose.spatial.SpatialElevation
 import androidx.xr.compose.spatial.SpatialElevationLevel
 import androidx.xr.compose.spatial.SpatialPopup
 import androidx.xr.compose.unit.DpVolumeOffset
+import androidx.xr.scenecore.PanelEntity
+import androidx.xr.scenecore.scene
 import androidx.xr.testutils.XrDeviceTest
+import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.launch
 import org.junit.Rule
 import org.junit.Test
@@ -104,6 +118,7 @@ import org.junit.runner.RunWith
  * - Expanding and collapsing menu ornaments
  * - Item content editing within elevated dialog/surface
  * - List scrolling via NavigationRail orbiter controls ("Up", "Down", "Top"/"Menu")
+ * - Prompt inner subcomposition and child SpatialPopup disposal when Orbiter leaves composition
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -225,6 +240,116 @@ class SpatialElevationTest {
 
         // Verify updated text is displayed
         composeTestRule.onNodeWithText("Updated item 0").assertIsDisplayed()
+    }
+
+    /**
+     * Validates that removing an Orbiter from composition disposes its inner subcomposition and
+     * child SpatialPopup without resurrecting visibility on subsequent frames.
+     */
+    @Test
+    fun orbiter_whenRemovedFromComposition_disposesInnerContentAndPopupWithoutResurrecting() {
+        composeTestRule.requestFullSpace()
+        val session = composeTestRule.sessionRule.session
+        fun attachedNonMainPanels(): List<PanelEntity> = composeTestRule.runOnIdle {
+            session.scene.getEntitiesOfType(PanelEntity::class.java).filter {
+                !it.isMainPanelEntity && it.parent != null
+            }
+        }
+        var showOrbiter by mutableStateOf(true)
+        val outerDisposed = AtomicBoolean(false)
+        val innerEnterCount = AtomicInteger(0)
+        val innerDisposeCount = AtomicInteger(0)
+        val popupEnterCount = AtomicInteger(0)
+        val popupDisposeCount = AtomicInteger(0)
+        val postDisposeVisibilityTrueCount = AtomicInteger(0)
+
+        composeTestRule.setContent {
+            if (showOrbiter) {
+                DisposableEffect(Unit) { onDispose { outerDisposed.set(true) } }
+                Orbiter(
+                    position =
+                        OrbiterPosition.TopStart(
+                            horizontalEdgeAlignment = EdgeAlignment.Inside,
+                            verticalEdgeAlignment = EdgeAlignment.Outside,
+                        )
+                ) {
+                    DisposableEffect(Unit) {
+                        innerEnterCount.incrementAndGet()
+                        onDispose { innerDisposeCount.incrementAndGet() }
+                    }
+                    Box(
+                        modifier =
+                            Modifier.size(80.dp).testTag(TAG_ORBITER_CONTENT).onVisibilityChanged {
+                                visible ->
+                                if (visible && outerDisposed.get()) {
+                                    postDisposeVisibilityTrueCount.incrementAndGet()
+                                }
+                            }
+                    ) {
+                        Text("Orbiter")
+                        SpatialPopup(
+                            alignment = Alignment.TopCenter,
+                            offset = IntOffset(0, -60),
+                            elevation = SpatialElevationLevel.Level1,
+                            properties =
+                                PopupProperties(focusable = false, clippingEnabled = false),
+                        ) {
+                            DisposableEffect(Unit) {
+                                popupEnterCount.incrementAndGet()
+                                onDispose { popupDisposeCount.incrementAndGet() }
+                            }
+                            Text("Hover Tooltip", modifier = Modifier.testTag(TAG_ORBITER_POPUP))
+                        }
+                    }
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(TAG_ORBITER_CONTENT).assertExists()
+        composeTestRule.onNodeWithTag(TAG_ORBITER_POPUP).assertExists()
+        assertThat(innerEnterCount.get()).isEqualTo(1)
+        assertThat(popupEnterCount.get()).isEqualTo(1)
+        assertThat(attachedNonMainPanels()).hasSize(2)
+
+        composeTestRule.runOnUiThread { showOrbiter = false }
+        composeTestRule.waitForIdle()
+
+        // Advance real VSync frames without forcing GC so any lingering SurfaceControlViewHost
+        // layout pass would surface a composition resurrection or visibility bounce.
+        awaitFrames(SETTLE_FRAME_COUNT)
+
+        assertThat(outerDisposed.get()).isTrue()
+        assertThat(innerDisposeCount.get()).isEqualTo(1)
+        assertThat(innerEnterCount.get()).isEqualTo(1)
+        assertThat(popupDisposeCount.get()).isEqualTo(1)
+        assertThat(popupEnterCount.get()).isEqualTo(1)
+        assertThat(postDisposeVisibilityTrueCount.get()).isEqualTo(0)
+        assertThat(attachedNonMainPanels()).isEmpty()
+        composeTestRule.onNodeWithTag(TAG_ORBITER_CONTENT).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(TAG_ORBITER_POPUP).assertDoesNotExist()
+    }
+
+    private fun awaitFrames(frameCount: Int) {
+        val latch = CountDownLatch(1)
+        var remaining = frameCount
+        composeTestRule.runOnUiThread {
+            val choreographer = Choreographer.getInstance()
+            val callback =
+                object : Choreographer.FrameCallback {
+                    override fun doFrame(frameTimeNanos: Long) {
+                        remaining--
+                        if (remaining <= 0) {
+                            latch.countDown()
+                        } else {
+                            choreographer.postFrameCallback(this)
+                        }
+                    }
+                }
+            choreographer.postFrameCallback(callback)
+        }
+        assertThat(latch.await(FRAME_WAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue()
+        composeTestRule.waitForIdle()
     }
 
     @Composable
@@ -439,5 +564,12 @@ class SpatialElevationTest {
                 }
             }
         }
+    }
+
+    private companion object {
+        const val TAG_ORBITER_CONTENT = "orbiter_disposal_content"
+        const val TAG_ORBITER_POPUP = "orbiter_disposal_popup"
+        const val SETTLE_FRAME_COUNT = 10
+        const val FRAME_WAIT_TIMEOUT_SECONDS = 5L
     }
 }
