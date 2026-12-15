@@ -37,7 +37,6 @@ import androidx.compose.remote.creation.compose.test.util.propertyName
 import androidx.compose.remote.creation.compose.util.TestProfiles
 import androidx.compose.remote.player.compose.test.utils.RemoteScreenshotTestRule
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
@@ -75,7 +74,7 @@ class RemoteRowTest {
     fun rtl() = composeTestRule.runScreenshotTest {
         gridScreenshotUI.GridContent(
             getLayoutAlignmentUIs(),
-            layoutDirection = LayoutDirection.Rtl,
+            layoutDirection = RemoteLayoutDirection.Rtl,
         )
     }
 
@@ -90,7 +89,7 @@ class RemoteRowTest {
         val arrangements = listOf(Absolute.Left, Absolute.Center, Absolute.Right)
         gridScreenshotUI.GridContent(
             getLayoutAlignmentUIs(arrangements),
-            layoutDirection = LayoutDirection.Rtl,
+            layoutDirection = RemoteLayoutDirection.Rtl,
         )
     }
 
@@ -167,7 +166,7 @@ class RemoteRowTest {
                         TestSpacedByRemoteFloat(alignment = RemoteAbsoluteAlignment.Right)
                     },
             ),
-            layoutDirection = LayoutDirection.Rtl,
+            layoutDirection = RemoteLayoutDirection.Rtl,
         )
     }
 
@@ -266,7 +265,7 @@ class RemoteRowTest {
                         TestSpacedByAbsoluteRemoteFloat(alignment = RemoteAbsoluteAlignment.Right)
                     },
             ),
-            layoutDirection = LayoutDirection.Rtl,
+            layoutDirection = RemoteLayoutDirection.Rtl,
         )
     }
 
@@ -304,7 +303,7 @@ class RemoteRowTest {
 
     @Test
     fun weightRtl() = composeTestRule.runScreenshotTest {
-        gridScreenshotUI.GridContent(getWeightUIs(), layoutDirection = LayoutDirection.Rtl)
+        gridScreenshotUI.GridContent(getWeightUIs(), layoutDirection = RemoteLayoutDirection.Rtl)
     }
 
     private fun getWeightUIs(): List<Pair<String, @RemoteComposable @Composable () -> Unit>> =

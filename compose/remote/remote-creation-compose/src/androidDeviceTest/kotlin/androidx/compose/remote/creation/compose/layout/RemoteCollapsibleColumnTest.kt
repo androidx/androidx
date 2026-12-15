@@ -35,7 +35,6 @@ import androidx.compose.remote.creation.compose.test.base.GridScreenshotUI.Compa
 import androidx.compose.remote.creation.compose.test.util.propertyName
 import androidx.compose.remote.player.compose.test.utils.RemoteScreenshotTestRule
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
@@ -84,7 +83,7 @@ class RemoteCollapsibleColumnTest {
             )
         gridScreenshotUI.GridContent(
             getLayoutAlignmentUIs(alignments),
-            layoutDirection = LayoutDirection.Rtl,
+            layoutDirection = RemoteLayoutDirection.Rtl,
         )
     }
 
@@ -109,7 +108,7 @@ class RemoteCollapsibleColumnTest {
             )
         gridScreenshotUI.GridContent(
             getLayoutAlignmentUIs(alignments),
-            layoutDirection = LayoutDirection.Rtl,
+            layoutDirection = RemoteLayoutDirection.Rtl,
         )
     }
 

@@ -54,7 +54,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -184,7 +183,6 @@ public suspend fun captureSingleRemoteDocument(
                 withAndroidLocals(
                     context = context,
                     creationDisplayInfo = creationDisplayInfo,
-                    layoutDirection = layoutDirection.toLayoutDirection(),
                     lifecycleOwner = lifecycleOwner,
                     saveableStateRegistry = saveableStateRegistry,
                     retainedValuesStore = retainedValuesStore,
@@ -335,7 +333,6 @@ public fun captureRemoteDocument(
                 withAndroidLocals(
                     context = context,
                     creationDisplayInfo = creationDisplayInfo,
-                    layoutDirection = resolvedLayoutDirection.toLayoutDirection(),
                     lifecycleOwner = lifecycleOwner,
                     saveableStateRegistry = saveableStateRegistry,
                     retainedValuesStore = retainedValuesStore,
@@ -353,7 +350,6 @@ public fun captureRemoteDocument(
 private fun withAndroidLocals(
     context: Context,
     creationDisplayInfo: RemoteCreationDisplayInfo,
-    layoutDirection: LayoutDirection,
     lifecycleOwner: HeadlessLifecycleOwner,
     saveableStateRegistry: SaveableStateRegistry?,
     retainedValuesStore: RetainedValuesStore?,
@@ -370,11 +366,6 @@ private fun withAndroidLocals(
                     creationDisplayInfo.density,
                     creationDisplayInfo.fontScale,
                 ),
-            LocalLayoutDirection provides layoutDirection,
-            LocalRemoteLayoutDirection providesComputed
-                {
-                    LocalLayoutDirection.currentValue.toRemoteLayoutDirection()
-                },
             LocalLifecycleOwner provides lifecycleOwner,
             LocalSavedStateRegistryOwner provides lifecycleOwner,
             LocalSaveableStateRegistry provides saveableStateRegistry,
@@ -521,12 +512,6 @@ public suspend fun captureSingleRemoteDocument(
         )
     return CapturedDocument(result.bytes, result.pendingIntents)
 }
-
-private fun RemoteLayoutDirection.toLayoutDirection(): LayoutDirection =
-    when (this) {
-        RemoteLayoutDirection.Ltr -> LayoutDirection.Ltr
-        RemoteLayoutDirection.Rtl -> LayoutDirection.Rtl
-    }
 
 internal object AndroidCaptureTracer : CaptureTracer {
     override fun <T> trace(lazyLabel: () -> String, block: () -> T): T =
