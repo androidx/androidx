@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,7 +42,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.wear.compose.foundation.LocalScreenIsActive
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.itemsIndexed
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
@@ -62,6 +69,7 @@ import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
+import androidx.wear.compose.material3.onehandedgesture.LocalOneHandedGestureEnabled
 import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureAction
 import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureClickIndicator
 import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureClickIndicatorState
@@ -94,12 +102,16 @@ import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 val OneHandedGestureDemos =
     listOf(
         ComposableDemo("Button") { OneHandedGestureButtonSample() },
         ComposableDemo("Button in ambient") { OneHandedGestureButtonInAmbientSample() },
+        ComposableDemo("Button with looping indicator") {
+            OneHandedGestureButtonLoopingIndicatorDemo()
+        },
         ComposableDemo("Enable/Disable Gestures") { OneHandedGestureDisableButtonSample() },
         ComposableDemo("TLC scrollDown with EdgeButton") {
             OneHandedGestureTransformingLazyColumnSample()
@@ -166,6 +178,78 @@ val OneHandedGestureDemos =
             ),
         ),
     )
+
+@Composable
+fun OneHandedGestureButtonLoopingIndicatorDemo() {
+    var isAlarmRinging by remember { mutableStateOf(true) }
+    var statusText by remember { mutableStateOf("Alarm ringing") }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(statusText, textAlign = TextAlign.Center)
+        if (isAlarmRinging) {
+            val gesturesEnabled = LocalOneHandedGestureEnabled.current
+            val screenIsActive = LocalScreenIsActive.current
+            var gestureAvailable by
+                remember(gesturesEnabled, screenIsActive) { mutableStateOf(false) }
+            val interactionSource = remember { MutableInteractionSource() }
+            val gestureConfig =
+                rememberOneHandedGestureConfiguration(action = OneHandedGestureAction.Primary)
+            val indicatorState = remember { OneHandedGestureClickIndicatorState() }
+            val onAnswer = {
+                isAlarmRinging = false
+                statusText = "Alarm answered"
+            }
+
+            // Stop the simulated alarm after 14 seconds (enough for 3 full hint animations with
+            // 3-second pauses) if it is not answered.
+            LaunchedEffect(Unit) {
+                delay(14_000L)
+                isAlarmRinging = false
+                statusText = "Alarm timed out"
+            }
+
+            // Repeat the gesture indicator with a 3-second pause between animations until the
+            // alarm stops, pausing while the lifecycle is below STARTED.
+            if (gestureAvailable) {
+                val lifecycleOwner = LocalLifecycleOwner.current
+                LaunchedEffect(indicatorState, lifecycleOwner) {
+                    lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        while (isActive) {
+                            indicatorState.showIndicator()
+                            delay(3_000L)
+                        }
+                    }
+                }
+            }
+
+            Button(
+                onClick = onAnswer,
+                interactionSource = interactionSource,
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .oneHandedGesture(
+                            gestureConfiguration = gestureConfig,
+                            interactionSource = interactionSource,
+                            onGestureLabel = "answer the alarm",
+                            onGestureAvailable = { gestureAvailable = true },
+                            onGesture = onAnswer,
+                        ),
+            ) {
+                OneHandedGestureClickIndicator(gestureConfig, indicatorState) {
+                    Text(
+                        "Answer",
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun OneHandedGestureTwoButtonsSamePriorityDemo() {
