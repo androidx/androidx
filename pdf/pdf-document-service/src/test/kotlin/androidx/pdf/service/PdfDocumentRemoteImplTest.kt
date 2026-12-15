@@ -17,6 +17,7 @@
 package androidx.pdf.service
 
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.RectF
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -29,6 +30,7 @@ import androidx.pdf.RenderParams
 import androidx.pdf.RenderParams.Companion.RENDER_MODE_FOR_DISPLAY
 import androidx.pdf.adapter.FakePdfDocumentRenderer
 import androidx.pdf.adapter.FakePdfDocumentRendererFactory
+import androidx.pdf.adapter.FakePdfPage
 import androidx.pdf.annotation.createStampAnnotationWithPath
 import androidx.pdf.annotation.models.ImagePdfObject
 import androidx.pdf.annotation.models.PdfObject
@@ -189,6 +191,93 @@ class PdfDocumentRemoteImplTest {
                 rgb565RenderParams(),
             )
         assertThat(bitmap.config).isEqualTo(expectedRgb565ConfigWithDefaultIfNotAvailable())
+    }
+
+    @Test
+    fun getTileBitmap_validPageDimensions_rendersTile() {
+        val fakeRenderer = FakePdfDocumentRenderer()
+        val remote = createRemoteWithRenderer(fakeRenderer)
+
+        val bitmap =
+            remote.getTileBitmap(
+                /* pageNum= */ 0,
+                /* tileWidth= */ 50,
+                /* tileHeight= */ 60,
+                /* pageWidth= */ 100,
+                /* pageHeight= */ 200,
+                /* offsetX= */ 0,
+                /* offsetY= */ 0,
+                RenderParams(RENDER_MODE_FOR_DISPLAY),
+            )
+
+        assertThat(bitmap.width).isEqualTo(50)
+        assertThat(bitmap.height).isEqualTo(60)
+        assertThat(fakeRenderer.fakePagesMap[0]!!.renderTileCalled).isTrue()
+    }
+
+    @Test
+    fun getTileBitmap_zeroPageWidth_returnsWhiteBitmapWithoutRendering() {
+        val fakeRenderer = FakePdfDocumentRenderer()
+        val zeroWidthPage = FakePdfPage(pageNum = 0, height = 100, width = 0)
+        fakeRenderer.fakePagesMap[0] = zeroWidthPage
+        val remote = createRemoteWithRenderer(fakeRenderer)
+
+        val bitmap =
+            remote.getTileBitmap(
+                /* pageNum= */ 0,
+                /* tileWidth= */ 50,
+                /* tileHeight= */ 60,
+                /* pageWidth= */ 400,
+                /* pageHeight= */ 400,
+                /* offsetX= */ 0,
+                /* offsetY= */ 0,
+                RenderParams(RENDER_MODE_FOR_DISPLAY),
+            )
+
+        assertThat(bitmap.width).isEqualTo(50)
+        assertThat(bitmap.height).isEqualTo(60)
+        assertThat(bitmap.getPixel(0, 0)).isEqualTo(Color.WHITE)
+        assertThat(zeroWidthPage.renderTileCalled).isFalse()
+    }
+
+    @Test
+    fun getTileBitmap_zeroPageHeight_returnsWhiteBitmapWithoutRendering() {
+        val fakeRenderer = FakePdfDocumentRenderer()
+        val zeroHeightPage = FakePdfPage(pageNum = 0, height = 0, width = 100)
+        fakeRenderer.fakePagesMap[0] = zeroHeightPage
+        val remote = createRemoteWithRenderer(fakeRenderer)
+
+        val bitmap =
+            remote.getTileBitmap(
+                /* pageNum= */ 0,
+                /* tileWidth= */ 50,
+                /* tileHeight= */ 60,
+                /* pageWidth= */ 400,
+                /* pageHeight= */ 400,
+                /* offsetX= */ 0,
+                /* offsetY= */ 0,
+                RenderParams(RENDER_MODE_FOR_DISPLAY),
+            )
+
+        assertThat(bitmap.width).isEqualTo(50)
+        assertThat(bitmap.height).isEqualTo(60)
+        assertThat(bitmap.getPixel(0, 0)).isEqualTo(Color.WHITE)
+        assertThat(zeroHeightPage.renderTileCalled).isFalse()
+    }
+
+    @Test
+    fun getPageBitmap_zeroPageDimensions_returnsWhiteBitmapWithoutRendering() {
+        val fakeRenderer = FakePdfDocumentRenderer()
+        val zeroSizePage = FakePdfPage(pageNum = 0, height = 0, width = 0)
+        fakeRenderer.fakePagesMap[0] = zeroSizePage
+        val remote = createRemoteWithRenderer(fakeRenderer)
+
+        val bitmap = remote.getPageBitmap(0, 100, 200, RenderParams(RENDER_MODE_FOR_DISPLAY))
+
+        assertThat(bitmap.width).isEqualTo(100)
+        assertThat(bitmap.height).isEqualTo(200)
+        assertThat(bitmap.getPixel(0, 0)).isEqualTo(Color.WHITE)
+        assertThat(zeroSizePage.renderBitmapCalled).isFalse()
     }
 
     @Test

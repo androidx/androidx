@@ -47,6 +47,7 @@ class FakePdfPage(private val pageNum: Int, override val height: Int, override v
     val updatedAnnotations = mutableListOf<Pair<Int, PdfAnnotation>>()
     val removedAnnotationIds = mutableListOf<Int>()
     var renderBitmapCalled = false
+    var renderTileCalled = false
 
     // Counter to generate fake IDs
     private var idCounter = 1000
@@ -62,7 +63,9 @@ class FakePdfPage(private val pageNum: Int, override val height: Int, override v
         scaledPageWidth: Int,
         scaledPageHeight: Int,
         renderParams: RenderParams,
-    ) {}
+    ) {
+        renderTileCalled = true
+    }
 
     override fun getPageTextContents(): List<PdfPageTextContent> {
         TODO("Not yet implemented")

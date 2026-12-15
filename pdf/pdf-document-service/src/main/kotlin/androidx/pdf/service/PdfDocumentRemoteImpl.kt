@@ -113,11 +113,18 @@ internal class PdfDocumentRemoteImpl(
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
                 SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 13
         ) {
-            rendererAdapter.openPage(pageNum, useCache = true).renderPage(output, renderParams)
+            val page = rendererAdapter.openPage(pageNum, useCache = true)
+            if (page.width > 0 && page.height > 0) {
+                page.renderPage(output, renderParams)
+            }
         } else {
             // Pre-S or devices with ext-13 or lower throw IllegalStateException "Current page not
             // closed" when keeping page open in cache using rendererAdapter.openPage
-            rendererAdapter.withPage(pageNum) { page -> page.renderPage(output, renderParams) }
+            rendererAdapter.withPage(pageNum) { page ->
+                if (page.width > 0 && page.height > 0) {
+                    page.renderPage(output, renderParams)
+                }
+            }
         }
         return output
     }
@@ -144,14 +151,17 @@ internal class PdfDocumentRemoteImpl(
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
                 SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 13
         ) {
-            rendererAdapter
-                .openPage(pageNum, useCache = true)
-                .renderTile(output, offsetX, offsetY, pageWidth, pageHeight, renderParams)
+            val page = rendererAdapter.openPage(pageNum, useCache = true)
+            if (page.width > 0 && page.height > 0) {
+                page.renderTile(output, offsetX, offsetY, pageWidth, pageHeight, renderParams)
+            }
         } else {
             // Pre-S or devices with ext-13 or lower throw IllegalStateException "Current page not
             // closed" when keeping page open in cache using rendererAdapter.openPage
             rendererAdapter.withPage(pageNum) { page ->
-                page.renderTile(output, offsetX, offsetY, pageWidth, pageHeight, renderParams)
+                if (page.width > 0 && page.height > 0) {
+                    page.renderTile(output, offsetX, offsetY, pageWidth, pageHeight, renderParams)
+                }
             }
         }
         return output
