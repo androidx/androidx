@@ -16,7 +16,6 @@
 
 package androidx.compose.remote.testing
 
-import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Composable
 
 /**
@@ -26,7 +25,6 @@ import androidx.compose.runtime.Composable
  *
  * @sample androidx.compose.remote.testing.samples.RemoteDocumentComposeUiTestSetUpPlayerSample
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun interface RemoteTestDecorator {
 
     /**

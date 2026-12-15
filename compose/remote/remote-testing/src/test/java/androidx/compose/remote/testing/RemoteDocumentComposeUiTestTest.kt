@@ -77,8 +77,9 @@ class RemoteDocumentComposeUiTestTest {
             ) {
                 RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Cyan.rc))
             }
+        setUpDisplayInfo(RemoteCreationDisplayInfo(width = 110, height = 75, densityDpi = 160))
 
-        setContent(coreDocument = doc, size = Size(110f, 75f))
+        setContent(doc)
 
         val bitmap = captureRootToImage().asAndroidBitmap()
         assertThat(bitmap.width).isEqualTo(110)
@@ -100,8 +101,9 @@ class RemoteDocumentComposeUiTestTest {
                 ) {
                     RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Magenta.rc))
                 }
+            setUpDisplayInfo(RemoteCreationDisplayInfo(width = 90, height = 50, densityDpi = 160))
 
-            setContent(coreDocument = doc, size = Size(90f, 50f))
+            setContent(doc)
 
             val bitmap = captureRootToImage().asAndroidBitmap()
             assertThat(bitmap.width).isEqualTo(90)
@@ -121,8 +123,9 @@ class RemoteDocumentComposeUiTestTest {
                 ) {
                     RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Green.rc))
                 }
+            setUpDisplayInfo(RemoteCreationDisplayInfo(width = 110, height = 75, densityDpi = 160))
 
-            setContent(coreDocument = doc, size = Size(110f, 75f))
+            setContent(doc)
 
             val bitmap = captureRootToImage().asAndroidBitmap()
             assertThat(bitmap.width).isEqualTo(110)
@@ -146,8 +149,9 @@ class RemoteDocumentComposeUiTestTest {
                 ) {
                     RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Blue.rc))
                 }
+            setUpDisplayInfo(RemoteCreationDisplayInfo(width = 80, height = 50, densityDpi = 160))
 
-            setContent(coreDocument = doc, size = Size(80f, 50f))
+            setContent(doc)
 
             val bitmap = captureRootToImage().asAndroidBitmap()
             assertThat(bitmap.width).isEqualTo(80)
@@ -176,7 +180,8 @@ class RemoteDocumentComposeUiTestTest {
                 ) {
                     RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Green.rc))
                 }
-            setContent(coreDocument = doc, size = Size(40f, 40f))
+            setUpDisplayInfo(RemoteCreationDisplayInfo(width = 40, height = 40, densityDpi = 160))
+            setContent(doc)
             captureRootToImage()
             assertThat(queried).isTrue()
             unregisterIdlingResource(resource)
@@ -214,11 +219,17 @@ class RemoteDocumentComposeUiTestTest {
                             RemoteModifier.fillMaxSize().padding(20.rdp).background(Color.Red.rc)
                     )
                 }
+            setUpPlayer(
+                profile = profile,
+                decorator = { content ->
+                    Box(modifier = Modifier.size(120.dp, 80.dp).background(Color.Blue)) {
+                        content()
+                    }
+                },
+                clock = trackingClock,
+            )
 
-            setContent(document = captured.bytes, profile = profile, clock = trackingClock) {
-                content ->
-                Box(modifier = Modifier.size(120.dp, 80.dp).background(Color.Blue)) { content() }
-            }
+            setContent(captured.bytes)
 
             val bitmap = captureRootToImage().asAndroidBitmap()
             assertThat(clockQueried).isTrue()
@@ -248,11 +259,10 @@ class RemoteDocumentComposeUiTestTest {
                     RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
                 }
             val emptyOpsProfile = RemoteProfile(supportedOperations = emptyIntSet())
+            setUpPlayer(profile = emptyOpsProfile)
 
             val exception =
-                assertFailsWith<RuntimeException> {
-                    setContent(document = captured.bytes, profile = emptyOpsProfile)
-                }
+                assertFailsWith<RuntimeException> { setContent(document = captured.bytes) }
             assertThat(exception).hasMessageThat().contains("Unknown operation encountered")
         }
 
@@ -278,12 +288,9 @@ class RemoteDocumentComposeUiTestTest {
                         Box(modifier = Modifier.size(80.dp, 60.dp).background(Color.Yellow))
                     }
                 }
+            setUpPlayer(player = customPlayer, profile = RemoteProfile.AndroidX)
 
-            setContent(
-                document = captured.bytes,
-                player = customPlayer,
-                profile = RemoteProfile.AndroidX,
-            )
+            setContent(captured.bytes)
 
             val bitmap = captureRootToImage().asAndroidBitmap()
             assertThat(playedDoc).isNotNull()
@@ -347,7 +354,7 @@ class RemoteDocumentComposeUiTestTest {
     @Test
     fun setUpPlayer_afterSetContentWithCoreDocument_throwsIllegalStateException() =
         runRemoteDocumentComposeUiTest {
-            setContent(coreDocument = captureRedBoxDocument(), size = Size(120f, 80f))
+            setContent(captureRedBoxDocument())
 
             val exception = assertFailsWith<IllegalStateException> { setUpPlayer() }
 
