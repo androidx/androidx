@@ -323,6 +323,25 @@ public final class QualitySelector {
         return new ArrayList<>(sortedQualities);
     }
 
+    /**
+     * Returns {@code true} if this selector allows falling back to lower qualities than the
+     * explicitly preferred qualities (via {@link Quality#HIGHEST}, {@link Quality#LOWEST}, or a
+     * lower-capable {@link FallbackStrategy}).
+     */
+    boolean allowsLowerQualityFallback() {
+        if (mPreferredQualityList.contains(Quality.HIGHEST)
+                || mPreferredQualityList.contains(Quality.LOWEST)) {
+            return true;
+        }
+        if (mFallbackStrategy instanceof FallbackStrategy.RuleStrategy) {
+            int rule = ((FallbackStrategy.RuleStrategy) mFallbackStrategy).getFallbackRule();
+            return rule == FallbackStrategy.FALLBACK_RULE_LOWER
+                    || rule == FallbackStrategy.FALLBACK_RULE_LOWER_OR_HIGHER
+                    || rule == FallbackStrategy.FALLBACK_RULE_HIGHER_OR_LOWER;
+        }
+        return false;
+    }
+
     @Override
     public @NonNull String toString() {
         return "QualitySelector{"

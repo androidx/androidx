@@ -84,6 +84,7 @@ import androidx.camera.core.impl.SessionConfig.DEFAULT_SESSION_TYPE
 import androidx.camera.core.impl.SessionConfig.SESSION_TYPE_HIGH_SPEED
 import androidx.camera.core.impl.StreamSpec
 import androidx.camera.core.impl.Timebase
+import androidx.camera.core.impl.UseCaseConfig
 import androidx.camera.core.impl.UseCaseConfig.OPTION_RESOLUTION_TO_MAX_FRAME_RATES
 import androidx.camera.core.impl.UseCaseConfig.OPTION_SESSION_TYPE
 import androidx.camera.core.impl.utils.CameraOrientationUtil.surfaceRotationToDegrees
@@ -2769,6 +2770,149 @@ class VideoCaptureTest {
                 addAndAttachUseCases(videoCapture, featureGroup = featureGroup)
             }
         assertThat(exception.cause).isInstanceOf(IllegalArgumentException::class.java)
+    }
+
+    @Test
+    fun allowLowerResolutionFallback_trueForFlexibleQualitySelectors() {
+        setupCamera()
+        createCameraUseCaseAdapter()
+        val flexibleSelectors =
+            listOf(
+                DEFAULT_QUALITY_SELECTOR,
+                QualitySelector.from(Quality.HIGHEST),
+                QualitySelector.from(Quality.LOWEST),
+                QualitySelector.from(
+                    Quality.HD,
+                    FallbackStrategy.lowerQualityOrHigherThan(Quality.HD),
+                ),
+                QualitySelector.from(Quality.HD, FallbackStrategy.lowerQualityThan(Quality.HD)),
+                QualitySelector.from(
+                    Quality.HD,
+                    FallbackStrategy.higherQualityOrLowerThan(Quality.HD),
+                ),
+            )
+        for (selector in flexibleSelectors) {
+            val videoOutput =
+                createVideoOutput(
+                    mediaSpec =
+                        MediaSpec.builder()
+                            .configureVideo { it.setQualitySelector(selector) }
+                            .build()
+                )
+            val videoCapture = createVideoCapture(videoOutput)
+            addAndAttachUseCases(videoCapture)
+            assertThat(
+                    videoCapture.currentConfig.retrieveOption(
+                        UseCaseConfig.OPTION_ALLOW_LOWER_RESOLUTION_FALLBACK,
+                        false,
+                    )
+                )
+                .isTrue()
+            detachAndRemoveUseCases(videoCapture)
+        }
+    }
+
+    @Test
+    fun allowLowerResolutionFallback_falseForStrictSelectorsAndRecordingQualityFeature() {
+        setupCamera(profiles = FULL_QUALITY_PROFILES_MAP)
+        createCameraUseCaseAdapter()
+        val strictSelectors =
+            listOf(
+                QualitySelector.from(Quality.HD),
+                QualitySelector.from(Quality.FHD),
+                QualitySelector.fromOrderedList(listOf(Quality.FHD, Quality.HD)),
+                QualitySelector.from(Quality.HD, FallbackStrategy.higherQualityThan(Quality.HD)),
+            )
+        for (selector in strictSelectors) {
+            val videoOutput =
+                createVideoOutput(
+                    mediaSpec =
+                        MediaSpec.builder()
+                            .configureVideo { it.setQualitySelector(selector) }
+                            .build(),
+                    videoCapabilities = FULL_QUALITY_VIDEO_CAPABILITIES,
+                    profilesResolver = FULL_QUALITY_PROFILES_RESOLVER,
+                )
+            val videoCapture = createVideoCapture(videoOutput)
+            addAndAttachUseCases(videoCapture)
+            assertThat(
+                    videoCapture.currentConfig.retrieveOption(
+                        UseCaseConfig.OPTION_ALLOW_LOWER_RESOLUTION_FALLBACK,
+                        false,
+                    )
+                )
+                .isFalse()
+            detachAndRemoveUseCases(videoCapture)
+        }
+
+        // RecordingQualityFeature must keep OPTION_ALLOW_LOWER_RESOLUTION_FALLBACK = false even
+        // when the underlying VideoOutput uses DEFAULT_QUALITY_SELECTOR.
+        val defaultVideoCapture =
+            createVideoCapture(
+                createVideoOutput(
+                    videoCapabilities = FULL_QUALITY_VIDEO_CAPABILITIES,
+                    profilesResolver = FULL_QUALITY_PROFILES_RESOLVER,
+                )
+            )
+        addAndAttachUseCases(
+            defaultVideoCapture,
+            featureGroup = ResolvedFeatureGroup(setOf(GroupableFeatures.HD_RECORDING)),
+        )
+        assertThat(
+                defaultVideoCapture.currentConfig.retrieveOption(
+                    UseCaseConfig.OPTION_ALLOW_LOWER_RESOLUTION_FALLBACK,
+                    false,
+                )
+            )
+            .isFalse()
+        detachAndRemoveUseCases(defaultVideoCapture)
+    }
+
+    @Test
+    fun allowLowerResolutionFallback_trueForExplicitSdWhenSdMissingForAspectRatio() {
+        // Model a sm-j260mu-like camera where SD (640x480) is 4:3-only and HD (1280x720) is 16:9.
+        val sdHdProfiles =
+            mapOf(
+                QUALITY_HIGH to PROFILES_720P,
+                QUALITY_720P to PROFILES_720P,
+                QUALITY_480P to PROFILES_480P,
+                QUALITY_LOW to PROFILES_480P,
+            )
+        val sdHdResolver = createFakeEncoderProfilesResolver(sdHdProfiles)
+        val sdHdCapabilities = createFakeVideoCapabilities(sdHdResolver)
+        setupCamera(
+            profiles = sdHdProfiles,
+            supportedResolutions =
+                mapOf(
+                    INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE to listOf(RESOLUTION_720P, RESOLUTION_VGA)
+                ),
+        )
+        createCameraUseCaseAdapter()
+        val videoOutput =
+            createVideoOutput(
+                mediaSpec =
+                    MediaSpec.builder()
+                        .configureVideo {
+                            it.setQualitySelector(
+                                QualitySelector.fromOrderedList(listOf(Quality.HD, Quality.SD))
+                            )
+                            it.setAspectRatio(AspectRatio.RATIO_16_9)
+                        }
+                        .build(),
+                videoCapabilities = sdHdCapabilities,
+                profilesResolver = sdHdResolver,
+            )
+        val videoCapture = createVideoCapture(videoOutput)
+        addAndAttachUseCases(videoCapture)
+
+        assertThat(
+                videoCapture.currentConfig.retrieveOption(
+                    UseCaseConfig.OPTION_ALLOW_LOWER_RESOLUTION_FALLBACK,
+                    false,
+                )
+            )
+            .isTrue()
+        detachAndRemoveUseCases(videoCapture)
     }
 
     @Test

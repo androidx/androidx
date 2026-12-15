@@ -20,6 +20,7 @@ import android.content.Context
 import android.graphics.SurfaceTexture
 import android.util.Size
 import androidx.camera.camera2.Camera2Config
+import androidx.camera.core.AspectRatio
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraXConfig
@@ -168,6 +169,53 @@ class StreamSharingTest(private val implName: String, private val cameraConfig: 
         triggerErrorAndVerifyPreviewImageReceivedAndRecording(sessionConfig, videoCapture)
     }
 
+    @Test
+    fun bindPreviewImageCaptureAnd16x9VideoCapture_canRecord16x9Video() {
+        val lifecycleOwner = FakeLifecycleOwner()
+        lateinit var camera: Camera
+        instrumentation.runOnMainSync {
+            lifecycleOwner.startAndResume()
+            camera = cameraProvider.bindToLifecycle(lifecycleOwner, defaultCameraSelector)
+        }
+        val videoCapabilities = Recorder.getVideoCapabilities(camera.cameraInfo)
+        assumeTrue(
+            "Device does not support SDR video recording",
+            videoCapabilities
+                .getSupportedQualities(androidx.camera.core.DynamicRange.SDR)
+                .isNotEmpty(),
+        )
+
+        val recorder = Recorder.Builder().setAspectRatio(AspectRatio.RATIO_16_9).build()
+        val videoCapture = VideoCapture.withOutput(recorder)
+        val preview = Preview.Builder().build()
+        val imageCapture = ImageCapture.Builder().build()
+
+        instrumentation.runOnMainSync {
+            cameraProvider.unbindAll()
+            preview.surfaceProvider =
+                SurfaceTextureProvider.createAutoDrainingSurfaceTextureProvider()
+            cameraProvider.bindToLifecycle(
+                lifecycleOwner,
+                defaultCameraSelector,
+                preview,
+                imageCapture,
+                videoCapture,
+            )
+        }
+
+        val resolutionInfo = requireNotNull(videoCapture.resolutionInfo)
+        val cropRect = resolutionInfo.cropRect
+        val longEdge = maxOf(cropRect.width(), cropRect.height()).toFloat()
+        val shortEdge = minOf(cropRect.width(), cropRect.height()).toFloat()
+        // Allow modest tolerance around 16:9 (1.778) for encoder alignment adjustments (e.g.
+        // 640x352)
+        // while strictly rejecting uncropped 4:3 (1.333).
+        assertThat(longEdge / shortEdge).isWithin(0.1f).of(16f / 9f)
+
+        val finalizeError = startAndVerifyVideoRecording(videoCapture)
+        assertThat(finalizeError).isEqualTo(VideoRecordEvent.Finalize.ERROR_NONE)
+    }
+
     private fun checkStreamSharingSupportAndRetrieveCameraUseCaseAdapter(
         cameraSelector: CameraSelector,
         useCases: Array<UseCase>,
@@ -255,13 +303,15 @@ class StreamSharingTest(private val implName: String, private val cameraConfig: 
         assertThat(surfaceFutureSemaphore.tryAcquire(10, TimeUnit.SECONDS)).isTrue()
     }
 
-    private fun startAndVerifyVideoRecording(videoCapture: VideoCapture<Recorder>) {
+    private fun startAndVerifyVideoRecording(videoCapture: VideoCapture<Recorder>): Int {
         val latchForVideoSaved = CountDownLatch(1)
         val latchForVideoRecording = CountDownLatch(5)
+        var finalizeError = VideoRecordEvent.Finalize.ERROR_UNKNOWN
         val videoRecordEventListener =
             Consumer<VideoRecordEvent> {
                 when (it) {
                     is VideoRecordEvent.Finalize -> {
+                        finalizeError = it.error
                         latchForVideoSaved.countDown()
                     }
                     is VideoRecordEvent.Status -> {
@@ -290,5 +340,6 @@ class StreamSharingTest(private val implName: String, private val cameraConfig: 
         } catch (ex: Exception) {
             fail("Recording has stopped, but timed out for Finalize event.")
         }
+        return finalizeError
     }
 }

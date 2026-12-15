@@ -22,6 +22,7 @@ import android.util.Rational
 import android.util.Size
 import androidx.camera.core.CameraEffect
 import androidx.camera.core.CameraEffect.PREVIEW
+import androidx.camera.core.CameraInfo
 import androidx.camera.core.impl.ImageFormatConstants.INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE
 import androidx.camera.core.impl.MutableOptionsBundle
 import androidx.camera.core.impl.UseCaseConfig
@@ -35,6 +36,7 @@ import androidx.camera.core.internal.SupportedOutputSizesSorter
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionSelector.PREFER_HIGHER_RESOLUTION_OVER_CAPTURE_RATE
 import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.camera.core.resolutionselector.ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER
 import androidx.camera.core.resolutionselector.ResolutionStrategy.FALLBACK_RULE_NONE
 import androidx.camera.core.streamsharing.ResolutionsMerger.filterOutParentSizeThatIsTooSmall
 import androidx.camera.core.streamsharing.ResolutionsMerger.filterResolutionsByAspectRatio
@@ -468,8 +470,9 @@ class ResolutionsMergerTest {
         assertThat(merger.getPreferredChildSize(SIZE_1920_1440, config)).isEqualTo(SIZE_1920_1080)
         assertThat(merger.getPreferredChildSize(SIZE_1280_960, config)).isEqualTo(SIZE_960_540)
 
-        // Act & Assert, should returns parent size when no matching.
-        assertThat(merger.getPreferredChildSize(SIZE_640_480, config)).isEqualTo(SIZE_640_480)
+        // Act & Assert, when all child sizes require upscaling and none matches parentSize's
+        // aspect ratio, crops parentSize (4:3) to the child's first-choice aspect ratio (16:9).
+        assertThat(merger.getPreferredChildSize(SIZE_640_480, config)).isEqualTo(Size(640, 360))
     }
 
     @Test
@@ -771,8 +774,569 @@ class ResolutionsMergerTest {
         assertThat(hasUpscaling(SIZE_720_720, SIZE_960_540)).isTrue()
     }
 
-    private fun createUseCaseConfig(): UseCaseConfig<*> {
-        return FakeUseCaseConfig.Builder().useCaseConfig
+    @Test
+    fun getMergedResolutions_legacyCamera_appendsSmallerFallbacksWhenMinExceedsVga() {
+        // Arrange: sm-j260mu-like LEGACY setup (4:3 sensor, 16:9 VideoCapture=[1280x720],
+        // Preview capped to qHD 960x540 with no 16:9 size).
+        val sensorSize = Size(2576, 1932)
+        val size1440x1080 = Size(1440, 1080)
+        val size1024x768 = Size(1024, 768)
+        val size800x480 = Size(800, 480)
+        val privSizes =
+            listOf(
+                size1440x1080,
+                SIZE_1280_720,
+                size1024x768,
+                SIZE_960_720,
+                size800x480,
+                SIZE_720_480,
+                SIZE_640_480,
+                SIZE_320_240,
+            )
+        val legacyCameraInfo =
+            createCameraInfo(
+                supportedResolutions = privSizes,
+                implementationType = CameraInfo.IMPLEMENTATION_TYPE_CAMERA2_LEGACY,
+            )
+        val previewConfig = createUseCaseConfig()
+        val videoConfig = createUseCaseConfig()
+        val sorter =
+            FakeSupportedOutputSizesSorter(
+                mapOf(
+                    previewConfig to listOf(size800x480, SIZE_720_480, SIZE_640_480, SIZE_320_240),
+                    videoConfig to listOf(SIZE_1280_720),
+                )
+            )
+        val merger =
+            ResolutionsMerger(
+                sensorSize,
+                legacyCameraInfo,
+                setOf(previewConfig, videoConfig),
+                sorter,
+            )
+
+        // Act & Assert: primary 1440x1080 remains first, followed by smaller sensor-ratio (4:3),
+        // fallback-ratio (16:9), and other-ratio (by FOV) candidates.
+        val parentConfig = MutableOptionsBundle.create()
+        assertThat(merger.getMergedResolutions(parentConfig))
+            .containsExactly(
+                size1440x1080,
+                size1024x768,
+                SIZE_960_720,
+                SIZE_640_480,
+                SIZE_320_240,
+                SIZE_1280_720,
+                SIZE_720_480,
+                size800x480,
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun getMergedResolutions_nonLegacyCamera_doesNotAppendSmallerFallbacks() {
+        val sensorSize = Size(2576, 1932)
+        val size1440x1080 = Size(1440, 1080)
+        val size1024x768 = Size(1024, 768)
+        val size800x480 = Size(800, 480)
+        val privSizes =
+            listOf(
+                size1440x1080,
+                SIZE_1280_720,
+                size1024x768,
+                SIZE_960_720,
+                size800x480,
+                SIZE_720_480,
+                SIZE_640_480,
+                SIZE_320_240,
+            )
+        val camera2Info =
+            createCameraInfo(
+                supportedResolutions = privSizes,
+                implementationType = CameraInfo.IMPLEMENTATION_TYPE_CAMERA2,
+            )
+        val previewConfig = createUseCaseConfig()
+        val videoConfig = createUseCaseConfig()
+        val sorter =
+            FakeSupportedOutputSizesSorter(
+                mapOf(
+                    previewConfig to listOf(size800x480, SIZE_720_480, SIZE_640_480, SIZE_320_240),
+                    videoConfig to listOf(SIZE_1280_720),
+                )
+            )
+        val merger =
+            ResolutionsMerger(sensorSize, camera2Info, setOf(previewConfig, videoConfig), sorter)
+
+        assertThat(merger.getMergedResolutions(MutableOptionsBundle.create()))
+            .containsExactly(size1440x1080)
+            .inOrder()
+    }
+
+    @Test
+    fun getMergedResolutions_legacyCamera_skipsFallbackWhenResultAlreadyIncludesVga() {
+        val sensorSize = Size(2576, 1932)
+        val size1440x1080 = Size(1440, 1080)
+        val size1024x768 = Size(1024, 768)
+        val privSizes =
+            listOf(size1440x1080, size1024x768, SIZE_960_720, SIZE_640_480, SIZE_320_240)
+        val legacyCameraInfo =
+            createCameraInfo(
+                supportedResolutions = privSizes,
+                implementationType = CameraInfo.IMPLEMENTATION_TYPE_CAMERA2_LEGACY,
+            )
+        val previewConfig = createUseCaseConfig()
+        val videoConfig = createUseCaseConfig()
+        val sorter =
+            FakeSupportedOutputSizesSorter(
+                mapOf(
+                    previewConfig to listOf(SIZE_640_480, SIZE_320_240),
+                    videoConfig to listOf(size1024x768, SIZE_960_720, SIZE_640_480),
+                )
+            )
+        val merger =
+            ResolutionsMerger(
+                sensorSize,
+                legacyCameraInfo,
+                setOf(previewConfig, videoConfig),
+                sorter,
+            )
+
+        assertThat(merger.getMergedResolutions(MutableOptionsBundle.create()))
+            .containsExactly(size1024x768, SIZE_960_720, SIZE_640_480)
+            .inOrder()
+    }
+
+    @Test
+    fun getMergedResolutions_legacyCamera_whenResultEmpty_remainsEmpty() {
+        val legacyCameraInfo =
+            createCameraInfo(
+                supportedResolutions = listOf(Size(1440, 1080), SIZE_640_480),
+                implementationType = CameraInfo.IMPLEMENTATION_TYPE_CAMERA2_LEGACY,
+            )
+        val config1 = createUseCaseConfig()
+        val config2 = createUseCaseConfig()
+        val sorter =
+            FakeSupportedOutputSizesSorter(
+                mapOf(config1 to listOf(SIZE_1280_720), config2 to emptyList())
+            )
+        val merger =
+            ResolutionsMerger(
+                Size(2576, 1932),
+                legacyCameraInfo,
+                setOf(config1, config2),
+                sorter,
+            )
+
+        assertThat(merger.getMergedResolutions(MutableOptionsBundle.create())).isEmpty()
+    }
+
+    @Test
+    fun getMergedResolutions_legacyCamera_strictLowerBoundStrategy_skipsFallback() {
+        val sensorSize = Size(2576, 1932)
+        val size1440x1080 = Size(1440, 1080)
+        val legacyCameraInfo =
+            createCameraInfo(
+                supportedResolutions = listOf(size1440x1080, SIZE_1280_720, SIZE_640_480),
+                implementationType = CameraInfo.IMPLEMENTATION_TYPE_CAMERA2_LEGACY,
+            )
+        for (rule in listOf(FALLBACK_RULE_NONE, FALLBACK_RULE_CLOSEST_HIGHER)) {
+            val strictSelector =
+                ResolutionSelector.Builder()
+                    .setResolutionStrategy(ResolutionStrategy(SIZE_1280_720, rule))
+                    .build()
+            val previewConfig = createUseCaseConfig()
+            val strictVideoConfig = createUseCaseConfig(resolutionSelector = strictSelector)
+            val sorter =
+                FakeSupportedOutputSizesSorter(
+                    mapOf(
+                        previewConfig to listOf(SIZE_640_480),
+                        strictVideoConfig to listOf(SIZE_1280_720),
+                    )
+                )
+            val merger =
+                ResolutionsMerger(
+                    sensorSize,
+                    legacyCameraInfo,
+                    setOf(previewConfig, strictVideoConfig),
+                    sorter,
+                )
+
+            // 1280x720 satisfies the strict 1280x720 lower bound (no upscaling), while 640x480
+            // is strictly smaller and must be excluded.
+            assertThat(merger.getMergedResolutions(MutableOptionsBundle.create()))
+                .containsExactly(size1440x1080, SIZE_1280_720)
+                .inOrder()
+        }
+    }
+
+    @Test
+    fun getMergedResolutions_legacyCamera_perChildStrictLowerBound_keepsSatisfyingFallbacks() {
+        val sensorSize = Size(2576, 1932)
+        val size1440x1080 = Size(1440, 1080)
+        val legacyCameraInfo =
+            createCameraInfo(
+                supportedResolutions =
+                    listOf(size1440x1080, SIZE_1280_720, SIZE_640_480, SIZE_320_240),
+                implementationType = CameraInfo.IMPLEMENTATION_TYPE_CAMERA2_LEGACY,
+            )
+        // Preview has strict lower bound 640x480; VideoCapture is flexible (1280x720).
+        // Per-child filtering must keep 640x480 (satisfies Preview) and drop 320x240 (too small).
+        for (rule in listOf(FALLBACK_RULE_NONE, FALLBACK_RULE_CLOSEST_HIGHER)) {
+            val previewSelector =
+                ResolutionSelector.Builder()
+                    .setResolutionStrategy(ResolutionStrategy(SIZE_640_480, rule))
+                    .build()
+            val previewConfig = createUseCaseConfig(resolutionSelector = previewSelector)
+            val videoConfig = createUseCaseConfig()
+            val sorter =
+                FakeSupportedOutputSizesSorter(
+                    mapOf(
+                        previewConfig to listOf(SIZE_1280_960, SIZE_640_480),
+                        videoConfig to listOf(SIZE_1280_720),
+                    )
+                )
+            val merger =
+                ResolutionsMerger(
+                    sensorSize,
+                    legacyCameraInfo,
+                    setOf(previewConfig, videoConfig),
+                    sorter,
+                )
+
+            assertThat(merger.getMergedResolutions(MutableOptionsBundle.create()))
+                .containsExactly(size1440x1080, SIZE_640_480, SIZE_1280_720)
+                .inOrder()
+        }
+    }
+
+    @Test
+    fun getMergedResolutions_legacyCamera_customOrderedResolutions_respectsAllowLowerFallback() {
+        val sensorSize = Size(2576, 1932)
+        val size1440x1080 = Size(1440, 1080)
+        val legacyCameraInfo =
+            createCameraInfo(
+                supportedResolutions = listOf(size1440x1080, SIZE_1280_720, SIZE_640_480),
+                implementationType = CameraInfo.IMPLEMENTATION_TYPE_CAMERA2_LEGACY,
+            )
+        val previewConfig = createUseCaseConfig()
+
+        // Strict custom ordered resolutions (default OPTION_ALLOW_LOWER_RESOLUTION_FALLBACK=false,
+        // e.g. QualitySelector.from(HD) or RecordingQualityFeature) must exclude sizes smaller than
+        // 1280x720 (640x480), retaining only sizes that satisfy the strict child without upscaling.
+        val strictCustomVideoConfig =
+            FakeUseCaseConfig.Builder()
+                .apply { setCustomOrderedResolutions(listOf(SIZE_1280_720)) }
+                .useCaseConfig
+        val strictMerger =
+            ResolutionsMerger(
+                sensorSize,
+                legacyCameraInfo,
+                setOf(previewConfig, strictCustomVideoConfig),
+                FakeSupportedOutputSizesSorter(
+                    mapOf(
+                        previewConfig to listOf(SIZE_640_480),
+                        strictCustomVideoConfig to listOf(SIZE_1280_720),
+                    )
+                ),
+            )
+        assertThat(strictMerger.getMergedResolutions(MutableOptionsBundle.create()))
+            .containsExactly(size1440x1080, SIZE_1280_720)
+            .inOrder()
+
+        // Flexible custom ordered resolutions (OPTION_ALLOW_LOWER_RESOLUTION_FALLBACK=true)
+        // append smaller LEGACY fallbacks.
+        val flexibleCustomVideoConfig =
+            FakeUseCaseConfig.Builder()
+                .apply {
+                    setCustomOrderedResolutions(listOf(SIZE_1280_720))
+                    mutableConfig.insertOption(
+                        UseCaseConfig.OPTION_ALLOW_LOWER_RESOLUTION_FALLBACK,
+                        true,
+                    )
+                }
+                .useCaseConfig
+        val flexibleMerger =
+            ResolutionsMerger(
+                sensorSize,
+                legacyCameraInfo,
+                setOf(previewConfig, flexibleCustomVideoConfig),
+                FakeSupportedOutputSizesSorter(
+                    mapOf(
+                        previewConfig to listOf(SIZE_640_480),
+                        flexibleCustomVideoConfig to listOf(SIZE_1280_720),
+                    )
+                ),
+            )
+        assertThat(flexibleMerger.getMergedResolutions(MutableOptionsBundle.create()))
+            .containsExactly(size1440x1080, SIZE_640_480, SIZE_1280_720)
+            .inOrder()
+    }
+
+    @Test
+    fun getMergedResolutions_legacyCamera_withParentEffectValidator_prioritizesWithinFallback() {
+        val sensorSize = Size(2576, 1932)
+        val size1440x1080 = Size(1440, 1080)
+        val size1024x768 = Size(1024, 768)
+        val legacyCameraInfo =
+            createCameraInfo(
+                supportedResolutions = listOf(size1440x1080, size1024x768, SIZE_640_480),
+                implementationType = CameraInfo.IMPLEMENTATION_TYPE_CAMERA2_LEGACY,
+            )
+        val previewConfig = createUseCaseConfig()
+        val videoConfig = createUseCaseConfig()
+        val sorter =
+            FakeSupportedOutputSizesSorter(
+                mapOf(previewConfig to listOf(SIZE_640_480), videoConfig to listOf(SIZE_1280_720))
+            )
+        val merger =
+            ResolutionsMerger(
+                sensorSize,
+                legacyCameraInfo,
+                setOf(previewConfig, videoConfig),
+                sorter,
+            )
+        val parentConfig =
+            MutableOptionsBundle.create().apply {
+                insertOption(
+                    UseCaseConfig.OPTION_EFFECT_RESOLUTION_VALIDATOR,
+                    Predicate<Size> { size -> size == SIZE_640_480 },
+                )
+            }
+
+        // Primary 1440x1080 stays first; within fallback tail, validator promotes 640x480 over
+        // 1024x768.
+        assertThat(merger.getMergedResolutions(parentConfig))
+            .containsExactly(size1440x1080, SIZE_640_480, size1024x768)
+            .inOrder()
+    }
+
+    @Test
+    fun getMergedResolutions_legacyCamera_nonStrictStrategies_appendsSmallerFallbacks() {
+        val sensorSize = Size(2576, 1932)
+        val size1440x1080 = Size(1440, 1080)
+        val legacyCameraInfo =
+            createCameraInfo(
+                supportedResolutions = listOf(size1440x1080, SIZE_1280_720, SIZE_640_480),
+                implementationType = CameraInfo.IMPLEMENTATION_TYPE_CAMERA2_LEGACY,
+            )
+        // Preview defaults to HIGHEST_AVAILABLE_STRATEGY (FALLBACK_RULE_NONE with null boundSize).
+        val previewSelector =
+            ResolutionSelector.Builder()
+                .setResolutionStrategy(ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY)
+                .build()
+        val flexibleSelector =
+            ResolutionSelector.Builder()
+                .setResolutionStrategy(
+                    ResolutionStrategy(
+                        SIZE_1280_720,
+                        ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+                    )
+                )
+                .build()
+        val previewConfig = createUseCaseConfig(resolutionSelector = previewSelector)
+        val videoConfig = createUseCaseConfig(resolutionSelector = flexibleSelector)
+        val sorter =
+            FakeSupportedOutputSizesSorter(
+                mapOf(previewConfig to listOf(SIZE_640_480), videoConfig to listOf(SIZE_1280_720))
+            )
+        val merger =
+            ResolutionsMerger(
+                sensorSize,
+                legacyCameraInfo,
+                setOf(previewConfig, videoConfig),
+                sorter,
+            )
+
+        assertThat(merger.getMergedResolutions(MutableOptionsBundle.create()))
+            .containsExactly(size1440x1080, SIZE_640_480, SIZE_1280_720)
+            .inOrder()
+    }
+
+    @Test
+    fun getMergedResolutions_legacyCamera_allChildrenPrefer16x9_prioritizes16x9InFallbackTail() {
+        val sensorSize = Size(2576, 1932)
+        val size1440x1080 = Size(1440, 1080)
+        val size1024x768 = Size(1024, 768)
+        val legacyCameraInfo =
+            createCameraInfo(
+                supportedResolutions =
+                    listOf(
+                        size1440x1080,
+                        SIZE_1280_720,
+                        size1024x768,
+                        SIZE_960_540,
+                        SIZE_640_480,
+                    ),
+                implementationType = CameraInfo.IMPLEMENTATION_TYPE_CAMERA2_LEGACY,
+            )
+        val previewConfig = createUseCaseConfig()
+        val videoConfig = createUseCaseConfig()
+        val sorter =
+            FakeSupportedOutputSizesSorter(
+                mapOf(
+                    previewConfig to listOf(SIZE_1280_720, SIZE_960_540),
+                    videoConfig to listOf(SIZE_1280_720),
+                )
+            )
+        val merger =
+            ResolutionsMerger(
+                sensorSize,
+                legacyCameraInfo,
+                setOf(previewConfig, videoConfig),
+                sorter,
+            )
+
+        // All children prefer 16:9, so primary selects 1280x720 (no sensor-ratio primary needed),
+        // and fallback tail prioritizes smaller 16:9 (960x540) ahead of smaller 4:3 (1024x768,
+        // 640x480).
+        assertThat(merger.getMergedResolutions(MutableOptionsBundle.create()))
+            .containsExactly(SIZE_1280_720, SIZE_960_540, size1024x768, SIZE_640_480)
+            .inOrder()
+    }
+
+    @Test
+    fun getMergedResolutions_legacyCamera_respectsChildResolutionFilterInFallback() {
+        val sensorSize = Size(2576, 1932)
+        val size1440x1080 = Size(1440, 1080)
+        val legacyCameraInfo =
+            createCameraInfo(
+                supportedResolutions = listOf(size1440x1080, SIZE_1280_720, SIZE_640_480),
+                implementationType = CameraInfo.IMPLEMENTATION_TYPE_CAMERA2_LEGACY,
+            )
+
+        // Filter excluding all sizes below 1280x720 must prevent 640x480 from being appended.
+        val excludeSmallSelector =
+            ResolutionSelector.Builder()
+                .setResolutionFilter { sizes, _ -> sizes.filter { it.width >= 1280 } }
+                .build()
+        val strictFilterConfig = createUseCaseConfig(resolutionSelector = excludeSmallSelector)
+        val videoConfig = createUseCaseConfig()
+        val strictMerger =
+            ResolutionsMerger(
+                sensorSize,
+                legacyCameraInfo,
+                setOf(strictFilterConfig, videoConfig),
+                FakeSupportedOutputSizesSorter(
+                    mapOf(
+                        strictFilterConfig to listOf(SIZE_1280_720),
+                        videoConfig to listOf(SIZE_1280_720),
+                    )
+                ),
+            )
+        assertThat(strictMerger.getMergedResolutions(MutableOptionsBundle.create()))
+            .containsExactly(SIZE_1280_720)
+            .inOrder()
+
+        // Filter retaining 640x480 still allows 640x480 in the fallback tail.
+        val allowVgaSelector =
+            ResolutionSelector.Builder().setResolutionFilter { sizes, _ -> sizes }.build()
+        val permissiveFilterConfig = createUseCaseConfig(resolutionSelector = allowVgaSelector)
+        val permissiveMerger =
+            ResolutionsMerger(
+                sensorSize,
+                legacyCameraInfo,
+                setOf(permissiveFilterConfig, videoConfig),
+                FakeSupportedOutputSizesSorter(
+                    mapOf(
+                        permissiveFilterConfig to listOf(SIZE_640_480),
+                        videoConfig to listOf(SIZE_1280_720),
+                    )
+                ),
+            )
+        assertThat(permissiveMerger.getMergedResolutions(MutableOptionsBundle.create()))
+            .containsExactly(size1440x1080, SIZE_640_480, SIZE_1280_720)
+            .inOrder()
+    }
+
+    @Test
+    fun getPreferredChildSize_legacyFallback4x3ParentFor16x9OnlyChild_cropsTo16x9() {
+        val sensorSize = Size(2576, 1932)
+        val legacyCameraInfo =
+            createCameraInfo(
+                supportedResolutions = listOf(Size(1440, 1080), SIZE_1280_720, SIZE_640_480),
+                implementationType = CameraInfo.IMPLEMENTATION_TYPE_CAMERA2_LEGACY,
+            )
+        val previewConfig = createUseCaseConfig()
+        val videoConfig = createUseCaseConfig()
+        val sorter =
+            FakeSupportedOutputSizesSorter(
+                mapOf(previewConfig to listOf(SIZE_640_480), videoConfig to listOf(SIZE_1280_720))
+            )
+        val merger =
+            ResolutionsMerger(
+                sensorSize,
+                legacyCameraInfo,
+                setOf(previewConfig, videoConfig),
+                sorter,
+            )
+
+        // Verify the LEGACY fallback path actually produces 640x480 as a fallback parent.
+        assertThat(merger.getMergedResolutions(MutableOptionsBundle.create()))
+            .containsExactly(Size(1440, 1080), SIZE_640_480, SIZE_1280_720)
+            .inOrder()
+
+        // Both with a 16:9 ViewPort and without a ViewPort, a 16:9-only VideoCapture child on the
+        // 4:3 640x480 fallback parent receives a 16:9 640x360 crop rather than uncropped 4:3.
+        val viewportCrop16x9 = Rect(0, 60, 640, 420)
+        val preferredWithViewport =
+            merger.getPreferredChildSize(videoConfig, viewportCrop16x9, 0, true)
+        assertThat(preferredWithViewport.cropRectBeforeScaling).isEqualTo(viewportCrop16x9)
+        assertThat(preferredWithViewport.childSizeToScale).isEqualTo(Size(640, 360))
+
+        val preferredNoViewport =
+            merger.getPreferredChildSize(videoConfig, SIZE_640_480.toRect(), 0, false)
+        assertThat(preferredNoViewport.cropRectBeforeScaling).isEqualTo(viewportCrop16x9)
+        assertThat(preferredNoViewport.childSizeToScale).isEqualTo(Size(640, 360))
+        assertThat(preferredNoViewport.originalSelectedChildSize).isEqualTo(Size(640, 360))
+
+        // With 90-degree sensor-to-buffer rotation and no ViewPort, crop rect and scaled size
+        // are rotated back to buffer coordinates while originalSelectedChildSize stays
+        // sensor-space.
+        val preferredRotated =
+            merger.getPreferredChildSize(videoConfig, Rect(0, 0, 480, 640), 90, false)
+        assertThat(preferredRotated.cropRectBeforeScaling).isEqualTo(Rect(60, 0, 420, 640))
+        assertThat(preferredRotated.childSizeToScale).isEqualTo(Size(360, 640))
+        assertThat(preferredRotated.originalSelectedChildSize).isEqualTo(Size(640, 360))
+    }
+
+    @Test
+    fun getPreferredChildSize_nonLegacyAndMod16EdgeCases_cropsOrPreservesCorrectly() {
+        val childConfig16x9 = createUseCaseConfig()
+        val childConfigMod16 = createUseCaseConfig()
+        val childConfigMixed = createUseCaseConfig()
+        val merger =
+            ResolutionsMerger(
+                SENSOR_SIZE,
+                CAMERA_INFO,
+                setOf(childConfig16x9, childConfigMod16, childConfigMixed),
+                FakeSupportedOutputSizesSorter(
+                    mapOf(
+                        childConfig16x9 to listOf(SIZE_1920_1080),
+                        childConfigMod16 to listOf(Size(1920, 1088)),
+                        childConfigMixed to listOf(SIZE_1280_720, Size(1440, 1080)),
+                    )
+                ),
+            )
+
+        // Non-LEGACY camera with parent smaller than all 16:9 child sizes (e.g. sub-group effect
+        // downscaling) center-crops to 16:9.
+        assertThat(merger.getPreferredChildSize(Size(1440, 1080), childConfig16x9))
+            .isEqualTo(Size(1440, 810))
+
+        // Mod-16 16:9 child (1920x1088) crops 640x480 to exact 640x360 (not raw 640x362).
+        assertThat(merger.getPreferredChildSize(SIZE_640_480, childConfigMod16))
+            .isEqualTo(Size(640, 360))
+
+        // Mixed ratios where a later candidate matches parent's 4:3 ratio keeps 640x480 uncropped.
+        assertThat(merger.getPreferredChildSize(SIZE_640_480, childConfigMixed))
+            .isEqualTo(SIZE_640_480)
+    }
+
+    private fun createUseCaseConfig(
+        resolutionSelector: ResolutionSelector? = null
+    ): UseCaseConfig<*> {
+        val builder = FakeUseCaseConfig.Builder()
+        resolutionSelector?.let { builder.setResolutionSelector(it) }
+        return builder.useCaseConfig
     }
 
     private fun Rect.hasMatchingAspectRatio(resolution: Size): Boolean {
@@ -1423,6 +1987,7 @@ class ResolutionsMergerTest {
         private fun createCameraInfo(
             supportedResolutions: List<Size>? = null,
             supportedHighResolutions: List<Size>? = null,
+            implementationType: String? = null,
         ): FakeCameraInfoInternal {
             val cameraInfo = FakeCameraInfoInternal()
             supportedResolutions?.let {
@@ -1431,6 +1996,7 @@ class ResolutionsMergerTest {
             supportedHighResolutions?.let {
                 cameraInfo.setSupportedHighResolutions(INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE, it)
             }
+            implementationType?.let { cameraInfo.setImplementationType(it) }
 
             return cameraInfo
         }
