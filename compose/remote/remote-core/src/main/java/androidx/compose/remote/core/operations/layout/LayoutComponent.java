@@ -419,6 +419,9 @@ public class LayoutComponent extends Component {
                 if (op instanceof DimensionInModifierOperation) {
                     ((DimensionInModifierOperation) op).setParent(this);
                 }
+                if (op instanceof DimensionModifierOperation) {
+                    ((DimensionModifierOperation) op).setParent(this);
+                }
                 if (op instanceof AlignByModifierOperation) {
                     ((AlignByModifierOperation) op).setParent(this);
                 }
@@ -443,6 +446,9 @@ public class LayoutComponent extends Component {
                     }
                     if (modifier instanceof DimensionInModifierOperation) {
                         ((DimensionInModifierOperation) modifier).setParent(this);
+                    }
+                    if (modifier instanceof DimensionModifierOperation) {
+                        ((DimensionModifierOperation) modifier).setParent(this);
                     }
                     if (modifier instanceof AlignByModifierOperation) {
                         ((AlignByModifierOperation) modifier).setParent(this);

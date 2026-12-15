@@ -121,7 +121,7 @@ public final class CompositionalLinearMeasure {
     private static void syncMainWeight(
             @NonNull DimensionModifierOperation dim, @NonNull RemoteContext rc) {
         if (dim.isDirty()) {
-            dim.updateVariables(rc);
+            dim.resolveVariables(rc);
             dim.markNotDirty();
         }
     }
