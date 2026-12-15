@@ -182,5 +182,36 @@ class RemoteEnumTest {
         assertThat(wrapper1).isNotEqualTo(separate1)
     }
 
+    @Test
+    fun booleanSelect_constantAndSameBranch() {
+        val on = RemoteEnum(Checked.On)
+        val off = RemoteEnum(Checked.Off)
+        val flag = RemoteBoolean.createNamedRemoteBoolean("flag", false)
+
+        assertThat(RemoteBoolean(true).select(on, off)).isEqualTo(on)
+        assertThat(RemoteBoolean(true).select(on, off).constantValueOrNull).isEqualTo(Checked.On)
+        assertThat(RemoteBoolean(false).select(on, off)).isEqualTo(off)
+        assertThat(RemoteBoolean(false).select(on, off).constantValueOrNull).isEqualTo(Checked.Off)
+        assertThat(flag.select(on, on)).isEqualTo(on)
+        assertThat(flag.select(on, on).constantValueOrNull).isEqualTo(Checked.On)
+    }
+
+    @Test
+    fun booleanSelect_dynamicCondition() {
+        val flag = RemoteBoolean.createNamedRemoteBoolean("flag", false)
+        val selected = flag.select(RemoteEnum(Checked.On), RemoteEnum(Checked.Off))
+        val negated = (!flag).select(RemoteEnum(Checked.On), RemoteEnum(Checked.Off))
+        val selectedId = creationState.getId(selected)
+        val negatedId = creationState.getId(negated)
+
+        makeAndPaintCoreDocument()
+        assertThat(context.getInteger(selectedId)).isEqualTo(Checked.Off.ordinal)
+        assertThat(context.getInteger(negatedId)).isEqualTo(Checked.On.ordinal)
+
+        context.loadDocument(creationState) { context.setNamedIntegerOverride("USER:flag", 1) }
+        assertThat(context.getInteger(selectedId)).isEqualTo(Checked.On.ordinal)
+        assertThat(context.getInteger(negatedId)).isEqualTo(Checked.Off.ordinal)
+    }
+
     private fun makeAndPaintCoreDocument() = context.loadDocument(creationState)
 }

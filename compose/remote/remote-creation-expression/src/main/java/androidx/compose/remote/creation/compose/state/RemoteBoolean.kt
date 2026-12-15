@@ -140,6 +140,17 @@ public sealed interface RemoteBoolean : RemoteValue<Boolean> {
     public fun select(ifTrue: RemoteDp, ifFalse: RemoteDp): RemoteDp
 
     /**
+     * If this [RemoteBoolean] evaluates to `true` then the returned value evaluates to [ifTrue]
+     * otherwise it evaluates to [ifFalse].
+     *
+     * @param T The enum type.
+     * @param ifTrue The [RemoteEnum] to be selected if this boolean is `true`.
+     * @param ifFalse The [RemoteEnum] to be selected if this boolean is `false`.
+     * @return A new [RemoteEnum] representing the conditionally selected enum value.
+     */
+    public fun <T : Enum<T>> select(ifTrue: RemoteEnum<T>, ifFalse: RemoteEnum<T>): RemoteEnum<T>
+
+    /**
      * Returns a [RemoteBoolean] that evaluates to `true` if the evaluated value of this
      * [RemoteBoolean] is equal to the evaluated value of [other].
      *
@@ -536,6 +547,11 @@ private abstract class BaseRemoteBoolean(cacheKey: RemoteStateCacheKey) :
     override fun select(ifTrue: RemoteDp, ifFalse: RemoteDp): RemoteDp {
         return RemoteDp(select(ifTrue.value, ifFalse.value))
     }
+
+    override fun <T : Enum<T>> select(
+        ifTrue: RemoteEnum<T>,
+        ifFalse: RemoteEnum<T>,
+    ): RemoteEnum<T> = RemoteEnum(select(ifTrue.intValue, ifFalse.intValue), ifTrue.enumEntries)
 
     override fun isEqualTo(other: RemoteBoolean): RemoteBoolean {
         val aConst = constantValueOrNull
