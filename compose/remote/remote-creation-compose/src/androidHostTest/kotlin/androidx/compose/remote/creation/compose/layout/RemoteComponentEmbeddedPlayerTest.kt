@@ -542,8 +542,8 @@ class RemoteComponentEmbeddedPlayerTest {
         val recordedPx = mutableMapOf<String, Float>()
 
         fun deferredRecordOwnSizeAction(): RemoteAction =
-            // Nested combinedAction ensures inner CombinedAction.toRemoteAction() executes lazily
-            // during RecordingModifier.Element.write(writer) after component start.
+            // Nested combinedAction exercises CombinedAction.toRemoteAction() without
+            // ClickableModifier unwrapping the top-level CombinedAction.
             combinedAction(
                 combinedAction(
                     object : InternalRemoteAction {

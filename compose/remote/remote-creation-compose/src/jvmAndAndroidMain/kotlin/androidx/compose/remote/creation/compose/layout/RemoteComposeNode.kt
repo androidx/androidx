@@ -21,6 +21,7 @@ import androidx.compose.remote.creation.compose.capture.LocalRemoteLayoutDirecti
 import androidx.compose.remote.creation.compose.capture.RemoteComponentTokenProvider
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.capture.RemoteDensity
+import androidx.compose.remote.creation.compose.modifier.ComponentTokenScope
 import androidx.compose.remote.creation.compose.modifier.DrawWithContentModifier
 import androidx.compose.remote.creation.compose.modifier.PaddingModifier
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
@@ -28,13 +29,11 @@ import androidx.compose.remote.creation.compose.modifier.resolveBottom
 import androidx.compose.remote.creation.compose.modifier.resolveLeft
 import androidx.compose.remote.creation.compose.modifier.resolveRight
 import androidx.compose.remote.creation.compose.modifier.resolveTop
-import androidx.compose.remote.creation.compose.state.InternalRemoteStateScope
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteStateScope
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.util.fastForEach
 import androidx.compose.remote.creation.compose.util.fastForEachReversed
-import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ComposeNode
 import androidx.compose.runtime.CompositionLocalProvider
@@ -58,21 +57,6 @@ internal abstract class RemoteComposeNode : RemoteComponentTokenProvider {
         } else {
             null
         }
-
-    internal fun attachComponentTokenFlush(
-        creationState: RemoteComposeCreationState,
-        recordingModifier: RecordingModifier,
-    ): RecordingModifier {
-        if (!supportsComponentToken || (modifier === RemoteModifier && componentToken == null)) {
-            return recordingModifier
-        }
-        return recordingModifier.then {
-            componentToken?.let { token ->
-                creationState.beginComponentContent(token)
-                creationState.endComponentContent(token)
-            }
-        }
-    }
 
     fun overriddenScope(scope: RemoteStateScope): RemoteStateScope {
         return OverriddenScope(
@@ -359,6 +343,9 @@ internal class OverriddenScope(
     override val density: RemoteDensity,
     override val layoutDirection: RemoteLayoutDirection,
     val node: RemoteComposeNode,
-) : InternalRemoteStateScope {
+) : ComponentTokenScope {
+    override val activeComponentToken: RemoteComponentToken?
+        get() = if (node.supportsComponentToken) node.componentToken else null
+
     override fun resolveComponentToken(): RemoteComponentToken? = node.getOrCreateComponentToken()
 }

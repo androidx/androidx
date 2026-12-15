@@ -22,8 +22,11 @@ import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.operations.ComponentValue
 import androidx.compose.remote.core.operations.Header
 import androidx.compose.remote.core.operations.Utils
+import androidx.compose.remote.core.operations.layout.Component
 import androidx.compose.remote.core.operations.layout.LayoutComponent
+import androidx.compose.remote.core.operations.layout.managers.BoxLayout
 import androidx.compose.remote.core.operations.layout.managers.CanvasLayout
+import androidx.compose.remote.core.operations.layout.managers.Custom
 import androidx.compose.remote.creation.RemoteComposeWriter
 import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.actions.Action as CreationAction
@@ -31,10 +34,14 @@ import androidx.compose.remote.creation.compose.action.InternalRemoteAction
 import androidx.compose.remote.creation.compose.action.hostAction
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCaptureState
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
+import androidx.compose.remote.creation.compose.capture.createTestCreationState
+import androidx.compose.remote.creation.compose.capture.writer
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.clickable
 import androidx.compose.remote.creation.compose.modifier.clip
 import androidx.compose.remote.creation.compose.modifier.size
+import androidx.compose.remote.creation.compose.modifier.toRecordingModifier
+import androidx.compose.remote.creation.compose.shapes.RemoteCircleShape
 import androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape
 import androidx.compose.remote.creation.compose.state.RemoteComponentCacheKey
 import androidx.compose.remote.creation.compose.state.RemoteStateScope
@@ -288,4 +295,51 @@ class RemoteComponentTest {
         assertThat(actionComp1).isNotEqualTo(siblingComp)
         assertThat(actionComp1).isNotEqualTo(fallback1)
     }
+
+    @Test
+    fun remoteCanvasCustom_clipCircleShape_bindsComponentValuesToCustomComponent() {
+        val profiles = RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL
+        val state = createTestCreationState(200, 200, profiles = profiles)
+        val canvasNode =
+            RemoteCanvasNode().apply {
+                modifier = RemoteModifier.size(86.rdp, 52.rdp)
+                onDraw = {
+                    val clipped = RemoteModifier.size(12.rdp).clip(RemoteCircleShape)
+                    remoteCanvas.custom("clipped_custom", modifier = clipped)
+                }
+            }
+        state.writer.root { canvasNode.render(state, RemoteCanvas(state)) }
+
+        val canvas = state.inflate<CanvasLayout>()
+        val custom = canvas.singleChild<Custom>()
+        assertThat(custom.componentValueIds()).containsExactly(custom.componentId)
+        assertThat(canvas.componentValueIds()).isEmpty()
+    }
+
+    @Test
+    fun toRecordingModifier_withoutOverriddenScope_bindsComponentValuesToTargetComponent() {
+        val state = createTestCreationState(200, 200, profiles = RcProfiles.PROFILE_ANDROIDX)
+        val clipped = RemoteModifier.size(24.rdp).clip(RemoteCircleShape)
+
+        with(state.writer) {
+            root {
+                box(state.toRecordingModifier(RemoteModifier.size(100.rdp)), 0, 0) {
+                    box(state.toRecordingModifier(clipped))
+                }
+            }
+        }
+
+        val outerBox = state.inflate<BoxLayout>()
+        val innerBox = outerBox.singleChild<BoxLayout>()
+        assertThat(innerBox.componentValueIds()).containsExactly(innerBox.componentId)
+        assertThat(outerBox.componentValueIds()).isEmpty()
+    }
+
+    private inline fun <reified T> RemoteComposeCaptureState.inflate(): T =
+        CoreDocument().apply { initFromBuffer(writer.buffer) }.rootLayoutComponent!!.singleChild()
+
+    private inline fun <reified T> Component.singleChild(): T = list.filterIsInstance<T>().single()
+
+    private fun Component.componentValueIds(): Set<Int> =
+        list.filterIsInstance<ComponentValue>().mapTo(mutableSetOf()) { it.componentId }
 }

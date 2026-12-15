@@ -36,9 +36,10 @@ public fun combinedAction(vararg actions: RemoteAction): RemoteAction = Combined
 internal class CombinedAction(public vararg val actions: RemoteAction) : RemoteAction {
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public override fun RemoteStateScope.toRemoteAction(): CreationAction {
+        val creationActions = Array(actions.size) { with(actions[it]) { toRemoteAction() } }
         return CreationAction { writer ->
-            for (action in actions) {
-                with(action) { toRemoteAction().write(writer) }
+            for (action in creationActions) {
+                action.write(writer)
             }
         }
     }

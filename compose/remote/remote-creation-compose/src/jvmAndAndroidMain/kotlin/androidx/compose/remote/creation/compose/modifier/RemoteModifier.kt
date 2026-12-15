@@ -20,7 +20,8 @@ import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.RcPlatformServices.LogCategory
 import androidx.compose.remote.creation.compose.capture.RemoteComposeWriterAdapter
 import androidx.compose.remote.creation.compose.capture.platform
-import androidx.compose.remote.creation.compose.layout.OverriddenScope
+import androidx.compose.remote.creation.compose.layout.RemoteComponentToken
+import androidx.compose.remote.creation.compose.state.InternalRemoteStateScope
 import androidx.compose.remote.creation.compose.state.RemoteStateScope
 import androidx.compose.remote.creation.compose.state.creationState
 import androidx.compose.remote.creation.modifiers.RecordingModifier
@@ -160,9 +161,13 @@ public sealed interface RemoteModifier {
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteStateScope.toRecordingModifier(modifier: RemoteModifier): RecordingModifier {
-    val recordingModifier = with(modifier) { toRecordingModifier() }
-    val overriddenScope = this as? OverriddenScope ?: return recordingModifier
-    return overriddenScope.node.attachComponentTokenFlush(creationState, recordingModifier)
+    val tokenScope = this as? ComponentTokenScope ?: StandaloneComponentTokenScope(this)
+    val recordingModifier = with(modifier) { tokenScope.toRecordingModifier() }
+    val token = tokenScope.activeComponentToken ?: return recordingModifier
+    return recordingModifier.then {
+        creationState.beginComponentContent(token)
+        creationState.endComponentContent(token)
+    }
 }
 
 /**
@@ -287,4 +292,17 @@ internal class CombinedRemoteModifier(
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public inline fun <reified T : RemoteModifier.Element> RemoteModifier.find(): T? {
     return this.foldIn<T?>(null) { result, element -> result ?: element as? T }
+}
+
+internal interface ComponentTokenScope : InternalRemoteStateScope {
+    val activeComponentToken: RemoteComponentToken?
+}
+
+private class StandaloneComponentTokenScope(override val parentScope: RemoteStateScope) :
+    ComponentTokenScope, RemoteStateScope by parentScope {
+    override var activeComponentToken: RemoteComponentToken? = null
+        private set
+
+    override fun resolveComponentToken(): RemoteComponentToken =
+        activeComponentToken ?: RemoteComponentToken().also { activeComponentToken = it }
 }
