@@ -409,10 +409,7 @@ internal fun testCreationState(
             }
         ),
 ): RemoteComposeCreationState =
-    RemoteComposeCreationState().apply {
-        this.document = document
-        this.remoteDensity = remoteDensity
-    }
+    RemoteComposeCreationState(remoteDensity).apply { this.document = document }
 
 class TestRemoteContext : RemoteContext() {
     private class VarName(val name: String, val id: Int, val type: Int)

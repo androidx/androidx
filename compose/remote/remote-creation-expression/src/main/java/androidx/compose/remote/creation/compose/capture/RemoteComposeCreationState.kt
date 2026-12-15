@@ -51,9 +51,10 @@ public interface RemoteDocumentScope {
 
 /** Base state for remote creation, holding expression caches and variable ID mappings. */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public open class RemoteComposeCreationState : RemoteDocumentScope {
+public open class RemoteComposeCreationState(
+    public val remoteDensity: RemoteDensity = RemoteDensity.Host
+) : RemoteDocumentScope {
     public override lateinit var document: RemoteDocumentWriter
-    public open lateinit var remoteDensity: RemoteDensity
 
     /**
      * Ids of float expressions already written to [document], keyed by their lowered RPN array and
