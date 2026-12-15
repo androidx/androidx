@@ -21,6 +21,7 @@ import com.android.tools.lint.checks.infrastructure.TestFile
 import com.android.tools.lint.checks.infrastructure.TestFiles.java
 import com.android.tools.lint.checks.infrastructure.TestFiles.kotlin
 import com.android.tools.lint.checks.infrastructure.TestLintTask.lint
+import com.android.tools.lint.checks.infrastructure.TestMode
 import org.junit.Test
 
 class KeepRuleDetectorTest {
@@ -1702,7 +1703,7 @@ class KeepRuleDetectorTest {
             .run()
             .expect(
                 """
-        src/com/example/keeptest/NavArgs.kt:39: Error: This method calls fromBundle() reflectively, so it should be annotated with @UsesReflectionToAccessMethod(...) [ReflectionWithoutKeepAnnotations]
+        src/com/example/keeptest/NavArgs.kt:39: Error: This method calls com.example.keeptest.NavArgs.fromBundle() reflectively, so it should be annotated with @UsesReflectionToAccessMethod(...) [ReflectionWithoutKeepAnnotations]
                         args = method.invoke(null, arguments) as Args
                                       ~~~~~~
         1 error
@@ -1712,7 +1713,7 @@ class KeepRuleDetectorTest {
             .window(1)
             .expectFixDiffs(
                 """
-        Fix for src/com/example/keeptest/NavArgs.kt line 39: Annotate with @UsesReflectionToAccessMethod:
+        Autofix for src/com/example/keeptest/NavArgs.kt line 39: Annotate with @UsesReflectionToAccessMethod:
         @@ -3,2 +3,3 @@
          import android.util.ArrayMap
         +import androidx.annotation.keep.UsesReflectionToAccessMethod
@@ -1720,7 +1721,7 @@ class KeepRuleDetectorTest {
         @@ -25,2 +26,8 @@
              override val value: Args
         +        @UsesReflectionToAccessMethod(
-        +            className = [TODO()]|,
+        +            classConstant = NavArgs::class,
         +            methodName = "fromBundle",
         +            parameterTypes = [SavedState::class],
         +            returnType = NavArgs::class
@@ -4181,6 +4182,210 @@ class KeepRuleDetectorTest {
                 @@ -17,0 +18,4 @@
                 +    @UsesReflectionToConstruct(
                 +        classConstant = EntryProvider::class,
+                +        parameterTypes = []
+                +    )
+                """
+            )
+    }
+
+    @Test
+    fun testUnboundedGenericTypeParameterNotEmittedAsClassName() {
+        // Regression test for b/561694640 (findAndInstantiateDatabaseImpl-style unbounded <T, C>
+        // cast `as Class<T>`): must never emit `className = "T"` or `classConstant = T::class`.
+        lint()
+            .issues(KeepRuleDetector.ISSUE)
+            .files(
+                kotlin(
+                        """
+                    package test.pkg
+
+                    class DatabaseLoader {
+                        fun <T, C> findAndInstantiateDatabaseImpl(
+                            klass: Class<C>,
+                            suffix: String = "_Impl",
+                        ): T {
+                            val fullPackage: String = klass.`package`?.name ?: ""
+                            val name: String = klass.canonicalName!!
+                            val postPackageName =
+                                if (fullPackage.isEmpty()) name else name.substring(fullPackage.length + 1)
+                            val implName = postPackageName.replace('.', '_') + suffix
+                            val fullClassName =
+                                if (fullPackage.isEmpty()) implName else "${'$'}fullPackage.${'$'}implName"
+                            @Suppress("UNCHECKED_CAST")
+                            val aClass = Class.forName(fullClassName, true, klass.classLoader) as Class<T>
+                            return aClass.getDeclaredConstructor().newInstance()
+                        }
+
+                        @Suppress("UNCHECKED_CAST")
+                        fun <T> loadUnboundedClass(name: String): Class<T> {
+                            return Class.forName(name) as Class<T>
+                        }
+                    }
+                    """
+                    )
+                    .indented(),
+                *usesReflectionStubs,
+            )
+            // TestMode.TYPE_ALIAS hoists `as Class<T>` to a top-level typealias referencing
+            // out-of-scope function type parameter `T`.
+            .skipTestModes(TestMode.TYPE_ALIAS)
+            .run()
+            .expect(
+                """
+                src/test/pkg/DatabaseLoader.kt:17: Error: This method calls <init>() reflectively, so it should be annotated with @UsesReflectionToConstruct(...) [ReflectionWithoutKeepAnnotations]
+                        return aClass.getDeclaredConstructor().newInstance()
+                                                               ~~~~~~~~~~~
+                src/test/pkg/DatabaseLoader.kt:22: Error: This method calls code reflectively, so it should be annotated with @UsesReflectionToAccessMethod(...) [ReflectionWithoutKeepAnnotations]
+                        return Class.forName(name) as Class<T>
+                                     ~~~~~~~
+                2 errors
+                """
+            )
+            .expectFixDiffs(
+                """
+                Fix for src/test/pkg/DatabaseLoader.kt line 17: Annotate with @UsesReflectionToConstruct:
+                @@ -1,0 +2 @@
+                +import androidx.annotation.keep.UsesReflectionToConstruct
+                @@ -3,0 +5,4 @@
+                +    @UsesReflectionToConstruct(
+                +        className = [TODO()]|,
+                +        parameterTypes = []
+                +    )
+                """
+            )
+    }
+
+    @Test
+    fun testLowLevelAndKClassReceiverNotLeakedOrSilenced() {
+        // Receivers typed Class<KClass<*>>, Class<Unit>, Class<Nothing>, Class<Any>, and
+        // Class<List<*>> must neither leak KClass/Unit/Nothing as concrete targets nor be silently
+        // suppressed as platform classes — all should emit a TODO() fix.
+        // Primitive parameter literals (int.class / Void.TYPE) must keep working.
+        lint()
+            .issues(KeepRuleDetector.ISSUE)
+            .files(
+                kotlin(
+                        """
+                    package test.pkg
+
+                    import kotlin.reflect.KClass
+
+                    class LowLevelReceivers {
+                        fun onKClass(c: Class<KClass<*>>) {
+                            c.getDeclaredMethod("foo")
+                        }
+
+                        fun onUnit(c: Class<Unit>) {
+                            c.getDeclaredMethod("foo")
+                        }
+
+                        fun onNothing(c: Class<Nothing>) {
+                            c.getDeclaredMethod("foo")
+                        }
+
+                        fun onAny(c: Class<Any>) {
+                            c.getDeclaredMethod("foo")
+                        }
+
+                        fun onList(c: Class<List<*>>) {
+                            c.getDeclaredMethod("foo")
+                        }
+                    }
+                    """
+                    )
+                    .indented(),
+                java(
+                        """
+                    package test.pkg;
+
+                    public class JavaObjectAndPrimitives {
+                        public void onObject(Class<Object> c) throws Exception {
+                            c.getDeclaredMethod("foo", int.class, Void.TYPE);
+                        }
+                    }
+                    """
+                    )
+                    .indented(),
+                *usesReflectionStubs,
+            )
+            .run()
+            .expect(
+                """
+                src/test/pkg/JavaObjectAndPrimitives.java:5: Error: This method calls foo() reflectively, so it should be annotated with @UsesReflectionToAccessMethod(...) [ReflectionWithoutKeepAnnotations]
+                        c.getDeclaredMethod("foo", int.class, Void.TYPE);
+                          ~~~~~~~~~~~~~~~~~
+                src/test/pkg/LowLevelReceivers.kt:7: Error: This method calls foo() reflectively, so it should be annotated with @UsesReflectionToAccessMethod(...) [ReflectionWithoutKeepAnnotations]
+                        c.getDeclaredMethod("foo")
+                          ~~~~~~~~~~~~~~~~~
+                src/test/pkg/LowLevelReceivers.kt:11: Error: This method calls foo() reflectively, so it should be annotated with @UsesReflectionToAccessMethod(...) [ReflectionWithoutKeepAnnotations]
+                        c.getDeclaredMethod("foo")
+                          ~~~~~~~~~~~~~~~~~
+                src/test/pkg/LowLevelReceivers.kt:15: Error: This method calls foo() reflectively, so it should be annotated with @UsesReflectionToAccessMethod(...) [ReflectionWithoutKeepAnnotations]
+                        c.getDeclaredMethod("foo")
+                          ~~~~~~~~~~~~~~~~~
+                src/test/pkg/LowLevelReceivers.kt:19: Error: This method calls foo() reflectively, so it should be annotated with @UsesReflectionToAccessMethod(...) [ReflectionWithoutKeepAnnotations]
+                        c.getDeclaredMethod("foo")
+                          ~~~~~~~~~~~~~~~~~
+                src/test/pkg/LowLevelReceivers.kt:23: Error: This method calls foo() reflectively, so it should be annotated with @UsesReflectionToAccessMethod(...) [ReflectionWithoutKeepAnnotations]
+                        c.getDeclaredMethod("foo")
+                          ~~~~~~~~~~~~~~~~~
+                6 errors
+                """
+            )
+            .expectFixDiffs(
+                """
+                Fix for src/test/pkg/JavaObjectAndPrimitives.java line 5: Annotate with @UsesReflectionToAccessMethod:
+                @@ -1,0 +2 @@
+                +import androidx.annotation.keep.UsesReflectionToAccessMethod;
+                @@ -3,0 +5,5 @@
+                +    @UsesReflectionToAccessMethod(
+                +        className = "[TODO]|",
+                +        methodName = "foo",
+                +        parameterTypes = {int.class, void.class}
+                +    )
+                Fix for src/test/pkg/LowLevelReceivers.kt line 7: Annotate with @UsesReflectionToAccessMethod:
+                @@ -2,0 +3 @@
+                +import androidx.annotation.keep.UsesReflectionToAccessMethod
+                @@ -5,0 +7,5 @@
+                +    @UsesReflectionToAccessMethod(
+                +        className = [TODO()]|,
+                +        methodName = "foo",
+                +        parameterTypes = []
+                +    )
+                Fix for src/test/pkg/LowLevelReceivers.kt line 11: Annotate with @UsesReflectionToAccessMethod:
+                @@ -2,0 +3 @@
+                +import androidx.annotation.keep.UsesReflectionToAccessMethod
+                @@ -9,0 +11,5 @@
+                +    @UsesReflectionToAccessMethod(
+                +        className = [TODO()]|,
+                +        methodName = "foo",
+                +        parameterTypes = []
+                +    )
+                Fix for src/test/pkg/LowLevelReceivers.kt line 15: Annotate with @UsesReflectionToAccessMethod:
+                @@ -2,0 +3 @@
+                +import androidx.annotation.keep.UsesReflectionToAccessMethod
+                @@ -13,0 +15,5 @@
+                +    @UsesReflectionToAccessMethod(
+                +        className = [TODO()]|,
+                +        methodName = "foo",
+                +        parameterTypes = []
+                +    )
+                Fix for src/test/pkg/LowLevelReceivers.kt line 19: Annotate with @UsesReflectionToAccessMethod:
+                @@ -2,0 +3 @@
+                +import androidx.annotation.keep.UsesReflectionToAccessMethod
+                @@ -17,0 +19,5 @@
+                +    @UsesReflectionToAccessMethod(
+                +        className = [TODO()]|,
+                +        methodName = "foo",
+                +        parameterTypes = []
+                +    )
+                Fix for src/test/pkg/LowLevelReceivers.kt line 23: Annotate with @UsesReflectionToAccessMethod:
+                @@ -2,0 +3 @@
+                +import androidx.annotation.keep.UsesReflectionToAccessMethod
+                @@ -21,0 +23,5 @@
+                +    @UsesReflectionToAccessMethod(
+                +        className = [TODO()]|,
+                +        methodName = "foo",
                 +        parameterTypes = []
                 +    )
                 """
