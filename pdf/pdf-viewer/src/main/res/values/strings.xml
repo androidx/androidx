@@ -257,6 +257,12 @@
     <!-- String for pdf form widget type - Signature -->
     <string name="form_widget_type_signature">"Signature"</string>
 
+    <!-- Content description of the button that closes the page thumbnail sidebar. -->
+    <string name="desc_close_thumbnails">Close page thumbnails</string>
+
+    <!-- Accessibility label for the page thumbnail sidebar itself. -->
+    <string name="desc_thumbnail_sidebar">Page thumbnails</string>
+
     <string name="discard_changes_dialog_title">Discard changes?</string>
     <string name="discard_changes_dialog_message">Your changes are not saved.</string>
     <string name="keep_editing_button">Keep Editing</string>
