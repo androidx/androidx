@@ -27,7 +27,6 @@ import androidx.compose.remote.creation.compose.capture.PaintTracker
 import androidx.compose.remote.creation.compose.capture.PendingOp
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCaptureState
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
-import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.prepareModifiers
 import androidx.compose.remote.creation.compose.state.InternalRemoteStateScope
@@ -70,8 +69,6 @@ public class RemoteCanvas(
 
     override val layoutDirection: RemoteLayoutDirection
         get() = creationState.layoutDirection
-
-    public val creationDisplayInfo: RemoteCreationDisplayInfo = creationState.creationDisplayInfo
 
     internal val tracker: PaintTracker = PaintTracker()
 

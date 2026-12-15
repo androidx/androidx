@@ -47,7 +47,6 @@ public open class RemoteComposeCaptureState : RemoteComposeCreationState, Intern
             super<RemoteComposeCreationState>.document = value
         }
 
-    public val creationDisplayInfo: RemoteCreationDisplayInfo
     public val profile: Profile
     public final override val density: RemoteDensity
         get() = remoteDensity
@@ -68,51 +67,59 @@ public open class RemoteComposeCaptureState : RemoteComposeCreationState, Intern
         get() = profile.platform
 
     public constructor(
+        profile: Profile,
+        writer: RemoteDocumentWriter,
+        remoteDensity: RemoteDensity,
+        layoutDirection: RemoteLayoutDirection = RemoteLayoutDirection.Ltr,
+    ) : super() {
+        this.profile = profile
+        this.document = writer
+        this.remoteDensity = remoteDensity
+        this.layoutDirection = layoutDirection
+        this.densityBehavior = RemoteDensityBehavior(writer.densityBehavior)
+    }
+
+    public constructor(
+        profile: Profile,
+        writer: RemoteComposeWriter,
+        remoteDensity: RemoteDensity,
+        layoutDirection: RemoteLayoutDirection = RemoteLayoutDirection.Ltr,
+    ) : this(
+        profile,
+        RemoteComposeWriterAdapter(writer),
+        remoteDensity,
+        layoutDirection,
+    )
+
+    public constructor(
         creationDisplayInfo: RemoteCreationDisplayInfo,
         profile: Profile,
         writerCallback: Any?,
         remoteDensity: RemoteDensity = RemoteDensity.from(creationDisplayInfo),
         layoutDirection: RemoteLayoutDirection = RemoteLayoutDirection.Ltr,
-    ) : super() {
-        this.creationDisplayInfo = creationDisplayInfo
-        this.profile = profile
-        document =
-            RemoteComposeWriterAdapter(
-                profile.create(creationDisplayInfo.toCreationDisplayInfo(), writerCallback)
-            )
-        this.remoteDensity = remoteDensity
-        this.layoutDirection = layoutDirection
-        this.densityBehavior = creationDisplayInfo.densityBehavior
-    }
+    ) : this(
+        profile,
+        profile.create(creationDisplayInfo.toCreationDisplayInfo(), writerCallback),
+        remoteDensity,
+        layoutDirection,
+    )
 
     public constructor(
         creationDisplayInfo: RemoteCreationDisplayInfo,
         contentDescription: String?,
         profile: Profile,
-    ) : super() {
-        this.creationDisplayInfo = creationDisplayInfo
-        this.profile = profile
-        document =
-            RemoteComposeWriterAdapter(
-                profile.create(creationDisplayInfo.toCreationDisplayInfo(), null)
-            )
-        this.remoteDensity = RemoteDensity.from(creationDisplayInfo)
-        this.layoutDirection = RemoteLayoutDirection.Ltr
-        this.densityBehavior = creationDisplayInfo.densityBehavior
-    }
+    ) : this(creationDisplayInfo, profile, writerCallback = null)
 
     public constructor(
         creationDisplayInfo: RemoteCreationDisplayInfo,
         profile: Profile,
         writer: RemoteDocumentWriter,
-    ) : super() {
-        this.creationDisplayInfo = creationDisplayInfo
-        this.profile = profile
-        this.document = writer
-        this.remoteDensity = RemoteDensity.from(creationDisplayInfo)
-        this.layoutDirection = RemoteLayoutDirection.Ltr
-        this.densityBehavior = creationDisplayInfo.densityBehavior
-    }
+    ) : this(
+        profile,
+        writer,
+        RemoteDensity.from(creationDisplayInfo),
+        RemoteLayoutDirection.Ltr,
+    )
 
     public constructor(
         creationDisplayInfo: RemoteCreationDisplayInfo,
@@ -120,10 +127,6 @@ public open class RemoteComposeCaptureState : RemoteComposeCreationState, Intern
         writer: RemoteComposeWriter,
     ) : this(creationDisplayInfo, profile, RemoteComposeWriterAdapter(writer))
 }
-
-@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public val RemoteComposeCreationState.creationDisplayInfo: RemoteCreationDisplayInfo
-    get() = (this as RemoteComposeCaptureState).creationDisplayInfo
 
 @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public val RemoteComposeCreationState.profile: Profile

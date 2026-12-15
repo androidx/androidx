@@ -19,7 +19,8 @@ package androidx.compose.remote.creation.compose.modifier
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.remote.core.CoreDocument
-import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
+import androidx.compose.remote.creation.CreationDisplayInfo
+import androidx.compose.remote.creation.compose.capture.RemoteComposeCaptureState
 import androidx.compose.remote.creation.compose.capture.createTestCreationState
 import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
 import androidx.compose.remote.creation.compose.state.rdp
@@ -208,17 +209,17 @@ class PaddingModifierTest {
     @Test
     fun padding_rtlLayoutDirection_swapsStartAndEnd() {
         val ltrState =
-            RemoteComposeCreationState(
-                creationDisplayInfo = creationState.creationDisplayInfo,
+            RemoteComposeCaptureState(
                 profile = creationState.profile,
-                writerCallback = null,
+                writer = creationState.profile.create(CreationDisplayInfo(1, 1, 160), null),
+                remoteDensity = creationState.remoteDensity,
                 layoutDirection = RemoteLayoutDirection.Ltr,
             )
         val rtlState =
-            RemoteComposeCreationState(
-                creationDisplayInfo = creationState.creationDisplayInfo,
+            RemoteComposeCaptureState(
                 profile = creationState.profile,
-                writerCallback = null,
+                writer = creationState.profile.create(CreationDisplayInfo(1, 1, 160), null),
+                remoteDensity = creationState.remoteDensity,
                 layoutDirection = RemoteLayoutDirection.Rtl,
             )
         val modifier =

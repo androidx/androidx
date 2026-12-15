@@ -124,14 +124,6 @@ class RemoteCanvasCaptureTest {
         )
 
     @Test
-    fun creationDisplayInfo() {
-        assertThat(remoteCanvas.creationDisplayInfo.width).isEqualTo(WIDTH)
-        assertThat(remoteCanvas.creationDisplayInfo.height).isEqualTo(HEIGHT)
-        assertThat(remoteCanvas.creationDisplayInfo.density).isEqualTo(1f)
-        assertThat(remoteCanvas.creationDisplayInfo.fontScale).isEqualTo(1f)
-    }
-
-    @Test
     fun remotePaint() {
         val paint = RemotePaint {
             colorFilter =
