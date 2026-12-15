@@ -74,6 +74,8 @@ import org.junit.runners.Parameterized
 class ComposeTestAppActivityLeakTest(activityClass: Class<out Activity>) :
     TestAppActivityLeakTest(activityClass) {
 
+    override val focusDrainActivityClass: Class<out Activity> = EmptyActivity::class.java
+
     @get:Rule
     val permissionRule: GrantPermissionRule =
         GrantPermissionRule.grant(
@@ -98,13 +100,6 @@ class ComposeTestAppActivityLeakTest(activityClass: Class<out Activity>) :
         assumeFalse(
             "Known failure (b/562997152, b/567785342): RotateToLookAtUserActivity native SplitEngine crash on teardown",
             activityClass == RotateToLookAtUserActivity::class.java,
-        )
-        // TODO(b/562639564): Remove once Activity leak in MovableActivity and ResizablePanel is
-        // fixed.
-        assumeFalse(
-            "Known failure (b/562639564): Activity leak on destroy",
-            activityClass == MovableActivity::class.java ||
-                activityClass == ResizablePanel::class.java,
         )
     }
 

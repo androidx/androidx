@@ -33,23 +33,63 @@ abstract class TestAppActivityLeakTest(activityClass: Class<out Activity>) :
      */
     protected open val requiresSplitEngine: Boolean = false
 
+    /**
+     * Optional lightweight [Activity] in the target app package launched after finishing
+     * [activityClass] so `InputMethodManager.mCurRootView` switches to the new window and releases
+     * the finished Activity.
+     */
+    protected open val focusDrainActivityClass: Class<out Activity>? = null
+
     @Test
     @XrDeviceTest
     fun activity_doesNotLeak() {
         val weakActivityRef = WeakReference(startActivity())
 
-        // Finish the Activity to close it
+        // Finish the Activity and wait for destruction so its windows cannot steal focus back
         instrumentation.runOnMainSync { weakActivityRef.get()?.finish() }
+        weakActivityRef.waitUntilDestroyed()
 
-        // Wait for the main thread to be idle again
-        instrumentation.waitForIdleSync()
-
-        assertGarbageCollected(weakActivityRef)
+        // Launch a drain Activity, if set, so InputMethodManager releases the finished one.
+        val drainActivity =
+            focusDrainActivityClass?.takeIf { it != activityClass }?.let { startActivity(it) }
+        try {
+            // Keep drainActivity focused during GC so InputMethodManager switches mCurRootView
+            drainActivity?.waitForWindowFocus()
+            assertGarbageCollected(weakActivityRef)
+        } finally {
+            // Close drainActivity even if the leak check fails
+            drainActivity?.finishAndWaitUntilDestroyed()
+        }
 
         if (requiresSplitEngine) {
             // TODO(b/552839023): Platform issue during rapid spatial renderer teardown and
             // re-initialization.
             sleep(200)
+        }
+    }
+
+    private fun Activity.waitForWindowFocus() {
+        waitUntil(description = "${this::class.java.simpleName} to gain window focus") {
+            var hasFocus = false
+            instrumentation.runOnMainSync { hasFocus = hasWindowFocus() }
+            hasFocus
+        }
+    }
+
+    private fun WeakReference<Activity>.waitUntilDestroyed() {
+        waitUntilDestroyed(activityClass.simpleName) { get()?.isDestroyed ?: true }
+    }
+
+    private fun Activity.finishAndWaitUntilDestroyed() {
+        instrumentation.runOnMainSync { finish() }
+        waitUntilDestroyed(this::class.java.simpleName) { isDestroyed }
+    }
+
+    private fun waitUntilDestroyed(name: String, isDestroyed: () -> Boolean) {
+        waitUntil(description = "$name to be destroyed") {
+            var destroyed = false
+            instrumentation.runOnMainSync { destroyed = isDestroyed() }
+            destroyed
         }
     }
 }
