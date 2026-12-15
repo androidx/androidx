@@ -274,6 +274,12 @@ object SensorPatternUtil {
             "Redmi 8 front camera does not support reliable solid color test patterns",
             isRedmi8FrontCamera(cameraInfo),
         )
+        // Skip for b/596144374: Samsung Galaxy A01 front camera hits an mm-camera SOF freeze and
+        // camera daemon crash on RED/BLUE solid color test patterns.
+        assumeFalse(
+            "Samsung Galaxy A01 front camera does not support reliable solid color test patterns",
+            isSamsungGalaxyA01FrontCamera(cameraInfo),
+        )
 
         with(Camera2InteropUtil.Camera2CameraInfoWrapper.from(implName, cameraInfo)) {
             val availableTestPatterns = getCameraCharacteristic(SENSOR_AVAILABLE_TEST_PATTERN_MODES)
@@ -506,6 +512,16 @@ object SensorPatternUtil {
                 Build.MODEL.equals("Redmi 8", ignoreCase = true) ||
                 Build.MODEL.equals("Redmi 8A", ignoreCase = true)
         return isRedmi8 && cameraInfo.lensFacing == CameraSelector.LENS_FACING_FRONT
+    }
+
+    private fun isSamsungGalaxyA01FrontCamera(cameraInfo: CameraInfo): Boolean {
+        val isSamsung =
+            Build.BRAND.equals("samsung", ignoreCase = true) ||
+                Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+        val isGalaxyA01 =
+            Build.DEVICE.equals("a01q", ignoreCase = true) ||
+                Build.MODEL.equals("SM-A015M", ignoreCase = true)
+        return isSamsung && isGalaxyA01 && cameraInfo.lensFacing == CameraSelector.LENS_FACING_FRONT
     }
 }
 
