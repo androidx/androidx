@@ -117,6 +117,10 @@ keys used by core runtime consumers:
 | :--- | :--- | :--- |
 | `FOCUSED` | `1` | Component focus state (`0` unfocused, `1` focused). Used by `FocusManager`. |
 | `PROPERTY_PRESSED` | `2` | Component pressed state (`1` while pressed, `0` otherwise). Maintained by `ClickModifierOperation2`. |
+| `CAN_FOCUS` | `34` | Whether a component can receive focus (`0` false, `1` true). Used by `FocusManager`. |
+| `FOCUS_NEXT_ID`..`FOCUS_DOWN_ID` | `35`..`40` | Custom directional focus target component IDs (`NEXT`, `PREVIOUS`, `LEFT`, `RIGHT`, `UP`, `DOWN`), or `FocusManager.FOCUS_CANCEL_ID` (`Integer.MIN_VALUE`) to cancel focus movement. |
+| `FOCUS_ON_ENTER_ANY_ID`..`FOCUS_ON_ENTER_EXIT_ID` | `41`..`49` | Custom `onEnter` target component IDs (`ANY`, `NEXT`, `PREVIOUS`, `LEFT`, `RIGHT`, `UP`, `DOWN`, `ENTER`, `EXIT`), or `Integer.MIN_VALUE` (`FOCUS_CANCEL_ID`) to cancel entry. When `FOCUS_ON_ENTER_ANY_ID` is present, direction-specific keys are ignored. |
+| `FOCUS_ON_EXIT_ANY_ID`..`FOCUS_ON_EXIT_EXIT_ID` | `50`..`58` | Custom `onExit` target component IDs (`ANY`, `NEXT`, `PREVIOUS`, `LEFT`, `RIGHT`, `UP`, `DOWN`, `ENTER`, `EXIT`), or `Integer.MIN_VALUE` (`FOCUS_CANCEL_ID`) to cancel exit. When `FOCUS_ON_EXIT_ANY_ID` is present, direction-specific keys are ignored. |
 
 ## Inflation and playback
 

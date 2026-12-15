@@ -72,6 +72,20 @@ public class FocusManager {
         void onClearOwnerFocus();
 
         /**
+         * Returns whether an external focus target outside the document may be available in {@code
+         * direction} before {@link #onMoveOwnerFocus(int)} is invoked.
+         *
+         * <p>Defaults to {@code true} so callbacks implementing {@link #onMoveOwnerFocus(int)}
+         * directly allow ancestor {@code onExit} interception before handing focus off to the host.
+         *
+         * @param direction one of the {@link FocusDirection} constants
+         * @return {@code true} if focus may hand off to an external target in {@code direction}
+         */
+        default boolean canMoveOwnerFocus(int direction) {
+            return true;
+        }
+
+        /**
          * Requests the host View to move focus outside the document in {@code direction} when no
          * internal focus target exists in that direction.
          *
@@ -103,6 +117,53 @@ public class FocusManager {
 
     /** Integer value representing {@code true} for {@link PropertyKeys#CAN_FOCUS}. */
     public static final int CAN_FOCUS_TRUE = 1;
+
+    /**
+     * Sentinel target component ID ({@link Integer#MIN_VALUE}) used in focus traversal properties
+     * to stop focus from changing (equivalent to Compose {@code FocusRequester.Cancel}).
+     *
+     * <p>Uses {@link Integer#MIN_VALUE} (matching {@code ExploreByTouchHelper.INVALID_ID}) so it
+     * avoids colliding with document-defined positive component IDs, {@code 0} / {@code -1} unset
+     * and self sentinels, and runtime auto-generated negative component IDs starting at {@code -2}.
+     */
+    public static final int FOCUS_CANCEL_ID = Integer.MIN_VALUE;
+
+    /** Result code indicating no focus target was found in the requested direction. */
+    public static final int MOVE_RESULT_NOT_FOUND = 0;
+
+    /** Result code indicating focus moved (directly or via custom enter/exit redirection). */
+    public static final int MOVE_RESULT_MOVED = 1;
+
+    /**
+     * Result code indicating focus movement was cancelled (for example via {@link #FOCUS_CANCEL_ID}
+     * or a failed custom target redirect).
+     */
+    public static final int MOVE_RESULT_CANCELLED = 2;
+
+    /** Outcome of attempting to assign focus to a candidate component during search. */
+    enum FocusAssignResult {
+        /** Focus was granted (directly or via custom enter/exit redirect). */
+        GRANTED,
+        /** Entry into a target group was cancelled via {@code onEnter = CANCEL} (may skip). */
+        CANCELLED_ON_ENTER,
+        /**
+         * Exit was cancelled, a custom redirect failed, or owner focus was rejected (stop
+         * searching immediately).
+         */
+        STOPPED
+    }
+
+    /** Outcome of a focus search traversal. */
+    enum SearchResult {
+        MOVED,
+        STOPPED,
+        NOT_FOUND
+    }
+
+    /** Callback receiving candidate focusable components during 1D or 2D search. */
+    interface FocusCandidateConsumer {
+        @NonNull FocusAssignResult onCandidate(@NonNull Component candidate);
+    }
 
     private final @NonNull CoreDocument mDocument;
     private @Nullable Component mFocusedComponent = null;
@@ -233,7 +294,9 @@ public class FocusManager {
      */
     public boolean requestFocus(
             @NonNull RemoteContext context, int targetComponentId, int direction) {
-        if (!mHasFocusableContent || !FocusDirection.isValid(direction)) {
+        if (!mHasFocusableContent
+                || !FocusDirection.isValid(direction)
+                || targetComponentId == FOCUS_CANCEL_ID) {
             return false;
         }
         RootLayoutComponent root = mDocument.getRootLayoutComponent();
@@ -247,18 +310,14 @@ public class FocusManager {
             return false;
         }
 
-        Component nextComponent =
-                resolveCustomFocusTarget(context, root, targetComponentId, direction);
-        if (nextComponent == null || !containsReference(focusTargets, nextComponent)) {
-            return false;
-        }
-
-        Map<Component, List<PropertyBundleLookupOperation>> focusedLookups = new HashMap<>();
-        collectFocusedLookups(mDocument.getOperations(), focusedLookups);
-
-        Component currentComponent = findCurrentlyFocusedComponent(focusTargets);
-
-        return applyFocusChange(context, focusedLookups, currentComponent, nextComponent);
+        return requestFocusInternal(
+                context,
+                root,
+                focusTargets,
+                targetComponentId,
+                direction,
+                new ArrayList<>(),
+                new ArrayList<>());
     }
 
     /**
@@ -314,12 +373,16 @@ public class FocusManager {
      * component in the document and notifies the {@link OwnerFocusCallback} to clear host view
      * focus.
      *
-     * <p>{@code forced} is accepted for wire and API parity with {@code focusProperties.onExit}
-     * cancellation, which is not yet implemented; focus is currently cleared unconditionally.
+     * <p>When {@code forced} is {@code false}, strict ancestors of the currently focused component
+     * are checked bottom-up for custom {@code onExit} properties using {@link FocusDirection#EXIT}:
+     * an ancestor specifying {@link #FOCUS_CANCEL_ID} vetoes clearing focus, and an ancestor
+     * specifying a target component ID redirects focus to that target instead of clearing. When
+     * {@code forced} is {@code true}, {@code onExit} properties are bypassed and focus is cleared
+     * unconditionally.
      *
      * @param context evaluation context holding property lookup variable states
-     * @param forced whether to force clearing focus
-     * @return {@code true} if any component's focus state was cleared
+     * @param forced whether to bypass ancestor {@code onExit} interception and force clearing focus
+     * @return {@code true} if an active component's focus state was cleared
      */
     public boolean clearFocus(@NonNull RemoteContext context, boolean forced) {
         return clearFocus(context, forced, /* clearOwnerFocus= */ true);
@@ -329,14 +392,18 @@ public class FocusManager {
      * Clears {@link PropertyKeys#FOCUSED} to {@link #FOCUSED_FALSE} on any currently focused
      * component in the document.
      *
-     * <p>{@code forced} is accepted for wire and API parity with {@code focusProperties.onExit}
-     * cancellation, which is not yet implemented; focus is currently cleared unconditionally.
+     * <p>When {@code forced} is {@code false}, strict ancestors of the currently focused component
+     * are checked bottom-up for custom {@code onExit} properties using {@link FocusDirection#EXIT}:
+     * an ancestor specifying {@link #FOCUS_CANCEL_ID} vetoes clearing focus, and an ancestor
+     * specifying a target component ID redirects focus to that target instead of clearing. When
+     * {@code forced} is {@code true}, {@code onExit} properties are bypassed and focus is cleared
+     * unconditionally.
      *
      * @param context evaluation context holding property lookup variable states
-     * @param forced whether to force clearing focus
+     * @param forced whether to bypass ancestor {@code onExit} interception and force clearing focus
      * @param clearOwnerFocus if {@code true}, invokes {@link
      *     OwnerFocusCallback#onClearOwnerFocus()} on the registered callback
-     * @return {@code true} if any component's focus state was cleared
+     * @return {@code true} if an active component's focus state was cleared
      */
     public boolean clearFocus(
             @NonNull RemoteContext context, boolean forced, boolean clearOwnerFocus) {
@@ -344,9 +411,29 @@ public class FocusManager {
             return false;
         }
         Component previousTracked = mFocusedComponent;
+        RootLayoutComponent root = mDocument.getRootLayoutComponent();
+
+        if (!forced && root != null && previousTracked != null && canFocus(previousTracked)) {
+            ArrayList<Component> focusTargets = new ArrayList<>();
+            collectFocusTargetComponents(context, root, focusTargets);
+            if (containsReference(focusTargets, previousTracked)) {
+                SearchResult exitResult =
+                        performCustomExitOnAncestors(
+                                context,
+                                root,
+                                focusTargets,
+                                previousTracked,
+                                FocusDirection.EXIT,
+                                new ArrayList<>(),
+                                new ArrayList<>());
+                if (exitResult != SearchResult.NOT_FOUND) {
+                    return false;
+                }
+            }
+        }
+
         mFocusedComponent = null;
 
-        RootLayoutComponent root = mDocument.getRootLayoutComponent();
         boolean hadActiveFocused = false;
         int prevComponentId = -1;
         if (previousTracked != null) {
@@ -407,7 +494,61 @@ public class FocusManager {
      * @return {@code true} if focus was updated
      */
     public boolean moveFocus(@NonNull RemoteContext context, int direction, boolean wrapAround) {
+        return moveFocusInternal(context, direction, wrapAround, /* sourceBounds= */ null)
+                == MOVE_RESULT_MOVED;
+    }
+
+    /**
+     * Moves focus within the document and returns a detailed outcome distinguishing between moving
+     * focus ({@link #MOVE_RESULT_MOVED}), reaching a boundary with no candidate ({@link
+     * #MOVE_RESULT_NOT_FOUND}), and explicit cancellation ({@link #MOVE_RESULT_CANCELLED}).
+     *
+     * @param context evaluation context holding property lookup variable states
+     * @param direction one of the {@link FocusDirection} constants
+     * @param wrapAround whether 1D traversal wraps around at the ends
+     * @return one of {@link #MOVE_RESULT_MOVED}, {@link #MOVE_RESULT_NOT_FOUND}, or {@link
+     *     #MOVE_RESULT_CANCELLED}
+     */
+    public int moveFocusWithResult(
+            @NonNull RemoteContext context, int direction, boolean wrapAround) {
         return moveFocusInternal(context, direction, wrapAround, /* sourceBounds= */ null);
+    }
+
+    /**
+     * Checks whether any strict ancestor of the currently focused component intercepts focus
+     * leaving the document in {@code direction} (for example, before an Android host View hands
+     * focus off to an external sibling view).
+     *
+     * @param context evaluation context holding property lookup variable states
+     * @param direction one of the {@link FocusDirection} constants
+     * @return {@link #MOVE_RESULT_MOVED} if an ancestor redirected focus, {@link
+     *     #MOVE_RESULT_CANCELLED} if an ancestor cancelled exit (or its redirect failed), or {@link
+     *     #MOVE_RESULT_NOT_FOUND} if no ancestor intercepted exit
+     */
+    public int interceptFocusExit(@NonNull RemoteContext context, int direction) {
+        if (!mHasFocusableContent || !FocusDirection.isValid(direction)) {
+            return MOVE_RESULT_NOT_FOUND;
+        }
+        RootLayoutComponent root = mDocument.getRootLayoutComponent();
+        if (root == null) {
+            return MOVE_RESULT_NOT_FOUND;
+        }
+        ArrayList<Component> focusTargets = new ArrayList<>();
+        collectFocusTargetComponents(context, root, focusTargets);
+        Component currentComponent = findCurrentlyFocusedComponent(focusTargets);
+        if (currentComponent == null) {
+            return MOVE_RESULT_NOT_FOUND;
+        }
+        SearchResult exitResult =
+                performCustomExitOnAncestors(
+                        context,
+                        root,
+                        focusTargets,
+                        currentComponent,
+                        direction,
+                        new ArrayList<>(),
+                        new ArrayList<>());
+        return toMoveResult(exitResult);
     }
 
     /**
@@ -423,10 +564,11 @@ public class FocusManager {
      */
     public boolean moveFocus(
             @NonNull RemoteContext context, int direction, float @Nullable [] sourceBounds) {
-        return moveFocusInternal(context, direction, /* wrapAround= */ true, sourceBounds);
+        return moveFocusInternal(context, direction, /* wrapAround= */ true, sourceBounds)
+                == MOVE_RESULT_MOVED;
     }
 
-    private boolean moveFocusInternal(
+    private int moveFocusInternal(
             @NonNull RemoteContext context,
             int direction,
             boolean wrapAround,
@@ -436,68 +578,503 @@ public class FocusManager {
         boolean isEnter = direction == FocusDirection.ENTER;
         boolean isExit = direction == FocusDirection.EXIT;
         if (!mHasFocusableContent || (!is1d && !is2d && !isEnter && !isExit)) {
-            return false;
+            return MOVE_RESULT_NOT_FOUND;
         }
         RootLayoutComponent root = mDocument.getRootLayoutComponent();
         if (root == null) {
-            return false;
+            return MOVE_RESULT_NOT_FOUND;
         }
 
         ArrayList<Component> focusTargets = new ArrayList<>();
         collectFocusTargetComponents(context, root, focusTargets);
         if (focusTargets.isEmpty()) {
-            return false;
+            return MOVE_RESULT_NOT_FOUND;
         }
 
         Component currentComponent = findCurrentlyFocusedComponent(focusTargets);
+        ArrayList<Component> processingEnter = new ArrayList<>();
+        ArrayList<Component> processingExit = new ArrayList<>();
 
-        Component nextComponent;
         Integer customTargetId =
                 currentComponent != null && (is1d || is2d)
                         ? getCustomFocusTargetId(currentComponent, direction)
                         : null;
         if (customTargetId != null) {
-            nextComponent = resolveCustomFocusTarget(context, root, customTargetId, direction);
-        } else if (isEnter) {
-            Component container = currentComponent != null ? currentComponent : root;
-            nextComponent =
-                    TwoDimensionalFocusSearch.findChildForFocusEnter(
-                            context, container, FocusDirection.ENTER);
-        } else if (isExit) {
-            nextComponent =
-                    currentComponent != null
-                            ? findFocusableAncestor(context, currentComponent)
-                            : null;
-        } else if (is2d) {
-            nextComponent =
-                    TwoDimensionalFocusSearch.findNextComponent(
-                            context, root, currentComponent, direction, sourceBounds);
-        } else {
-            nextComponent =
-                    OneDimensionalFocusSearch.findNextComponent(
-                            focusTargets, currentComponent, direction, /* wrapAround= */ false);
+            if (customTargetId == FOCUS_CANCEL_ID) {
+                return MOVE_RESULT_CANCELLED;
+            }
+            boolean moved =
+                    requestFocusInternal(
+                            context,
+                            root,
+                            focusTargets,
+                            customTargetId,
+                            direction,
+                            processingEnter,
+                            processingExit);
+            return moved ? MOVE_RESULT_MOVED : MOVE_RESULT_CANCELLED;
         }
 
-        if (nextComponent == null && customTargetId == null && (is1d || is2d)) {
-            if (currentComponent != null
-                    && mOwnerFocusCallback != null
-                    && mOwnerFocusCallback.onMoveOwnerFocus(direction)) {
-                return true;
+        FocusCandidateConsumer candidateConsumer =
+                candidate ->
+                        assignFocus(
+                                context,
+                                root,
+                                focusTargets,
+                                candidate,
+                                direction,
+                                processingEnter,
+                                processingExit);
+
+        if (isEnter) {
+            Component container = currentComponent != null ? currentComponent : root;
+            Integer customEnterId = getCustomEnterTargetId(container, FocusDirection.ENTER);
+            if (customEnterId != null) {
+                if (customEnterId == FOCUS_CANCEL_ID) {
+                    return MOVE_RESULT_CANCELLED;
+                }
+                processingEnter.add(container);
+                try {
+                    boolean moved =
+                            requestFocusInternal(
+                                    context,
+                                    root,
+                                    focusTargets,
+                                    customEnterId,
+                                    FocusDirection.ENTER,
+                                    processingEnter,
+                                    processingExit);
+                    return moved ? MOVE_RESULT_MOVED : MOVE_RESULT_CANCELLED;
+                } finally {
+                    processingEnter.remove(processingEnter.size() - 1);
+                }
             }
-            if (is1d && wrapAround) {
-                nextComponent =
-                        OneDimensionalFocusSearch.findNextComponent(
-                                focusTargets, currentComponent, direction, /* wrapAround= */ true);
+            return toMoveResult(
+                    TwoDimensionalFocusSearch.searchChildForFocusEnter(
+                            context, container, FocusDirection.ENTER, candidateConsumer));
+        }
+
+        if (isExit) {
+            if (currentComponent == null) {
+                return MOVE_RESULT_NOT_FOUND;
+            }
+            Integer customExitId = getCustomExitTargetId(currentComponent, FocusDirection.EXIT);
+            if (customExitId != null) {
+                if (customExitId == FOCUS_CANCEL_ID) {
+                    return MOVE_RESULT_CANCELLED;
+                }
+                processingExit.add(currentComponent);
+                try {
+                    boolean moved =
+                            requestFocusInternal(
+                                    context,
+                                    root,
+                                    focusTargets,
+                                    customExitId,
+                                    FocusDirection.ENTER,
+                                    processingEnter,
+                                    processingExit);
+                    return moved ? MOVE_RESULT_MOVED : MOVE_RESULT_CANCELLED;
+                } finally {
+                    processingExit.remove(processingExit.size() - 1);
+                }
+            }
+            Component ancestor = findFocusableAncestor(context, currentComponent);
+            if (ancestor == null) {
+                return MOVE_RESULT_NOT_FOUND;
+            }
+            FocusAssignResult assignResult =
+                    assignFocus(
+                            context,
+                            root,
+                            focusTargets,
+                            ancestor,
+                            FocusDirection.EXIT,
+                            processingEnter,
+                            processingExit);
+            return assignResult == FocusAssignResult.GRANTED
+                    ? MOVE_RESULT_MOVED
+                    : MOVE_RESULT_CANCELLED;
+        }
+
+        SearchResult searchResult =
+                is2d
+                        ? TwoDimensionalFocusSearch.searchNextComponent(
+                                context,
+                                root,
+                                currentComponent,
+                                direction,
+                                sourceBounds,
+                                candidateConsumer)
+                        : OneDimensionalFocusSearch.searchNextComponent(
+                                focusTargets, currentComponent, direction, candidateConsumer);
+
+        if (searchResult == SearchResult.MOVED) {
+            return MOVE_RESULT_MOVED;
+        }
+        if (searchResult == SearchResult.STOPPED) {
+            return MOVE_RESULT_CANCELLED;
+        }
+
+        if (currentComponent != null && mOwnerFocusCallback != null) {
+            if (hasCustomExitOnAncestors(currentComponent, direction, processingExit)) {
+                if (mOwnerFocusCallback.canMoveOwnerFocus(direction)) {
+                    SearchResult exitResult =
+                            performCustomExitOnAncestors(
+                                    context,
+                                    root,
+                                    focusTargets,
+                                    currentComponent,
+                                    direction,
+                                    processingEnter,
+                                    processingExit);
+                    if (exitResult == SearchResult.MOVED) {
+                        return MOVE_RESULT_MOVED;
+                    }
+                    if (exitResult == SearchResult.STOPPED) {
+                        return MOVE_RESULT_CANCELLED;
+                    }
+                }
+            } else if (mOwnerFocusCallback.onMoveOwnerFocus(direction)) {
+                return MOVE_RESULT_MOVED;
             }
         }
-        if (nextComponent == null || !containsReference(focusTargets, nextComponent)) {
+
+        if (is1d && wrapAround && currentComponent != null) {
+            SearchResult exitResult =
+                    performCustomExitOnAncestors(
+                            context,
+                            root,
+                            focusTargets,
+                            currentComponent,
+                            direction,
+                            processingEnter,
+                            processingExit);
+            if (exitResult == SearchResult.MOVED) {
+                return MOVE_RESULT_MOVED;
+            }
+            if (exitResult == SearchResult.STOPPED) {
+                return MOVE_RESULT_CANCELLED;
+            }
+            return toMoveResult(
+                    OneDimensionalFocusSearch.searchWrapAround(
+                            focusTargets, currentComponent, direction, candidateConsumer));
+        }
+
+        return MOVE_RESULT_NOT_FOUND;
+    }
+
+    private static int toMoveResult(@NonNull SearchResult result) {
+        if (result == SearchResult.MOVED) {
+            return MOVE_RESULT_MOVED;
+        }
+        if (result == SearchResult.STOPPED) {
+            return MOVE_RESULT_CANCELLED;
+        }
+        return MOVE_RESULT_NOT_FOUND;
+    }
+
+    private boolean requestFocusInternal(
+            @NonNull RemoteContext context,
+            @NonNull RootLayoutComponent root,
+            @NonNull List<Component> focusTargets,
+            int targetComponentId,
+            int direction,
+            @NonNull List<Component> processingEnter,
+            @NonNull List<Component> processingExit) {
+        if (targetComponentId == FOCUS_CANCEL_ID) {
             return false;
+        }
+        Component target = findVisibleComponentById(context, root, targetComponentId);
+        if (target == null) {
+            return false;
+        }
+        if (canFocus(target)) {
+            return assignFocus(
+                            context,
+                            root,
+                            focusTargets,
+                            target,
+                            direction,
+                            processingEnter,
+                            processingExit)
+                    == FocusAssignResult.GRANTED;
+        }
+        if (isDeactivatedFocusNode(target) || hasCustomEnter(target, direction)) {
+            if (hasCustomEnter(target, direction) && !containsReference(processingEnter, target)) {
+                Component current = findCurrentlyFocusedComponent(focusTargets);
+                FocusAssignResult customResult =
+                        performCustomExitAndEnter(
+                                context,
+                                root,
+                                focusTargets,
+                                current,
+                                target,
+                                direction,
+                                /* includeTargetInEnter= */ true,
+                                processingEnter,
+                                processingExit);
+                if (customResult != null) {
+                    return customResult == FocusAssignResult.GRANTED;
+                }
+            }
+            ArrayList<Component> directFocusable = new ArrayList<>();
+            collectDirectFocusableChildren(context, target, directFocusable);
+            if (!directFocusable.isEmpty()) {
+                SearchResult childResult =
+                        TwoDimensionalFocusSearch.searchChildForFocusEnter(
+                                context,
+                                target,
+                                direction,
+                                candidate ->
+                                        assignFocus(
+                                                context,
+                                                root,
+                                                focusTargets,
+                                                candidate,
+                                                direction,
+                                                processingEnter,
+                                                processingExit));
+                return childResult == SearchResult.MOVED;
+            }
+        }
+        return false;
+    }
+
+    private @NonNull FocusAssignResult assignFocus(
+            @NonNull RemoteContext context,
+            @NonNull RootLayoutComponent root,
+            @NonNull List<Component> focusTargets,
+            @NonNull Component target,
+            int direction,
+            @NonNull List<Component> processingEnter,
+            @NonNull List<Component> processingExit) {
+        if (!containsReference(focusTargets, target)) {
+            return FocusAssignResult.STOPPED;
+        }
+
+        Component current = findCurrentlyFocusedComponent(focusTargets);
+        if (current != target) {
+            FocusAssignResult customResult =
+                    performCustomExitAndEnter(
+                            context,
+                            root,
+                            focusTargets,
+                            current,
+                            target,
+                            direction,
+                            /* includeTargetInEnter= */ false,
+                            processingEnter,
+                            processingExit);
+            if (customResult != null) {
+                return customResult;
+            }
         }
 
         Map<Component, List<PropertyBundleLookupOperation>> focusedLookups = new HashMap<>();
         collectFocusedLookups(mDocument.getOperations(), focusedLookups);
+        Component currentForApply = findCurrentlyFocusedComponent(focusTargets);
+        return applyFocusChange(context, focusedLookups, currentForApply, target)
+                ? FocusAssignResult.GRANTED
+                : FocusAssignResult.STOPPED;
+    }
 
-        return applyFocusChange(context, focusedLookups, currentComponent, nextComponent);
+    private @Nullable FocusAssignResult performCustomExitAndEnter(
+            @NonNull RemoteContext context,
+            @NonNull RootLayoutComponent root,
+            @NonNull List<Component> focusTargets,
+            @Nullable Component current,
+            @NonNull Component target,
+            int direction,
+            boolean includeTargetInEnter,
+            @NonNull List<Component> processingEnter,
+            @NonNull List<Component> processingExit) {
+        ArrayList<Component> currentAncestors = collectStrictAncestors(current);
+        ArrayList<Component> targetAncestors = collectStrictAncestors(target);
+
+        ArrayList<Component> exited = new ArrayList<>();
+        ArrayList<Component> entered = new ArrayList<>();
+
+        if (current != null && containsReference(currentAncestors, target)) {
+            // Moving up from descendant `current` to ancestor `target`.
+            for (int i = 0; i < currentAncestors.size(); i++) {
+                Component ancestor = currentAncestors.get(i);
+                if (ancestor == target) {
+                    break;
+                }
+                exited.add(ancestor);
+            }
+            if (includeTargetInEnter) {
+                entered.add(target);
+            }
+        } else if (current != null && containsReference(targetAncestors, current)) {
+            // Moving down from focusable ancestor `current` into descendant `target`.
+            entered.add(current);
+            int idx = indexOfReference(targetAncestors, current);
+            for (int i = idx - 1; i >= 0; i--) {
+                entered.add(targetAncestors.get(i));
+            }
+            if (includeTargetInEnter) {
+                entered.add(target);
+            }
+        } else {
+            // General case (including current == null): find lowest common ancestor.
+            Component lca = null;
+            for (int i = 0; i < currentAncestors.size(); i++) {
+                Component ancestor = currentAncestors.get(i);
+                if (containsReference(targetAncestors, ancestor)) {
+                    lca = ancestor;
+                    break;
+                }
+                exited.add(ancestor);
+            }
+            int lcaIndexInTarget =
+                    lca != null ? indexOfReference(targetAncestors, lca) : targetAncestors.size();
+            for (int i = lcaIndexInTarget - 1; i >= 0; i--) {
+                entered.add(targetAncestors.get(i));
+            }
+            if (includeTargetInEnter) {
+                entered.add(target);
+            }
+        }
+
+        // Phase 1: Exiting ancestors (bottom-up, innermost exited ancestor first).
+        for (int i = 0; i < exited.size(); i++) {
+            Component ancestor = exited.get(i);
+            if (containsReference(processingExit, ancestor)) {
+                continue;
+            }
+            Integer exitTargetId = getCustomExitTargetId(ancestor, direction);
+            if (exitTargetId != null) {
+                if (exitTargetId == FOCUS_CANCEL_ID) {
+                    return FocusAssignResult.STOPPED;
+                }
+                processingExit.add(ancestor);
+                try {
+                    boolean redirected =
+                            requestFocusInternal(
+                                    context,
+                                    root,
+                                    focusTargets,
+                                    exitTargetId,
+                                    FocusDirection.ENTER,
+                                    processingEnter,
+                                    processingExit);
+                    return redirected ? FocusAssignResult.GRANTED : FocusAssignResult.STOPPED;
+                } finally {
+                    processingExit.remove(processingExit.size() - 1);
+                }
+            }
+        }
+
+        // Phase 2: Entering ancestors (top-down, outermost entered ancestor first).
+        for (int i = 0; i < entered.size(); i++) {
+            Component ancestor = entered.get(i);
+            if (containsReference(processingEnter, ancestor)) {
+                continue;
+            }
+            Integer enterTargetId = getCustomEnterTargetId(ancestor, direction);
+            if (enterTargetId != null) {
+                if (enterTargetId == FOCUS_CANCEL_ID) {
+                    return FocusAssignResult.CANCELLED_ON_ENTER;
+                }
+                processingEnter.add(ancestor);
+                try {
+                    boolean redirected =
+                            requestFocusInternal(
+                                    context,
+                                    root,
+                                    focusTargets,
+                                    enterTargetId,
+                                    FocusDirection.ENTER,
+                                    processingEnter,
+                                    processingExit);
+                    return redirected ? FocusAssignResult.GRANTED : FocusAssignResult.STOPPED;
+                } finally {
+                    processingEnter.remove(processingEnter.size() - 1);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static boolean hasCustomExitOnAncestors(
+            @NonNull Component current, int direction, @NonNull List<Component> processingExit) {
+        ArrayList<Component> ancestors = collectStrictAncestors(current);
+        for (int i = 0; i < ancestors.size(); i++) {
+            Component ancestor = ancestors.get(i);
+            if (containsReference(processingExit, ancestor)) {
+                continue;
+            }
+            if (getCustomExitTargetId(ancestor, direction) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private @NonNull SearchResult performCustomExitOnAncestors(
+            @NonNull RemoteContext context,
+            @NonNull RootLayoutComponent root,
+            @NonNull List<Component> focusTargets,
+            @NonNull Component current,
+            int direction,
+            @NonNull List<Component> processingEnter,
+            @NonNull List<Component> processingExit) {
+        ArrayList<Component> ancestors = collectStrictAncestors(current);
+        for (int i = 0; i < ancestors.size(); i++) {
+            Component ancestor = ancestors.get(i);
+            if (containsReference(processingExit, ancestor)) {
+                continue;
+            }
+            Integer exitTargetId = getCustomExitTargetId(ancestor, direction);
+            if (exitTargetId != null) {
+                if (exitTargetId == FOCUS_CANCEL_ID) {
+                    return SearchResult.STOPPED;
+                }
+                processingExit.add(ancestor);
+                try {
+                    boolean redirected =
+                            requestFocusInternal(
+                                    context,
+                                    root,
+                                    focusTargets,
+                                    exitTargetId,
+                                    FocusDirection.ENTER,
+                                    processingEnter,
+                                    processingExit);
+                    return redirected ? SearchResult.MOVED : SearchResult.STOPPED;
+                } finally {
+                    processingExit.remove(processingExit.size() - 1);
+                }
+            }
+        }
+        return SearchResult.NOT_FOUND;
+    }
+
+    private static @NonNull ArrayList<Component> collectStrictAncestors(
+            @Nullable Component component) {
+        ArrayList<Component> ancestors = new ArrayList<>();
+        if (component == null) {
+            return ancestors;
+        }
+        Component parent = component.getParent();
+        while (parent != null) {
+            ancestors.add(parent);
+            parent = parent.getParent();
+        }
+        return ancestors;
+    }
+
+    private static int indexOfReference(
+            @NonNull List<Component> components, @NonNull Component target) {
+        for (int i = 0; i < components.size(); i++) {
+            if (components.get(i) == target) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private @Nullable Component findCurrentlyFocusedComponent(
@@ -548,38 +1125,16 @@ public class FocusManager {
         return true;
     }
 
-    private @Nullable Component resolveCustomFocusTarget(
-            @NonNull RemoteContext context,
-            @NonNull RootLayoutComponent root,
-            int targetId,
-            int direction) {
-        Component target = findVisibleComponentById(context, root, targetId);
-        if (target == null) {
-            return null;
-        }
-        if (canFocus(target)) {
-            return target;
-        }
-        if (isDeactivatedFocusNode(target)) {
-            // Target is a deactivated focus group: resolve to best eligible descendant.
-            return TwoDimensionalFocusSearch.findChildForFocusEnter(context, target, direction);
-        }
-        return null;
-    }
-
     private static boolean containsReference(
             @NonNull List<Component> components, @NonNull Component target) {
-        for (int i = 0; i < components.size(); i++) {
-            if (components.get(i) == target) {
-                return true;
-            }
-        }
-        return false;
+        return indexOfReference(components, target) != -1;
     }
 
     private static @Nullable Component findVisibleComponentById(
             @NonNull RemoteContext context, @NonNull Component root, int targetId) {
-        if (targetId == -1 || !Component.Visibility.isVisible(root.getMeasureVisibility(context))) {
+        if (targetId == -1
+                || targetId == FOCUS_CANCEL_ID
+                || !Component.Visibility.isVisible(root.getMeasureVisibility(context))) {
             return null;
         }
         return findVisibleDescendantById(context, root, targetId);
@@ -748,6 +1303,82 @@ public class FocusManager {
                 return null;
         }
         return bundle.getValue(propertyKey);
+    }
+
+    static @Nullable Integer getCustomEnterTargetId(@NonNull Component component, int direction) {
+        PropertyBundleModifierOperation bundle = component.getPropertyBundle();
+        if (bundle == null) {
+            return null;
+        }
+        Integer anyTarget = bundle.getValue(PropertyKeys.FOCUS_ON_ENTER_ANY_ID);
+        if (anyTarget != null) {
+            return anyTarget;
+        }
+        int propertyKey = getEnterPropertyKey(direction);
+        return propertyKey != -1 ? bundle.getValue(propertyKey) : null;
+    }
+
+    static @Nullable Integer getCustomExitTargetId(@NonNull Component component, int direction) {
+        PropertyBundleModifierOperation bundle = component.getPropertyBundle();
+        if (bundle == null) {
+            return null;
+        }
+        Integer anyTarget = bundle.getValue(PropertyKeys.FOCUS_ON_EXIT_ANY_ID);
+        if (anyTarget != null) {
+            return anyTarget;
+        }
+        int propertyKey = getExitPropertyKey(direction);
+        return propertyKey != -1 ? bundle.getValue(propertyKey) : null;
+    }
+
+    private static boolean hasCustomEnter(@NonNull Component component, int direction) {
+        return getCustomEnterTargetId(component, direction) != null;
+    }
+
+    private static int getEnterPropertyKey(int direction) {
+        switch (direction) {
+            case FocusDirection.NEXT:
+                return PropertyKeys.FOCUS_ON_ENTER_NEXT_ID;
+            case FocusDirection.PREVIOUS:
+                return PropertyKeys.FOCUS_ON_ENTER_PREVIOUS_ID;
+            case FocusDirection.LEFT:
+                return PropertyKeys.FOCUS_ON_ENTER_LEFT_ID;
+            case FocusDirection.RIGHT:
+                return PropertyKeys.FOCUS_ON_ENTER_RIGHT_ID;
+            case FocusDirection.UP:
+                return PropertyKeys.FOCUS_ON_ENTER_UP_ID;
+            case FocusDirection.DOWN:
+                return PropertyKeys.FOCUS_ON_ENTER_DOWN_ID;
+            case FocusDirection.ENTER:
+                return PropertyKeys.FOCUS_ON_ENTER_ENTER_ID;
+            case FocusDirection.EXIT:
+                return PropertyKeys.FOCUS_ON_ENTER_EXIT_ID;
+            default:
+                return -1;
+        }
+    }
+
+    private static int getExitPropertyKey(int direction) {
+        switch (direction) {
+            case FocusDirection.NEXT:
+                return PropertyKeys.FOCUS_ON_EXIT_NEXT_ID;
+            case FocusDirection.PREVIOUS:
+                return PropertyKeys.FOCUS_ON_EXIT_PREVIOUS_ID;
+            case FocusDirection.LEFT:
+                return PropertyKeys.FOCUS_ON_EXIT_LEFT_ID;
+            case FocusDirection.RIGHT:
+                return PropertyKeys.FOCUS_ON_EXIT_RIGHT_ID;
+            case FocusDirection.UP:
+                return PropertyKeys.FOCUS_ON_EXIT_UP_ID;
+            case FocusDirection.DOWN:
+                return PropertyKeys.FOCUS_ON_EXIT_DOWN_ID;
+            case FocusDirection.ENTER:
+                return PropertyKeys.FOCUS_ON_EXIT_ENTER_ID;
+            case FocusDirection.EXIT:
+                return PropertyKeys.FOCUS_ON_EXIT_EXIT_ID;
+            default:
+                return -1;
+        }
     }
 
     private static boolean containsFocusableComponent(
