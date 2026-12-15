@@ -2885,6 +2885,42 @@ class CompositionTests {
     }
 
     @Test
+    fun testRemember_OrderingInTailSlotsWithNodes() = compositionTest {
+        val events = mutableListOf<String>()
+        var count by mutableIntStateOf(2)
+
+        compose {
+            repeat(count) { index ->
+                Linear(onRelease = { events.add("release:Linear<$index>") }) {
+                    remember<RememberObserver> {
+                        object : RememberObserver {
+                            override fun onRemembered() {
+                                events.add("remember:$index")
+                            }
+
+                            override fun onForgotten() {
+                                events.add("forget:$index")
+                            }
+
+                            override fun onAbandoned() {
+                                events.add("abandon:$index")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        assertEquals(listOf("remember:0", "remember:1"), events)
+        events.clear()
+
+        count = 1
+        advance()
+
+        assertEquals(listOf("forget:1", "release:Linear<1>"), events)
+    }
+
+    @Test
     fun testCompoundKeyHashCodeStaysTheSameAfterRecompositions() = compositionTest {
         val outerKeys = mutableListOf<CompositeKeyHashCode>()
         val innerKeys = mutableListOf<CompositeKeyHashCode>()

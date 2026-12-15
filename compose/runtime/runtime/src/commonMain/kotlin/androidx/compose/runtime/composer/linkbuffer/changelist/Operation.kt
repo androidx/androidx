@@ -375,7 +375,7 @@ internal sealed class Operation(
                 tailSlots = tailSlotCount,
             ) { _, _, value ->
                 when (value) {
-                    is ComposeNodeLifecycleCallback -> value.onRelease()
+                    is ComposeNodeLifecycleCallback -> rememberManager.releasing(value)
                     is RememberObserverHolder -> rememberManager.forgetting(value)
                     is RecomposeScopeImpl -> value.release()
                 }
