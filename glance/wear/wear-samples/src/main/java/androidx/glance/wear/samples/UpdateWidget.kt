@@ -40,8 +40,8 @@ import androidx.glance.wear.WearWidgetData
 import androidx.glance.wear.WearWidgetDocument
 import androidx.glance.wear.core.ContainerInfo
 import androidx.glance.wear.core.WearWidgetParams
+import androidx.glance.wear.tooling.preview.GlanceWearWidgetPreview
 import androidx.glance.wear.tooling.preview.RectangularLargeWidgetPreviewParams
-import androidx.glance.wear.tooling.preview.WearWidgetPreview
 import java.time.Instant
 
 @AssociateWithGlanceWearWidget(UpdateWidget::class)
@@ -90,4 +90,4 @@ fun UpdateWidgetContent() {
 @Composable
 fun UpdateWidgetPreview(
     @PreviewParameter(RectangularLargeWidgetPreviewParams::class) params: WearWidgetParams
-) = WearWidgetPreview(UpdateWidget(), params = params)
+) = GlanceWearWidgetPreview(UpdateWidget(), params = params)

@@ -33,8 +33,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.glance.wear.WearWidgetDocument
 import androidx.glance.wear.core.WearWidgetParams
+import androidx.glance.wear.tooling.preview.GlanceWearWidgetPreview
 import androidx.glance.wear.tooling.preview.RoundAllWidgetPreviewParams
-import androidx.glance.wear.tooling.preview.WearWidgetPreview
 import androidx.wear.compose.remote.material3.RemoteText
 
 /** A sample preview for a Wear Widget with a clickable pending intent action. */
@@ -43,7 +43,7 @@ import androidx.wear.compose.remote.material3.RemoteText
 fun PendingIntentPreview(
     @PreviewParameter(RoundAllWidgetPreviewParams::class) params: WearWidgetParams
 ) =
-    WearWidgetPreview(
+    GlanceWearWidgetPreview(
         document =
             WearWidgetDocument(
                 background = {

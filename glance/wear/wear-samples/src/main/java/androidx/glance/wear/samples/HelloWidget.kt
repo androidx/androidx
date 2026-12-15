@@ -41,9 +41,9 @@ import androidx.glance.wear.WearWidgetData
 import androidx.glance.wear.WearWidgetDocument
 import androidx.glance.wear.core.ContainerInfo
 import androidx.glance.wear.core.WearWidgetParams
+import androidx.glance.wear.tooling.preview.GlanceWearWidgetPreview
 import androidx.glance.wear.tooling.preview.SquircleLargeWidgetPreviewParams
 import androidx.glance.wear.tooling.preview.SquircleSmallWidgetPreviewParams
-import androidx.glance.wear.tooling.preview.WearWidgetPreview
 import androidx.wear.compose.remote.material3.RemoteMaterialTheme
 import androidx.wear.compose.remote.material3.RemoteText
 
@@ -108,7 +108,7 @@ private fun getBackgroundColor(@ContainerInfo.ContainerType containerType: Int):
 @Composable
 fun HelloLargeWidgetPreview(
     @PreviewParameter(SquircleLargeWidgetPreviewParams::class) params: WearWidgetParams
-) = WearWidgetPreview(HelloWidget(), params = params)
+) = GlanceWearWidgetPreview(HelloWidget(), params = params)
 
 /**
  * Demonstrates previewing a [WearWidgetDocument] directly for [HelloWidgetContent].
@@ -122,7 +122,7 @@ fun HelloLargeWidgetPreview(
 fun HelloSmallWidgetPreview(
     @PreviewParameter(SquircleSmallWidgetPreviewParams::class) params: WearWidgetParams
 ) =
-    WearWidgetPreview(
+    GlanceWearWidgetPreview(
         document =
             WearWidgetDocument(
                 background = {
@@ -148,7 +148,7 @@ fun HelloSmallWidgetPreview(
 fun HelloEdgeToEdgeWidgetPreview(
     @PreviewParameter(SquircleSmallWidgetPreviewParams::class) params: WearWidgetParams
 ) =
-    WearWidgetPreview(
+    GlanceWearWidgetPreview(
         document =
             WearWidgetDocument(edgeToEdge = true) {
                 RemoteBox(
