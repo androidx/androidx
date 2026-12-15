@@ -24,7 +24,7 @@ import androidx.compose.runtime.Composable
 internal class RemoteFitBoxNode : RemoteLayoutNode() {
     var contentAlignment: RemoteAlignment = RemoteAlignment.Center
 
-    override fun render(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
+    override fun record(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
         val scope = overriddenScope(remoteCanvas)
         val writeModifiers = scope.prepareModifiers(modifier)
         creationState.document.startFitBox(
@@ -34,7 +34,7 @@ internal class RemoteFitBoxNode : RemoteLayoutNode() {
         ) {
             writeModifiers(creationState.document)
         }
-        renderChildren(creationState, remoteCanvas)
+        recordChildren(creationState, remoteCanvas)
         creationState.document.endFitBox()
     }
 }

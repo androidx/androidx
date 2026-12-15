@@ -313,7 +313,7 @@ internal class RemoteHoistNode : RemoteComposeNode() {
     override val supportsComponentToken: Boolean
         get() = false
 
-    override fun render(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
+    override fun record(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
         for (state in states) {
             creationState.getId(state)
         }

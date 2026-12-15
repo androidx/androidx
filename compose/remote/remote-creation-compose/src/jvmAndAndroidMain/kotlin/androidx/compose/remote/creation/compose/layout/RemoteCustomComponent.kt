@@ -38,7 +38,7 @@ internal class RemoteCustomComponentNode : RemoteComposeNode() {
     var name: String = ""
     var properties: RemoteCustomPropertiesScope.() -> Unit = {}
 
-    override fun render(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
+    override fun record(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
         val scope = overriddenScope(remoteCanvas)
         val writeModifiers = scope.prepareModifiers(modifier)
         val componentId =
@@ -53,7 +53,7 @@ internal class RemoteCustomComponentNode : RemoteComposeNode() {
         creationState.document.startCustom(name, coreProperties, componentId) {
             writeModifiers(creationState.document)
         }
-        renderChildren(creationState, remoteCanvas)
+        recordChildren(creationState, remoteCanvas)
         creationState.document.endCustom()
     }
 }

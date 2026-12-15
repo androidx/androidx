@@ -29,7 +29,7 @@ internal class RemoteFlowRowNode : RemoteLayoutNode() {
     var maxItemsInEachRow: Int = Int.MAX_VALUE
     var maxLines: Int = Int.MAX_VALUE
 
-    override fun render(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
+    override fun record(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
         val scope = overriddenScope(remoteCanvas)
         val writeModifiers = scope.prepareModifiers(modifier)
         val spacedBy = (horizontalArrangement as? RemoteSpaced)?.getSpacing(scope) ?: 0f.mvf
@@ -43,7 +43,7 @@ internal class RemoteFlowRowNode : RemoteLayoutNode() {
         ) {
             writeModifiers(creationState.document)
         }
-        renderChildren(
+        recordChildren(
             creationState,
             remoteCanvas,
             reversed = shouldReverse(horizontalArrangement, layoutDirection),

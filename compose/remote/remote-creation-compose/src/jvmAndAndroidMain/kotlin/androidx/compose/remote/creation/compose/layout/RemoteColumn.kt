@@ -52,7 +52,7 @@ internal class RemoteColumnNode : RemoteLayoutNode() {
     var verticalArrangement: RemoteArrangement.Vertical = RemoteArrangement.Top
     var horizontalAlignment: RemoteAlignment.Horizontal = RemoteAlignment.Start
 
-    override fun render(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
+    override fun record(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
         val scope = overriddenScope(remoteCanvas)
         val writeModifiers = scope.prepareModifiers(modifier)
         val spacedBy = (verticalArrangement as? RemoteSpaced)?.getSpacing(scope) ?: 0f.mvf
@@ -64,7 +64,7 @@ internal class RemoteColumnNode : RemoteLayoutNode() {
         ) {
             writeModifiers(creationState.document)
         }
-        renderChildren(creationState, remoteCanvas)
+        recordChildren(creationState, remoteCanvas)
         creationState.document.endColumn()
     }
 }
