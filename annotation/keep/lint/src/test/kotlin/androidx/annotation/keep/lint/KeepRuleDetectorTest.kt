@@ -4391,6 +4391,61 @@ class KeepRuleDetectorTest {
                 """
             )
     }
+
+    @Test
+    fun testConstantClassArrayParameterTypes() {
+        // Constant Class<?>[] signature arrays (including aliased static final fields) passed to
+        // getConstructor(...) should expand into concrete parameterTypes.
+        lint()
+            .issues(KeepRuleDetector.ISSUE)
+            .files(
+                java(
+                        """
+                    package test.pkg;
+
+                    public class MyView {}
+                    """
+                    )
+                    .indented(),
+                java(
+                        """
+                    package test.pkg;
+
+                    public class SignatureArrayUsage {
+                        static final Class<?>[] BASE_SIG = new Class<?>[]{String.class, int.class};
+                        static final Class<?>[] ALIASED_SIG = BASE_SIG;
+
+                        public MyView createView(String name, int id) throws Exception {
+                            return MyView.class.getConstructor(ALIASED_SIG).newInstance(name, id);
+                        }
+                    }
+                    """
+                    )
+                    .indented(),
+                *usesReflectionStubs,
+            )
+            .run()
+            .expect(
+                """
+                src/test/pkg/SignatureArrayUsage.java:8: Error: This method calls test.pkg.MyView.<init>() reflectively, so it should be annotated with @UsesReflectionToConstruct(...) [ReflectionWithoutKeepAnnotations]
+                        return MyView.class.getConstructor(ALIASED_SIG).newInstance(name, id);
+                                                                        ~~~~~~~~~~~
+                1 error
+                """
+            )
+            .expectFixDiffs(
+                """
+                Autofix for src/test/pkg/SignatureArrayUsage.java line 8: Annotate with @UsesReflectionToConstruct:
+                @@ -1,0 +2 @@
+                +import androidx.annotation.keep.UsesReflectionToConstruct;
+                @@ -6,0 +8,4 @@
+                +    @UsesReflectionToConstruct(
+                +        classConstant = MyView.class,
+                +        parameterTypes = {String.class, int.class}
+                +    )
+                """
+            )
+    }
 }
 
 val usesReflectionStubs: Array<TestFile> =
