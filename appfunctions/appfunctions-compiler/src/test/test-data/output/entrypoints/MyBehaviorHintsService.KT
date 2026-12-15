@@ -59,7 +59,7 @@ public class MyBehaviorHintsService : BehaviorHintsEntryPoint() {
     }
   }
 
-  override fun resolveInventory(): AppFunctionInventory = `$BehaviorHintsEntryPoint_AppFunctionInventory`()
+  override fun resolveInventory(): AppFunctionInventory = BehaviorHintsEntryPoint_AppFunctionInventory()
 
   public companion object {
     public const val FUNCTION_ID_READ_ONLY_FUNCTION: String =

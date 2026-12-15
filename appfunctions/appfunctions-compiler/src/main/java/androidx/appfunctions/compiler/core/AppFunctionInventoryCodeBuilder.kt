@@ -1412,7 +1412,7 @@ class AppFunctionInventoryCodeBuilder(private val inventoryClassBuilder: TypeSpe
 
         /** Gets the name for generated AppFunctionInventory. */
         fun getAppFunctionInventoryClassName(functionClassName: String): String {
-            return "$%s_AppFunctionInventory".format(functionClassName)
+            return "%s_AppFunctionInventory".format(functionClassName)
         }
     }
 }

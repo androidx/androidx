@@ -59,7 +59,7 @@ public class MyAccessLevelService : AccessLevelEntryPoint() {
     }
   }
 
-  override fun resolveInventory(): AppFunctionInventory = `$AccessLevelEntryPoint_AppFunctionInventory`()
+  override fun resolveInventory(): AppFunctionInventory = AccessLevelEntryPoint_AppFunctionInventory()
 
   public companion object {
     public const val FUNCTION_ID_SELF_FUNCTION: String =

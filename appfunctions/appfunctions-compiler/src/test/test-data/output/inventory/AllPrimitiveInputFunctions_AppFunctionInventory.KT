@@ -25,7 +25,7 @@ import kotlin.collections.Map
  * AllPrimitiveInputFunctions.kt
  */
 @Generated("androidx.appfunctions.compiler.AppFunctionCompiler")
-public class `$AllPrimitiveInputFunctions_AppFunctionInventory` : AppFunctionInventory {
+public class AllPrimitiveInputFunctions_AppFunctionInventory : AppFunctionInventory {
   override val functionIdToMetadataMap: Map<String, CompileTimeAppFunctionMetadata> = mapOf(
     "com.testdata.AllPrimitiveInputFunctions#simpleFunctionInt" to ComTestdataAllPrimitiveInputFunctionsSimpleFunctionIntMetadataObject.APP_FUNCTION_METADATA,
     "com.testdata.AllPrimitiveInputFunctions#simpleFunctionLong" to ComTestdataAllPrimitiveInputFunctionsSimpleFunctionLongMetadataObject.APP_FUNCTION_METADATA,

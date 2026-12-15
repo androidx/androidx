@@ -52,8 +52,8 @@ class AppFunctionServiceEntryPointCompilerTest {
         )
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$SimpleEntryPoint_AppFunctionInventory.kt",
-            goldenFileName = "inventory/\$SimpleEntryPoint_AppFunctionInventory.KT",
+            expectGeneratedSourceFileName = "SimpleEntryPoint_AppFunctionInventory.kt",
+            goldenFileName = "inventory/SimpleEntryPoint_AppFunctionInventory.KT",
         )
         compilationTestHelper.assertSuccessWithResourceContent(
             report = report,
@@ -97,8 +97,8 @@ class AppFunctionServiceEntryPointCompilerTest {
         )
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$ExtensionEntryPoint_AppFunctionInventory.kt",
-            goldenFileName = "inventory/\$ExtensionEntryPoint_AppFunctionInventory.KT",
+            expectGeneratedSourceFileName = "ExtensionEntryPoint_AppFunctionInventory.kt",
+            goldenFileName = "inventory/ExtensionEntryPoint_AppFunctionInventory.KT",
         )
         compilationTestHelper.assertSuccessWithResourceContent(
             report = report,
@@ -278,8 +278,8 @@ class AppFunctionServiceEntryPointCompilerTest {
         )
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$ValidUriConstraintService_AppFunctionInventory.kt",
-            goldenFileName = "inventory/\$ValidUriConstraintService_AppFunctionInventory.KT",
+            expectGeneratedSourceFileName = "ValidUriConstraintService_AppFunctionInventory.kt",
+            goldenFileName = "inventory/ValidUriConstraintService_AppFunctionInventory.KT",
         )
         compilationTestHelper.assertSuccessWithResourceContent(
             report = report,
@@ -303,8 +303,8 @@ class AppFunctionServiceEntryPointCompilerTest {
         )
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$AccessLevelEntryPoint_AppFunctionInventory.kt",
-            goldenFileName = "inventory/\$AccessLevelEntryPoint_AppFunctionInventory.KT",
+            expectGeneratedSourceFileName = "AccessLevelEntryPoint_AppFunctionInventory.kt",
+            goldenFileName = "inventory/AccessLevelEntryPoint_AppFunctionInventory.KT",
         )
         compilationTestHelper.assertSuccessWithResourceContent(
             report = report,
@@ -342,8 +342,8 @@ class AppFunctionServiceEntryPointCompilerTest {
         )
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName = "\$BehaviorHintsEntryPoint_AppFunctionInventory.kt",
-            goldenFileName = "inventory/\$BehaviorHintsEntryPoint_AppFunctionInventory.KT",
+            expectGeneratedSourceFileName = "BehaviorHintsEntryPoint_AppFunctionInventory.kt",
+            goldenFileName = "inventory/BehaviorHintsEntryPoint_AppFunctionInventory.KT",
         )
         compilationTestHelper.assertSuccessWithResourceContent(
             report = report,
@@ -367,9 +367,8 @@ class AppFunctionServiceEntryPointCompilerTest {
         )
         compilationTestHelper.assertSuccessWithSourceContent(
             report = report,
-            expectGeneratedSourceFileName =
-                "\$ExecuteRequestParamEntryPoint_AppFunctionInventory.kt",
-            goldenFileName = "inventory/\$ExecuteRequestParamEntryPoint_AppFunctionInventory.KT",
+            expectGeneratedSourceFileName = "ExecuteRequestParamEntryPoint_AppFunctionInventory.kt",
+            goldenFileName = "inventory/ExecuteRequestParamEntryPoint_AppFunctionInventory.KT",
         )
         compilationTestHelper.assertSuccessWithResourceContent(
             report = report,

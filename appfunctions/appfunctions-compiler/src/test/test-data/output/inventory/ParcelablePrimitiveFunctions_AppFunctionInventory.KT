@@ -20,7 +20,7 @@ import kotlin.collections.Map
  * ParcelablePrimitiveFunctions.kt
  */
 @Generated("androidx.appfunctions.compiler.AppFunctionCompiler")
-public class `$ParcelablePrimitiveFunctions_AppFunctionInventory` : AppFunctionInventory {
+public class ParcelablePrimitiveFunctions_AppFunctionInventory : AppFunctionInventory {
   override val functionIdToMetadataMap: Map<String, CompileTimeAppFunctionMetadata> = mapOf(
     "com.testdata.ParcelablePrimitiveFunctions#pendingIntentInput" to ComTestdataParcelablePrimitiveFunctionsPendingIntentInputMetadataObject.APP_FUNCTION_METADATA,
     "com.testdata.ParcelablePrimitiveFunctions#listPendingIntentInput" to ComTestdataParcelablePrimitiveFunctionsListPendingIntentInputMetadataObject.APP_FUNCTION_METADATA,

@@ -62,7 +62,7 @@ public class MyExecuteRequestParamService : ExecuteRequestParamEntryPoint() {
     }
   }
 
-  override fun resolveInventory(): AppFunctionInventory = `$ExecuteRequestParamEntryPoint_AppFunctionInventory`()
+  override fun resolveInventory(): AppFunctionInventory = ExecuteRequestParamEntryPoint_AppFunctionInventory()
 
   public companion object {
     public const val FUNCTION_ID_REQUEST_ONLY: String =

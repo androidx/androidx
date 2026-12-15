@@ -22,7 +22,7 @@ import kotlin.collections.Map
  * RecursiveSerializable.kt
  */
 @Generated("androidx.appfunctions.compiler.AppFunctionCompiler")
-public class `$RecursiveSerializableInputFunctions_AppFunctionInventory` : AppFunctionInventory {
+public class RecursiveSerializableInputFunctions_AppFunctionInventory : AppFunctionInventory {
   override val functionIdToMetadataMap: Map<String, CompileTimeAppFunctionMetadata> = mapOf(
     "com.testdata.RecursiveSerializableInputFunctions#simpleFunction" to ComTestdataRecursiveSerializableInputFunctionsSimpleFunctionMetadataObject.APP_FUNCTION_METADATA,
     "com.testdata.RecursiveSerializableInputFunctions#simpleFunctionSerializableList" to ComTestdataRecursiveSerializableInputFunctionsSimpleFunctionSerializableListMetadataObject.APP_FUNCTION_METADATA,

@@ -27,7 +27,7 @@ import kotlin.collections.Map
  * FakeSchemas.kt
  */
 @Generated("androidx.appfunctions.compiler.AppFunctionCompiler")
-public class `$FakeAllPrimitiveReturnsImpl_AppFunctionInventory` : AppFunctionInventory {
+public class FakeAllPrimitiveReturnsImpl_AppFunctionInventory : AppFunctionInventory {
   override val functionIdToMetadataMap: Map<String, CompileTimeAppFunctionMetadata> = mapOf(
     "com.testdata.FakeAllPrimitiveReturnsImpl#unitReturn" to ComTestdataFakeAllPrimitiveReturnsImplUnitReturnMetadataObject.APP_FUNCTION_METADATA,
     "com.testdata.FakeAllPrimitiveReturnsImpl#byteArrayReturn" to ComTestdataFakeAllPrimitiveReturnsImplByteArrayReturnMetadataObject.APP_FUNCTION_METADATA,

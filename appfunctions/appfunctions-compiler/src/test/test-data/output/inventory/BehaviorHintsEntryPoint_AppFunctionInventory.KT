@@ -19,7 +19,7 @@ import kotlin.collections.Map
  * BehaviorHintsEntryPoint.kt
  */
 @Generated("androidx.appfunctions.compiler.AppFunctionCompiler")
-public class `$BehaviorHintsEntryPoint_AppFunctionInventory` : AppFunctionInventory {
+public class BehaviorHintsEntryPoint_AppFunctionInventory : AppFunctionInventory {
   override val functionIdToMetadataMap: Map<String, CompileTimeAppFunctionMetadata> = mapOf(
     "com.testdata.BehaviorHintsEntryPoint#readOnlyFunction" to ComTestdataBehaviorHintsEntryPointReadOnlyFunctionMetadataObject.APP_FUNCTION_METADATA,
     "com.testdata.BehaviorHintsEntryPoint#destructiveIdempotentFunction" to ComTestdataBehaviorHintsEntryPointDestructiveIdempotentFunctionMetadataObject.APP_FUNCTION_METADATA,

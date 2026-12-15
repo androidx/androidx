@@ -23,7 +23,7 @@ import kotlin.collections.Map
  * ValidUriConstraintService.kt
  */
 @Generated("androidx.appfunctions.compiler.AppFunctionCompiler")
-public class `$ValidUriConstraintService_AppFunctionInventory` : AppFunctionInventory {
+public class ValidUriConstraintService_AppFunctionInventory : AppFunctionInventory {
   override val functionIdToMetadataMap: Map<String, CompileTimeAppFunctionMetadata> = mapOf(
     "com.testdata.ValidUriConstraintService#functionWithContentUri" to ComTestdataValidUriConstraintServiceFunctionWithContentUriMetadataObject.APP_FUNCTION_METADATA,
     "com.testdata.ValidUriConstraintService#functionWithMultiSchemeUri" to ComTestdataValidUriConstraintServiceFunctionWithMultiSchemeUriMetadataObject.APP_FUNCTION_METADATA,

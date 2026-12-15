@@ -3,6 +3,7 @@ package com.testdata
 import androidx.appfunctions.`internal`.AppFunctionInventory
 import androidx.appfunctions.metadata.AppFunctionComponentsMetadata
 import androidx.appfunctions.metadata.AppFunctionDataTypeMetadata
+import androidx.appfunctions.metadata.AppFunctionIntTypeMetadata
 import androidx.appfunctions.metadata.AppFunctionParameterMetadata
 import androidx.appfunctions.metadata.AppFunctionResponseMetadata
 import androidx.appfunctions.metadata.AppFunctionSchemaMetadata
@@ -15,13 +16,12 @@ import kotlin.collections.Map
 
 /**
  * Source Files:
- * ExecuteRequestParamEntryPoint.kt
+ * SimpleEntryPoint.kt
  */
 @Generated("androidx.appfunctions.compiler.AppFunctionCompiler")
-public class `$ExecuteRequestParamEntryPoint_AppFunctionInventory` : AppFunctionInventory {
+public class SimpleEntryPoint_AppFunctionInventory : AppFunctionInventory {
   override val functionIdToMetadataMap: Map<String, CompileTimeAppFunctionMetadata> = mapOf(
-    "com.testdata.ExecuteRequestParamEntryPoint#requestOnly" to ComTestdataExecuteRequestParamEntryPointRequestOnlyMetadataObject.APP_FUNCTION_METADATA,
-    "com.testdata.ExecuteRequestParamEntryPoint#requestWithParam" to ComTestdataExecuteRequestParamEntryPointRequestWithParamMetadataObject.APP_FUNCTION_METADATA,
+    "com.testdata.SimpleEntryPoint#simpleFunction" to ComTestdataSimpleEntryPointSimpleFunctionMetadataObject.APP_FUNCTION_METADATA,
   )
 
   private val componentsMetadataDataTypesMap: Map<String, AppFunctionDataTypeMetadata> = mapOf(
@@ -31,38 +31,22 @@ public class `$ExecuteRequestParamEntryPoint_AppFunctionInventory` : AppFunction
           dataTypes = componentsMetadataDataTypesMap
       )
 
-  private object ComTestdataExecuteRequestParamEntryPointRequestOnlyMetadataObject {
+  private object ComTestdataSimpleEntryPointSimpleFunctionMetadataObject {
     private val SCHEMA_METADATA: AppFunctionSchemaMetadata? = null
 
-    private val PARAMETER_METADATA_LIST: List<AppFunctionParameterMetadata> = listOf(
-    )
-
-    private val PRIMITIVE_RESPONSE_VALUE_TYPE: AppFunctionStringTypeMetadata =
-        AppFunctionStringTypeMetadata(
+    private val PARAMETER_METADATA_INT_PRIMITIVE_DATA_TYPE: AppFunctionIntTypeMetadata =
+        AppFunctionIntTypeMetadata(
             isNullable = false,
             description = "",
             enumValues = null,
-            patternMatchers = null,
-            format = null,
         )
 
-    private val RESPONSE_METADATA: AppFunctionResponseMetadata = AppFunctionResponseMetadata(
-            valueType = PRIMITIVE_RESPONSE_VALUE_TYPE,
-            description = ""
+    private val INT_PARAMETER_METADATA: AppFunctionParameterMetadata = AppFunctionParameterMetadata(
+            name = "int",
+            isRequired = true,
+            dataType = PARAMETER_METADATA_INT_PRIMITIVE_DATA_TYPE,
+            description = "Int param.",
         )
-
-    public val APP_FUNCTION_METADATA: CompileTimeAppFunctionMetadata =
-        CompileTimeAppFunctionMetadata(
-            id = "com.testdata.ExecuteRequestParamEntryPoint#requestOnly",
-            isEnabledByDefault = true,
-            schema =  SCHEMA_METADATA,
-            parameters = PARAMETER_METADATA_LIST,
-            response = RESPONSE_METADATA,
-        )
-  }
-
-  private object ComTestdataExecuteRequestParamEntryPointRequestWithParamMetadataObject {
-    private val SCHEMA_METADATA: AppFunctionSchemaMetadata? = null
 
     private val PARAMETER_METADATA_STRING_PRIMITIVE_DATA_TYPE: AppFunctionStringTypeMetadata =
         AppFunctionStringTypeMetadata(
@@ -78,10 +62,11 @@ public class `$ExecuteRequestParamEntryPoint_AppFunctionInventory` : AppFunction
             name = "string",
             isRequired = true,
             dataType = PARAMETER_METADATA_STRING_PRIMITIVE_DATA_TYPE,
-            description = "",
+            description = "String param.",
         )
 
     private val PARAMETER_METADATA_LIST: List<AppFunctionParameterMetadata> = listOf(
+      INT_PARAMETER_METADATA,
       STRING_PARAMETER_METADATA,
     )
 
@@ -96,12 +81,12 @@ public class `$ExecuteRequestParamEntryPoint_AppFunctionInventory` : AppFunction
 
     private val RESPONSE_METADATA: AppFunctionResponseMetadata = AppFunctionResponseMetadata(
             valueType = PRIMITIVE_RESPONSE_VALUE_TYPE,
-            description = ""
+            description = "Result."
         )
 
     public val APP_FUNCTION_METADATA: CompileTimeAppFunctionMetadata =
         CompileTimeAppFunctionMetadata(
-            id = "com.testdata.ExecuteRequestParamEntryPoint#requestWithParam",
+            id = "com.testdata.SimpleEntryPoint#simpleFunction",
             isEnabledByDefault = true,
             schema =  SCHEMA_METADATA,
             parameters = PARAMETER_METADATA_LIST,

@@ -63,7 +63,7 @@ public class MyRequiresApiService : RequiresApiEntryPoint() {
     }
   }
 
-  override fun resolveInventory(): AppFunctionInventory = `$RequiresApiEntryPoint_AppFunctionInventory`()
+  override fun resolveInventory(): AppFunctionInventory = RequiresApiEntryPoint_AppFunctionInventory()
 
   public companion object {
     public const val FUNCTION_ID_SIMPLE_FUNCTION: String =
