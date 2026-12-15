@@ -617,21 +617,22 @@ class RemoteSerializationCodeGeneratorCliAndBazelTest {
         val moduleText = File(projectDir, "MODULE.bazel").readText()
         val buildText = File(projectDir, "BUILD.bazel").readText()
 
+        // KMP libraries publish JVM classes in their -jvm artifacts for rules_jvm_external.
+        val kmpJvmArtifacts =
+            mapOf(
+                "androidx.annotation:annotation" to "androidx.annotation:annotation-jvm",
+                "org.jetbrains.kotlinx:kotlinx-serialization-core" to
+                    "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm",
+                "org.jetbrains.kotlinx:kotlinx-serialization-json" to
+                    "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm",
+            )
+
         // Extract main (non-test) dependencies declared in build.gradle.
         val gradleCoords = mutableMapOf<String, String>()
         val directDepRegex = Regex("""(?:api|implementation)\("([^:]+):([^:]+):([^"]+)"\)""")
         for (match in directDepRegex.findAll(gradleText)) {
-            val group = match.groupValues[1]
-            val artifact = match.groupValues[2]
-            val version = match.groupValues[3]
-            // KMP androidx.annotation:annotation publishes JVM classes in annotation-jvm.
-            val bazelArtifact =
-                if (group == "androidx.annotation" && artifact == "annotation") {
-                    "annotation-jvm"
-                } else {
-                    artifact
-                }
-            gradleCoords["$group:$bazelArtifact"] = version
+            val coord = "${match.groupValues[1]}:${match.groupValues[2]}"
+            gradleCoords[kmpJvmArtifacts[coord] ?: coord] = match.groupValues[3]
         }
 
         // Resolve libs.* catalog entries referenced by api(libs.X) / implementation(libs.X).
@@ -663,7 +664,8 @@ class RemoteSerializationCodeGeneratorCliAndBazelTest {
                 )
             val inlineMatch = inlineRegex.find(tomlText)
             if (inlineMatch != null) {
-                gradleCoords[inlineMatch.groupValues[1]] = inlineMatch.groupValues[2]
+                val coord = inlineMatch.groupValues[1]
+                gradleCoords[kmpJvmArtifacts[coord] ?: coord] = inlineMatch.groupValues[2]
             } else {
                 val refMatch = refRegex.find(tomlText)
                 assertTrue("Could not resolve libs.$alias in libs.versions.toml", refMatch != null)
@@ -672,7 +674,8 @@ class RemoteSerializationCodeGeneratorCliAndBazelTest {
                     "Could not resolve version.ref '${refMatch.groupValues[2]}' for libs.$alias",
                     resolvedVersion != null,
                 )
-                gradleCoords[refMatch.groupValues[1]] = resolvedVersion!!
+                val coord = refMatch.groupValues[1]
+                gradleCoords[kmpJvmArtifacts[coord] ?: coord] = resolvedVersion!!
             }
         }
 

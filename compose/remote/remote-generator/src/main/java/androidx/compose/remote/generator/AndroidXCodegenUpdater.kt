@@ -18,7 +18,6 @@ package androidx.compose.remote.generator
 
 import java.nio.file.Files
 import java.nio.file.Paths
-import org.json.JSONObject
 
 /**
  * Internal entry point invoked by `:compose:remote:remote-generator:updateGeneratedCode` to
@@ -45,7 +44,7 @@ internal object AndroidXCodegenUpdater {
                 .bufferedReader()
                 .use { it.readText() }
 
-        val errors = JsonSchemaParser.validate(JSONObject(schemaText))
+        val errors = JsonSchemaParser.validate(schemaText)
         check(errors.isEmpty()) {
             "operations.json failed validation:\n${errors.joinToString("\n")}"
         }

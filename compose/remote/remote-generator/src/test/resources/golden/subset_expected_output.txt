@@ -837,8 +837,8 @@ constructor(
  *
  * Executes a list of operations if a condition is met.
  *
- * @param type the type of comparison (EQ, NEQ, LT, etc.) (values: TYPE_GT=4, TYPE_LTE=3, TYPE_EQ=0,
- *   TYPE_CHANGED=6, TYPE_GTE=5, TYPE_NEQ=1, TYPE_LT=2)
+ * @param type the type of comparison (EQ, NEQ, LT, etc.) (values: TYPE_EQ=0, TYPE_NEQ=1, TYPE_LT=2,
+ *   TYPE_LTE=3, TYPE_GT=4, TYPE_GTE=5, TYPE_CHANGED=6)
  * @param varA the first value to compare
  * @param varB the second value to compare
  */

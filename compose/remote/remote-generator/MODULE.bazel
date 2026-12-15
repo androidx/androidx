@@ -32,7 +32,8 @@ maven.install(
         "androidx.annotation:annotation-jvm:1.9.1",
         "com.squareup:javapoet:1.13.0",
         "com.squareup:kotlinpoet:2.1.0",
-        "org.json:json:20260719",
+        "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.7.3",
+        "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.7.3",
         "org.jspecify:jspecify:1.0.0",
     ],
     repositories = [
