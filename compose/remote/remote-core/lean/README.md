@@ -9,7 +9,7 @@ relayout boundaries).
 
 All library modules compile offline with zero `sorry`, zero `partial def`, zero
 `native_decide`, zero warnings, and standard Lean 4 axioms only (`propext`,
-`Classical.choice`, `Quot.sound`), totaling **137 public machine-checked theorems**:
+`Classical.choice`, `Quot.sound`), totaling **197 public machine-checked theorems**:
 
 - `RemoteLayout/Arith.lean`: Exact rational (`Rat`) clamping, non-negativity, division,
   and linear interpolation (`ratLerp`) lemmas.
@@ -70,12 +70,28 @@ All library modules compile offline with zero `sorry`, zero `partial def`, zero
   `CollapsibleRow` `selfHidden`, `FitBox` unselected children, and `GONE`-ancestor descendants
   (`buggySetVis_collapsibleRow_overflow_loops`, `buggySetVis_collapsibleRow_selfHidden_loops`,
   `buggySetVis_fitBox_unselected_loops`, `buggySetVis_goneAncestor_descendant_loops`).
+  Also models post-layout paint-phase `VariableSupport` (`CoreText` / `TextMerge` /
+  `ColorExpression`) updates and stably-`GONE` invalidation isolation (`GTree`, `evalVis`,
+  `layoutG`, `paintPassG`, `paintFrameG`, `paintFrameGN`, b/597263636): proves universal
+  idle-frame quiescence and exact fixed-point idempotence (`paintFrameG_fixed_quiescent`,
+  `paintFrameG_fixed_idempotent`, `paintFrameG_fromLayout_quiescent`), stably-`GONE` isolation
+  even under continuous/spurious variable notifications (`paintPassG_fixed_stablyGone_no_inv`,
+  `fixedInv_carControls_quiescent_evenUnderBuggyStoreWrite`,
+  `goneAncestor_directInvalidate_buggy_vs_fixed`), liveness & shrink-to-fit promotion
+  (`fixed_goneCoreText_recovers_whenVisible`,
+  `fixed_fitBox_overrideGone_coreText_promotes_whenShrunk`,
+  `fixed_collapsibleRow_overrideGone_coreText_promotes_whenShrunk`), and pre-fix infinite
+  repaint loops (`∀ n : Nat`) across `CarControlsWidget` `GONE` `CoreText`, `FitBox` unselected
+  `OVERRIDE_GONE` `CoreText`, and `CollapsibleRow` overflowed-past `OVERRIDE_GONE` `CoreText`
+  (`buggyInv_carControls_goneCoreText_loops`,
+  `buggyStoreWrite_fitBox_overrideGone_coreText_loops`,
+  `buggyStoreWrite_collapsibleRow_overrideGone_coreText_loops`).
 - `RemoteLayout/IdealSpec.lean`: Umbrella module re-exporting all 7 submodules under
   `RemoteLayout.IdealSpec`.
-- `LeanCompositionalTestGen.lean`: Deterministic generator producing **2,350** exact
+- `LeanCompositionalTestGen.lean`: Deterministic generator producing **2,450** exact
   rational oracle vectors (`../src/test/resources/lean_compositional_oracles.txt`) consumed
   by `CompositionalMeasureLeanOracleTest.kt`, `CompositionalMeasureIncrementalOracleTest.kt`,
-  and `CompositionalMeasureWireAndBoundaryTest.kt` across **21 categories**:
+  and `CompositionalMeasureWireAndBoundaryTest.kt` across **22 categories**:
   1. `MOD_CHAIN` (250)
   2. `LINEAR` (250)
   3. `COLLAPSIBLE_FITBOX` (150)
@@ -106,6 +122,14 @@ All library modules compile offline with zero `sorry`, zero `partial def`, zero
       frame; consumed by `CompositionalMeasureIncrementalOracleTest.kt` under both MV=5
       (`COMPOSITIONAL_MEASURE`, checking exact effective visibilities and `needsRepaint() == -1`)
       and MV=4 (`ENFORCE_CONSTRAINTS`, checking `needsRepaint() == -1`).
+  22. `PAINT_VAR_QUIESCENCE` (100) — multi-frame wire documents combining `Column`, `Box`,
+      `FitBox`, and `CollapsibleRow` with dynamic `CoreText` leaves driven by `TextMerge`,
+      `ColorExpression`, and `ComponentVisibilityOperation` (`CarControlsWidget` `GONE` `CoreText`,
+      `GONE`-ancestor `CoreText`, `FitBox` unselected `OVERRIDE_GONE` `CoreText`, and
+      `CollapsibleRow` overflow/shrink-to-fit `CoreText`, b/597263636). Consumed by
+      `CompositionalMeasureIncrementalOracleTest.kt` under both MV=5 (checking exact effective
+      visibilities, measured `CoreText` widths, and `needsRepaint() == -1`) and MV=4 (checking
+      `needsRepaint() == -1`).
 
 ## Building & Running
 

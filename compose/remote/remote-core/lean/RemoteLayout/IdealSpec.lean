@@ -31,7 +31,9 @@
                                   `PresenceTrack`, `IdealComponent`, `StateLayoutDriver`, `IdealTree`
     - `RemoteLayout.Incremental` — dynamic partial relayout protocol (`mNeedsMeasure`, cache
                                   guard, dirty-boundary queue, escalation), producer ordering,
-                                  and frame-loop visibility quiescence (`VTree.paintFrame`)
+                                  frame-loop visibility quiescence (`VTree.paintFrame`), and
+                                  post-layout paint-phase `VariableSupport` / stably-`GONE`
+                                  invalidation quiescence (`GTree.paintFrameG`)
 -/
 import RemoteLayout.Arith
 import RemoteLayout.Types

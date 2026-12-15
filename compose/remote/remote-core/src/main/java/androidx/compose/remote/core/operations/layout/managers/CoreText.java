@@ -987,14 +987,21 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         return maxWordW;
     }
 
+    private boolean hasStaleTextIntrinsic(@NonNull RemoteContext context) {
+        return LayoutManager.isCompositionalMeasure(context)
+                && (mNeedsMeasure
+                        || isDirty()
+                        || (mNewString != null && !mNewString.equals(mCachedString)));
+    }
+
     @Override
     public float minIntrinsicHeight(@NonNull RemoteContext context) {
-        return mTextH;
+        return hasStaleTextIntrinsic(context) ? 0f : mTextH;
     }
 
     @Override
     public float minIntrinsicWidth(@NonNull RemoteContext context) {
-        return mTextW;
+        return hasStaleTextIntrinsic(context) ? 0f : mTextW;
     }
 
     /**

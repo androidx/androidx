@@ -25,11 +25,16 @@ import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.RemoteComposeState
 import androidx.compose.remote.core.RemoteContext
 import androidx.compose.remote.core.WireBuffer
+import androidx.compose.remote.core.operations.ColorConstant
+import androidx.compose.remote.core.operations.ColorExpression
 import androidx.compose.remote.core.operations.Header
+import androidx.compose.remote.core.operations.TextData
+import androidx.compose.remote.core.operations.TextMerge
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
 import androidx.compose.remote.core.operations.layout.managers.CollapsibleColumnLayout
 import androidx.compose.remote.core.operations.layout.managers.CollapsibleRowLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
+import androidx.compose.remote.core.operations.layout.managers.CoreText
 import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout
 import androidx.compose.remote.core.operations.layout.managers.LayoutManager
 import androidx.compose.remote.core.operations.layout.managers.RowLayout
@@ -51,9 +56,10 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 /**
- * Oracle tests for the incremental relayout and frame-loop visibility quiescence protocols of
- * [LayoutManager.COMPOSITIONAL_MEASURE], generated from `RemoteLayout/Incremental.lean` (sections
- * `INCREMENTAL_RELAYOUT` and `FRAME_QUIESCENCE` of `lean_compositional_oracles.txt`).
+ * Oracle tests for the incremental relayout, frame-loop visibility quiescence, and paint-phase
+ * `VariableSupport` quiescence protocols of [LayoutManager.COMPOSITIONAL_MEASURE], generated from
+ * `RemoteLayout/Incremental.lean` (sections `INCREMENTAL_RELAYOUT`, `FRAME_QUIESCENCE`, and
+ * `PAINT_VAR_QUIESCENCE` of `lean_compositional_oracles.txt`).
  *
  * - `INCREMENTAL_RELAYOUT` (150 vectors): random nested `Column`/`Box` trees under an exact root,
  *   driven through two or three frames of size edits (`E,id,w,h`: set exact width/height and
@@ -66,6 +72,11 @@ import org.mockito.kotlin.whenever
  *   `CoreDocument.paint` frames across visibility and viewport changes and asserts both exact
  *   per-node effective visibilities and idle-frame quiescence (`needsRepaint() == -1`,
  *   `!needsMeasure()`, b/596730091).
+ * - `PAINT_VAR_QUIESCENCE` (100 vectors): multi-frame wire documents combining `Column`, `Box`,
+ *   `FitBox`, and `CollapsibleRow` with dynamic [CoreText] leaves driven by [TextMerge],
+ *   [ColorExpression], and [ComponentVisibilityOperation]. Asserts exact effective visibilities,
+ *   measured [CoreText] widths, and strict idle-frame quiescence (`needsRepaint() == -1`,
+ *   `!needsMeasure()`, b/597263636).
  */
 @RunWith(JUnit4::class)
 class CompositionalMeasureIncrementalOracleTest {
@@ -258,10 +269,41 @@ class CompositionalMeasureIncrementalOracleTest {
                         {
                             currentMeasureVersion = it.getArgument(0)
                         }
+                    on { getTextBounds(any(), any(), any(), any(), any()) } doAnswer
+                        { inv ->
+                            val textId = inv.getArgument<Int>(0)
+                            val text = getText(textId) ?: ""
+                            val bounds = inv.getArgument<FloatArray>(4)
+                            bounds[0] = 0f
+                            bounds[1] = -10f
+                            bounds[2] = text.length * 8f
+                            bounds[3] = 2f
+                            Unit
+                        }
                 }
             setPaintContext(pc)
             setTouchVersion(LayoutManager.FIX_TOUCH_EVENT)
         }
+
+        override fun loadText(id: Int, text: String) {
+            if (!mRemoteComposeState.containsId(id)) {
+                mRemoteComposeState.cacheData(id, text)
+            } else {
+                mRemoteComposeState.updateData(id, text)
+            }
+        }
+
+        override fun getText(id: Int): String? = mRemoteComposeState.getFromId(id) as? String
+
+        override fun overrideText(id: Int, text: String) {
+            mRemoteComposeState.overrideData(id, text)
+        }
+
+        override fun loadColor(id: Int, color: Int) {
+            mRemoteComposeState.updateColor(id, color)
+        }
+
+        override fun getColor(id: Int): Int = mRemoteComposeState.getColor(id)
 
         override fun updateOps(): Int = mRemoteComposeState.getOpsToUpdate(this, currentTime)
     }
@@ -555,6 +597,356 @@ class CompositionalMeasureIncrementalOracleTest {
         runFrameQuiescence(
             measureVersion = LayoutManager.ENFORCE_CONSTRAINTS,
             verifyEffectiveVis = false,
+        )
+    }
+
+    private data class PVNode(
+        val id: Int,
+        val parent: Int,
+        val kind: String,
+        val param: Int,
+        val visVar: Int?,
+    )
+
+    private data class PVFrame(
+        val limit: Float,
+        val visAssigns: List<Pair<Int, Int>>,
+        val valAssigns: List<Pair<Int, Int>>,
+    )
+
+    private fun splitTextForWidth(pxWidth: Int): Pair<String, String> {
+        val chars = pxWidth / 8
+        val half = chars / 2
+        return "a".repeat(half) to "b".repeat(chars - half)
+    }
+
+    private fun runPaintVarQuiescence(measureVersion: Int, verifyState: Boolean) {
+        val cases = section("PAINT_VAR_QUIESCENCE", 100)
+        for (tc in cases) {
+            val parts = tc.spec.split("|")
+            val nodes =
+                parts[1].split(";").map { raw ->
+                    val f = raw.split(",")
+                    PVNode(
+                        id = f[0].toInt(),
+                        parent = f[1].toInt(),
+                        kind = f[2],
+                        param = f[3].toInt(),
+                        visVar = if (f[4] == "-") null else f[4].toInt(),
+                    )
+                }
+            val childrenByParent = HashMap<Int, MutableList<PVNode>>()
+            for (n in nodes) {
+                childrenByParent.getOrPut(n.parent) { ArrayList() }.add(n)
+            }
+            val frames =
+                parts[2].split("/").map { raw ->
+                    val fp = raw.split("@")
+                    val limit = fp[0].toFloat()
+                    val visAssigns =
+                        if (fp[1].isEmpty() || fp[1] == "-") emptyList()
+                        else
+                            fp[1].split(",").map { pair ->
+                                val kv = pair.split("=")
+                                kv[0].toInt() to parseVis(kv[1])
+                            }
+                    val valAssigns =
+                        if (fp[2].isEmpty() || fp[2] == "-") emptyList()
+                        else
+                            fp[2].split(",").map { pair ->
+                                val kv = pair.split("=")
+                                kv[0].toInt() to kv[1].toInt()
+                            }
+                    PVFrame(limit, visAssigns, valAssigns)
+                }
+            val expectedFrames =
+                tc.expected.split("/").map { raw ->
+                    val ep = raw.split("@")
+                    val expVis =
+                        ep[0].split(",").map { entry ->
+                            val kv = entry.split(":")
+                            kv[0].toInt() to parseVis(kv[1])
+                        }
+                    val expWidths =
+                        if (ep[1].isEmpty()) emptyList()
+                        else
+                            ep[1].split(",").map { entry ->
+                                val kv = entry.split(":")
+                                kv[0].toInt() to if (kv[1] == "-") null else kv[1].toInt()
+                            }
+                    expVis to expWidths
+                }
+
+            val initW = frames[0].limit.toInt()
+            val initH = 200
+            val buffer = RemoteComposeBuffer()
+            buffer.addHeader(
+                shortArrayOf(
+                    Header.DOC_WIDTH,
+                    Header.DOC_HEIGHT,
+                    Header.DOC_PROFILES,
+                    Header.DOC_DENSITY_BEHAVIOR,
+                    Header.FEATURE_MEASURE_VERSION,
+                ),
+                arrayOf<Any>(
+                    initW,
+                    initH,
+                    RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL,
+                    CoreDocument.DENSITY_BEHAVIOR_PIXELS,
+                    measureVersion,
+                ),
+            )
+            val wb: WireBuffer = buffer.buffer
+            for ((vid, initVis) in frames[0].visAssigns) {
+                IntegerConstant.apply(wb, vid, initVis)
+            }
+            for ((tid, initWidth) in frames[0].valAssigns) {
+                val (prefix, suffix) = splitTextForWidth(initWidth)
+                TextData.apply(wb, 100 + tid, prefix)
+                TextData.apply(wb, 200 + tid, suffix)
+                ColorConstant.apply(wb, 300 + tid, 0xFF112233.toInt())
+            }
+
+            fun writeNode(node: PVNode) {
+                val kids = childrenByParent[node.id].orEmpty()
+                when (node.kind) {
+                    "C" -> {
+                        ColumnLayout.apply(
+                            wb,
+                            node.id,
+                            -1,
+                            ColumnLayout.START,
+                            ColumnLayout.TOP,
+                            0f,
+                        )
+                        WidthModifierOperation.apply(
+                            wb,
+                            DimensionModifierOperation.Type.FILL.ordinal,
+                            1f,
+                        )
+                        HeightModifierOperation.apply(
+                            wb,
+                            DimensionModifierOperation.Type.FILL.ordinal,
+                            1f,
+                        )
+                    }
+                    "B" -> {
+                        BoxLayout.apply(wb, node.id, -1, BoxLayout.START, BoxLayout.TOP)
+                        if (kids.isNotEmpty()) {
+                            WidthModifierOperation.apply(
+                                wb,
+                                DimensionModifierOperation.Type.FILL.ordinal,
+                                1f,
+                            )
+                            HeightModifierOperation.apply(
+                                wb,
+                                DimensionModifierOperation.Type.EXACT.ordinal,
+                                100f,
+                            )
+                        } else {
+                            WidthModifierOperation.apply(
+                                wb,
+                                DimensionModifierOperation.Type.EXACT.ordinal,
+                                node.param.toFloat(),
+                            )
+                            HeightModifierOperation.apply(
+                                wb,
+                                DimensionModifierOperation.Type.EXACT.ordinal,
+                                40f,
+                            )
+                        }
+                    }
+                    "CR" -> {
+                        CollapsibleRowLayout.apply(
+                            wb,
+                            node.id,
+                            -1,
+                            RowLayout.START,
+                            RowLayout.TOP,
+                            0f,
+                        )
+                        WidthModifierOperation.apply(
+                            wb,
+                            DimensionModifierOperation.Type.FILL.ordinal,
+                            1f,
+                        )
+                        HeightModifierOperation.apply(
+                            wb,
+                            DimensionModifierOperation.Type.EXACT.ordinal,
+                            60f,
+                        )
+                    }
+                    "FB" -> {
+                        FitBoxLayout.apply(wb, node.id, -1, FitBoxLayout.START, FitBoxLayout.TOP)
+                        WidthModifierOperation.apply(
+                            wb,
+                            DimensionModifierOperation.Type.FILL.ordinal,
+                            1f,
+                        )
+                        HeightModifierOperation.apply(
+                            wb,
+                            DimensionModifierOperation.Type.EXACT.ordinal,
+                            100f,
+                        )
+                    }
+                    "T" -> {
+                        val tid = node.param
+                        CoreText.apply(
+                            wb,
+                            node.id,
+                            -1,
+                            tid,
+                            0xFFFFFFFF.toInt(),
+                            400 + tid,
+                            11f,
+                            -1f,
+                            -1f,
+                            0,
+                            400f,
+                            -1,
+                            CoreText.TEXT_ALIGN_START,
+                            CoreText.OVERFLOW_CLIP,
+                            1,
+                            0f,
+                            0f,
+                            1f,
+                            0,
+                            0,
+                            0,
+                            false,
+                            false,
+                            null,
+                            null,
+                            false,
+                            0,
+                            -1,
+                        )
+                    }
+                    else -> error("Unknown PAINT_VAR_QUIESCENCE node kind: ${node.kind}")
+                }
+                if (node.visVar != null) {
+                    ComponentVisibilityOperation.apply(wb, node.visVar)
+                }
+                if (node.kind != "T") {
+                    LayoutComponentContent.apply(wb, -1)
+                    // Emit TextMerge and ColorExpression inside the direct parent of each CoreText
+                    // child (matching CarControlsWidget's ComponentData layout).
+                    for (child in kids) {
+                        if (child.kind == "T") {
+                            val tid = child.param
+                            TextMerge.apply(wb, tid, 100 + tid, 200 + tid)
+                            ColorExpression.apply(
+                                wb,
+                                400 + tid,
+                                1,
+                                300 + tid,
+                                0xFF445566.toInt(),
+                                0f,
+                            )
+                        }
+                    }
+                    for (child in kids) {
+                        writeNode(child)
+                    }
+                    ContainerEnd.apply(wb) // LayoutComponentContent
+                }
+                ContainerEnd.apply(wb) // node
+            }
+
+            RootLayoutComponent.apply(wb, -1)
+            for (top in childrenByParent[0].orEmpty()) {
+                writeNode(top)
+            }
+            ContainerEnd.apply(wb) // Root
+
+            val doc = CoreDocument()
+            doc.initFromBuffer(buffer)
+            val ctx = FrameWireContext(measureVersion)
+            ctx.mWidth = initW.toFloat()
+            ctx.mHeight = initH.toFloat()
+            ctx.isAnimationEnabled = false
+            ctx.currentTime = 1000L
+            doc.initializeContext(ctx)
+
+            for ((fi, frame) in frames.withIndex()) {
+                ctx.mWidth = frame.limit
+                ctx.mHeight = 200f
+                for ((vid, vis) in frame.visAssigns) {
+                    ctx.overrideInteger(vid, vis)
+                }
+                for ((tid, pxWidth) in frame.valAssigns) {
+                    val (prefix, suffix) = splitTextForWidth(pxWidth)
+                    ctx.overrideText(100 + tid, prefix)
+                    ctx.overrideText(200 + tid, suffix)
+                }
+                // Settling paints (matching st1..st3 in GTree.paintFrameG).
+                repeat(3) {
+                    ctx.currentTime += 16L
+                    doc.paint(ctx, 0)
+                }
+
+                // Subsequent idle frames must be strictly quiescent.
+                for (idle in 1..3) {
+                    ctx.currentTime += 16L
+                    doc.paint(ctx, 0)
+                    val label = "${tc.name} mv=$measureVersion frame=$fi idle=$idle"
+                    assertWithMessage("$label needsRepaint").that(doc.needsRepaint()).isEqualTo(-1)
+                    assertWithMessage("$label needsMeasure").that(doc.needsMeasure()).isFalse()
+                }
+
+                if (verifyState) {
+                    val (expVis, expWidths) = expectedFrames[fi]
+                    val visById = expVis.toMap()
+                    for ((nid, vis) in expVis) {
+                        val comp = doc.getComponent(nid)!!
+                        val label = "${tc.name} mv=$measureVersion frame=$fi node=$nid"
+                        when (vis) {
+                            Component.Visibility.VISIBLE ->
+                                assertWithMessage("$label visible").that(comp.isVisible).isTrue()
+                            Component.Visibility.INVISIBLE ->
+                                assertWithMessage("$label invisible")
+                                    .that(comp.isInvisible)
+                                    .isTrue()
+                            Component.Visibility.GONE ->
+                                assertWithMessage("$label gone").that(comp.isGone).isTrue()
+                        }
+                    }
+                    for ((nid, expW) in expWidths) {
+                        if (expW != null && visById[nid] != Component.Visibility.GONE) {
+                            val comp = doc.getComponent(nid)!!
+                            val label = "${tc.name} mv=$measureVersion frame=$fi text=$nid"
+                            assertWithMessage("$label layoutWidth")
+                                .that(comp.layoutWidth)
+                                .isWithin(TOL)
+                                .of(expW.toFloat())
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Post-layout paint-phase `CoreText` / `TextMerge` / `ColorExpression` quiescence and exact
+     * visibility/width oracle under MV=5 (`COMPOSITIONAL_MEASURE`, b/597263636).
+     */
+    @Test
+    fun leanOracle_paintVarQuiescence_100Vectors_compositionalMeasure() {
+        runPaintVarQuiescence(
+            measureVersion = LayoutManager.COMPOSITIONAL_MEASURE,
+            verifyState = true,
+        )
+    }
+
+    /**
+     * Legacy MV=4 (`ENFORCE_CONSTRAINTS`) must also quiesce cleanly without repaint loops on all
+     * 100 `PAINT_VAR_QUIESCENCE` wire documents.
+     */
+    @Test
+    fun leanOracle_paintVarQuiescence_100Vectors_legacyMeasureVersion4() {
+        runPaintVarQuiescence(
+            measureVersion = LayoutManager.ENFORCE_CONSTRAINTS,
+            verifyState = false,
         )
     }
 

@@ -28,6 +28,7 @@ import androidx.compose.remote.core.operations.FloatFunctionDefine
 import androidx.compose.remote.core.operations.layout.animation.AnimationSpec
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
+import androidx.compose.remote.core.operations.layout.managers.CoreText
 import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout
 import androidx.compose.remote.core.operations.layout.managers.FlowLayout
 import androidx.compose.remote.core.operations.layout.managers.LayoutManager
@@ -2240,5 +2241,191 @@ class CompositionalMeasureAnimationAndRelayoutTest {
         assertThat(paneMeasures).isEqualTo(1)
         assertThat(stateLayout.mNeedsMeasure).isFalse()
         assertThat(pane0.mNeedsMeasure).isFalse()
+    }
+
+    @Test
+    fun stablyGoneComponent_invalidateMeasure_doesNotDirtyVisibleAncestorsOrRequestRepaint() {
+        val env = TestEnv()
+        whenever(env.rc.isAnimationEnabled()).thenReturn(false)
+        var leafMeasures = 0
+        val leaf =
+            object : BoxLayout(null, 40, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP) {
+                override fun measureInnerCompositional(
+                    context: PaintContext,
+                    minWidth: Float,
+                    maxWidth: Float,
+                    minHeight: Float,
+                    maxHeight: Float,
+                    measure: MeasurePass,
+                    outSize: Size,
+                ) {
+                    leafMeasures++
+                    super.measureInnerCompositional(
+                        context,
+                        minWidth,
+                        maxWidth,
+                        minHeight,
+                        maxHeight,
+                        measure,
+                        outSize,
+                    )
+                }
+            }
+        leaf.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 40f))
+        leaf.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 20f))
+        leaf.inflate()
+        val goneContainer = BoxLayout(null, 30, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP)
+        goneContainer.mList.add(leaf)
+        goneContainer.inflate()
+        val goneSibling = BoxLayout(null, 20, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP)
+        goneSibling.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 20f))
+        goneSibling.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 10f))
+        goneSibling.inflate()
+        val outer =
+            ColumnLayout(null, 10, -1, 0f, 0f, 0f, 0f, ColumnLayout.START, ColumnLayout.TOP, 0f)
+        outer.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 200f))
+        outer.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 200f))
+        outer.mList.add(goneSibling)
+        outer.mList.add(goneContainer)
+        outer.inflate()
+        val root = RootLayoutComponent(-1)
+        root.setDocument(env.doc)
+        outer.setParent(root)
+        root.mList.add(outer)
+        root.assignIds(-100)
+
+        goneSibling.setVisibility(Component.Visibility.GONE)
+        goneContainer.setVisibility(Component.Visibility.GONE)
+        root.layout(env.rc)
+        root.mNeedsRepaint = false
+        leafMeasures = 0
+
+        // Invalidating a stably GONE component must mark itself dirty without dirtying visible
+        // ancestors or requesting a root repaint.
+        goneSibling.invalidateMeasure()
+        assertThat(goneSibling.mNeedsMeasure).isTrue()
+        assertThat(outer.mNeedsMeasure).isFalse()
+        assertThat(root.needsMeasure()).isFalse()
+        assertThat(root.doesNeedsRepaint()).isFalse()
+
+        // Invalidating a VISIBLE descendant inside a stably GONE container must stop at the GONE
+        // ancestor and not request a root repaint.
+        leaf.invalidateMeasure()
+        assertThat(leaf.mNeedsMeasure).isTrue()
+        assertThat(goneContainer.mNeedsMeasure).isTrue()
+        assertThat(outer.mNeedsMeasure).isFalse()
+        assertThat(root.needsMeasure()).isFalse()
+        assertThat(root.doesNeedsRepaint()).isFalse()
+
+        // Transitioning back to VISIBLE must propagate and re-measure the previously-GONE subtree.
+        goneContainer.setVisibility(Component.Visibility.VISIBLE)
+        assertThat(root.needsMeasure()).isTrue()
+        assertThat(root.doesNeedsRepaint()).isTrue()
+        root.layout(env.rc)
+        assertThat(leafMeasures).isEqualTo(1)
+        assertThat(goneContainer.mNeedsMeasure).isFalse()
+        assertThat(leaf.mNeedsMeasure).isFalse()
+    }
+
+    @Test
+    fun stablyGoneCoreText_repeatedUpdateVariables_doesNotCauseRepaintLoop() {
+        val env = TestEnv()
+        whenever(env.rc.isAnimationEnabled()).thenReturn(false)
+        var currentText = ""
+        whenever(env.rc.getText(76)).thenAnswer { currentText }
+        whenever(env.pc.getTextBounds(any(), any(), any(), any(), any())).thenAnswer { inv ->
+            val bounds = inv.getArgument<FloatArray>(4)
+            bounds[0] = 0f
+            bounds[1] = -10f
+            bounds[2] = currentText.length * 8f
+            bounds[3] = 2f
+            Unit
+        }
+
+        val subtitle =
+            CoreText(
+                null,
+                20,
+                -1,
+                76,
+                0xFFFFFFFF.toInt(),
+                -1,
+                11f,
+                -1f,
+                -1f,
+                0,
+                400f,
+                -1,
+                CoreText.TEXT_ALIGN_CENTER,
+                CoreText.OVERFLOW_CLIP,
+                1,
+                0f,
+                0f,
+                1f,
+                0,
+                0,
+                0,
+                false,
+                false,
+                null,
+                null,
+                false,
+                0,
+                -1,
+            )
+        subtitle.inflate()
+        val column =
+            ColumnLayout(null, 10, -1, 0f, 0f, 0f, 0f, ColumnLayout.START, ColumnLayout.TOP, 0f)
+        column.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 200f))
+        column.mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 100f))
+        column.mList.add(subtitle)
+        column.inflate()
+        val root = RootLayoutComponent(-1)
+        root.setDocument(env.doc)
+        column.setParent(root)
+        root.mList.add(column)
+        root.assignIds(-100)
+
+        // Initial layout with subtitle GONE (matching initializeContext() marking ops not dirty):
+        // computeWrapSize() is skipped under v5, leaving mCachedString == null and
+        // mMeasureFontSize != mFontSizeValue.
+        subtitle.markNotDirty()
+        subtitle.setVisibility(Component.Visibility.GONE)
+        root.layout(env.rc)
+        assertThat(root.needsMeasure()).isFalse()
+        root.mNeedsRepaint = false
+
+        // Repeated updateVariables() calls (as triggered on every paint when TextMerge notifies
+        // listeners) must not dirty ColumnLayout or request a root repaint while subtitle is GONE.
+        repeat(4) {
+            subtitle.updateVariables(env.rc)
+            assertThat(column.mNeedsMeasure).isFalse()
+            assertThat(root.needsMeasure()).isFalse()
+            assertThat(root.doesNeedsRepaint()).isFalse()
+        }
+
+        // Making subtitle VISIBLE with new text must re-measure and clear dirty state.
+        currentText = "Auto"
+        subtitle.setVisibility(Component.Visibility.VISIBLE)
+        subtitle.updateVariables(env.rc)
+        assertThat(root.needsMeasure()).isTrue()
+        assertThat(root.doesNeedsRepaint()).isTrue()
+        root.layout(env.rc)
+        assertThat(subtitle.mNeedsMeasure).isFalse()
+        assertThat(subtitle.layoutWidth).isWithin(0.01f).of(32f)
+
+        // Transitioning back VISIBLE -> GONE with changed text leaves mCachedString stale ("Auto"),
+        // yet repeated updateVariables() calls while GONE must again not loop repaints.
+        currentText = ""
+        subtitle.setVisibility(Component.Visibility.GONE)
+        root.layout(env.rc)
+        assertThat(root.needsMeasure()).isFalse()
+        root.mNeedsRepaint = false
+        repeat(4) {
+            subtitle.updateVariables(env.rc)
+            assertThat(column.mNeedsMeasure).isFalse()
+            assertThat(root.needsMeasure()).isFalse()
+            assertThat(root.doesNeedsRepaint()).isFalse()
+        }
     }
 }
