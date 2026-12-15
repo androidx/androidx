@@ -63,7 +63,8 @@ internal sealed class KspTypeElement(
 
     override val name: String by lazy { declaration.simpleName.asString() }
 
-    override val packageName: String by lazy { packageElement.qualifiedName }
+    override val packageName: String
+        get() = packageElement.qualifiedName
 
     override val packageElement: XPackageElement by lazy {
         KspPackageElement(env, declaration.packageName.asString())
@@ -126,7 +127,8 @@ internal sealed class KspTypeElement(
         replaceWith =
             ReplaceWith("asClassName().toJavaPoet()", "androidx.room3.compiler.codegen.toJavaPoet"),
     )
-    override val className: ClassName by lazy { xClassName.java }
+    override val className: ClassName
+        get() = xClassName.java
 
     private val xClassName: XClassName by lazy {
         val java =

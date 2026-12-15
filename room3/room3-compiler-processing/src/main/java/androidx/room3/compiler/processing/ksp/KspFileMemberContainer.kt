@@ -49,7 +49,8 @@ internal class KspFileMemberContainer(
         replaceWith =
             ReplaceWith("asClassName().toJavaPoet()", "androidx.room3.compiler.codegen.toJavaPoet"),
     )
-    override val className: ClassName by lazy { xClassName.java }
+    override val className: ClassName
+        get() = xClassName.java
 
     private val xClassName: XClassName by lazy {
         val pkgName =

@@ -74,7 +74,8 @@ internal abstract class JavacType(
             (kotlinType != null && asTypeName().java == ERROR_JTYPE_NAME)
     }
 
-    override val typeName by lazy { xTypeName.java }
+    override val typeName
+        get() = xTypeName.java
 
     private val xTypeName: XTypeName by lazy {
         XTypeName(

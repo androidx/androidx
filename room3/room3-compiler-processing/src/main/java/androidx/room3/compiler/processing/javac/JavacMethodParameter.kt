@@ -86,7 +86,6 @@ internal class JavacMethodParameter(
                 "$name in ${enclosingElement.fallbackLocationText}"
             }
 
-    override val closestMemberContainer: XMemberContainer by lazy {
-        enclosingElement.enclosingElement
-    }
+    override val closestMemberContainer: XMemberContainer
+        get() = enclosingElement.enclosingElement
 }
