@@ -20,7 +20,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Resources
+import android.graphics.Typeface
 import android.os.Bundle
+import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.SparseArray
@@ -34,6 +36,7 @@ import androidx.core.view.isVisible
 import androidx.emoji2.emojipicker.R as EmojiPickerViewR
 import androidx.emoji2.emojipicker.test.R
 import androidx.emoji2.text.EmojiCompat
+import androidx.emoji2.text.MetadataRepo
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -324,6 +327,79 @@ class EmojiPickerViewTest {
         }
     }
 
+    @Test
+    fun testEmojiCompatInitialized_beforeEmojiListShown_refreshesOnceShown() {
+        val loadGate = CountDownLatch(1)
+        val refreshed = CountDownLatch(1)
+        val metadataRepoLoader = HoldingMetadataRepoLoader()
+        val originalEmojiCompatLoaded = EmojiPickerView.emojiCompatLoaded
+        var originalEmojiCompat: EmojiCompat? = null
+        lateinit var emojiPickerView: EmojiPickerView
+        try {
+            try {
+                activityTestRule.scenario.onActivity {
+                    originalEmojiCompat =
+                        if (EmojiCompat.isConfigured()) EmojiCompat.get() else null
+                    // Put the process back in its cold start state: EmojiCompat is still loading
+                    // and the emoji list is not loaded. Hold the load, so that EmojiCompat
+                    // finishes loading before the view shows the emoji list.
+                    EmojiPickerView.emojiCompatLoaded = false
+                    EmojiCompat.reset(
+                            object : EmojiCompat.Config(metadataRepoLoader) {}
+                                // By default EmojiCompat does not load on API 35 and above.
+                                .setUseAfterUpdatableSystemFonts(true)
+                                // EmojiCompatInitializer calls load() on the current instance
+                                // shortly after the first activity of the process resumes, which
+                                // is only allowed with this strategy.
+                                .setMetadataLoadStrategy(EmojiCompat.LOAD_STRATEGY_MANUAL)
+                        )
+                        .load()
+                    BundledEmojiListLoader.resetForTesting()
+                    emojiPickerView = EmojiPickerView(LoadBlockingContext(it, loadGate))
+                    emojiPickerView.setOnHierarchyChangeListener(
+                        object : ViewGroup.OnHierarchyChangeListener {
+                            override fun onChildViewAdded(parent: View?, child: View?) {
+                                // The view is showing the emoji list and sets the body adapter
+                                // right after this. Observe that adapter as soon as the view is
+                                // done, which is before the reload for EmojiCompat can refresh it.
+                                Handler(Looper.getMainLooper()).post {
+                                    emojiPickerView
+                                        .bodyAdapter()
+                                        .registerAdapterDataObserver(
+                                            object : RecyclerView.AdapterDataObserver() {
+                                                override fun onChanged() {
+                                                    refreshed.countDown()
+                                                }
+                                            }
+                                        )
+                                }
+                            }
+
+                            override fun onChildViewRemoved(parent: View?, child: View?) {}
+                        }
+                    )
+                }
+                metadataRepoLoader.finishLoading()
+                // EmojiCompat notifies the view on the main thread, ahead of this block.
+                activityTestRule.scenario.onActivity {
+                    assertTrue(EmojiPickerView.emojiCompatLoaded)
+                    assertEquals(0, emojiPickerView.childCount)
+                }
+            } finally {
+                loadGate.countDown()
+            }
+
+            // Must reload the emoji list with EmojiCompat and refresh the view once it is shown,
+            // rather than refresh a view that is not shown yet or skip the refresh.
+            assertTrue(refreshed.await(10, TimeUnit.SECONDS))
+        } finally {
+            activityTestRule.scenario.onActivity {
+                EmojiCompat.reset(originalEmojiCompat)
+                EmojiPickerView.emojiCompatLoaded = originalEmojiCompatLoaded
+            }
+        }
+    }
+
     /** Waits until the [EmojiPickerView] returned by [emojiPickerView] has inflated its content. */
     private fun awaitInflated(emojiPickerView: (EmojiPickerViewTestActivity) -> EmojiPickerView) {
         val inflated = CountDownLatch(1)
@@ -350,6 +426,25 @@ class EmojiPickerViewTest {
         (findViewById<RecyclerView>(EmojiPickerViewR.id.emoji_picker_body).layoutManager
                 as GridLayoutManager)
             .spanCount
+
+    private fun EmojiPickerView.bodyAdapter(): RecyclerView.Adapter<*> =
+        findViewById<RecyclerView>(EmojiPickerViewR.id.emoji_picker_body).adapter!!
+
+    /**
+     * An [EmojiCompat.MetadataRepoLoader] that keeps [EmojiCompat] loading until [finishLoading] is
+     * called, and then loads empty metadata.
+     */
+    private class HoldingMetadataRepoLoader : EmojiCompat.MetadataRepoLoader {
+        @Volatile private var loaderCallback: EmojiCompat.MetadataRepoLoaderCallback? = null
+
+        override fun load(loaderCallback: EmojiCompat.MetadataRepoLoaderCallback) {
+            this.loaderCallback = loaderCallback
+        }
+
+        fun finishLoading() {
+            loaderCallback!!.onLoaded(MetadataRepo.create(Typeface.DEFAULT))
+        }
+    }
 
     /**
      * A [Context] whose [getResources] blocks off the main thread until [gate] opens.
