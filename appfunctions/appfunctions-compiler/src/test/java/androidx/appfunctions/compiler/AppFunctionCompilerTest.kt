@@ -1117,7 +1117,7 @@ class AppFunctionCompilerTest {
         compilationTestHelper.assertSuccessWithSourceContent(
             report,
             "OneOfSealedInterfaceFactory.kt",
-            "oneofserializable/\$OneOfSealedInterfaceFactory.KT",
+            "oneofserializable/OneOfSealedInterfaceFactory.KT",
         )
     }
 
@@ -1131,7 +1131,7 @@ class AppFunctionCompilerTest {
         compilationTestHelper.assertSuccessWithSourceContent(
             report,
             "OneOfSealedClassFactory.kt",
-            "oneofserializable/\$OneOfSealedClassFactory.KT",
+            "oneofserializable/OneOfSealedClassFactory.KT",
         )
     }
 
@@ -1163,7 +1163,7 @@ class AppFunctionCompilerTest {
         compilationTestHelper.assertSuccessWithSourceContent(
             report,
             "NestedOneOfSerializableWithinSerializableFactory.kt",
-            "oneofserializable/\$NestedOneOfSerializableWithinSerializableFactory.KT",
+            "oneofserializable/NestedOneOfSerializableWithinSerializableFactory.KT",
         )
     }
 
@@ -1202,7 +1202,7 @@ class AppFunctionCompilerTest {
         compilationTestHelper.assertSuccessWithSourceContent(
             report,
             "NonSealedOneOfSerializableFactory.kt",
-            "oneofserializable/\$NonSealedOneOfSerializableFactory.KT",
+            "oneofserializable/NonSealedOneOfSerializableFactory.KT",
         )
     }
 

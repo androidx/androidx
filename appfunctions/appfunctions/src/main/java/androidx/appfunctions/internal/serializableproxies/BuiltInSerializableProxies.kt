@@ -44,12 +44,12 @@ public object BuiltInSerializableProxies {
     // LINT.IfChange(supported_proxies)
     private val FACTORY_MAP: Map<String, () -> AppFunctionSerializableFactory<*>> =
         mapOf(
-            LocalDate::class.java.simpleName to { `$LocalDateFactory`() },
-            LocalTime::class.java.simpleName to { `$LocalTimeFactory`() },
-            LocalDateTime::class.java.simpleName to { `$LocalDateTimeFactory`() },
-            Uri::class.java.simpleName to { `$UriFactory`() },
-            Instant::class.java.simpleName to { `$InstantFactory`() },
-            ZoneId::class.java.simpleName to { `$ZoneIdFactory`() },
+            LocalDate::class.java.simpleName to { LocalDateFactory() },
+            LocalTime::class.java.simpleName to { LocalTimeFactory() },
+            LocalDateTime::class.java.simpleName to { LocalDateTimeFactory() },
+            Uri::class.java.simpleName to { UriFactory() },
+            Instant::class.java.simpleName to { InstantFactory() },
+            ZoneId::class.java.simpleName to { ZoneIdFactory() },
         )
 
     // LINT.ThenChange(/appfunctions/appfunctions-compiler/src/main/java/androidx/appfunctions/compiler/core/AppFunctionTypeReference.kt:supported_proxies, /appfunctions/appfunctions/src/main/java/androidx/appfunctions/AppFunctionSerializable.kt:supported_proxies)

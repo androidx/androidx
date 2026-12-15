@@ -170,7 +170,7 @@ class TypeParameterTest {
         val param =
             AppFunctionSerializableFactory.TypeParameter.SerializableTypeParameter(
                 Attachment::class.java,
-                `$AttachmentFactory`(),
+                AttachmentFactory(),
             )
 
         param.setValueInAppFunctionData(builder, "serializableKey", Attachment("uri"))
@@ -188,7 +188,7 @@ class TypeParameterTest {
                 List<Attachment>,
             >(
                 Attachment::class.java,
-                `$AttachmentFactory`(),
+                AttachmentFactory(),
             )
 
         param.setValueInAppFunctionData(builder, "serializableListKey", listOf(Attachment("uri")))

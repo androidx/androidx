@@ -1584,7 +1584,7 @@ internal constructor(
         private const val DEFAULT_LONG: Long = 0L
 
         private const val LEGACY_ID_FIELD_KEY = "id"
-        // Must match the schema type written by $AppFunctionUriGrantFactory.
+        // Must match the schema type written by AppFunctionUriGrantFactory.
         private const val APP_FUNCTION_URI_GRANT_QUALIFIED_NAME =
             "androidx.appfunctions.AppFunctionUriGrant"
 
@@ -1601,10 +1601,11 @@ internal constructor(
             }
 
             // Using `serializableClass.name` and not `serializableClass.simpleName` to be able to
-            // reference nested classes (e.g. OuterClass$InnerClass), to avoid ambiguity between
-            // inner classes of the same name.
-            val serializableSimpleName = serializableClass.name.substringAfterLast('.')
-            val factorySimpleName = "${'$'}${serializableSimpleName}Factory"
+            // reference nested classes (e.g. OuterClass$InnerClass -> OuterClass_InnerClass), to
+            // avoid ambiguity between inner classes of the same name.
+            val serializableSimpleName =
+                serializableClass.name.substringAfterLast('.').replace('$', '_')
+            val factorySimpleName = "${serializableSimpleName}Factory"
             val packageName = serializableClass.packageName
 
             return try {
