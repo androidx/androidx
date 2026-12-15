@@ -16,7 +16,10 @@
 
 package androidx.camera.camera2.pipe
 
+import android.hardware.camera2.CaptureRequest
 import androidx.annotation.RestrictTo
+import androidx.camera.common.CameraId
+import androidx.camera.common.Metadata
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -31,6 +34,7 @@ import kotlinx.coroutines.flow.StateFlow
  *
  * Failing to close a FrameBuffer can result in leaking Frame resources.
  */
+@JvmDefaultWithCompatibility
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public interface FrameBuffer : AutoCloseable {
 
@@ -42,6 +46,13 @@ public interface FrameBuffer : AutoCloseable {
      * metadata.
      */
     public val parameters: Map<Any, Any?>
+
+    /**
+     * A map of per-physical-camera parameters associated with this FrameBuffer, keyed by physical
+     * [CameraId]. Each inner map accepts [CaptureRequest.Key] and [Metadata.Key] entries.
+     */
+    public val physicalParameters: Map<CameraId, Map<Any, Any?>>
+        get() = emptyMap()
 
     /**
      * The maximum number of frame references this buffer can hold.

@@ -34,6 +34,7 @@ import androidx.camera.camera2.pipe.Frame
 import androidx.camera.camera2.pipe.FrameBuffer
 import androidx.camera.camera2.pipe.FrameBuffers.tryPeekFirst
 import androidx.camera.camera2.pipe.FrameGraph
+import androidx.camera.camera2.pipe.FrameGraph.Companion.captureWith
 import androidx.camera.camera2.pipe.FrameInfo
 import androidx.camera.camera2.pipe.FrameReference.Companion.acquire
 import androidx.camera.camera2.pipe.GraphState.GraphStateStarting
@@ -67,8 +68,10 @@ import androidx.camera.camera2.pipe.testing.FrameGraphSimulator
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
 import androidx.camera.common.CameraFrameNumber
+import androidx.camera.common.CameraId
 import androidx.camera.common.Metadata
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.filters.SdkSuppress
 import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
 import kotlinx.atomicfu.atomic
@@ -2193,6 +2196,85 @@ class FrameGraphImplTest {
             cameraPipeSimulator.checkImageReadersClosed()
         }
 
+    @SdkSuppress(minSdkVersion = 31)
+    @Test
+    fun captureWith_physicalParameters_multiAndSingleStreamHelpersPropagateAndRevertOnSessionClose() =
+        testScope.runTest {
+            val logicalStreamConfig =
+                CameraStream.Config.create(Size(1280, 720), StreamFormat.YUV_420_888)
+            val cam5StreamConfig =
+                CameraStream.Config.create(
+                    size = Size(4032, 3024),
+                    format = StreamFormat.RAW10,
+                    camera = PHYSICAL_CAMERA_5,
+                )
+            val multiGraphConfig =
+                CameraGraph.Config(
+                    camera = metadata.camera,
+                    streams = listOf(logicalStreamConfig, cam5StreamConfig),
+                )
+            val multiPipe = CameraPipeSimulator.create(testScope, context, listOf(metadata))
+            val multiFrameGraph = multiPipe.createFrameGraph(FrameGraph.Config(multiGraphConfig))
+            multiFrameGraph.start()
+            multiFrameGraph.initializeSurfaces()
+            multiFrameGraph.simulateCameraStarted()
+            advanceUntilIdle()
+
+            val logicalStreamId = multiFrameGraph.streams[logicalStreamConfig]!!.id
+            val cam5StreamId = multiFrameGraph.streams[cam5StreamConfig]!!.id
+
+            // Positional 3-arg captureWith remains source-compatible.
+            val logicalBuffer =
+                multiFrameGraph.captureWith(
+                    setOf(logicalStreamId),
+                    mapOf(
+                        CaptureRequest.SENSOR_PIXEL_MODE to CaptureRequest.SENSOR_PIXEL_MODE_DEFAULT
+                    ),
+                    2,
+                )
+            // Single-stream companion helper with physicalParameters.
+            val cam5Buffer =
+                multiFrameGraph.captureWith(
+                    streamId = cam5StreamId,
+                    physicalParameters =
+                        mapOf(
+                            PHYSICAL_CAMERA_5 to
+                                mapOf(
+                                    CaptureRequest.SENSOR_PIXEL_MODE to
+                                        CaptureRequest.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION,
+                                    TEST_KEY to 11,
+                                )
+                        ),
+                )
+            advanceUntilIdle()
+
+            val frame = multiFrameGraph.simulateNextFrame()
+            assertThat(frame.request[CaptureRequest.SENSOR_PIXEL_MODE])
+                .isEqualTo(CaptureRequest.SENSOR_PIXEL_MODE_DEFAULT)
+            assertThat(frame.request[PHYSICAL_CAMERA_5, CaptureRequest.SENSOR_PIXEL_MODE])
+                .isEqualTo(CaptureRequest.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION)
+            assertThat(frame.request[PHYSICAL_CAMERA_5, TEST_KEY]).isEqualTo(11)
+
+            // Overriding repeating request inside useSession reverts back to physical parameters on
+            // session close.
+            multiFrameGraph.useSession { session ->
+                session.startRepeating(Request(streams = listOf(logicalStreamId)))
+                val sessionFrame = multiFrameGraph.simulateNextFrame()
+                assertThat(sessionFrame.request.physicalParameters).isEmpty()
+            }
+            advanceUntilIdle()
+
+            val restoredFrame = multiFrameGraph.simulateNextFrame()
+            assertThat(restoredFrame.request[PHYSICAL_CAMERA_5, CaptureRequest.SENSOR_PIXEL_MODE])
+                .isEqualTo(CaptureRequest.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION)
+            assertThat(restoredFrame.request[PHYSICAL_CAMERA_5, TEST_KEY]).isEqualTo(11)
+
+            cam5Buffer.close()
+            logicalBuffer.close()
+            multiFrameGraph.close()
+            multiPipe.close()
+        }
+
     /** Simulates frames until a frame of [request] is produced, and returns all of them. */
     private fun simulateFramesUntil(request: Request): List<FrameSimulator> = buildList {
         repeat(MAX_FRAMES_TO_SIMULATE) {
@@ -2210,6 +2292,7 @@ class FrameGraphImplTest {
         private val CAPTURE_REQUEST_KEY = CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION
         private val TEST_NULLABLE_KEY = CaptureRequest.BLACK_LEVEL_LOCK
         private val TAG_KEY: Metadata.Key<TagBundle<String>> = Metadata.Key("test.frameGraph.tags")
+        private val PHYSICAL_CAMERA_5 = CameraId("5")
         private const val MAX_FRAMES_TO_SIMULATE = 10
     }
 }

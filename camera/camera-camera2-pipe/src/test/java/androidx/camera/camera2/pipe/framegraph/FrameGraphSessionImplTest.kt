@@ -21,6 +21,7 @@ import android.hardware.camera2.CaptureRequest
 import android.util.Size
 import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.CameraStream
+import androidx.camera.camera2.pipe.FrameGraph
 import androidx.camera.camera2.pipe.Lock3ABehavior
 import androidx.camera.camera2.pipe.Request
 import androidx.camera.camera2.pipe.StreamFormat
@@ -103,8 +104,9 @@ class FrameGraphSessionImplTest {
     @Test
     fun abort_notifiesResourceTrimmerWithNullRepeatingRequest() = testScope.runTest {
         val resourceTrimmer = mock<FrameGraphResourceTrimmer>()
-        val frameGraphBuffers = FrameGraphBuffers(simulator, testScope, resourceTrimmer)
-        val buffer = frameGraphBuffers.attach(setOf(streamId), emptyMap(), 1)
+        val frameGraphBuffers =
+            FrameGraphBuffers(simulator, testScope, resourceTrimmer, FrameGraph.Config(graphConfig))
+        val buffer = frameGraphBuffers.attach(setOf(streamId), emptyMap(), capacity = 1)
         advanceUntilIdle()
 
         val session =
@@ -135,7 +137,12 @@ class FrameGraphSessionImplTest {
         testScope.runTest {
             val sessionLock = GraphSessionLock()
             val frameGraphBuffers =
-                FrameGraphBuffers(simulator, testScope, NoOpFrameGraphResourceTrimmer)
+                FrameGraphBuffers(
+                    simulator,
+                    testScope,
+                    NoOpFrameGraphResourceTrimmer,
+                    FrameGraph.Config(graphConfig),
+                )
             graphProcessor.repeatingRequest = Request(streams = listOf(streamId))
             controller3A.lock3A(afLockBehavior = Lock3ABehavior.IMMEDIATE)
             assertThat(graphState3A.current.afLock).isTrue()
@@ -176,7 +183,13 @@ class FrameGraphSessionImplTest {
         testScope.runTest {
             val sessionLock = GraphSessionLock()
             val resourceTrimmer = mock<FrameGraphResourceTrimmer>()
-            val frameGraphBuffers = FrameGraphBuffers(simulator, testScope, resourceTrimmer)
+            val frameGraphBuffers =
+                FrameGraphBuffers(
+                    simulator,
+                    testScope,
+                    resourceTrimmer,
+                    FrameGraph.Config(graphConfig),
+                )
             graphProcessor.repeatingRequest = Request(streams = listOf(streamId))
             controller3A.lock3A(afLockBehavior = Lock3ABehavior.IMMEDIATE)
             assertThat(graphState3A.current.afLock).isTrue()
@@ -218,8 +231,13 @@ class FrameGraphSessionImplTest {
         testScope.runTest {
             val sessionLock = GraphSessionLock()
             val frameGraphBuffers =
-                FrameGraphBuffers(simulator, testScope, NoOpFrameGraphResourceTrimmer)
-            val buffer = frameGraphBuffers.attach(setOf(streamId), emptyMap(), 1)
+                FrameGraphBuffers(
+                    simulator,
+                    testScope,
+                    NoOpFrameGraphResourceTrimmer,
+                    FrameGraph.Config(graphConfig),
+                )
+            val buffer = frameGraphBuffers.attach(setOf(streamId), emptyMap(), capacity = 1)
             advanceUntilIdle()
             graphProcessor.repeatingRequest = Request(streams = listOf(streamId))
 
@@ -267,8 +285,9 @@ class FrameGraphSessionImplTest {
     fun close_afterAbortWithAttachedBuffer_flushesBeforeReset3AAndRelocksAf() = testScope.runTest {
         val sessionLock = GraphSessionLock()
         val resourceTrimmer = mock<FrameGraphResourceTrimmer>()
-        val frameGraphBuffers = FrameGraphBuffers(simulator, testScope, resourceTrimmer)
-        val buffer = frameGraphBuffers.attach(setOf(streamId), emptyMap(), 1)
+        val frameGraphBuffers =
+            FrameGraphBuffers(simulator, testScope, resourceTrimmer, FrameGraph.Config(graphConfig))
+        val buffer = frameGraphBuffers.attach(setOf(streamId), emptyMap(), capacity = 1)
         advanceUntilIdle()
         graphProcessor.repeatingRequest = Request(streams = listOf(streamId))
         controller3A.lock3A(afLockBehavior = Lock3ABehavior.IMMEDIATE)

@@ -24,8 +24,10 @@ import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.CameraStream
 import androidx.camera.camera2.pipe.CameraTimestamp
 import androidx.camera.camera2.pipe.Frame
+import androidx.camera.camera2.pipe.FrameGraph
 import androidx.camera.camera2.pipe.Request
 import androidx.camera.camera2.pipe.StreamFormat
+import androidx.camera.camera2.pipe.StreamId
 import androidx.camera.camera2.pipe.TagBundle
 import androidx.camera.camera2.pipe.internal.FrameGraphResourceTrimmer
 import androidx.camera.camera2.pipe.internal.FrameImpl
@@ -40,8 +42,10 @@ import androidx.camera.camera2.pipe.testing.FakeSurfaces
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
 import androidx.camera.common.CameraFrameNumber
+import androidx.camera.common.CameraId
 import androidx.camera.common.Metadata
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.filters.SdkSuppress
 import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -75,7 +79,8 @@ class FrameGraphBuffersTest {
                 repeatingRequestUpdates.add(request)
             }
         }
-    private val frameGraphBuffers = FrameGraphBuffers(simulator, testScope, fakeResourceTrimmer)
+    private val frameGraphBuffers =
+        FrameGraphBuffers(simulator, testScope, fakeResourceTrimmer, FrameGraph.Config(graphConfig))
     private val streamIdList = simulator.streams.streamIds.toList()
     private val streamId1 = streamIdList[0]
     private val streamId2 = streamIdList[1]
@@ -93,7 +98,7 @@ class FrameGraphBuffersTest {
         frameGraphBuffers.attach(
             setOf(streamId1, streamId2),
             mapOf(CAPTURE_REQUEST_KEY to 2, TEST_KEY to 5),
-            1,
+            capacity = 1,
         )
 
         val frame = simulator.simulateNextFrame()
@@ -110,10 +115,10 @@ class FrameGraphBuffersTest {
             frameGraphBuffers.attach(
                 setOf(streamId1),
                 mapOf(CAPTURE_REQUEST_KEY to 2, TEST_KEY to 5),
-                1,
+                capacity = 1,
             )
         val frameBuffer2 =
-            frameGraphBuffers.attach(setOf(streamId2), mapOf(TEST_NULLABLE_KEY to 42), 1)
+            frameGraphBuffers.attach(setOf(streamId2), mapOf(TEST_NULLABLE_KEY to 42), capacity = 1)
         var parameters: Map<CaptureRequest.Key<*>, Any?> =
             mapOf(CAPTURE_REQUEST_KEY to 2, TEST_NULLABLE_KEY to 42)
         val extras: Map<Metadata.Key<*>, Any?> = mapOf(TEST_KEY to 5)
@@ -136,8 +141,8 @@ class FrameGraphBuffersTest {
 
     @Test
     fun trimAll_drainsAssociatedBuffers() = testScope.runTest {
-        val buffer1 = frameGraphBuffers.attach(setOf(streamId1), emptyMap(), 10)
-        val buffer2 = frameGraphBuffers.attach(setOf(streamId2), emptyMap(), 10)
+        val buffer1 = frameGraphBuffers.attach(setOf(streamId1), emptyMap(), capacity = 10)
+        val buffer2 = frameGraphBuffers.attach(setOf(streamId2), emptyMap(), capacity = 10)
         advanceUntilIdle()
         // Produce 5 frames. Each frame will be added to both buffers.
         repeat(5) {
@@ -163,7 +168,7 @@ class FrameGraphBuffersTest {
 
     @Test
     fun trimAll_noMatchingBuffer_doesNotTrimAll() = testScope.runTest {
-        val buffer1 = frameGraphBuffers.attach(setOf(streamId1), emptyMap(), 10)
+        val buffer1 = frameGraphBuffers.attach(setOf(streamId1), emptyMap(), capacity = 10)
         advanceUntilIdle()
         // Produce 3 frames. These will be added to buffer1.
         repeat(3) {
@@ -182,7 +187,7 @@ class FrameGraphBuffersTest {
 
     @Test
     fun trimAll_matchingBufferWithZeroFrames_doesNothing() = testScope.runTest {
-        val buffer1 = frameGraphBuffers.attach(setOf(streamId1), emptyMap(), 10)
+        val buffer1 = frameGraphBuffers.attach(setOf(streamId1), emptyMap(), capacity = 10)
         advanceUntilIdle()
         assertThat(buffer1.size.value).isEqualTo(0)
 
@@ -194,8 +199,8 @@ class FrameGraphBuffersTest {
 
     @Test
     fun attach_differentTagSets_mergesTagSetsIntoRepeatingRequest() = testScope.runTest {
-        frameGraphBuffers.attach(setOf(streamId1), mapOf(TAG_KEY to tagsOf("a")), 1)
-        frameGraphBuffers.attach(setOf(streamId1), mapOf(TAG_KEY to tagsOf("b")), 1)
+        frameGraphBuffers.attach(setOf(streamId1), mapOf(TAG_KEY to tagsOf("a")), capacity = 1)
+        frameGraphBuffers.attach(setOf(streamId1), mapOf(TAG_KEY to tagsOf("b")), capacity = 1)
         advanceUntilIdle()
 
         val repeatingRequest = currentRepeatingRequest()
@@ -206,8 +211,10 @@ class FrameGraphBuffersTest {
 
     @Test
     fun detach_removesTagSetFromRepeatingRequest() = testScope.runTest {
-        val buffer1 = frameGraphBuffers.attach(setOf(streamId1), mapOf(TAG_KEY to tagsOf("a")), 1)
-        val buffer2 = frameGraphBuffers.attach(setOf(streamId1), mapOf(TAG_KEY to tagsOf("b")), 1)
+        val buffer1 =
+            frameGraphBuffers.attach(setOf(streamId1), mapOf(TAG_KEY to tagsOf("a")), capacity = 1)
+        val buffer2 =
+            frameGraphBuffers.attach(setOf(streamId1), mapOf(TAG_KEY to tagsOf("b")), capacity = 1)
         advanceUntilIdle()
         assertThat(currentRepeatingRequest()!![TAG_KEY]).containsExactly("a", "b")
 
@@ -235,15 +242,22 @@ class FrameGraphBuffersTest {
                     cameraGraphConfigWithParameters,
                 )
             val buffers =
-                FrameGraphBuffers(simulatorWithParameters, testScope, NoOpFrameGraphResourceTrimmer)
+                FrameGraphBuffers(
+                    simulatorWithParameters,
+                    testScope,
+                    NoOpFrameGraphResourceTrimmer,
+                    FrameGraph.Config(cameraGraphConfigWithParameters),
+                )
             simulatorWithParameters.start()
             simulatorWithParameters.initializeSurfaces()
             simulatorWithParameters.simulateCameraStarted()
             advanceUntilIdle()
             val streamId = simulatorWithParameters.streams.streamIds.first()
 
-            val buffer1 = buffers.attach(setOf(streamId), mapOf(TAG_KEY to tagsOf("a")), 1)
-            val buffer2 = buffers.attach(setOf(streamId), mapOf(TAG_KEY to tagsOf("b")), 1)
+            val buffer1 =
+                buffers.attach(setOf(streamId), mapOf(TAG_KEY to tagsOf("a")), capacity = 1)
+            val buffer2 =
+                buffers.attach(setOf(streamId), mapOf(TAG_KEY to tagsOf("b")), capacity = 1)
             advanceUntilIdle()
             val frame = simulatorWithParameters.simulateNextFrame()
             val requestMetadata = frame.requestSequence.requestMetadata[frame.request]!!
@@ -267,9 +281,11 @@ class FrameGraphBuffersTest {
 
     @Test
     fun onFrameStarted_taggedRequest_onlyAddsFrameToMatchingBuffers() = testScope.runTest {
-        val bufferA = frameGraphBuffers.attach(setOf(streamId1), mapOf(TAG_KEY to tagsOf("a")), 10)
-        val bufferB = frameGraphBuffers.attach(setOf(streamId1), mapOf(TAG_KEY to tagsOf("b")), 10)
-        val untaggedBuffer = frameGraphBuffers.attach(setOf(streamId1), emptyMap(), 10)
+        val bufferA =
+            frameGraphBuffers.attach(setOf(streamId1), mapOf(TAG_KEY to tagsOf("a")), capacity = 10)
+        val bufferB =
+            frameGraphBuffers.attach(setOf(streamId1), mapOf(TAG_KEY to tagsOf("b")), capacity = 10)
+        val untaggedBuffer = frameGraphBuffers.attach(setOf(streamId1), emptyMap(), capacity = 10)
         advanceUntilIdle()
 
         val taggedFrame =
@@ -299,9 +315,14 @@ class FrameGraphBuffersTest {
 
     @Test
     fun attach_emptyTagBundle_repeatingFrameReachesEveryBuffer() = testScope.runTest {
-        val bufferA = frameGraphBuffers.attach(setOf(streamId1), mapOf(TAG_KEY to tagsOf("a")), 1)
+        val bufferA =
+            frameGraphBuffers.attach(setOf(streamId1), mapOf(TAG_KEY to tagsOf("a")), capacity = 1)
         val bufferB =
-            frameGraphBuffers.attach(setOf(streamId2), mapOf(TAG_KEY to tagsOf<String>()), 1)
+            frameGraphBuffers.attach(
+                setOf(streamId2),
+                mapOf(TAG_KEY to tagsOf<String>()),
+                capacity = 1,
+            )
         advanceUntilIdle()
 
         // The repeating request has both streams and the tags of the attached buffers.
@@ -328,13 +349,13 @@ class FrameGraphBuffersTest {
                 frameGraphBuffers.attach(
                     setOf(streamId1),
                     mapOf(TAG_KEY to tagsOf("a"), CAPTURE_REQUEST_KEY to 1),
-                    1,
+                    capacity = 1,
                 )
             val bufferB =
                 frameGraphBuffers.attach(
                     setOf(streamId1),
                     mapOf(TAG_KEY to tagsOf("b"), CAPTURE_REQUEST_KEY to 1),
-                    1,
+                    capacity = 1,
                 )
             advanceUntilIdle()
 
@@ -393,13 +414,14 @@ class FrameGraphBuffersTest {
 
     @Test
     fun attach_tagKeyWithPlainSet_throwsAndDoesNotAttachBuffer() = testScope.runTest {
-        val buffer = frameGraphBuffers.attach(setOf(streamId1), mapOf(TAG_KEY to tagsOf("a")), 1)
+        val buffer =
+            frameGraphBuffers.attach(setOf(streamId1), mapOf(TAG_KEY to tagsOf("a")), capacity = 1)
         advanceUntilIdle()
 
         // A tag key needs a TagBundle value. A plain Set is rejected before the buffer is attached,
         // so it cannot replace the tag bundle in the repeating request.
         assertThrows<IllegalArgumentException> {
-            frameGraphBuffers.attach(setOf(streamId2), mapOf(TAG_KEY to setOf("a")), 1)
+            frameGraphBuffers.attach(setOf(streamId2), mapOf(TAG_KEY to setOf("a")), capacity = 1)
         }
         advanceUntilIdle()
 
@@ -412,8 +434,8 @@ class FrameGraphBuffersTest {
 
     @Test
     fun attach_plainSetParameter_isNotTreatedAsTagBundle() = testScope.runTest {
-        frameGraphBuffers.attach(setOf(streamId1), mapOf(SET_KEY to setOf("a")), 1)
-        frameGraphBuffers.attach(setOf(streamId2), mapOf(SET_KEY to setOf("a")), 1)
+        frameGraphBuffers.attach(setOf(streamId1), mapOf(SET_KEY to setOf("a")), capacity = 1)
+        frameGraphBuffers.attach(setOf(streamId2), mapOf(SET_KEY to setOf("a")), capacity = 1)
         advanceUntilIdle()
 
         // A Metadata.Key whose type is a plain Set is a regular parameter: equal values are kept
@@ -431,28 +453,39 @@ class FrameGraphBuffersTest {
         frameGraphBuffers.attach(
             setOf(streamId1),
             mapOf(CaptureRequest.CONTROL_AE_REGIONS to array1),
-            1,
+            capacity = 1,
         )
 
         // This should not throw an exception because of deep equality.
         frameGraphBuffers.attach(
             setOf(streamId2),
             mapOf(CaptureRequest.CONTROL_AE_REGIONS to array2),
-            1,
+            capacity = 1,
         )
     }
 
     @Test
     fun detachAndAttachBackToBack_coalescesIntoSingleFlush() = testScope.runTest {
-        val buffer1 = frameGraphBuffers.attach(setOf(streamId1), mapOf(CAPTURE_REQUEST_KEY to 1), 1)
+        val buffer1 =
+            frameGraphBuffers.attach(
+                setOf(streamId1),
+                mapOf(CAPTURE_REQUEST_KEY to 1),
+                capacity = 1,
+            )
         advanceUntilIdle()
         assertThat(repeatingRequestUpdates).hasSize(1)
         repeatingRequestUpdates.clear()
 
         // Detach buffer1 and immediately attach buffer2 and buffer3 before coroutine dispatch.
         buffer1.close()
-        val buffer2 = frameGraphBuffers.attach(setOf(streamId2), mapOf(CAPTURE_REQUEST_KEY to 2), 1)
-        val buffer3 = frameGraphBuffers.attach(setOf(streamId1), mapOf(TEST_NULLABLE_KEY to 42), 1)
+        val buffer2 =
+            frameGraphBuffers.attach(
+                setOf(streamId2),
+                mapOf(CAPTURE_REQUEST_KEY to 2),
+                capacity = 1,
+            )
+        val buffer3 =
+            frameGraphBuffers.attach(setOf(streamId1), mapOf(TEST_NULLABLE_KEY to 42), capacity = 1)
         advanceUntilIdle()
 
         // All three mutations should coalesce into a single repeating request flush.
@@ -477,8 +510,8 @@ class FrameGraphBuffersTest {
         testScope.runTest {
             val session = simulator.acquireSession()
 
-            val buffer1 = frameGraphBuffers.attach(setOf(streamId1), emptyMap(), 1)
-            val buffer2 = frameGraphBuffers.attach(setOf(streamId2), emptyMap(), 1)
+            val buffer1 = frameGraphBuffers.attach(setOf(streamId1), emptyMap(), capacity = 1)
+            val buffer2 = frameGraphBuffers.attach(setOf(streamId2), emptyMap(), capacity = 1)
             advanceUntilIdle()
             assertThat(repeatingRequestUpdates).isEmpty()
 
@@ -498,7 +531,7 @@ class FrameGraphBuffersTest {
 
     @Test
     fun flushIfDirty_whenClean_doesNotResubmitRepeatingRequest() = testScope.runTest {
-        val buffer = frameGraphBuffers.attach(setOf(streamId1), emptyMap(), 1)
+        val buffer = frameGraphBuffers.attach(setOf(streamId1), emptyMap(), capacity = 1)
         advanceUntilIdle()
         assertThat(repeatingRequestUpdates).hasSize(1)
         repeatingRequestUpdates.clear()
@@ -515,7 +548,7 @@ class FrameGraphBuffersTest {
     @Test
     fun flushIfDirty_whenDirty_flushesOnceAndClearsDirty() = testScope.runTest {
         val session = simulator.acquireSession()
-        val buffer = frameGraphBuffers.attach(setOf(streamId1), emptyMap(), 1)
+        val buffer = frameGraphBuffers.attach(setOf(streamId1), emptyMap(), capacity = 1)
         advanceUntilIdle()
         assertThat(repeatingRequestUpdates).isEmpty()
 
@@ -529,6 +562,377 @@ class FrameGraphBuffersTest {
         buffer.close()
     }
 
+    private fun createMultiCameraSetup(): MultiCameraSetup {
+        val logicalId = metadata.camera
+        val logicalStreamConfig =
+            CameraStream.Config.create(Size(1280, 720), StreamFormat.YUV_420_888)
+        val cam5RawStreamConfig =
+            CameraStream.Config.create(
+                size = Size(4032, 3024),
+                format = StreamFormat.RAW10,
+                camera = PHYSICAL_CAMERA_5,
+            )
+        val cam6YuvStreamConfig =
+            CameraStream.Config.create(
+                size = Size(1920, 1080),
+                format = StreamFormat.YUV_420_888,
+                camera = PHYSICAL_CAMERA_6,
+            )
+        val multiCameraConfig =
+            CameraGraph.Config(
+                camera = logicalId,
+                streams = listOf(logicalStreamConfig, cam5RawStreamConfig, cam6YuvStreamConfig),
+            )
+        val multiSimulator =
+            CameraGraphSimulator.create(testScope, context, metadata, multiCameraConfig)
+        multiSimulator.start()
+        multiSimulator.initializeSurfaces()
+        multiSimulator.simulateCameraStarted()
+        testScope.advanceUntilIdle()
+
+        val buffers =
+            FrameGraphBuffers(
+                multiSimulator,
+                testScope,
+                NoOpFrameGraphResourceTrimmer,
+                FrameGraph.Config(multiCameraConfig),
+            )
+        return MultiCameraSetup(
+            simulator = multiSimulator,
+            buffers = buffers,
+            logicalStreamId = multiSimulator.streams[logicalStreamConfig]!!.id,
+            cam5StreamId = multiSimulator.streams[cam5RawStreamConfig]!!.id,
+            cam6StreamId = multiSimulator.streams[cam6YuvStreamConfig]!!.id,
+        )
+    }
+
+    private class MultiCameraSetup(
+        val simulator: CameraGraphSimulator,
+        val buffers: FrameGraphBuffers,
+        val logicalStreamId: StreamId,
+        val cam5StreamId: StreamId,
+        val cam6StreamId: StreamId,
+    ) : AutoCloseable {
+        override fun close() {
+            simulator.close()
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = 31)
+    @Test
+    fun attach_physicalParameters_updatesRepeatingRequestAndBufferProperty() = testScope.runTest {
+        createMultiCameraSetup().use { setup ->
+            val physicalParams =
+                mapOf(
+                    PHYSICAL_CAMERA_5 to
+                        mapOf<Any, Any?>(
+                            CaptureRequest.SENSOR_PIXEL_MODE to
+                                CaptureRequest.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION,
+                            TEST_KEY to 7,
+                        )
+                )
+            val buffer =
+                setup.buffers.attach(
+                    streams = setOf(setup.cam5StreamId),
+                    parameters = emptyMap(),
+                    capacity = 1,
+                    physicalParameters = physicalParams,
+                )
+            advanceUntilIdle()
+
+            assertThat(buffer.physicalParameters).isEqualTo(physicalParams)
+            val frame = setup.simulator.simulateNextFrame()
+            assertThat(frame.request.streams).containsExactly(setup.cam5StreamId)
+            assertThat(frame.request.physicalParameters).isEqualTo(physicalParams)
+            buffer.close()
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = 31)
+    @Test
+    fun attach_logicalAndPhysicalSameKeyDifferentValues_mergesWithoutConflict() =
+        testScope.runTest {
+            createMultiCameraSetup().use { setup ->
+                val logicalBuffer =
+                    setup.buffers.attach(
+                        streams = setOf(setup.logicalStreamId),
+                        parameters =
+                            mapOf(
+                                CaptureRequest.SENSOR_PIXEL_MODE to
+                                    CaptureRequest.SENSOR_PIXEL_MODE_DEFAULT
+                            ),
+                        capacity = 1,
+                    )
+                val physicalBuffer =
+                    setup.buffers.attach(
+                        streams = setOf(setup.cam5StreamId),
+                        parameters = emptyMap(),
+                        capacity = 1,
+                        physicalParameters =
+                            mapOf(
+                                PHYSICAL_CAMERA_5 to
+                                    mapOf(
+                                        CaptureRequest.SENSOR_PIXEL_MODE to
+                                            CaptureRequest.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION
+                                    )
+                            ),
+                    )
+                advanceUntilIdle()
+
+                val frame = setup.simulator.simulateNextFrame()
+                assertThat(frame.request.streams)
+                    .containsExactly(setup.logicalStreamId, setup.cam5StreamId)
+                assertThat(frame.request[CaptureRequest.SENSOR_PIXEL_MODE])
+                    .isEqualTo(CaptureRequest.SENSOR_PIXEL_MODE_DEFAULT)
+                assertThat(frame.request[PHYSICAL_CAMERA_5, CaptureRequest.SENSOR_PIXEL_MODE])
+                    .isEqualTo(CaptureRequest.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION)
+
+                logicalBuffer.close()
+                physicalBuffer.close()
+            }
+        }
+
+    @Test
+    fun attach_nonConflictingPhysicalParametersAcrossBuffers_mergesAndSupportsArrayDeepEquals() =
+        testScope.runTest {
+            createMultiCameraSetup().use { setup ->
+                val regions1 = arrayOf(MeteringRectangle(0, 0, 100, 100, 100))
+                val regions2 = arrayOf(MeteringRectangle(0, 0, 100, 100, 100))
+
+                val buffer1 =
+                    setup.buffers.attach(
+                        streams = setOf(setup.cam5StreamId),
+                        parameters = emptyMap(),
+                        capacity = 1,
+                        physicalParameters =
+                            mapOf(
+                                PHYSICAL_CAMERA_5 to
+                                    mapOf(
+                                        CAPTURE_REQUEST_KEY to 2,
+                                        CaptureRequest.CONTROL_AE_REGIONS to regions1,
+                                    )
+                            ),
+                    )
+                val buffer2 =
+                    setup.buffers.attach(
+                        streams = setOf(setup.cam6StreamId),
+                        parameters = emptyMap(),
+                        capacity = 1,
+                        physicalParameters =
+                            mapOf(
+                                PHYSICAL_CAMERA_5 to
+                                    mapOf(
+                                        TEST_KEY to 9,
+                                        CaptureRequest.CONTROL_AE_REGIONS to regions2,
+                                    ),
+                                PHYSICAL_CAMERA_6 to mapOf(TEST_NULLABLE_KEY to true),
+                            ),
+                    )
+                advanceUntilIdle()
+
+                val frame = setup.simulator.simulateNextFrame()
+                assertThat(frame.request[PHYSICAL_CAMERA_5, CAPTURE_REQUEST_KEY]).isEqualTo(2)
+                assertThat(frame.request[PHYSICAL_CAMERA_5, TEST_KEY]).isEqualTo(9)
+                assertThat(frame.request[PHYSICAL_CAMERA_5, CaptureRequest.CONTROL_AE_REGIONS])
+                    .isEqualTo(regions2)
+                assertThat(frame.request[PHYSICAL_CAMERA_6, TEST_NULLABLE_KEY]).isEqualTo(true)
+
+                buffer1.close()
+                buffer2.close()
+            }
+        }
+
+    @Test
+    fun attach_conflictingPhysicalParameters_throwsWithoutCorruptingAttachedBuffers() =
+        testScope.runTest {
+            createMultiCameraSetup().use { setup ->
+                val buffer1 =
+                    setup.buffers.attach(
+                        streams = setOf(setup.cam5StreamId),
+                        parameters = emptyMap(),
+                        capacity = 1,
+                        physicalParameters =
+                            mapOf(PHYSICAL_CAMERA_5 to mapOf(CAPTURE_REQUEST_KEY to 2)),
+                    )
+                advanceUntilIdle()
+
+                assertThrows<IllegalStateException> {
+                    setup.buffers.attach(
+                        streams = setOf(setup.cam6StreamId),
+                        parameters = emptyMap(),
+                        capacity = 1,
+                        physicalParameters =
+                            mapOf(PHYSICAL_CAMERA_5 to mapOf(CAPTURE_REQUEST_KEY to 3)),
+                    )
+                }
+                advanceUntilIdle()
+
+                val frame = setup.simulator.simulateNextFrame()
+                assertThat(frame.request.streams).containsExactly(setup.cam5StreamId)
+                assertThat(frame.request[PHYSICAL_CAMERA_5, CAPTURE_REQUEST_KEY]).isEqualTo(2)
+                buffer1.close()
+            }
+        }
+
+    @Test
+    fun attach_invalidPhysicalParameters_throwsIllegalArgumentException() = testScope.runTest {
+        createMultiCameraSetup().use { setup ->
+            // Logical camera ID rejected (non-empty and empty inner map).
+            assertThrows<IllegalArgumentException> {
+                setup.buffers.attach(
+                    streams = setOf(setup.logicalStreamId),
+                    parameters = emptyMap(),
+                    capacity = 1,
+                    physicalParameters = mapOf(metadata.camera to mapOf(CAPTURE_REQUEST_KEY to 1)),
+                )
+            }
+            assertThrows<IllegalArgumentException> {
+                setup.buffers.attach(
+                    streams = setOf(setup.logicalStreamId),
+                    parameters = emptyMap(),
+                    capacity = 1,
+                    physicalParameters = mapOf(metadata.camera to emptyMap()),
+                )
+            }
+
+            // Unconfigured physical camera ID rejected (non-empty and empty inner map).
+            assertThrows<IllegalArgumentException> {
+                setup.buffers.attach(
+                    streams = setOf(setup.logicalStreamId),
+                    parameters = emptyMap(),
+                    capacity = 1,
+                    physicalParameters =
+                        mapOf(UNCONFIGURED_PHYSICAL_CAMERA to mapOf(CAPTURE_REQUEST_KEY to 1)),
+                )
+            }
+            assertThrows<IllegalArgumentException> {
+                setup.buffers.attach(
+                    streams = setOf(setup.logicalStreamId),
+                    parameters = emptyMap(),
+                    capacity = 1,
+                    physicalParameters = mapOf(UNCONFIGURED_PHYSICAL_CAMERA to emptyMap()),
+                )
+            }
+
+            // Unsupported key type rejected.
+            assertThrows<IllegalArgumentException> {
+                setup.buffers.attach(
+                    streams = setOf(setup.cam5StreamId),
+                    parameters = emptyMap(),
+                    capacity = 1,
+                    physicalParameters = mapOf(PHYSICAL_CAMERA_5 to mapOf("invalid_key" to 1)),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun attach_emptyInnerMapForConfiguredPhysicalCamera_normalizedOut() = testScope.runTest {
+        createMultiCameraSetup().use { setup ->
+            val buffer =
+                setup.buffers.attach(
+                    streams = setOf(setup.cam5StreamId),
+                    parameters = emptyMap(),
+                    capacity = 1,
+                    physicalParameters = mapOf(PHYSICAL_CAMERA_5 to emptyMap()),
+                )
+            advanceUntilIdle()
+
+            assertThat(buffer.physicalParameters).isEmpty()
+            val frame = setup.simulator.simulateNextFrame()
+            assertThat(frame.request.physicalParameters).isEmpty()
+            buffer.close()
+        }
+    }
+
+    @Test
+    fun detach_removesPhysicalParametersFromRepeatingRequest() = testScope.runTest {
+        createMultiCameraSetup().use { setup ->
+            val logicalBuffer =
+                setup.buffers.attach(
+                    streams = setOf(setup.logicalStreamId),
+                    parameters = mapOf(CAPTURE_REQUEST_KEY to 1),
+                    capacity = 1,
+                )
+            val cam5Buffer =
+                setup.buffers.attach(
+                    streams = setOf(setup.cam5StreamId),
+                    parameters = emptyMap(),
+                    capacity = 1,
+                    physicalParameters =
+                        mapOf(PHYSICAL_CAMERA_5 to mapOf(CAPTURE_REQUEST_KEY to 2)),
+                )
+            advanceUntilIdle()
+
+            val combinedFrame = setup.simulator.simulateNextFrame()
+            assertThat(combinedFrame.request[PHYSICAL_CAMERA_5, CAPTURE_REQUEST_KEY]).isEqualTo(2)
+
+            cam5Buffer.close()
+            advanceUntilIdle()
+
+            val logicalOnlyFrame = setup.simulator.simulateNextFrame()
+            assertThat(logicalOnlyFrame.request.streams).containsExactly(setup.logicalStreamId)
+            assertThat(logicalOnlyFrame.request.physicalParameters).isEmpty()
+            assertThat(logicalOnlyFrame.request[CAPTURE_REQUEST_KEY]).isEqualTo(1)
+            logicalBuffer.close()
+        }
+    }
+
+    @Test
+    fun attachAndDetach_parameterOnlyPhysicalBuffer_filtersToTargetedPhysicalStreams() =
+        testScope.runTest {
+            createMultiCameraSetup().use { setup ->
+                val logicalBuffer =
+                    setup.buffers.attach(
+                        streams = setOf(setup.logicalStreamId),
+                        parameters = emptyMap(),
+                        capacity = 1,
+                    )
+                val paramOnlyBuffer =
+                    setup.buffers.attach(
+                        streams = emptySet(),
+                        parameters = emptyMap(),
+                        capacity = 1,
+                        physicalParameters =
+                            mapOf(PHYSICAL_CAMERA_5 to mapOf(CAPTURE_REQUEST_KEY to 5)),
+                    )
+                advanceUntilIdle()
+
+                // cam5 stream is not yet attached, so cam5 physical parameters are omitted from the
+                // repeating Request to avoid untargeted physical camera validation errors.
+                val frameWithoutCam5 = setup.simulator.simulateNextFrame()
+                assertThat(frameWithoutCam5.request.streams).containsExactly(setup.logicalStreamId)
+                assertThat(frameWithoutCam5.request.physicalParameters).isEmpty()
+
+                // Once a cam5 stream buffer attaches, cam5 physical parameters become active.
+                val cam5StreamBuffer =
+                    setup.buffers.attach(
+                        streams = setOf(setup.cam5StreamId),
+                        parameters = emptyMap(),
+                        capacity = 1,
+                    )
+                advanceUntilIdle()
+
+                val frameWithCam5 = setup.simulator.simulateNextFrame()
+                assertThat(frameWithCam5.request.streams)
+                    .containsExactly(setup.logicalStreamId, setup.cam5StreamId)
+                assertThat(frameWithCam5.request[PHYSICAL_CAMERA_5, CAPTURE_REQUEST_KEY])
+                    .isEqualTo(5)
+
+                // Detaching cam5 stream while paramOnlyBuffer remains open omits cam5 cleanly.
+                cam5StreamBuffer.close()
+                advanceUntilIdle()
+
+                val frameAfterCam5Detach = setup.simulator.simulateNextFrame()
+                assertThat(frameAfterCam5Detach.request.streams)
+                    .containsExactly(setup.logicalStreamId)
+                assertThat(frameAfterCam5Detach.request.physicalParameters).isEmpty()
+
+                paramOnlyBuffer.close()
+                logicalBuffer.close()
+            }
+        }
+
     companion object {
         private val CAPTURE_REQUEST_KEY = CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION
         private val TEST_NULLABLE_KEY = CaptureRequest.BLACK_LEVEL_LOCK
@@ -537,5 +941,8 @@ class FrameGraphBuffersTest {
         private val TAG_KEY: Metadata.Key<TagBundle<String>> =
             Metadata.Key("test.frameGraphBuffers.tags")
         private val SET_KEY: Metadata.Key<Set<String>> = Metadata.Key("test.frameGraphBuffers.set")
+        private val PHYSICAL_CAMERA_5 = CameraId("5")
+        private val PHYSICAL_CAMERA_6 = CameraId("6")
+        private val UNCONFIGURED_PHYSICAL_CAMERA = CameraId("99")
     }
 }

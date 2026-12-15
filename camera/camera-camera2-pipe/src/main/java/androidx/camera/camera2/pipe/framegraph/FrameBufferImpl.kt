@@ -27,6 +27,7 @@ import androidx.camera.camera2.pipe.TagBundle
 import androidx.camera.camera2.pipe.internal.FrameDistributor
 import androidx.camera.camera2.pipe.internal.FrameImpl
 import androidx.camera.camera2.pipe.isTagKey
+import androidx.camera.common.CameraId
 import androidx.camera.common.Metadata
 import java.util.Objects.deepEquals
 import kotlinx.coroutines.channels.BufferOverflow
@@ -41,6 +42,7 @@ internal class FrameBufferImpl(
     private val frameGraphBuffers: FrameGraphBuffers,
     override val streams: Set<StreamId>,
     override val parameters: Map<Any, Any?>,
+    override val physicalParameters: Map<CameraId, Map<Any, Any?>> = emptyMap(),
     capacity: Int,
 ) : FrameBuffer, FrameDistributor.FrameStartedListener {
     // This sealed class is used to model the two possible outcomes of a frame acquisition attempt.
@@ -131,9 +133,11 @@ internal class FrameBufferImpl(
 
     /**
      * Returns true if a frame produced by [request] should be added to this buffer, based on
-     * [parameters]. Tag keys are checked with [matchesTagBundles]. For every other key in
-     * [parameters], [request] must carry the key ([Request.parameters] for a [CaptureRequest.Key],
-     * [Request.extras] for a [Metadata.Key]) with a value equal to the value of this buffer. Only
+     * [parameters] and [physicalParameters]. Tag keys are checked with [matchesTagBundles]. For
+     * every other key in [parameters], [request] must carry the key ([Request.parameters] for a
+     * [CaptureRequest.Key], [Request.extras] for a [Metadata.Key]) with a value equal to the value
+     * of this buffer. For every `(cameraId, key, value)` in [physicalParameters],
+     * `request.physicalParameters[cameraId]` must carry `key` with a value equal to `value`. Only
      * the [Request] values are compared, not values that CameraGraph default or required parameters
      * may override.
      */
@@ -154,6 +158,18 @@ internal class FrameBufferImpl(
                 }
             // The request value must be equal to the value of this buffer.
             if (!deepEquals(requestValue, value)) return false
+        }
+        return matchesPhysicalParameters(request)
+    }
+
+    private fun matchesPhysicalParameters(request: Request): Boolean {
+        for ((cameraId, cameraParams) in physicalParameters) {
+            if (cameraParams.isEmpty()) continue
+            val requestCameraParams = request.physicalParameters[cameraId] ?: return false
+            for ((key, value) in cameraParams) {
+                if (key !in requestCameraParams) return false
+                if (!deepEquals(requestCameraParams[key], value)) return false
+            }
         }
         return true
     }
