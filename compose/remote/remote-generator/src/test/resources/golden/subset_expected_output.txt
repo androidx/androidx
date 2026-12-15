@@ -22,6 +22,24 @@ package androidx.compose.remote.document
 import androidx.annotation.RestrictTo
 import java.util.Objects
 
+/** High-level schema category of an [OperationNode], derived from `operations.json`. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public enum class OperationCategory {
+    DOCUMENT_PROTOCOL,
+    DATA,
+    CANVAS,
+    MODIFIER,
+    LAYOUT,
+    LOGIC_AND_EXPRESSIONS,
+    ACTIONS_AND_EVENTS,
+    MATRIX,
+    PAINT_AND_STYLES,
+    TEXT,
+    ANIMATION_AND_PARTICLES,
+    ACCESSIBILITY,
+    OTHER,
+}
+
 /** Root AST node in a RemoteCompose document. */
 public sealed interface DocumentNode {
     private class Hidden : DocumentNode
@@ -48,6 +66,77 @@ public sealed interface OperationNode : DocumentNode {
 
     public val isContainerEnd: Boolean
         get() = false
+
+    /** Schema category for this operation. */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public val category: OperationCategory
+        get() = OperationCategory.OTHER
+
+    /**
+     * Primary variable or resource ID declared by this operation, or `-1` if this operation
+     * declares none, declares multiple IDs, or only declares an ID conditionally.
+     */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public val declaredId: Int
+        get() = -1
+
+    /** Returns `true` if this operation emits pixels using the active paint state. */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public val isDrawOperation: Boolean
+        get() = false
+
+    /**
+     * Returns `true` if this operation is a lazily hoisted declaration or path-append node rather
+     * than an imperative timeline/layout step.
+     */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public val isLazyDeclaration: Boolean
+        get() = false
+
+    /** Visits every variable or resource ID declared by this [OperationNode]. */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun forEachDeclaredId(action: (Int) -> Unit) {
+        return
+    }
+
+    /**
+     * Visits every variable or resource ID referenced by this [OperationNode] (including NaN-boxed
+     * float IDs, RPN tokens, paint words, and path coordinates).
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun forEachReferencedId(action: (Int) -> Unit) {
+        return
+    }
+
+    /** Visits every component ID present on this [OperationNode]. */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun forEachComponentId(action: (Int) -> Unit) {
+        return
+    }
+
+    /** Visits every variable ID directly written or mutated at runtime by this [OperationNode]. */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun forEachMutatedId(action: (Int) -> Unit) {
+        return
+    }
+
+    /**
+     * Returns a copy of this [OperationNode] with declared variable/resource IDs mapped via
+     * [onDeclaredId], referenced variable/resource IDs mapped via [onReferencedId], and component
+     * IDs mapped via [onComponentId].
+     *
+     * [onComponentId] defaults to [onReferencedId] and receives raw component IDs (including
+     * negative auto-generated IDs and `-1` sentinels); pass `onComponentId = { it }` to leave
+     * component IDs unchanged.
+     *
+     * Returns `this` without allocating a new node when no ID changes.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun remapIds(
+        onDeclaredId: (Int) -> Int = { it },
+        onReferencedId: (Int) -> Int = { it },
+        onComponentId: (Int) -> Int = onReferencedId,
+    ): OperationNode = this
 
     private class Hidden : OperationNode {
         override val opcode: Int
@@ -82,6 +171,35 @@ public sealed interface OperationNode : DocumentNode {
                 else -> null
             }
     }
+}
+
+/**
+ * An [OperationNode] that opens a layout or leaf UI component (such as `BoxLayout`, `CoreText`, or
+ * `ImageLayout`).
+ *
+ * Exposes the component and animation IDs uniformly across component operations, including those
+ * that declare them as optional sparse parameters.
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public sealed interface ComponentNode : OperationNode {
+    /** Component ID declared by this component, or `-1` if unset. */
+    public val layoutComponentId: Int
+
+    /**
+     * Animation ID declared by this component, or `-1` if unset or if this component kind does not
+     * carry one.
+     */
+    public val layoutAnimationId: Int
+        get() = -1
+
+    /**
+     * Returns a copy of this [ComponentNode] with [componentId] and [animationId] updated where
+     * supported.
+     */
+    public fun withComponentIds(
+        componentId: Int = layoutComponentId,
+        animationId: Int = layoutAnimationId,
+    ): ComponentNode
 }
 
 /**
@@ -283,6 +401,9 @@ public class HeaderNode(
     override val profiles: List<String>
         get() = Companion.profiles
 
+    override val category: OperationCategory
+        get() = OperationCategory.DOCUMENT_PROTOCOL
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is HeaderNode) return false
@@ -383,6 +504,9 @@ public class DrawCircleNode(
     override val profiles: List<String>
         get() = Companion.profiles
 
+    override val category: OperationCategory
+        get() = OperationCategory.CANVAS
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is DrawCircleNode) return false
@@ -402,6 +526,29 @@ public class DrawCircleNode(
     ): DrawCircleNode {
         if (centerX == this.centerX && centerY == this.centerY && radius == this.radius) return this
         return DrawCircleNode(centerX = centerX, centerY = centerY, radius = radius)
+    }
+
+    override fun forEachReferencedId(action: (Int) -> Unit) {
+        visitMaybeVariableFloat(centerX, action)
+        visitMaybeVariableFloat(centerY, action)
+        visitMaybeVariableFloat(radius, action)
+    }
+
+    override fun remapIds(
+        onDeclaredId: (Int) -> Int,
+        onReferencedId: (Int) -> Int,
+        onComponentId: (Int) -> Int,
+    ): DrawCircleNode {
+        val remappedCenterX = remapMaybeVariableFloat(centerX, onReferencedId)
+        val remappedCenterY = remapMaybeVariableFloat(centerY, onReferencedId)
+        val remappedRadius = remapMaybeVariableFloat(radius, onReferencedId)
+        if (remappedCenterX == centerX && remappedCenterY == centerY && remappedRadius == radius)
+            return this
+        return DrawCircleNode(
+            centerX = remappedCenterX,
+            centerY = remappedCenterY,
+            radius = remappedRadius,
+        )
     }
 
     public companion object {
@@ -443,6 +590,12 @@ public class FloatExpressionNode(
     override val profiles: List<String>
         get() = Companion.profiles
 
+    override val category: OperationCategory
+        get() = OperationCategory.LOGIC_AND_EXPRESSIONS
+
+    override val declaredId: Int
+        get() = if (id > 0) id else -1
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is FloatExpressionNode) return false
@@ -473,6 +626,36 @@ public class FloatExpressionNode(
         )
             return this
         return FloatExpressionNode(id = id, expression = expression, animationSpec = animationSpec)
+    }
+
+    override fun forEachDeclaredId(action: (Int) -> Unit) {
+        visitDeclaredId(id, action)
+    }
+
+    override fun forEachReferencedId(action: (Int) -> Unit) {
+        visitNanFloatArray(expression, action)
+        visitNanFloatArray(animationSpec, action)
+    }
+
+    override fun remapIds(
+        onDeclaredId: (Int) -> Int,
+        onReferencedId: (Int) -> Int,
+        onComponentId: (Int) -> Int,
+    ): FloatExpressionNode {
+        val remappedId = remapDeclaredId(id, onDeclaredId)
+        val remappedExpression = remapNanFloatArray(expression, onReferencedId)
+        val remappedAnimationSpec = remapNanFloatArray(animationSpec, onReferencedId)
+        if (
+            remappedId == id &&
+                remappedExpression === expression &&
+                remappedAnimationSpec === animationSpec
+        )
+            return this
+        return FloatExpressionNode(
+            id = remappedId,
+            expression = remappedExpression,
+            animationSpec = remappedAnimationSpec,
+        )
     }
 
     public companion object {
@@ -538,6 +721,12 @@ public class BitmapDataNode(
     override val profiles: List<String>
         get() = Companion.profiles
 
+    override val category: OperationCategory
+        get() = OperationCategory.DATA
+
+    override val declaredId: Int
+        get() = if (imageId > 0) imageId else -1
+
     public val width: Int
         get() = widthAndType and 0xFFFF
 
@@ -591,6 +780,25 @@ public class BitmapDataNode(
         )
     }
 
+    override fun forEachDeclaredId(action: (Int) -> Unit) {
+        visitDeclaredId(imageId, action)
+    }
+
+    override fun remapIds(
+        onDeclaredId: (Int) -> Int,
+        onReferencedId: (Int) -> Int,
+        onComponentId: (Int) -> Int,
+    ): BitmapDataNode {
+        val remappedImageId = remapDeclaredId(imageId, onDeclaredId)
+        if (remappedImageId == imageId) return this
+        return BitmapDataNode(
+            imageId = remappedImageId,
+            widthAndType = widthAndType,
+            heightAndEncoding = heightAndEncoding,
+            bitmap = bitmap,
+        )
+    }
+
     public companion object {
         public const val OPCODE: Int = 101
 
@@ -633,6 +841,9 @@ public class TextDataNode(
 
     override val profiles: List<String>
         get() = Companion.profiles
+
+    override val category: OperationCategory
+        get() = OperationCategory.TEXT
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -688,6 +899,12 @@ public class BitmapFontDataNode(
     override val profiles: List<String>
         get() = Companion.profiles
 
+    override val category: OperationCategory
+        get() = OperationCategory.TEXT
+
+    override val declaredId: Int
+        get() = if (id > 0) id else -1
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is BitmapFontDataNode) return false
@@ -707,6 +924,20 @@ public class BitmapFontDataNode(
     ): BitmapFontDataNode {
         if (id == this.id && glyphs == this.glyphs && kerningTable == this.kerningTable) return this
         return BitmapFontDataNode(id = id, glyphs = glyphs, kerningTable = kerningTable)
+    }
+
+    override fun forEachDeclaredId(action: (Int) -> Unit) {
+        visitDeclaredId(id, action)
+    }
+
+    override fun remapIds(
+        onDeclaredId: (Int) -> Int,
+        onReferencedId: (Int) -> Int,
+        onComponentId: (Int) -> Int,
+    ): BitmapFontDataNode {
+        val remappedId = remapDeclaredId(id, onDeclaredId)
+        if (remappedId == id) return this
+        return BitmapFontDataNode(id = remappedId, glyphs = glyphs, kerningTable = kerningTable)
     }
 
     public companion object {
@@ -771,6 +1002,9 @@ constructor(
 
     override val profiles: List<String>
         get() = Companion.profiles
+
+    override val category: OperationCategory
+        get() = OperationCategory.LOGIC_AND_EXPRESSIONS
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -862,6 +1096,9 @@ constructor(
     override val isContainer: Boolean
         get() = true
 
+    override val category: OperationCategory
+        get() = OperationCategory.LOGIC_AND_EXPRESSIONS
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is ConditionalOperationsNode) return false
@@ -882,6 +1119,22 @@ constructor(
     ): ConditionalOperationsNode {
         if (type == this.type && varA == this.varA && varB == this.varB) return this
         return ConditionalOperationsNode(type = type, varA = varA, varB = varB)
+    }
+
+    override fun forEachReferencedId(action: (Int) -> Unit) {
+        visitMaybeVariableFloat(varA, action)
+        visitMaybeVariableFloat(varB, action)
+    }
+
+    override fun remapIds(
+        onDeclaredId: (Int) -> Int,
+        onReferencedId: (Int) -> Int,
+        onComponentId: (Int) -> Int,
+    ): ConditionalOperationsNode {
+        val remappedVarA = remapMaybeVariableFloat(varA, onReferencedId)
+        val remappedVarB = remapMaybeVariableFloat(varB, onReferencedId)
+        if (remappedVarA == varA && remappedVarB == varB) return this
+        return ConditionalOperationsNode(type = type, varA = remappedVarA, varB = remappedVarB)
     }
 
     public companion object {
@@ -938,6 +1191,12 @@ public class BitmapTextMeasureNode(
     override val profiles: List<String>
         get() = Companion.profiles
 
+    override val category: OperationCategory
+        get() = OperationCategory.TEXT
+
+    override val declaredId: Int
+        get() = if (id > 0) id else -1
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is BitmapTextMeasureNode) return false
@@ -979,6 +1238,41 @@ public class BitmapTextMeasureNode(
             glyphSpacing = glyphSpacing,
             textId = textId,
             bitmapFontId = bitmapFontId,
+            type = type,
+        )
+    }
+
+    override fun forEachDeclaredId(action: (Int) -> Unit) {
+        visitDeclaredId(id, action)
+    }
+
+    override fun forEachReferencedId(action: (Int) -> Unit) {
+        glyphSpacing?.let { visitMaybeVariableFloat(it, action) }
+        visitReferencedId(textId, action)
+        visitReferencedId(bitmapFontId, action)
+    }
+
+    override fun remapIds(
+        onDeclaredId: (Int) -> Int,
+        onReferencedId: (Int) -> Int,
+        onComponentId: (Int) -> Int,
+    ): BitmapTextMeasureNode {
+        val remappedId = remapDeclaredId(id, onDeclaredId)
+        val remappedGlyphSpacing = glyphSpacing?.let { remapMaybeVariableFloat(it, onReferencedId) }
+        val remappedTextId = remapReferencedId(textId, onReferencedId)
+        val remappedBitmapFontId = remapReferencedId(bitmapFontId, onReferencedId)
+        if (
+            remappedId == id &&
+                remappedGlyphSpacing == glyphSpacing &&
+                remappedTextId == textId &&
+                remappedBitmapFontId == bitmapFontId
+        )
+            return this
+        return BitmapTextMeasureNode(
+            id = remappedId,
+            glyphSpacing = remappedGlyphSpacing,
+            textId = remappedTextId,
+            bitmapFontId = remappedBitmapFontId,
             type = type,
         )
     }
@@ -1032,6 +1326,9 @@ public class ContainerEndNode : OperationNode {
     override val isContainerEnd: Boolean
         get() = true
 
+    override val category: OperationCategory
+        get() = OperationCategory.LAYOUT
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is ContainerEndNode) return false
@@ -1080,6 +1377,9 @@ public class TextStyleNode(
     override val profiles: List<String>
         get() = Companion.profiles
 
+    override val category: OperationCategory
+        get() = OperationCategory.TEXT
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is TextStyleNode) return false
@@ -1102,6 +1402,20 @@ public class TextStyleNode(
         if (id == this.id && fontSize == this.fontSize && fontAxis.contentEquals(this.fontAxis))
             return this
         return TextStyleNode(id = id, fontSize = fontSize, fontAxis = fontAxis)
+    }
+
+    override fun forEachReferencedId(action: (Int) -> Unit) {
+        fontSize?.let { visitMaybeVariableFloat(it, action) }
+    }
+
+    override fun remapIds(
+        onDeclaredId: (Int) -> Int,
+        onReferencedId: (Int) -> Int,
+        onComponentId: (Int) -> Int,
+    ): TextStyleNode {
+        val remappedFontSize = fontSize?.let { remapMaybeVariableFloat(it, onReferencedId) }
+        if (remappedFontSize == fontSize) return this
+        return TextStyleNode(id = id, fontSize = remappedFontSize, fontAxis = fontAxis)
     }
 
     public companion object {
@@ -1181,36 +1495,48 @@ private fun floatArrayRawHashCode(a: FloatArray?): Int {
 
 package androidx.compose.remote.document
 
+import androidx.annotation.RestrictTo
 import java.util.zip.Deflater
 
 internal const val DEFAULT_DOCUMENT_API_LEVEL: Int = 8
 
-/** Serializes this [RemoteDocument] into a newly allocated byte array. */
+/**
+ * Serializes this [RemoteDocument] into a newly allocated byte array.
+ *
+ * @param targetApiLevel wire protocol API level to serialize for (defaults to 8)
+ * @param compress if `true`, DEFLATE-compresses the operation payload with header property
+ *   [DocumentHeader.COMPRESS]
+ * @throws IllegalArgumentException if [compress] is `true` and either [targetApiLevel] or
+ *   [DocumentHeader.apiLevel] is below 8
+ */
 @JvmOverloads
-public fun RemoteDocument.save(
+public fun RemoteDocument.toByteArray(
     targetApiLevel: Int = DEFAULT_DOCUMENT_API_LEVEL,
     compress: Boolean = false,
 ): ByteArray {
     val buffer = WireBuffer()
-    save(buffer, targetApiLevel, compress)
+    writeTo(buffer, targetApiLevel, compress)
     return buffer.cloneBytes()
 }
 
 /** Serializes this [RemoteDocument] into an existing [buffer]. */
-internal fun RemoteDocument.save(
+internal fun RemoteDocument.writeTo(
     buffer: WireBuffer,
     targetApiLevel: Int = DEFAULT_DOCUMENT_API_LEVEL,
     compress: Boolean = false,
 ) {
     if (compress) {
+        require(targetApiLevel >= 8 && header.apiLevel >= 8) {
+            "Compression requires API level 8+ " +
+                "(targetApiLevel=$targetApiLevel, header.apiLevel=${header.apiLevel})"
+        }
         val compressedProps = LinkedHashMap(header.properties)
         compressedProps[DocumentHeader.COMPRESS] = DocumentHeader.COMPRESSION_DEFLATE
         val compressedHeader = header.copy(properties = compressedProps)
-        val effectiveLevel = targetApiLevel.coerceAtLeast(7)
-        compressedHeader.write(buffer, effectiveLevel)
+        compressedHeader.write(buffer, targetApiLevel)
         val nodesBuffer = WireBuffer()
         for (node in nodes) {
-            node.write(nodesBuffer, effectiveLevel)
+            node.write(nodesBuffer, targetApiLevel)
         }
         val uncompressedBytes = nodesBuffer.cloneBytes()
         // Reserved opcode 0x77 marks the start of the compressed stream
@@ -1232,11 +1558,36 @@ internal fun RemoteDocument.save(
             deflater.end()
         }
     } else {
-        header.write(buffer, targetApiLevel)
+        val uncompressedHeader =
+            if (DocumentHeader.COMPRESS in header.properties)
+                header.copy(properties = header.properties - DocumentHeader.COMPRESS)
+            else header
+        uncompressedHeader.write(buffer, targetApiLevel)
         for (node in nodes) {
             node.write(buffer, targetApiLevel)
         }
     }
+}
+
+/**
+ * Computes the serialized wire byte size of this [RemoteDocument] for [targetApiLevel] without
+ * allocating a backing output array.
+ *
+ * @param targetApiLevel wire protocol API level to measure for (defaults to 8)
+ * @param compress if `true`, measures the DEFLATE-compressed wire size
+ * @return total serialized wire size in bytes
+ * @throws IllegalArgumentException if [compress] is `true` and either [targetApiLevel] or
+ *   [DocumentHeader.apiLevel] is below 8
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+@JvmOverloads
+public fun RemoteDocument.measureByteSize(
+    targetApiLevel: Int = DEFAULT_DOCUMENT_API_LEVEL,
+    compress: Boolean = false,
+): Int {
+    val buffer = WireBuffer.counting()
+    writeTo(buffer, targetApiLevel, compress)
+    return buffer.size()
 }
 
 /** Serializes a [DocumentNode] into [buffer]. */
@@ -1280,7 +1631,7 @@ internal object RemoteDocumentSerializer {
         document: RemoteDocument,
         targetApiLevel: Int = DEFAULT_DOCUMENT_API_LEVEL,
         compress: Boolean = false,
-    ): ByteArray = document.save(targetApiLevel, compress)
+    ): ByteArray = document.toByteArray(targetApiLevel, compress)
 
     /** Serializes [document] into [buffer]. */
     internal fun write(
@@ -1289,7 +1640,7 @@ internal object RemoteDocumentSerializer {
         targetApiLevel: Int = DEFAULT_DOCUMENT_API_LEVEL,
         compress: Boolean = false,
     ) {
-        document.save(buffer, targetApiLevel, compress)
+        document.writeTo(buffer, targetApiLevel, compress)
     }
 
     /** Serializes [node] into [buffer]. */

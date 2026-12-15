@@ -15,6 +15,9 @@
  */
 
 import androidx.build.SoftwareType
+import org.gradle.api.file.FileCollection
+import org.gradle.api.tasks.Classpath
+import org.gradle.process.CommandLineArgumentProvider
 
 plugins {
     id("AndroidXPlugin")
@@ -38,9 +41,26 @@ dependencies {
 }
 
 def ktfmtRuntime = configurations.detachedConfiguration(dependencies.create(libs.ktfmt.get()))
+def kotlinCompilerRuntime =
+    configurations.detachedConfiguration(dependencies.create(libs.kotlinCompilerEmbeddable.get()))
+
+class KotlinCompilerClasspathProvider implements CommandLineArgumentProvider {
+    @Classpath
+    final FileCollection compilerClasspath
+
+    KotlinCompilerClasspathProvider(FileCollection compilerClasspath) {
+        this.compilerClasspath = compilerClasspath
+    }
+
+    @Override
+    Iterable<String> asArguments() {
+        return ["-Dremote.generator.kotlinCompilerClasspath=${compilerClasspath.asPath}"]
+    }
+}
 
 tasks.withType(Test).configureEach {
     it.classpath += ktfmtRuntime
+    it.jvmArgumentProviders.add(new KotlinCompilerClasspathProvider(kotlinCompilerRuntime))
     it.jvmArgs(
         "--add-opens=java.base/java.lang=ALL-UNNAMED",
         "--sun-misc-unsafe-memory-access=allow",
