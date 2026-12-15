@@ -19,13 +19,13 @@ package androidx.camera.compose
 import android.content.Context
 import android.content.res.Configuration
 import android.hardware.display.DisplayManager
+import android.os.Build
 import android.view.Display
 import android.view.Surface
 import android.view.View
-import androidx.camera.viewfinder.core.ImplementationMode
-import androidx.camera.viewfinder.core.TransformationMode
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,19 +53,24 @@ class CameraDisplayRotationTest {
     @get:Rule val composeTestRule = createComposeRule()
 
     private val defaultDisplay: Display = ShadowDisplay.getDefaultDisplay()
+    private val addedDisplayIds = mutableListOf<Int>()
+
+    @After
+    fun tearDown() {
+        for (displayId in addedDisplayIds) {
+            ShadowDisplayManager.removeDisplay(displayId)
+        }
+        addedDisplayIds.clear()
+        shadowOf(defaultDisplay).setRotation(Surface.ROTATION_0)
+        ShadowLooper.idleMainLooper()
+    }
 
     @Test
     fun returnsInitialDisplayRotation() {
         shadowOf(defaultDisplay).setRotation(Surface.ROTATION_90)
         var rotation = -1
 
-        composeTestRule.setContent {
-            rotation =
-                rememberCameraDisplayRotation(
-                    ImplementationMode.EXTERNAL,
-                    TransformationMode.DEFERRED,
-                )
-        }
+        composeTestRule.setContent { rotation = rememberCameraDisplayRotation() }
 
         composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_90) }
     }
@@ -73,22 +79,21 @@ class CameraDisplayRotationTest {
     fun ninetyDegreeDisplayListener_doesNotJumpAheadOfConfigurationUpdate_thenTracks180Flip() {
         shadowOf(defaultDisplay).setRotation(Surface.ROTATION_0)
         var config by mutableStateOf(portraitConfiguration())
-        var mode by mutableStateOf(ImplementationMode.EXTERNAL)
+        var recompositionTrigger by mutableIntStateOf(0)
         var rotation = -1
         composeTestRule.setContent {
             CompositionLocalProvider(LocalConfiguration provides config) {
-                // DEFERRED, so that switching from EXTERNAL to EMBEDDED stops following the default
-                // display, while the view's display stays the same.
-                rotation = rememberCameraDisplayRotation(mode, TransformationMode.DEFERRED)
+                recompositionTrigger
+                rotation = rememberCameraDisplayRotation()
             }
         }
         composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_0) }
 
         // 90-degree DisplayListener callback before configuration update must not jump ahead, even
-        // if rememberCameraDisplayRotation recomposes with a different parameter in the same epoch.
+        // if rememberCameraDisplayRotation recomposes in the same epoch.
         composeTestRule.runOnUiThread { shadowOf(defaultDisplay).setRotation(Surface.ROTATION_90) }
         composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_0) }
-        composeTestRule.runOnUiThread { mode = ImplementationMode.EMBEDDED }
+        composeTestRule.runOnUiThread { recompositionTrigger++ }
         composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_0) }
 
         // Configuration update applies the 90-degree rotation.
@@ -125,11 +130,19 @@ class CameraDisplayRotationTest {
     }
 
     @Test
-    fun externalDisplay_followsDefaultDisplayForExternalAndPreApplied_andViewDisplayOtherwise() {
+    fun externalDisplay_followsDefaultDisplayAndAcceptsQuarterTurnsImmediately() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
-        val externalDisplayId = ShadowDisplayManager.addDisplay("w1920dp-h1080dp")
+        val externalDisplayId =
+            ShadowDisplayManager.addDisplay("w1920dp-h1080dp", /* displayType= */ 2)
+        addedDisplayIds.add(externalDisplayId)
         val externalDisplay = displayManager.getDisplay(externalDisplayId)
+        assertThat(
+                displayManager.getDisplays(DisplayManager.DISPLAY_CATEGORY_BUILT_IN_DISPLAYS).map {
+                    it.displayId
+                }
+            )
+            .doesNotContain(externalDisplayId)
         shadowOf(externalDisplay).setRotation(Surface.ROTATION_0)
         shadowOf(defaultDisplay).setRotation(Surface.ROTATION_90)
 
@@ -140,52 +153,163 @@ class CameraDisplayRotationTest {
                 override fun isAttachedToWindow(): Boolean = true
             }
 
-        var externalRotation = -1
-        var embeddedPreAppliedRotation = -1
-        var embeddedDeferredRotation = -1
+        var rotation = -1
         composeTestRule.setContent {
             CompositionLocalProvider(LocalView provides externalView) {
-                externalRotation =
-                    rememberCameraDisplayRotation(
-                        ImplementationMode.EXTERNAL,
-                        TransformationMode.DEFERRED,
-                    )
-                embeddedPreAppliedRotation =
-                    rememberCameraDisplayRotation(
-                        ImplementationMode.EMBEDDED,
-                        TransformationMode.PRE_APPLIED,
-                    )
-                // EMBEDDED DEFERRED follows the view's display to match the TextureView correction.
-                embeddedDeferredRotation =
-                    rememberCameraDisplayRotation(
-                        ImplementationMode.EMBEDDED,
-                        TransformationMode.DEFERRED,
-                    )
+                rotation = rememberCameraDisplayRotation()
             }
         }
-        composeTestRule.runOnIdle {
-            assertThat(externalRotation).isEqualTo(Surface.ROTATION_90)
-            assertThat(embeddedPreAppliedRotation).isEqualTo(Surface.ROTATION_90)
-            assertThat(embeddedDeferredRotation).isEqualTo(Surface.ROTATION_0)
-        }
+        composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_90) }
 
         // Rotating the primary phone by 90 degrees (90 -> 0) does not change the external
         // monitor's configuration, so DisplayListener must update immediately.
         composeTestRule.runOnUiThread { shadowOf(defaultDisplay).setRotation(Surface.ROTATION_0) }
-        composeTestRule.runOnIdle {
-            assertThat(externalRotation).isEqualTo(Surface.ROTATION_0)
-            assertThat(embeddedPreAppliedRotation).isEqualTo(Surface.ROTATION_0)
-            assertThat(embeddedDeferredRotation).isEqualTo(Surface.ROTATION_0)
-        }
+        composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_0) }
 
         composeTestRule.runOnUiThread {
             shadowOf(externalDisplay).setRotation(Surface.ROTATION_180)
         }
-        composeTestRule.runOnIdle {
-            assertThat(externalRotation).isEqualTo(Surface.ROTATION_0)
-            assertThat(embeddedPreAppliedRotation).isEqualTo(Surface.ROTATION_0)
-            assertThat(embeddedDeferredRotation).isEqualTo(Surface.ROTATION_180)
+        composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_0) }
+    }
+
+    @Test
+    fun secondaryBuiltInDisplay_followsOwnDisplayRotationAndIgnoresDefaultDisplay() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val builtInDisplayId =
+            ShadowDisplayManager.addDisplay("w1080dp-h1920dp", /* displayType= */ 1)
+        addedDisplayIds.add(builtInDisplayId)
+        val builtInDisplay = displayManager.getDisplay(builtInDisplayId)
+        assertThat(
+                displayManager.getDisplays(DisplayManager.DISPLAY_CATEGORY_BUILT_IN_DISPLAYS).map {
+                    it.displayId
+                }
+            )
+            .contains(builtInDisplayId)
+        shadowOf(builtInDisplay).setRotation(Surface.ROTATION_0)
+        shadowOf(defaultDisplay).setRotation(Surface.ROTATION_90)
+
+        val builtInView =
+            object : View(context) {
+                override fun getDisplay(): Display = builtInDisplay
+
+                override fun isAttachedToWindow(): Boolean = true
+            }
+
+        var rotation = -1
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalView provides builtInView) {
+                rotation = rememberCameraDisplayRotation()
+            }
         }
+        composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_0) }
+
+        // Rotating DEFAULT_DISPLAY must be ignored on a secondary built-in display.
+        composeTestRule.runOnUiThread { shadowOf(defaultDisplay).setRotation(Surface.ROTATION_180) }
+        composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_0) }
+
+        // Quarter-turn on the followed built-in display waits for layout/config change.
+        composeTestRule.runOnUiThread {
+            shadowOf(builtInDisplay).setRotation(Surface.ROTATION_90)
+        }
+        composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_0) }
+
+        // Half-turn updates immediately; quarter-turn updates once layout bounds change.
+        composeTestRule.runOnUiThread {
+            shadowOf(builtInDisplay).setRotation(Surface.ROTATION_180)
+        }
+        composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_180) }
+
+        composeTestRule.runOnUiThread {
+            shadowOf(builtInDisplay).setRotation(Surface.ROTATION_270)
+            builtInView.layout(0, 0, 200, 100)
+        }
+        composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_270) }
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.VANILLA_ICE_CREAM, Build.VERSION_CODES.BAKLAVA])
+    fun preApi36Point1_secondaryBuiltInDisplay_fallsBackToDefaultDisplay() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val builtInDisplayId =
+            ShadowDisplayManager.addDisplay("w1080dp-h1920dp", /* displayType= */ 1)
+        addedDisplayIds.add(builtInDisplayId)
+        val builtInDisplay = displayManager.getDisplay(builtInDisplayId)
+        shadowOf(builtInDisplay).setRotation(Surface.ROTATION_0)
+        shadowOf(defaultDisplay).setRotation(Surface.ROTATION_90)
+
+        val builtInView =
+            object : View(context) {
+                override fun getDisplay(): Display = builtInDisplay
+
+                override fun isAttachedToWindow(): Boolean = true
+            }
+
+        var rotation = -1
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalView provides builtInView) {
+                rotation = rememberCameraDisplayRotation()
+            }
+        }
+        composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_90) }
+
+        composeTestRule.runOnUiThread { shadowOf(defaultDisplay).setRotation(Surface.ROTATION_0) }
+        composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_0) }
+    }
+
+    @Test
+    fun switchingDisplayAtSameRotation_latchesDisplayIdAndTracksBuiltInCache() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val builtInDisplayId =
+            ShadowDisplayManager.addDisplay("w1080dp-h1920dp", /* displayType= */ 1)
+        addedDisplayIds.add(builtInDisplayId)
+        val builtInDisplay = displayManager.getDisplay(builtInDisplayId)
+        val externalDisplayId =
+            ShadowDisplayManager.addDisplay("w1920dp-h1080dp", /* displayType= */ 2)
+        addedDisplayIds.add(externalDisplayId)
+        val externalDisplay = displayManager.getDisplay(externalDisplayId)
+        shadowOf(defaultDisplay).setRotation(Surface.ROTATION_0)
+        shadowOf(builtInDisplay).setRotation(Surface.ROTATION_0)
+        shadowOf(externalDisplay).setRotation(Surface.ROTATION_0)
+
+        var currentDisplay: Display = defaultDisplay
+        val switchingView =
+            object : View(context) {
+                    override fun getDisplay(): Display = currentDisplay
+
+                    override fun isAttachedToWindow(): Boolean = true
+                }
+                .apply { layout(0, 0, 100, 200) }
+        var recompositionTrigger by mutableIntStateOf(0)
+        var rotation = -1
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalView provides switchingView) {
+                recompositionTrigger
+                rotation = rememberCameraDisplayRotation()
+            }
+        }
+        composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_0) }
+
+        composeTestRule.runOnUiThread {
+            currentDisplay = builtInDisplay
+            switchingView.layout(0, 0, 200, 100)
+        }
+        composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_0) }
+
+        composeTestRule.runOnUiThread { shadowOf(builtInDisplay).setRotation(Surface.ROTATION_90) }
+        composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_0) }
+        composeTestRule.runOnUiThread { recompositionTrigger++ }
+        composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_0) }
+
+        composeTestRule.runOnUiThread {
+            shadowOf(defaultDisplay).setRotation(Surface.ROTATION_270)
+            currentDisplay = externalDisplay
+            switchingView.layout(0, 0, 300, 200)
+        }
+        composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_270) }
     }
 
     @Test
@@ -205,11 +329,7 @@ class CameraDisplayRotationTest {
                 LocalView provides trackingView,
                 LocalConfiguration provides config,
             ) {
-                rotation =
-                    rememberCameraDisplayRotation(
-                        ImplementationMode.EXTERNAL,
-                        TransformationMode.DEFERRED,
-                    )
+                rotation = rememberCameraDisplayRotation()
             }
         }
         composeTestRule.runOnIdle { assertThat(rotation).isEqualTo(Surface.ROTATION_0) }
@@ -243,11 +363,7 @@ class CameraDisplayRotationTest {
         composeTestRule.setContent {
             CompositionLocalProvider(LocalView provides trackingView) {
                 if (isShown) {
-                    rotation =
-                        rememberCameraDisplayRotation(
-                            ImplementationMode.EXTERNAL,
-                            TransformationMode.DEFERRED,
-                        )
+                    rotation = rememberCameraDisplayRotation()
                 }
             }
         }

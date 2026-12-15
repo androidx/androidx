@@ -393,17 +393,7 @@ public fun CameraXViewfinder(
         // the viewfinder is laid out in the new orientation. Derive the source rotation from the
         // display rotation during composition so that it is consistent with the layout of the same
         // frame. See toViewfinderTransformationInfo().
-        val hasCameraTransform = args.transformationInfo.hasCameraTransform()
-        val displayRotation =
-            rememberCameraDisplayRotation(
-                implementationMode = args.implementationMode,
-                transformationMode =
-                    if (hasCameraTransform) {
-                        TransformationMode.DEFERRED
-                    } else {
-                        TransformationMode.PRE_APPLIED
-                    },
-            )
+        val displayRotation = rememberCameraDisplayRotation()
         val transformationInfo =
             remember(args, displayRotation) {
                 args.transformationInfo.toViewfinderTransformationInfo(
