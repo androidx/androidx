@@ -187,7 +187,7 @@ final class SurfaceViewImplementation extends ViewfinderImplementation {
         }
     };
 
-    SurfaceViewImplementation(@NonNull FrameLayout parent,
+    SurfaceViewImplementation(@NonNull ViewfinderView parent,
             @NonNull ViewfinderTransformation viewfinderTransformation) {
         super(parent, viewfinderTransformation);
     }

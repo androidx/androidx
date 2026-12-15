@@ -21,6 +21,7 @@ import android.content.res.TypedArray;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.hardware.display.DisplayManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.AttributeSet;
@@ -33,6 +34,7 @@ import android.view.View;
 import android.widget.FrameLayout;
 
 import androidx.annotation.ColorRes;
+import androidx.annotation.RequiresApi;
 import androidx.annotation.UiThread;
 import androidx.camera.viewfinder.core.ImplementationMode;
 import androidx.camera.viewfinder.core.ScaleType;
@@ -81,6 +83,10 @@ public final class ViewfinderView extends FrameLayout {
     @SuppressWarnings("WeakerAccess")
     private final @NonNull DisplayRotationListener mDisplayRotationListener =
             new DisplayRotationListener();
+
+    private boolean mIsListeningToDisplayChange = false;
+    private int mCachedBuiltInCheckDisplayId = Display.INVALID_DISPLAY;
+    private boolean mCachedIsBuiltInDisplay = false;
 
     private final @NonNull Looper mRequiredLooper = Objects.requireNonNull(Looper.myLooper());
 
@@ -419,11 +425,15 @@ public final class ViewfinderView extends FrameLayout {
         if (displayManager == null) {
             return;
         }
+        mIsListeningToDisplayChange = true;
+        mCachedBuiltInCheckDisplayId = Display.INVALID_DISPLAY;
         displayManager.registerDisplayListener(mDisplayRotationListener,
                 new Handler(Looper.getMainLooper()));
     }
 
     private void stopListeningToDisplayChange() {
+        mIsListeningToDisplayChange = false;
+        mCachedBuiltInCheckDisplayId = Display.INVALID_DISPLAY;
         DisplayManager displayManager = getDisplayManager();
         if (displayManager == null) {
             return;
@@ -436,9 +446,71 @@ public final class ViewfinderView extends FrameLayout {
         if (context == null) {
             return null;
         }
-        return (DisplayManager) context.getApplicationContext()
-                .getSystemService(Context.DISPLAY_SERVICE);
+        // Use context instead of context.getApplicationContext() because the DisplayManager
+        // created from the application context may omit Display.DEFAULT_DISPLAY when an external
+        // display is connected.
+        return context.getSystemService(DisplayManager.class);
     }
+
+    /**
+     * Returns the view's display if it is {@link Display#DEFAULT_DISPLAY} or (on API 36.1+)
+     * another built-in display; otherwise returns {@link Display#DEFAULT_DISPLAY} obtained from
+     * the view's context {@link DisplayManager}, falling back to the view's display if
+     * unavailable. Returns {@code null} if the view is not attached to a display.
+     */
+    @UiThread
+    @Nullable Display getTargetDisplay() {
+        Display viewDisplay = getDisplay();
+        if (viewDisplay == null) {
+            return null;
+        }
+        int viewDisplayId = viewDisplay.getDisplayId();
+        if (viewDisplayId == Display.DEFAULT_DISPLAY) {
+            return viewDisplay;
+        }
+        DisplayManager displayManager = getDisplayManager();
+        if (isSecondaryBuiltInDisplay(displayManager, viewDisplayId)) {
+            return viewDisplay;
+        }
+        Display defaultDisplay = displayManager != null
+                ? displayManager.getDisplay(Display.DEFAULT_DISPLAY) : null;
+        return defaultDisplay != null ? defaultDisplay : viewDisplay;
+    }
+
+    private boolean isSecondaryBuiltInDisplay(
+            @Nullable DisplayManager displayManager, int displayId) {
+        if (mIsListeningToDisplayChange && displayId == mCachedBuiltInCheckDisplayId) {
+            return mCachedIsBuiltInDisplay;
+        }
+        boolean isBuiltIn = false;
+        if (displayManager != null
+                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
+                && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) {
+            for (Display builtInDisplay : Api36Point1Impl.getBuiltInDisplays(displayManager)) {
+                if (builtInDisplay.getDisplayId() == displayId) {
+                    isBuiltIn = true;
+                    break;
+                }
+            }
+        }
+        if (mIsListeningToDisplayChange) {
+            mCachedBuiltInCheckDisplayId = displayId;
+            mCachedIsBuiltInDisplay = isBuiltIn;
+        }
+        return isBuiltIn;
+    }
+
+    @RequiresApi(Build.VERSION_CODES_FULL.BAKLAVA_1)
+    private static final class Api36Point1Impl {
+        private Api36Point1Impl() {
+        }
+
+        static Display @NonNull [] getBuiltInDisplays(@NonNull DisplayManager displayManager) {
+            return displayManager.getDisplays(
+                    DisplayManager.DISPLAY_CATEGORY_BUILT_IN_DISPLAYS);
+        }
+    }
+
     /**
      * Listener for display rotation changes.
      *
@@ -451,15 +523,22 @@ public final class ViewfinderView extends FrameLayout {
     class DisplayRotationListener implements DisplayManager.DisplayListener {
         @Override
         public void onDisplayAdded(int displayId) {
+            mCachedBuiltInCheckDisplayId = Display.INVALID_DISPLAY;
         }
 
         @Override
         public void onDisplayRemoved(int displayId) {
+            mCachedBuiltInCheckDisplayId = Display.INVALID_DISPLAY;
         }
 
         @Override
         public void onDisplayChanged(int displayId) {
-            Display display = getDisplay();
+            Display viewDisplay = getDisplay();
+            if (displayId != Display.DEFAULT_DISPLAY
+                    && (viewDisplay == null || viewDisplay.getDisplayId() != displayId)) {
+                return;
+            }
+            Display display = getTargetDisplay();
             if (display != null && display.getDisplayId() == displayId) {
                 redrawViewfinder();
             }
