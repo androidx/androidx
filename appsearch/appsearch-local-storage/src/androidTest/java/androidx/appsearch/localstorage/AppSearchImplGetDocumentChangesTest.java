@@ -29,6 +29,7 @@ import androidx.appsearch.app.InternalVisibilityConfig;
 import androidx.appsearch.localstorage.util.PrefixUtil;
 import androidx.appsearch.localstorage.visibilitystore.CallerAccess;
 import androidx.appsearch.localstorage.visibilitystore.VisibilityChecker;
+import androidx.appsearch.observer.DocumentChangeResponse.CompletenessRecord;
 import androidx.appsearch.observer.DocumentChangeInfo;
 import androidx.appsearch.observer.DocumentChangeRecord;
 import androidx.appsearch.observer.DocumentChangeResponse;
@@ -296,6 +297,8 @@ public class AppSearchImplGetDocumentChangesTest {
         assertThat(response.getDocumentChangeRecords()).isEmpty();
         assertThat(response.hasMoreChanges()).isFalse();
         assertThat(response.getNextPaginationToken()).isEqualTo(token);
+        assertThat(response.getCompletenessRecord().getCompletionStatus())
+                .isEqualTo(CompletenessRecord.COMPLETENESS_RECORD_COMPLETE);
         // Icing must not be called, as an empty schema filter would match all schema types.
         assertThat(mIcingSearchEngine.mRequests).isEmpty();
     }
@@ -336,6 +339,97 @@ public class AppSearchImplGetDocumentChangesTest {
         assertThat(response.getDocumentChangeRecords()).hasSize(1);
         assertThat(response.getDocumentChangeRecords().get(0).getChanges().getChangedDocumentIds())
                 .containsExactly("id1");
+    }
+
+    @Test
+    public void testGetDocumentChanges_noMissingDeletions_returnsComplete()
+            throws Exception {
+        setSchema(PACKAGE_1, DATABASE_1);
+        String prefix = PrefixUtil.createPrefix(PACKAGE_1, DATABASE_1);
+        mIcingSearchEngine.mResponseOverride = DocumentChangeResponseProto.newBuilder()
+                .setStatus(StatusProto.newBuilder().setCode(StatusProto.Code.OK))
+                .addDocumentChangeSets(
+                        createChangeSetProto(prefix + NAMESPACE, prefix + TYPE_1, "id1", 10))
+                .setNextPageToken(DocumentChangeResponseProto.PaginationToken.newBuilder()
+                        .setLastSyncTimestampMs(10))
+                .setDeletionCutoffTimestampMs(
+                        AppSearchImpl.NO_MISSING_DELETIONS_CUTOFF_TIMESTAMP_MILLIS)
+                .build();
+
+        DocumentChangeResponse response = mAppSearchImpl.getDocumentChanges(
+                PACKAGE_1, new ObserverSpec.Builder().build(), START_TOKEN,
+                new CallerAccess(PACKAGE_1));
+
+        assertThat(response.getCompletenessRecord()).isEqualTo(
+                new CompletenessRecord(CompletenessRecord.COMPLETENESS_RECORD_COMPLETE,
+                        /*deletionCutoffTimestampMillis=*/ 0));
+    }
+
+    @Test
+    public void testGetDocumentChanges_missingDeletions_returnsIncompleteWithDeletionCutoff()
+            throws Exception {
+        setSchema(PACKAGE_1, DATABASE_1);
+        String prefix = PrefixUtil.createPrefix(PACKAGE_1, DATABASE_1);
+        mIcingSearchEngine.mResponseOverride = DocumentChangeResponseProto.newBuilder()
+                .setStatus(StatusProto.newBuilder().setCode(StatusProto.Code.OK))
+                .addDocumentChangeSets(
+                        createChangeSetProto(prefix + NAMESPACE, prefix + TYPE_1, "id1", 10))
+                .setNextPageToken(DocumentChangeResponseProto.PaginationToken.newBuilder()
+                        .setLastSyncTimestampMs(10))
+                .setDeletionCutoffTimestampMs(5)
+                .build();
+
+        DocumentChangeResponse response = mAppSearchImpl.getDocumentChanges(
+                PACKAGE_1, new ObserverSpec.Builder().build(), START_TOKEN,
+                new CallerAccess(PACKAGE_1));
+
+        assertThat(response.getCompletenessRecord()).isEqualTo(
+                new CompletenessRecord(CompletenessRecord.COMPLETENESS_RECORD_DELETIONS_INCOMPLETE,
+                        /*deletionCutoffTimestampMillis=*/ 5));
+    }
+
+    @Test
+    public void testGetDocumentChanges_zeroDeletionCutoff_returnsIncomplete() throws Exception {
+        setSchema(PACKAGE_1, DATABASE_1);
+        String prefix = PrefixUtil.createPrefix(PACKAGE_1, DATABASE_1);
+        // 0 is not the sentinel for no missing deletions, so it must not be treated as complete.
+        mIcingSearchEngine.mResponseOverride = DocumentChangeResponseProto.newBuilder()
+                .setStatus(StatusProto.newBuilder().setCode(StatusProto.Code.OK))
+                .addDocumentChangeSets(
+                        createChangeSetProto(prefix + NAMESPACE, prefix + TYPE_1, "id1", 10))
+                .setNextPageToken(DocumentChangeResponseProto.PaginationToken.newBuilder()
+                        .setLastSyncTimestampMs(10))
+                .setDeletionCutoffTimestampMs(0)
+                .build();
+
+        DocumentChangeResponse response = mAppSearchImpl.getDocumentChanges(
+                PACKAGE_1, new ObserverSpec.Builder().build(), START_TOKEN,
+                new CallerAccess(PACKAGE_1));
+
+        assertThat(response.getCompletenessRecord()).isEqualTo(
+                new CompletenessRecord(CompletenessRecord.COMPLETENESS_RECORD_DELETIONS_INCOMPLETE,
+                        /*deletionCutoffTimestampMillis=*/ 0));
+    }
+
+    @Test
+    public void testGetDocumentChanges_unsetDeletionCutoff_returnsIncomplete() throws Exception {
+        setSchema(PACKAGE_1, DATABASE_1);
+        String prefix = PrefixUtil.createPrefix(PACKAGE_1, DATABASE_1);
+        // A response that doesn't set the deletion cutoff must not be mistaken for complete.
+        mIcingSearchEngine.mResponseOverride = DocumentChangeResponseProto.newBuilder()
+                .setStatus(StatusProto.newBuilder().setCode(StatusProto.Code.OK))
+                .addDocumentChangeSets(
+                        createChangeSetProto(prefix + NAMESPACE, prefix + TYPE_1, "id1", 10))
+                .setNextPageToken(DocumentChangeResponseProto.PaginationToken.newBuilder()
+                        .setLastSyncTimestampMs(10))
+                .build();
+
+        DocumentChangeResponse response = mAppSearchImpl.getDocumentChanges(
+                PACKAGE_1, new ObserverSpec.Builder().build(), START_TOKEN,
+                new CallerAccess(PACKAGE_1));
+
+        assertThat(response.getCompletenessRecord().getCompletionStatus())
+                .isEqualTo(CompletenessRecord.COMPLETENESS_RECORD_DELETIONS_INCOMPLETE);
     }
 
     @Test

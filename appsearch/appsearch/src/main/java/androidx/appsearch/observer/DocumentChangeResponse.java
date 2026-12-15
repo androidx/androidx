@@ -19,12 +19,14 @@ package androidx.appsearch.observer;
 import android.os.Parcel;
 import android.os.Parcelable;
 
+import androidx.annotation.IntDef;
 import androidx.annotation.RestrictTo;
 import androidx.appsearch.app.ExperimentalAppSearchApi;
 import androidx.appsearch.flags.FlaggedApi;
 import androidx.appsearch.flags.Flags;
 import androidx.appsearch.safeparcel.AbstractSafeParcelable;
 import androidx.appsearch.safeparcel.SafeParcelable;
+import androidx.appsearch.safeparcel.stub.StubCreators.CompletenessRecordCreator;
 import androidx.appsearch.safeparcel.stub.StubCreators.DocumentChangeResponseCreator;
 import androidx.core.util.ObjectsCompat;
 import androidx.core.util.Preconditions;
@@ -32,6 +34,8 @@ import androidx.core.util.Preconditions;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 import java.util.Collections;
 import java.util.List;
 
@@ -89,6 +93,8 @@ public final class DocumentChangeResponse implements SafeParcelable {
     private final boolean mHasMoreChanges;
     @AbstractSafeParcelable.Field(id = 3, getter = "getNextPaginationToken")
     private final OfflineObserverPaginationToken mNextPaginationToken;
+    @AbstractSafeParcelable.Field(id = 4, getter = "getCompletenessRecord")
+    private final CompletenessRecord mCompletenessRecord;
 
     /**
      * Constructs a new {@link DocumentChangeResponse}.
@@ -98,6 +104,7 @@ public final class DocumentChangeResponse implements SafeParcelable {
      * @param hasMoreChanges        Whether there are more changes available to retrieve.
      * @param nextPaginationToken   The token to pass to the next call to retrieve the next page
      *                              of changes.
+     * @param completenessRecord    Whether all changes in the requested time range are returned.
      */
     @AbstractSafeParcelable.Constructor
     public DocumentChangeResponse(
@@ -105,11 +112,14 @@ public final class DocumentChangeResponse implements SafeParcelable {
                     @NonNull List<DocumentChangeRecord> documentChangeRecords,
             @AbstractSafeParcelable.Param(id = 2) boolean hasMoreChanges,
             @AbstractSafeParcelable.Param(id = 3)
-                    @NonNull OfflineObserverPaginationToken nextPaginationToken) {
+                    @NonNull OfflineObserverPaginationToken nextPaginationToken,
+            @AbstractSafeParcelable.Param(id = 4)
+                    @NonNull CompletenessRecord completenessRecord) {
         mDocumentChangeRecords = Collections.unmodifiableList(
                 Preconditions.checkNotNull(documentChangeRecords));
         mHasMoreChanges = hasMoreChanges;
         mNextPaginationToken = Preconditions.checkNotNull(nextPaginationToken);
+        mCompletenessRecord = Preconditions.checkNotNull(completenessRecord);
     }
 
     /**
@@ -152,6 +162,14 @@ public final class DocumentChangeResponse implements SafeParcelable {
         return mNextPaginationToken;
     }
 
+    /**
+     * Returns whether all changes in the requested time range are returned, and if not, from when
+     * deletions may be missing.
+     */
+    public @NonNull CompletenessRecord getCompletenessRecord() {
+        return mCompletenessRecord;
+    }
+
     @Override
     public boolean equals(@Nullable Object o) {
         if (this == o) {
@@ -163,12 +181,14 @@ public final class DocumentChangeResponse implements SafeParcelable {
         DocumentChangeResponse that = (DocumentChangeResponse) o;
         return mHasMoreChanges == that.mHasMoreChanges
                 && mDocumentChangeRecords.equals(that.mDocumentChangeRecords)
-                && mNextPaginationToken.equals(that.mNextPaginationToken);
+                && mNextPaginationToken.equals(that.mNextPaginationToken)
+                && mCompletenessRecord.equals(that.mCompletenessRecord);
     }
 
     @Override
     public int hashCode() {
-        return ObjectsCompat.hash(mDocumentChangeRecords, mHasMoreChanges, mNextPaginationToken);
+        return ObjectsCompat.hash(mDocumentChangeRecords, mHasMoreChanges, mNextPaginationToken,
+                mCompletenessRecord);
     }
 
     @Override
@@ -177,6 +197,7 @@ public final class DocumentChangeResponse implements SafeParcelable {
                 + "documentChangeRecords=" + mDocumentChangeRecords
                 + ", hasMoreChanges=" + mHasMoreChanges
                 + ", nextPaginationToken=" + mNextPaginationToken
+                + ", completenessRecord=" + mCompletenessRecord
                 + '}';
     }
 
@@ -196,5 +217,143 @@ public final class DocumentChangeResponse implements SafeParcelable {
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public void writeToParcel(@NonNull Parcel dest, int flags) {
         DocumentChangeResponseCreator.writeToParcel(this, dest, flags);
+    }
+
+    /**
+     * Describes whether a {@link DocumentChangeResponse} contains every change in the requested
+     * time range.
+     *
+     * <p>Deletions can be missing if, for example, they were purged after their time to live or
+     * lost to data loss. If {@link #getCompletionStatus} is
+     * {@link #COMPLETENESS_RECORD_DELETIONS_INCOMPLETE}, the caller may have missed deletions of
+     * documents it has seen, and should resync, e.g. by looking up every document it knows about.
+     *
+     * <p>The same record may be returned on later calls, but its missing deletions only need to be
+     * handled once. Callers can remember the last {@link #getDeletionCutoffTimestampMillis} they
+     * handled and ignore it until a different one is returned.
+     */
+    @SafeParcelable.Class(creator = "CompletenessRecordCreator")
+    @SuppressWarnings("HiddenSuperclass")
+    public static final class CompletenessRecord implements SafeParcelable {
+        /** Creator class for {@link CompletenessRecord}. */
+        @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+        public static final Parcelable.@NonNull Creator<CompletenessRecord> CREATOR =
+                new CompletenessRecordCreator();
+
+        /** All changes in the requested time range are returned. */
+        public static final int COMPLETENESS_RECORD_COMPLETE = 0;
+
+        /**
+         * All additions and updates in the requested time range are returned,
+         * but some deletions in the requested time range may be missing.
+         * Deletions at or before {@link #getDeletionCutoffTimestampMillis} may
+         * be missing; deletions after it are all returned.
+         */
+        public static final int COMPLETENESS_RECORD_DELETIONS_INCOMPLETE = 1;
+
+        /** Completion status of the changes in a {@link DocumentChangeResponse}. */
+        @RestrictTo(RestrictTo.Scope.LIBRARY)
+        @IntDef(value = {
+                COMPLETENESS_RECORD_COMPLETE,
+                COMPLETENESS_RECORD_DELETIONS_INCOMPLETE,
+        })
+        @Retention(RetentionPolicy.SOURCE)
+        public @interface CompletionStatus {
+        }
+
+        @AbstractSafeParcelable.Field(id = 1, getter = "getCompletionStatus")
+        private final @CompletionStatus int mCompletionStatus;
+        @AbstractSafeParcelable.Field(id = 2, getter = "getDeletionCutoffTimestampMillis")
+        private final long mDeletionCutoffTimestampMillis;
+
+        /**
+         * Constructs a new {@link CompletenessRecord}.
+         *
+         * @param completionStatus              Whether all changes in the requested time range
+         *                                      are returned.
+         * @param deletionCutoffTimestampMillis The timestamp, in milliseconds since epoch, at or
+         *                                      before which deletions may be missing. Must be 0
+         *                                      if {@code completionStatus} is
+         *                                      {@link #COMPLETENESS_RECORD_COMPLETE}.
+         */
+        @AbstractSafeParcelable.Constructor
+        public CompletenessRecord(
+                @AbstractSafeParcelable.Param(id = 1) @CompletionStatus int completionStatus,
+                @AbstractSafeParcelable.Param(id = 2) long deletionCutoffTimestampMillis) {
+            Preconditions.checkArgumentInRange(completionStatus, COMPLETENESS_RECORD_COMPLETE,
+                    COMPLETENESS_RECORD_DELETIONS_INCOMPLETE, "completionStatus");
+            Preconditions.checkArgument(
+                    completionStatus != COMPLETENESS_RECORD_COMPLETE
+                            || deletionCutoffTimestampMillis == 0,
+                    "deletionCutoffTimestampMillis must be 0 when completionStatus is "
+                            + "COMPLETENESS_RECORD_COMPLETE");
+            mCompletionStatus = completionStatus;
+            mDeletionCutoffTimestampMillis = deletionCutoffTimestampMillis;
+        }
+
+        /**
+         * Returns whether all changes in the requested time range can be retrieved through the
+         * DocumentChangeResponse and subsequent calls to getDocumentChanges if
+         * DocumentChangeResponse.hasMoreChanges is true.
+         */
+        public @CompletionStatus int getCompletionStatus() {
+            return mCompletionStatus;
+        }
+
+        /**
+         * Returns the timestamp, in milliseconds since epoch, at or before which deletions may be
+         * missing, if {@link #getCompletionStatus} is
+         * {@link #COMPLETENESS_RECORD_DELETIONS_INCOMPLETE}. Deletions after this timestamp are all
+         * returned.
+         *
+         * <p>Returns 0 if {@link #getCompletionStatus} is {@link #COMPLETENESS_RECORD_COMPLETE}.
+         */
+        public long getDeletionCutoffTimestampMillis() {
+            return mDeletionCutoffTimestampMillis;
+        }
+
+        @Override
+        public boolean equals(@Nullable Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof CompletenessRecord)) {
+                return false;
+            }
+            CompletenessRecord that = (CompletenessRecord) o;
+            return mCompletionStatus == that.mCompletionStatus
+                    && mDeletionCutoffTimestampMillis == that.mDeletionCutoffTimestampMillis;
+        }
+
+        @Override
+        public int hashCode() {
+            return ObjectsCompat.hash(mCompletionStatus, mDeletionCutoffTimestampMillis);
+        }
+
+        @Override
+        public @NonNull String toString() {
+            return "CompletenessRecord{"
+                    + "completionStatus=" + mCompletionStatus
+                    + ", deletionCutoffTimestampMillis=" + mDeletionCutoffTimestampMillis
+                    + '}';
+        }
+
+        /**
+         * Always returns 0 because this class does not contain file descriptors.
+         *
+         * <p>Defined here instead of inheriting it from {@code AbstractSafeParcelable}, whose
+         * final {@code describeContents()} carries an unrelated, already finalized API flag.
+         */
+        @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+        @Override
+        public int describeContents() {
+            return 0;
+        }
+
+        /** Writes this object to the given {@link Parcel}. */
+        @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+        public void writeToParcel(@NonNull Parcel dest, int flags) {
+            CompletenessRecordCreator.writeToParcel(this, dest, flags);
+        }
     }
 }

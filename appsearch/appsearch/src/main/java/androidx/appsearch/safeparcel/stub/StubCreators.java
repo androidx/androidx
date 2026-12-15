@@ -50,6 +50,7 @@ import androidx.appsearch.app.SetSchemaResponse.MigrationFailure;
 import androidx.appsearch.app.StorageInfo;
 import androidx.appsearch.app.VisibilityPermissionConfig;
 import androidx.appsearch.app.WrappedBlobEncryptionKey;
+import androidx.appsearch.observer.DocumentChangeResponse.CompletenessRecord;
 import androidx.appsearch.observer.DocumentChangeRecord;
 import androidx.appsearch.observer.DocumentChangeResponse;
 import androidx.appsearch.observer.OfflineObserverPaginationToken;
@@ -296,5 +297,11 @@ public class StubCreators {
     /** Stub creator for {@link DocumentChangeRecord}. */
     @OptIn(markerClass = ExperimentalAppSearchApi.class)
     public static class DocumentChangeRecordCreator extends AbstractCreator<DocumentChangeRecord> {
+    }
+
+    /** Stub creator for {@link DocumentChangeResponse.CompletenessRecord}. */
+    @OptIn(markerClass = ExperimentalAppSearchApi.class)
+    public static class CompletenessRecordCreator extends
+            AbstractCreator<CompletenessRecord> {
     }
 }

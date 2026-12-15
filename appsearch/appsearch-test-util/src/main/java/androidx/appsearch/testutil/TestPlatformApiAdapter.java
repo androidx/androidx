@@ -19,6 +19,7 @@ package androidx.appsearch.testutil;
 
 import androidx.annotation.RestrictTo;
 import androidx.appsearch.app.ExperimentalAppSearchApi;
+import androidx.appsearch.observer.DocumentChangeResponse.CompletenessRecord;
 import androidx.appsearch.observer.DocumentChangeResponse;
 import androidx.appsearch.observer.ObserverSpec;
 import androidx.appsearch.observer.OfflineObserverPaginationToken;
@@ -45,7 +46,9 @@ public class TestPlatformApiAdapter implements PlatformApiAdapter {
             new DocumentChangeResponse(
                     Collections.emptyList(),
                     /*hasMoreChanges=*/true,
-                    new OfflineObserverPaginationToken(/*lastSyncTimestampMillis=*/5678L));
+                    new OfflineObserverPaginationToken(/*lastSyncTimestampMillis=*/5678L),
+                    new CompletenessRecord(CompletenessRecord.COMPLETENESS_RECORD_COMPLETE,
+                            /*deletionCutoffTimestampMillis=*/0));
 
     private int mGetDocumentChangesCallCount;
     private android.app.appsearch.GlobalSearchSession mPlatformSession;
