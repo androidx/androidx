@@ -28,7 +28,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Establishes a connection to the projected service. */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
@@ -76,9 +76,8 @@ public class ProjectedServiceConnection(
      *
      * @return A [ProjectedService] instance.
      * @throws IllegalStateException if the projected service is not found or binding is not
-     *   permitted, if the service dies or disconnects before binding completes, or if [connect] is
-     *   called while a connection is already active.
-     * @throws kotlinx.coroutines.TimeoutCancellationException if the connection times out.
+     *   permitted, if the service dies or disconnects before binding completes, if the connection
+     *   times out, or if [connect] is called while a connection is already active.
      */
     public suspend fun connect(): ProjectedService {
         val serviceDeferred = CompletableDeferred<IProjectedService>()
@@ -159,9 +158,15 @@ public class ProjectedServiceConnection(
             check(isBindingPermitted) {
                 "Projected service not found or binding was not permitted."
             }
-            return withTimeout(SERVICE_CONNECTION_TIMEOUT_MS) {
-                ProjectedService(serviceDeferred.await())
-            }
+            // Report a timeout as an IllegalStateException rather than letting withTimeout's
+            // TimeoutCancellationException look like normal cancellation of the caller.
+            val service =
+                withTimeoutOrNull(SERVICE_CONNECTION_TIMEOUT_MS) { serviceDeferred.await() }
+                    ?: error(
+                        "Timed out connecting to the Projected service after " +
+                            "${SERVICE_CONNECTION_TIMEOUT_MS}ms."
+                    )
+            return ProjectedService(service)
         } catch (e: Throwable) {
             // Unbind and clear state for this connection if binding fails, times out, or is
             // cancelled, without affecting any newer connection established after a disconnect().

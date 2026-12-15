@@ -243,7 +243,7 @@ private constructor(
          *   instance (any [Job] in this context is ignored and does not unregister listeners);
          *   without a dispatcher, listeners run on the thread that delivers each update
          * @throws IllegalStateException if the projected service is not found or binding is not
-         *   permitted
+         *   permitted, or if the connection times out
          */
         @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
         @JvmOverloads

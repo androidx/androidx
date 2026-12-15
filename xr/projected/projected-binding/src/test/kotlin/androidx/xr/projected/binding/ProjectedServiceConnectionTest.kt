@@ -36,6 +36,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -191,14 +192,29 @@ class ProjectedServiceConnectionTest {
     }
 
     @Test
-    fun connect_timesOut_unbindsService() = testScope.runTest {
+    fun connect_timesOut_throwsIllegalStateExceptionAndUnbindsService() = testScope.runTest {
         shadowOf(context).setBindServiceCallsOnServiceConnectedDirectly(false)
 
-        assertFailsWith<TimeoutCancellationException> { projectedServiceConnection.connect() }
+        val exception =
+            assertFailsWith<IllegalStateException> { projectedServiceConnection.connect() }
 
+        assertThat(exception).isNotInstanceOf(CancellationException::class.java)
         assertThat(shadowOf(context).unboundServiceConnections).hasSize(1)
         assertThat(projectedServiceConnection.isServiceConnected.value).isFalse()
     }
+
+    @Test
+    fun connect_callerTimesOut_propagatesTimeoutCancellationExceptionAndUnbindsService() =
+        testScope.runTest {
+            shadowOf(context).setBindServiceCallsOnServiceConnectedDirectly(false)
+
+            assertFailsWith<TimeoutCancellationException> {
+                withTimeout(1000L) { projectedServiceConnection.connect() }
+            }
+
+            assertThat(shadowOf(context).unboundServiceConnections).hasSize(1)
+            assertThat(projectedServiceConnection.isServiceConnected.value).isFalse()
+        }
 
     @Test
     fun onServiceConnected_afterTimeout_isIgnored() = testScope.runTest {
