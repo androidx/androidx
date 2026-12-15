@@ -54,6 +54,7 @@ import androidx.compose.remote.core.operations.layout.TouchOperation;
 import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
 import androidx.compose.remote.core.operations.layout.managers.RcDocLayout;
 import androidx.compose.remote.core.operations.layout.modifiers.ComponentModifiers;
+import androidx.compose.remote.core.operations.layout.modifiers.DimensionModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.ModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.ScrollModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.ScrollModifierOperation2;
@@ -1568,7 +1569,12 @@ public class CoreDocument implements Serializable {
     public void registerVariables(
             @NonNull RemoteContext context, @NonNull ArrayList<Operation> list) {
         for (Operation op : list) {
-            if (op instanceof LayoutCompute) {
+            if (op instanceof DimensionModifierOperation) {
+                DimensionModifierOperation dim = (DimensionModifierOperation) op;
+                if (LayoutManager.isCompositionalMeasure(context) && dim.hasDynamicVariable()) {
+                    registerLayoutCompute(dim);
+                }
+            } else if (op instanceof LayoutCompute) {
                 registerLayoutCompute((LayoutCompute) op);
             }
             if (op instanceof VariableSupport) {
@@ -1601,7 +1607,13 @@ public class CoreDocument implements Serializable {
                     if (modifier instanceof VariableSupport) {
                         ((VariableSupport) modifier).registerListening(context);
                     }
-                    if (modifier instanceof LayoutCompute) {
+                    if (modifier instanceof DimensionModifierOperation) {
+                        DimensionModifierOperation dim = (DimensionModifierOperation) modifier;
+                        if (LayoutManager.isCompositionalMeasure(context)
+                                && dim.hasDynamicVariable()) {
+                            registerLayoutCompute(dim);
+                        }
+                    } else if (modifier instanceof LayoutCompute) {
                         registerLayoutCompute((LayoutCompute) modifier);
                     }
                 }
@@ -2441,6 +2453,12 @@ public class CoreDocument implements Serializable {
             // height.
             setWidth((int) context.mWidth);
             setHeight((int) context.mHeight);
+            if (context.getFloat(RemoteContext.ID_WINDOW_WIDTH) != context.mWidth) {
+                context.loadFloat(RemoteContext.ID_WINDOW_WIDTH, context.mWidth);
+            }
+            if (context.getFloat(RemoteContext.ID_WINDOW_HEIGHT) != context.mHeight) {
+                context.loadFloat(RemoteContext.ID_WINDOW_HEIGHT, context.mHeight);
+            }
         }
         mTimeVariables.updateTime(context);
         mRepaintNext = context.updateOps();

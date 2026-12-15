@@ -282,7 +282,11 @@ public class CompositionalMeasurePolicy implements MeasurePolicy {
             for (int i = 0; i < list.size(); i++) {
                 ModifierOperation op = list.get(i);
                 if (op.isDirty() && op instanceof VariableSupport) {
-                    ((VariableSupport) op).updateVariables(rc);
+                    if (op instanceof DimensionModifierOperation) {
+                        ((DimensionModifierOperation) op).resolveVariables(rc);
+                    } else {
+                        ((VariableSupport) op).updateVariables(rc);
+                    }
                     op.markNotDirty();
                     if (op instanceof PaddingModifierOperation) {
                         paddingDirty = true;
@@ -563,9 +567,17 @@ public class CompositionalMeasurePolicy implements MeasurePolicy {
                     effectiveList.add(list.get(i));
                 }
                 if (needImplicitW) {
+                    if (widthModifier.isDirty()) {
+                        widthModifier.resolveVariables(rc);
+                        widthModifier.markNotDirty();
+                    }
                     effectiveList.add(widthModifier);
                 }
                 if (needImplicitH) {
+                    if (heightModifier.isDirty()) {
+                        heightModifier.resolveVariables(rc);
+                        heightModifier.markNotDirty();
+                    }
                     effectiveList.add(heightModifier);
                 }
                 if (needImplicitWIn) {

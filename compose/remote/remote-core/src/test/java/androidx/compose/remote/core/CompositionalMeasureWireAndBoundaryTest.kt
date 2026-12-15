@@ -16,6 +16,8 @@
 
 package androidx.compose.remote.core
 
+import androidx.compose.remote.core.operations.FloatConstant
+import androidx.compose.remote.core.operations.FloatExpression
 import androidx.compose.remote.core.operations.Header
 import androidx.compose.remote.core.operations.Utils
 import androidx.compose.remote.core.operations.layout.ClickModifierOperation
@@ -48,6 +50,7 @@ import androidx.compose.remote.core.operations.layout.modifiers.ScrollModifierOp
 import androidx.compose.remote.core.operations.layout.modifiers.WidthInModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.WidthModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.ZIndexModifierOperation
+import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression
 import androidx.compose.remote.core.operations.utilities.easing.GeneralEasing
 import androidx.compose.remote.core.types.IntegerConstant
 import com.google.common.truth.Truth.assertThat
@@ -97,6 +100,10 @@ class CompositionalMeasureWireAndBoundaryTest {
 
         override fun listensTo(id: Int, variableSupport: VariableSupport) {
             mRemoteComposeState.listenToVar(id, variableSupport)
+        }
+
+        override fun overrideFloat(id: Int, value: Float) {
+            mRemoteComposeState.overrideFloat(id, value)
         }
 
         override fun updateOps(): Int = mRemoteComposeState.getOpsToUpdate(this, currentTime)
@@ -1550,25 +1557,211 @@ class CompositionalMeasureWireAndBoundaryTest {
         assertThat(c2.width).isWithin(TOL).of(200f)
         assertThat(c2.x).isWithin(TOL).of(200f)
 
-        // Frame 2 (1:3 -> 100, 300)
+        // Frame 2 (1:3 -> 100, 300) — must apply on the first paint without 1-frame lag or
+        // spurious re-invalidation during measure (b/583948027).
         ctx.loadFloat(w1Var, 1f)
         ctx.loadFloat(w2Var, 3f)
-        doc.paint(ctx, 0)
         doc.paint(ctx, 0)
 
         assertThat(c1.width).isWithin(TOL).of(100f)
         assertThat(c2.width).isWithin(TOL).of(300f)
         assertThat(c2.x).isWithin(TOL).of(100f)
+        assertThat(doc.needsMeasure()).isFalse()
 
         // Frame 3 (NaN : 2 -> child 1 safely unweighted 0f, child 2 gets full 400f)
         ctx.loadFloat(w1Var, Float.NaN)
         ctx.loadFloat(w2Var, 2f)
         doc.paint(ctx, 0)
-        doc.paint(ctx, 0)
 
         assertThat(c1.width).isWithin(TOL).of(0f)
         assertThat(c2.width).isWithin(TOL).of(400f)
+        assertThat(doc.needsMeasure()).isFalse()
         assertQuiescent("varWeight frame3", doc, ctx)
+    }
+
+    @Test
+    fun wireRoundTrip_dynamicDimensionModifiers_systemVarsInvisibleChildrenAndQuiescence() {
+        // 1. System variable IDs in [10, 40] (e.g., ID_ANIMATION_TIME = 30, ID_TOUCH_POS_X = 13)
+        //    must resolve for FILL, FILL_PARENT_MAX_WIDTH, and WEIGHT while plain Float.NaN (id=0)
+        //    remains 100% default fill.
+        run {
+            val buffer = newWireBuffer(200, 100)
+            val wb = buffer.buffer
+            RootLayoutComponent.apply(wb, -1)
+            RowLayout.apply(wb, 10, -1, RowLayout.START, RowLayout.TOP, 0f)
+            WidthModifierOperation.apply(
+                wb,
+                DimensionModifierOperation.Type.FILL.ordinal,
+                Float.NaN,
+            )
+            HeightModifierOperation.apply(
+                wb,
+                DimensionModifierOperation.Type.FILL.ordinal,
+                Float.NaN,
+            )
+            LayoutComponentContent.apply(wb, -1)
+
+            // Child 11: FILL driven by ID_ANIMATION_TIME (id=30, in [10, 40])
+            BoxLayout.apply(wb, 11, -1, BoxLayout.START, BoxLayout.TOP)
+            WidthModifierOperation.apply(
+                wb,
+                DimensionModifierOperation.Type.FILL.ordinal,
+                RemoteContext.FLOAT_ANIMATION_TIME,
+            )
+            HeightModifierOperation.apply(wb, DimensionModifierOperation.Type.EXACT.ordinal, 50f)
+            LayoutComponentContent.apply(wb, -1)
+            ContainerEnd.apply(wb)
+            ContainerEnd.apply(wb)
+
+            // Child 12: WEIGHT driven by ID_TOUCH_POS_X (id=13, in [10, 40])
+            BoxLayout.apply(wb, 12, -1, BoxLayout.START, BoxLayout.TOP)
+            WidthModifierOperation.apply(
+                wb,
+                DimensionModifierOperation.Type.WEIGHT.ordinal,
+                RemoteContext.FLOAT_TOUCH_POS_X,
+            )
+            HeightModifierOperation.apply(wb, DimensionModifierOperation.Type.EXACT.ordinal, 50f)
+            LayoutComponentContent.apply(wb, -1)
+            ContainerEnd.apply(wb)
+            ContainerEnd.apply(wb)
+
+            ContainerEnd.apply(wb) // row content
+            ContainerEnd.apply(wb) // row
+            ContainerEnd.apply(wb) // root
+
+            val doc = CoreDocument()
+            doc.initFromBuffer(buffer)
+            val ctx = WireTestContext()
+            ctx.mWidth = 200f
+            ctx.mHeight = 100f
+            doc.initializeContext(ctx)
+            ctx.isAnimationEnabled = false
+            doc.applyDataOperations(ctx)
+            ctx.loadFloat(RemoteContext.ID_ANIMATION_TIME, 0.25f)
+            ctx.loadFloat(RemoteContext.ID_TOUCH_POS_X, 1f)
+            doc.paint(ctx, 0)
+
+            val c11 = doc.getComponent(11) as LayoutComponent
+            val c12 = doc.getComponent(12) as LayoutComponent
+            assertThat(c11.width).isWithin(TOL).of(50f)
+            assertThat(c12.width).isWithin(TOL).of(150f)
+            assertThat(doc.needsMeasure()).isFalse()
+
+            // Updating system var on next frame applies on the first paint without doc.invalidate()
+            ctx.loadFloat(RemoteContext.ID_ANIMATION_TIME, 0.5f)
+            doc.paint(ctx, 0)
+            assertThat(c11.width).isWithin(TOL).of(100f)
+            assertThat(c12.width).isWithin(TOL).of(100f)
+            assertThat(doc.needsMeasure()).isFalse()
+            assertQuiescent("systemVars", doc, ctx)
+        }
+
+        // 2. INVISIBLE weighted child + nested FloatExpression (1 - ratio inside RowLayout):
+        //    must update on the first paint even without doc.invalidateMeasure(), and when
+        //    doc.invalidateMeasure() IS called (setLocalFloat flow), must not leave
+        //    needsMeasure == true after paint.
+        run {
+            val ratioVar = 720
+            val exprVar = 721
+            val visVar = 722
+            val buffer = newWireBuffer(200, 100)
+            val wb = buffer.buffer
+            FloatConstant.apply(wb, ratioVar, 0.25f)
+            IntegerConstant.apply(wb, visVar, Component.Visibility.INVISIBLE)
+
+            RootLayoutComponent.apply(wb, -1)
+            RowLayout.apply(wb, 20, -1, RowLayout.START, RowLayout.TOP, 0f)
+            WidthModifierOperation.apply(wb, DimensionModifierOperation.Type.EXACT.ordinal, 200f)
+            HeightModifierOperation.apply(wb, DimensionModifierOperation.Type.EXACT.ordinal, 100f)
+            LayoutComponentContent.apply(wb, -1)
+
+            // Nested expression inside RowLayout (matching remote-creation-compose emission)
+            FloatExpression.apply(
+                wb,
+                exprVar,
+                floatArrayOf(1f, Utils.asNan(ratioVar), AnimatedFloatExpression.SUB),
+                null,
+            )
+
+            // Child 21: INVISIBLE child with dynamic weight(exprVar) = 1 - ratio
+            BoxLayout.apply(wb, 21, -1, BoxLayout.START, BoxLayout.TOP)
+            WidthModifierOperation.apply(
+                wb,
+                DimensionModifierOperation.Type.WEIGHT.ordinal,
+                Utils.asNan(exprVar),
+            )
+            HeightModifierOperation.apply(wb, DimensionModifierOperation.Type.EXACT.ordinal, 50f)
+            ComponentVisibilityOperation.apply(wb, visVar)
+            LayoutComponentContent.apply(wb, -1)
+            ContainerEnd.apply(wb)
+            ContainerEnd.apply(wb)
+
+            // Child 22: VISIBLE sibling with static weight(0.25f)
+            BoxLayout.apply(wb, 22, -1, BoxLayout.START, BoxLayout.TOP)
+            WidthModifierOperation.apply(
+                wb,
+                DimensionModifierOperation.Type.WEIGHT.ordinal,
+                0.25f,
+            )
+            HeightModifierOperation.apply(wb, DimensionModifierOperation.Type.EXACT.ordinal, 50f)
+            LayoutComponentContent.apply(wb, -1)
+            ContainerEnd.apply(wb)
+            ContainerEnd.apply(wb)
+
+            ContainerEnd.apply(wb) // row content
+            ContainerEnd.apply(wb) // row
+            ContainerEnd.apply(wb) // root
+
+            val doc = CoreDocument()
+            doc.initFromBuffer(buffer)
+            val ctx = WireTestContext()
+            ctx.mWidth = 200f
+            ctx.mHeight = 100f
+            doc.initializeContext(ctx)
+            ctx.isAnimationEnabled = false
+            doc.applyDataOperations(ctx)
+            doc.paint(ctx, 0)
+
+            val c21 = doc.getComponent(21) as LayoutComponent
+            val c22 = doc.getComponent(22) as LayoutComponent
+            // Frame 1: w21 = 0.75, w22 = 0.25 -> 150, 50
+            assertThat(c21.width).isWithin(TOL).of(150f)
+            assertThat(c22.x).isWithin(TOL).of(150f)
+            assertThat(c22.width).isWithin(TOL).of(50f)
+            assertThat(doc.needsMeasure()).isFalse()
+
+            // Frame 2: override ratio = 0.75 -> exprVar = 0.25 WITHOUT doc.invalidateMeasure().
+            // Even though child 21 is INVISIBLE and exprVar is nested inside RowLayout, layout
+            // must update on the very first paint (0.25 : 0.25 -> 100, 100).
+            ctx.overrideFloat(ratioVar, 0.75f)
+            doc.paint(ctx, 0)
+            assertThat(c21.width).isWithin(TOL).of(100f)
+            assertThat(c22.x).isWithin(TOL).of(100f)
+            assertThat(c22.width).isWithin(TOL).of(100f)
+            assertThat(doc.needsMeasure()).isFalse()
+
+            // Frame 3: host setLocalFloat flow (overrideFloat + doc.invalidateMeasure()) must not
+            // re-invalidate measure during layout (needsMeasure stays false after paint).
+            ctx.overrideFloat(ratioVar, 0.5f)
+            doc.invalidateMeasure()
+            doc.paint(ctx, 0)
+            // w21 = 0.5, w22 = 0.25 -> 133.33, 66.67
+            assertThat(c21.width).isWithin(TOL).of(400f / 3f)
+            assertThat(c22.width).isWithin(TOL).of(200f / 3f)
+            assertThat(doc.needsMeasure()).isFalse()
+
+            // Frame 4: NaN value stays quiescent across repeated updates (Float.compare NaN == NaN)
+            ctx.overrideFloat(exprVar, Float.NaN)
+            doc.paint(ctx, 0)
+            assertThat(c21.width).isWithin(TOL).of(0f)
+            assertThat(c22.width).isWithin(TOL).of(200f)
+            assertThat(doc.needsMeasure()).isFalse()
+            // Re-notifying NaN on the next frame must not spuriously re-invalidate measure
+            ctx.overrideFloat(exprVar, Float.NaN)
+            doc.paint(ctx, 0)
+            assertThat(doc.needsMeasure()).isFalse()
+            assertQuiescent("invisibleNestedExprNaN", doc, ctx)
+        }
     }
 
     companion object {
