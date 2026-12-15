@@ -161,15 +161,26 @@ private class MultiSelectionLayout(
     override val size
         get() = infoList.size
 
-    override val crossStatus: CrossStatus
+    private val slotCrossStatus: CrossStatus
         get() =
             when {
                 startSlot < endSlot -> CrossStatus.NOT_CROSSED
                 startSlot > endSlot -> CrossStatus.CROSSED
-                // startSlot == endSlot from here on
-                (startSlot % 2) == 0 -> CrossStatus.COLLAPSED // Both are between texts
-                else -> infoList[startSlot / 2].rawCrossStatus // Both are on a text
+                else -> CrossStatus.COLLAPSED
             }
+
+    override val crossStatus: CrossStatus
+        get() {
+            val startIndex = startOrEndSlotToIndex(startSlot, isStartSlot = true)
+            val endIndex = startOrEndSlotToIndex(endSlot, isStartSlot = false)
+            if (startIndex == endIndex) {
+                val rawCrossStatus = infoList[startIndex].rawCrossStatus
+                if (rawCrossStatus != CrossStatus.COLLAPSED) {
+                    return rawCrossStatus
+                }
+            }
+            return slotCrossStatus
+        }
 
     override val startInfo: SelectableInfo
         get() = infoList[startOrEndSlotToIndex(startSlot, isStartSlot = true)]
@@ -283,8 +294,10 @@ private class MultiSelectionLayout(
         // the start one and the selectable before the slot for the end one.
         // When both slots are equal and are between selectables, return the index of the selectable
         // before them.
+        // Use slotCrossStatus (purely slot order) rather than crossStatus to avoid recursion
+        // and to keep boundary gap slots (e.g., startSlot=4, endSlot=3) within infoList bounds.
         val roundDown =
-            when (crossStatus) {
+            when (slotCrossStatus) {
                 CrossStatus.COLLAPSED -> true // Collapsed implies startSlot==endSlot, so round down
                 CrossStatus.NOT_CROSSED -> !isStartSlot // Round down for end slot (it's larger)
                 CrossStatus.CROSSED -> isStartSlot // Round down for start slot (it's larger)
@@ -375,18 +388,10 @@ private class SingleSelectionLayout(
             info.shouldRecomputeSelection(other.info)
 
     override fun createSubSelections(selection: Selection): LongObjectMap<Selection> {
-        val finalSelection = selection.run {
-            // uncross handles if necessary
-            if (
-                (!handlesCrossed && start.offset > end.offset) ||
-                    (handlesCrossed && start.offset <= end.offset)
-            ) {
-                copy(handlesCrossed = !handlesCrossed)
-            } else {
-                this
-            }
-        }
-        return longObjectMapOf(info.selectableId, finalSelection)
+        return longObjectMapOf(
+            info.selectableId,
+            selection.normalizeSingleSelectableHandlesCrossed(),
+        )
     }
 
     override fun toString(): String =
@@ -764,7 +769,7 @@ internal fun <T> createSubSelections(
     val endId = selection.end.selectableId
 
     if (startId == endId) {
-        return longObjectMapOf(startId, selection)
+        return longObjectMapOf(startId, selection.normalizeSingleSelectableHandlesCrossed())
     }
 
     val startIndex = sortedItems.indexOfFirst { getId(it) == startId }
@@ -795,4 +800,13 @@ internal fun <T> createSubSelections(
     }
 
     return result
+}
+
+private fun Selection.normalizeSingleSelectableHandlesCrossed(): Selection {
+    val shouldBeCrossed = start.offset > end.offset
+    return if (handlesCrossed != shouldBeCrossed) {
+        copy(handlesCrossed = shouldBeCrossed)
+    } else {
+        this
+    }
 }
