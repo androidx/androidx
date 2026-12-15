@@ -103,6 +103,8 @@ import org.junit.runner.RunWith
  * - Parent-child movable hierarchies and combined child [MovableComponent] + [ResizableComponent]
  *   ("Everything" panel CUJ).
  * - Movement prevention after `removeComponent(movableComponent)` or `entity.setEnabled(false)`.
+ * - [MovableComponent.createAnchorable] fallback movement and scale preservation with plane
+ *   tracking disabled and enabled at runtime.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -1205,6 +1207,103 @@ class MovableComponentTest {
         assertPanelHasMoved(panel, initialPosition)
     }
 
+    @Test
+    fun movableComponent_panelEntity_anchorableWithPlaneTrackingToggled_movesAndPreservesScale() {
+        val panelName = "anchorableToggledPanel"
+        val session = sessionRule.session
+        val moveListener = RecordingMoveListener(applyMoveToEntity = false)
+
+        val disableResult =
+            session.configure(
+                Config.Builder(session.config).setPlaneTracking(PlaneTrackingMode.DISABLED).build()
+            )
+        assertThat(disableResult).isInstanceOf(SessionConfigureSuccess::class.java)
+
+        val panel = sessionRule.onMainThread {
+            val created =
+                createSpatialPanel(
+                    name = panelName,
+                    text = "Anchorable Panel",
+                    dimensions = REMOVAL_PANEL_DIMENSIONS,
+                )
+            session.scene.mainPanelEntity.setEnabled(false)
+            created.setScale(ANCHORABLE_CUSTOM_SCALE)
+            val movableComponent =
+                MovableComponent.createAnchorable(session = session).apply {
+                    size = created.size.to3d()
+                    addMoveListener(moveListener)
+                }
+            assertThat(created.addComponent(movableComponent)).isTrue()
+            created
+        }
+
+        val panelNode = awaitPanelNode(panelName)
+        val initialPosition = panel.getPose(Space.ACTIVITY).translation
+
+        panelNode.performSpatialInteraction { moveNodeBy(ANCHORABLE_DRAG_RIGHT_DELTA) }
+
+        awaitMoveEnd(moveListener)
+        assertThat(moveListener.onMoveStartCalled).isTrue()
+        assertThat(moveListener.onMoveUpdateCalled).isTrue()
+        assertThat(moveListener.onMoveEndCalled).isTrue()
+        waitUntil("anchorable panel to move while plane tracking is disabled", MOVE_TIMEOUT) {
+            Vector3.distance(panel.getPose(Space.ACTIVITY).translation, initialPosition) >=
+                MIN_SMALL_MOVE_DISTANCE_METERS
+        }
+        assertThat(panel.parent).isEqualTo(session.scene.activitySpace)
+        assertThat(panel.getScale(Space.PARENT))
+            .isWithin(SCALE_TOLERANCE)
+            .of(ANCHORABLE_CUSTOM_SCALE)
+        assertThat(panel.getScale(Space.ACTIVITY))
+            .isWithin(SCALE_TOLERANCE)
+            .of(ANCHORABLE_CUSTOM_SCALE)
+
+        // Enable plane tracking at runtime and drag again to exercise lazy Plane.subscribe().
+        val enableResult =
+            session.configure(
+                Config.Builder(session.config)
+                    .setPlaneTracking(PlaneTrackingMode.HORIZONTAL_AND_VERTICAL)
+                    .build()
+            )
+        assertThat(enableResult).isInstanceOf(SessionConfigureSuccess::class.java)
+        // Precondition: runtime plane tracking is active for the session.
+        assertThat(session.config.planeTracking)
+            .isEqualTo(PlaneTrackingMode.HORIZONTAL_AND_VERTICAL)
+
+        val movedPanelNode =
+            awaitPanelNode(
+                panelName = panelName,
+                description = "moved anchorable panel '$panelName' ready for second drag",
+            ) {
+                it.isMovable && Vector3.distance(it.position, panelNode.position) > 0.05f
+            }
+        val positionBeforeSecondDrag = panel.getPose(Space.ACTIVITY).translation
+        moveListener.resetForNextMove()
+
+        movedPanelNode.performSpatialInteraction { moveNodeBy(ANCHORABLE_DRAG_LEFT_DELTA) }
+
+        awaitMoveEnd(moveListener)
+        waitUntil(
+            "anchorable panel to move after enabling plane tracking at runtime",
+            MOVE_TIMEOUT,
+        ) {
+            Vector3.distance(panel.getPose(Space.ACTIVITY).translation, positionBeforeSecondDrag) >=
+                MIN_SMALL_MOVE_DISTANCE_METERS
+        }
+        assertThat(panel.parent == session.scene.activitySpace || panel.parent is AnchorSpace)
+            .isTrue()
+        if (panel.parent == session.scene.activitySpace) {
+            assertThat(panel.getScale(Space.PARENT))
+                .isWithin(SCALE_TOLERANCE)
+                .of(ANCHORABLE_CUSTOM_SCALE)
+        } else {
+            assertThat(panel.getScale(Space.PARENT)).isGreaterThan(0f)
+        }
+        assertThat(panel.getScale(Space.ACTIVITY))
+            .isWithin(SCALE_TOLERANCE)
+            .of(ANCHORABLE_CUSTOM_SCALE)
+    }
+
     /**
      * Creates a [PanelEntity] named [name] under [parent] (defaulting to
      * `session.scene.activitySpace`) that hosts a [ComposeView] displaying [text].
@@ -1431,6 +1530,8 @@ class MovableComponentTest {
         val MOVE_DELTA = Vector3(0.25f, 0.16f, 0f)
         val SMALL_MOVE_DELTA = Vector3(0.15f, 0.10f, 0f)
         val CHILD_INWARD_MOVE_DELTA = Vector3(-0.14f, 0.10f, 0f)
+        val ANCHORABLE_DRAG_RIGHT_DELTA = Vector3(0.20f, 0f, 0f)
+        val ANCHORABLE_DRAG_LEFT_DELTA = Vector3(-0.20f, 0f, 0f)
         val DEPTH_MOVE_AWAY_DELTA = Vector3(0f, 0f, -0.60f)
         val RESIZE_DELTA = Vector3(0.2f, -0.2f, 0f)
 
@@ -1460,6 +1561,7 @@ class MovableComponentTest {
         const val MIN_SMALL_MOVE_DISTANCE_METERS = 0.12f
         const val MIN_DEPTH_MOVE_METERS = 0.25f
         const val MIN_SCALE_INCREASE = 0.05f
+        const val ANCHORABLE_CUSTOM_SCALE = 1.2f
         const val SCALE_TOLERANCE = 1e-3f
         const val POSE_TOLERANCE = 1e-3f
         const val CPM_POSE_SETTLE_TOLERANCE = 0.03f
@@ -1499,6 +1601,14 @@ private class RecordingMoveListener(private val applyMoveToEntity: Boolean) : En
 
     fun resetMoveStartedLatch() {
         moveStartedLatch = CountDownLatch(1)
+    }
+
+    fun resetForNextMove() {
+        moveStartFlag.set(false)
+        moveUpdateFlag.set(false)
+        moveEndFlag.set(false)
+        moveStartedLatch = CountDownLatch(1)
+        moveEnded = CountDownLatch(1)
     }
 
     override fun onMoveStart(
