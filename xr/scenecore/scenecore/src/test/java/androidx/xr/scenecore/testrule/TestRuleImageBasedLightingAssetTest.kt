@@ -23,6 +23,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.SessionCreateSuccess
 import androidx.xr.scenecore.ImageBasedLightingAsset
+import androidx.xr.scenecore.callFromBackgroundThread
 import androidx.xr.scenecore.testing.SceneCoreTestRule
 import com.google.common.truth.Truth.assertThat
 import java.nio.file.Paths
@@ -114,5 +115,25 @@ class TestRuleImageBasedLightingAssetTest {
                 .hasMessageThat()
                 .contains("Only preprocessed skybox files with the .zip extension are supported.")
         }
+    }
+
+    @Test
+    fun imageBasedLightingAsset_createFromZip_withPathFromBackgroundThread_switchesToMainThread() {
+        @Suppress("NewApi")
+        val iblAsset = callFromBackgroundThread {
+            ImageBasedLightingAsset.createFromZip(session, Paths.get("test.zip"))
+        }
+
+        assertThat(sceneCoreTestRule.createTester(iblAsset).assetPath).isEqualTo("test.zip")
+    }
+
+    @Test
+    fun imageBasedLightingAsset_createFromZip_withUriFromBackgroundThread_switchesToMainThread() {
+        val iblAsset = callFromBackgroundThread {
+            ImageBasedLightingAsset.createFromZip(session, Uri.parse("https://example.com/a.zip"))
+        }
+
+        assertThat(sceneCoreTestRule.createTester(iblAsset).assetPath)
+            .isEqualTo("https://example.com/a.zip")
     }
 }

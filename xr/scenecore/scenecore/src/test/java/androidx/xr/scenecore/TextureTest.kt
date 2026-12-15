@@ -79,4 +79,12 @@ class TextureTest {
             assertThat((texture.texture as FakeTexture).assetName).isEqualTo("test.png")
         }
     }
+
+    @Test
+    fun create_withPathFromBackgroundThread_switchesToMainThread() {
+        @Suppress("NewApi")
+        val texture = callFromBackgroundThread { Texture.create(session, Paths.get("test.png")) }
+
+        assertThat((texture.texture as FakeTexture).assetName).isEqualTo("test.png")
+    }
 }

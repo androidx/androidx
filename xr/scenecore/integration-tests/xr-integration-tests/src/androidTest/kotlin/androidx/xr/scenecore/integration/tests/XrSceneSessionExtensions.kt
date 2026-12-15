@@ -25,6 +25,8 @@ package androidx.xr.scenecore.integration.tests
  *   origin updates to settle.
  * * [waitForSpatialEnvironmentSettled]: Waits for pending [SpatialEnvironment] skybox and
  *   passthrough opacity changes to take effect.
+ * * [offMainThread]: Runs a block on a background thread, to test APIs that can be called from any
+ *   thread.
  * * [finishActivitiesOtherThan], [MAIN_PANEL_NODE_NAME], [loadNodesBeforeTeardown], and
  *   [renderSolidColorFrame]: Consolidate embedded activity cleanup, compositor node lookup, glTF
  *   teardown stabilization, and surface canvas rendering across SceneCore test suites.
@@ -50,6 +52,7 @@ import androidx.xr.scenecore.SurfaceEntity
 import androidx.xr.scenecore.scene
 import androidx.xr.testutils.SnapshotXrSpace
 import androidx.xr.testutils.XrSessionRule
+import androidx.xr.testutils.XrSessionScope
 import androidx.xr.testutils.waitForSpatialTask
 import androidx.xr.testutils.waitUntil
 import com.google.common.truth.Truth.assertThat
@@ -185,6 +188,24 @@ private fun XrSessionRule<*, *>.isEnvironmentAndPassthroughSettled(): Boolean {
     return !capabilities.contains(SpatialCapability.PASSTHROUGH_CONTROL) ||
         targetOpacity == SpatialEnvironment.NO_PASSTHROUGH_OPACITY_PREFERENCE ||
         abs(env.currentPassthroughOpacity - targetOpacity) <= PASSTHROUGH_OPACITY_TOLERANCE
+}
+
+/**
+ * Runs [block] on a background thread with this rule as receiver and blocks the instrumentation
+ * thread until it completes.
+ *
+ * * Calls APIs that can be called from any thread, such as the resource factories, off the main
+ *   thread. Use [XrSessionRule.onMainThread] for scene and entity calls.
+ * * Must be called from the instrumentation thread, because [block] can wait for the main thread.
+ *
+ * @param block suspending lambda invoked on [Dispatchers.Default]
+ * @return result computed by [block]
+ */
+internal fun <V> XrSessionRule<*, *>.offMainThread(block: suspend XrSessionScope<*>.() -> V): V {
+    check(Looper.myLooper() != Looper.getMainLooper()) {
+        "offMainThread must be called from the instrumentation thread, not the main thread."
+    }
+    return runBlocking(Dispatchers.Default) { this@offMainThread.block() }
 }
 
 /**

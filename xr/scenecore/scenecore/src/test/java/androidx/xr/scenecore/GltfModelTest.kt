@@ -18,6 +18,7 @@
 
 package androidx.xr.scenecore
 
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -66,6 +67,26 @@ class GltfModelTest {
         val gltfModel = GltfModel.create(session, Paths.get("FakeAsset.glb"))
 
         assertThat((gltfModel.model as FakeGltfModelResource).assetName).isEqualTo("FakeAsset.glb")
+    }
+
+    @SdkSuppress(minSdkVersion = 27)
+    @Test
+    fun create_withPathFromBackgroundThread_switchesToMainThread() {
+        val gltfModel = callFromBackgroundThread {
+            GltfModel.create(session, Paths.get("FakeAsset.glb"))
+        }
+
+        assertThat((gltfModel.model as FakeGltfModelResource).assetName).isEqualTo("FakeAsset.glb")
+    }
+
+    @Test
+    fun create_withUriFromBackgroundThread_switchesToMainThread() {
+        val gltfModel = callFromBackgroundThread {
+            GltfModel.create(session, Uri.parse("https://example.com/model.glb"))
+        }
+
+        assertThat((gltfModel.model as FakeGltfModelResource).assetName)
+            .isEqualTo("https://example.com/model.glb")
     }
 
     @Test
