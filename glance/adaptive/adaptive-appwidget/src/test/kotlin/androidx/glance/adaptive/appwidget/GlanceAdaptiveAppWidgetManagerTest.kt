@@ -45,6 +45,8 @@ class GlanceAdaptiveAppWidgetManagerTest {
 
     private class TestTemplate : GlanceAdaptiveTemplate(templateId = 1)
 
+    private abstract class AbstractTestTemplate : GlanceAdaptiveTemplate(templateId = 2)
+
     /**
      * Delegate for a surface without AppWidgets, and therefore without dynamic previews, pinning,
      * or configuration activities.
@@ -296,7 +298,7 @@ class GlanceAdaptiveAppWidgetManagerTest {
     }
 
     @Test
-    fun registerRenderer_withAbstractTemplateType_throwsIllegalArgumentException() {
+    fun registerRenderer_withBaseTemplateType_throwsIllegalArgumentException() {
         val manager = GlanceAdaptiveWidgetManager(FakeAppWidgetDelegate())
 
         assertThrows(IllegalArgumentException::class.java) {
@@ -307,6 +309,42 @@ class GlanceAdaptiveAppWidgetManagerTest {
                     TemplateRenderer { _: GlanceAdaptiveTemplate, _ -> error("Never rendered") },
             )
         }
+    }
+
+    @Test
+    fun registerAndUnregisterRenderer_withAbstractTemplateSubclass_succeeds() {
+        // R8 full mode marks uninstantiated concrete template classes ACC_ABSTRACT, so
+        // registerRenderer and unregisterRenderer must accept abstract template subclasses.
+        val manager = GlanceAdaptiveWidgetManager(FakeAppWidgetDelegate())
+
+        manager.registerRenderer<AbstractTestTemplate>(
+            widgetName = "track_widget",
+            surface = AppWidgetSurface.MOBILE_HOME_SCREEN,
+            renderer = TemplateRenderer { _, _ -> error("Never rendered") },
+        )
+
+        assertThat(
+                AppWidgetTemplateRegistry.hasOverride(
+                    "track_widget",
+                    AbstractTestTemplate::class.java,
+                    AppWidgetSurface.MOBILE_HOME_SCREEN,
+                )
+            )
+            .isTrue()
+
+        manager.unregisterRenderer<AbstractTestTemplate>(
+            widgetName = "track_widget",
+            surface = AppWidgetSurface.MOBILE_HOME_SCREEN,
+        )
+
+        assertThat(
+                AppWidgetTemplateRegistry.hasOverride(
+                    "track_widget",
+                    AbstractTestTemplate::class.java,
+                    AppWidgetSurface.MOBILE_HOME_SCREEN,
+                )
+            )
+            .isFalse()
     }
 
     @Test
@@ -412,7 +450,7 @@ class GlanceAdaptiveAppWidgetManagerTest {
     }
 
     @Test
-    fun unregisterRenderer_withAbstractTemplateType_throwsIllegalArgumentException() {
+    fun unregisterRenderer_withBaseTemplateType_throwsIllegalArgumentException() {
         val manager = GlanceAdaptiveWidgetManager(FakeAppWidgetDelegate())
 
         assertThrows(IllegalArgumentException::class.java) {

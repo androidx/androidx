@@ -20,14 +20,26 @@ import androidx.annotation.RestrictTo
 import androidx.annotation.VisibleForTesting
 import androidx.glance.adaptive.core.selection.GlanceSurface
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
-import java.lang.reflect.Modifier
 
 /** A [TemplateRenderer] with its template type erased, so renderers can share a map. */
 private typealias AnyTemplateRenderer<S, R> = TemplateRenderer<GlanceAdaptiveTemplate, S, R>
 
-private fun requireConcreteTemplateClass(templateClass: Class<out GlanceAdaptiveTemplate>) {
-    require(!Modifier.isAbstract(templateClass.modifiers)) {
-        "Template renderer registration requires a concrete template class, " +
+/**
+ * Rejects [GlanceAdaptiveTemplate] itself because the registry matches by exact runtime class and
+ * no instance has [GlanceAdaptiveTemplate] as its runtime class.
+ *
+ * Deliberately avoids `Modifier.isAbstract(templateClass.modifiers)`: in R8 full mode, any concrete
+ * template class that an app does not instantiate has its constructors stripped and `ACC_ABSTRACT`
+ * set, which would crash built-in registration and overrides unless a keep rule prevented R8 from
+ * shrinking unused templates and renderers.
+ *
+ * `rules.keep` prevents R8's `VerticalClassMerger` from collapsing [GlanceAdaptiveTemplate] into a
+ * sole subclass (while still allowing shrinking and obfuscation), so this identity check holds even
+ * in single-template registries.
+ */
+private fun requireTemplateSubclass(templateClass: Class<out GlanceAdaptiveTemplate>) {
+    require(templateClass != GlanceAdaptiveTemplate::class.java) {
+        "Template renderer registration requires a concrete GlanceAdaptiveTemplate subclass, " +
             "was ${templateClass.name}"
     }
 }
@@ -43,7 +55,7 @@ private fun requireConcreteTemplateClass(templateClass: Class<out GlanceAdaptive
  * @param R The host content type produced by the renderer.
  * @property templateClass The concrete runtime class of the [GlanceAdaptiveTemplate] data payload.
  * @property renderer The built-in default [TemplateRenderer] for [templateClass].
- * @throws IllegalArgumentException if [templateClass] is an abstract class.
+ * @throws IllegalArgumentException if [templateClass] is [GlanceAdaptiveTemplate].
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class DefaultRendererRegistration<
@@ -55,7 +67,7 @@ public class DefaultRendererRegistration<
     public val renderer: TemplateRenderer<T, S, R>,
 ) {
     init {
-        requireConcreteTemplateClass(templateClass)
+        requireTemplateSubclass(templateClass)
     }
 }
 
@@ -148,7 +160,7 @@ public class TemplateRegistry<S : GlanceSurface, R>(
      * @param templateClass The concrete runtime class of the [GlanceAdaptiveTemplate] data payload.
      * @param renderer Draws [templateClass].
      * @param surface Optional surface to target, or `null` for all surfaces.
-     * @throws IllegalArgumentException if [templateClass] is an abstract class.
+     * @throws IllegalArgumentException if [templateClass] is [GlanceAdaptiveTemplate].
      */
     @VisibleForTesting
     public fun <T : GlanceAdaptiveTemplate> registerDefault(
@@ -156,7 +168,7 @@ public class TemplateRegistry<S : GlanceSurface, R>(
         renderer: TemplateRenderer<T, S, R>,
         surface: S? = null,
     ) {
-        requireConcreteTemplateClass(templateClass)
+        requireTemplateSubclass(templateClass)
         val untyped = renderer.asUntyped()
         synchronized(lock) { forEachKey(templateClass, surface) { defaultMap[it] = untyped } }
     }
@@ -170,8 +182,8 @@ public class TemplateRegistry<S : GlanceSurface, R>(
      * @param templateClass The concrete runtime class of the [GlanceAdaptiveTemplate] data payload.
      * @param renderer Draws [templateClass] for [widgetName].
      * @param surface Optional surface to target, or `null` for all surfaces.
-     * @throws IllegalArgumentException if [widgetName] is blank or if [templateClass] is an
-     *   abstract class.
+     * @throws IllegalArgumentException if [widgetName] is blank or if [templateClass] is
+     *   [GlanceAdaptiveTemplate].
      */
     public fun <T : GlanceAdaptiveTemplate> registerOverride(
         widgetName: String,
@@ -180,7 +192,7 @@ public class TemplateRegistry<S : GlanceSurface, R>(
         surface: S? = null,
     ) {
         require(widgetName.isNotBlank()) { "widgetName must not be blank" }
-        requireConcreteTemplateClass(templateClass)
+        requireTemplateSubclass(templateClass)
         val untyped = renderer.asUntyped()
         synchronized(lock) {
             forEachKey(templateClass, surface) { overrideMap[widgetName to it] = untyped }
@@ -191,7 +203,8 @@ public class TemplateRegistry<S : GlanceSurface, R>(
      * Removes the override for [widgetName] and [templateClass] on [surface], or on every surface
      * when [surface] is `null`. Does nothing if none is registered.
      *
-     * @throws IllegalArgumentException if [widgetName] is blank or [templateClass] is abstract.
+     * @throws IllegalArgumentException if [widgetName] is blank or if [templateClass] is
+     *   [GlanceAdaptiveTemplate].
      */
     public fun <T : GlanceAdaptiveTemplate> removeOverride(
         widgetName: String,
@@ -199,7 +212,7 @@ public class TemplateRegistry<S : GlanceSurface, R>(
         surface: S? = null,
     ) {
         require(widgetName.isNotBlank()) { "widgetName must not be blank" }
-        requireConcreteTemplateClass(templateClass)
+        requireTemplateSubclass(templateClass)
         synchronized(lock) {
             forEachKey(templateClass, surface) { overrideMap.remove(widgetName to it) }
         }
