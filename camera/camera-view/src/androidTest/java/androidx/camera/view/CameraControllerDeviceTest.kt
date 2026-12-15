@@ -31,6 +31,7 @@ import androidx.camera.core.CameraState
 import androidx.camera.core.CameraXConfig
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.core.SessionConfig
@@ -89,6 +90,7 @@ class CameraControllerDeviceTest(
 
     companion object {
         const val TIMEOUT_SECONDS = 10L
+        private const val EXTENSION_CAPTURE_TIMEOUT_SECONDS = 20L
 
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
@@ -532,9 +534,15 @@ class CameraControllerDeviceTest(
             controller!!.bindToLifecycle(fakeLifecycleOwner)
         }
 
-        // Assert: streaming and can take picture
+        // Assert: streaming and can take picture. Multi-frame Night extension captures (e.g.,
+        // tripod-mode long exposures with vendor post-processing) can exceed the default 10s
+        // timeout.
         assertThat(streamingStateLatch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue()
-        assertCanTakePicture(controller!!, imageCapture)
+        assertCanTakePicture(
+            controller!!,
+            imageCapture,
+            timeoutSeconds = EXTENSION_CAPTURE_TIMEOUT_SECONDS,
+        )
     }
 
     @Test
@@ -697,36 +705,48 @@ class CameraControllerDeviceTest(
     private fun assertCanTakePicture(
         controller: LifecycleCameraController,
         imageCapture: ImageCapture,
+        timeoutSeconds: Long = TIMEOUT_SECONDS,
     ) {
         assertThat(controller.mImageCapture).isSameInstanceAs(imageCapture)
 
-        // Act: take picture via controller and via ImageCapture directly.
-        val captureSuccessLatch = CountDownLatch(1)
+        // Act & Assert: take picture via controller and via ImageCapture directly.
+        assertCaptureSucceeds("CameraController.takePicture", timeoutSeconds) { callback ->
+            instrumentation.runOnMainSync { controller.takePicture(mainThreadExecutor(), callback) }
+        }
+        assertCaptureSucceeds("ImageCapture.takePicture", timeoutSeconds) { callback ->
+            imageCapture.takePicture(mainThreadExecutor(), callback)
+        }
+    }
+
+    private fun assertCaptureSucceeds(
+        description: String,
+        timeoutSeconds: Long,
+        triggerCapture: (ImageCapture.OnImageCapturedCallback) -> Unit,
+    ) {
+        val captureCompletedLatch = CountDownLatch(1)
+        val captureError = AtomicReference<ImageCaptureException?>()
         val callback =
             object : ImageCapture.OnImageCapturedCallback() {
                 override fun onCaptureSuccess(image: ImageProxy) {
-                    image.close()
-                    captureSuccessLatch.countDown()
+                    try {
+                        image.close()
+                    } finally {
+                        captureCompletedLatch.countDown()
+                    }
+                }
+
+                override fun onError(exception: ImageCaptureException) {
+                    captureError.set(exception)
+                    captureCompletedLatch.countDown()
                 }
             }
 
-        instrumentation.runOnMainSync { controller.takePicture(mainThreadExecutor(), callback) }
+        triggerCapture(callback)
 
-        // Assert: camera controller capture succeed.
-        assertThat(captureSuccessLatch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue()
-
-        val captureSuccessLatch2 = CountDownLatch(1)
-        val callback2 =
-            object : ImageCapture.OnImageCapturedCallback() {
-                override fun onCaptureSuccess(image: ImageProxy) {
-                    image.close()
-                    captureSuccessLatch2.countDown()
-                }
-            }
-        imageCapture.takePicture(mainThreadExecutor(), callback2)
-
-        // Assert: ImageCapture capture succeed.
-        assertThat(captureSuccessLatch2.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue()
+        assertWithMessage("$description timed out after ${timeoutSeconds}s")
+            .that(captureCompletedLatch.await(timeoutSeconds, TimeUnit.SECONDS))
+            .isTrue()
+        captureError.get()?.let { throw AssertionError("$description failed", it) }
     }
 
     private fun assertCanRecordVideo(
