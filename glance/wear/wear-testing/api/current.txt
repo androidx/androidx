@@ -1,2 +1,17 @@
 // Signature format: 5.0
 // - surface=public
+package androidx.glance.wear.testing {
+
+  public final class GlanceWearWidgetScreenshotTest {
+    method public suspend Object? captureToImage(androidx.glance.wear.GlanceWearWidget widget, androidx.glance.wear.core.WearWidgetParams params, optional boolean useBaselineHostVersion, kotlin.coroutines.Continuation<? super androidx.compose.ui.graphics.ImageBitmap>);
+    method public suspend Object? captureToImage(androidx.glance.wear.WearWidgetDocument document, androidx.glance.wear.core.WearWidgetParams params, optional boolean useBaselineHostVersion, kotlin.coroutines.Continuation<? super androidx.compose.ui.graphics.ImageBitmap>);
+    method @BytecodeOnly public static Object! captureToImage$default(androidx.glance.wear.testing.GlanceWearWidgetScreenshotTest!, androidx.glance.wear.GlanceWearWidget!, androidx.glance.wear.core.WearWidgetParams!, boolean, kotlin.coroutines.Continuation!, int, Object!);
+    method @BytecodeOnly public static Object! captureToImage$default(androidx.glance.wear.testing.GlanceWearWidgetScreenshotTest!, androidx.glance.wear.WearWidgetDocument!, androidx.glance.wear.core.WearWidgetParams!, boolean, kotlin.coroutines.Continuation!, int, Object!);
+  }
+
+  public final class GlanceWearWidgetScreenshotTestKt {
+    method public static void runGlanceWearWidgetScreenshotTest(kotlin.jvm.functions.Function2<? super androidx.glance.wear.testing.GlanceWearWidgetScreenshotTest,? super kotlin.coroutines.Continuation<? super kotlin.Unit>,? extends java.lang.Object?> block);
+  }
+
+}
+
