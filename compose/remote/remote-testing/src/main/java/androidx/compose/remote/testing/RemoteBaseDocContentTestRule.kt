@@ -51,8 +51,6 @@ private constructor(
      */
     public constructor(config: ComposeUiTestConfig) : this(createComposeRule(config))
 
-    internal val tester: RemoteBaseDocContentTester = RemoteBaseDocContentTester(composeTestRule)
-
     override fun apply(base: Statement, description: Description): Statement =
         composeTestRule.apply(base, description)
 
@@ -70,12 +68,13 @@ private constructor(
             it()
         },
     ) {
-        tester.setContent(
-            coreDocument = coreDocument,
-            player = player,
-            size = size,
-            playComposableWrapper = playComposableWrapper,
-        )
+        RemoteBaseDocContentTester(composeTestRule)
+            .setContentInternal(
+                coreDocument = coreDocument,
+                player = player,
+                size = size,
+                playComposableWrapper = playComposableWrapper,
+            )
     }
 }
 
@@ -86,4 +85,4 @@ private constructor(
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteBaseDocContentTestRule.captureRootToImage(): ImageBitmap =
-    tester.captureRootToImage()
+    composeTestRule.captureRootNodeToImage()

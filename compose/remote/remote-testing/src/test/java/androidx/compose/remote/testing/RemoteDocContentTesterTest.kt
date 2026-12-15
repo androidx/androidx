@@ -66,16 +66,17 @@ class RemoteDocContentTesterTest {
     @Test
     fun remoteDocContentTester_withComposeTestRule_rendersAndCaptures() = runTest {
         val tester = RemoteDocContentTester(composeTestRule)
+        val displayInfo = RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
         val doc =
             captureRule.captureDocument(
                 context = ApplicationProvider.getApplicationContext(),
-                creationDisplayInfo =
-                    RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160),
+                creationDisplayInfo = displayInfo,
             ) {
                 RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
             }
+        tester.setUpDisplayInfo(displayInfo)
 
-        tester.setContent(coreDocument = doc, size = Size(120f, 80f))
+        tester.setContent(doc)
 
         val bitmap = tester.captureRootToImage().asAndroidBitmap()
         assertThat(bitmap.width).isEqualTo(120)
@@ -90,10 +91,11 @@ class RemoteDocContentTesterTest {
             javaClass.classLoader!!.getResourceAsStream("screenshottest.rc")!!.use {
                 it.readBytes()
             }
+        tester.setUpPlayer(
+            decorator = { content -> Box(modifier = Modifier.size(100.dp)) { content() } }
+        )
 
-        tester.setContent(document = bytes) { content ->
-            Box(modifier = Modifier.size(100.dp)) { content() }
-        }
+        tester.setContent(document = bytes)
 
         val rootImage = tester.captureRootToImage()
         assertThat(rootImage.width).isEqualTo(100)
@@ -116,10 +118,14 @@ class RemoteDocContentTesterTest {
                     modifier = RemoteModifier.fillMaxSize().padding(20.rdp).background(Color.Red.rc)
                 )
             }
+        tester.setUpPlayer(
+            profile = profile,
+            decorator = { content ->
+                Box(modifier = Modifier.size(120.dp, 80.dp).background(Color.Blue)) { content() }
+            },
+        )
 
-        tester.setContent(document = captured.bytes, profile = profile) { content ->
-            Box(modifier = Modifier.size(120.dp, 80.dp).background(Color.Blue)) { content() }
-        }
+        tester.setContent(document = captured.bytes)
 
         val bitmap = tester.captureRootToImage().asAndroidBitmap()
         assertThat(bitmap.width).isEqualTo(120)
@@ -156,12 +162,9 @@ class RemoteDocContentTesterTest {
             ) {
                 RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Green.rc))
             }
+        tester.setUpPlayer(profile = RemoteProfile.AndroidX, clock = trackingClock)
 
-        tester.setContent(
-            document = captured.bytes,
-            profile = RemoteProfile.AndroidX,
-            clock = trackingClock,
-        )
+        tester.setContent(document = captured.bytes)
 
         val bitmap = tester.captureRootToImage().asAndroidBitmap()
         assertThat(bitmap.width).isGreaterThan(0)
@@ -177,11 +180,9 @@ class RemoteDocContentTesterTest {
                 it.readBytes()
             }
         val emptyOpsProfile = RemoteProfile(supportedOperations = emptyIntSet())
+        tester.setUpPlayer(profile = emptyOpsProfile)
 
-        val exception =
-            assertFailsWith<RuntimeException> {
-                tester.setContent(document = bytes, profile = emptyOpsProfile)
-            }
+        val exception = assertFailsWith<RuntimeException> { tester.setContent(document = bytes) }
         assertThat(exception).hasMessageThat().contains("Unknown operation encountered")
     }
 
@@ -200,47 +201,6 @@ class RemoteDocContentTesterTest {
             tester.setContent(document = invalidHeaderBytes)
         }
     }
-
-    @Test
-    fun setContent_withOnlyDocument_usesPlayerSetUp() = runTest {
-        val tester = RemoteDocContentTester(composeTestRule)
-        val bytes = captureRedBoxBytes()
-        tester.setUpPlayer(
-            decorator = { content -> Box(modifier = Modifier.size(100.dp, 60.dp)) { content() } }
-        )
-
-        tester.setContent(document = bytes)
-
-        val bitmap = tester.captureRootToImage().asAndroidBitmap()
-        assertThat(bitmap.width).isEqualTo(100)
-        assertThat(bitmap.height).isEqualTo(60)
-        assertThat(bitmap.getPixel(50, 30)).isEqualTo(Color.Red.toArgb())
-    }
-
-    @Test
-    fun setContent_withMoreParameters_ignoresPlayerSetUp() = runTest {
-        val tester = RemoteDocContentTester(composeTestRule)
-        val bytes = captureRedBoxBytes()
-        tester.setUpPlayer(profile = RemoteProfile(supportedOperations = emptyIntSet()))
-        // The profile set above cannot decode the document.
-        assertFailsWith<RuntimeException> { tester.setContent(document = bytes) }
-
-        // The explicit clock selects the overload with more parameters.
-        tester.setContent(document = bytes, clock = RemoteClock.System)
-
-        val bitmap = tester.captureRootToImage().asAndroidBitmap()
-        assertThat(bitmap.getPixel(0, 0)).isEqualTo(Color.Red.toArgb())
-    }
-
-    private suspend fun captureRedBoxBytes(): ByteArray =
-        captureSingleRemoteDocument(
-                context = ApplicationProvider.getApplicationContext<Context>(),
-                creationDisplayInfo =
-                    RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160),
-            ) {
-                RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
-            }
-            .bytes
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -252,16 +212,17 @@ class RemoteDocContentTesterCustomActivityTest {
     @Test
     fun remoteDocContentTester_withCustomActivityRule_rendersAndCaptures() = runTest {
         val tester = RemoteDocContentTester(composeTestRule)
+        val displayInfo = RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
         val doc =
             captureRule.captureDocument(
                 context = ApplicationProvider.getApplicationContext(),
-                creationDisplayInfo =
-                    RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160),
+                creationDisplayInfo = displayInfo,
             ) {
                 RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Green.rc))
             }
+        tester.setUpDisplayInfo(displayInfo)
 
-        tester.setContent(coreDocument = doc, size = Size(120f, 80f))
+        tester.setContent(doc)
 
         assertThat(composeTestRule.activity).isInstanceOf(CustomTestActivity::class.java)
         val bitmap = tester.captureRootToImage().asAndroidBitmap()
@@ -288,11 +249,14 @@ class RemoteDocContentTesterV2Test {
                 ) {
                     RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Cyan.rc))
                 }
+            tester.setUpPlayer(
+                profile = RemoteProfile.AndroidX,
+                decorator = { content ->
+                    Box(modifier = Modifier.size(110.dp, 75.dp)) { content() }
+                },
+            )
 
-            tester.setContent(document = captured.bytes, profile = RemoteProfile.AndroidX) { content
-                ->
-                Box(modifier = Modifier.size(110.dp, 75.dp)) { content() }
-            }
+            tester.setContent(document = captured.bytes)
 
             val bitmap = tester.captureRootToImage().asAndroidBitmap()
             assertThat(bitmap.width).isEqualTo(110)
@@ -322,12 +286,9 @@ class RemoteDocContentTesterV2Test {
                     Box(modifier = Modifier.size(80.dp, 60.dp).background(Color.Yellow))
                 }
             }
+        tester.setUpPlayer(player = customPlayer, profile = RemoteProfile.AndroidX)
 
-        tester.setContent(
-            document = captured.bytes,
-            profile = RemoteProfile.AndroidX,
-            player = customPlayer,
-        )
+        tester.setContent(document = captured.bytes)
 
         val bitmap = tester.captureRootToImage().asAndroidBitmap()
         assertThat(playedDoc).isNotNull()

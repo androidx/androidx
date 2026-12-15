@@ -38,8 +38,7 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
  * Instead of calling [ComposeContentTestRule.setContent] or [ComposeUiTest.setContent] directly,
  * call [setContent] on this tester.
  *
- * Functions whose names start with `setUp` configure [setContent] when it is called with only a
- * document. With more parameters, [setContent] uses only its arguments.
+ * Call [setUpPlayer] (and optionally [setUpDisplayInfo]) before calling [setContent].
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class RemoteBaseDocContentTester
@@ -158,7 +157,7 @@ private constructor(
      */
     public fun setContent(coreDocument: CoreDocument) {
         val setup = checkNotNull(playerSetup) { "setUpPlayer must be called before setContent." }
-        setContent(
+        setContentInternal(
             coreDocument = coreDocument,
             player = setup.player,
             size = playerSize,
@@ -168,15 +167,7 @@ private constructor(
         )
     }
 
-    /**
-     * Sets the given [CoreDocument] as the content of the test host.
-     *
-     * @param coreDocument The [CoreDocument] to play.
-     * @param player The [Player] implementation used to render [coreDocument].
-     * @param size The target [Size] for rendering the document.
-     * @param playComposableWrapper Optional wrapper composable invoked around the player content.
-     */
-    public fun setContent(
+    internal fun setContentInternal(
         coreDocument: CoreDocument,
         player: Player,
         size: Size,

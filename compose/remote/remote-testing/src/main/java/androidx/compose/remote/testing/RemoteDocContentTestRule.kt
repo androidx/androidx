@@ -50,8 +50,6 @@ private constructor(
      */
     public constructor(config: ComposeUiTestConfig) : this(createComposeRule(config))
 
-    internal val tester: RemoteDocContentTester = RemoteDocContentTester(composeTestRule)
-
     override fun apply(base: Statement, description: Description): Statement =
         composeTestRule.apply(base, description)
 
@@ -68,12 +66,13 @@ private constructor(
             it()
         },
     ) {
-        tester.setContent(
-            coreDocument = coreDocument,
-            player = player,
-            size = size,
-            playComposableWrapper = playComposableWrapper,
-        )
+        RemoteBaseDocContentTester(composeTestRule)
+            .setContentInternal(
+                coreDocument = coreDocument,
+                player = player,
+                size = size,
+                playComposableWrapper = playComposableWrapper,
+            )
     }
 
     /**
@@ -99,13 +98,14 @@ private constructor(
             it()
         },
     ) {
-        tester.setContent(
-            document = document,
-            profile = profile,
-            clock = clock,
+        val tester = RemoteDocContentTester(composeTestRule)
+        tester.setUpPlayer(
             player = player,
-            playComposableWrapper = playComposableWrapper,
+            profile = profile,
+            decorator = { playComposableWrapper(it) },
+            clock = clock,
         )
+        tester.setContent(document)
     }
 }
 
@@ -115,4 +115,5 @@ private constructor(
  * @return The captured hierarchy rendering as an image.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public fun RemoteDocContentTestRule.captureRootToImage(): ImageBitmap = tester.captureRootToImage()
+public fun RemoteDocContentTestRule.captureRootToImage(): ImageBitmap =
+    composeTestRule.captureRootNodeToImage()

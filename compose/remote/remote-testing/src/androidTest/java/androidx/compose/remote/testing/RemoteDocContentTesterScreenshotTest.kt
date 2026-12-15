@@ -48,9 +48,10 @@ class RemoteDocContentTesterScreenshotTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val bytes = context.assets.open("screenshottest.rc").use { it.readBytes() }
 
-        tester.setContent(document = bytes) { content ->
-            Box(modifier = Modifier.size(100.dp)) { content() }
-        }
+        tester.setUpPlayer(
+            decorator = { content -> Box(modifier = Modifier.size(100.dp)) { content() } }
+        )
+        tester.setContent(document = bytes)
 
         val screenshotBefore = tester.captureRootToImage()
         screenshotBefore.assertAgainstGolden(

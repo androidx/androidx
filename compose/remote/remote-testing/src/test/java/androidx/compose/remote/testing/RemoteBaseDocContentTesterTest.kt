@@ -56,16 +56,18 @@ class RemoteBaseDocContentTesterTest {
     @Test
     fun remoteBaseDocContentTester_withComposeTestRule_rendersAndCaptures() = runTest {
         val tester = RemoteBaseDocContentTester(composeTestRule)
+        val displayInfo = RemoteCreationDisplayInfo(width = 100, height = 70, densityDpi = 160)
         val doc =
             captureRule.captureDocument(
                 context = ApplicationProvider.getApplicationContext(),
-                creationDisplayInfo =
-                    RemoteCreationDisplayInfo(width = 100, height = 70, densityDpi = 160),
+                creationDisplayInfo = displayInfo,
             ) {
                 RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Blue.rc))
             }
+        tester.setUpDisplayInfo(displayInfo)
+        tester.setUpPlayer(player = DefaultDocPlayer)
 
-        tester.setContent(coreDocument = doc, player = DefaultDocPlayer, size = Size(100f, 70f))
+        tester.setContent(doc)
 
         val bitmap = tester.captureRootToImage().asAndroidBitmap()
         assertThat(bitmap.width).isEqualTo(100)
@@ -183,16 +185,18 @@ class RemoteBaseDocContentTesterCustomActivityTest {
     @Test
     fun remoteBaseDocContentTester_withCustomActivityRule_rendersAndCaptures() = runTest {
         val tester = RemoteBaseDocContentTester(composeTestRule)
+        val displayInfo = RemoteCreationDisplayInfo(width = 100, height = 70, densityDpi = 160)
         val doc =
             captureRule.captureDocument(
                 context = ApplicationProvider.getApplicationContext(),
-                creationDisplayInfo =
-                    RemoteCreationDisplayInfo(width = 100, height = 70, densityDpi = 160),
+                creationDisplayInfo = displayInfo,
             ) {
                 RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Yellow.rc))
             }
+        tester.setUpDisplayInfo(displayInfo)
+        tester.setUpPlayer(player = DefaultDocPlayer)
 
-        tester.setContent(coreDocument = doc, player = DefaultDocPlayer, size = Size(100f, 70f))
+        tester.setContent(doc)
 
         assertThat(composeTestRule.activity).isInstanceOf(CustomTestActivity::class.java)
         val bitmap = tester.captureRootToImage().asAndroidBitmap()
