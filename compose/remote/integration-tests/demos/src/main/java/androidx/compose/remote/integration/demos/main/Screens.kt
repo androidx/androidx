@@ -50,6 +50,10 @@ import androidx.compose.remote.integration.demos.player.RemoteAnnotatedStringDem
 import androidx.compose.remote.integration.demos.property.PropertyFocusDemo
 import androidx.compose.remote.integration.demos.property.PropertyFocusPropertiesDemo
 import androidx.compose.remote.integration.demos.property.PropertyListenPressedDemo
+import androidx.compose.remote.integration.demos.property.PropertyMoveAndClearFocusDemo
+import androidx.compose.remote.integration.demos.property.PropertyNoFocusCandidatesDemo
+import androidx.compose.remote.integration.demos.property.PropertyNoFocusTargetsDemo
+import androidx.compose.remote.integration.demos.property.PropertyRequestAndClearFocusDemo
 import androidx.compose.remote.integration.demos.property.PropertySimpleDemo
 import androidx.compose.remote.integration.demos.property.PropertyTwoDimensionalFocusSearchDemo
 import androidx.compose.remote.integration.demos.settings.SettingsScreen
@@ -83,6 +87,10 @@ private object ScreenKeys {
     const val PROPERTY_FOCUS = "PROPERTY_FOCUS"
     const val PROPERTY_FOCUS_PROPERTIES = "PROPERTY_FOCUS_PROPERTIES"
     const val PROPERTY_TWO_DIMENSIONAL_FOCUS_SEARCH = "PROPERTY_TWO_DIMENSIONAL_FOCUS_SEARCH"
+    const val PROPERTY_REQUEST_AND_CLEAR_FOCUS = "PROPERTY_REQUEST_AND_CLEAR_FOCUS"
+    const val PROPERTY_MOVE_AND_CLEAR_FOCUS = "PROPERTY_MOVE_AND_CLEAR_FOCUS"
+    const val PROPERTY_NO_FOCUS_TARGETS = "PROPERTY_NO_FOCUS_TARGETS"
+    const val PROPERTY_NO_FOCUS_CANDIDATES = "PROPERTY_NO_FOCUS_CANDIDATES"
     const val BITMAP_LOADER = "BITMAP_LOADER"
     const val REMOTE_ANNOTATED_STRING = "REMOTE_ANNOTATED_STRING"
     const val GESTURE_PROPAGATION = "GESTURE_PROPAGATION"
@@ -131,6 +139,10 @@ internal fun ComposableScreenNavigation(
         ScreenKeys.PROPERTY_FOCUS_PROPERTIES -> PropertyFocusPropertiesDemo(onDocument)
         ScreenKeys.PROPERTY_TWO_DIMENSIONAL_FOCUS_SEARCH ->
             PropertyTwoDimensionalFocusSearchDemo(onDocument)
+        ScreenKeys.PROPERTY_REQUEST_AND_CLEAR_FOCUS -> PropertyRequestAndClearFocusDemo(onDocument)
+        ScreenKeys.PROPERTY_MOVE_AND_CLEAR_FOCUS -> PropertyMoveAndClearFocusDemo(onDocument)
+        ScreenKeys.PROPERTY_NO_FOCUS_TARGETS -> PropertyNoFocusTargetsDemo(onDocument)
+        ScreenKeys.PROPERTY_NO_FOCUS_CANDIDATES -> PropertyNoFocusCandidatesDemo(onDocument)
         ScreenKeys.BITMAP_LOADER -> BitmapLoaderDemo(onDocument)
         ScreenKeys.REMOTE_ANNOTATED_STRING -> RemoteAnnotatedStringDemo(onDocument)
         ScreenKeys.GESTURE_PROPAGATION -> GesturePropagationDemo(onDocument)
@@ -251,6 +263,22 @@ val Screens =
                             ComposableScreen(
                                 key = ScreenKeys.PROPERTY_TWO_DIMENSIONAL_FOCUS_SEARCH,
                                 title = "Property 2D focus search",
+                            ),
+                            ComposableScreen(
+                                key = ScreenKeys.PROPERTY_REQUEST_AND_CLEAR_FOCUS,
+                                title = "Property request & clear focus",
+                            ),
+                            ComposableScreen(
+                                key = ScreenKeys.PROPERTY_MOVE_AND_CLEAR_FOCUS,
+                                title = "Property move & clear focus",
+                            ),
+                            ComposableScreen(
+                                key = ScreenKeys.PROPERTY_NO_FOCUS_TARGETS,
+                                title = "Property no focus targets",
+                            ),
+                            ComposableScreen(
+                                key = ScreenKeys.PROPERTY_NO_FOCUS_CANDIDATES,
+                                title = "Property no focus candidates",
                             ),
                         ),
                 ),
