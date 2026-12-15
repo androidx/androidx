@@ -68,5 +68,6 @@ androidx {
     mavenVersion = LibraryVersions.HILT_NAVIGATION
     inceptionYear = "2021"
     description = "Android Navigation Fragment Hilt Extension"
+    kotlinTarget = KotlinTarget.KOTLIN_2_3
 }
 

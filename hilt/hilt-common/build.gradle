@@ -20,6 +20,8 @@
  * Please use the task when creating a new project, rather than copying an existing project and
  * modifying its settings.
  */
+
+import androidx.build.KotlinTarget
 import androidx.build.SoftwareType
 
 plugins {
@@ -41,4 +43,5 @@ androidx {
     // TODO(danysantiago): Remove once @ViewModelInject is deleted.
     // This suppresses the the warning in the generated code by Hilt's GeneratesRootInput processor.
     failOnDeprecationWarnings = false
+    kotlinTarget = KotlinTarget.KOTLIN_2_3
 }
