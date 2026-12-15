@@ -42,7 +42,7 @@ import androidx.appfunctions.metadata.AppFunctionMetadata.AppFunctionScope
  * }
  * ```
  *
- * ### Step 2: Declare in AndroidManifest
+ * ### Step 2: Declare in `AndroidManifest`
  *
  * Add a property tag in the `<application>` section. The value must include the `.xml` extension
  * and match [appFunctionXmlFileName].

@@ -94,7 +94,8 @@ internal constructor(
     /**
      * The minimum access level required to invoke the app function.
      *
-     * Platform enforcement of access levels is available starting in Android 17.2 (CINNAMON_BUN_2).
+     * Platform enforcement of access levels is available starting in Android 17.2
+     * (`CINNAMON_BUN_2`).
      */
     @get:AccessLevel public val accessLevel: Int = ACCESS_LEVEL_ANDROID_TRUSTED,
     /** Whether access level enforcement is enabled on older platform versions (pre-17.2). */
@@ -325,8 +326,9 @@ internal constructor(
          *
          * To execute a globally-scoped function, the caller of
          * [androidx.appfunctions.AppFunctionManager.executeAppFunction] must not use
-         * [android.app.appfunctions.ExecuteAppFunctionRequest#setActivityId] (or set it to null),
-         * otherwise [androidx.appfunctions.AppFunctionFunctionNotFoundException] will be returned.
+         * [android.app.appfunctions.ExecuteAppFunctionRequest.Builder.setActivityId] (or set it to
+         * null), otherwise [androidx.appfunctions.AppFunctionFunctionNotFoundException] will be
+         * returned.
          *
          * This is always the scope for [androidx.appfunctions.AppFunctionService]-based functions.
          *
@@ -353,7 +355,7 @@ internal constructor(
          *
          * To execute an activity-scoped function, the caller of
          * [androidx.appfunctions.AppFunctionManager.executeAppFunction] must use
-         * [android.app.appfunctions.ExecuteAppFunctionRequest#setActivityId], otherwise
+         * [android.app.appfunctions.ExecuteAppFunctionRequest.Builder.setActivityId], otherwise
          * [androidx.appfunctions.AppFunctionFunctionNotFoundException] will be returned.
          *
          * To discover the specific activities where an activity-scoped function is currently

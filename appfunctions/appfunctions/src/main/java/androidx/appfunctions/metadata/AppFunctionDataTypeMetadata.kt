@@ -356,7 +356,7 @@ constructor(
  * ```
  *
  * The following [AppFunctionAllOfTypeMetadata] can be used to define a data type that matches
- * PersonWithAddress.
+ * `PersonWithAddress`.
  *
  * ```
  * val personWithAddressType = AppFunctionAllOfTypeMetadata(
@@ -396,7 +396,7 @@ constructor(
     public val matchAll: List<AppFunctionDataTypeMetadata>,
     /**
      * The composed object's qualified name if available. For example,
-     * "androidx.appfunctions.metadata.PersonWithAddress".
+     * `"androidx.appfunctions.metadata.PersonWithAddress"`.
      *
      * Use this value to set [androidx.appfunctions.AppFunctionData.qualifiedName] when trying to
      * build the parameters for [androidx.appfunctions.ExecuteAppFunctionRequest].
@@ -1408,7 +1408,7 @@ constructor(
     )
     public val enumValues: Set<String>? = null,
     /**
-     * The patternMatchers that string values must match.
+     * The [PatternMatcher]s that string values must match.
      *
      * If null, no pattern constraint is applied, otherwise it must be non-empty and string values
      * accepted by this data type must match at least one of these [PatternMatcher]s.
