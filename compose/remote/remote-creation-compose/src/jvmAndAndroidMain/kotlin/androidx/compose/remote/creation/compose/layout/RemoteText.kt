@@ -312,7 +312,7 @@ internal class RemoteTextNode : RemoteComposeNode() {
     }
 
     @Suppress("PrimitiveInCollection")
-    override fun render(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
+    override fun record(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
         val textIdValue = creationState.getId(text)
 
         val colorInt = color.constantValueOrNull ?: BlackArgb

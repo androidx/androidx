@@ -34,7 +34,7 @@ internal class RemoteImageNode : RemoteComposeNode() {
     var alpha: RemoteFloat = RemoteFloat(1f)
     var contentDescription: RemoteString? = null
 
-    override fun render(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
+    override fun record(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
         val bitmapId =
             remoteBitmap?.let { creationState.getId(it) }
                 ?: image?.let { creationState.document.addBitmap(it).id }

@@ -33,7 +33,7 @@ RemoteBox(
 ```
 
 ### Internal Implementation:
-1. **`CanvasOperations` Scoping**: The `drawWithContent` extension creates a `CanvasOperations` container (a `RecordingModifier.Element` in V1, or explicitly handled in V2's `renderChildren`). It emits a `CANVAS_OPERATIONS` start opcode (173) to wrap the custom drawing block.
+1. **`CanvasOperations` Scoping**: The `drawWithContent` extension creates a `CanvasOperations` container (a `RecordingModifier.Element` in V1, or explicitly handled in V2's `recordChildren`). It emits a `CANVAS_OPERATIONS` start opcode (173) to wrap the custom drawing block.
 2. **`DrawContent`**: The `drawComponentContent()` (or `drawContent()`) call emits a specific opcode (`DRAW_CONTENT`, 139). This acts as a placeholder within the custom drawing stream, representing the point where children are rendered.
 3. **Serialization**: The resulting wire format stores these operations as a single unit associated with the component's modifiers.
 
@@ -65,7 +65,7 @@ If no `drawWithContent` modifier was used (`mDrawContentOperations` is null), `p
 | `CanvasOperations` | Container opcode (173) that stores the custom drawing block. |
 | `DrawContent` | The opcode placeholder (139) that triggers child rendering. |
 | `LayoutComponent` | Orchestrates the toggle between default and custom drawing. |
-| `RemoteComposeNode` | (Compose Frontend) Handles the emission of `CanvasOperations` during the node's `render` phase. |
+| `RemoteComposeNode` | (Compose Frontend) Handles the emission of `CanvasOperations` during the node's `record` phase. |
 
 
 ## Why use it?

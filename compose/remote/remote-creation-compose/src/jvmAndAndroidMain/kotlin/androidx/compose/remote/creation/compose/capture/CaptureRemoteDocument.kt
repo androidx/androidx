@@ -278,7 +278,7 @@ private fun captureRemoteDocumentImpl(
             }
 
             tracer.trace(lazyLabel = { "$traceName:rootNodeRender" }) {
-                rootNode.render(creationState, remoteCanvas)
+                rootNode.record(creationState, remoteCanvas)
                 remoteCanvas.flush()
             }
 

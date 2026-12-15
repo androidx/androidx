@@ -41,7 +41,7 @@ internal class RemoteAllStatesLayoutNode : RemoteComposeNode() {
     lateinit var currentState: RemoteInt
     var expectedStateCount: Int = 0
 
-    override fun render(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
+    override fun record(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
         check(children.size == expectedStateCount) {
             "RemoteAllStatesLayout expects exactly 1 root child per state " +
                 "(expected $expectedStateCount children, found ${children.size}). " +
@@ -59,7 +59,7 @@ internal class RemoteAllStatesLayoutNode : RemoteComposeNode() {
             writeModifiers(creationState.document)
         }
 
-        renderChildren(creationState, remoteCanvas)
+        recordChildren(creationState, remoteCanvas)
         creationState.document.endStateLayout()
     }
 }

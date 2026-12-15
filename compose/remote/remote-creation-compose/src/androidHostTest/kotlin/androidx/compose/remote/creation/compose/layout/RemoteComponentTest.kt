@@ -155,7 +155,7 @@ class RemoteComponentTest {
                     }
                 children.add(canvasNode)
             }
-        rootNode.render(expState, expCanvas)
+        rootNode.record(expState, expCanvas)
 
         assertThat(capturedWidth.isNaN()).isTrue()
         val coreDoc =
@@ -213,7 +213,7 @@ class RemoteComponentTest {
                     }
                 children.add(canvasNode)
             }
-        rootNode.render(creationState, remoteCanvas)
+        rootNode.record(creationState, remoteCanvas)
 
         assertThat(modifierWidthNan.isNaN()).isTrue()
         assertThat(modifierHeightNan.isNaN()).isTrue()
@@ -284,7 +284,7 @@ class RemoteComponentTest {
                 children.add(canvasNode)
                 children.add(siblingCanvasNode)
             }
-        rootNode.render(creationState, remoteCanvas)
+        rootNode.record(creationState, remoteCanvas)
 
         assertThat(actionComp1).isEqualTo(actionComp2)
         assertThat(actionComp1.hashCode()).isEqualTo(actionComp2.hashCode())
@@ -308,7 +308,7 @@ class RemoteComponentTest {
                     remoteCanvas.custom("clipped_custom", modifier = clipped)
                 }
             }
-        state.writer.root { canvasNode.render(state, RemoteCanvas(state)) }
+        state.writer.root { canvasNode.record(state, RemoteCanvas(state)) }
 
         val canvas = state.inflate<CanvasLayout>()
         val custom = canvas.singleChild<Custom>()

@@ -67,7 +67,7 @@ internal abstract class RemoteComposeNode : RemoteComponentTokenProvider {
         )
     }
 
-    abstract fun render(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas)
+    abstract fun record(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas)
 
     private class DrawWithContentEntry(
         val modifier: DrawWithContentModifier,
@@ -79,7 +79,7 @@ internal abstract class RemoteComposeNode : RemoteComponentTokenProvider {
         val stepPaddingTop: RemoteFloat?,
     )
 
-    fun renderChildren(
+    fun recordChildren(
         creationState: RemoteComposeCreationState,
         remoteCanvas: RemoteCanvas,
         reversed: Boolean = false,
@@ -90,14 +90,14 @@ internal abstract class RemoteComposeNode : RemoteComponentTokenProvider {
         }
         componentToken?.let { creationState.beginComponentContent(it) }
         try {
-            renderChildrenContent(creationState, remoteCanvas, reversed)
+            recordChildrenContent(creationState, remoteCanvas, reversed)
         } finally {
             componentToken?.let { creationState.endComponentContent(it) }
             creationState.currentRenderingNode = previousNode
         }
     }
 
-    private fun renderChildrenContent(
+    private fun recordChildrenContent(
         creationState: RemoteComposeCreationState,
         remoteCanvas: RemoteCanvas,
         reversed: Boolean,
@@ -251,9 +251,9 @@ internal abstract class RemoteComposeNode : RemoteComponentTokenProvider {
         componentToken?.let { creationState.disableDirectComponentEmission(it) }
 
         if (!reversed) {
-            children.fastForEach { it.render(creationState, remoteCanvas) }
+            children.fastForEach { it.record(creationState, remoteCanvas) }
         } else {
-            children.fastForEachReversed { it.render(creationState, remoteCanvas) }
+            children.fastForEachReversed { it.record(creationState, remoteCanvas) }
         }
     }
 }
@@ -262,8 +262,8 @@ internal class RemoteRootNode : RemoteComposeNode() {
     override val supportsComponentToken: Boolean
         get() = false
 
-    override fun render(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
-        creationState.document.root { renderChildren(creationState, remoteCanvas) }
+    override fun record(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
+        creationState.document.root { recordChildren(creationState, remoteCanvas) }
     }
 }
 

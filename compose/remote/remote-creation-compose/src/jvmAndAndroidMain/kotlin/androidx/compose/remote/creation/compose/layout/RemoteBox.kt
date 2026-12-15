@@ -31,7 +31,7 @@ internal class RemoteBoxNode : RemoteLayoutNode() {
     var horizontalAlignment: RemoteAlignment.Horizontal = RemoteAlignment.Start
     var verticalAlignment: RemoteAlignment.Vertical = RemoteAlignment.Top
 
-    override fun render(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
+    override fun record(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
         val scope = overriddenScope(remoteCanvas)
         val writeModifiers = scope.prepareModifiers(modifier)
         creationState.document.startBox(
@@ -41,7 +41,7 @@ internal class RemoteBoxNode : RemoteLayoutNode() {
         ) {
             writeModifiers(creationState.document)
         }
-        renderChildren(creationState, remoteCanvas)
+        recordChildren(creationState, remoteCanvas)
         creationState.document.endBox()
     }
 }

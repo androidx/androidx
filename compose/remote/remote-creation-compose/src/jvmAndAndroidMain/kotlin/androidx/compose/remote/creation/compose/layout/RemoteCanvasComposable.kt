@@ -25,7 +25,7 @@ import androidx.compose.runtime.Composable
 internal class RemoteCanvasNode : RemoteComposeNode() {
     var onDraw: (RemoteDrawScope.() -> Unit) = {}
 
-    override fun render(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
+    override fun record(creationState: RemoteComposeCreationState, remoteCanvas: RemoteCanvas) {
         val scope = overriddenScope(remoteCanvas)
         val writeModifiers = scope.prepareModifiers(modifier)
         val canvasComponentId =
