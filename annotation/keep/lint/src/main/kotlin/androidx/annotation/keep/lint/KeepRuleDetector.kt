@@ -75,6 +75,7 @@ import org.jetbrains.uast.UReferenceExpression
 import org.jetbrains.uast.UReturnExpression
 import org.jetbrains.uast.USimpleNameReferenceExpression
 import org.jetbrains.uast.UVariable
+import org.jetbrains.uast.UastBinaryExpressionWithTypeKind
 import org.jetbrains.uast.UastBinaryOperator
 import org.jetbrains.uast.UastFacade
 import org.jetbrains.uast.evaluateString
@@ -144,6 +145,23 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
         const val GET_DECLARED_CONSTRUCTORS = "getDeclaredConstructors"
         const val GET_DECLARED_METHODS = "getDeclaredMethods"
         const val GET_DECLARED_FIELDS = "getDeclaredFields"
+
+        internal val MEMBER_REFLECTION_CALLS =
+            setOf(
+                GET_CONSTRUCTOR,
+                GET_METHOD,
+                GET_FIELD,
+                NEW_INSTANCE,
+                GET_DECLARED_CONSTRUCTOR,
+                GET_DECLARED_METHOD,
+                GET_DECLARED_FIELD,
+                GET_CONSTRUCTORS,
+                GET_METHODS,
+                GET_FIELDS,
+                GET_DECLARED_CONSTRUCTORS,
+                GET_DECLARED_METHODS,
+                GET_DECLARED_FIELDS,
+            )
 
         private val REFLECTION_CALLS =
             listOf(
@@ -446,6 +464,10 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
                 "java.lang.Number",
                 "java.lang.AutoCloseable",
                 "java.io.Closeable",
+                "java.lang.Void",
+                "kotlin.Unit",
+                "kotlin.Nothing",
+                "kotlin.reflect.KClass",
             )
 
         /**
@@ -488,6 +510,55 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
                 ?: superTypes.firstOrNull { !isTooLowLevelBaseType(it) }
 
         /**
+         * Resolves [type] to a concrete domain [PsiType], unwrapping bounded [PsiTypeParameter]s to
+         * their valid upper bound and returning `null` for unbounded type parameters, unresolved
+         * type-parameter placeholders, `Class`/`KClass` wrappers, or low-level base types.
+         */
+        internal fun resolveConcreteDomainType(
+            type: PsiType?,
+            contextElement: UElement? = null,
+        ): PsiType? {
+            if (type !is PsiClassType) return null
+            val resolved =
+                type.resolve() ?: findEnclosingTypeParameter(contextElement, type.className)
+            val candidate: PsiType =
+                when (resolved) {
+                    is PsiTypeParameter -> resolved.getValidUpperBound() ?: return null
+                    null -> return null
+                    else -> type
+                }
+            if (candidate !is PsiClassType) return null
+            if (isTooLowLevelBaseType(candidate)) return null
+            val rawName = candidate.canonicalText.substringBefore('<')
+            if (rawName == "java.lang.Class" || rawName == "kotlin.reflect.KClass") return null
+            return candidate
+        }
+
+        private fun findEnclosingTypeParameter(
+            contextElement: UElement?,
+            name: String?,
+        ): PsiTypeParameter? {
+            if (contextElement == null || name == null) return null
+            var curr: UElement? = contextElement
+            while (curr != null) {
+                val owner =
+                    when (curr) {
+                        is UMethod -> curr.javaPsi as? PsiTypeParameterListOwner
+                        is UClass -> curr.javaPsi as? PsiTypeParameterListOwner
+                        else -> null
+                    }
+                owner
+                    ?.typeParameters
+                    ?.firstOrNull { it.name == name }
+                    ?.let {
+                        return it
+                    }
+                curr = curr.uastParent
+            }
+            return null
+        }
+
+        /**
          * Inspects enclosing cast expressions on an invocation (e.g. `newInstance()`) or on a local
          * variable storing the invocation result to deduce a target domain type when the runtime
          * class name is dynamic.
@@ -514,20 +585,16 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
                 p = p.uastParent
             }
             p = skipParenthesizedExprUp(p)
-            if (p is UBinaryExpressionWithType) {
-                val castType = p.type
-                val resolvedClass = (castType as? PsiClassType)?.resolve()
-                val targetType =
-                    if (resolvedClass is PsiTypeParameter) {
-                        resolvedClass.getValidUpperBound()
-                    } else {
-                        castType
-                    }
-                if (targetType is PsiClassType && !isTooLowLevelBaseType(targetType)) {
+            if (
+                p is UBinaryExpressionWithType &&
+                    p.operationKind is UastBinaryExpressionWithTypeKind.TypeCast
+            ) {
+                resolveConcreteDomainType(p.type, p)?.let { targetType ->
                     return context.evaluator.erasure(targetType) ?: targetType
                 }
             } else if (p is UVariable) {
                 // If stored in a local variable, look for a cast on that variable within the method
+                val targetVar = p.javaPsi as? PsiVariable
                 val varName = p.name
                 val method = invocationNode.getParentOfType<UMethod>()
                 var foundCast: PsiType? = null
@@ -536,21 +603,19 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
                         override fun visitBinaryExpressionWithType(
                             node: UBinaryExpressionWithType
                         ): Boolean {
+                            if (node.operationKind !is UastBinaryExpressionWithTypeKind.TypeCast) {
+                                return super.visitBinaryExpressionWithType(node)
+                            }
                             val operand = node.operand.skipParenthesizedExprDown()
-                            val operandName =
-                                (operand as? USimpleNameReferenceExpression)?.identifier
-                            if (operandName == varName) {
-                                val castType = node.type
-                                val resolvedClass = (castType as? PsiClassType)?.resolve()
-                                val targetType =
-                                    if (resolvedClass is PsiTypeParameter) {
-                                        resolvedClass.getValidUpperBound()
-                                    } else {
-                                        castType
-                                    }
-                                if (
-                                    targetType is PsiClassType && !isTooLowLevelBaseType(targetType)
-                                ) {
+                            val matchesVar =
+                                if (targetVar != null && operand is UReferenceExpression) {
+                                    operand.resolve() == targetVar
+                                } else {
+                                    (operand as? USimpleNameReferenceExpression)?.identifier ==
+                                        varName
+                                }
+                            if (matchesVar) {
+                                resolveConcreteDomainType(node.type, node)?.let { targetType ->
                                     foundCast = context.evaluator.erasure(targetType) ?: targetType
                                     return true
                                 }
@@ -566,30 +631,26 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
             return null
         }
 
-        private fun getNestedClassType(clazz: PsiType): PsiType? {
+        private fun getNestedClassType(
+            clazz: PsiType,
+            contextElement: UElement? = null,
+        ): PsiType? {
             if (clazz is PsiCapturedWildcardType) {
-                val bound = clazz.wildcard.bound
-                if (bound is PsiClassType && !isTooLowLevelBaseType(bound)) {
-                    return bound
-                }
+                return resolveConcreteDomainType(clazz.wildcard.bound, contextElement)
             } else if (clazz is PsiWildcardType) {
-                val bound = clazz.bound
-                if (bound is PsiClassType && !isTooLowLevelBaseType(bound)) {
-                    return bound
-                }
+                return resolveConcreteDomainType(clazz.bound, contextElement)
             } else if (clazz is PsiClassType) {
                 val parameters = clazz.parameters
-                if (parameters.size == 1 && clazz.className == "Class") {
+                if (
+                    parameters.size == 1 &&
+                        (clazz.className == "Class" || clazz.className == "KClass")
+                ) {
                     val param = parameters[0]
-                    if (param is PsiWildcardType) {
-                        val bound = param.bound
-                        if (bound is PsiClassType && !isTooLowLevelBaseType(bound)) {
-                            return bound
-                        }
-                        return null
-                    }
-                    if (!isTooLowLevelBaseType(param)) {
-                        return param
+                    return when (param) {
+                        is PsiWildcardType -> resolveConcreteDomainType(param.bound, contextElement)
+                        is PsiCapturedWildcardType ->
+                            resolveConcreteDomainType(param.wildcard.bound, contextElement)
+                        else -> resolveConcreteDomainType(param, contextElement)
                     }
                 }
             }
@@ -677,21 +738,15 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
             var found = false
             container.accept(
                 object : AbstractUastVisitor() {
+                    override fun visitClass(node: UClass): Boolean = node !== container
+
+                    override fun visitMethod(node: UMethod): Boolean = node !== container
+
                     override fun visitCallExpression(node: UCallExpression): Boolean {
                         val name = node.methodName
-                        if (
-                            REFLECTION_CALLS.contains(name) &&
-                                name != LOAD_CLASS &&
-                                name != FOR_NAME
-                        ) {
-                            if (name == NEW_INSTANCE) {
-                                val containingClass = node.resolve()?.containingClass?.qualifiedName
-                                if (
-                                    containingClass == null || containingClass == "java.lang.Class"
-                                ) {
-                                    found = true
-                                }
-                            } else {
+                        if (name in MEMBER_REFLECTION_CALLS) {
+                            val containingClass = node.resolve()?.containingClass?.qualifiedName
+                            if (containingClass == "java.lang.Class") {
                                 found = true
                             }
                         }
@@ -1341,104 +1396,120 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
     private fun getJavaClassType(
         context: JavaContext,
         element: UElement?,
+        visited: MutableSet<UElement> = mutableSetOf(),
+        visitedVars: MutableSet<PsiVariable> = mutableSetOf(),
     ): Pair<PsiType, Boolean>? {
+        if (element == null || !visited.add(element)) {
+            return null
+        }
         if (element is UExpression) {
             // Unwrap parentheses: e.g. (MyClass.class)
             if (element is UParenthesizedExpression) {
-                return getJavaClassType(context, element.expression)
+                return getJavaClassType(context, element.expression, visited, visitedVars)
             }
 
             // Inspect cast operand first to prefer concrete class over cast interface:
             // e.g. Class.forName("com.example.TargetImpl") as Class<TargetInterface>
-            if (element is UBinaryExpressionWithType) {
-                getJavaClassType(context, element.operand)?.let {
+            if (
+                element is UBinaryExpressionWithType &&
+                    element.operationKind is UastBinaryExpressionWithTypeKind.TypeCast
+            ) {
+                getJavaClassType(context, element.operand, visited, visitedVars)?.let {
                     return it
                 }
             }
 
             // Inspect variables, properties, and fields pointing to Class instances
             if (element is UReferenceExpression) {
-                // Check for local re-assignments within the same function:
-                // e.g. if (systemPropertiesClass == null) { systemPropertiesClass =
-                // Class.forName(...) }
-                // followed by systemPropertiesClass?.getDeclaredMethod(...)
-                val targetName =
-                    (element as? USimpleNameReferenceExpression)?.identifier
-                        ?: ((element as? UQualifiedReferenceExpression)?.selector
-                                as? USimpleNameReferenceExpression)
-                            ?.identifier
-                if (targetName != null) {
-                    var assignmentInFunction: UExpression? = null
-                    element
-                        .getParentOfType<UMethod>()
-                        ?.accept(
-                            object : AbstractUastVisitor() {
-                                override fun visitBinaryExpression(
-                                    node: UBinaryExpression
-                                ): Boolean {
-                                    if (node.operator is UastBinaryOperator.AssignOperator) {
-                                        val left = node.leftOperand
-                                        val leftName =
-                                            (left as? USimpleNameReferenceExpression)?.identifier
-                                                ?: ((left as? UQualifiedReferenceExpression)
-                                                        ?.selector
-                                                        as? USimpleNameReferenceExpression)
-                                                    ?.identifier
-                                        if (leftName == targetName) {
-                                            assignmentInFunction = node.rightOperand
-                                        }
-                                    }
-                                    return super.visitBinaryExpression(node)
-                                }
-                            }
-                        )
-                    if (assignmentInFunction != null) {
-                        getJavaClassType(context, assignmentInFunction)?.let {
-                            return it
-                        }
-                    }
-                }
-
                 val resolved = element.resolve()
-                if (resolved is PsiVariable) {
-                    // Check last assignment to variable: e.g. val clazz =
-                    // Class.forName("com.example.Impl")
-                    UastLintUtils.findLastAssignment(resolved, element)?.let { expression ->
-                        getJavaClassType(context, expression)?.let {
-                            return it
-                        }
-                    }
-                    if (resolved is PsiField) {
-                        // Check field initializer: e.g. static Class<?> sClass = Class.forName(...)
-                        UastFacade.getInitializerBody(resolved)?.let { initExpr ->
-                            getJavaClassType(context, initExpr)?.let {
-                                return it
-                            }
-                        }
-                        // Check assignments in other methods of containing class:
-                        // e.g. fetchClass() { sClass = Class.forName("android.view.GhostView"); }
-                        val containing = resolved.containingClass
-                        if (containing != null) {
-                            var found: Pair<PsiType, Boolean>? = null
-                            containing.accept(
-                                object : JavaRecursiveElementVisitor() {
-                                    override fun visitAssignmentExpression(
-                                        assignment: PsiAssignmentExpression
-                                    ) {
-                                        val l = assignment.lExpression
-                                        if (
-                                            l is PsiReferenceExpression && l.resolve() == resolved
-                                        ) {
-                                            val r = assignment.rExpression?.toUElement()
-                                            getJavaClassType(context, r)?.let {
-                                                found = it
+                val canFollowVar = resolved !is PsiVariable || visitedVars.add(resolved)
+
+                if (canFollowVar) {
+                    // Check for local re-assignments within the same function:
+                    // e.g. if (systemPropertiesClass == null) { systemPropertiesClass =
+                    // Class.forName(...) }
+                    // followed by systemPropertiesClass?.getDeclaredMethod(...)
+                    val targetName =
+                        (element as? USimpleNameReferenceExpression)?.identifier
+                            ?: ((element as? UQualifiedReferenceExpression)?.selector
+                                    as? USimpleNameReferenceExpression)
+                                ?.identifier
+                    if (targetName != null) {
+                        var assignmentInFunction: UExpression? = null
+                        element
+                            .getParentOfType<UMethod>()
+                            ?.accept(
+                                object : AbstractUastVisitor() {
+                                    override fun visitBinaryExpression(
+                                        node: UBinaryExpression
+                                    ): Boolean {
+                                        if (node.operator == UastBinaryOperator.ASSIGN) {
+                                            val left = node.leftOperand
+                                            val leftName =
+                                                (left as? USimpleNameReferenceExpression)
+                                                    ?.identifier
+                                                    ?: ((left as? UQualifiedReferenceExpression)
+                                                            ?.selector
+                                                            as? USimpleNameReferenceExpression)
+                                                        ?.identifier
+                                            if (leftName == targetName) {
+                                                assignmentInFunction = node.rightOperand
                                             }
                                         }
-                                        super.visitAssignmentExpression(assignment)
+                                        return super.visitBinaryExpression(node)
                                     }
                                 }
                             )
-                            if (found != null) return found
+                        if (assignmentInFunction != null) {
+                            getJavaClassType(context, assignmentInFunction, visited, visitedVars)
+                                ?.let {
+                                    return it
+                                }
+                        }
+                    }
+
+                    if (resolved is PsiVariable) {
+                        // Check last assignment to variable: e.g. val clazz =
+                        // Class.forName("com.example.Impl")
+                        UastLintUtils.findLastAssignment(resolved, element)?.let { expression ->
+                            getJavaClassType(context, expression, visited, visitedVars)?.let {
+                                return it
+                            }
+                        }
+                        if (resolved is PsiField) {
+                            // Check field initializer: e.g. static Class<?> sClass =
+                            // Class.forName(...)
+                            UastFacade.getInitializerBody(resolved)?.let { initExpr ->
+                                getJavaClassType(context, initExpr, visited, visitedVars)?.let {
+                                    return it
+                                }
+                            }
+                            // Check assignments in other methods of containing class:
+                            // e.g. fetchClass() { sClass =
+                            // Class.forName("android.view.GhostView"); }
+                            val containing = resolved.containingClass
+                            if (containing != null) {
+                                var found: Pair<PsiType, Boolean>? = null
+                                containing.accept(
+                                    object : JavaRecursiveElementVisitor() {
+                                        override fun visitAssignmentExpression(
+                                            assignment: PsiAssignmentExpression
+                                        ) {
+                                            val l = assignment.lExpression
+                                            if (
+                                                l is PsiReferenceExpression &&
+                                                    l.resolve() == resolved
+                                            ) {
+                                                val r = assignment.rExpression?.toUElement()
+                                                getJavaClassType(context, r, visited, visitedVars)
+                                                    ?.let { found = it }
+                                            }
+                                            super.visitAssignmentExpression(assignment)
+                                        }
+                                    }
+                                )
+                                if (found != null) return found
+                            }
                         }
                     }
                 }
@@ -1474,14 +1545,9 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
                 var clazz = type.parameters[0]
                 if (clazz is PsiClassType) {
                     // If resolving the type argument (e.g. T in Class<T>) fails to resolve to a
-                    // PsiTypeParameter directly, look it up by name from the enclosing method's
-                    // declared type parameters.
+                    // PsiTypeParameter directly, look it up by name from enclosing methods/classes.
                     val resolved =
-                        clazz.resolve()
-                            ?: (element.getParentOfType<UMethod>()?.javaPsi
-                                    as? PsiTypeParameterListOwner)
-                                ?.typeParameters
-                                ?.firstOrNull { it.name == clazz.className }
+                        clazz.resolve() ?: findEnclosingTypeParameter(element, clazz.className)
                     if (resolved is PsiTypeParameter) {
                         // For a bounded type parameter (e.g. <T : ViewModel>), use its upper bound
                         // as long as the bound is not too low-level.
@@ -1496,13 +1562,15 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
                     }
                 }
 
-                val nested = getNestedClassType(clazz)
-                if (nested != null) {
-                    // Erase generic type arguments from wildcard bounds (e.g. <? extends
-                    // Initializer<?>> -> Initializer)
-                    // to produce valid class literals like Initializer.class.
-                    val erased = context.evaluator.erasure(nested) ?: nested
-                    return Pair(erased, true)
+                if (clazz is PsiWildcardType || clazz is PsiCapturedWildcardType) {
+                    val nested = getNestedClassType(clazz, element)
+                    if (nested != null) {
+                        // Erase generic type arguments from wildcard bounds (e.g. <? extends
+                        // Initializer<?>> -> Initializer)
+                        // to produce valid class literals like Initializer.class.
+                        val erased = context.evaluator.erasure(nested) ?: nested
+                        return Pair(erased, true)
+                    }
                 }
 
                 if (clazz is PsiClassType) {
@@ -1526,13 +1594,30 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
                         }
                     }
 
-                    return Pair(
-                        context.evaluator.erasure(clazz) ?: clazz,
+                    val isClassLiteral =
                         element is UClassLiteralExpression ||
                             element is UQualifiedReferenceExpression &&
                                 element.resolvedName == "getJavaClass" &&
-                                element.receiver is UClassLiteralExpression,
-                    )
+                                element.receiver is UClassLiteralExpression
+
+                    // Filter non-primitive low-level base types (Object/Any, List, Void, Unit,
+                    // Nothing) and Class/KClass wrappers on non-literal Class handles so they
+                    // neither leak as concrete targets nor get silently dropped as platform
+                    // classes. Explicit class literals like `Class::class.java.getDeclaredMethod`
+                    // still resolve so platform meta-reflection stays ignored by
+                    // `isApplicableClassName`.
+                    if (clazz is PsiClassType && !isClassLiteral) {
+                        val rawName = clazz.canonicalText.substringBefore('<')
+                        if (
+                            isTooLowLevelBaseType(clazz) ||
+                                rawName == "java.lang.Class" ||
+                                rawName == "kotlin.reflect.KClass"
+                        ) {
+                            return null
+                        }
+                    }
+
+                    return Pair(context.evaluator.erasure(clazz) ?: clazz, isClassLiteral)
                 }
                 // Here we might have a wildcard type, most likely an unbounded Class<?> coming from
                 // a loadClass or Class.forName() call. We can also have a bounded <? extends Foo>,
@@ -1540,14 +1625,6 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
                 // receiver is indeed class Foo. So we fall-through to the handling below.
             }
             if (element is UReferenceExpression) {
-                val resolved = element.resolve()
-                if (resolved is PsiVariable) {
-                    // Follow the indirection and inspect the actual definition
-                    UastLintUtils.findLastAssignment(resolved, element)?.let { expression ->
-                        return getJavaClassType(context, expression)
-                    }
-                }
-
                 if (
                     element is UQualifiedReferenceExpression &&
                         element.selector.skipParenthesizedExprDown() is UCallExpression
@@ -1556,21 +1633,40 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
                     val name = call.methodName
 
                     if (FOR_NAME == name || LOAD_CLASS == name) {
-                        val arguments = call.valueArguments
-                        if (arguments.isNotEmpty()) {
-                            return evaluateClassNameArgument(context, arguments[0])?.let {
-                                Pair(
-                                    PsiElementFactory.getInstance(context.project.ideaProject)
-                                        .createTypeFromText(it, null),
-                                    false,
-                                )
+                        val resolvedOwner = call.resolve()?.containingClass?.qualifiedName
+                        if (
+                            resolvedOwner == null ||
+                                resolvedOwner == "java.lang.Class" ||
+                                resolvedOwner == "java.lang.ClassLoader"
+                        ) {
+                            val arguments = call.valueArguments
+                            if (arguments.isNotEmpty()) {
+                                return evaluateClassNameArgument(context, arguments[0])?.let {
+                                    Pair(
+                                        PsiElementFactory.getInstance(context.project.ideaProject)
+                                            .createTypeFromText(it, null),
+                                        false,
+                                    )
+                                }
                             }
+                            return null
                         }
                     }
                 }
             }
         }
-        return TypeEvaluator.evaluate(element)?.let { Pair(it, false) }
+        val evaluated = TypeEvaluator.evaluate(element)
+        if (evaluated != null) {
+            val raw = evaluated.canonicalText.substringBefore('<')
+            if (
+                raw != "java.lang.Class" &&
+                    raw != "kotlin.reflect.KClass" &&
+                    !isTooLowLevelBaseType(evaluated)
+            ) {
+                return Pair(evaluated, false)
+            }
+        }
+        return null
     }
 
     override fun visitMethodCall(context: JavaContext, node: UCallExpression, method: PsiMethod) {
@@ -1605,8 +1701,11 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
                     // forName; go to its parent
                     p = skipParenthesizedExprUp(p.uastParent)
                 }
-                if (p is UBinaryExpressionWithType) {
-                    val castType = getNestedClassType(p.type)
+                if (
+                    p is UBinaryExpressionWithType &&
+                        p.operationKind is UastBinaryExpressionWithTypeKind.TypeCast
+                ) {
+                    val castType = getNestedClassType(p.type, p)
                     if (castType != null) {
                         className = context.evaluator.erasure(castType)?.canonicalText
                         if (className != null) {
@@ -1913,7 +2012,7 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
             }
 
             if (!keepClassAvailable(context, reflection)) {
-                return
+                continue
             }
 
             if (
