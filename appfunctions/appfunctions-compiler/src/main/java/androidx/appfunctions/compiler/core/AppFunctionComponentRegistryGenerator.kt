@@ -53,7 +53,7 @@ class AppFunctionComponentRegistryGenerator(private val codeGenerator: CodeGener
      *   ]
      * )
      * @Generated
-     * public class `$Mylibrary_InventoryComponentRegistry_<hash>`
+     * public class Mylibrary_InventoryComponentRegistry_<hash>
      * ```
      */
     fun generateRegistry(
@@ -129,7 +129,7 @@ class AppFunctionComponentRegistryGenerator(private val codeGenerator: CodeGener
         val prefix = moduleName.toPascalCase()
         val componentCategoryPascalCase = componentCategory.toPascalCase()
         val componentsHash = computeComponentsHash(sortedComponents)
-        return "${'$'}${prefix}_${componentCategoryPascalCase}ComponentRegistry_$componentsHash"
+        return "${prefix}_${componentCategoryPascalCase}ComponentRegistry_$componentsHash"
     }
 
     private fun computeComponentsHash(sortedComponents: List<AppFunctionComponent>): String {
