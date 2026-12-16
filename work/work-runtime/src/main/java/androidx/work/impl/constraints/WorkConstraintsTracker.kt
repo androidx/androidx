@@ -211,6 +211,44 @@ public class NetworkRequestConstraintController(
 }
 
 /**
+ * Registers a network callback via [register], catching [SecurityException] and the hidden
+ * `ConnectivityManager.TooManyRequestsException` and notifying [onConstraintState] with
+ * [ConstraintsNotMet].
+ *
+ * @return `true` if registration succeeded, `false` otherwise.
+ */
+private inline fun guardNetworkCallbackRegistration(
+    onConstraintState: OnConstraintState,
+    register: () -> Unit,
+): Boolean {
+    return try {
+        register()
+        true
+    } catch (ex: SecurityException) {
+        Logger.get().error(TAG, "NetworkRequestConstraintController couldn't register callback", ex)
+        onConstraintState(ConstraintsNotMet(STOP_REASON_CONSTRAINT_CONNECTIVITY))
+        false
+    } catch (ex: RuntimeException) {
+        // Catch TooManyRequestsException since there is an app limit of 100 registered
+        // callbacks. Since the limit is shared with other libraries and app code, we try to
+        // avoid crashing. The constraint will timeout and the work won't be done
+        // opportunistically but will eventually execute through its Job.
+        if (ex.javaClass.name.endsWith("TooManyRequestsException")) {
+            Logger.get()
+                .debug(
+                    TAG,
+                    "NetworkRequestConstraintController couldn't register callback",
+                    ex,
+                )
+            onConstraintState(ConstraintsNotMet(STOP_REASON_CONSTRAINT_CONNECTIVITY))
+            false
+        } else {
+            throw ex
+        }
+    }
+}
+
+/**
  * A [ConnectivityManager.NetworkCallback] used to track network constraints for workers with
  * [NetworkRequest] on API 28-29.
  */
@@ -235,32 +273,11 @@ private constructor(private val onConstraintState: OnConstraintState) :
             onConstraintState: OnConstraintState,
         ): () -> Unit {
             val networkCallback = IndividualNetworkCallback(onConstraintState)
-            var callbackRegistered = false
-            try {
-                Logger.get().debug(TAG, "NetworkRequestConstraintController register callback")
-                connManager.registerNetworkCallback(networkRequest, networkCallback)
-                callbackRegistered = true
-            } catch (ex: SecurityException) {
-                Logger.get()
-                    .error(TAG, "NetworkRequestConstraintController couldn't register callback", ex)
-                onConstraintState(ConstraintsNotMet(STOP_REASON_CONSTRAINT_CONNECTIVITY))
-            } catch (ex: RuntimeException) {
-                // Catch TooManyRequestsException since there is an app limit of 100 registered
-                // callbacks. Since the limit is shared with other libraries and app code, we try to
-                // avoid crashing. The constraint will timeout and the work won't be done
-                // opportunistically but will eventually execute through its Job.
-                if (ex.javaClass.name.endsWith("TooManyRequestsException")) {
-                    Logger.get()
-                        .debug(
-                            TAG,
-                            "NetworkRequestConstraintController couldn't register callback",
-                            ex,
-                        )
-                    onConstraintState(ConstraintsNotMet(STOP_REASON_CONSTRAINT_CONNECTIVITY))
-                } else {
-                    throw ex
+            val callbackRegistered =
+                guardNetworkCallbackRegistration(onConstraintState) {
+                    Logger.get().debug(TAG, "NetworkRequestConstraintController register callback")
+                    connManager.registerNetworkCallback(networkRequest, networkCallback)
                 }
-            }
             return {
                 if (callbackRegistered) {
                     Logger.get()
@@ -359,20 +376,16 @@ private object SharedNetworkCallback : ConnectivityManager.NetworkCallback() {
     ): () -> Unit {
         synchronized(requestsLock) {
             if (requests.isEmpty()) {
-                Logger.get()
-                    .debug(TAG, "NetworkRequestConstraintController register shared callback")
-                try {
-                    connManager.registerDefaultNetworkCallback(this)
-                } catch (e: SecurityException) {
-                    Logger.get()
-                        .error(
-                            TAG,
-                            "NetworkRequestConstraintController couldn't register callback",
-                            e,
-                        )
-                    onConstraintState(ConstraintsNotMet(STOP_REASON_CONSTRAINT_CONNECTIVITY))
-                    return {}
-                }
+                val registered =
+                    guardNetworkCallbackRegistration(onConstraintState) {
+                        Logger.get()
+                            .debug(
+                                TAG,
+                                "NetworkRequestConstraintController register shared callback",
+                            )
+                        connManager.registerDefaultNetworkCallback(this)
+                    }
+                if (!registered) return {}
             } else if (capabilitiesInitialized && isBlocked != null) {
                 // onCapabilitiesChanged is only guaranteed to be called the first time we register
                 // so we need to send the current constraint state immediately for the initial

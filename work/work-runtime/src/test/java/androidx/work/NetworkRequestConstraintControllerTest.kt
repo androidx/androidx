@@ -414,7 +414,33 @@ class NetworkRequestConstraintControllerTest {
                 .setRequiredNetworkRequest(NetworkRequest.Builder().build(), NetworkType.CONNECTED)
                 .build()
         runBlocking {
-            val constraintsState = controller.track(constraints).first()
+            val constraintsState =
+                withTimeout(TEST_TIMEOUT_MS) { controller.track(constraints).first() }
+            assertThat(constraintsState)
+                .isEqualTo(ConstraintsNotMet(STOP_REASON_CONSTRAINT_CONNECTIVITY))
+        }
+    }
+
+    @Test
+    fun testTooManyRequestsExceptionDuringRegistration() {
+        class TooManyRequestsException : RuntimeException("Test Exception")
+
+        val connectivityManager =
+            getApplicationContext<Context>().getSystemService(Context.CONNECTIVITY_SERVICE)
+                as ConnectivityManager
+        val connManagerShadow =
+            Shadow.extract<ExtendedShadowConnectivityManager>(connectivityManager)
+
+        connManagerShadow.onRegisterNetworkCallback = { throw TooManyRequestsException() }
+
+        val controller = NetworkRequestConstraintController(connectivityManager, 10000L)
+        val constraints =
+            Constraints.Builder()
+                .setRequiredNetworkRequest(NetworkRequest.Builder().build(), NetworkType.CONNECTED)
+                .build()
+        runBlocking {
+            val constraintsState =
+                withTimeout(TEST_TIMEOUT_MS) { controller.track(constraints).first() }
             assertThat(constraintsState)
                 .isEqualTo(ConstraintsNotMet(STOP_REASON_CONSTRAINT_CONNECTIVITY))
         }
