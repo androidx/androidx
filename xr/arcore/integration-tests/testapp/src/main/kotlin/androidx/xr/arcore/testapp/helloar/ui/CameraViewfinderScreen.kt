@@ -41,9 +41,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -97,6 +99,8 @@ private object ViewfinderDefaults {
     val ACCENT_COLOR_PRESSED = ACCENT_COLOR.copy(alpha = 0.3f)
     val ACCENT_COLOR_DOT_PRESSED = ACCENT_COLOR.copy(alpha = 0.5f)
     val OVERLAY_BACKGROUND_COLOR = Color.Black.copy(alpha = 0.5f)
+    val LOADING_SCRIM_COLOR = Color.Black.copy(alpha = 0.65f)
+    val ERROR_BANNER_BACKGROUND_COLOR = Color(0xCC8C1D18)
 }
 
 /**
@@ -108,6 +112,10 @@ private object ViewfinderDefaults {
  * @param onStartTrackingClick callback triggered when the viewfinder box is tapped to start
  *   tracking.
  * @param modifier modifier to be applied to the root container layout.
+ * @param isStartingTracking whether `SpatialAnnotation.startTracking` is currently initializing.
+ * @param statusMessage optional error or retry message displayed when initialization fails.
+ * @param maxAnnotationCount maximum simultaneous annotations reported by the runtime (`0` if
+ *   unavailable).
  */
 @Composable
 internal fun CameraPreviewScreen(
@@ -116,6 +124,9 @@ internal fun CameraPreviewScreen(
     activeFrameHeight: Float,
     onStartTrackingClick: (config: ViewfinderTrackingConfig) -> Unit,
     modifier: Modifier = Modifier,
+    isStartingTracking: Boolean = false,
+    statusMessage: String? = null,
+    maxAnnotationCount: Int = 0,
 ) {
     var alignmentState by remember { mutableStateOf(SpatialAnnotationQuadAlignment.SCREEN) }
     var boxWidthState by remember { mutableIntStateOf(ViewfinderDefaults.DEFAULT_BOX_WIDTH_PIXELS) }
@@ -141,6 +152,7 @@ internal fun CameraPreviewScreen(
             activeFrameHeight = activeFrameHeight,
             boxWidth = boxWidthState,
             boxHeight = boxHeightState,
+            enabled = !isStartingTracking,
             onStartTrackingClick = {
                 onStartTrackingClick(
                     ViewfinderTrackingConfig(
@@ -161,16 +173,49 @@ internal fun CameraPreviewScreen(
             onDotCenterChange = { isDotCenterState = it },
             isDotTop = isDotTopState,
             onDotTopChange = { isDotTopState = it },
+            maxAnnotationCount = maxAnnotationCount,
             modifier = Modifier.align(Alignment.TopCenter),
         )
 
-        SizeControls(
-            boxWidth = boxWidthState,
-            onBoxWidthChange = { boxWidthState = it },
-            boxHeight = boxHeightState,
-            onBoxHeightChange = { boxHeightState = it },
+        Column(
             modifier = Modifier.align(Alignment.BottomCenter),
-        )
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (statusMessage != null && !isStartingTracking) {
+                Text(
+                    text = statusMessage,
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    modifier =
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            .background(
+                                ViewfinderDefaults.ERROR_BANNER_BACKGROUND_COLOR,
+                                shape = RoundedCornerShape(8.dp),
+                            )
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                )
+            }
+            SizeControls(
+                boxWidth = boxWidthState,
+                onBoxWidthChange = { boxWidthState = it },
+                boxHeight = boxHeightState,
+                onBoxHeightChange = { boxHeightState = it },
+            )
+        }
+
+        if (isStartingTracking) {
+            Box(
+                modifier =
+                    Modifier.fillMaxSize().background(ViewfinderDefaults.LOADING_SCRIM_COLOR),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(color = ViewfinderDefaults.ACCENT_COLOR)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(text = "Initializing tracking...", color = Color.White, fontSize = 18.sp)
+                }
+            }
+        }
     }
 }
 
@@ -180,6 +225,7 @@ private fun ViewfinderOverlay(
     activeFrameHeight: Float,
     boxWidth: Int,
     boxHeight: Int,
+    enabled: Boolean,
     onStartTrackingClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -222,6 +268,7 @@ private fun ViewfinderOverlay(
                         .clickable(
                             interactionSource = boxInteractionSource,
                             indication = null,
+                            enabled = enabled,
                             role = Role.Button,
                             onClickLabel = "Start Tracking",
                             onClick = onStartTrackingClick,
@@ -237,6 +284,7 @@ private fun ViewfinderOverlay(
                         .clickable(
                             interactionSource = boxInteractionSource,
                             indication = null,
+                            enabled = enabled,
                             role = Role.Button,
                             onClickLabel = "Start Tracking",
                             onClick = onStartTrackingClick,
@@ -267,6 +315,7 @@ private fun TrackingModeSelector(
     onDotCenterChange: (Boolean) -> Unit,
     isDotTop: Boolean,
     onDotTopChange: (Boolean) -> Unit,
+    maxAnnotationCount: Int,
     modifier: Modifier = Modifier,
 ) {
     val checkboxColors =
@@ -363,6 +412,14 @@ private fun TrackingModeSelector(
                 Checkbox(checked = isDotTop, onCheckedChange = null, colors = checkboxColors)
                 Spacer(modifier = Modifier.width(4.dp))
                 Text("Top Dot", color = Color.White, fontSize = 14.sp)
+            }
+            if (maxAnnotationCount > 0) {
+                Spacer(modifier = Modifier.width(16.dp))
+                Text(
+                    text = "Max annotations: $maxAnnotationCount",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                )
             }
         }
     }
