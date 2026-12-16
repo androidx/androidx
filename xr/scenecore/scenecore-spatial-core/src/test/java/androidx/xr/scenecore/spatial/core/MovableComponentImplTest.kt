@@ -1014,6 +1014,9 @@ class MovableComponentImplTest {
         Truth.assertThat(movableComponent).isNotNull()
         Truth.assertThat(entity.addComponent(movableComponent)).isTrue()
 
+        val options = nodeRepository.getReformOptions(getEntityNode(entity))
+        Truth.assertThat(options.flags and ReformOptions.FLAG_ALLOW_SYSTEM_MOVEMENT).isEqualTo(0)
+
         val moveEventListener: MoveEventListener = TestMoveEventListener(movableComponent)
         movableComponent.addMoveEventListener(MoreExecutors.directExecutor(), moveEventListener)
 
@@ -1056,6 +1059,16 @@ class MovableComponentImplTest {
                 expectedPlanePoseInOxr,
                 FloatSize2d(10.0f / pixelsPerMeter, 10.0f / pixelsPerMeter),
             )
+
+        // Clearing the plane pose mid-move hides the active shadow while keeping system movement
+        // unset.
+        movableComponent.setPlanePoseForMoveUpdatePose(null, Pose.Identity)
+        verify(mockPanelShadowRenderer).hideShadow()
+        Truth.assertThat(
+                nodeRepository.getReformOptions(getEntityNode(entity)).flags and
+                    ReformOptions.FLAG_ALLOW_SYSTEM_MOVEMENT
+            )
+            .isEqualTo(0)
     }
 
     @Test

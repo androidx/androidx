@@ -18,12 +18,16 @@
 
 package androidx.xr.scenecore
 
+import android.content.pm.PackageManager
 import androidx.annotation.RestrictTo
+import androidx.core.content.ContextCompat
 import androidx.xr.arcore.AnchorCreateSuccess
 import androidx.xr.arcore.Plane
 import androidx.xr.arcore.Trackable
 import androidx.xr.arcore.TrackingState
+import androidx.xr.runtime.PlaneTrackingMode
 import androidx.xr.runtime.Session
+import androidx.xr.runtime.manifest.SCENE_UNDERSTANDING_COARSE
 import androidx.xr.runtime.math.FloatSize3d
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Vector3
@@ -70,12 +74,18 @@ private constructor(
 ) : Component() {
 
     private val sceneRuntime = session.sceneRuntime
-    private val anchorable = !anchorPlacement.isEmpty()
+
+    private fun isAnchoringEnabled(): Boolean =
+        anchorPlacement.isNotEmpty() &&
+            ContextCompat.checkSelfPermission(session.context, SCENE_UNDERSTANDING_COARSE) ==
+                PackageManager.PERMISSION_GRANTED &&
+            session.config.planeTracking != PlaneTrackingMode.DISABLED
+
     private var createdAnchorSpace: AnchorSpace? = null
 
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val rtMovableComponent: RtMovableComponent by lazy {
-        sceneRuntime.createMovableComponent(systemMovable, scaleInZ, anchorable)
+        sceneRuntime.createMovableComponent(systemMovable, scaleInZ, anchorPlacement.isNotEmpty())
     }
     internal val rtTrackableComponent by lazy {
         sceneRuntime.createTrackableComponent(
@@ -87,66 +97,84 @@ private constructor(
 
     private val moveListenersMap = ConcurrentHashMap<EntityMoveListener, Executor>()
 
+    @Volatile private var entity: Entity? = null
+    private val planesFlowLock = Any()
+    @Volatile private var planesFlow: StateFlow<Collection<Plane>>? = null
+    @Volatile private var hasActivePlaneShadow: Boolean = false
+
+    private fun getOrSubscribePlanesFlow(): StateFlow<Collection<Plane>>? {
+        planesFlow?.let {
+            return it
+        }
+        return synchronized(planesFlowLock) {
+            planesFlow
+                ?: try {
+                    Plane.subscribe(session).also { planesFlow = it }
+                } catch (_: IllegalStateException) {
+                    // Plane tracking may have been concurrently disabled via Session.configure().
+                    null
+                }
+        }
+    }
+
     private val rtMoveEventListener: RtMoveEventListener = RtMoveEventListener { rtMoveEvent ->
+        val currentEntity = entity ?: return@RtMoveEventListener
         // The converted move event can be null if the move event cannot be constructed and we
         // return early.
         val moveEvent = rtMoveEvent.toMoveEvent(entityRegistry) ?: return@RtMoveEventListener
         var updatedReformEventInfo: UpdatedReformEventInfo? = null
-        if (anchorable) {
-            updatedReformEventInfo = getUpdatedReformEventPoseAndParent(moveEvent)
-        } else if (systemMovable && (entity is GltfModelEntity || entity is MeshEntity)) {
-            entity?.apply {
-                if (
-                    moveEvent.moveState != MoveEvent.MOVE_STATE_END ||
-                        moveEvent.currentPose != moveEvent.previousPose
-                ) {
-                    setPose(moveEvent.currentPose)
-                }
-                if (scaleInZ) {
-                    setScale(moveEvent.currentScale)
-                }
+        val activePlanesFlow = if (isAnchoringEnabled()) getOrSubscribePlanesFlow() else null
+        if (activePlanesFlow != null) {
+            updatedReformEventInfo =
+                getUpdatedReformEventPoseAndParent(currentEntity, moveEvent, activePlanesFlow)
+        } else if (anchorPlacement.isNotEmpty()) {
+            updatedReformEventInfo = applyFallbackAnchorableMove(currentEntity, moveEvent)
+        } else if (
+            systemMovable && (currentEntity is GltfModelEntity || currentEntity is MeshEntity)
+        ) {
+            if (
+                moveEvent.moveState != MoveEvent.MOVE_STATE_END ||
+                    moveEvent.currentPose != moveEvent.previousPose
+            ) {
+                currentEntity.setPose(moveEvent.currentPose)
+            }
+            if (scaleInZ) {
+                currentEntity.setScale(moveEvent.currentScale)
             }
         }
         moveListenersMap.forEach { (entityMoveListener, executor) ->
             executor.execute {
+                if (entity !== currentEntity) return@execute
                 when (moveEvent.moveState) {
                     MoveEvent.MOVE_STATE_START ->
-                        entity?.let {
-                            entityMoveListener.onMoveStart(
-                                it,
-                                moveEvent.initialInputRay,
-                                moveEvent.previousPose,
-                                moveEvent.previousScale,
-                                moveEvent.initialParent,
-                            )
-                        }
+                        entityMoveListener.onMoveStart(
+                            currentEntity,
+                            moveEvent.initialInputRay,
+                            moveEvent.previousPose,
+                            moveEvent.previousScale,
+                            moveEvent.initialParent,
+                        )
 
                     MoveEvent.MOVE_STATE_ONGOING ->
-                        entity?.let {
-                            entityMoveListener.onMoveUpdate(
-                                it,
-                                moveEvent.currentInputRay,
-                                updatedReformEventInfo?.pose ?: moveEvent.currentPose,
-                                updatedReformEventInfo?.scale ?: moveEvent.currentScale,
-                            )
-                        }
+                        entityMoveListener.onMoveUpdate(
+                            currentEntity,
+                            moveEvent.currentInputRay,
+                            updatedReformEventInfo?.pose ?: moveEvent.currentPose,
+                            updatedReformEventInfo?.scale ?: moveEvent.currentScale,
+                        )
 
                     MoveEvent.MOVE_STATE_END ->
-                        entity?.let {
-                            entityMoveListener.onMoveEnd(
-                                it,
-                                moveEvent.currentInputRay,
-                                updatedReformEventInfo?.pose ?: moveEvent.currentPose,
-                                updatedReformEventInfo?.scale ?: moveEvent.currentScale,
-                                updatedReformEventInfo?.parent ?: moveEvent.updatedParent,
-                            )
-                        }
+                        entityMoveListener.onMoveEnd(
+                            currentEntity,
+                            moveEvent.currentInputRay,
+                            updatedReformEventInfo?.pose ?: moveEvent.currentPose,
+                            updatedReformEventInfo?.scale ?: moveEvent.currentScale,
+                            updatedReformEventInfo?.parent ?: moveEvent.updatedParent,
+                        )
                 }
             }
         }
     }
-    private var entity: Entity? = null
-    private lateinit var planesFlow: StateFlow<Collection<Plane>>
 
     private fun Collection<Plane>.filterByAnchorPlacement(
         anchorPlacement: Set<AnchorPlacement>
@@ -206,8 +234,8 @@ private constructor(
         val attached = entity.rtEntity.addComponent(rtMovableComponent)
         if (attached) {
             this.entity = entity
-            if (anchorable) {
-                planesFlow = Plane.subscribe(session)
+            if (isAnchoringEnabled()) {
+                getOrSubscribePlanesFlow()
             }
             rtMovableComponent.addMoveEventListener(rtMoveEventListener)
             if (initialListener != null) {
@@ -230,24 +258,87 @@ private constructor(
             entity.rtEntity.removeComponent(rtMovableComponent)
         }
 
+        hasActivePlaneShadow = false
         this.entity = null
     }
 
     private data class UpdatedReformEventInfo(val pose: Pose, val parent: Entity?, val scale: Float)
 
-    private fun getUpdatedReformEventPoseAndParent(moveEvent: MoveEvent): UpdatedReformEventInfo {
+    private fun reparentEntityAndDisposeAnchorIfNeeded(entity: Entity, updatedParent: Entity) {
+        if (entity.parent != updatedParent) {
+            val prevParent = entity.parent
+            entity.parent = updatedParent
+            if (
+                prevParent != null &&
+                    prevParent == createdAnchorSpace &&
+                    disposeParentOnReAnchor &&
+                    prevParent.children.isEmpty()
+            ) {
+                prevParent.disposeInternal()
+                createdAnchorSpace = null
+            }
+        }
+    }
+
+    private fun applyFallbackAnchorableMove(
+        entity: Entity,
+        moveEvent: MoveEvent,
+    ): UpdatedReformEventInfo {
+        val initialParent = moveEvent.initialParent
+        var updatedPose: Pose = moveEvent.currentPose
+        var updatedParent: Entity? = null
+        // With scaleInZ = false, panel move events carry the attach-time scale (which may be stale
+        // if the entity was rescaled after attachment); preserve and report the entity's current
+        // scale when anchoring is unavailable.
+        var updatedScale: Float = entity.getScale()
+
+        if (hasActivePlaneShadow) {
+            rtMovableComponent.setPlanePoseForMoveUpdatePose(null, Pose.Identity)
+            hasActivePlaneShadow = false
+        }
+
+        if (!systemMovable) {
+            return UpdatedReformEventInfo(updatedPose, null, updatedScale)
+        }
+
+        if (
+            createdAnchorSpace != null &&
+                entity.parent == createdAnchorSpace &&
+                moveEvent.moveState == MoveEvent.MOVE_STATE_END
+        ) {
+            val activitySpace = session.scene.activitySpace
+            updatedParent = activitySpace
+            updatedPose = initialParent.transformPoseTo(moveEvent.currentPose, activitySpace)
+            if (activitySpace != initialParent) {
+                @Suppress("DEPRECATION") // TODO - b/415320653: Space.REAL_WORLD
+                updatedScale =
+                    entity.getScale() * initialParent.getScale(Space.REAL_WORLD) /
+                        activitySpace.getScale(Space.REAL_WORLD)
+            }
+            reparentEntityAndDisposeAnchorIfNeeded(entity, activitySpace)
+            entity.setScale(updatedScale)
+        }
+        entity.setPose(updatedPose)
+        return UpdatedReformEventInfo(updatedPose, updatedParent, updatedScale)
+    }
+
+    private fun getUpdatedReformEventPoseAndParent(
+        entity: Entity,
+        moveEvent: MoveEvent,
+        activePlanesFlow: StateFlow<Collection<Plane>>,
+    ): UpdatedReformEventInfo {
         val initialParent = moveEvent.initialParent
         val initialPose = moveEvent.currentPose
         val moveEventPoseInOxr =
             initialParent.transformPoseTo(moveEvent.currentPose, session.scene.perceptionSpace)
-        val initialScale = moveEvent.currentScale
         var updatedPose: Pose = initialPose
         var updatedParent: Entity? = null
+        var newAnchorSpace: AnchorSpace? = null
         // Ignore the initial scale from the move event, it is currently incorrect.
-        var updatedScale: Float = entity?.getScale() ?: initialScale
+        var updatedScale: Float = entity.getScale()
         var anchorablePlanePose: Pose? = null
         var anchorablePlane: Plane? = null
-        val planes: Collection<Plane> = planesFlow.value
+        val planes: Collection<Plane> = activePlanesFlow.value
         for (plane in planes.filterByAnchorPlacement(anchorPlacement)) {
             val planeData = plane.state.value
             var centerPoseToProposedPose = planeData.centerPose.inverse.compose(moveEventPoseInOxr)
@@ -306,60 +397,54 @@ private constructor(
                         Vector3(poseToAnchor.translation.x, 0f, poseToAnchor.translation.z),
                         poseToAnchor.rotation,
                     )
-                val anchorResult = anchorablePlane.createAnchor(Pose.Identity)
+                val anchorResult =
+                    try {
+                        anchorablePlane.createAnchor(Pose.Identity)
+                    } catch (_: IllegalStateException) {
+                        // Plane tracking was concurrently disabled via Session.configure().
+                        return applyFallbackAnchorableMove(entity, moveEvent)
+                    }
                 if (anchorResult is AnchorCreateSuccess) {
                     updatedPose = poseToAnchor
-                    updatedParent = AnchorSpace.create(session, anchorResult.anchor)
-                    createdAnchorSpace = updatedParent
+                    newAnchorSpace = AnchorSpace.create(session, anchorResult.anchor)
+                    updatedParent = newAnchorSpace
                 }
             }
         } else {
-            entity?.let { entity ->
-                if (
+            if (
+                createdAnchorSpace != null &&
                     entity.parent == createdAnchorSpace &&
-                        moveEvent.moveState == MoveEvent.MOVE_STATE_END
-                ) {
-                    updatedParent = session.scene.activitySpace
-                    updatedPose =
-                        initialParent.transformPoseTo(
-                            moveEvent.currentPose,
-                            session.scene.activitySpace,
-                        )
-                }
+                    moveEvent.moveState == MoveEvent.MOVE_STATE_END
+            ) {
+                updatedParent = session.scene.activitySpace
+                updatedPose =
+                    initialParent.transformPoseTo(
+                        moveEvent.currentPose,
+                        session.scene.activitySpace,
+                    )
             }
         }
         rtMovableComponent.setPlanePoseForMoveUpdatePose(anchorablePlanePose, moveEventPoseInOxr)
+        hasActivePlaneShadow =
+            anchorablePlanePose != null && moveEvent.moveState != MoveEvent.MOVE_STATE_END
 
         // If the parent of the entity is changing, update its scale to reflect the ratio of the
         // scale of the initial parent to the scale of the updated parent. This preserves activity
         // space scaling when anchoring to an AnchorSpace, and removes it when anchoring back to
         // the activity space.
         if (updatedParent != null && updatedParent != initialParent) {
-            entity?.let {
-                @Suppress("DEPRECATION") // TODO - b/415320653: Space.REAL_WORLD
-                updatedScale =
-                    it.getScale() * initialParent.getScale(Space.REAL_WORLD) /
-                        updatedParent.getScale(Space.REAL_WORLD)
-            }
+            @Suppress("DEPRECATION") // TODO - b/415320653: Space.REAL_WORLD
+            updatedScale =
+                entity.getScale() * initialParent.getScale(Space.REAL_WORLD) /
+                    updatedParent.getScale(Space.REAL_WORLD)
         }
 
-        entity?.let { entity ->
-            if (updatedParent != null && entity.parent != updatedParent) {
-                val prevParent = entity.parent
-                entity.parent = updatedParent
-                if (
-                    prevParent != null &&
-                        prevParent == createdAnchorSpace &&
-                        disposeParentOnReAnchor &&
-                        prevParent.children.isEmpty()
-                ) {
-                    prevParent?.disposeInternal()
-                    createdAnchorSpace = null
-                }
-            }
-            entity.setPose(updatedPose)
-            entity.setScale(updatedScale)
+        updatedParent?.let { parent -> reparentEntityAndDisposeAnchorIfNeeded(entity, parent) }
+        if (newAnchorSpace != null) {
+            createdAnchorSpace = newAnchorSpace
         }
+        entity.setPose(updatedPose)
+        entity.setScale(updatedScale)
         return UpdatedReformEventInfo(updatedPose, updatedParent, updatedScale)
     }
 
