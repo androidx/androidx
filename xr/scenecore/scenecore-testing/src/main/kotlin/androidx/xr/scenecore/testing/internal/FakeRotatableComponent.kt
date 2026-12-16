@@ -17,12 +17,35 @@
 package androidx.xr.scenecore.testing.internal
 
 import androidx.xr.scenecore.runtime.RotatableComponent
+import androidx.xr.scenecore.runtime.RotateEvent
+import androidx.xr.scenecore.runtime.RotateEventListener
+import java.util.concurrent.Executor
 
 /** Test-only implementation of [androidx.xr.scenecore.runtime.RotatableComponent] */
 internal class FakeRotatableComponent : FakeComponent(), RotatableComponent {
     /** The number of times [reset] has been called. */
     internal var resetCount: Int = 0
         private set
+
+    internal val rotateEventListenersMap: MutableMap<RotateEventListener, Executor> = mutableMapOf()
+
+    @Suppress("ExecutorRegistration")
+    override fun addRotateEventListener(
+        executor: Executor,
+        rotateEventListener: RotateEventListener,
+    ) {
+        rotateEventListenersMap[rotateEventListener] = executor
+    }
+
+    override fun removeRotateEventListener(rotateEventListener: RotateEventListener) {
+        rotateEventListenersMap.remove(rotateEventListener)
+    }
+
+    internal fun onRotateEvent(event: RotateEvent) {
+        for ((listener, executor) in rotateEventListenersMap.toMap()) {
+            executor.execute { listener.onRotateEvent(event) }
+        }
+    }
 
     override fun reset() {
         resetCount++

@@ -20,7 +20,10 @@ package androidx.xr.scenecore.testing
 
 import androidx.annotation.RestrictTo
 import androidx.xr.scenecore.runtime.RotatableComponent
+import androidx.xr.scenecore.runtime.RotateEvent
+import androidx.xr.scenecore.runtime.RotateEventListener
 import androidx.xr.scenecore.testing.internal.FakeRotatableComponent as InternalFakeRotatableComponent
+import java.util.concurrent.Executor
 
 /** Test-only implementation of [androidx.xr.scenecore.runtime.RotatableComponent] */
 @Deprecated("Use SceneCoreTestRule instead.")
@@ -34,6 +37,27 @@ internal constructor(internal val fakeInternal: InternalFakeRotatableComponent) 
     /** The number of times [reset] has been called. */
     public val resetCount: Int
         get() = fakeInternal.resetCount
+
+    /** Map of registered [RotateEventListener]s to their [Executor]s. */
+    public val rotateEventListenersMap: Map<RotateEventListener, Executor>
+        get() = fakeInternal.rotateEventListenersMap
+
+    @Suppress("ExecutorRegistration")
+    override fun addRotateEventListener(
+        executor: Executor,
+        rotateEventListener: RotateEventListener,
+    ) {
+        fakeInternal.addRotateEventListener(executor, rotateEventListener)
+    }
+
+    override fun removeRotateEventListener(rotateEventListener: RotateEventListener) {
+        fakeInternal.removeRotateEventListener(rotateEventListener)
+    }
+
+    /** Simulates a [RotateEvent] from the runtime, notifying all registered listeners. */
+    public fun onRotateEvent(event: RotateEvent) {
+        fakeInternal.onRotateEvent(event)
+    }
 
     override fun reset() {
         fakeInternal.reset()

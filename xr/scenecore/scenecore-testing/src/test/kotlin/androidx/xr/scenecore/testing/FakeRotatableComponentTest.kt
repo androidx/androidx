@@ -18,7 +18,10 @@
 
 package androidx.xr.scenecore.testing
 
+import androidx.xr.scenecore.runtime.RotateEvent
+import androidx.xr.scenecore.runtime.RotateEventListener
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.Executor
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -47,5 +50,22 @@ class FakeRotatableComponentTest {
 
         rotatableComponent.reset()
         assertThat(rotatableComponent.resetCount).isEqualTo(1)
+    }
+
+    @Test
+    fun addRemoveAndDispatchRotateEvent_notifiesRegisteredListeners() {
+        val underTest = FakeRotatableComponent()
+        val receivedEvents = mutableListOf<RotateEvent>()
+        val listener = RotateEventListener { receivedEvents.add(it) }
+        val directExecutor = Executor { it.run() }
+
+        underTest.addRotateEventListener(directExecutor, listener)
+        val event = RotateEvent(RotateEvent.ROTATE_STATE_ONGOING)
+        underTest.onRotateEvent(event)
+        assertThat(receivedEvents).containsExactly(event)
+
+        underTest.removeRotateEventListener(listener)
+        underTest.onRotateEvent(event)
+        assertThat(receivedEvents).hasSize(1)
     }
 }

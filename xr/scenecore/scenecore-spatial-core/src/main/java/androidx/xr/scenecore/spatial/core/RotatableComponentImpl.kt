@@ -26,8 +26,12 @@ import androidx.xr.scenecore.runtime.InputEventListener
 import androidx.xr.scenecore.runtime.MeshEntity
 import androidx.xr.scenecore.runtime.ReformAffordanceFlag
 import androidx.xr.scenecore.runtime.RotatableComponent
+import androidx.xr.scenecore.runtime.RotateEvent
+import androidx.xr.scenecore.runtime.RotateEventListener
 import androidx.xr.scenecore.runtime.Space
+import java.util.concurrent.Executor
 import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Implementation of [RotatableComponent].
@@ -51,6 +55,9 @@ import java.util.concurrent.ScheduledExecutorService
 internal class RotatableComponentImpl(private val runtimeExecutor: ScheduledExecutorService) :
     RotatableComponent {
     @Volatile private var entity: Entity? = null
+
+    private val rotateEventListeners =
+        AtomicReference<Map<RotateEventListener, Executor>>(emptyMap())
 
     /**
      * Offset from the entity origin to the rotation pivot, in the entity's local (unscaled) space.
@@ -76,6 +83,26 @@ internal class RotatableComponentImpl(private val runtimeExecutor: ScheduledExec
     /** Set by [reset] during an interaction; cleared once the rendering runtime is idle again. */
     private var ignoreRotationUntilIdle = false
 
+    override fun addRotateEventListener(
+        executor: Executor,
+        rotateEventListener: RotateEventListener,
+    ) {
+        rotateEventListeners.updateAndGet { it + (rotateEventListener to executor) }
+    }
+
+    override fun removeRotateEventListener(rotateEventListener: RotateEventListener) {
+        rotateEventListeners.updateAndGet { it - rotateEventListener }
+    }
+
+    private fun dispatchRotateEvent(@RotateEvent.RotateState rotateState: Int) {
+        val listeners = rotateEventListeners.get()
+        if (listeners.isEmpty()) return
+        val event = RotateEvent(rotateState)
+        for ((listener, executor) in listeners) {
+            executor.execute { listener.onRotateEvent(event) }
+        }
+    }
+
     /**
      * Applies the runtime's recommended rotation while the entity's geometry affordance reports a
      * rotation gesture.
@@ -90,17 +117,23 @@ internal class RotatableComponentImpl(private val runtimeExecutor: ScheduledExec
             ignoreRotationUntilIdle = false
         }
         if (currentState == GeometryAffordanceState.ROTATION && !ignoreRotationUntilIdle) {
-            if (!isRotating) {
-                isRotating = true
-                startGesture(geometry, recommendedRotation)
-            }
+            val rotateState =
+                if (!isRotating) {
+                    isRotating = true
+                    startGesture(geometry, recommendedRotation)
+                    RotateEvent.ROTATE_STATE_START
+                } else {
+                    RotateEvent.ROTATE_STATE_ONGOING
+                }
             applyRecommendedRotation(geometry, recommendedRotation)
+            dispatchRotateEvent(rotateState)
         } else if (isRotating) {
             // Gesture ended: the entity keeps the orientation it had when released. The
             // rendering runtime is configured to keep its orientation on release as well, and
             // it re-synchronizes its baseline with the entity's actual world rotation while no
             // gesture is in progress, so nothing else needs to be applied here.
             isRotating = false
+            dispatchRotateEvent(RotateEvent.ROTATE_STATE_END)
         }
     }
 
@@ -159,6 +192,7 @@ internal class RotatableComponentImpl(private val runtimeExecutor: ScheduledExec
             if (geometry.geometryAffordanceState.isInteracting) {
                 ignoreRotationUntilIdle = true
             }
+            val wasRotating = isRotating
             isRotating = false
             val currentParent = geometry.parent
             val targetRotation =
@@ -181,6 +215,9 @@ internal class RotatableComponentImpl(private val runtimeExecutor: ScheduledExec
                 scaledPivotOffset(geometry),
                 targetRotation,
             )
+            if (wasRotating) {
+                dispatchRotateEvent(RotateEvent.ROTATE_STATE_END)
+            }
         }
     }
 
