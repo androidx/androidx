@@ -19,6 +19,7 @@
 package androidx.compose.foundation.style
 
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.ui.state.ToggleableState
 
 /**
  * An interface that introduces the [state] property to a [CustomStyleScope] receiver scope.
@@ -36,16 +37,14 @@ public interface StyleStateScope {
     public val state: StyleState
 
     /**
-     * A helper function to implement state reading extension functions such as
-     * [StyleStateScope.pressed].
+     * Applies [block] in a nested style layer when [active] returns `true`.
      *
-     * Custom style states can use this function to implement state reading functions to be
-     * consistent with the predefined state reading functions.
+     * Custom style scopes can use this function to implement state blocks matching the predefined
+     * state scopes.
      *
-     * @param key the [StyleStateKey] for the custom state.
-     * @param block the block to execute when [active] returns `true`.
-     * @param active an expression that should return `true` when the state is active and [block]
-     *   should be called.
+     * @param key the [StyleStateKey] for the state
+     * @param block the block to apply when [active] returns `true`
+     * @param active returns `true` when the state is active and [block] should run
      * @sample androidx.compose.foundation.samples.StyleStateKeySample
      */
     public fun <T> state(
@@ -56,19 +55,145 @@ public interface StyleStateScope {
 }
 
 /**
- * A helper function to implement state reading extension functions such as
- * [StyleStateScope.pressed] for use with `Boolean` states.
+ * Applies [block] in a nested style layer when [key] is `true` in [StyleStateScope.state].
  *
- * Custom style states can use this function to implement state reading functions to be consistent
- * with the predefined state reading functions.
- *
- * @param key the [StyleStateKey] for the custom state.
- * @param block the block to execute when the style state is `true`.
+ * @param key the `Boolean` [StyleStateKey] for the state
+ * @param block the block to apply when the style state is `true`
  * @sample androidx.compose.foundation.samples.StyleStateKeySample
  */
 @ExperimentalFoundationStyleApi
 public fun StyleStateScope.state(key: StyleStateKey<Boolean>, block: () -> Unit): Unit =
     state(key, block) { key, state -> state[key] }
+
+/**
+ * A scope that allows conditional styling when a component is [pressed].
+ *
+ * @see StyleStateKey.Pressed
+ */
+@ExperimentalFoundationStyleApi
+public interface PressedStyleStateScope {
+    /**
+     * Applies [block] in a nested [style layer][StyleLayerScope.styleLayer] when this component is
+     * pressed.
+     *
+     * @param block the block to apply when pressed
+     */
+    public fun pressed(block: () -> Unit)
+}
+
+/**
+ * A scope that allows conditional styling when a component is [hovered].
+ *
+ * @see StyleStateKey.Hovered
+ */
+@ExperimentalFoundationStyleApi
+public interface HoveredStyleStateScope {
+    /**
+     * Applies [block] in a nested [style layer][StyleLayerScope.styleLayer] when this component is
+     * hovered.
+     *
+     * @param block the block to apply when hovered
+     */
+    public fun hovered(block: () -> Unit)
+}
+
+/**
+ * A scope that allows conditional styling when a component is [focused].
+ *
+ * @see StyleStateKey.Focused
+ */
+@ExperimentalFoundationStyleApi
+public interface FocusedStyleStateScope {
+    /**
+     * Applies [block] in a nested [style layer][StyleLayerScope.styleLayer] when this component is
+     * focused.
+     *
+     * @param block the block to apply when focused
+     */
+    public fun focused(block: () -> Unit)
+}
+
+/**
+ * A scope that allows conditional styling when a component is [dragged].
+ *
+ * @see StyleStateKey.Dragged
+ */
+@ExperimentalFoundationStyleApi
+public interface DraggedStyleStateScope {
+    /**
+     * Applies [block] in a nested [style layer][StyleLayerScope.styleLayer] when this component is
+     * dragged.
+     *
+     * @param block the block to apply when dragged
+     */
+    public fun dragged(block: () -> Unit)
+}
+
+/**
+ * A scope that allows conditional styling when a component is [selected].
+ *
+ * @see StyleStateKey.Selected
+ */
+@ExperimentalFoundationStyleApi
+public interface SelectedStyleStateScope {
+    /**
+     * Applies [block] in a nested [style layer][StyleLayerScope.styleLayer] when this component is
+     * selected.
+     *
+     * @param block the block to apply when selected
+     */
+    public fun selected(block: () -> Unit)
+}
+
+/**
+ * A scope that allows conditional styling when a component is [disabled].
+ *
+ * @see StyleStateKey.Disabled
+ */
+@ExperimentalFoundationStyleApi
+public interface DisabledStyleStateScope {
+    /**
+     * Applies [block] in a nested [style layer][StyleLayerScope.styleLayer] when this component is
+     * disabled.
+     *
+     * @param block the block to apply when disabled
+     */
+    public fun disabled(block: () -> Unit)
+}
+
+// TODO(b/597809625): Move/remove CheckedStyleStateScope and (possibly other states) in a follow-up.
+/**
+ * A scope that allows conditional styling when a component is [checked].
+ *
+ * @see StyleStateKey.Toggled
+ */
+@ExperimentalFoundationStyleApi
+public interface CheckedStyleStateScope {
+    /**
+     * Applies [block] in a nested [style layer][StyleLayerScope.styleLayer] when this component is
+     * checked.
+     *
+     * @param block the block to apply when checked
+     */
+    public fun checked(block: () -> Unit)
+}
+
+/**
+ * A scope that allows conditional styling based on a component's [toggleableState].
+ *
+ * @see StyleStateKey.Toggled
+ */
+@ExperimentalFoundationStyleApi
+public interface ToggleableStateStyleStateScope {
+    /**
+     * Applies [block] in a nested [style layer][StyleLayerScope.styleLayer] when this component's
+     * toggleable state is [state].
+     *
+     * @param state the [ToggleableState] in which [block] should be applied
+     * @param block the block to apply when the component's toggleable state is [state]
+     */
+    public fun toggleableState(state: ToggleableState, block: () -> Unit)
+}
 
 /**
  * An interface that introduces [animate] functions to a [CustomStyleScope] receiver scope.
