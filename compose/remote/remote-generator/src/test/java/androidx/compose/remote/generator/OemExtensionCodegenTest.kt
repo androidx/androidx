@@ -22,6 +22,7 @@ import androidx.compose.remote.generator.codegen.CppGenerator
 import androidx.compose.remote.generator.codegen.KotlinGenerator
 import androidx.compose.remote.generator.codegen.PythonGenerator
 import androidx.compose.remote.generator.codegen.RustGenerator
+import androidx.compose.remote.generator.codegen.SwiftGenerator
 import androidx.kruth.assertThat
 import androidx.kruth.assertWithMessage
 import java.io.File
@@ -858,6 +859,42 @@ class OemExtensionCodegenTest {
         assertThat(rsExt).doesNotContain("/* glob */")
         val opDoc = Regex("""/// Wire protocol opcode identifier\.\r?\n\s*pub const OP_CODE: u32""")
         assertThat(opDoc.containsMatchIn(rsExt)).isTrue()
+    }
+
+    // endregion
+
+    // region Section 6: Swift 6
+
+    @Test
+    fun swift_structuralContract() {
+        val core = coreSubset("Header", "DrawCircle", "ContainerEnd")
+        val swCore = SwiftGenerator(core).generate()
+        val swExt = SwiftGenerator(core).generateExtension(acme)
+        listOf(swCore, swExt).forEach {
+            assertThat(it).doesNotContain("import Foundation")
+            assertThat(it).doesNotContain("@unchecked Sendable")
+        }
+        val coreSpec =
+            "OpCode: UInt32|throws(WireError)|AnyExtensionOperation|ObjectIdentifier(type(of:|" +
+                "public struct WireDocument|public static func load("
+        hasAll(swCore, coreSpec)
+        val errAnchor = "extension WireError: CustomStringConvertible"
+        val wireErr = swCore.substringAfter(errAnchor).substringBefore("\n}\n")
+        val errSpec =
+            "underflow(let needed|lengthOutOfRange(let field|indexOutOfBounds(let index|" +
+                "invalidLength(let field|invalidUTF8(let field|unknownOpCode(let op)|" +
+                "invalidPathEffect(let detail"
+        hasAll(wireErr, errSpec)
+        assertThat(wireErr).doesNotContain("default:")
+        val extCase =
+            swCore.substringAfter("case .extension(let e):\n").substringBefore("\n        }")
+        hasAll(extCase, "guard WireBuffer.isValidExtendedOpCode(e.opCode) else|if !_committed")
+        val extSpec =
+            "public enum AcmeOperation|public struct AcmeExtensionModule|/ * glob * /|" +
+                "/// Serializes this extension operation and its opcode to the wire buffer.|" +
+                "/// Serializes this extension operation's payload without its opcode."
+        hasAll(swExt, extSpec)
+        assertThat(swExt).doesNotContain("/* glob */")
     }
 
     // endregion

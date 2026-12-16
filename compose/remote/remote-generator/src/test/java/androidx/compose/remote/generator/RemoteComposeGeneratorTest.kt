@@ -847,7 +847,7 @@ class RemoteComposeGeneratorTest {
 
         assertTrue(
             code.contains(
-                "public enum OpCode: UInt8, CaseIterable, Equatable, Hashable, Sendable {"
+                "public enum OpCode: UInt32, CaseIterable, Equatable, Hashable, Sendable {"
             )
         )
         assertTrue(code.contains("case drawCircle = 46"))
@@ -863,7 +863,7 @@ class RemoteComposeGeneratorTest {
         assertTrue(code.contains("guard _argsCount >= 0 else {"))
         assertTrue(code.contains("public mutating func readShort() throws(WireError) -> Int16"))
         assertTrue(code.contains("public mutating func writeShort(_ value: Int16)"))
-        assertTrue(code.contains("throw WireError.unknownOpCode(opByte)"))
+        assertTrue(code.contains("throw WireError.unknownOpCode(rawOp)"))
     }
 
     @Test
@@ -5989,7 +5989,7 @@ class RemoteComposeGeneratorTest {
         val swiftCode = SwiftGenerator(schema).generate()
         for (marker in
             listOf(
-                "public enum OpCode: UInt8, CaseIterable, Equatable, Hashable, Sendable",
+                "public enum OpCode: UInt32, CaseIterable, Equatable, Hashable, Sendable",
                 "public enum WireError: Error, Equatable, Hashable, Sendable",
                 "public struct WireBuffer: Equatable, Hashable, Sendable",
                 "public enum WireOperation: Equatable, Hashable, Sendable",
