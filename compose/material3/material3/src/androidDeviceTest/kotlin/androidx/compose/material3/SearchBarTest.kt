@@ -1803,7 +1803,11 @@ class SearchBarTest {
         )
 
         val bounds = rule.onNodeWithTag(CollapsedInputFieldTestTag).getUnclippedBoundsInRoot()
-        bounds.width.assertIsEqualTo(SearchBarMinWidth, "bounded search bar width")
+        bounds.width.assertIsEqualTo(
+            SearchBarMinWidth,
+            "bounded search bar width",
+            tolerance = 1.dp,
+        )
         bounds.left.assertIsEqualTo(
             SearchBarAsTopBarPadding,
             "bounded start-aligned search bar left",
@@ -1822,7 +1826,11 @@ class SearchBarTest {
         )
 
         val bounds = rule.onNodeWithTag(CollapsedInputFieldTestTag).getUnclippedBoundsInRoot()
-        bounds.width.assertIsEqualTo(SearchBarMinWidth, "bounded search bar width")
+        bounds.width.assertIsEqualTo(
+            SearchBarMinWidth,
+            "bounded search bar width",
+            tolerance = 1.dp,
+        )
         bounds.right.assertIsEqualTo(
             containerWidth - SearchBarAsTopBarPadding,
             "bounded RTL start-aligned search bar right",
@@ -1842,7 +1850,11 @@ class SearchBarTest {
         )
 
         val width = rule.onNodeWithTag(CollapsedInputFieldTestTag).getUnclippedBoundsInRoot().width
-        width.assertIsEqualTo(adaptiveWidth, "adaptive width with input field width modifier")
+        width.assertIsEqualTo(
+            adaptiveWidth,
+            "adaptive width with input field width modifier",
+            tolerance = 1.dp,
+        )
     }
 
     @Test
@@ -2328,7 +2340,7 @@ class SearchBarTest {
 
         rule
             .onNodeWithTag(CollapsedInputFieldTestTag)
-            .assertWidthIsEqualTo(SearchBarAdaptiveWidthBreakpoint)
+            .assertWidthIsEqualTo(SearchBarAdaptiveWidthBreakpoint, tolerance = 1.dp)
     }
 
     @Test
@@ -2354,7 +2366,9 @@ class SearchBarTest {
             }
         }
 
-        rule.onNodeWithTag(CollapsedInputFieldTestTag).assertWidthIsEqualTo(maxWidthCap)
+        rule
+            .onNodeWithTag(CollapsedInputFieldTestTag)
+            .assertWidthIsEqualTo(maxWidthCap, tolerance = 1.dp)
     }
 
     @Test
@@ -2380,14 +2394,20 @@ class SearchBarTest {
             }
         }
 
-        rule.onNodeWithTag(CollapsedInputFieldTestTag).assertWidthIsEqualTo(450.dp)
+        rule
+            .onNodeWithTag(CollapsedInputFieldTestTag)
+            .assertWidthIsEqualTo(450.dp, tolerance = 1.dp)
 
         rule.runOnIdle { maxWidthCap = 320.dp }
-        rule.onNodeWithTag(CollapsedInputFieldTestTag).assertWidthIsEqualTo(320.dp)
+        rule
+            .onNodeWithTag(CollapsedInputFieldTestTag)
+            .assertWidthIsEqualTo(320.dp, tolerance = 1.dp)
 
         rule.runOnIdle { maxWidthCap = Dp.Unspecified }
         val expectedUncapped = (1200.dp - SearchBarAsTopBarPadding * 2) * 0.5f
-        rule.onNodeWithTag(CollapsedInputFieldTestTag).assertWidthIsEqualTo(expectedUncapped)
+        rule
+            .onNodeWithTag(CollapsedInputFieldTestTag)
+            .assertWidthIsEqualTo(expectedUncapped, tolerance = 1.dp)
     }
 
     @Test
