@@ -227,6 +227,13 @@ abstract class AndroidXExtension(
     val usePlatformSpecificCacheForJvmTests: Property<Boolean> =
         project.objects.property<Boolean>().convention(false)
 
+    /**
+     * Temporary property to enable writing the `receiver` pseudo-modifier for receiver parameters
+     * in API signature files (b/508307067).
+     */
+    val metalavaIncludeReceiverKeyword: Property<Boolean> =
+        project.objects.property<Boolean>().convention(false)
+
     /** Sets the minimum supported version of Gradle for this Gradle plugin */
     fun setMinimumGradleVersion(version: String) {
         listOf("runtimeElements", "apiElements").forEach { configurationName ->
