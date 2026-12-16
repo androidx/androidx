@@ -34,7 +34,7 @@ import java.util.List;
 
 /** Operation to deal with Text data */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public class NamedVariable extends Operation implements Serializable {
+public class NamedVariable extends Operation implements Serializable, ComponentData {
     private static final int OP_CODE = Operations.NAMED_VARIABLE;
     private static final String CLASS_NAME = "NamedVariable";
     public final int mVarId;

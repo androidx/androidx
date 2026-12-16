@@ -44,7 +44,6 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -73,7 +72,6 @@ class NamedVariableDiscardedTest {
 
     // --- Color ---
 
-    @Ignore("b/533137513: Named variables inside LayoutComponents are discarded")
     @Test
     fun color_discarded_without_global_scope() = runTest {
         val coreDoc =
@@ -109,7 +107,6 @@ class NamedVariableDiscardedTest {
 
     // --- Float ---
 
-    @Ignore("b/533137513: Named variables inside LayoutComponents are discarded")
     @Test
     fun float_discarded_without_global_scope() = runTest {
         val coreDoc =
@@ -143,7 +140,6 @@ class NamedVariableDiscardedTest {
 
     // --- Dp ---
 
-    @Ignore("b/533137513: Named variables inside LayoutComponents are discarded")
     @Test
     fun dp_discarded_without_global_scope() = runTest {
         val coreDoc =
@@ -177,7 +173,6 @@ class NamedVariableDiscardedTest {
 
     // --- Int ---
 
-    @Ignore("b/533137513: Named variables inside LayoutComponents are discarded")
     @Test
     fun int_discarded_without_global_scope() = runTest {
         val coreDoc =
@@ -211,7 +206,6 @@ class NamedVariableDiscardedTest {
 
     // --- Boolean ---
 
-    @Ignore("b/533137513: Named variables inside LayoutComponents are discarded")
     @Test
     fun boolean_discarded_without_global_scope() = runTest {
         val coreDoc =
@@ -286,7 +280,6 @@ class NamedVariableDiscardedTest {
 
     // --- String ---
 
-    @Ignore("b/533137513: Named variables inside LayoutComponents are discarded")
     @Test
     fun string_discarded_without_global_scope() = runTest {
         val coreDoc =
@@ -320,7 +313,6 @@ class NamedVariableDiscardedTest {
 
     // --- Bitmap ---
 
-    @Ignore("b/533137513: Named variables inside LayoutComponents are discarded")
     @Test
     fun bitmap_discarded_without_global_scope() = runTest {
         val bitmap = createBitmap(10, 10).asImageBitmap()
