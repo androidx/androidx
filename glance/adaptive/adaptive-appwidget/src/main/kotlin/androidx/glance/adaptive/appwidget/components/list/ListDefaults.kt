@@ -36,9 +36,11 @@ internal object ListDefaults {
     val MinTappableRowHeight: Dp = 48.dp
 
     /**
-     * Uniform corner radius of list item cards (`Featured`, `Compact`, `DetailCard`, `Outlined`).
+     * Fallback corner radius of list item cards (`Featured`, `Compact`, `DetailCard`, `Outlined`)
+     * below API 31. On API 31+, list item card backgrounds use
+     * `@android:dimen/system_app_widget_inner_radius`.
      */
-    val ItemCornerRadius: Dp = 12.dp
+    val ItemCornerRadius: Dp = 16.dp
 
     /** Corner radius of outlined section divider pills. */
     val DividerCornerRadius: Dp = 11.dp

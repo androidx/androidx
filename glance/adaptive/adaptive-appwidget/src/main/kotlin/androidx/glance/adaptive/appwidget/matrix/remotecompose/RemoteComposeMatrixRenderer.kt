@@ -194,7 +194,7 @@ private fun renderMatrix(
 @RemoteComposable
 @Composable
 private fun MatrixCard(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
-    val cornerRadius = resolveCardCornerRadius(card.cornerRadius)
+    val cornerRadius = resolveCardCornerRadius()
     val hasHeader =
         card.leading != null ||
             card.primary != null ||
@@ -548,13 +548,12 @@ private fun MatrixBulb(taps: RemoteComposeActions, bulb: ResolvedMatrixBulb) {
 }
 
 /**
- * Resolves the card's corner radius: explicit [overrideRadius] when specified, otherwise the
- * platform's `@android:dimen/system_app_widget_background_radius` (or `28.dp` fallback).
+ * Resolves the card's corner radius from the platform's
+ * `@android:dimen/system_app_widget_background_radius` (or `28.dp` fallback).
  */
 @SuppressLint("InlinedApi")
 @Composable
-private fun resolveCardCornerRadius(overrideRadius: Dp?): Dp {
-    if (overrideRadius != null) return overrideRadius
+private fun resolveCardCornerRadius(): Dp {
     val resources = LocalResources.current
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val px = resources.getDimension(android.R.dimen.system_app_widget_background_radius)

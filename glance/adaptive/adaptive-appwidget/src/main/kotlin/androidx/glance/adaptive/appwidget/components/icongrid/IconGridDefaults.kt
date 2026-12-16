@@ -25,8 +25,9 @@ import androidx.glance.adaptive.core.slots.IconGrid
 /**
  * Design values of the [IconGrid] component that every backend draws it with.
  *
- * The tile's 16 dp corner radius is declared by its drawable, as a corner radius cannot be set at
- * runtime before API 31.
+ * The tile's corner radius is declared by its drawable
+ * (`@android:dimen/system_app_widget_inner_radius` from API 31, with a 16 dp fallback below API
+ * 31).
  */
 internal object IconGridDefaults {
 

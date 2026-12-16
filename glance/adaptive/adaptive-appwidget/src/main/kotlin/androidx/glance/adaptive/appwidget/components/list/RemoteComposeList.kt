@@ -121,7 +121,6 @@ private class CompactRowStyle(
     val isUncontained: Boolean,
     val hasContainedTrailing: Boolean,
     val stackedText: Boolean,
-    val cornerRadiusDp: Float,
     val containerColor: RemoteColor,
     val contentColor: RemoteColor,
     val secondaryColor: RemoteColor,
@@ -417,7 +416,6 @@ private fun ListItem.Compact.CompactContent(
         itemBackgroundModifier(
             sizeModifier = sizeModifier,
             style = style,
-            cornerRadiusDp = rowStyle.cornerRadiusDp,
             containerColor = rowStyle.containerColor,
         )
     val isNarrowWidth =
@@ -491,7 +489,6 @@ private fun resolveCompactRowStyle(
         isUncontained = isUncontained,
         hasContainedTrailing = hasContainedTrailing,
         stackedText = stackedText,
-        cornerRadiusDp = ListDefaults.ItemCornerRadius.value,
         containerColor = containerColor,
         contentColor = contentColor,
         secondaryColor = secondaryColor,
@@ -886,7 +883,6 @@ private fun ListItem.DetailCard.DetailCardContent(
         itemBackgroundModifier(
             sizeModifier = sizeModifier,
             style = style,
-            cornerRadiusDp = ListDefaults.ItemCornerRadius.value,
             containerColor = containerColor,
         )
     val horizontalPadding =
@@ -1068,15 +1064,29 @@ private fun itemColors(style: ListItemStyle): Pair<RemoteColor, RemoteColor> =
         else -> RemoteComposePalette.secondaryContainer to RemoteComposePalette.onSecondaryContainer
     }
 
+/**
+ * Resolves the list item card corner radius from
+ * `R.dimen.glance_adaptive_appwidget_remoteviews_inner_corner_radius`
+ * (`@android:dimen/system_app_widget_inner_radius` on API 31+, `16.dp` fallback below API 31).
+ */
+@Composable
+private fun resolveItemCornerRadiusDp(): Float {
+    val resources = LocalResources.current
+    val px =
+        resources.getDimension(R.dimen.glance_adaptive_appwidget_remoteviews_inner_corner_radius)
+    return if (px > 0f) px / resources.displayMetrics.density
+    else ListDefaults.ItemCornerRadius.value
+}
+
 @Composable
 private fun itemBackgroundModifier(
     sizeModifier: RemoteModifier,
     style: ListItemStyle,
-    cornerRadiusDp: Float,
     containerColor: RemoteColor,
-): RemoteModifier =
-    when (style) {
-        ListItemStyle.Uncontained -> sizeModifier
+): RemoteModifier {
+    if (style == ListItemStyle.Uncontained) return sizeModifier
+    val cornerRadiusDp = resolveItemCornerRadiusDp()
+    return when (style) {
         ListItemStyle.Outlined ->
             sizeModifier
                 .clip(RemoteRoundedCornerShape(cornerRadiusDp.rdp))
@@ -1090,6 +1100,7 @@ private fun itemBackgroundModifier(
                 .clip(RemoteRoundedCornerShape(cornerRadiusDp.rdp))
                 .background(containerColor)
     }
+}
 
 // Draw an inset rounded border via drawWithContent (matching RemoteComposeBadge) instead of
 // RemoteModifier.border, because WIDGETS_V7's BorderModifierOperation uses centered legacyDrawing

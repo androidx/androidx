@@ -186,16 +186,6 @@ internal fun weightedSpacer(context: Context): RemoteViews =
     RemoteViews(context.packageName, R.layout.glance_adaptive_appwidget_remoteviews_weighted_spacer)
 
 /**
- * Rounds the outline of [viewId] to [radius], from API 31. Below API 31 the radius cannot be set at
- * runtime, and the card keeps the radius of its layout.
- */
-internal fun RemoteViews.setCornerRadius(@IdRes viewId: Int, radius: Dp) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        RemoteViewsSlotsApi31Impl.setOutlineRadius(this, viewId, radius.value)
-    }
-}
-
-/**
  * Spaces a weighted horizontal item [viewId] by [gap] from the next item while keeping every item's
  * inner content width equal.
  *
@@ -334,10 +324,6 @@ internal fun RemoteViews.setCheckboxAccessibility(
 private object RemoteViewsSlotsApi31Impl {
     fun addStableView(rv: RemoteViews, containerId: Int, child: RemoteViews, stableId: Int) {
         rv.addStableView(containerId, child, stableId)
-    }
-
-    fun setOutlineRadius(rv: RemoteViews, viewId: Int, radiusDp: Float) {
-        rv.setViewOutlinePreferredRadius(viewId, radiusDp, TypedValue.COMPLEX_UNIT_DIP)
     }
 
     fun setMarginEnd(rv: RemoteViews, viewId: Int, marginDp: Float) {

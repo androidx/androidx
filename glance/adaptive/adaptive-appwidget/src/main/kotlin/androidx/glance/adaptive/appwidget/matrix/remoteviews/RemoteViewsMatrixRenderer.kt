@@ -37,7 +37,6 @@ import androidx.glance.adaptive.appwidget.components.icongrid.buildRemoteViews
 import androidx.glance.adaptive.appwidget.components.list.bindScrollableList
 import androidx.glance.adaptive.appwidget.components.list.buildRemoteViews
 import androidx.glance.adaptive.appwidget.components.ring.buildRemoteViews
-import androidx.glance.adaptive.appwidget.components.setCornerRadius
 import androidx.glance.adaptive.appwidget.components.setOptionalText
 import androidx.glance.adaptive.appwidget.components.setSlot
 import androidx.glance.adaptive.appwidget.components.setSpreadSlot
@@ -176,7 +175,6 @@ private fun matrixCard(taps: RemoteViewsActions, card: ResolvedMatrixCard): Remo
 
     val padding = card.padding.toPx(density)
     views.setViewPadding(android.R.id.background, padding, padding, padding, padding)
-    card.cornerRadius?.let { views.setCornerRadius(android.R.id.background, it) }
 
     val hasHeader =
         !(rail != null && rail.hideHeader) &&

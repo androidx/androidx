@@ -17,8 +17,11 @@
 package androidx.glance.adaptive.appwidget.components.list
 
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.Resources
 import android.net.Uri
 import androidx.compose.remote.core.operations.layout.modifiers.HostActionOperation
+import androidx.glance.adaptive.appwidget.R
 import androidx.glance.adaptive.appwidget.components.RemoteComposeActions
 import androidx.glance.adaptive.appwidget.components.RenderedDocument
 import androidx.glance.adaptive.appwidget.components.TEST_VECTOR_GLYPH
@@ -48,6 +51,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests for [ItemList.Content] in RemoteCompose. */
 @Suppress("RestrictedApiAndroidX")
@@ -558,6 +562,93 @@ class RemoteComposeListTest {
         assertThat(narrowCaptured.hasAccessibilityDescription("Video")).isTrue()
     }
 
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun itemCards_clipCornersUsingSystemInnerRadiusAndFallback() = runTest {
+        assertThat(
+                context.resources.getDimension(
+                    R.dimen.glance_adaptive_appwidget_remoteviews_inner_corner_radius
+                )
+            )
+            .isWithin(0.5f)
+            .of(context.resources.getDimension(android.R.dimen.system_app_widget_inner_radius))
+
+        val density = context.resources.displayMetrics.density
+        val compactStyles =
+            listOf(
+                ListItemStyle.Default,
+                ListItemStyle.Focused,
+                ListItemStyle.Neutral,
+                ListItemStyle.Outlined,
+            )
+        for (style in compactStyles) {
+            val item = listOf(compactListItem("Item", style = style))
+            val rounded =
+                renderList(
+                    items = item,
+                    widthDp = 176,
+                    heightDp = 88,
+                    layoutMode = ItemListLayoutMode.ExpandSingle,
+                    captureContext = contextWithInnerCornerRadius(20f * density),
+                )
+            val sharp =
+                renderList(
+                    items = item,
+                    widthDp = 176,
+                    heightDp = 88,
+                    layoutMode = ItemListLayoutMode.ExpandSingle,
+                    captureContext = contextWithInnerCornerRadius(1f * density),
+                )
+            // At xhdpi (2.0), pixel (4, 4) lies outside a 20 dp (40 px) corner arc but inside a
+            // 1 dp (2 px) corner arc.
+            assertThat(rounded.bitmap.getPixel(4, 4)).isEqualTo(0)
+            assertThat(sharp.bitmap.getPixel(4, 4)).isNotEqualTo(0)
+        }
+
+        for (style in listOf(ListItemStyle.Default, ListItemStyle.Outlined)) {
+            val detail =
+                listOf(
+                    ListItem.DetailCard(
+                        title = TemplateText("Notes"),
+                        body = TemplateText("Details"),
+                        style = style,
+                    )
+                )
+            val rounded =
+                renderList(
+                    items = detail,
+                    widthDp = 176,
+                    heightDp = 88,
+                    layoutMode = ItemListLayoutMode.ExpandSingle,
+                    captureContext = contextWithInnerCornerRadius(20f * density),
+                )
+            val sharp =
+                renderList(
+                    items = detail,
+                    widthDp = 176,
+                    heightDp = 88,
+                    layoutMode = ItemListLayoutMode.ExpandSingle,
+                    captureContext = contextWithInnerCornerRadius(1f * density),
+                )
+            assertThat(rounded.bitmap.getPixel(4, 4)).isEqualTo(0)
+            assertThat(sharp.bitmap.getPixel(4, 4)).isNotEqualTo(0)
+        }
+
+        // When the resolved inner corner radius is unavailable (0), fall back to
+        // ListDefaults.ItemCornerRadius (16 dp = 32 px at xhdpi): (8, 8) lies outside a 32 px
+        // arc while (12, 12) lies inside it.
+        val fallback =
+            renderList(
+                items = listOf(compactListItem("Fallback", style = ListItemStyle.Default)),
+                widthDp = 176,
+                heightDp = 88,
+                layoutMode = ItemListLayoutMode.ExpandSingle,
+                captureContext = contextWithInnerCornerRadius(0f),
+            )
+        assertThat(fallback.bitmap.getPixel(8, 8)).isEqualTo(0)
+        assertThat(fallback.bitmap.getPixel(12, 12)).isNotEqualTo(0)
+    }
+
     private suspend fun renderList(
         items: List<ListItem>,
         widthDp: Int = 264,
@@ -567,6 +658,7 @@ class RemoteComposeListTest {
         layoutMode: ItemListLayoutMode = ItemListLayoutMode.Default,
         showTertiaryText: Boolean = false,
         widgetName: String? = null,
+        captureContext: Context = context,
     ): RenderedDocument {
         val list =
             ItemList(
@@ -575,8 +667,36 @@ class RemoteComposeListTest {
                 showTertiaryText = showTertiaryText,
                 layoutMode = layoutMode,
             )
-        return captureAndRender(context, widthDp = widthDp, heightDp = heightDp) {
+        return captureAndRender(
+            context = context,
+            widthDp = widthDp,
+            heightDp = heightDp,
+            captureContext = captureContext,
+        ) {
             list.Content(taps = RemoteComposeActions(widgetName = widgetName), tiers = tiers)
         }
     }
+
+    private fun contextWithInnerCornerRadius(radiusPx: Float): Context =
+        object : ContextWrapper(context) {
+            @Suppress("DEPRECATION")
+            private val wrappedResources =
+                object :
+                    Resources(
+                        context.resources.assets,
+                        context.resources.displayMetrics,
+                        context.resources.configuration,
+                    ) {
+                    override fun getDimension(id: Int): Float =
+                        if (
+                            id == R.dimen.glance_adaptive_appwidget_remoteviews_inner_corner_radius
+                        ) {
+                            radiusPx
+                        } else {
+                            context.resources.getDimension(id)
+                        }
+                }
+
+            override fun getResources(): Resources = wrappedResources
+        }
 }

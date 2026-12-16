@@ -713,6 +713,29 @@ class RemoteComposeMatrixRendererTest {
         assertThat(rendered.captured.bytes).isNotEmpty()
     }
 
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun card_clipsCornersUsingSystemBackgroundRadius() = runTest {
+        val density = context.resources.displayMetrics.density
+        val rounded =
+            render(
+                MatrixCardContent(),
+                Dimensions(176, 88),
+                captureContext = contextWithSystemBackgroundRadius(24f * density),
+            )
+        val sharp =
+            render(
+                MatrixCardContent(),
+                Dimensions(176, 88),
+                captureContext = contextWithSystemBackgroundRadius(1f * density),
+            )
+        val expectedBackground = context.getColor(android.R.color.system_accent2_50)
+        // At xhdpi (2.0), pixel (4, 4) lies outside a 24 dp (48 px) corner arc but inside a 1 dp
+        // (2 px) corner arc.
+        assertThat(rounded.bitmap.getPixel(4, 4)).isEqualTo(0)
+        assertThat(sharp.bitmap.getPixel(4, 4)).isEqualTo(expectedBackground)
+    }
+
     private suspend fun render(
         content: MatrixContent,
         dimensions: Dimensions,
@@ -753,6 +776,27 @@ class RemoteComposeMatrixRendererTest {
                     ) {
                     override fun getColor(id: Int, theme: Theme?): Int =
                         colors[id] ?: context.resources.getColor(id, theme)
+                }
+
+            override fun getResources(): Resources = wrappedResources
+        }
+
+    private fun contextWithSystemBackgroundRadius(radiusPx: Float): Context =
+        object : ContextWrapper(context) {
+            @Suppress("DEPRECATION")
+            private val wrappedResources =
+                object :
+                    Resources(
+                        context.resources.assets,
+                        context.resources.displayMetrics,
+                        context.resources.configuration,
+                    ) {
+                    override fun getDimension(id: Int): Float =
+                        if (id == android.R.dimen.system_app_widget_background_radius) {
+                            radiusPx
+                        } else {
+                            context.resources.getDimension(id)
+                        }
                 }
 
             override fun getResources(): Resources = wrappedResources
