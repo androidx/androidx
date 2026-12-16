@@ -35,6 +35,8 @@ internal object CodegenExprUtils {
     fun cleanSchemaIdentifier(name: String): String =
         name.replace("[0..n]", "Array").replace("[", "_").replace("]", "").replace(".", "_")
 
+    fun escapeBlockComment(s: String): String = s.replace("/*", "/ *").replace("*/", "* /")
+
     /**
      * Minimum number of wire bytes required to encode a single element of [elemType]. When [schema]
      * is provided, recursively computes the exact minimum wire size of struct elements from their

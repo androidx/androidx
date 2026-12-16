@@ -150,11 +150,20 @@ public sealed interface OperationNode : DocumentNode {
     }
 
     public companion object {
-        /** Reads and parses an [OperationNode] from [buffer] matching [opcode]. */
-        internal fun read(
+        /**
+         * Reads an [OperationNode] from [buffer] matching [opcode].
+         *
+         * @param opcode wire opcode to decode
+         * @param buffer source wire buffer
+         * @param apiLevel protocol API level
+         * @param extensions registry for extended opcodes
+         * @return decoded node, or null if unknown
+         */
+        public fun read(
             opcode: Int,
             buffer: WireBuffer,
             apiLevel: Int = 8,
+            extensions: RemoteExtensionRegistry = RemoteExtensionRegistry.EMPTY,
         ): OperationNode? =
             when (opcode) {
                 0 -> HeaderNode.read(buffer, apiLevel)
@@ -168,8 +177,30 @@ public sealed interface OperationNode : DocumentNode {
                 183 -> BitmapTextMeasureNode.read(buffer, apiLevel)
                 214 -> ContainerEndNode.read(buffer, apiLevel)
                 242 -> TextStyleNode.read(buffer, apiLevel)
-                else -> null
+                else -> extensions.readOperation(opcode, buffer, apiLevel)
             }
+
+        /**
+         * Reads the next opcode and [OperationNode] from [buffer].
+         *
+         * @param buffer source wire buffer
+         * @param apiLevel protocol API level
+         * @param extensions registry for extended opcodes
+         * @return decoded node for the next wire opcode
+         */
+        public fun readNext(
+            buffer: WireBuffer,
+            apiLevel: Int = 8,
+            extensions: RemoteExtensionRegistry = RemoteExtensionRegistry.EMPTY,
+        ): OperationNode {
+            val opcode = RemoteExtensionRegistry.readOpcode(buffer)
+            return read(opcode, buffer, apiLevel, extensions)
+                ?: throw IllegalArgumentException(
+                    if (opcode >= 256)
+                        "Unknown extended opcode 0x${opcode.toString(16)} (vendor=0x${(opcode ushr 16).toString(16)}, local=0x${(opcode and 0xFFFF).toString(16)}); register it via RemoteExtensionRegistry.of(...)"
+                    else "Unknown opcode: $opcode"
+                )
+        }
     }
 }
 
@@ -1472,6 +1503,114 @@ private fun floatArrayRawHashCode(a: FloatArray?): Int {
     return result
 }
 
+/** Represents a vendor-defined [OperationNode] with an extended opcode. */
+public interface ExtensionOperationNode : OperationNode {
+    public val vendorId: Int
+        get() = opcode ushr 16
+
+    public val localId: Int
+        get() = opcode and 0xFFFF
+
+    public val extensionNamespace: String
+
+    /** Writes the operation payload after the opcode into [buffer] at [targetApiLevel]. */
+    public fun writePayload(buffer: WireBuffer, targetApiLevel: Int = 8)
+}
+
+/** Registers decoders and metadata for a single vendor extension module. */
+public interface RemoteExtensionModule {
+    public val vendorId: Int
+    public val namespace: String
+    public val version: Int
+    public val supportedOpcodes: Set<Int>
+
+    /** Decodes [opcode] from [buffer] at [apiLevel], or returns null if unhandled. */
+    public fun readOperation(
+        opcode: Int,
+        buffer: WireBuffer,
+        apiLevel: Int,
+    ): ExtensionOperationNode?
+}
+
+/** Dispatches extended wire opcodes to registered [RemoteExtensionModule] instances. */
+public class RemoteExtensionRegistry
+private constructor(private val modules: Map<Int, RemoteExtensionModule>) {
+    /** Decodes [opcode] from [buffer] at [apiLevel] using the matching vendor module. */
+    public fun readOperation(
+        opcode: Int,
+        buffer: WireBuffer,
+        apiLevel: Int = 8,
+    ): ExtensionOperationNode? = modules[opcode ushr 16]?.readOperation(opcode, buffer, apiLevel)
+
+    /** Builds an immutable [RemoteExtensionRegistry]. */
+    public class Builder {
+        private val modules = LinkedHashMap<Int, RemoteExtensionModule>()
+
+        /** Registers [module] under its vendor ID and returns this builder. */
+        public fun register(module: RemoteExtensionModule): Builder {
+            require(module.vendorId in 1..0x7FFE) {
+                "vendorId out of range (1..0x7FFE): ${module.vendorId}"
+            }
+            require(module.vendorId !in modules) {
+                "Duplicate vendorId: 0x${module.vendorId.toString(16)}"
+            }
+            for (op in module.supportedOpcodes) require(
+                (op ushr 16) == module.vendorId && (op and 0xFFFF) != 0
+            ) {
+                "Opcode 0x${op.toUInt().toString(16)} does not match " +
+                    "vendorId 0x${module.vendorId.toString(16)}"
+            }
+            modules[module.vendorId] = module
+            return this
+        }
+
+        /** Returns a [RemoteExtensionRegistry] containing all registered modules. */
+        public fun build(): RemoteExtensionRegistry =
+            if (modules.isEmpty()) EMPTY else RemoteExtensionRegistry(LinkedHashMap(modules))
+    }
+
+    public companion object {
+        /** Holds an empty registry with no registered extension modules. */
+        public val EMPTY: RemoteExtensionRegistry = RemoteExtensionRegistry(emptyMap())
+
+        /** Creates a registry containing [modules]. */
+        public fun of(vararg modules: RemoteExtensionModule): RemoteExtensionRegistry =
+            if (modules.isEmpty()) EMPTY
+            else Builder().apply { modules.forEach(::register) }.build()
+
+        /** Returns whether [opcode] is a valid canonical extended opcode. */
+        public fun isValidExtendedOpcode(opcode: Int): Boolean =
+            opcode >= 256 &&
+                opcode < 0x7FFF0000 &&
+                ((opcode ushr 16) == 0 || (opcode and 0xFFFF) != 0)
+
+        /** Reads a single-byte or escaped 32-bit opcode from [buffer]. */
+        public fun readOpcode(buffer: WireBuffer): Int {
+            require(buffer.remaining() >= 1) { "Truncated opcode" }
+            val first = buffer.readByte() and 0xFF
+            if (first != 0xFF) return first
+            require(buffer.remaining() >= 4) { "Truncated extended opcode" }
+            return buffer.readInt().also {
+                require(isValidExtendedOpcode(it)) {
+                    "Invalid extended opcode: 0x${it.toUInt().toString(16)}"
+                }
+            }
+        }
+
+        /** Writes a single-byte or escaped 32-bit [opcode] into [buffer]. */
+        public fun writeOpcode(buffer: WireBuffer, opcode: Int) {
+            if (opcode in 0..254) buffer.writeByte(opcode)
+            else {
+                require(isValidExtendedOpcode(opcode)) {
+                    "Invalid extended opcode: 0x${opcode.toUInt().toString(16)}"
+                }
+                buffer.writeByte(0xFF)
+                buffer.writeInt(opcode)
+            }
+        }
+    }
+}
+
 === KOTLIN WRITER (RemoteDocumentWriter.kt) ===
 /*
  * Copyright 2026 The Android Open Source Project
@@ -1618,6 +1757,13 @@ internal fun OperationNode.write(
         is BitmapTextMeasureNode -> this.write(buffer, targetApiLevel)
         is ContainerEndNode -> this.write(buffer, targetApiLevel)
         is TextStyleNode -> this.write(buffer, targetApiLevel)
+        is ExtensionOperationNode -> {
+            require(RemoteExtensionRegistry.isValidExtendedOpcode(opcode)) {
+                "Invalid extension opcode: 0x${opcode.toUInt().toString(16)}"
+            }
+            RemoteExtensionRegistry.writeOpcode(buffer, opcode)
+            writePayload(buffer, targetApiLevel)
+        }
         else -> error("Unsupported OperationNode: ${this::class.java.name}")
     }
 }
@@ -2089,6 +2235,9 @@ public interface RemoteOperationSink {
         fontSize: MaybeVariableFloat? = null,
         fontAxis: IntArray? = null,
     )
+
+    /** Emits an [ExtensionOperationNode] into this sink. */
+    public fun extension(node: ExtensionOperationNode)
 }
 
 /**
@@ -2179,6 +2328,10 @@ public open class ForwardingOperationSink(protected val downstream: RemoteOperat
     ) {
         downstream.textStyle(id, fontSize, fontAxis)
     }
+
+    override fun extension(node: ExtensionOperationNode) {
+        downstream.extension(node)
+    }
 }
 
 /** Replays this [OperationNode] into [sink] without manual `when` dispatch in callers. */
@@ -2200,6 +2353,7 @@ public fun OperationNode.emitTo(sink: RemoteOperationSink) {
             sink.bitmapTextMeasure(id, glyphSpacing, textId, bitmapFontId, type)
         is ContainerEndNode -> sink.containerEnd()
         is TextStyleNode -> sink.textStyle(id, fontSize, fontAxis)
+        is ExtensionOperationNode -> sink.extension(this)
         else -> error("Unsupported OperationNode: ${this::class.java.name}")
     }
 }
@@ -2234,7 +2388,11 @@ public class WireBufferOperationSink(
 
     private fun validateOpcode(opcode: Int, operationName: String) {
         val allowed = supportedOpcodes
-        if (allowed != null && opcode !in allowed) {
+        if (
+            allowed != null &&
+                opcode !in allowed &&
+                (!RemoteExtensionRegistry.isValidExtendedOpcode(opcode) || 0xFF !in allowed)
+        ) {
             throw IllegalArgumentException(
                 "Operation $operationName (opcode=$opcode) is not supported by active profile"
             )
@@ -2395,6 +2553,15 @@ public class WireBufferOperationSink(
         validateOpcode(TextStyleNode.OPCODE, "TextStyle")
         writeTextStyleOperation(buffer, targetApiLevel, id, fontSize, fontAxis)
     }
+
+    override fun extension(node: ExtensionOperationNode) {
+        require(RemoteExtensionRegistry.isValidExtendedOpcode(node.opcode)) {
+            "Invalid extension opcode: 0x${node.opcode.toUInt().toString(16)}"
+        }
+        validateOpcode(node.opcode, node.operationName)
+        RemoteExtensionRegistry.writeOpcode(buffer, node.opcode)
+        node.writePayload(buffer, targetApiLevel)
+    }
 }
 
 /**
@@ -2423,7 +2590,11 @@ public class NodeListOperationSink(
 
     private fun validateOpcode(opcode: Int, operationName: String) {
         val allowed = supportedOpcodes
-        if (allowed != null && opcode !in allowed) {
+        if (
+            allowed != null &&
+                opcode !in allowed &&
+                (!RemoteExtensionRegistry.isValidExtendedOpcode(opcode) || 0xFF !in allowed)
+        ) {
             throw IllegalArgumentException(
                 "Operation $operationName (opcode=$opcode) is not supported by active profile"
             )
@@ -2439,6 +2610,11 @@ public class NodeListOperationSink(
 
     /** Validates and appends an existing [node] directly to [nodes]. */
     public fun appendNode(node: DocumentNode) {
+        if (node is ExtensionOperationNode) {
+            require(RemoteExtensionRegistry.isValidExtendedOpcode(node.opcode)) {
+                "Invalid extension opcode: 0x${node.opcode.toUInt().toString(16)}"
+            }
+        }
         if (node is OperationNode) {
             validateOpcode(node.opcode, node.operationName)
         }
@@ -2554,6 +2730,10 @@ public class NodeListOperationSink(
     ) {
         validateOpcode(TextStyleNode.OPCODE, "TextStyle")
         mutableNodes.add(TextStyleNode(id = id, fontSize = fontSize, fontAxis = fontAxis))
+    }
+
+    override fun extension(node: ExtensionOperationNode) {
+        appendNode(node)
     }
 }
 

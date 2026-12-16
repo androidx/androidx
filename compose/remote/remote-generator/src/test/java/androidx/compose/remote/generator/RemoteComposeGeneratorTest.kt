@@ -2327,6 +2327,7 @@ class RemoteComposeGeneratorTest {
                 private val out = ByteArrayOutputStream()
                 private var count = 0
 
+                public fun remaining(): Int = 0
                 public fun readByte(): Int = 0
                 public fun readShort(): Int = 0
                 public fun readInt(): Int = 0

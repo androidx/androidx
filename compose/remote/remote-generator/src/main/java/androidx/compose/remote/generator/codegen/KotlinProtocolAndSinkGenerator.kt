@@ -183,6 +183,9 @@ internal class KotlinProtocolAndSinkGenerator(private val schema: OperationSchem
                 .addStatement("result.add(opcode)")
                 .endControlFlow()
                 .endControlFlow()
+                .beginControlFlow("if (apiLevel >= 7 && (profiles and PROFILE_OEM) != 0)")
+                .addStatement("result.add(0xFF)")
+                .endControlFlow()
                 .addStatement("return result")
                 .build()
 
@@ -746,6 +749,11 @@ internal class KotlinProtocolAndSinkGenerator(private val schema: OperationSchem
                 }
             }
         }
+        builder.addFunction(
+            extensionSinkFun(KModifier.PUBLIC, KModifier.ABSTRACT) {
+                addKdoc("%L", "Emits an [ExtensionOperationNode] into this sink.")
+            }
+        )
         return builder.build()
     }
 
@@ -908,6 +916,9 @@ internal class KotlinProtocolAndSinkGenerator(private val schema: OperationSchem
             fnBuilder.addStatement("downstream.%L(%L)", methodName, callArgs)
             builder.addFunction(fnBuilder.build())
         }
+        builder.addFunction(
+            extensionSinkFun(KModifier.OVERRIDE) { addStatement("downstream.extension(node)") }
+        )
 
         return builder.build()
     }
@@ -943,6 +954,10 @@ internal class KotlinProtocolAndSinkGenerator(private val schema: OperationSchem
                         args,
                     )
                 }
+                addStatement(
+                    "is %T -> sink.extension(this)",
+                    KotlinGenerator.EXTENSION_OPERATION_NODE_CLASS,
+                )
                 addStatement(
                     "else -> error(%L)",
                     "\"Unsupported OperationNode: \${this::class.java.name}\"",
@@ -1167,6 +1182,21 @@ internal class KotlinProtocolAndSinkGenerator(private val schema: OperationSchem
             fnBuilder.addStatement("write%LOperation(%L)", op.name, callArgs.joinToString(", "))
             builder.addFunction(fnBuilder.build())
         }
+        builder.addFunction(
+            extensionSinkFun(KModifier.OVERRIDE) {
+                addStatement(
+                    "require(%T.isValidExtendedOpcode(node.opcode)) { %L }",
+                    KotlinGenerator.REMOTE_EXTENSION_REGISTRY_CLASS,
+                    "\"Invalid extension opcode: 0x\${node.opcode.toUInt().toString(16)}\"",
+                )
+                addStatement("validateOpcode(node.opcode, node.operationName)")
+                addStatement(
+                    "%T.writeOpcode(buffer, node.opcode)",
+                    KotlinGenerator.REMOTE_EXTENSION_REGISTRY_CLASS,
+                )
+                addStatement("node.writePayload(buffer, targetApiLevel)")
+            }
+        )
 
         return builder.build()
     }
@@ -1273,6 +1303,16 @@ internal class KotlinProtocolAndSinkGenerator(private val schema: OperationSchem
                         )
                         .addModifiers(KModifier.PUBLIC)
                         .addParameter("node", KotlinGenerator.DOCUMENT_NODE_CLASS)
+                        .beginControlFlow(
+                            "if (node is %T)",
+                            KotlinGenerator.EXTENSION_OPERATION_NODE_CLASS,
+                        )
+                        .addStatement(
+                            "require(%T.isValidExtendedOpcode(node.opcode)) { %L }",
+                            KotlinGenerator.REMOTE_EXTENSION_REGISTRY_CLASS,
+                            "\"Invalid extension opcode: 0x\${node.opcode.toUInt().toString(16)}\"",
+                        )
+                        .endControlFlow()
                         .beginControlFlow("if (node is %T)", KotlinGenerator.OPERATION_NODE_CLASS)
                         .addStatement("validateOpcode(node.opcode, node.operationName)")
                         .endControlFlow()
@@ -1327,9 +1367,22 @@ internal class KotlinProtocolAndSinkGenerator(private val schema: OperationSchem
             fnBuilder.addStatement("mutableNodes.add(%T(%L))", nodeClass, ctorArgs)
             builder.addFunction(fnBuilder.build())
         }
+        builder.addFunction(
+            extensionSinkFun(KModifier.OVERRIDE) { addStatement("appendNode(node)") }
+        )
 
         return builder.build()
     }
+
+    private fun extensionSinkFun(
+        vararg modifiers: KModifier,
+        block: FunSpec.Builder.() -> Unit,
+    ): FunSpec =
+        FunSpec.builder("extension")
+            .addModifiers(*modifiers)
+            .addParameter("node", KotlinGenerator.EXTENSION_OPERATION_NODE_CLASS)
+            .apply(block)
+            .build()
 
     private fun buildValidateOpcodeFunSpec(): FunSpec =
         FunSpec.builder("validateOpcode")
@@ -1337,7 +1390,11 @@ internal class KotlinProtocolAndSinkGenerator(private val schema: OperationSchem
             .addParameter("opcode", INT)
             .addParameter("operationName", STRING)
             .addStatement("val allowed = supportedOpcodes")
-            .beginControlFlow("if (allowed != null && opcode !in allowed)")
+            .beginControlFlow(
+                "if (allowed != null && opcode !in allowed && " +
+                    "(!%T.isValidExtendedOpcode(opcode) || 0xFF !in allowed))",
+                KotlinGenerator.REMOTE_EXTENSION_REGISTRY_CLASS,
+            )
             .addStatement(
                 "throw %T(%L)",
                 IllegalArgumentException::class,

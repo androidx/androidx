@@ -17,8 +17,14 @@
 package androidx.compose.remote.generator
 
 import androidx.compose.remote.generator.RemoteSerializationCodeGenerator as Gen
+import androidx.compose.remote.generator.codegen.KotlinGenerator
 import androidx.kruth.assertThat
 import androidx.kruth.assertWithMessage
+import java.io.File
+import java.lang.reflect.InvocationTargetException
+import java.net.URLClassLoader
+import java.nio.file.Files
+import java.util.concurrent.TimeUnit.SECONDS
 import kotlin.test.assertFailsWith
 import org.junit.Test
 
@@ -27,11 +33,23 @@ class OemExtensionCodegenTest {
     // region Shared fixture & helpers
 
     private val base: OperationSchema by lazy { Gen.loadBundledSchema() }
+    private val acme by lazy { JsonSchemaParser.parseExtension(ACME_JSON, base) }
     private val bundledCoreText: String by lazy {
         checkNotNull(Gen::class.java.getResourceAsStream("/schema/operations.json"))
             .bufferedReader()
             .use { it.readText() }
     }
+
+    private fun coreSubset(vararg names: String): OperationSchema =
+        OperationSchema(
+            base.schemaVersion,
+            base.targetApiLevel,
+            base.types,
+            base.categories,
+            names.map { checkNotNull(base.operationsByName[it]) },
+            structs = base.structs.filterKeys { it == "HeaderProperty" },
+            idEncoding = base.idEncoding,
+        )
 
     private fun extJson(
         vid: String = "\"0x1234\"",
@@ -41,6 +59,22 @@ class OemExtensionCodegenTest {
     ): String =
         """{"vendorId":$vid,"namespace":"com.acme.remote","prefix":"Acme","version":1$extra,""" +
             """"structs":$structs,"operations":$ops}"""
+
+    private fun withTempDir(prefix: String, block: (File) -> Unit) {
+        val dir = Files.createTempDirectory(prefix).toFile()
+        try {
+            block(dir)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    private fun runChecked(cmd: List<String>, workDir: File? = null, label: String): String {
+        val p = ProcessBuilder(cmd).redirectErrorStream(true).directory(workDir).start()
+        val out = p.inputStream.bufferedReader().readText()
+        check(p.waitFor(60, SECONDS) && p.exitValue() == 0) { "$label failed:\n$out" }
+        return out
+    }
 
     private companion object {
         val ACME_JSON =
@@ -224,6 +258,260 @@ class OemExtensionCodegenTest {
             JsonSchemaParser.parseExtension(extJson("0"), base)
         }
     }
+
+    // endregion
+
+    // region Section 2: Kotlin
+
+    @Test
+    fun kotlin_twoStageStrictCompileAndRuntime() =
+        withTempDir("oem-kt") { dir ->
+            val ktGen =
+                KotlinGenerator(
+                    coreSubset("Header", "DrawCircle", "ContainerEnd", "Skip", "PatternDefine")
+                )
+            val kcp = checkNotNull(System.getProperty("remote.generator.kotlinCompilerClasspath"))
+            val java = File(System.getProperty("java.home"), "bin/java").absolutePath
+            val baseCp = System.getProperty("java.class.path")
+            val sep = File.pathSeparator
+
+            fun kc(tag: String, cp: String, strict: Boolean, src: Map<String, String>): File {
+                val out = File(dir, "$tag.jar")
+                val sd = File(dir, "s-$tag").apply { mkdirs() }
+                val files = src.map { (n, c) -> File(sd, n).apply { writeText(c) }.absolutePath }
+                val head = listOf(java, "-cp", kcp, "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler")
+                val opts = listOf("-d", "$out", "-classpath", cp, "-no-stdlib", "-no-reflect")
+                val extra = if (strict) listOf("-Xexplicit-api=strict") else emptyList()
+                runChecked(head + opts + extra + files, label = "kotlinc $tag")
+                return out
+            }
+
+            val stubs =
+                """
+                package androidx.compose.remote.document
+                import java.io.ByteArrayOutputStream; import java.nio.ByteBuffer
+                @JvmInline public value class MaybeVariableFloat(public val rawBits: Int) {
+                    public val isVariable: Boolean get() = false
+                    public val variableId: Int get() = rawBits and 0x3FFFFF
+                    public fun toFloat(): Float = Float.fromBits(rawBits)
+                    public companion object {
+                        public fun fromRawBits(bits: Int): MaybeVariableFloat =
+                            MaybeVariableFloat(bits)
+                        public fun fromFloat(v: Float): MaybeVariableFloat =
+                            MaybeVariableFloat(v.toRawBits())
+                        public fun literal(v: Float): MaybeVariableFloat =
+                            MaybeVariableFloat(v.toRawBits())
+                        public fun variable(id: Int): MaybeVariableFloat = MaybeVariableFloat(id)
+                    }
+                }
+                public class WireBuffer(bytes: ByteArray? = null) {
+                    private val out = ByteArrayOutputStream()
+                    private val data: ByteArray = bytes ?: ByteArray(0)
+                    public var index: Int = 0
+                    private fun b(): ByteArray = if (out.size() > 0) out.toByteArray() else data
+                    public fun remaining(): Int = b().size - index
+                    public fun size(): Int = b().size
+                    public fun cloneBytes(): ByteArray = b().copyOf()
+                    public fun start(op: Int): Unit = writeByte(op)
+                    public fun writeByte(v: Int): Unit = out.write(v and 0xFF)
+                    public fun writeShort(v: Int) { writeByte(v ushr 8); writeByte(v) }
+                    public fun writeInt(v: Int) {
+                        for (s in 24 downTo 0 step 8) writeByte(v ushr s)
+                    }
+                    public fun writeLong(v: Long) {
+                        writeInt((v ushr 32).toInt())
+                        writeInt(v.toInt())
+                    }
+                    public fun writeFloat(v: Float): Unit = writeInt(v.toRawBits())
+                    public fun writeBoolean(v: Boolean): Unit = writeByte(if (v) 1 else 0)
+                    public fun writeBuffer(v: ByteArray) { writeInt(v.size); out.write(v) }
+                    public fun writeUTF8(v: String): Unit = writeBuffer(v.toByteArray())
+                    public fun write(v: ByteArray): Unit = out.write(v)
+                    public fun overwriteInt(pos: Int, v: Int) {}
+                    public fun skip(n: Int) { index += n }
+                    public fun readByte(): Int = b()[index++].toInt()
+                    public fun readUnsignedByte(): Int = readByte() and 0xFF
+                    public fun readShort(): Int =
+                        ((readUnsignedByte() shl 8) or readUnsignedByte()).toShort().toInt()
+                    public fun readUnsignedShort(): Int =
+                        (readUnsignedByte() shl 8) or readUnsignedByte()
+                    public fun readInt(): Int =
+                        ByteBuffer.wrap(b(), index, 4).int.also { index += 4 }
+                    public fun readLong(): Long =
+                        ByteBuffer.wrap(b(), index, 8).long.also { index += 8 }
+                    public fun readFloat(): Float = Float.fromBits(readInt())
+                    public fun readBoolean(): Boolean = readUnsignedByte() != 0
+                    public fun readBytes(n: Int): ByteArray =
+                        b().copyOfRange(index, index + n).also { index += n }
+                    public fun readBuffer(): ByteArray = readBytes(readInt())
+                    public fun readUTF8(max: Int = 0): String = String(readBuffer())
+                    public companion object { public fun counting(): WireBuffer = WireBuffer() }
+                }
+                public data class DocumentHeader(
+                    public val apiLevel: Int,
+                    public val properties: Map<Short, Any> = emptyMap(),
+                ) {
+                    public fun write(b: WireBuffer, t: Int) {}
+                    public companion object {
+                        public const val COMPRESS: Short = 1
+                        public const val COMPRESSION_DEFLATE: Int = 1
+                    }
+                }
+                public class RemoteDocument(
+                    public val header: DocumentHeader,
+                    public val nodes: List<DocumentNode>,
+                )
+                internal fun visitDeclaredId(id: Int, a: (Int) -> Unit) {}
+                internal fun visitIntArrayIds(arr: IntArray, a: (Int) -> Unit) {}
+                internal fun visitMaybeVariableFloat(v: MaybeVariableFloat, a: (Int) -> Unit) {}
+                internal fun remapDeclaredId(id: Int, t: (Int) -> Int): Int = id
+                internal fun remapIntArrayIds(arr: IntArray, t: (Int) -> Int): IntArray = arr
+                internal fun remapMaybeVariableFloat(
+                    v: MaybeVariableFloat,
+                    t: (Int) -> Int,
+                ): MaybeVariableFloat = v
+                """
+                    .trimIndent()
+            val harness =
+                """
+                package com.acme.remote
+                import androidx.compose.remote.document.*
+                object Harness {
+                    private fun expectIae(block: () -> Unit) {
+                        val e = runCatching(block).exceptionOrNull()
+                        check(e is IllegalArgumentException) { "Expected IAE, got ${'$'}e" }
+                    }
+                    @JvmStatic fun run() {
+                        val nan42 = -0x800000 or 42
+                        val rich = AcmeRichNode(
+                            id = 10, target = 20, compId = 30, mutId = 40, s = -3, b = 7, l = 99L,
+                            f = 1.5f, flag = true, label = "hi", blob = byteArrayOf(1, 2),
+                            valOrId = MaybeVariableFloat.fromRawBits(nan42), tint = 0x11223344,
+                            pt = AcmePoint(1f, 2f),
+                            ints = intArrayOf(4, 5),
+                            shorts = shortArrayOf(6),
+                            floats = floatArrayOf(7.5f),
+                            varFloats = floatArrayOf(Float.fromBits(nan42)),
+                            n = 2, counted = intArrayOf(8, 9), pts = listOf(AcmePoint(3f, 4f)),
+                        )
+                        val nodes =
+                            listOf<OperationNode>(
+                                AcmePingNode(),
+                                rich,
+                                AcmeBeginNode(5),
+                                AcmeEndNode(),
+                            )
+                        val buf = WireBuffer()
+                        val ws = WireBufferOperationSink(buf)
+                        nodes.forEach { it.emitTo(ws) }
+                        val raw = buf.cloneBytes()
+                        check(
+                            RemoteDocument(DocumentHeader(8), nodes)
+                                .toByteArray(8)
+                                .contentEquals(raw)
+                        )
+                        val reg = RemoteExtensionRegistry.of(AcmeExtensionModule)
+                        val r = WireBuffer(raw)
+                        check(nodes.map { OperationNode.readNext(r, 8, reg) } == nodes)
+                        val err =
+                            runCatching { OperationNode.readNext(WireBuffer(raw), 8) }
+                                .exceptionOrNull()
+                        check(
+                            err is IllegalArgumentException &&
+                                "RemoteExtensionRegistry" in err.message.orEmpty()
+                        )
+                        listOf(
+                                byteArrayOf(),
+                                byteArrayOf(-1, 0, 1),
+                                byteArrayOf(-1, 0, 0, 0, -1),
+                                byteArrayOf(-1, 0x7F, -1, 0, 0),
+                                byteArrayOf(-1, 0x12, 0x34, 0, 0),
+                            )
+                            .forEach { x ->
+                                expectIae { RemoteExtensionRegistry.readOpcode(WireBuffer(x)) }
+                            }
+                        val badNode = object : ExtensionOperationNode {
+                            override val opcode = 1; override val operationName = "Bad"
+                            override val profiles = listOf("oem")
+                            override val extensionNamespace = "com.acme.remote"
+                            override fun writePayload(buffer: WireBuffer, targetApiLevel: Int) {}
+                        }
+                        expectIae {
+                            RemoteDocument(DocumentHeader(8), listOf(badNode)).toByteArray(8)
+                        }
+                        expectIae { WireBufferOperationSink(WireBuffer()).extension(badNode) }
+                        expectIae { NodeListOperationSink().appendNode(badNode) }
+                        val oemOps = RcProfiles.supportedOpcodes(8, RcProfiles.PROFILE_OEM)
+                        val baseOps = RcProfiles.supportedOpcodes(8, RcProfiles.PROFILE_BASELINE)
+                        WireBufferOperationSink(WireBuffer(), supportedOpcodes = oemOps)
+                            .extension(AcmePingNode())
+                        NodeListOperationSink(supportedOpcodes = oemOps).apply {
+                            extension(AcmePingNode())
+                            check(this.nodes.size == 1)
+                        }
+                        expectIae {
+                            WireBufferOperationSink(WireBuffer(), supportedOpcodes = baseOps)
+                                .extension(AcmePingNode())
+                        }
+                        expectIae {
+                            NodeListOperationSink(supportedOpcodes = baseOps)
+                                .extension(AcmePingNode())
+                        }
+                        val ls = NodeListOperationSink()
+                        val fwd = object : ForwardingOperationSink(ls) {}
+                        fwd.extension(AcmePingNode()); rich.emitTo(fwd)
+                        check(ls.nodes == listOf<OperationNode>(AcmePingNode(), rich))
+                        val decl = mutableListOf<Int>()
+                        val ref = mutableListOf<Int>()
+                        val comp = mutableListOf<Int>()
+                        val mut = mutableListOf<Int>()
+                        rich.forEachDeclaredId { decl += it }
+                        rich.forEachReferencedId { ref += it }
+                        rich.forEachComponentId { comp += it }
+                        rich.forEachMutatedId { mut += it }
+                        check(
+                            decl == listOf(10) &&
+                                20 in ref &&
+                                42 in ref &&
+                                comp == listOf(30) &&
+                                mut == listOf(40)
+                        )
+                        val rm =
+                            rich.remapIds(onDeclaredId = { it + 1 }, onReferencedId = { it + 100 })
+                        check(
+                            rm.id == 11 &&
+                                rm.target == 120 &&
+                                (rm.valOrId.rawBits and 0x3FFFFF) == 142
+                        )
+                    }
+                }
+                """
+                    .trimIndent()
+
+            val coreSrc =
+                mapOf(
+                    "Stubs.kt" to stubs,
+                    "Ops.kt" to ktGen.generateAstNodes(),
+                    "Writer.kt" to ktGen.generateWriterNodes(),
+                    "Sink.kt" to ktGen.generateOperationSink(),
+                    "Protocol.kt" to KotlinGenerator(base).generateProtocolConstants(),
+                )
+            val coreJar = kc("core", baseCp, strict = true, coreSrc)
+            val extCode = ktGen.generateExtensionNodes(acme)
+            assertThat(extCode).doesNotContain("RemoteOperationSink")
+            assertThat(extCode).contains("/ * glob * /")
+            val extJar =
+                kc("ext", "$coreJar$sep$baseCp", true, mapOf("AcmeOperations.kt" to extCode))
+            val hJar = kc("h", "$coreJar$sep$extJar$sep$baseCp", false, mapOf("H.kt" to harness))
+            val urls = arrayOf(coreJar, extJar, hJar).map { it.toURI().toURL() }.toTypedArray()
+            URLClassLoader(urls, javaClass.classLoader).use { cl ->
+                try {
+                    cl.loadClass("com.acme.remote.Harness").getMethod("run").invoke(null)
+                } catch (e: InvocationTargetException) {
+                    throw e.targetException
+                }
+            }
+        }
 
     // endregion
 }
