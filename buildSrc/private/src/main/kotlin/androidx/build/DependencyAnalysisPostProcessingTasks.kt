@@ -20,7 +20,6 @@ import androidx.build.logging.TERMINAL_RED
 import androidx.build.logging.TERMINAL_RESET
 import androidx.build.uptodatedness.cacheEvenIfNoOutputs
 import com.autonomousapps.AbstractPostProcessingTask
-import com.autonomousapps.model.ModuleCoordinates
 import com.autonomousapps.model.ProjectAdvice
 import com.autonomousapps.model.ProjectCoordinates
 import com.google.gson.Gson
@@ -73,10 +72,9 @@ abstract class ReportDependencyAnalysisAdviceTask : AbstractPostProcessingTask()
 
         val advice =
             if (baselineAdvice != null) {
+                val baselineEntries = baselineAdvice.dependencyAdvice.toSet()
                 getIncrementalAdvice(
-                    projectAdvice.dependencyAdvice.filter {
-                        !baselineAdvice.dependencyAdvice.contains(it)
-                    }
+                    projectAdvice.dependencyAdvice.filter { it !in baselineEntries }
                 )
             } else {
                 getIncrementalAdvice(projectAdvice.dependencyAdvice)
@@ -127,7 +125,7 @@ abstract class ReportDependencyAnalysisAdviceTask : AbstractPostProcessingTask()
                 if (it.coordinates.type == "project") {
                     "project(${it.coordinates.identifier})"
                 } else {
-                    "'${it.coordinates.identifier}:${it.coordinates.resolvedVersion}'"
+                    "'${it.coordinates.identifier}'"
                 }
             if (isTransitiveDependencyAdvice) {
                 transitive.add("${it.toConfiguration}($identifier)")
@@ -203,16 +201,39 @@ internal fun Project.configureDependencyAnalysisPlugin() {
     dependencyAnalysisSubExtension.registerPostProcessingTask(reportDependencyAnalysisAdviceTask)
     dependencyAnalysisSubExtension.registerPostProcessingTask(updateDependencyAnalysisBaselineTask)
 
-    // Ignore advice for runTimeOnly, compileOnly or incorrect dependency configs
-    // since it affects downstream consumers
-    dependencyAnalysisSubExtension.issues { it.onIncorrectConfiguration { it.severity("ignore") } }
-    dependencyAnalysisSubExtension.issues { it.onRuntimeOnly { it.severity("ignore") } }
-    dependencyAnalysisSubExtension.issues { it.onCompileOnly { it.severity("ignore") } }
+    dependencyAnalysisSubExtension.issues { handler ->
+        // Delete an "ignore" line below to turn that advice on.
+
+        // Skips JS, Wasm and native source sets. DAGP does not support these yet.
+        handler.ignoreSourceSet(
+            "jsMain",
+            "jsTest",
+            "wasmJsMain",
+            "wasmJsTest",
+            "webMain",
+            "webTest",
+            "nativeMain",
+            "nativeTest",
+            "nonJvmMain",
+            "nonJvmTest",
+        )
+
+        handler.onUsedTransitiveDependencies { it.severity("ignore") }
+        handler.onUnusedAnnotationProcessors { it.severity("ignore") }
+        handler.onIncorrectConfiguration { it.severity("ignore") }
+        handler.onRuntimeOnly { it.severity("ignore") }
+        handler.onCompileOnly { it.severity("ignore") }
+        handler.onRedundantPlugins { it.severity("ignore") }
+        handler.onModuleStructure { it.severity("ignore") }
+        handler.onDuplicateClassWarnings { it.severity("ignore") }
+    }
 
     // Enable CI check for published libraries
-    if (androidXExtension.type.get() == SoftwareType.PUBLISHED_LIBRARY) {
-        addToBuildOnServer(reportDependencyAnalysisAdviceTask)
-    }
+    addToBuildOnServer(
+        isPublishedLibrary.map { published ->
+            if (published) listOf(reportDependencyAnalysisAdviceTask) else emptyList()
+        }
+    )
 }
 
 /**
@@ -232,7 +253,6 @@ internal data class DependencyAdvice(
 internal data class Coordinates(
     val type: String,
     val identifier: String,
-    val resolvedVersion: String?,
 )
 
 /** Convert advice reported by DAGP into format suitable for storing in baselines. */
@@ -247,19 +267,8 @@ internal fun ProjectAdvice.toAndroidxProjectAdvice(): AndroidxProjectAdvice {
                     } else {
                         "module"
                     }
-                val resolvedVersion =
-                    if (it.coordinates is ModuleCoordinates) {
-                        (it.coordinates as ModuleCoordinates).resolvedVersion
-                    } else {
-                        null
-                    }
                 DependencyAdvice(
-                    coordinates =
-                        Coordinates(
-                            identifier = it.coordinates.identifier,
-                            resolvedVersion = resolvedVersion,
-                            type = type,
-                        ),
+                    coordinates = Coordinates(type = type, identifier = it.coordinates.identifier),
                     fromConfiguration = it.fromConfiguration,
                     toConfiguration = it.toConfiguration,
                 )

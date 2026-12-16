@@ -1,0 +1,19 @@
+{
+  "projectPath": ":xr:arcore:arcore-runtime",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.activity:activity-ktx"
+      },
+      "fromConfiguration": "implementation"
+    },
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "org.jetbrains.kotlinx:kotlinx-coroutines-core"
+      },
+      "fromConfiguration": "api"
+    }
+  ]
+}

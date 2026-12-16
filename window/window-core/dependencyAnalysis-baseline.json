@@ -1,0 +1,26 @@
+{
+  "projectPath": ":window:window-core",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.annotation:annotation"
+      },
+      "fromConfiguration": "commonMainApi"
+    },
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.test:runner"
+      },
+      "fromConfiguration": "androidDeviceTestImplementation"
+    },
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "org.jetbrains.kotlinx:kotlinx-coroutines-core"
+      },
+      "fromConfiguration": "commonTestImplementation"
+    }
+  ]
+}

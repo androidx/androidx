@@ -4,105 +4,51 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.activity:activity",
-        "resolvedVersion": "1.9.3"
-      },
-      "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.annotation:annotation-experimental",
-        "resolvedVersion": "1.4.0"
-      },
-      "toConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.appcompat:appcompat",
-        "resolvedVersion": "1.2.0"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.core:core",
-        "resolvedVersion": "1.13.0"
-      },
-      "toConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.lifecycle:lifecycle-common",
-        "resolvedVersion": "2.8.7"
-      },
-      "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.lifecycle:lifecycle-runtime",
-        "resolvedVersion": "2.8.7"
-      },
-      "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test.ext:truth",
-        "resolvedVersion": "1.7.0-alpha01"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test.ext:truth",
-        "resolvedVersion": "1.7.0-alpha01"
+        "identifier": "androidx.appcompat:appcompat"
       },
       "fromConfiguration": "testImplementation"
     },
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.test:core",
-        "resolvedVersion": "1.7.0-alpha01"
+        "identifier": "androidx.concurrent:concurrent-futures"
       },
-      "toConfiguration": "androidTestImplementation"
+      "fromConfiguration": "implementation"
     },
     {
       "coordinates": {
         "type": "module",
-        "identifier": "org.mockito:mockito-android",
-        "resolvedVersion": "5.8.0"
+        "identifier": "androidx.test.ext:truth"
       },
-      "fromConfiguration": "androidTestImplementation"
+      "fromConfiguration": "testImplementation"
     },
     {
       "coordinates": {
         "type": "module",
-        "identifier": "org.mockito:mockito-core",
-        "resolvedVersion": "5.8.0"
+        "identifier": "androidx.test:rules"
       },
-      "toConfiguration": "androidTestImplementation"
+      "fromConfiguration": "testImplementation"
     },
     {
       "coordinates": {
         "type": "module",
-        "identifier": "org.robolectric:shadows-framework",
-        "resolvedVersion": "4.14"
+        "identifier": "com.google.errorprone:error_prone_annotations"
       },
-      "toConfiguration": "testImplementation"
+      "fromConfiguration": "implementation"
     },
     {
       "coordinates": {
         "type": "project",
-        "identifier": ":xr:xr-stubs"
+        "identifier": ":xr:scenecore:scenecore-spatial-core"
       },
-      "fromConfiguration": "testImplementation"
+      "fromConfiguration": "implementation"
+    },
+    {
+      "coordinates": {
+        "type": "project",
+        "identifier": ":xr:scenecore:scenecore-spatial-rendering"
+      },
+      "fromConfiguration": "implementation"
     }
   ]
 }

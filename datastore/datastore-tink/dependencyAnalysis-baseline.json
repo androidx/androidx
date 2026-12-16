@@ -1,0 +1,12 @@
+{
+  "projectPath": ":datastore:datastore-tink",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.test:runner"
+      },
+      "fromConfiguration": "androidDeviceTestImplementation"
+    }
+  ]
+}

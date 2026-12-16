@@ -1,0 +1,12 @@
+{
+  "projectPath": ":test:accessibility:accessibility-core-testing",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "project",
+        "identifier": ":test:accessibility:accessibility-core"
+      },
+      "fromConfiguration": "api"
+    }
+  ]
+}

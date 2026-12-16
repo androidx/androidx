@@ -4,26 +4,9 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "org.jetbrains.kotlinx:kotlinx-coroutines-core",
-        "resolvedVersion": "1.7.3"
+        "identifier": "org.jetbrains.kotlinx:kotlinx-coroutines-core"
       },
       "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.robolectric:annotations",
-        "resolvedVersion": "4.14"
-      },
-      "toConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.robolectric:shadows-framework",
-        "resolvedVersion": "4.14"
-      },
-      "toConfiguration": "testImplementation"
     },
     {
       "coordinates": {

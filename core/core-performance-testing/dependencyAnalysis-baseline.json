@@ -4,8 +4,7 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "org.jetbrains.kotlinx:kotlinx-coroutines-core",
-        "resolvedVersion": "1.7.3"
+        "identifier": "org.jetbrains.kotlinx:kotlinx-coroutines-core"
       },
       "fromConfiguration": "implementation"
     }

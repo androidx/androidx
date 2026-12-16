@@ -1,0 +1,12 @@
+{
+  "projectPath": ":room3:room3-paging",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.sqlite:sqlite-async"
+      },
+      "fromConfiguration": "commonMainImplementation"
+    }
+  ]
+}

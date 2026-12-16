@@ -1,4 +1,12 @@
 {
   "projectPath": ":text:text-vertical",
-  "dependencyAdvice": []
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "com.linkedin.dexmaker:dexmaker-mockito"
+      },
+      "fromConfiguration": "androidTestImplementation"
+    }
+  ]
 }

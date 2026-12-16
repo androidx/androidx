@@ -1,0 +1,12 @@
+{
+  "projectPath": ":core:core-pip",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.activity:activity"
+      },
+      "fromConfiguration": "androidTestImplementation"
+    }
+  ]
+}

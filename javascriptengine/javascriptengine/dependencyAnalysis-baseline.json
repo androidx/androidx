@@ -4,18 +4,9 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.test:rules",
-        "resolvedVersion": "1.7.0-alpha01"
+        "identifier": "androidx.test:rules"
       },
       "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "com.google.code.findbugs:jsr305",
-        "resolvedVersion": "3.0.2"
-      },
-      "toConfiguration": "implementation"
     }
   ]
 }

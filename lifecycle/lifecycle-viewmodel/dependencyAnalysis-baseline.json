@@ -1,0 +1,19 @@
+{
+  "projectPath": ":lifecycle:lifecycle-viewmodel",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.core:core-ktx"
+      },
+      "fromConfiguration": "androidDeviceTestImplementation"
+    },
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.test:core"
+      },
+      "fromConfiguration": "androidDeviceTestImplementation"
+    }
+  ]
+}

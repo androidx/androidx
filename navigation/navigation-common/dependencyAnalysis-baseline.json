@@ -1,0 +1,26 @@
+{
+  "projectPath": ":navigation:navigation-common",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.profileinstaller:profileinstaller"
+      },
+      "fromConfiguration": "androidMainImplementation"
+    },
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.savedstate:savedstate-ktx"
+      },
+      "fromConfiguration": "androidMainApi"
+    },
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "com.linkedin.dexmaker:dexmaker-mockito"
+      },
+      "fromConfiguration": "androidDeviceTestImplementation"
+    }
+  ]
+}

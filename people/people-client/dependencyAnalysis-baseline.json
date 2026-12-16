@@ -1,0 +1,19 @@
+{
+  "projectPath": ":people:people-client",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.annotation:annotation"
+      },
+      "fromConfiguration": "api"
+    },
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.test.ext:junit"
+      },
+      "fromConfiguration": "testImplementation"
+    }
+  ]
+}

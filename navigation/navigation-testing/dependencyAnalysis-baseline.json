@@ -4,24 +4,23 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.lifecycle:lifecycle-runtime-testing"
+        "identifier": "androidx.profileinstaller:profileinstaller"
       },
-      "fromConfiguration": "api"
+      "fromConfiguration": "androidMainImplementation"
     },
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.annotation:annotation",
-        "resolvedVersion": "1.8.1"
+        "identifier": "androidx.savedstate:savedstate-ktx"
       },
-      "toConfiguration": "implementation"
+      "fromConfiguration": "androidMainApi"
     },
     {
       "coordinates": {
-        "type": "project",
-        "identifier": ":lifecycle:lifecycle-runtime-testing"
+        "type": "module",
+        "identifier": "androidx.test:runner"
       },
-      "toConfiguration": "androidTestImplementation"
+      "fromConfiguration": "androidHostTestImplementation"
     }
   ]
 }

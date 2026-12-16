@@ -1,0 +1,33 @@
+{
+  "projectPath": ":room3:room3-testing",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.arch.core:core-runtime"
+      },
+      "fromConfiguration": "androidMainImplementation"
+    },
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.sqlite:sqlite-framework"
+      },
+      "fromConfiguration": "androidMainApi"
+    },
+    {
+      "coordinates": {
+        "type": "project",
+        "identifier": ":kruth:kruth"
+      },
+      "fromConfiguration": "commonTestImplementation"
+    },
+    {
+      "coordinates": {
+        "type": "project",
+        "identifier": ":room3:room3-common"
+      },
+      "fromConfiguration": "commonMainApi"
+    }
+  ]
+}

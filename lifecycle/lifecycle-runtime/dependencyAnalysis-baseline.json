@@ -1,0 +1,26 @@
+{
+  "projectPath": ":lifecycle:lifecycle-runtime",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.arch.core:core-common"
+      },
+      "fromConfiguration": "jvmAndAndroidMainApi"
+    },
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.profileinstaller:profileinstaller"
+      },
+      "fromConfiguration": "androidMainImplementation"
+    },
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.test:core"
+      },
+      "fromConfiguration": "androidDeviceTestImplementation"
+    }
+  ]
+}

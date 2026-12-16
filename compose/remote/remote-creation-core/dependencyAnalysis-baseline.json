@@ -1,0 +1,12 @@
+{
+  "projectPath": ":compose:remote:remote-creation-core",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "project",
+        "identifier": ":compose:remote:remote-core"
+      },
+      "fromConfiguration": "testImplementation"
+    }
+  ]
+}

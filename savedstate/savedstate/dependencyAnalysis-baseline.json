@@ -1,0 +1,12 @@
+{
+  "projectPath": ":savedstate:savedstate",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.test:core"
+      },
+      "fromConfiguration": "androidDeviceTestImplementation"
+    }
+  ]
+}

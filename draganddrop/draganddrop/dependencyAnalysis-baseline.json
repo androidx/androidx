@@ -4,18 +4,9 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "com.linkedin.dexmaker:dexmaker-mockito",
-        "resolvedVersion": "2.28.4"
+        "identifier": "com.linkedin.dexmaker:dexmaker-mockito"
       },
       "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "junit:junit",
-        "resolvedVersion": "4.13.2"
-      },
-      "toConfiguration": "androidTestImplementation"
     }
   ]
 }

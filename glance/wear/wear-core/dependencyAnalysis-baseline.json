@@ -1,0 +1,26 @@
+{
+  "projectPath": ":glance:wear:wear-core",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "wear-sdk.jar"
+      },
+      "fromConfiguration": "testImplementation"
+    },
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.test.ext:junit"
+      },
+      "fromConfiguration": "testImplementation"
+    },
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "org.mockito.kotlin:mockito-kotlin"
+      },
+      "fromConfiguration": "testImplementation"
+    }
+  ]
+}

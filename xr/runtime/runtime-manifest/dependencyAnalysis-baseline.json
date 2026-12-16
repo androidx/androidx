@@ -1,0 +1,12 @@
+{
+  "projectPath": ":xr:runtime:runtime-manifest",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.annotation:annotation"
+      },
+      "fromConfiguration": "implementation"
+    }
+  ]
+}

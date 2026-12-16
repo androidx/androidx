@@ -1,0 +1,12 @@
+{
+  "projectPath": ":a2ui:a2ui-engine",
+  "dependencyAdvice": [
+    {
+      "coordinates": {
+        "type": "module",
+        "identifier": "androidx.collection:collection"
+      },
+      "fromConfiguration": "implementation"
+    }
+  ]
+}
