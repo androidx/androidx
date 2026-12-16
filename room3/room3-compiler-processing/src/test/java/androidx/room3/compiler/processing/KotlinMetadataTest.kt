@@ -24,7 +24,6 @@ import androidx.room3.compiler.processing.util.getMethodByJvmName
 import androidx.room3.compiler.processing.util.getParameter
 import androidx.room3.compiler.processing.util.runKaptTest
 import androidx.room3.compiler.processing.util.runProcessorTest
-import org.junit.Ignore
 import org.junit.Test
 
 class KotlinMetadataTest {
@@ -49,7 +48,6 @@ class KotlinMetadataTest {
         }
     }
 
-    @Ignore("b/360398921")
     @Test
     fun inlineReifiedFunctionAndKAPT4() {
         val source =
