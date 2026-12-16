@@ -30,7 +30,6 @@ import androidx.xr.runtime.Config
 import androidx.xr.runtime.DeviceTrackingMode
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.SessionConfigureSuccess
-import androidx.xr.runtime.SessionCreateResult
 import androidx.xr.runtime.SessionCreateSuccess
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Quaternion
@@ -271,12 +270,11 @@ class DeviceTrackingTest {
         }
 
         sessionRule.activityRule.scenario.recreate()
-        var recreatedResult: SessionCreateResult? = null
-        sessionRule.activityRule.scenario.onActivity { activity ->
-            // Session.create uses MainExecutorDispatcher.immediate, which executes inline on
-            // the main looper without re-dispatching or deadlocking runBlocking.
-            recreatedResult = runBlocking { Session.create(context = activity) }
-        }
+        // TODO: b/589872323 - Remove once Session.create awaits pending teardown.
+        awaitSessionDestroyed(initialSession)
+        lateinit var recreatedActivity: ComponentActivity
+        sessionRule.activityRule.scenario.onActivity { recreatedActivity = it }
+        val recreatedResult = runBlocking { createSessionResult(recreatedActivity) }
         val recreatedSession = assertIs<SessionCreateSuccess>(recreatedResult).session
         val recreatedArDevice = configureSpatialAndGetArDevice(recreatedSession)
 

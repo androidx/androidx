@@ -43,6 +43,7 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 import kotlin.test.assertFailsWith
 import kotlinx.coroutines.flow.StateFlow
+import org.junit.After
 import org.junit.AssumptionViolatedException
 import org.junit.Rule
 import org.junit.Test
@@ -74,6 +75,12 @@ class InteractionTest {
                 "android.permission.ACCESS_FINE_LOCATION",
             )
         )
+
+    // TODO: b/589872323 - Remove once Session.create awaits pending teardown.
+    @After
+    fun tearDown() {
+        awaitDestroyedTrackedSessions()
+    }
 
     private data class AnchorPair(val primary: Anchor, val secondary: Anchor)
 
