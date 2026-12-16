@@ -23,12 +23,12 @@ import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
-class A2uiClientDataModelTest {
+class A2uiRendererDataModelTest {
 
     @Test
     fun toPayloadMap_formatsCorrectly() {
         val model =
-            A2uiClientDataModel(
+            A2uiRendererDataModel(
                 surfaces =
                     mapOf("surface1" to mapOf("key" to "value"), "surface2" to listOf(1, 2, 3))
             )
@@ -53,9 +53,9 @@ class A2uiClientDataModelTest {
 
     @Test
     fun equalsAndHashCode() {
-        val model1 = A2uiClientDataModel(surfaces = mapOf("s1" to "val1"))
-        val model2 = A2uiClientDataModel(surfaces = mapOf("s1" to "val1"))
-        val model3 = A2uiClientDataModel(surfaces = mapOf("s1" to "val2"))
+        val model1 = A2uiRendererDataModel(surfaces = mapOf("s1" to "val1"))
+        val model2 = A2uiRendererDataModel(surfaces = mapOf("s1" to "val1"))
+        val model3 = A2uiRendererDataModel(surfaces = mapOf("s1" to "val2"))
 
         assertEquals(model1, model1)
         assertEquals(model1, model2)

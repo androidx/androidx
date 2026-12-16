@@ -17,15 +17,15 @@
 package androidx.a2ui.model.protocol
 
 /**
- * Represents the client data model synchronization payload sent to the agent.
+ * Represents the renderer data model synchronization payload sent to the agent.
  *
  * This payload captures the current state of the data tree for active surfaces with `sendDataModel
- * = true` and is automatically attached to outbound client event messages.
+ * = true` and is automatically attached to outbound renderer event messages.
  *
  * @property surfaces A map where keys are surface IDs and values are the complete, current data
  *   model root for that surface.
  */
-public class A2uiClientDataModel(public val surfaces: Map<String, Any?>) {
+public class A2uiRendererDataModel(public val surfaces: Map<String, Any?>) {
     /** Converts this data model object to the A2UI JSON-compatible Map structure. */
     public fun toPayloadMap(): Map<String, Map<String, Any?>> {
         val versionPayload = buildMap<String, Any?> { put("surfaces", surfaces) }
@@ -36,7 +36,7 @@ public class A2uiClientDataModel(public val surfaces: Map<String, Any?>) {
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
-        if (other !is A2uiClientDataModel) return false
+        if (other !is A2uiRendererDataModel) return false
         return surfaces == other.surfaces
     }
 
@@ -45,6 +45,6 @@ public class A2uiClientDataModel(public val surfaces: Map<String, Any?>) {
     }
 
     override fun toString(): String {
-        return "A2uiClientDataModel(surfaces=$surfaces)"
+        return "A2uiRendererDataModel(surfaces=$surfaces)"
     }
 }

@@ -26,7 +26,7 @@ import androidx.a2ui.model.schema.A2uiStringSchema
 import androidx.a2ui.model.schema.commontypes.internal.SCHEMA_ID_COMMON_TYPES
 
 /**
- * Configures client function invocations.
+ * Configures renderer function invocations.
  *
  * @property description semantic description of the schema
  */

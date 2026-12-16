@@ -29,14 +29,14 @@ import androidx.a2ui.engine.schema.A2uiCoreSchemaValidator
 import androidx.a2ui.model.processor.A2uiActionInterceptor
 import androidx.a2ui.model.processor.A2uiMessageProcessor
 import androidx.a2ui.model.processor.A2uiSurfaceModel
-import androidx.a2ui.model.protocol.A2uiClientErrorMessage
-import androidx.a2ui.model.protocol.A2uiClientEventMessage
+import androidx.a2ui.model.protocol.A2uiAgentToRendererMessage
 import androidx.a2ui.model.protocol.A2uiComponentPayload
 import androidx.a2ui.model.protocol.A2uiCreateSurfaceMessage
 import androidx.a2ui.model.protocol.A2uiDataPath
 import androidx.a2ui.model.protocol.A2uiException
 import androidx.a2ui.model.protocol.A2uiException.A2uiRuntimeException
-import androidx.a2ui.model.protocol.A2uiServerToClientMessage
+import androidx.a2ui.model.protocol.A2uiRendererErrorMessage
+import androidx.a2ui.model.protocol.A2uiRendererEventMessage
 import androidx.a2ui.model.protocol.A2uiUpdateComponentsMessage
 import androidx.a2ui.model.protocol.A2uiUpdateDataModelMessage
 import androidx.a2ui.model.protocol.A2uiUserAction
@@ -77,12 +77,12 @@ internal class A2uiTestControllerImpl(
     override val dispatchedActions: List<A2uiUserAction>
         get() = _dispatchedActions
 
-    private val _outboundEvents = CopyOnWriteArrayList<A2uiClientEventMessage>()
-    override val outboundEvents: List<A2uiClientEventMessage>
+    private val _outboundEvents = CopyOnWriteArrayList<A2uiRendererEventMessage>()
+    override val outboundEvents: List<A2uiRendererEventMessage>
         get() = _outboundEvents
 
-    private val _outboundErrors = CopyOnWriteArrayList<A2uiClientErrorMessage>()
-    override val outboundErrors: List<A2uiClientErrorMessage>
+    private val _outboundErrors = CopyOnWriteArrayList<A2uiRendererErrorMessage>()
+    override val outboundErrors: List<A2uiRendererErrorMessage>
         get() = _outboundErrors
 
     override val surface: A2uiCoreSurfaceModel
@@ -121,8 +121,8 @@ internal class A2uiTestControllerImpl(
     /** Guard flag preventing duplicate background processing initialization. */
     private var isProcessingStarted = false
 
-    /** Buffer for server-to-client messages enqueued before [start] is called. */
-    private val preStartMessages = mutableListOf<A2uiServerToClientMessage>()
+    /** Buffer for agent-to-renderer messages enqueued before [start] is called. */
+    private val preStartMessages = mutableListOf<A2uiAgentToRendererMessage>()
 
     /**
      * Map of known component IDs to their types, used for [updateComponent] overloads without type.
@@ -325,8 +325,8 @@ internal class A2uiTestControllerImpl(
         backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
             processor.outboundEvents.collect { message ->
                 when (message) {
-                    is A2uiClientErrorMessage -> _outboundErrors.add(message)
-                    is A2uiClientEventMessage -> _outboundEvents.add(message)
+                    is A2uiRendererErrorMessage -> _outboundErrors.add(message)
+                    is A2uiRendererEventMessage -> _outboundEvents.add(message)
                 }
             }
         }

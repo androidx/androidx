@@ -25,15 +25,15 @@ import androidx.a2ui.model.catalog.A2uiComponentDefinitionCollection
 import androidx.a2ui.model.catalog.A2uiFunctionCollection
 import androidx.a2ui.model.processor.A2uiActionInterceptor
 import androidx.a2ui.model.processor.A2uiSurfaceModel
-import androidx.a2ui.model.protocol.A2uiClientErrorMessage
-import androidx.a2ui.model.protocol.A2uiClientEventMessage
-import androidx.a2ui.model.protocol.A2uiClientToServerMessage
 import androidx.a2ui.model.protocol.A2uiComponentPayload
 import androidx.a2ui.model.protocol.A2uiCreateSurfaceMessage
 import androidx.a2ui.model.protocol.A2uiDataPath
 import androidx.a2ui.model.protocol.A2uiDeleteSurfaceMessage
 import androidx.a2ui.model.protocol.A2uiEventAction
 import androidx.a2ui.model.protocol.A2uiException
+import androidx.a2ui.model.protocol.A2uiRendererErrorMessage
+import androidx.a2ui.model.protocol.A2uiRendererEventMessage
+import androidx.a2ui.model.protocol.A2uiRendererToAgentMessage
 import androidx.a2ui.model.protocol.A2uiUpdateComponentsMessage
 import androidx.a2ui.model.schema.A2uiObjectSchema
 import androidx.a2ui.model.schema.A2uiSchema
@@ -64,16 +64,16 @@ class A2uiCoreMessageProcessorTest {
     private val registriesCreated = mutableListOf<TestComponentRegistry>()
 
     @Test
-    fun clientCapabilities_resolvesCatalogIdsCorrectly() {
+    fun rendererCapabilities_resolvesCatalogIdsCorrectly() {
         val processor = createProcessor()
-        val capabilities = processor.clientCapabilities
+        val capabilities = processor.rendererCapabilities
         assertThat(capabilities.supportedCatalogIds)
             .containsExactly(CATALOG_ID, CATALOG_ID_2)
             .inOrder()
     }
 
     @Test
-    fun clientCapabilities_withInlineCatalogs_includesSerializedSchemasCorrectly() {
+    fun rendererCapabilities_withInlineCatalogs_includesSerializedSchemasCorrectly() {
         val inlineTestCatalog = TestCatalog(CATALOG_ID_2, isInline = true)
         val catalogsWithInline =
             listOf(TestCatalog(CATALOG_ID, isInline = false), inlineTestCatalog)
@@ -84,7 +84,7 @@ class A2uiCoreMessageProcessorTest {
                 componentRegistryFactory = { TestComponentRegistry() },
             )
 
-        val capabilities = processor.clientCapabilities
+        val capabilities = processor.rendererCapabilities
 
         assertThat(capabilities.supportedCatalogIds).containsExactly(CATALOG_ID)
         assertThat(capabilities.inlineCatalogs).containsExactly(inlineTestCatalog.toInlineCatalog())
@@ -93,12 +93,12 @@ class A2uiCoreMessageProcessorTest {
     @Test
     fun processError_forNonExistentSurface_emitsDirectlyToOutboundEvents() = runTest {
         val processor = createProcessor()
-        val collectedOutbound = mutableListOf<A2uiClientToServerMessage>()
+        val collectedOutbound = mutableListOf<A2uiRendererToAgentMessage>()
         val outboundJob = launch { processor.outboundEvents.toList(collectedOutbound) }
         advanceUntilIdle()
 
         val testError =
-            A2uiClientErrorMessage(
+            A2uiRendererErrorMessage(
                 "VALIDATION_FAILED",
                 "non_existent_surface",
                 "Malformed JSON",
@@ -115,7 +115,7 @@ class A2uiCoreMessageProcessorTest {
     @Test
     fun processError_forExistingSurface_routesSequentiallyThroughSurfaceActor() = runTest {
         val processor = createProcessor()
-        val collectedOutbound = mutableListOf<A2uiClientToServerMessage>()
+        val collectedOutbound = mutableListOf<A2uiRendererToAgentMessage>()
         val outboundJob = launch { processor.outboundEvents.toList(collectedOutbound) }
         val collectJob = launch { processor.collectMessages() }
 
@@ -130,7 +130,7 @@ class A2uiCoreMessageProcessorTest {
                 eventName = "click",
                 context = emptyMap(),
             )
-        val testError = A2uiClientErrorMessage("RUNTIME_ERROR", SURFACE_A, "Surface failure")
+        val testError = A2uiRendererErrorMessage("RUNTIME_ERROR", SURFACE_A, "Surface failure")
         val action2 =
             A2uiEventAction(
                 surfaceId = SURFACE_A,
@@ -146,18 +146,20 @@ class A2uiCoreMessageProcessorTest {
         advanceUntilIdle()
 
         assertThat(collectedOutbound).hasSize(3)
-        assertThat((collectedOutbound[0] as A2uiClientEventMessage).componentId).isEqualTo("btn-1")
+        assertThat((collectedOutbound[0] as A2uiRendererEventMessage).componentId)
+            .isEqualTo("btn-1")
         assertThat(collectedOutbound[1]).isEqualTo(testError)
-        assertThat((collectedOutbound[2] as A2uiClientEventMessage).componentId).isEqualTo("btn-2")
+        assertThat((collectedOutbound[2] as A2uiRendererEventMessage).componentId)
+            .isEqualTo("btn-2")
 
         outboundJob.cancel()
         collectJob.cancel()
     }
 
     @Test
-    fun outboundEvent_whenSendDataModelIsDisabled_hasNullClientDataModel() = runTest {
+    fun outboundEvent_whenSendDataModelIsDisabled_hasNullRendererDataModel() = runTest {
         val processor = createProcessor()
-        val collectedOutbound = mutableListOf<A2uiClientToServerMessage>()
+        val collectedOutbound = mutableListOf<A2uiRendererToAgentMessage>()
         val outboundJob = launch { processor.outboundEvents.toList(collectedOutbound) }
         val collectJob = launch { processor.collectMessages() }
 
@@ -182,17 +184,17 @@ class A2uiCoreMessageProcessorTest {
         advanceUntilIdle()
 
         assertThat(collectedOutbound).hasSize(1)
-        val eventMessage = collectedOutbound[0] as A2uiClientEventMessage
-        assertThat(eventMessage.clientDataModel).isNull()
+        val eventMessage = collectedOutbound[0] as A2uiRendererEventMessage
+        assertThat(eventMessage.rendererDataModel).isNull()
 
         outboundJob.cancel()
         collectJob.cancel()
     }
 
     @Test
-    fun outboundEvent_whenSendDataModelIsEnabled_attachesAggregatedClientDataModel() = runTest {
+    fun outboundEvent_whenSendDataModelIsEnabled_attachesAggregatedRendererDataModel() = runTest {
         val processor = createProcessor()
-        val collectedOutbound = mutableListOf<A2uiClientToServerMessage>()
+        val collectedOutbound = mutableListOf<A2uiRendererToAgentMessage>()
         val outboundJob = launch { processor.outboundEvents.toList(collectedOutbound) }
         val collectJob = launch { processor.collectMessages() }
 
@@ -220,8 +222,8 @@ class A2uiCoreMessageProcessorTest {
         advanceUntilIdle()
 
         assertThat(collectedOutbound).hasSize(1)
-        val eventMessage = collectedOutbound[0] as A2uiClientEventMessage
-        val dataModel = eventMessage.clientDataModel
+        val eventMessage = collectedOutbound[0] as A2uiRendererEventMessage
+        val dataModel = eventMessage.rendererDataModel
         assertThat(dataModel).isNotNull()
         assertThat(dataModel!!.surfaces).containsKey(SURFACE_A)
         assertThat(dataModel.surfaces).doesNotContainKey(SURFACE_B)
@@ -336,7 +338,7 @@ class A2uiCoreMessageProcessorTest {
         )
         val processor = createProcessor()
         val collectJob = launch { processor.collectMessages() }
-        val collectedOutbound = mutableListOf<A2uiClientToServerMessage>()
+        val collectedOutbound = mutableListOf<A2uiRendererToAgentMessage>()
         val outboundJob = launch { processor.outboundEvents.toList(collectedOutbound) }
         processor.processMessage(A2uiCreateSurfaceMessage(SURFACE_A, CATALOG_ID))
 
@@ -419,12 +421,12 @@ class A2uiCoreMessageProcessorTest {
     fun outboundEvents_fromAllActors_routesToGlobalFlow() = runTest {
         val processor = createProcessor()
         val collectJob = launch { processor.collectMessages() }
-        val collectedOutbound = mutableListOf<A2uiClientToServerMessage>()
+        val collectedOutbound = mutableListOf<A2uiRendererToAgentMessage>()
         val outboundJob = launch { processor.outboundEvents.toList(collectedOutbound) }
         processor.processMessage(A2uiCreateSurfaceMessage(SURFACE_A, CATALOG_ID))
         processor.processMessage(A2uiCreateSurfaceMessage(SURFACE_B, CATALOG_ID_2))
         advanceUntilIdle()
-        val testError = A2uiClientErrorMessage("TEST", SURFACE_B, "msg")
+        val testError = A2uiRendererErrorMessage("TEST", SURFACE_B, "msg")
 
         processor.processInternalMessage(
             A2uiEngineActionMessage(
@@ -443,10 +445,10 @@ class A2uiCoreMessageProcessorTest {
         advanceUntilIdle()
 
         assertThat(collectedOutbound).hasSize(2)
-        val eventA = collectedOutbound[0] as A2uiClientEventMessage
+        val eventA = collectedOutbound[0] as A2uiRendererEventMessage
         assertThat(eventA.surfaceId).isEqualTo(SURFACE_A)
         assertThat(eventA.componentId).isEqualTo("btn-A")
-        val eventB = collectedOutbound[1] as A2uiClientErrorMessage
+        val eventB = collectedOutbound[1] as A2uiRendererErrorMessage
         assertThat(eventB.surfaceId).isEqualTo(SURFACE_B)
 
         outboundJob.cancel()

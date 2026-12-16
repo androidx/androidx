@@ -24,12 +24,12 @@ import androidx.a2ui.engine.platform.A2uiCoreComponentRegistry
 import androidx.a2ui.engine.platform.A2uiCoreDataModel
 import androidx.a2ui.model.catalog.A2uiCatalogDefinition
 import androidx.a2ui.model.processor.A2uiActionInterceptor
-import androidx.a2ui.model.protocol.A2uiClientErrorMessage
-import androidx.a2ui.model.protocol.A2uiClientToServerMessage
 import androidx.a2ui.model.protocol.A2uiCreateSurfaceMessage
 import androidx.a2ui.model.protocol.A2uiDataPath
 import androidx.a2ui.model.protocol.A2uiDeleteSurfaceMessage
 import androidx.a2ui.model.protocol.A2uiException
+import androidx.a2ui.model.protocol.A2uiRendererErrorMessage
+import androidx.a2ui.model.protocol.A2uiRendererToAgentMessage
 import androidx.a2ui.model.protocol.A2uiUpdateComponentsMessage
 import androidx.a2ui.model.protocol.A2uiUpdateDataModelMessage
 import java.util.concurrent.atomic.AtomicInteger
@@ -37,7 +37,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 /**
- * A sequential actor that processes incoming server messages and local user actions for a single
+ * A sequential actor that processes incoming agent messages and local user actions for a single
  * active surface.
  *
  * This class ensures that all state mutations and outbound events for a given [surfaceId] are
@@ -51,7 +51,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
  * @param componentRegistryFactory Factory for creating new instances of
  *   [A2uiCoreComponentRegistry].
  * @param actionInterceptors A list of [A2uiActionInterceptor] instances to intercept UI actions.
- * @param outboundEvents A flow of user actions and error payloads to be transmitted to the server.
+ * @param outboundEvents A flow of user actions and error payloads to be transmitted to the agent.
  * @param onActorIdleAndDeleted Callback invoked when the actor is idle and marked for deletion.
  * @param onDispatchMessageToProcessor Callback invoked to dispatch an internal message back to the
  *   processor.
@@ -63,15 +63,15 @@ internal class A2uiCoreSurfaceActor(
     private val dataModelFactory: () -> A2uiCoreDataModel,
     private val componentRegistryFactory: () -> A2uiCoreComponentRegistry,
     private val actionInterceptors: List<A2uiActionInterceptor>,
-    private val outboundEvents: MutableSharedFlow<A2uiClientToServerMessage>,
+    private val outboundEvents: MutableSharedFlow<A2uiRendererToAgentMessage>,
     private val onActorIdleAndDeleted: (A2uiCoreSurfaceActor) -> Boolean,
     private val onDispatchMessageToProcessor: (A2uiEngineMessage) -> Unit,
 ) {
     private val actionHandler =
         A2uiActionHandler(
             actionInterceptors = actionInterceptors,
-            clientDataModelProvider = { surfaceGroup.getClientDataModel() },
-            emitToServer = { handleOutboundEvent(it) },
+            rendererDataModelProvider = { surfaceGroup.getRendererDataModel() },
+            emitToAgent = { handleOutboundEvent(it) },
         )
 
     private val channel = Channel<A2uiEngineMessage>(Channel.UNLIMITED)
@@ -91,7 +91,7 @@ internal class A2uiCoreSurfaceActor(
     }
 
     /**
-     * Enqueues an incoming server update, local user action, or local error into the actor's
+     * Enqueues an incoming agent update, local user action, or local error into the actor's
      * channel.
      *
      * @return `true` if successfully enqueued, `false` if the actor's channel is already closed.
@@ -247,7 +247,7 @@ internal class A2uiCoreSurfaceActor(
 
     private fun handleA2uiException(exception: A2uiException) {
         val error =
-            A2uiClientErrorMessage(
+            A2uiRendererErrorMessage(
                 code = exception.code,
                 surfaceId = surfaceId,
                 message = exception.message ?: "",
@@ -256,7 +256,7 @@ internal class A2uiCoreSurfaceActor(
         handleOutboundEvent(error)
     }
 
-    private fun handleOutboundEvent(outboundEvent: A2uiClientToServerMessage) {
+    private fun handleOutboundEvent(outboundEvent: A2uiRendererToAgentMessage) {
         outboundEvents.tryEmit(outboundEvent)
     }
 }

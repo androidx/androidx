@@ -21,8 +21,8 @@ package androidx.a2ui.model.protocol
  *
  * @property code An error category identifier (such as "`VALIDATION_FAILED`" or "`RUNTIME_ERROR`")
  *   that is automatically assigned by the exception subclass. This identifier is reported back to
- *   the server in the error payload, allowing the remote agent to recognize and handle the specific
- *   category of failure.
+ *   the agent in the error payload, allowing it to recognize and handle the specific category of
+ *   failure.
  * @property message A human-readable description of the error for debugging purposes. This message
  *   will also be passed to the agent to help it diagnose the issue.
  * @property context A map containing custom properties and error context (such as the target path).
@@ -56,7 +56,7 @@ private constructor(
     }
 
     /**
-     * Thrown when an incoming JSON payload from the server structurally violates its defined
+     * Thrown when an incoming JSON payload from the agent structurally violates its defined
      * `A2uiSchema`. The framework throws this *before* allowing corrupted data into the state
      * models.
      *
@@ -67,9 +67,9 @@ private constructor(
         A2uiException("VALIDATION_FAILED", message, mapOf("path" to path))
 
     /**
-     * Thrown for any client-side runtime or execution failures (such as dynamic binding or function
-     * evaluation failures) that should be reported to the agent and are not structural validation
-     * errors
+     * Thrown for any renderer-side runtime or execution failures (such as dynamic binding or
+     * function evaluation failures) that should be reported to the agent and are not structural
+     * validation errors
      *
      * @param message A human-readable description of the runtime error.
      * @param context A map containing custom properties and error context associated with this

@@ -18,7 +18,7 @@ package androidx.a2ui.model.protocol
 
 /** Common constants used across the A2UI protocol data models. */
 public object A2uiProtocolConstants {
-    /** The A2UI protocol version supported by this client library. */
+    /** The A2UI protocol version supported by this renderer library. */
     public const val PROTOCOL_VERSION: String = "v0.9"
 
     /** The default surface ID used for global errors when no specific surface ID is known. */

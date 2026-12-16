@@ -16,7 +16,7 @@
 
 package androidx.a2ui.model.protocol
 
-/** Represents an inline catalog that can be advertised inside [A2uiClientCapabilities]. */
+/** Represents an inline catalog that can be advertised inside [A2uiRendererCapabilities]. */
 public interface A2uiInlineCatalog {
     /** The unique identifier for this inline catalog. */
     public val id: String

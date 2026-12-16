@@ -76,7 +76,7 @@ internal object MaterialA2uiBasicCatalogV1Modal : A2uiBasicCatalogV1.Modal {
             onIntercept = {
                 onOpenDialog()
                 // Return true to consume the action locally and open the modal without
-                // dispatching the action to the server.
+                // dispatching the action to the agent.
                 true
             }
         ) {
@@ -134,7 +134,7 @@ internal object MaterialA2uiBasicCatalogV1Modal : A2uiBasicCatalogV1.Modal {
                     onIntercept = {
                         onDismissRequest()
                         // Return false to dismiss the modal locally while propagating the action
-                        // to the server.
+                        // to the agent.
                         false
                     }
                 ) {

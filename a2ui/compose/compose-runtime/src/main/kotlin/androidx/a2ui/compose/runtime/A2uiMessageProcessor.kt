@@ -38,8 +38,8 @@ import androidx.a2ui.model.processor.A2uiMessageProcessor
  * [A2uiMessageProcessor.outboundEvents] to the agent.
  *
  * @sample androidx.a2ui.compose.runtime.samples.A2uiMessageProcessorSample
- * @param catalogs The catalogs of components and functions supported by the client, provided by the
- *   UI layer that renders the surfaces.
+ * @param catalogs The catalogs of components and functions supported by the renderer, provided by
+ *   the UI layer that renders the surfaces.
  * @param interceptors The [A2uiActionInterceptor]s that can transform or consume user actions
  *   before the processor handles them, applied in order.
  * @return A new [A2uiMessageProcessor] for the given [catalogs].

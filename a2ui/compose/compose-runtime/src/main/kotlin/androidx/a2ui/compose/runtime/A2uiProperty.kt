@@ -890,7 +890,7 @@ public sealed class A2uiProperty<out T> {
          * component.
          *
          * The payload dictates whether the action invokes a local UI function (e.g. `openUrl`) or
-         * queues an interaction event over the network to the server. The component passes the
+         * queues an interaction event over the network to the agent. The component passes the
          * payload as is to [A2uiComponentScope.dispatchAction] when the interaction happens.
          *
          * @sample androidx.a2ui.compose.runtime.samples.A2uiDispatchActionSample
@@ -924,7 +924,7 @@ public sealed class StaticA2uiProperty<T> : A2uiProperty<T>() {
  *
  * Values targeted by this property type are processed by the surface's evaluator, meaning they can
  * seamlessly resolve hardcoded literals, data-model JSON pointer bindings (`path`), or local
- * client-side functional expressions (`call`).
+ * renderer-side functional expressions (`call`).
  */
 @Immutable
 public sealed class DynamicA2uiProperty<T> : A2uiProperty<T>() {

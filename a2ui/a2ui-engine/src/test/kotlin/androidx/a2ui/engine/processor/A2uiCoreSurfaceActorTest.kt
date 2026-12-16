@@ -27,9 +27,6 @@ import androidx.a2ui.model.catalog.A2uiFunctionCollection
 import androidx.a2ui.model.catalog.A2uiFunctionDefinition
 import androidx.a2ui.model.catalog.A2uiFunctionReturnType
 import androidx.a2ui.model.processor.A2uiActionInterceptor
-import androidx.a2ui.model.protocol.A2uiClientErrorMessage
-import androidx.a2ui.model.protocol.A2uiClientEventMessage
-import androidx.a2ui.model.protocol.A2uiClientToServerMessage
 import androidx.a2ui.model.protocol.A2uiComponentPayload
 import androidx.a2ui.model.protocol.A2uiCreateSurfaceMessage
 import androidx.a2ui.model.protocol.A2uiDataPath
@@ -38,6 +35,9 @@ import androidx.a2ui.model.protocol.A2uiEventAction
 import androidx.a2ui.model.protocol.A2uiException
 import androidx.a2ui.model.protocol.A2uiExecutionContext
 import androidx.a2ui.model.protocol.A2uiFunctionCallAction
+import androidx.a2ui.model.protocol.A2uiRendererErrorMessage
+import androidx.a2ui.model.protocol.A2uiRendererEventMessage
+import androidx.a2ui.model.protocol.A2uiRendererToAgentMessage
 import androidx.a2ui.model.protocol.A2uiUpdateComponentsMessage
 import androidx.a2ui.model.protocol.A2uiUpdateDataModelMessage
 import androidx.a2ui.model.schema.A2uiObjectSchema
@@ -68,7 +68,7 @@ class A2uiCoreSurfaceActorTest {
 
     // Use a replay buffer in tests to easily inspect emitted items via replayCache
     private val outboundEvents =
-        MutableSharedFlow<A2uiClientToServerMessage>(
+        MutableSharedFlow<A2uiRendererToAgentMessage>(
             replay = 64,
             extraBufferCapacity = 64,
             onBufferOverflow = BufferOverflow.DROP_OLDEST,
@@ -178,7 +178,7 @@ class A2uiCoreSurfaceActorTest {
 
         val collectedErrors = outboundEvents.replayCache
         assertThat(collectedErrors).hasSize(1)
-        val error = collectedErrors[0] as A2uiClientErrorMessage
+        val error = collectedErrors[0] as A2uiRendererErrorMessage
         assertThat(error.code).isEqualTo("RUNTIME_ERROR")
         assertThat(error.surfaceId).isEqualTo(SURFACE_ID)
         assertThat(error.message).contains("Catalog with ID 'non-existent-catalog' not found")
@@ -198,7 +198,7 @@ class A2uiCoreSurfaceActorTest {
 
         val collectedErrors = outboundEvents.replayCache
         assertThat(collectedErrors).hasSize(1)
-        val error = collectedErrors[0] as A2uiClientErrorMessage
+        val error = collectedErrors[0] as A2uiRendererErrorMessage
         assertThat(error.code).isEqualTo("RUNTIME_ERROR")
         assertThat(error.surfaceId).isEqualTo(SURFACE_ID)
         assertThat(error.message).contains("Surface '$SURFACE_ID' already exists")
@@ -238,7 +238,7 @@ class A2uiCoreSurfaceActorTest {
 
         val collectedErrors = outboundEvents.replayCache
         assertThat(collectedErrors).hasSize(1)
-        val error = collectedErrors[0] as A2uiClientErrorMessage
+        val error = collectedErrors[0] as A2uiRendererErrorMessage
         assertThat(error.code).isEqualTo("RUNTIME_ERROR")
         assertThat(error.message).contains("Surface 'surf-test' not found")
 
@@ -274,7 +274,7 @@ class A2uiCoreSurfaceActorTest {
 
         val collectedErrors = outboundEvents.replayCache
         assertThat(collectedErrors).hasSize(1)
-        val error = collectedErrors[0] as A2uiClientErrorMessage
+        val error = collectedErrors[0] as A2uiRendererErrorMessage
         assertThat(error.code).isEqualTo("RUNTIME_ERROR")
         assertThat(error.message).contains("Surface 'surf-test' not found")
 
@@ -308,7 +308,7 @@ class A2uiCoreSurfaceActorTest {
 
         val collectedEvents = outboundEvents.replayCache
         assertThat(collectedEvents).hasSize(1)
-        val eventMessage = collectedEvents[0] as A2uiClientEventMessage
+        val eventMessage = collectedEvents[0] as A2uiRendererEventMessage
         assertThat(eventMessage.componentId).isEqualTo("btn-1")
         assertThat(eventMessage.type).isEqualTo("click")
         assertThat(eventMessage.context).isEqualTo(mapOf("x" to 10))
@@ -355,7 +355,7 @@ class A2uiCoreSurfaceActorTest {
 
         val collectedEvents = outboundEvents.replayCache
         assertThat(collectedEvents).hasSize(1)
-        val eventMessage = collectedEvents[0] as A2uiClientEventMessage
+        val eventMessage = collectedEvents[0] as A2uiRendererEventMessage
         assertThat(eventMessage.componentId).isEqualTo("btn-2")
 
         job.cancel()
@@ -365,24 +365,24 @@ class A2uiCoreSurfaceActorTest {
     fun runProcessingLoop_actionMessageWithMultipleInterceptors_propagatesFinalTransformed() =
         runTest {
             val interceptor1 = A2uiActionInterceptor { action ->
-                val serverAction = action as A2uiEventAction
+                val eventAction = action as A2uiEventAction
                 A2uiEventAction(
-                    surfaceId = serverAction.surfaceId,
-                    componentId = serverAction.componentId,
-                    timestamp = serverAction.timestamp,
-                    eventName = serverAction.eventName,
+                    surfaceId = eventAction.surfaceId,
+                    componentId = eventAction.componentId,
+                    timestamp = eventAction.timestamp,
+                    eventName = eventAction.eventName,
                     context = mapOf("i1" to true),
                 )
             }
             val interceptor2 = A2uiActionInterceptor { action ->
-                val serverAction = action as A2uiEventAction
-                val newContext = serverAction.context.toMutableMap()
+                val eventAction = action as A2uiEventAction
+                val newContext = eventAction.context.toMutableMap()
                 newContext["i2"] = true
                 A2uiEventAction(
-                    surfaceId = serverAction.surfaceId,
-                    componentId = serverAction.componentId,
-                    timestamp = serverAction.timestamp,
-                    eventName = serverAction.eventName,
+                    surfaceId = eventAction.surfaceId,
+                    componentId = eventAction.componentId,
+                    timestamp = eventAction.timestamp,
+                    eventName = eventAction.eventName,
                     context = newContext,
                 )
             }
@@ -409,7 +409,7 @@ class A2uiCoreSurfaceActorTest {
 
             val collectedEvents = outboundEvents.replayCache
             assertThat(collectedEvents).hasSize(1)
-            val eventMessage = collectedEvents[0] as A2uiClientEventMessage
+            val eventMessage = collectedEvents[0] as A2uiRendererEventMessage
             assertThat(eventMessage.componentId).isEqualTo("btn-1")
             assertThat(eventMessage.context).isEqualTo(mapOf("i1" to true, "i2" to true))
 
@@ -417,7 +417,7 @@ class A2uiCoreSurfaceActorTest {
         }
 
     @Test
-    fun runProcessingLoop_functionCallAction_isExecutedButNotEmittedToServer() = runTest {
+    fun runProcessingLoop_functionCallAction_isExecutedButNotEmittedToAgent() = runTest {
         val actor = createActor()
         val job = launch { actor.runProcessingLoop() }
         actor.enqueue(A2uiEngineExternalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
@@ -451,7 +451,7 @@ class A2uiCoreSurfaceActorTest {
         val job = launch { actor.runProcessingLoop() }
         actor.enqueue(A2uiEngineExternalMessage(A2uiCreateSurfaceMessage(SURFACE_ID, CATALOG_ID)))
         val testError =
-            A2uiClientErrorMessage(code = "TEST", surfaceId = SURFACE_ID, message = "msg")
+            A2uiRendererErrorMessage(code = "TEST", surfaceId = SURFACE_ID, message = "msg")
 
         actor.enqueue(A2uiEngineErrorMessage(SURFACE_ID, testError))
         advanceUntilIdle()
@@ -502,7 +502,7 @@ class A2uiCoreSurfaceActorTest {
                 )
             )
             val testError =
-                A2uiClientErrorMessage(code = "TEST", surfaceId = SURFACE_ID, message = "crash")
+                A2uiRendererErrorMessage(code = "TEST", surfaceId = SURFACE_ID, message = "crash")
             actor.enqueue(A2uiEngineErrorMessage(SURFACE_ID, testError))
             advanceUntilIdle()
 
@@ -540,7 +540,7 @@ class A2uiCoreSurfaceActorTest {
 
         val collectedEvents = outboundEvents.replayCache
         assertThat(collectedEvents).hasSize(1)
-        val error = collectedEvents[0] as A2uiClientErrorMessage
+        val error = collectedEvents[0] as A2uiRendererErrorMessage
         assertThat(error.code).isEqualTo("RUNTIME_ERROR")
         assertThat(error.message).contains("Surface 'surf-test' not found")
 

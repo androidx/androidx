@@ -22,7 +22,7 @@ import androidx.a2ui.model.catalog.A2uiCatalogDefinition
 import androidx.a2ui.model.protocol.A2uiInlineCatalog
 
 /**
- * Adapts this [A2uiCatalogDefinition] into an [A2uiInlineCatalog] for use in client capabilities
+ * Adapts this [A2uiCatalogDefinition] into an [A2uiInlineCatalog] for use in renderer capabilities
  * advertisement.
  *
  * @throws IllegalStateException If [A2uiCatalogDefinition.isInline] is false.

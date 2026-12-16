@@ -26,7 +26,7 @@ import java.io.StringReader
 
 /**
  * Creates an [androidx.a2ui.model.processor.A2uiMessageParser] configured to parse String-based
- * JSON payloads into [androidx.a2ui.model.protocol.A2uiServerToClientMessage] objects.
+ * JSON payloads into [androidx.a2ui.model.protocol.A2uiAgentToRendererMessage] objects.
  *
  * @return An [A2uiMessageParser] configured for the incoming JSON payloads.
  */

@@ -26,7 +26,7 @@ import androidx.a2ui.model.schema.A2uiStringSchema
 import androidx.a2ui.model.schema.commontypes.internal.SCHEMA_ID_COMMON_TYPES
 
 /**
- * Standard interactions that dispatch events or call client functions.
+ * Standard interactions that dispatch events or call renderer functions.
  *
  * @property description semantic description of the schema
  */

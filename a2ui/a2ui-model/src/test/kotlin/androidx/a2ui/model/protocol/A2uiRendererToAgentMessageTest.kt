@@ -21,13 +21,13 @@ import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
 import org.junit.Test
 
-class A2uiClientToServerMessageTest {
+class A2uiRendererToAgentMessageTest {
 
     @Test
-    fun a2uiClientEventMessage_allArgumentsProvided_allPropertiesAreStored() {
-        val testDataModel = A2uiClientDataModel(mapOf(TEST_SURFACE_ID to mapOf("key" to "value")))
+    fun a2uiRendererEventMessage_allArgumentsProvided_allPropertiesAreStored() {
+        val testDataModel = A2uiRendererDataModel(mapOf(TEST_SURFACE_ID to mapOf("key" to "value")))
         val full =
-            A2uiClientEventMessage(
+            A2uiRendererEventMessage(
                 TEST_ACTION_TYPE,
                 TEST_SURFACE_ID,
                 TEST_COMPONENT_ID,
@@ -41,13 +41,13 @@ class A2uiClientToServerMessageTest {
         assertThat(full.componentId).isEqualTo(TEST_COMPONENT_ID)
         assertThat(full.timestamp).isEqualTo(TEST_TIMESTAMP)
         assertThat(full.context).isEqualTo(TEST_CONTEXT)
-        assertThat(full.clientDataModel).isEqualTo(testDataModel)
+        assertThat(full.rendererDataModel).isEqualTo(testDataModel)
     }
 
     @Test
-    fun a2uiClientEventMessage_onlyRequiredArgumentsProvided_contextIsEmptyAndClientDataModelIsNull() {
+    fun a2uiRendererEventMessage_onlyRequiredArgumentsProvided_contextIsEmptyAndRendererDataModelIsNull() {
         val minimal =
-            A2uiClientEventMessage(
+            A2uiRendererEventMessage(
                 TEST_ACTION_TYPE,
                 TEST_SURFACE_ID,
                 TEST_COMPONENT_ID,
@@ -55,13 +55,13 @@ class A2uiClientToServerMessageTest {
             )
 
         assertThat(minimal.context).isEmpty()
-        assertThat(minimal.clientDataModel).isNull()
+        assertThat(minimal.rendererDataModel).isNull()
     }
 
     @Test
-    fun a2uiClientEventMessage_instanceCreated_isInstanceOfClientToServerMessage() {
+    fun a2uiRendererEventMessage_instanceCreated_isInstanceOfRendererToAgentMessage() {
         val action =
-            A2uiClientEventMessage(
+            A2uiRendererEventMessage(
                 TEST_ACTION_TYPE,
                 TEST_SURFACE_ID,
                 TEST_COMPONENT_ID,
@@ -69,21 +69,21 @@ class A2uiClientToServerMessageTest {
                 TEST_CONTEXT,
             )
 
-        assertThat(action).isInstanceOf(A2uiClientToServerMessage::class.java)
+        assertThat(action).isInstanceOf(A2uiRendererToAgentMessage::class.java)
     }
 
     @Test
-    fun a2uiClientEventMessage_equalsAndHashCode_contracts() {
+    fun a2uiRendererEventMessage_equalsAndHashCode_contracts() {
         EqualsTester()
             .addEqualityGroup(
-                A2uiClientEventMessage(
+                A2uiRendererEventMessage(
                     TEST_ACTION_TYPE,
                     TEST_SURFACE_ID,
                     TEST_COMPONENT_ID,
                     TEST_TIMESTAMP,
                     TEST_CONTEXT,
                 ),
-                A2uiClientEventMessage(
+                A2uiRendererEventMessage(
                     TEST_ACTION_TYPE,
                     TEST_SURFACE_ID,
                     TEST_COMPONENT_ID,
@@ -92,7 +92,7 @@ class A2uiClientToServerMessageTest {
                 ),
             )
             .addEqualityGroup(
-                A2uiClientEventMessage(
+                A2uiRendererEventMessage(
                     TEST_ACTION_TYPE_2,
                     TEST_SURFACE_ID,
                     TEST_COMPONENT_ID,
@@ -101,7 +101,7 @@ class A2uiClientToServerMessageTest {
                 )
             )
             .addEqualityGroup(
-                A2uiClientEventMessage(
+                A2uiRendererEventMessage(
                     TEST_ACTION_TYPE,
                     TEST_SURFACE_ID_2,
                     TEST_COMPONENT_ID,
@@ -110,7 +110,7 @@ class A2uiClientToServerMessageTest {
                 )
             )
             .addEqualityGroup(
-                A2uiClientEventMessage(
+                A2uiRendererEventMessage(
                     TEST_ACTION_TYPE,
                     TEST_SURFACE_ID,
                     TEST_COMPONENT_ID_2,
@@ -119,7 +119,7 @@ class A2uiClientToServerMessageTest {
                 )
             )
             .addEqualityGroup(
-                A2uiClientEventMessage(
+                A2uiRendererEventMessage(
                     TEST_ACTION_TYPE,
                     TEST_SURFACE_ID,
                     TEST_COMPONENT_ID,
@@ -128,7 +128,7 @@ class A2uiClientToServerMessageTest {
                 )
             )
             .addEqualityGroup(
-                A2uiClientEventMessage(
+                A2uiRendererEventMessage(
                     TEST_ACTION_TYPE,
                     TEST_SURFACE_ID,
                     TEST_COMPONENT_ID,
@@ -137,7 +137,7 @@ class A2uiClientToServerMessageTest {
                 )
             )
             .addEqualityGroup(
-                A2uiClientEventMessage(
+                A2uiRendererEventMessage(
                     TEST_ACTION_TYPE,
                     TEST_SURFACE_ID,
                     TEST_COMPONENT_ID,
@@ -146,22 +146,22 @@ class A2uiClientToServerMessageTest {
                 )
             )
             .addEqualityGroup(
-                A2uiClientEventMessage(
+                A2uiRendererEventMessage(
                     TEST_ACTION_TYPE,
                     TEST_SURFACE_ID,
                     TEST_COMPONENT_ID,
                     TEST_TIMESTAMP,
                     TEST_CONTEXT,
-                    A2uiClientDataModel(mapOf(TEST_SURFACE_ID to mapOf("key" to "value"))),
+                    A2uiRendererDataModel(mapOf(TEST_SURFACE_ID to mapOf("key" to "value"))),
                 )
             )
             .testEquals()
     }
 
     @Test
-    fun a2uiClientEventMessage_toString_returnsExpectedFormat() {
+    fun a2uiRendererEventMessage_toString_returnsExpectedFormat() {
         val action =
-            A2uiClientEventMessage(
+            A2uiRendererEventMessage(
                 TEST_ACTION_TYPE,
                 TEST_SURFACE_ID,
                 TEST_COMPONENT_ID,
@@ -171,16 +171,16 @@ class A2uiClientToServerMessageTest {
 
         assertThat(action.toString())
             .isEqualTo(
-                "A2uiClientEventMessage(type=$TEST_ACTION_TYPE, surfaceId=$TEST_SURFACE_ID, " +
+                "A2uiRendererEventMessage(type=$TEST_ACTION_TYPE, surfaceId=$TEST_SURFACE_ID, " +
                     "componentId=$TEST_COMPONENT_ID, timestamp=$TEST_TIMESTAMP_STR, context=$TEST_CONTEXT, " +
-                    "clientDataModel=null)"
+                    "rendererDataModel=null)"
             )
     }
 
     @Test
-    fun a2uiClientErrorMessage_allArgumentsProvided_allPropertiesAreStored() {
+    fun a2uiRendererErrorMessage_allArgumentsProvided_allPropertiesAreStored() {
         val full =
-            A2uiClientErrorMessage(TEST_ERROR_CODE, TEST_SURFACE_ID, TEST_MESSAGE, TEST_CONTEXT)
+            A2uiRendererErrorMessage(TEST_ERROR_CODE, TEST_SURFACE_ID, TEST_MESSAGE, TEST_CONTEXT)
 
         assertThat(full.code).isEqualTo(TEST_ERROR_CODE)
         assertThat(full.surfaceId).isEqualTo(TEST_SURFACE_ID)
@@ -189,16 +189,16 @@ class A2uiClientToServerMessageTest {
     }
 
     @Test
-    fun a2uiClientErrorMessage_onlyRequiredArgumentsProvided_contextIsEmpty() {
-        val minimal = A2uiClientErrorMessage(TEST_ERROR_CODE, TEST_SURFACE_ID, TEST_MESSAGE)
+    fun a2uiRendererErrorMessage_onlyRequiredArgumentsProvided_contextIsEmpty() {
+        val minimal = A2uiRendererErrorMessage(TEST_ERROR_CODE, TEST_SURFACE_ID, TEST_MESSAGE)
 
         assertThat(minimal.context).isEmpty()
     }
 
     @Test
-    fun a2uiClientErrorMessage_validationError_withExactlyPath_instantiatesCorrectly() {
+    fun a2uiRendererErrorMessage_validationError_withExactlyPath_instantiatesCorrectly() {
         val validErr =
-            A2uiClientErrorMessage(
+            A2uiRendererErrorMessage(
                 "VALIDATION_FAILED",
                 TEST_SURFACE_ID,
                 TEST_MESSAGE,
@@ -209,16 +209,16 @@ class A2uiClientToServerMessageTest {
     }
 
     @Test
-    fun a2uiClientErrorMessage_validationError_withoutPath_throwsException() {
+    fun a2uiRendererErrorMessage_validationError_withoutPath_throwsException() {
         assertFailsWith<IllegalArgumentException> {
-            A2uiClientErrorMessage("VALIDATION_FAILED", TEST_SURFACE_ID, TEST_MESSAGE)
+            A2uiRendererErrorMessage("VALIDATION_FAILED", TEST_SURFACE_ID, TEST_MESSAGE)
         }
     }
 
     @Test
-    fun a2uiClientErrorMessage_validationError_withExtraContext_throwsException() {
+    fun a2uiRendererErrorMessage_validationError_withExtraContext_throwsException() {
         assertFailsWith<IllegalArgumentException> {
-            A2uiClientErrorMessage(
+            A2uiRendererErrorMessage(
                 "VALIDATION_FAILED",
                 TEST_SURFACE_ID,
                 TEST_MESSAGE,
@@ -228,9 +228,9 @@ class A2uiClientToServerMessageTest {
     }
 
     @Test
-    fun a2uiClientErrorMessage_validationError_withNonStringPath_throwsException() {
+    fun a2uiRendererErrorMessage_validationError_withNonStringPath_throwsException() {
         assertFailsWith<IllegalArgumentException> {
-            A2uiClientErrorMessage(
+            A2uiRendererErrorMessage(
                 "VALIDATION_FAILED",
                 TEST_SURFACE_ID,
                 TEST_MESSAGE,
@@ -240,24 +240,24 @@ class A2uiClientToServerMessageTest {
     }
 
     @Test
-    fun a2uiClientErrorMessage_instanceCreated_isInstanceOfClientToServerMessage() {
+    fun a2uiRendererErrorMessage_instanceCreated_isInstanceOfRendererToAgentMessage() {
         val error =
-            A2uiClientErrorMessage(TEST_ERROR_CODE, TEST_SURFACE_ID, TEST_MESSAGE, TEST_CONTEXT)
+            A2uiRendererErrorMessage(TEST_ERROR_CODE, TEST_SURFACE_ID, TEST_MESSAGE, TEST_CONTEXT)
 
-        assertThat(error).isInstanceOf(A2uiClientToServerMessage::class.java)
+        assertThat(error).isInstanceOf(A2uiRendererToAgentMessage::class.java)
     }
 
     @Test
-    fun a2uiClientErrorMessage_equalsAndHashCode_contracts() {
+    fun a2uiRendererErrorMessage_equalsAndHashCode_contracts() {
         EqualsTester()
             .addEqualityGroup(
-                A2uiClientErrorMessage(
+                A2uiRendererErrorMessage(
                     TEST_ERROR_CODE,
                     TEST_SURFACE_ID,
                     TEST_MESSAGE,
                     TEST_CONTEXT,
                 ),
-                A2uiClientErrorMessage(
+                A2uiRendererErrorMessage(
                     TEST_ERROR_CODE,
                     TEST_SURFACE_ID,
                     TEST_MESSAGE,
@@ -265,7 +265,7 @@ class A2uiClientToServerMessageTest {
                 ),
             )
             .addEqualityGroup(
-                A2uiClientErrorMessage(
+                A2uiRendererErrorMessage(
                     TEST_ERROR_CODE_2,
                     TEST_SURFACE_ID,
                     TEST_MESSAGE,
@@ -273,7 +273,7 @@ class A2uiClientToServerMessageTest {
                 )
             )
             .addEqualityGroup(
-                A2uiClientErrorMessage(
+                A2uiRendererErrorMessage(
                     TEST_ERROR_CODE,
                     TEST_SURFACE_ID_2,
                     TEST_MESSAGE,
@@ -281,7 +281,7 @@ class A2uiClientToServerMessageTest {
                 )
             )
             .addEqualityGroup(
-                A2uiClientErrorMessage(
+                A2uiRendererErrorMessage(
                     TEST_ERROR_CODE,
                     TEST_SURFACE_ID,
                     TEST_MESSAGE_2,
@@ -289,7 +289,7 @@ class A2uiClientToServerMessageTest {
                 )
             )
             .addEqualityGroup(
-                A2uiClientErrorMessage(
+                A2uiRendererErrorMessage(
                     TEST_ERROR_CODE,
                     TEST_SURFACE_ID,
                     TEST_MESSAGE,
@@ -297,19 +297,19 @@ class A2uiClientToServerMessageTest {
                 )
             )
             .addEqualityGroup(
-                A2uiClientErrorMessage(TEST_ERROR_CODE, TEST_SURFACE_ID, TEST_MESSAGE, emptyMap())
+                A2uiRendererErrorMessage(TEST_ERROR_CODE, TEST_SURFACE_ID, TEST_MESSAGE, emptyMap())
             )
             .testEquals()
     }
 
     @Test
-    fun a2uiClientErrorMessage_toString_returnsExpectedFormat() {
+    fun a2uiRendererErrorMessage_toString_returnsExpectedFormat() {
         val error =
-            A2uiClientErrorMessage(TEST_ERROR_CODE, TEST_SURFACE_ID, TEST_MESSAGE, TEST_CONTEXT)
+            A2uiRendererErrorMessage(TEST_ERROR_CODE, TEST_SURFACE_ID, TEST_MESSAGE, TEST_CONTEXT)
 
         assertThat(error.toString())
             .isEqualTo(
-                "A2uiClientErrorMessage(code=$TEST_ERROR_CODE, surfaceId=$TEST_SURFACE_ID, " +
+                "A2uiRendererErrorMessage(code=$TEST_ERROR_CODE, surfaceId=$TEST_SURFACE_ID, " +
                     "message=$TEST_MESSAGE, context=$TEST_CONTEXT)"
             )
     }

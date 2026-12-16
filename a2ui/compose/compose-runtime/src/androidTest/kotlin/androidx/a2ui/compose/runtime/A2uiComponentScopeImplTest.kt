@@ -23,7 +23,6 @@ import androidx.a2ui.model.catalog.A2uiFunction
 import androidx.a2ui.model.catalog.A2uiFunctionCollection
 import androidx.a2ui.model.catalog.A2uiFunctionDefinition
 import androidx.a2ui.model.catalog.A2uiFunctionReturnType
-import androidx.a2ui.model.protocol.A2uiClientErrorMessage
 import androidx.a2ui.model.protocol.A2uiComponentPayload
 import androidx.a2ui.model.protocol.A2uiDataPath
 import androidx.a2ui.model.protocol.A2uiEventAction
@@ -31,6 +30,7 @@ import androidx.a2ui.model.protocol.A2uiException
 import androidx.a2ui.model.protocol.A2uiException.A2uiRuntimeException
 import androidx.a2ui.model.protocol.A2uiExecutionContext
 import androidx.a2ui.model.protocol.A2uiFunctionCallAction
+import androidx.a2ui.model.protocol.A2uiRendererErrorMessage
 import androidx.a2ui.model.protocol.A2uiUserAction
 import androidx.a2ui.model.schema.A2uiObjectSchema
 import androidx.a2ui.model.schema.A2uiSchema
@@ -59,7 +59,7 @@ import org.junit.runner.RunWith
 class A2uiComponentScopeImplTest {
 
     private val dispatchedActions = mutableListOf<A2uiUserAction>()
-    private val dispatchedErrors = mutableListOf<A2uiClientErrorMessage>()
+    private val dispatchedErrors = mutableListOf<A2uiRendererErrorMessage>()
 
     private val dataModel = A2uiDataModel()
     private val componentRegistry = A2uiComponentRegistry()

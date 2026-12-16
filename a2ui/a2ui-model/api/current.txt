@@ -342,7 +342,7 @@ package androidx.a2ui.model.processor {
 
   public final class A2uiJsonMessageParser implements androidx.a2ui.model.processor.A2uiMessageParser<java.lang.String> {
     ctor public A2uiJsonMessageParser(kotlin.jvm.functions.Function1<? super java.lang.String,? extends androidx.a2ui.model.processor.A2uiJsonReader> jsonReaderProvider);
-    method public androidx.a2ui.model.protocol.A2uiServerToClientMessage parse(String input);
+    method public androidx.a2ui.model.protocol.A2uiAgentToRendererMessage parse(String input);
   }
 
   public interface A2uiJsonReader extends java.lang.AutoCloseable {
@@ -376,17 +376,17 @@ package androidx.a2ui.model.processor {
   }
 
   public fun interface A2uiMessageParser<T> {
-    method public androidx.a2ui.model.protocol.A2uiServerToClientMessage parse(T input);
+    method public androidx.a2ui.model.protocol.A2uiAgentToRendererMessage parse(T input);
   }
 
   public interface A2uiMessageProcessor {
     method public suspend Object? collectMessages(kotlin.coroutines.Continuation<? super kotlin.Unit>);
     method @InaccessibleFromKotlin public kotlinx.coroutines.flow.StateFlow<java.util.List<androidx.a2ui.model.processor.A2uiSurfaceModel>> getActiveSurfaces();
-    method @InaccessibleFromKotlin public kotlinx.coroutines.flow.Flow<androidx.a2ui.model.protocol.A2uiClientToServerMessage> getOutboundEvents();
-    method public void processError(androidx.a2ui.model.protocol.A2uiClientErrorMessage error);
-    method public void processMessage(androidx.a2ui.model.protocol.A2uiServerToClientMessage message);
+    method @InaccessibleFromKotlin public kotlinx.coroutines.flow.Flow<androidx.a2ui.model.protocol.A2uiRendererToAgentMessage> getOutboundEvents();
+    method public void processError(androidx.a2ui.model.protocol.A2uiRendererErrorMessage error);
+    method public void processMessage(androidx.a2ui.model.protocol.A2uiAgentToRendererMessage message);
     property public abstract kotlinx.coroutines.flow.StateFlow<java.util.List<androidx.a2ui.model.processor.A2uiSurfaceModel>> activeSurfaces;
-    property public abstract kotlinx.coroutines.flow.Flow<androidx.a2ui.model.protocol.A2uiClientToServerMessage> outboundEvents;
+    property public abstract kotlinx.coroutines.flow.Flow<androidx.a2ui.model.protocol.A2uiRendererToAgentMessage> outboundEvents;
   }
 
   public final class A2uiMessageProcessorKt {
@@ -402,55 +402,9 @@ package androidx.a2ui.model.processor {
 
 package androidx.a2ui.model.protocol {
 
-  public final class A2uiClientCapabilities {
-    ctor @BytecodeOnly public A2uiClientCapabilities(java.util.List!, java.util.List!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
-    ctor public A2uiClientCapabilities(java.util.List<java.lang.String> supportedCatalogIds);
-    ctor public A2uiClientCapabilities(java.util.List<java.lang.String> supportedCatalogIds, optional java.util.List<? extends androidx.a2ui.model.protocol.A2uiInlineCatalog> inlineCatalogs);
-    method @InaccessibleFromKotlin public java.util.List<androidx.a2ui.model.protocol.A2uiInlineCatalog> getInlineCatalogs();
-    method @InaccessibleFromKotlin public java.util.List<java.lang.String> getSupportedCatalogIds();
-    method public java.util.Map<java.lang.String,java.util.Map<java.lang.String,java.lang.Object?>> toPayloadMap();
-    property public java.util.List<androidx.a2ui.model.protocol.A2uiInlineCatalog> inlineCatalogs;
-    property public java.util.List<java.lang.String> supportedCatalogIds;
-  }
-
-  public final class A2uiClientDataModel {
-    ctor public A2uiClientDataModel(java.util.Map<java.lang.String,? extends java.lang.Object?> surfaces);
-    method @InaccessibleFromKotlin public java.util.Map<java.lang.String,java.lang.Object?> getSurfaces();
-    method public java.util.Map<java.lang.String,java.util.Map<java.lang.String,java.lang.Object?>> toPayloadMap();
-    property public java.util.Map<java.lang.String,java.lang.Object?> surfaces;
-  }
-
-  public final class A2uiClientErrorMessage implements androidx.a2ui.model.protocol.A2uiClientToServerMessage {
-    ctor @BytecodeOnly public A2uiClientErrorMessage(String!, String!, String!, java.util.Map!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
-    ctor public A2uiClientErrorMessage(String code, String surfaceId, String message, optional java.util.Map<java.lang.String,? extends java.lang.Object?> context);
-    method @InaccessibleFromKotlin public String getCode();
-    method @InaccessibleFromKotlin public java.util.Map<java.lang.String,java.lang.Object?> getContext();
-    method @InaccessibleFromKotlin public String getMessage();
+  public sealed exhaustive interface A2uiAgentToRendererMessage {
     method @InaccessibleFromKotlin public String getSurfaceId();
-    property public String code;
-    property public java.util.Map<java.lang.String,java.lang.Object?> context;
-    property public String message;
-    property public String surfaceId;
-  }
-
-  public final class A2uiClientEventMessage implements androidx.a2ui.model.protocol.A2uiClientToServerMessage {
-    ctor @BytecodeOnly public A2uiClientEventMessage(String!, String!, String!, long, java.util.Map!, androidx.a2ui.model.protocol.A2uiClientDataModel!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
-    ctor public A2uiClientEventMessage(String type, String surfaceId, String componentId, long timestamp, optional java.util.Map<java.lang.String,? extends java.lang.Object?> context, optional androidx.a2ui.model.protocol.A2uiClientDataModel? clientDataModel);
-    method @InaccessibleFromKotlin public androidx.a2ui.model.protocol.A2uiClientDataModel? getClientDataModel();
-    method @InaccessibleFromKotlin public String getComponentId();
-    method @InaccessibleFromKotlin public java.util.Map<java.lang.String,java.lang.Object?> getContext();
-    method @InaccessibleFromKotlin public String getSurfaceId();
-    method @InaccessibleFromKotlin public long getTimestamp();
-    method @InaccessibleFromKotlin public String getType();
-    property public androidx.a2ui.model.protocol.A2uiClientDataModel? clientDataModel;
-    property public String componentId;
-    property public java.util.Map<java.lang.String,java.lang.Object?> context;
-    property public String surfaceId;
-    property public long timestamp;
-    property public String type;
-  }
-
-  public sealed exhaustive interface A2uiClientToServerMessage {
+    property public abstract String surfaceId;
   }
 
   public final class A2uiComponentPayload {
@@ -463,7 +417,7 @@ package androidx.a2ui.model.protocol {
     property public String type;
   }
 
-  public final class A2uiCreateSurfaceMessage implements androidx.a2ui.model.protocol.A2uiServerToClientMessage {
+  public final class A2uiCreateSurfaceMessage implements androidx.a2ui.model.protocol.A2uiAgentToRendererMessage {
     ctor @BytecodeOnly public A2uiCreateSurfaceMessage(String!, String!, java.util.Map!, boolean, int, kotlin.jvm.internal.DefaultConstructorMarker!);
     ctor public A2uiCreateSurfaceMessage(String surfaceId, String catalogId, optional java.util.Map<java.lang.String,? extends java.lang.Object?> theme, optional boolean shouldSendDataModel);
     method @InaccessibleFromKotlin public String getCatalogId();
@@ -490,7 +444,7 @@ package androidx.a2ui.model.protocol {
     property public java.util.List<java.lang.String> segments;
   }
 
-  public final class A2uiDeleteSurfaceMessage implements androidx.a2ui.model.protocol.A2uiServerToClientMessage {
+  public final class A2uiDeleteSurfaceMessage implements androidx.a2ui.model.protocol.A2uiAgentToRendererMessage {
     ctor public A2uiDeleteSurfaceMessage(String surfaceId);
     method @InaccessibleFromKotlin public String getSurfaceId();
     property public String surfaceId;
@@ -563,12 +517,58 @@ package androidx.a2ui.model.protocol {
     field public static final String PROTOCOL_VERSION = "v0.9";
   }
 
-  public sealed exhaustive interface A2uiServerToClientMessage {
-    method @InaccessibleFromKotlin public String getSurfaceId();
-    property public abstract String surfaceId;
+  public final class A2uiRendererCapabilities {
+    ctor @BytecodeOnly public A2uiRendererCapabilities(java.util.List!, java.util.List!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor public A2uiRendererCapabilities(java.util.List<java.lang.String> supportedCatalogIds);
+    ctor public A2uiRendererCapabilities(java.util.List<java.lang.String> supportedCatalogIds, optional java.util.List<? extends androidx.a2ui.model.protocol.A2uiInlineCatalog> inlineCatalogs);
+    method @InaccessibleFromKotlin public java.util.List<androidx.a2ui.model.protocol.A2uiInlineCatalog> getInlineCatalogs();
+    method @InaccessibleFromKotlin public java.util.List<java.lang.String> getSupportedCatalogIds();
+    method public java.util.Map<java.lang.String,java.util.Map<java.lang.String,java.lang.Object?>> toPayloadMap();
+    property public java.util.List<androidx.a2ui.model.protocol.A2uiInlineCatalog> inlineCatalogs;
+    property public java.util.List<java.lang.String> supportedCatalogIds;
   }
 
-  public final class A2uiUpdateComponentsMessage implements androidx.a2ui.model.protocol.A2uiServerToClientMessage {
+  public final class A2uiRendererDataModel {
+    ctor public A2uiRendererDataModel(java.util.Map<java.lang.String,? extends java.lang.Object?> surfaces);
+    method @InaccessibleFromKotlin public java.util.Map<java.lang.String,java.lang.Object?> getSurfaces();
+    method public java.util.Map<java.lang.String,java.util.Map<java.lang.String,java.lang.Object?>> toPayloadMap();
+    property public java.util.Map<java.lang.String,java.lang.Object?> surfaces;
+  }
+
+  public final class A2uiRendererErrorMessage implements androidx.a2ui.model.protocol.A2uiRendererToAgentMessage {
+    ctor @BytecodeOnly public A2uiRendererErrorMessage(String!, String!, String!, java.util.Map!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor public A2uiRendererErrorMessage(String code, String surfaceId, String message, optional java.util.Map<java.lang.String,? extends java.lang.Object?> context);
+    method @InaccessibleFromKotlin public String getCode();
+    method @InaccessibleFromKotlin public java.util.Map<java.lang.String,java.lang.Object?> getContext();
+    method @InaccessibleFromKotlin public String getMessage();
+    method @InaccessibleFromKotlin public String getSurfaceId();
+    property public String code;
+    property public java.util.Map<java.lang.String,java.lang.Object?> context;
+    property public String message;
+    property public String surfaceId;
+  }
+
+  public final class A2uiRendererEventMessage implements androidx.a2ui.model.protocol.A2uiRendererToAgentMessage {
+    ctor @BytecodeOnly public A2uiRendererEventMessage(String!, String!, String!, long, java.util.Map!, androidx.a2ui.model.protocol.A2uiRendererDataModel!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor public A2uiRendererEventMessage(String type, String surfaceId, String componentId, long timestamp, optional java.util.Map<java.lang.String,? extends java.lang.Object?> context, optional androidx.a2ui.model.protocol.A2uiRendererDataModel? rendererDataModel);
+    method @InaccessibleFromKotlin public String getComponentId();
+    method @InaccessibleFromKotlin public java.util.Map<java.lang.String,java.lang.Object?> getContext();
+    method @InaccessibleFromKotlin public androidx.a2ui.model.protocol.A2uiRendererDataModel? getRendererDataModel();
+    method @InaccessibleFromKotlin public String getSurfaceId();
+    method @InaccessibleFromKotlin public long getTimestamp();
+    method @InaccessibleFromKotlin public String getType();
+    property public String componentId;
+    property public java.util.Map<java.lang.String,java.lang.Object?> context;
+    property public androidx.a2ui.model.protocol.A2uiRendererDataModel? rendererDataModel;
+    property public String surfaceId;
+    property public long timestamp;
+    property public String type;
+  }
+
+  public sealed exhaustive interface A2uiRendererToAgentMessage {
+  }
+
+  public final class A2uiUpdateComponentsMessage implements androidx.a2ui.model.protocol.A2uiAgentToRendererMessage {
     ctor public A2uiUpdateComponentsMessage(String surfaceId, java.util.List<androidx.a2ui.model.protocol.A2uiComponentPayload> components);
     method @InaccessibleFromKotlin public java.util.List<androidx.a2ui.model.protocol.A2uiComponentPayload> getComponents();
     method @InaccessibleFromKotlin public String getSurfaceId();
@@ -576,7 +576,7 @@ package androidx.a2ui.model.protocol {
     property public String surfaceId;
   }
 
-  public final class A2uiUpdateDataModelMessage implements androidx.a2ui.model.protocol.A2uiServerToClientMessage {
+  public final class A2uiUpdateDataModelMessage implements androidx.a2ui.model.protocol.A2uiAgentToRendererMessage {
     ctor public A2uiUpdateDataModelMessage(String surfaceId, optional String path, optional Object? value);
     ctor @BytecodeOnly public A2uiUpdateDataModelMessage(String!, String!, Object!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
     method @InaccessibleFromKotlin public String getPath();

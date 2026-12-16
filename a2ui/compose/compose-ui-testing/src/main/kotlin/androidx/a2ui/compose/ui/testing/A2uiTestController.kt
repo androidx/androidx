@@ -18,10 +18,10 @@ package androidx.a2ui.compose.ui.testing
 
 import androidx.a2ui.compose.ui.A2uiCatalog
 import androidx.a2ui.model.processor.A2uiSurfaceModel
-import androidx.a2ui.model.protocol.A2uiClientErrorMessage
-import androidx.a2ui.model.protocol.A2uiClientEventMessage
 import androidx.a2ui.model.protocol.A2uiComponentPayload
 import androidx.a2ui.model.protocol.A2uiException
+import androidx.a2ui.model.protocol.A2uiRendererErrorMessage
+import androidx.a2ui.model.protocol.A2uiRendererEventMessage
 import androidx.a2ui.model.protocol.A2uiUserAction
 
 /**
@@ -70,7 +70,7 @@ public interface A2uiTestController {
 
     /**
      * A sequentially ordered record of all [A2uiUserAction]s dispatched by components during the
-     * test. This includes both local client-side function calls and server-bound events.
+     * test. This includes both local renderer-side function calls and agent-bound events.
      *
      * To inspect only the events queued for network transmission to the agent, use
      * [outboundEvents]. Use [clearDispatchedActions] to clear this record.
@@ -80,23 +80,23 @@ public interface A2uiTestController {
     public val dispatchedActions: List<A2uiUserAction>
 
     /**
-     * A sequentially ordered record of all [A2uiClientEventMessage]s queued for transmission to the
-     * server (agent).
+     * A sequentially ordered record of all [A2uiRendererEventMessage]s queued for transmission to
+     * the agent.
      *
      * Local function calls are not included in this list. Use [clearOutboundEvents] to clear this
      * record.
      *
      * @sample androidx.a2ui.compose.ui.testing.samples.A2uiTestControllerActionsAndEventsSample
      */
-    public val outboundEvents: List<A2uiClientEventMessage>
+    public val outboundEvents: List<A2uiRendererEventMessage>
 
     /**
-     * A sequentially ordered record of all [A2uiClientErrorMessage]s queued for transmission to the
-     * server (agent), useful for asserting self-correction feedback loops.
+     * A sequentially ordered record of all [A2uiRendererErrorMessage]s queued for transmission to
+     * the agent, useful for asserting self-correction feedback loops.
      *
      * Use [clearOutboundErrors] to clear this record.
      */
-    public val outboundErrors: List<A2uiClientErrorMessage>
+    public val outboundErrors: List<A2uiRendererErrorMessage>
 
     /**
      * Starts the controller's background processing loops, initializes the surface with the

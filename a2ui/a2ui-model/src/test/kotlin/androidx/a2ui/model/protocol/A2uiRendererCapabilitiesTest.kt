@@ -20,11 +20,11 @@ import com.google.common.testing.EqualsTester
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
-class A2uiClientCapabilitiesTest {
+class A2uiRendererCapabilitiesTest {
 
     @Test
     fun constructor_defaultValues_returnsEmptyInlineCatalogs() {
-        val capabilities = A2uiClientCapabilities(supportedCatalogIds = listOf("catalog1"))
+        val capabilities = A2uiRendererCapabilities(supportedCatalogIds = listOf("catalog1"))
 
         assertThat(capabilities.supportedCatalogIds).isEqualTo(listOf("catalog1"))
         assertThat(capabilities.inlineCatalogs).isEmpty()
@@ -34,7 +34,7 @@ class A2uiClientCapabilitiesTest {
     fun constructor_explicitValues_returnsExpected() {
         val inlineCatalog = TestInlineCatalog("inline1", mapOf("key" to "value"))
         val capabilities =
-            A2uiClientCapabilities(
+            A2uiRendererCapabilities(
                 supportedCatalogIds = listOf("catalog1", "catalog2"),
                 inlineCatalogs = listOf(inlineCatalog),
             )
@@ -45,7 +45,7 @@ class A2uiClientCapabilitiesTest {
 
     @Test
     fun toPayloadMap_returnsExpectedMap() {
-        val capabilities = A2uiClientCapabilities(supportedCatalogIds = listOf("catalog1"))
+        val capabilities = A2uiRendererCapabilities(supportedCatalogIds = listOf("catalog1"))
 
         val map = capabilities.toPayloadMap()
 
@@ -62,7 +62,7 @@ class A2uiClientCapabilitiesTest {
     fun toPayloadMap_withInlineCatalogs_returnsExpectedMap() {
         val inlineCatalog = TestInlineCatalog("inline1", mapOf("id" to "inline1"))
         val capabilities =
-            A2uiClientCapabilities(
+            A2uiRendererCapabilities(
                 supportedCatalogIds = listOf("catalog1"),
                 inlineCatalogs = listOf(inlineCatalog),
             )
@@ -88,7 +88,7 @@ class A2uiClientCapabilitiesTest {
     fun toPayloadMap_withEmptySupportedCatalogIds_includesEmptySupportedCatalogIds() {
         val inlineCatalog = TestInlineCatalog("inline1", mapOf("id" to "inline1"))
         val capabilities =
-            A2uiClientCapabilities(
+            A2uiRendererCapabilities(
                 supportedCatalogIds = emptyList(),
                 inlineCatalogs = listOf(inlineCatalog),
             )
@@ -116,31 +116,33 @@ class A2uiClientCapabilitiesTest {
         val inlineCatalog2 = TestInlineCatalog("inline1", mapOf("a" to 1))
         EqualsTester()
             .addEqualityGroup(
-                A2uiClientCapabilities(listOf("catalog1")),
-                A2uiClientCapabilities(listOf("catalog1")),
+                A2uiRendererCapabilities(listOf("catalog1")),
+                A2uiRendererCapabilities(listOf("catalog1")),
             )
             .addEqualityGroup(
-                A2uiClientCapabilities(listOf("catalog1"), listOf(inlineCatalog1)),
-                A2uiClientCapabilities(listOf("catalog1"), listOf(inlineCatalog2)),
+                A2uiRendererCapabilities(listOf("catalog1"), listOf(inlineCatalog1)),
+                A2uiRendererCapabilities(listOf("catalog1"), listOf(inlineCatalog2)),
             )
-            .addEqualityGroup(A2uiClientCapabilities(listOf("catalog2")))
+            .addEqualityGroup(A2uiRendererCapabilities(listOf("catalog2")))
             .testEquals()
     }
 
     @Test
     fun toString_returnsExpectedFormat() {
-        val capabilities = A2uiClientCapabilities(listOf("catalog1"))
+        val capabilities = A2uiRendererCapabilities(listOf("catalog1"))
         assertThat(capabilities.toString())
-            .isEqualTo("A2uiClientCapabilities(supportedCatalogIds=[catalog1], inlineCatalogs=[])")
+            .isEqualTo(
+                "A2uiRendererCapabilities(supportedCatalogIds=[catalog1], inlineCatalogs=[])"
+            )
     }
 
     @Test
     fun toString_withInlineCatalogs_returnsExpectedFormat() {
         val inlineCatalog = TestInlineCatalog("inline1", mapOf("key" to "value"))
-        val capabilities = A2uiClientCapabilities(listOf("catalog1"), listOf(inlineCatalog))
+        val capabilities = A2uiRendererCapabilities(listOf("catalog1"), listOf(inlineCatalog))
         assertThat(capabilities.toString())
             .isEqualTo(
-                "A2uiClientCapabilities(supportedCatalogIds=[catalog1], inlineCatalogs=[TestInlineCatalog(id=inline1, schemaMap={key=value})])"
+                "A2uiRendererCapabilities(supportedCatalogIds=[catalog1], inlineCatalogs=[TestInlineCatalog(id=inline1, schemaMap={key=value})])"
             )
     }
 

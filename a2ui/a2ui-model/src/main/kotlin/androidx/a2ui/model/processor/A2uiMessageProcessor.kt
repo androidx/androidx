@@ -18,11 +18,11 @@
 
 package androidx.a2ui.model.processor
 
-import androidx.a2ui.model.protocol.A2uiClientErrorMessage
-import androidx.a2ui.model.protocol.A2uiClientToServerMessage
+import androidx.a2ui.model.protocol.A2uiAgentToRendererMessage
 import androidx.a2ui.model.protocol.A2uiException
 import androidx.a2ui.model.protocol.A2uiProtocolConstants
-import androidx.a2ui.model.protocol.A2uiServerToClientMessage
+import androidx.a2ui.model.protocol.A2uiRendererErrorMessage
+import androidx.a2ui.model.protocol.A2uiRendererToAgentMessage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -41,8 +41,8 @@ public interface A2uiMessageProcessor {
     /** A flow of the active surface models currently managed by the processor. */
     public val activeSurfaces: StateFlow<List<A2uiSurfaceModel>>
 
-    /** A flow of user actions and error payloads to be transmitted to the server. */
-    public val outboundEvents: Flow<A2uiClientToServerMessage>
+    /** A flow of user actions and error payloads to be transmitted to the agent. */
+    public val outboundEvents: Flow<A2uiRendererToAgentMessage>
 
     /**
      * Enqueues a parsed protocol message to be processed.
@@ -52,14 +52,14 @@ public interface A2uiMessageProcessor {
      *
      * This method is thread-safe and can be called from any thread.
      */
-    public fun processMessage(message: A2uiServerToClientMessage)
+    public fun processMessage(message: A2uiAgentToRendererMessage)
 
     /**
-     * Enqueues a client error message to be transmitted back to the server via [outboundEvents].
+     * Enqueues a renderer error message to be transmitted back to the agent via [outboundEvents].
      *
-     * @param error The client error message to transmit.
+     * @param error The renderer error message to transmit.
      */
-    public fun processError(error: A2uiClientErrorMessage)
+    public fun processError(error: A2uiRendererErrorMessage)
 
     /**
      * Suspends and continuously processes all incoming messages queued by [processMessage].
@@ -77,7 +77,7 @@ public interface A2uiMessageProcessor {
  * Parses [input] using [parser] and enqueues the resulting message into this processor.
  *
  * If parsing fails with an [A2uiException] (such as [A2uiException.A2uiValidationException]), the
- * exception is caught, converted into an [A2uiClientErrorMessage], and sent to [processError].
+ * exception is caught, converted into an [A2uiRendererErrorMessage], and sent to [processError].
  * Unexpected runtime exceptions are not caught.
  *
  * @param parser The parser to use for parsing the input.
@@ -90,7 +90,7 @@ public fun <T> A2uiMessageProcessor.processInput(parser: A2uiMessageParser<T>, i
     } catch (e: A2uiException) {
         val surfaceId = e.context["surfaceId"] as? String ?: A2uiProtocolConstants.GLOBAL_SURFACE_ID
         val errorMessage =
-            A2uiClientErrorMessage(
+            A2uiRendererErrorMessage(
                 code = e.code,
                 surfaceId = surfaceId,
                 message = e.message ?: "Failed to parse input message",

@@ -17,13 +17,14 @@
 package androidx.a2ui.model.protocol
 
 /**
- * Represents the client capabilities advertisement sent to the agent during system initialization.
+ * Represents the renderer capabilities advertisement sent to the agent during system
+ * initialization.
  *
  * @property supportedCatalogIds identifiers of external or pre-shared catalogs supported by
  *   reference. This list must not include IDs of catalogs provided in [inlineCatalogs].
  * @property inlineCatalogs full JSON Schema definitions of catalogs advertised inline
  */
-public class A2uiClientCapabilities
+public class A2uiRendererCapabilities
 @JvmOverloads
 constructor(
     public val supportedCatalogIds: List<String>,
@@ -46,7 +47,7 @@ constructor(
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
-        if (other !is A2uiClientCapabilities) return false
+        if (other !is A2uiRendererCapabilities) return false
         return supportedCatalogIds == other.supportedCatalogIds &&
             inlineCatalogs == other.inlineCatalogs
     }
@@ -58,6 +59,6 @@ constructor(
     }
 
     override fun toString(): String {
-        return "A2uiClientCapabilities(supportedCatalogIds=$supportedCatalogIds, inlineCatalogs=$inlineCatalogs)"
+        return "A2uiRendererCapabilities(supportedCatalogIds=$supportedCatalogIds, inlineCatalogs=$inlineCatalogs)"
     }
 }

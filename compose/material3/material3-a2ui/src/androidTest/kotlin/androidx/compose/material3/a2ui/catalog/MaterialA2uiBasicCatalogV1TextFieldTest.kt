@@ -584,11 +584,11 @@ class MaterialA2uiBasicCatalogV1TextFieldTest {
         onNodeWithText("Initial Extra").assertIsDisplayed()
 
         // External update resets or changes the data model to something else
-        controller.updateData("/form/value", "ResetByServer")
+        controller.updateData("/form/value", "ResetByAgent")
         controller.waitForIdle()
 
         // The external update must take precedence over the local buffer
-        onNodeWithText("ResetByServer").assertIsDisplayed()
+        onNodeWithText("ResetByAgent").assertIsDisplayed()
     }
 
     @Test

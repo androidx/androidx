@@ -29,7 +29,7 @@ public sealed interface A2uiUserAction {
 }
 
 /**
- * Defines an event action triggered by a user interaction to be sent to the server.
+ * Defines an event action triggered by a user interaction to be sent to the agent.
  *
  * @property surfaceId unique identifier of the surface where the action occurred
  * @property componentId unique identifier of the component that was interacted with
