@@ -898,6 +898,7 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
                 semanticsOwner = semanticsOwner,
                 view = this,
                 rectManager = rectManager,
+                positionCalculator = this,
                 packageName = context.packageName,
             )
         } else {
