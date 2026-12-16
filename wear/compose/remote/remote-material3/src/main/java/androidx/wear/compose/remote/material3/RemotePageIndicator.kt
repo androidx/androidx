@@ -32,7 +32,6 @@ import androidx.compose.remote.creation.compose.state.RemoteInt
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.RemotePaintingStyle
 import androidx.compose.remote.creation.compose.state.RemoteStrokeCap
-import androidx.compose.remote.creation.compose.state.abs
 import androidx.compose.remote.creation.compose.state.cos
 import androidx.compose.remote.creation.compose.state.floor
 import androidx.compose.remote.creation.compose.state.lerp
@@ -533,8 +532,8 @@ private fun calculateAdjacentShrinkRatio(
     shrinkThresholdStart: RemoteFloat,
     shrinkThresholdEnd: RemoteFloat,
 ): RemoteFloat {
-    val isPrevDot = abs(dotIndex.toFloat().rf - floorPage).isLessThan(0.01f.rf)
-    val isNextDot = abs(dotIndex.toFloat().rf - (floorPage + 1f.rf)).isLessThan(0.01f.rf)
+    val isPrevDot = (dotIndex.toFloat().rf - floorPage).absoluteValue.isLessThan(0.01f.rf)
+    val isNextDot = (dotIndex.toFloat().rf - (floorPage + 1f.rf)).absoluteValue.isLessThan(0.01f.rf)
 
     val prevShrink =
         1f.rf - inverseLerp(1f.rf - shrinkThresholdStart, 1f.rf - shrinkThresholdEnd, progression)
@@ -550,8 +549,8 @@ private fun calculateSpacerOffsetRatio(
     shrinkThresholdStart: RemoteFloat,
     shrinkThresholdEnd: RemoteFloat,
 ): RemoteFloat {
-    val isPrevDot = abs(dotIndex - floorPage).isLessThan(0.01f.rf)
-    val isNextDot = abs(dotIndex - (floorPage + 1f.rf)).isLessThan(0.01f.rf)
+    val isPrevDot = (dotIndex - floorPage).absoluteValue.isLessThan(0.01f.rf)
+    val isNextDot = (dotIndex - (floorPage + 1f.rf)).absoluteValue.isLessThan(0.01f.rf)
 
     val prevShrink =
         1f.rf - inverseLerp(1f.rf - shrinkThresholdStart, 1f.rf - shrinkThresholdEnd, progression)

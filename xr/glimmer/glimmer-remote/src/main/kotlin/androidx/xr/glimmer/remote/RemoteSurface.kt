@@ -195,7 +195,7 @@ private fun RemoteDrawScope.getBorderPaints(
         RemotePaint {
             style = RemotePaintingStyle.Stroke
             // The stroke is centered on the outline and its outer half is clipped away.
-            strokeWidth = width * 2f
+            strokeWidth = width * 2f.rf
             brush.applyTo(this@RemotePaint, size, transformation)
         }
     }
@@ -307,8 +307,14 @@ internal val FocusedWidth: Array<RemoteDp> =
 
 /** Width of each border layer when pressed, as a fraction of the smaller surface side. */
 internal val PressedWidthFraction: Array<RemoteFloat> =
-    @SuppressLint("RestrictedApiAndroidX") // operator fun div
-    arrayOf(3.rf / 48f, 4.rf / 48f, 5.rf / 48f, 6.rf / 48f, 7.rf / 48f, 8.rf / 48f)
+    arrayOf(
+        (3f / 48f).rf,
+        (4f / 48f).rf,
+        (5f / 48f).rf,
+        (6f / 48f).rf,
+        (7f / 48f).rf,
+        (8f / 48f).rf,
+    )
 
 /** Gradient colors of the idle border. Layers share them and differ only in alpha. */
 internal val IdleColorsWithoutAlpha: Array<RemoteColor> =

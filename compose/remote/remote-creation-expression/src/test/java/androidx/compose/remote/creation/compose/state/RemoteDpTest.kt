@@ -312,7 +312,7 @@ class RemoteDpTest {
     @Test
     fun transform_identity_preservesRemoteDpAndInnerFloat() {
         val remoteFloat = createNamedRemoteFloat("val", 10f)
-        val expr = RemoteDp(remoteFloat * 2f)
+        val expr = RemoteDp(remoteFloat * 2f.rf)
 
         val transformed = expr.transform { null }
         assertThat(transformed).isEqualTo(expr)
@@ -394,7 +394,7 @@ class RemoteDpTest {
     fun div_float_variable() {
         val resultId = initialise {
             val dp1 = createNamedRemoteDp("dp1", 10f)
-            val result = dp1 / 2f
+            val result = dp1 / 2f.rf
             it.getId(result.value)
         }
         assertThat(context.getFloat(resultId)).isEqualTo(5f)
@@ -415,7 +415,7 @@ class RemoteDpTest {
     fun times_float_variable() {
         val resultId = initialise {
             val dp1 = createNamedRemoteDp("dp1", 10f)
-            val result = dp1 * 2f
+            val result = dp1 * 2f.rf
             it.getId(result.value)
         }
         assertThat(context.getFloat(resultId)).isEqualTo(20f)

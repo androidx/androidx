@@ -195,7 +195,7 @@ class RcPlayerSwitchDemoTest {
             Modifier.clickable(
                 valueChangeAction(
                     remoteValue = value.remoteInt,
-                    updatedValue = (value.remoteInt + 1) % 2,
+                    updatedValue = (value.remoteInt + 1.ri) % 2.ri,
                 )
             )
         if (description != null) {

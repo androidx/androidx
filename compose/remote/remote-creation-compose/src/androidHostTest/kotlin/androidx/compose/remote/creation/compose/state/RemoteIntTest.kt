@@ -49,7 +49,7 @@ class RemoteIntTest {
 
     @Test
     fun toRemoteString_decimalFormat() {
-        val sum = RemoteInt(100) + 20
+        val sum = RemoteInt(100) + 20.ri
         val sumString = sum.toRemoteString(DecimalFormat("##0"))
         val sumStringId = creationState.getId(sumString)
         makeAndPaintCoreDocument()

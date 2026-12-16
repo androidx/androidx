@@ -44,7 +44,7 @@ public class RemoteSize(public val width: RemoteFloat, public val height: Remote
     /** The offset to the center of this [RemoteSize]. */
     @Stable
     public val center: RemoteOffset
-        get() = RemoteOffset(width / 2f, height / 2f)
+        get() = RemoteOffset(width / 2f.rf, height / 2f.rf)
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true

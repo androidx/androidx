@@ -67,7 +67,7 @@ class RcPlayerFrameCorrectnessTest {
             RemoteBox(modifier = RemoteModifier.fillMaxSize()) {
                 RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) {
                     val paint = RemotePaint().apply { color = Color.Red.rc }
-                    drawCircle(paint = paint, radius = width / 2f)
+                    drawCircle(paint = paint, radius = width / 2f.rf)
                 }
             }
         }

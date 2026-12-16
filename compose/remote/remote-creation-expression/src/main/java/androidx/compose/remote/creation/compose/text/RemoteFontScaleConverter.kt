@@ -110,8 +110,8 @@ private object NonLinearRemoteFontScaleConverter : RemoteFontScaleConverter {
     }
 
     private fun calculateNonLinear(x: RemoteFloat, s: RemoteFloat): RemoteFloat {
-        val aTerm = min(s - 1f, 0.5f)
-        val bTerm = max(s - 1.5f, 0f)
+        val aTerm = min(s - 1f.rf, 0.5f)
+        val bTerm = max(s - 1.5f.rf, 0f)
         return x + (interpolate(x, TABLE_A) * aTerm) + (interpolate(x, TABLE_B) * bTerm)
     }
 
@@ -139,6 +139,6 @@ private object NonLinearRemoteFontScaleConverter : RemoteFontScaleConverter {
         x2: Float,
         currentX: RemoteFloat,
     ): RemoteFloat {
-        return lerp(from = y1.rf, to = y2.rf, tween = (currentX - x1) / (x2 - x1))
+        return lerp(from = y1.rf, to = y2.rf, tween = (currentX - x1.rf) / (x2 - x1).rf)
     }
 }

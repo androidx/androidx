@@ -30,7 +30,6 @@ import androidx.compose.remote.creation.compose.state.RemoteStateCacheKey
 import androidx.compose.remote.creation.compose.state.RemoteString
 import androidx.compose.remote.creation.compose.state.RemoteStringArray
 import androidx.compose.remote.creation.compose.state.RemoteTimeVariables
-import androidx.compose.remote.creation.compose.state.abs
 import androidx.compose.remote.creation.compose.state.acos
 import androidx.compose.remote.creation.compose.state.animatedRemoteFloat
 import androidx.compose.remote.creation.compose.state.asin
@@ -63,6 +62,7 @@ import androidx.compose.remote.creation.compose.state.selectIfLt
 import androidx.compose.remote.creation.compose.state.sign
 import androidx.compose.remote.creation.compose.state.sin
 import androidx.compose.remote.creation.compose.state.sqrt
+import androidx.compose.remote.creation.compose.state.toRemoteStringOptions
 import androidx.compose.remote.document.AnimationEasing
 import androidx.compose.remote.document.TextFromFloatFlags
 import androidx.compose.remote.document.intervals.ColorInterval
@@ -475,7 +475,7 @@ class RemoteValueIntervalEvaluatorTest {
             .isEqualTo(FloatInterval(0f, 2f, minInclusive = true, maxInclusive = false))
         assertThat(eval.evalFloat(min(x, y))).isEqualTo(FloatInterval(-2f, 2f))
         assertThat(eval.evalFloat(max(x, y))).isEqualTo(FloatInterval(1f, 4f))
-        assertThat(eval.evalFloat(abs(y))).isEqualTo(FloatInterval(0f, 2f))
+        assertThat(eval.evalFloat(y.absoluteValue)).isEqualTo(FloatInterval(0f, 2f))
         assertThat(eval.evalFloat(mad(x, 2f.rf, 1f.rf))).isEqualTo(FloatInterval(3f, 9f))
         assertThat(eval.evalFloat(floor(x))).isEqualTo(FloatInterval(1f, 4f))
         assertThat(eval.evalFloat(ceil(x))).isEqualTo(FloatInterval(1f, 4f))

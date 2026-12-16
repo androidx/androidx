@@ -1076,7 +1076,7 @@ private class PureLoweringEvaluator(private val creationState: RemoteComposeCrea
                         creationState.remoteDensity.fontScale.constantValueOrNull
                     } ?: return null
                 val dp = RemoteFontScaleConverter.NonLinear.convertSpToDp(v.rsp, fs.rf)
-                (dp * d).constantValueOrNull
+                (dp * d.rf).constantValueOrNull
             }
             RemoteIntOperationKey.ToFloat ->
                 args.getOrNull(0)?.let { evalInt(it, nextDepth) }?.toFloat()

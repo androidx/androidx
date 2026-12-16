@@ -25,6 +25,7 @@ import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.rc
+import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.testutils.assertAgainstGolden
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -62,7 +63,7 @@ class RcPlayerFirstFrameTest {
                     RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) {
                         val paint = RemotePaint().apply { color = Color.Red.rc }
                         // Draw a circle with radius as half of width
-                        drawCircle(paint = paint, radius = width / 2f)
+                        drawCircle(paint = paint, radius = width / 2f.rf)
                     }
                 }
             }

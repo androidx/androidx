@@ -342,7 +342,7 @@ class RemoteStateAstHelpersTest {
 
         // State-ID predicate checks traverse branches containing RemoteStateIdKey up to maxDepth
         val idFloat = RemoteFloat.createForId(Utils.asNan(42))
-        val deepWithId = sin(cos(abs(idFloat)))
+        val deepWithId = sin(cos(idFloat.absoluteValue))
         val deepWithIdKey = deepWithId.cacheKey as BaseRemoteStateCacheKey
         assertThat(deepWithIdKey.canConstantFold()).isTrue()
         assertThat(deepWithIdKey.canConstantFold(maxDepth = 1, canFoldStateId = { it == 42 }))

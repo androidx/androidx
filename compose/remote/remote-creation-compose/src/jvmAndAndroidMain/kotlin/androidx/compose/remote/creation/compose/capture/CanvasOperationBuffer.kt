@@ -29,6 +29,7 @@ import androidx.compose.remote.creation.compose.state.RemoteValue
 import androidx.compose.remote.creation.compose.state.cacheKey
 import androidx.compose.remote.creation.compose.state.nanIdContentEquals
 import androidx.compose.remote.creation.compose.state.nanIdContentHashCode
+import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.document.MaybeVariableFloat
 import androidx.compose.remote.document.RemoteCustomProperty
 import androidx.compose.remote.document.RemoteDocumentWriter
@@ -1103,8 +1104,8 @@ internal class CanvasOperationBuffer(val enableOptimizations: Boolean = false) {
                         break // Cannot commute past dynamic rotation, stop here.
                     }
                     val rad = Math.toRadians(angleVal.toDouble())
-                    val cos = Math.cos(rad).toFloat()
-                    val sin = Math.sin(rad).toFloat()
+                    val cos = Math.cos(rad).toFloat().rf
+                    val sin = Math.sin(rad).toFloat().rf
                     val rx = currDx * cos - currDy * sin
                     val ry = currDx * sin + currDy * cos
                     currDx = rx
@@ -1119,8 +1120,8 @@ internal class CanvasOperationBuffer(val enableOptimizations: Boolean = false) {
                     if (sxVal == null || syVal == null) {
                         break // Cannot commute past dynamic skew, stop here.
                     }
-                    val rx = currDx + currDy * sxVal
-                    val ry = currDx * syVal + currDy
+                    val rx = currDx + currDy * op.sx
+                    val ry = currDx * op.sy + currDy
                     currDx = rx
                     currDy = ry
                     i--

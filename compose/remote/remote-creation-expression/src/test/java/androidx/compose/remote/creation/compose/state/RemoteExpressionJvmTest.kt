@@ -162,7 +162,7 @@ class RemoteExpressionJvmTest {
         val sum = dp1 + dp2
         assertThat(sum.constantValue).isEqualTo(24f)
 
-        val scaled = dp1 * 2f
+        val scaled = dp1 * 2f.rf
         assertThat(scaled.constantValue).isEqualTo(32f)
     }
 

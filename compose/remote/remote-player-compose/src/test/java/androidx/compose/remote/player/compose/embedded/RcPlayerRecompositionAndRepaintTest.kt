@@ -162,7 +162,7 @@ class RcPlayerRecompositionAndRepaintTest {
                     context = context,
                     content = {
                         // Scale by 100f so each 16ms frame advances width by 1.6px (> 1 integer px)
-                        val widthExpr = RemoteFloat(RemoteContext.FLOAT_CONTINUOUS_SEC) * 100f
+                        val widthExpr = RemoteFloat(RemoteContext.FLOAT_CONTINUOUS_SEC) * 100f.rf
                         RemoteBox(
                             modifier =
                                 RemoteModifier.semantics { contentDescription = "millisBox".rs }
@@ -200,7 +200,7 @@ class RcPlayerRecompositionAndRepaintTest {
             captureSingleRemoteDocument(
                     context = context,
                     content = {
-                        val widthExpr = RemoteFloat(RemoteContext.FLOAT_TIME_IN_SEC) * 2f
+                        val widthExpr = RemoteFloat(RemoteContext.FLOAT_TIME_IN_SEC) * 2f.rf
                         RemoteBox(
                             modifier =
                                 RemoteModifier.semantics { contentDescription = "secBox".rs }
@@ -249,7 +249,8 @@ class RcPlayerRecompositionAndRepaintTest {
                 captureSingleRemoteDocument(
                         context = context,
                         content = {
-                            val monthWidth = RemoteFloat(RemoteContext.FLOAT_CALENDAR_MONTH) * 20f
+                            val monthWidth =
+                                RemoteFloat(RemoteContext.FLOAT_CALENDAR_MONTH) * 20f.rf
                             RemoteBox(
                                 modifier =
                                     RemoteModifier.semantics { contentDescription = "monthBox".rs }
@@ -406,7 +407,8 @@ class RcPlayerRecompositionAndRepaintTest {
                         content = {
                             val interactiveExtra = remember { MutableRemoteFloat(0f) }
                             val secWidth =
-                                RemoteFloat(RemoteContext.FLOAT_TIME_IN_SEC) * 2f + interactiveExtra
+                                RemoteFloat(RemoteContext.FLOAT_TIME_IN_SEC) * 2f.rf +
+                                    interactiveExtra
                             RemoteBox(
                                 modifier =
                                     RemoteModifier.semantics {
@@ -450,7 +452,7 @@ class RcPlayerRecompositionAndRepaintTest {
             captureSingleRemoteDocument(
                     context = context,
                     content = {
-                        val dynamicRight = RemoteFloat(RemoteContext.FLOAT_CONTINUOUS_SEC) * 2f
+                        val dynamicRight = RemoteFloat(RemoteContext.FLOAT_CONTINUOUS_SEC) * 2f.rf
                         RemoteCanvas(
                             modifier =
                                 RemoteModifier.semantics { contentDescription = "canvasNode".rs }

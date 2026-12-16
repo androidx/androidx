@@ -271,13 +271,17 @@ internal object FloatAlgebra :
 
     override fun div(a: RemoteFloat, b: RemoteFloat): RemoteFloat = a / b
 
-    override fun addConst(a: RemoteFloat, b: Float): RemoteFloat = a + b
+    override fun addConst(a: RemoteFloat, b: Float): RemoteFloat =
+        binaryOp(a, b, RemoteFloatOperationKey.Plus) { l, r -> l + r }
 
-    override fun subConst(a: RemoteFloat, b: Float): RemoteFloat = a - b
+    override fun subConst(a: RemoteFloat, b: Float): RemoteFloat =
+        binaryOp(a, b, RemoteFloatOperationKey.Minus) { l, r -> l - r }
 
-    override fun mulConst(a: RemoteFloat, b: Float): RemoteFloat = a * b
+    override fun mulConst(a: RemoteFloat, b: Float): RemoteFloat =
+        binaryOp(a, b, RemoteFloatOperationKey.Times) { l, r -> l * r }
 
-    override fun divConst(a: RemoteFloat, b: Float): RemoteFloat = a / b
+    override fun divConst(a: RemoteFloat, b: Float): RemoteFloat =
+        binaryOp(a, b, RemoteFloatOperationKey.Div) { l, r -> l / r }
 
     override fun neg(a: RemoteFloat): RemoteFloat = -a
 

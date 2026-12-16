@@ -95,7 +95,7 @@ class RemoteTextUnitTest {
         val (dynamicPxId, staticPxId) =
             remoteComposeTestRule.initialise {
                 val baseSize = RemoteFloat.createNamedRemoteFloat("baseSize", 14f)
-                val dynamicTextUnit = (baseSize * 2f).rsp
+                val dynamicTextUnit = (baseSize * 2f.rf).rsp
                 val staticTextUnit = 28.rsp
                 Pair(
                     it.getId(dynamicTextUnit.toPx()),

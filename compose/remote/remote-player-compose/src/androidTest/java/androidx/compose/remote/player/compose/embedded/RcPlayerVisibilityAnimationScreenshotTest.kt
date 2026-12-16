@@ -131,7 +131,7 @@ class RcPlayerVisibilityAnimationScreenshotTest(private val case: Case) {
                         .clickable(
                             valueChangeAction(
                                 remoteValue = shown.remoteInt,
-                                updatedValue = (shown.remoteInt + 1) % 2,
+                                updatedValue = (shown.remoteInt + 1.ri) % 2.ri,
                             )
                         )
                         .semantics { contentDescription = TOGGLE.rs },

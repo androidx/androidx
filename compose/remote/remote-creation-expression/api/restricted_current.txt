@@ -230,8 +230,6 @@ package androidx.compose.remote.creation.compose.state {
     method public operator androidx.compose.remote.creation.compose.state.RemoteFloat div(androidx.compose.remote.creation.compose.state.RemoteDp other);
     method public operator androidx.compose.remote.creation.compose.state.RemoteDp div(androidx.compose.remote.creation.compose.state.RemoteFloat other);
     method public operator androidx.compose.remote.creation.compose.state.RemoteDp div(androidx.compose.remote.creation.compose.state.RemoteInt other);
-    method public operator androidx.compose.remote.creation.compose.state.RemoteDp div(float other);
-    method public operator androidx.compose.remote.creation.compose.state.RemoteDp div(int other);
     method @InaccessibleFromKotlin public Float? getConstantValueOrNull();
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getValue();
     method public androidx.compose.remote.creation.compose.state.RemoteBoolean isEqualTo(androidx.compose.remote.creation.compose.state.RemoteDp other);
@@ -244,8 +242,6 @@ package androidx.compose.remote.creation.compose.state {
     method public operator androidx.compose.remote.creation.compose.state.RemoteDp plus(androidx.compose.remote.creation.compose.state.RemoteDp other);
     method public operator androidx.compose.remote.creation.compose.state.RemoteDp times(androidx.compose.remote.creation.compose.state.RemoteFloat other);
     method public operator androidx.compose.remote.creation.compose.state.RemoteDp times(androidx.compose.remote.creation.compose.state.RemoteInt other);
-    method public operator androidx.compose.remote.creation.compose.state.RemoteDp times(float other);
-    method public operator androidx.compose.remote.creation.compose.state.RemoteDp times(int other);
     method public androidx.compose.remote.creation.compose.state.RemoteFloat toPx();
     method public androidx.compose.remote.creation.compose.state.RemoteFloat toPx(androidx.compose.remote.creation.compose.capture.RemoteDensity density);
     method public operator androidx.compose.remote.creation.compose.state.RemoteDp unaryMinus();
@@ -326,6 +322,7 @@ package androidx.compose.remote.creation.compose.state {
     method public static androidx.compose.remote.creation.compose.state.RemoteFloat createNamedRemoteFloat(String name, androidx.compose.remote.creation.compose.state.RemoteFloat defaultValue, optional androidx.compose.remote.creation.compose.state.RemoteValue.Domain domain);
     method public static androidx.compose.remote.creation.compose.state.RemoteFloat createNamedRemoteFloat(String name, float defaultValue, optional androidx.compose.remote.creation.compose.state.RemoteValue.Domain domain);
     method public operator androidx.compose.remote.creation.compose.state.RemoteFloat div(androidx.compose.remote.creation.compose.state.RemoteFloat other);
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getAbsoluteValue();
     method @InaccessibleFromKotlin public Float? getConstantValueOrNull();
     method public androidx.compose.remote.creation.compose.state.RemoteBoolean isEqualTo(androidx.compose.remote.creation.compose.state.RemoteFloat other);
     method public androidx.compose.remote.creation.compose.state.RemoteBoolean isGreaterThan(androidx.compose.remote.creation.compose.state.RemoteFloat other);
@@ -340,6 +337,7 @@ package androidx.compose.remote.creation.compose.state {
     method public androidx.compose.remote.creation.compose.state.RemoteInt toRemoteInt();
     method public androidx.compose.remote.creation.compose.state.RemoteString toRemoteString();
     method public operator androidx.compose.remote.creation.compose.state.RemoteFloat unaryMinus();
+    property public abstract androidx.compose.remote.creation.compose.state.RemoteFloat absoluteValue;
     property public abstract Float? constantValueOrNull;
     field public static final androidx.compose.remote.creation.compose.state.RemoteFloat.Companion Companion;
   }
@@ -362,7 +360,6 @@ package androidx.compose.remote.creation.compose.state {
   }
 
   public final class RemoteFloatOperations {
-    method public static androidx.compose.remote.creation.compose.state.RemoteFloat abs(androidx.compose.remote.creation.compose.state.RemoteFloat a);
     method public static androidx.compose.remote.creation.compose.state.RemoteFloat acos(androidx.compose.remote.creation.compose.state.RemoteFloat a);
     method public static androidx.compose.remote.creation.compose.state.RemoteFloat asin(androidx.compose.remote.creation.compose.state.RemoteFloat a);
     method public static androidx.compose.remote.creation.compose.state.RemoteFloat atan(androidx.compose.remote.creation.compose.state.RemoteFloat a);
@@ -409,10 +406,12 @@ package androidx.compose.remote.creation.compose.state {
   }
 
   @androidx.compose.runtime.Stable public sealed nonexhaustive interface RemoteInt extends androidx.compose.remote.creation.compose.state.RemoteValue<java.lang.Integer> {
+    method public infix androidx.compose.remote.creation.compose.state.RemoteInt and(androidx.compose.remote.creation.compose.state.RemoteInt other);
     method public static androidx.compose.remote.creation.compose.state.RemoteInt createNamedRemoteInt(String name, int defaultValue, optional androidx.compose.remote.creation.compose.state.RemoteValue.Domain domain);
     method public operator androidx.compose.remote.creation.compose.state.RemoteInt div(androidx.compose.remote.creation.compose.state.RemoteInt other);
-    method public operator androidx.compose.remote.creation.compose.state.RemoteInt div(int other);
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteInt getAbsoluteValue();
     method @InaccessibleFromKotlin public Integer? getConstantValueOrNull();
+    method public androidx.compose.remote.creation.compose.state.RemoteInt inv();
     method public androidx.compose.remote.creation.compose.state.RemoteBoolean isEqualTo(androidx.compose.remote.creation.compose.state.RemoteInt other);
     method public androidx.compose.remote.creation.compose.state.RemoteBoolean isGreaterThan(androidx.compose.remote.creation.compose.state.RemoteInt other);
     method public androidx.compose.remote.creation.compose.state.RemoteBoolean isGreaterThanOrEqualTo(androidx.compose.remote.creation.compose.state.RemoteInt other);
@@ -420,17 +419,18 @@ package androidx.compose.remote.creation.compose.state {
     method public androidx.compose.remote.creation.compose.state.RemoteBoolean isLessThanOrEqualTo(androidx.compose.remote.creation.compose.state.RemoteInt other);
     method public androidx.compose.remote.creation.compose.state.RemoteBoolean isNotEqualTo(androidx.compose.remote.creation.compose.state.RemoteInt other);
     method public operator androidx.compose.remote.creation.compose.state.RemoteInt minus(androidx.compose.remote.creation.compose.state.RemoteInt other);
-    method public operator androidx.compose.remote.creation.compose.state.RemoteInt minus(int other);
+    method public infix androidx.compose.remote.creation.compose.state.RemoteInt or(androidx.compose.remote.creation.compose.state.RemoteInt other);
     method public operator androidx.compose.remote.creation.compose.state.RemoteInt plus(androidx.compose.remote.creation.compose.state.RemoteInt other);
-    method public operator androidx.compose.remote.creation.compose.state.RemoteInt plus(int other);
     method public operator androidx.compose.remote.creation.compose.state.RemoteInt rem(androidx.compose.remote.creation.compose.state.RemoteInt other);
-    method public operator androidx.compose.remote.creation.compose.state.RemoteInt rem(int other);
+    method public infix androidx.compose.remote.creation.compose.state.RemoteInt shl(androidx.compose.remote.creation.compose.state.RemoteInt bitCount);
+    method public infix androidx.compose.remote.creation.compose.state.RemoteInt shr(androidx.compose.remote.creation.compose.state.RemoteInt bitCount);
     method public operator androidx.compose.remote.creation.compose.state.RemoteInt times(androidx.compose.remote.creation.compose.state.RemoteInt other);
-    method public operator androidx.compose.remote.creation.compose.state.RemoteInt times(int other);
     method public androidx.compose.remote.creation.compose.state.RemoteFloat toRemoteFloat();
     method public androidx.compose.remote.creation.compose.state.RemoteLong toRemoteLong();
     method public androidx.compose.remote.creation.compose.state.RemoteString toRemoteString();
     method public operator androidx.compose.remote.creation.compose.state.RemoteInt unaryMinus();
+    method public infix androidx.compose.remote.creation.compose.state.RemoteInt xor(androidx.compose.remote.creation.compose.state.RemoteInt other);
+    property public abstract androidx.compose.remote.creation.compose.state.RemoteInt absoluteValue;
     property public abstract Integer? constantValueOrNull;
     field public static final androidx.compose.remote.creation.compose.state.RemoteInt.Companion Companion;
   }
@@ -480,6 +480,8 @@ package androidx.compose.remote.creation.compose.state {
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteBoolean isNotEmpty();
     method public androidx.compose.remote.creation.compose.state.RemoteString lowercase();
     method public operator androidx.compose.remote.creation.compose.state.RemoteString plus(androidx.compose.remote.creation.compose.state.RemoteString other);
+    method public androidx.compose.remote.creation.compose.state.RemoteString substring(androidx.compose.remote.creation.compose.state.RemoteInt startIndex);
+    method public androidx.compose.remote.creation.compose.state.RemoteString substring(androidx.compose.remote.creation.compose.state.RemoteInt startIndex, androidx.compose.remote.creation.compose.state.RemoteInt endIndex);
     method public androidx.compose.remote.creation.compose.state.RemoteString trim();
     method public androidx.compose.remote.creation.compose.state.RemoteString uppercase();
     property public abstract String? constantValueOrNull;

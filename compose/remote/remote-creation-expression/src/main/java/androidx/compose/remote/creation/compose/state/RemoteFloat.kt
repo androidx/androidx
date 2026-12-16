@@ -77,38 +77,6 @@ public sealed interface RemoteFloat : RemoteValue<Float> {
     public fun toRemoteString(): RemoteString
 
     /**
-     * Formats this [RemoteFloat] as a [RemoteString] with integer padding options.
-     *
-     * @param before maximum digits before the decimal point (stored as a short on the wire)
-     * @param after maximum digits after the decimal point (stored as a short on the wire)
-     * @param flags formatting flags from [androidx.compose.remote.core.operations.TextFromFloat]
-     * @param minimumIntegerDigits minimum integer digits before padding
-     * @param formatWidth total target padded width, or `0` if unset
-     * @param padCharacter character used for pre-padding (`' '` or `'0'`)
-     * @return formatted [RemoteString]
-     */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public fun toRemoteStringWithPadding(
-        before: Short,
-        after: Short,
-        flags: Int,
-        minimumIntegerDigits: Int = 0,
-        formatWidth: Int = 0,
-        padCharacter: Char = ' ',
-    ): RemoteString
-
-    /**
-     * Formats this [RemoteFloat] as a [RemoteString] with explicit digit counts and [flags].
-     *
-     * @param before digits before the decimal point (stored as a short on the wire)
-     * @param after digits after the decimal point (stored as a short on the wire)
-     * @param flags formatting flags from [androidx.compose.remote.core.operations.TextFromFloat]
-     * @return formatted [RemoteString]
-     */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public fun toRemoteStringOptions(before: Short, after: Short, flags: Int): RemoteString
-
-    /**
      * Returns a new [RemoteFloat] that evaluates to the negative of this [RemoteFloat].
      *
      * @return A new [RemoteFloat] representing `-this`.
@@ -118,34 +86,10 @@ public sealed interface RemoteFloat : RemoteValue<Float> {
     /**
      * Returns a new [RemoteFloat] that evaluates to this [RemoteFloat] modulo [other].
      *
-     * @param other The divisor [Float].
-     * @return A new [RemoteFloat] representing `this % other`.
-     */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public operator fun rem(other: Float): RemoteFloat
-
-    /**
-     * Returns a new [RemoteFloat] that evaluates to this [RemoteFloat] modulo [other].
-     *
      * @param other The divisor [RemoteFloat].
      * @return A new [RemoteFloat] representing `this % other`.
      */
     public operator fun rem(other: RemoteFloat): RemoteFloat
-
-    /**
-     * Returns a new [RemoteFloat] that evaluates to the minimum of this [RemoteFloat] and [other].
-     *
-     * @param other The [Float] to compare with.
-     * @return A new [RemoteFloat] representing the smaller of `this` and [other].
-     */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public fun min(other: Float): RemoteFloat
-
-    /**
-     * Returns a new [RemoteFloat] that evaluates to this [RemoteFloat] plus [other].
-     *
-     * @param other The [Float] to add.
-     * @return A new [RemoteFloat] representing `this + other`.
-     */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public operator fun plus(other: Float): RemoteFloat
 
     /**
      * Returns a new [RemoteFloat] that evaluates to this [RemoteFloat] plus [other].
@@ -158,26 +102,10 @@ public sealed interface RemoteFloat : RemoteValue<Float> {
     /**
      * Returns a new [RemoteFloat] that evaluates to this [RemoteFloat] minus [other].
      *
-     * @param other The [Float] to subtract.
-     * @return A new [RemoteFloat] representing `this - other`.
-     */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public operator fun minus(other: Float): RemoteFloat
-
-    /**
-     * Returns a new [RemoteFloat] that evaluates to this [RemoteFloat] minus [other].
-     *
      * @param other The [RemoteFloat] to subtract.
      * @return A new [RemoteFloat] representing `this - other`.
      */
     public operator fun minus(other: RemoteFloat): RemoteFloat
-
-    /**
-     * Returns a new [RemoteFloat] that evaluates to this [RemoteFloat] times [other].
-     *
-     * @param other The [Float] to multiply by.
-     * @return A new [RemoteFloat] representing `this * other`.
-     */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public operator fun times(other: Float): RemoteFloat
 
     /**
      * Returns a new [RemoteFloat] that evaluates to this [RemoteFloat] times [other].
@@ -190,29 +118,10 @@ public sealed interface RemoteFloat : RemoteValue<Float> {
     /**
      * Returns a new [RemoteFloat] that evaluates to this [RemoteFloat] divided by [other].
      *
-     * @param other The divisor [Float].
-     * @return A new [RemoteFloat] representing `this / other`.
-     */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public operator fun div(other: Float): RemoteFloat
-
-    /**
-     * Returns a new [RemoteFloat] that evaluates to this [RemoteFloat] divided by [other].
-     *
      * @param other The divisor [RemoteFloat].
      * @return A new [RemoteFloat] representing `this / other`.
      */
     public operator fun div(other: RemoteFloat): RemoteFloat
-
-    /**
-     * Returns a [RemoteFloat] that is a reference of this RemoteFloat.
-     *
-     * This is temporarily useful because the floatArray has a maximum size.
-     *
-     * @param forceRemote If true, forces the creation of a remote reference even if the value is
-     *   constant.
-     */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public fun createReference(forceRemote: Boolean = false): RemoteFloat
 
     /**
      * Returns a [RemoteBoolean] that evaluates to `true` if the evaluated value of this
@@ -267,6 +176,9 @@ public sealed interface RemoteFloat : RemoteValue<Float> {
      * @return A [RemoteBoolean] representing `this >= other`.
      */
     public fun isGreaterThanOrEqualTo(other: RemoteFloat): RemoteBoolean
+
+    /** The absolute value of this [RemoteFloat]. */
+    public val absoluteValue: RemoteFloat
 
     public companion object {
         internal fun formatAnimationType(type: Int): String =
@@ -536,7 +448,7 @@ internal enum class RemoteFloatOperationKey(
             UnaryMinus -> -(args[0] as RemoteFloat)
             Min -> min(args[0] as RemoteFloat, args[1] as RemoteFloat)
             Max -> max(args[0] as RemoteFloat, args[1] as RemoteFloat)
-            Abs -> abs(args[0] as RemoteFloat)
+            Abs -> (args[0] as RemoteFloat).absoluteValue
             Clamp ->
                 clamp(
                     value = args[2] as RemoteFloat,
@@ -847,13 +759,16 @@ internal abstract class BaseRemoteFloat(cacheKey: RemoteStateCacheKey) :
             flags = SEPARATOR_COMMA_PERIOD or GROUPING_BY3 or PAD_AFTER_NONE or PAD_PRE_NONE,
         )
 
-    override fun toRemoteStringWithPadding(
+    override val absoluteValue: RemoteFloat
+        get() = unaryOp(this, RemoteFloatOperationKey.Abs) { a -> kotlin.math.abs(a) }
+
+    internal fun toRemoteStringWithPadding(
         before: Short,
         after: Short,
         flags: Int,
-        minimumIntegerDigits: Int,
-        formatWidth: Int,
-        padCharacter: Char,
+        minimumIntegerDigits: Int = 0,
+        formatWidth: Int = 0,
+        padCharacter: Char = ' ',
     ): RemoteString {
         val padPre = minimumIntegerDigits > 1 || formatWidth > 0
         if (padPre) {
@@ -873,7 +788,7 @@ internal abstract class BaseRemoteFloat(cacheKey: RemoteStateCacheKey) :
                     threshold *= 10f
                 }
 
-                val absValue = abs(this)
+                val absValue = absoluteValue
                 val paddedBefore = padWidth.coerceIn(0, Short.MAX_VALUE.toInt()).toShort()
 
                 return (absValue.isLessThan(threshold.rf)).select(
@@ -886,7 +801,7 @@ internal abstract class BaseRemoteFloat(cacheKey: RemoteStateCacheKey) :
         return toRemoteStringOptions(before, after, flags)
     }
 
-    override fun toRemoteStringOptions(before: Short, after: Short, flags: Int): RemoteString {
+    internal fun toRemoteStringOptions(before: Short, after: Short, flags: Int): RemoteString {
         constantValueOrNull?.let {
             return RemoteString(floatToString(it, before = before, after = after, flags = flags))
         }
@@ -943,40 +858,22 @@ internal abstract class BaseRemoteFloat(cacheKey: RemoteStateCacheKey) :
     override fun unaryMinus(): RemoteFloat =
         unaryOp(this, RemoteFloatOperationKey.UnaryMinus) { v -> -v }
 
-    override fun rem(other: Float): RemoteFloat =
-        binaryOp(this, other, RemoteFloatOperationKey.Rem) { a, b -> a % b }
-
     override fun rem(other: RemoteFloat): RemoteFloat =
         binaryOp(this, other, RemoteFloatOperationKey.Rem) { a, b -> a % b }
-
-    override fun min(other: Float): RemoteFloat =
-        binaryOp(this, other, RemoteFloatOperationKey.Min) { a, b -> kotlin.math.min(a, b) }
-
-    override fun plus(other: Float): RemoteFloat =
-        binaryOp(this, other, RemoteFloatOperationKey.Plus) { a, b -> a + b }
 
     override fun plus(other: RemoteFloat): RemoteFloat =
         binaryOp(this, other, RemoteFloatOperationKey.Plus) { a, b -> a + b }
 
-    override fun minus(other: Float): RemoteFloat =
-        binaryOp(this, other, RemoteFloatOperationKey.Minus) { a, b -> a - b }
-
     override fun minus(other: RemoteFloat): RemoteFloat =
         binaryOp(this, other, RemoteFloatOperationKey.Minus) { a, b -> a - b }
-
-    override fun times(other: Float): RemoteFloat =
-        binaryOp(this, other, RemoteFloatOperationKey.Times) { a, b -> a * b }
 
     override fun times(other: RemoteFloat): RemoteFloat =
         binaryOp(this, other, RemoteFloatOperationKey.Times) { a, b -> a * b }
 
-    override fun div(other: Float): RemoteFloat =
-        binaryOp(this, other, RemoteFloatOperationKey.Div) { a, b -> a / b }
-
     override fun div(other: RemoteFloat): RemoteFloat =
         binaryOp(this, other, RemoteFloatOperationKey.Div) { a, b -> a / b }
 
-    override fun createReference(forceRemote: Boolean): RemoteFloat {
+    internal fun createReference(forceRemote: Boolean = false): RemoteFloat {
         return RemoteFloat(
             constantValueOrNull = if (forceRemote) null else constantValueOrNull,
             cacheKey =
@@ -1539,6 +1436,63 @@ private fun createConstantRemoteFloat(value: Float): RemoteFloat =
         cacheKey = RemoteConstantCacheKey(value, retainState = false),
         arrayProvider = { _ -> floatArrayOf(value) },
     )
+
+/**
+ * Formats this [RemoteFloat] as a [RemoteString] with integer padding options.
+ *
+ * @param before maximum digits before the decimal point (stored as a short on the wire)
+ * @param after maximum digits after the decimal point (stored as a short on the wire)
+ * @param flags formatting flags from [androidx.compose.remote.core.operations.TextFromFloat]
+ * @param minimumIntegerDigits minimum integer digits before padding
+ * @param formatWidth total target padded width, or `0` if unset
+ * @param padCharacter character used for pre-padding (`' '` or `'0'`)
+ * @return formatted [RemoteString]
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public fun RemoteFloat.toRemoteStringWithPadding(
+    before: Short,
+    after: Short,
+    flags: Int,
+    minimumIntegerDigits: Int = 0,
+    formatWidth: Int = 0,
+    padCharacter: Char = ' ',
+): RemoteString =
+    (this as BaseRemoteFloat).toRemoteStringWithPadding(
+        before = before,
+        after = after,
+        flags = flags,
+        minimumIntegerDigits = minimumIntegerDigits,
+        formatWidth = formatWidth,
+        padCharacter = padCharacter,
+    )
+
+/**
+ * Formats this [RemoteFloat] as a [RemoteString] with explicit digit counts and [flags].
+ *
+ * @param before digits before the decimal point (stored as a short on the wire)
+ * @param after digits after the decimal point (stored as a short on the wire)
+ * @param flags formatting flags from [androidx.compose.remote.core.operations.TextFromFloat]
+ * @return formatted [RemoteString]
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public fun RemoteFloat.toRemoteStringOptions(
+    before: Short,
+    after: Short,
+    flags: Int,
+): RemoteString = (this as BaseRemoteFloat).toRemoteStringOptions(before, after, flags)
+
+/**
+ * Returns a [RemoteFloat] that is a reference of this [RemoteFloat].
+ *
+ * This is temporarily useful because the floatArray has a maximum size.
+ *
+ * @param forceRemote If true, forces the creation of a remote reference even if the value is
+ *   constant.
+ * @return a [RemoteFloat] referencing this value
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public fun RemoteFloat.createReference(forceRemote: Boolean = false): RemoteFloat =
+    (this as BaseRemoteFloat).createReference(forceRemote)
 
 /**
  * Creates a [RemoteFloat] from a constant [Float] [value].

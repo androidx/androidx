@@ -256,13 +256,17 @@ internal object IntAlgebra :
 
     override fun div(a: RemoteInt, b: RemoteInt): RemoteInt = a / b
 
-    override fun addConst(a: RemoteInt, b: Int): RemoteInt = a + b
+    override fun addConst(a: RemoteInt, b: Int): RemoteInt =
+        binaryOp(a, b, RemoteIntOperationKey.Add) { l, r -> l + r }
 
-    override fun subConst(a: RemoteInt, b: Int): RemoteInt = a - b
+    override fun subConst(a: RemoteInt, b: Int): RemoteInt =
+        binaryOp(a, b, RemoteIntOperationKey.Sub) { l, r -> l - r }
 
-    override fun mulConst(a: RemoteInt, b: Int): RemoteInt = a * b
+    override fun mulConst(a: RemoteInt, b: Int): RemoteInt =
+        binaryOp(a, b, RemoteIntOperationKey.Mul) { l, r -> l * r }
 
-    override fun divConst(a: RemoteInt, b: Int): RemoteInt = a / b
+    override fun divConst(a: RemoteInt, b: Int): RemoteInt =
+        binaryOp(a, b, RemoteIntOperationKey.Div) { l, r -> l / r }
 
     override fun neg(a: RemoteInt): RemoteInt = -a
 

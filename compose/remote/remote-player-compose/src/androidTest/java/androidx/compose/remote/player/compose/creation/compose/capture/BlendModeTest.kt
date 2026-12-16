@@ -116,8 +116,8 @@ class BlendModeTest {
                 // Draw dst
                 drawCircle(
                     paint = paint,
-                    center = RemoteOffset(w * 2f / 3f, h * 1f / 3f),
-                    radius = w / 3f,
+                    center = RemoteOffset(w * 2f.rf / 3f.rf, h * 1f.rf / 3f.rf),
+                    radius = w / 3f.rf,
                 )
 
                 // Draw src
@@ -125,8 +125,8 @@ class BlendModeTest {
                 paint.blendMode = testCase.blendMode
                 drawRect(
                     paint = paint,
-                    topLeft = RemoteOffset(0f.rf, h * 1f / 3f),
-                    size = RemoteSize(w * 2f / 3f, h * 2f / 3f),
+                    topLeft = RemoteOffset(0f.rf, h * 1f.rf / 3f.rf),
+                    size = RemoteSize(w * 2f.rf / 3f.rf, h * 2f.rf / 3f.rf),
                 )
             }
             RemoteText(testCase.label.rs, fontSize = 12.rsp)

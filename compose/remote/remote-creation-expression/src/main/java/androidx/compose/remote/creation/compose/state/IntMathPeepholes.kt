@@ -41,12 +41,12 @@ internal object IntMathPeepholes {
                     // `x.inv().inv() -> x`
                     RemoteIntOperationKey.Not -> operand.operand
                     // `(-x).inv() -> x - 1` (exact in two's complement including `Int.MIN_VALUE`)
-                    RemoteIntOperationKey.Neg -> operand.operand - 1
+                    RemoteIntOperationKey.Neg -> operand.operand - 1.ri
                     else -> null
                 }
             RemoteIntOperationKey.Neg ->
                 // `-(x.inv()) -> x + 1` (exact in two's complement including `Int.MAX_VALUE`)
-                if (operand.op == RemoteIntOperationKey.Not) operand.operand + 1 else null
+                if (operand.op == RemoteIntOperationKey.Not) operand.operand + 1.ri else null
             RemoteIntOperationKey.Abs ->
                 when (operand.op) {
                     // Exact even for `Int.MIN_VALUE` where `abs(Int.MIN_VALUE) == Int.MIN_VALUE`.
@@ -195,7 +195,7 @@ internal object IntMathPeepholes {
         val rConst = right.constantValueOrNull
         if ((rConst == 1 || rConst == -1) && left.cacheKey.isDeterministic()) return RemoteInt(0)
         if (rConst != null && rConst < 0 && rConst != Int.MIN_VALUE) {
-            return left % (-rConst)
+            return left % (-rConst).ri
         }
 
         if (left.cacheKey == right.cacheKey && left.cacheKey.isDeterministic()) {

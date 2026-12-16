@@ -49,8 +49,8 @@ class IntMathPeepholesTest {
         val x = createNamedRemoteInt("x", 42)
 
         assertThat(x.inv().inv()).isSameInstanceAs(x)
-        assertThat((-x).inv()).isEqualTo(x - 1)
-        assertThat(-(x.inv())).isEqualTo(x + 1)
+        assertThat((-x).inv()).isEqualTo(x - 1.ri)
+        assertThat(-(x.inv())).isEqualTo(x + 1.ri)
         assertThat(x.absoluteValue.absoluteValue).isEqualTo(x.absoluteValue)
         assertThat((-x).absoluteValue).isEqualTo(x.absoluteValue)
 
@@ -67,7 +67,7 @@ class IntMathPeepholesTest {
     fun bitwiseAndOr_simplifyIdentitiesComplementsAbsorptionAndChaining() {
         val x = createNamedRemoteInt("x", 42)
         val y = createNamedRemoteInt("y", 17)
-        val nonDet = (rand() * 10f).toRemoteInt()
+        val nonDet = (rand() * 10f.rf).toRemoteInt()
 
         assertThat((x and 0.ri).constantValueOrNull).isEqualTo(0)
         assertThat((0.ri and x).constantValueOrNull).isEqualTo(0)
@@ -104,7 +104,7 @@ class IntMathPeepholesTest {
     @Test
     fun shifts_applyFiveBitMaskAndCombineChainedShifts() {
         val x = createNamedRemoteInt("x", 42)
-        val nonDet = (rand() * 10f).toRemoteInt()
+        val nonDet = (rand() * 10f.rf).toRemoteInt()
 
         assertThat(x shl 0.ri).isSameInstanceAs(x)
         assertThat(x shl 32.ri).isSameInstanceAs(x)
@@ -134,28 +134,28 @@ class IntMathPeepholesTest {
     fun mod_simplifiesIdentitiesSignAndNestedModulus() {
         val x = createNamedRemoteInt("x", 15)
         val y = createNamedRemoteInt("y", 7)
-        val nonDet = (rand() * 10f).toRemoteInt()
+        val nonDet = (rand() * 10f.rf).toRemoteInt()
 
         // Player I_MOD returns 0 on div-by-0, so 0 % x and x % x are always 0.
-        assertThat((x % 1).constantValueOrNull).isEqualTo(0)
-        assertThat((x % -1).constantValueOrNull).isEqualTo(0)
-        assertThat((nonDet % 1).constantValueOrNull).isNull()
+        assertThat((x % 1.ri).constantValueOrNull).isEqualTo(0)
+        assertThat((x % -1.ri).constantValueOrNull).isEqualTo(0)
+        assertThat((nonDet % 1.ri).constantValueOrNull).isNull()
         assertThat((0.ri % x).constantValueOrNull).isEqualTo(0)
         assertThat((0.ri % nonDet).constantValueOrNull).isNull()
         assertThat((x % x).constantValueOrNull).isEqualTo(0)
-        assertThat(x % -4).isEqualTo(x % 4)
+        assertThat(x % -4.ri).isEqualTo(x % 4.ri)
         // `x % Int.MIN_VALUE` MUST NOT attempt to negate `Int.MIN_VALUE`.
-        assertThat(evalInt(x % Int.MIN_VALUE, overrides = mapOf("x" to -5))).isEqualTo(-5)
+        assertThat(evalInt(x % Int.MIN_VALUE.ri, overrides = mapOf("x" to -5))).isEqualTo(-5)
         assertThat((x % y) % y).isEqualTo(x % y)
-        assertThat((x % 3) % 5).isEqualTo(x % 3)
-        assertThat((x % 3) % 2).isNotEqualTo(x % 3)
+        assertThat((x % 3.ri) % 5.ri).isEqualTo(x % 3.ri)
+        assertThat((x % 3.ri) % 2.ri).isNotEqualTo(x % 3.ri)
     }
 
     @Test
     fun minMax_simplifiesBoundsClampFusionAbsorptionAndGuardsNegation() {
         val x = createNamedRemoteInt("x", 15)
         val y = createNamedRemoteInt("y", 7)
-        val nonDet = (rand() * 10f).toRemoteInt()
+        val nonDet = (rand() * 10f.rf).toRemoteInt()
 
         assertThat(min(x, Int.MAX_VALUE.ri)).isSameInstanceAs(x)
         assertThat(min(x, Int.MIN_VALUE.ri).constantValueOrNull).isEqualTo(Int.MIN_VALUE)
@@ -178,7 +178,7 @@ class IntMathPeepholesTest {
     fun clamp_simplifiesBoundsNestedRangesAndSelectLift() {
         val x = createNamedRemoteInt("x", 15)
         val y = createNamedRemoteInt("y", 7)
-        val nonDet = (rand() * 10f).toRemoteInt()
+        val nonDet = (rand() * 10f.rf).toRemoteInt()
         val flag = RemoteBoolean.createNamedRemoteBoolean("flag", true)
 
         assertThat(clamp(10.ri, 2.ri, 5.ri).constantValueOrNull).isEqualTo(2)
@@ -220,7 +220,7 @@ class IntMathPeepholesTest {
     fun selfComparisonAndSelect_recognizeMinMaxAbsAndCollapseNestedSelect() {
         val x = createNamedRemoteInt("x", 15)
         val y = createNamedRemoteInt("y", 7)
-        val nonDet = (rand() * 10f).toRemoteInt()
+        val nonDet = (rand() * 10f.rf).toRemoteInt()
         val flag = RemoteBoolean.createNamedRemoteBoolean("flag", true)
 
         assertThat(x.isEqualTo(x).constantValueOrNull).isTrue()

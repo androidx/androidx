@@ -72,7 +72,7 @@ class RemoteFloatArrayTest {
         val v7State = testCreationState(profiles = RcProfiles.PROFILE_ANDROIDX)
         val base = createNamedRemoteFloat("base", 1f)
         val index = createNamedRemoteInt("idx", 1)
-        val remoteFloatArray = RemoteFloatArray(base + 0.5f, base + 1.5f, base + 2.5f)
+        val remoteFloatArray = RemoteFloatArray(base + 0.5f.rf, base + 1.5f.rf, base + 2.5f.rf)
 
         val result = remoteFloatArray[index]
         val resultId = v7State.getId(result)
@@ -87,7 +87,7 @@ class RemoteFloatArrayTest {
         val v7State = testCreationState(profiles = RcProfiles.PROFILE_ANDROIDX)
         val dynamic = createNamedRemoteFloat("v", 20f)
         val index = createNamedRemoteFloat("idx", 2f)
-        val remoteFloatArray = RemoteFloatArray(10.rf, dynamic, dynamic + 5f, 40.rf)
+        val remoteFloatArray = RemoteFloatArray(10.rf, dynamic, dynamic + 5f.rf, 40.rf)
 
         val result = remoteFloatArray[index]
         val resultId = v7State.getId(result)

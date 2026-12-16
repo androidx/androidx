@@ -31,6 +31,7 @@ import androidx.compose.remote.creation.compose.state.MutableRemoteBoolean
 import androidx.compose.remote.creation.compose.state.MutableRemoteInt
 import androidx.compose.remote.creation.compose.state.RemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.rb
+import androidx.compose.remote.creation.compose.state.ri
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.remote.creation.compose.text.RemoteTextAlign
 import androidx.compose.remote.creation.profile.Profile
@@ -66,7 +67,7 @@ import androidx.wear.compose.remote.integration.demos.bookends.player.WearMateri
 @Composable
 fun BookendsDemoContent() {
     val clicks = remember { MutableRemoteInt(0) }
-    val increment = valueChangeAction(clicks, clicks + 1)
+    val increment = valueChangeAction(clicks, clicks + 1.ri)
     val checked = remember { MutableRemoteBoolean(false) }
     val toggle = valueChangeAction(checked, !checked)
     val icon = remember { RemoteImageBitmap(bookendsIconBitmap()) }

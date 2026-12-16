@@ -29,6 +29,7 @@ import androidx.compose.remote.creation.compose.state.RemoteInt.Companion.create
 import androidx.compose.remote.creation.compose.state.RemoteString.Companion.createNamedRemoteString
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -160,7 +161,7 @@ class RemoteStringTest {
     @Test
     fun substring() {
         val s = RemoteString("Hello world")
-        val result = s.substring(6)
+        val result = s.substring(6.ri)
         val resultId = creationState.getId(result)
 
         makeAndPaintCoreDocument()
@@ -171,7 +172,7 @@ class RemoteStringTest {
     @Test
     fun substringWithEnd() {
         val s = RemoteString("Hello world")
-        val result = s.substring(1, 5)
+        val result = s.substring(1.ri, 5.ri)
         val resultId = creationState.getId(result)
 
         makeAndPaintCoreDocument()
@@ -182,12 +183,36 @@ class RemoteStringTest {
     @Test
     fun dynamicSubstring() {
         val s = RemoteString("Hello world")
-        val result = s.substring(s.length - 4)
+        val result = s.substring(s.length - 4.ri)
         val resultId = creationState.getId(result)
 
         makeAndPaintCoreDocument()
 
         assertThat(context.getText(resultId)).isEqualTo("orld")
+    }
+
+    @Test
+    fun dynamicSubstring_namedInputs() {
+        val s = createNamedRemoteString("dynSubStr", "Hello world")
+        val start = createNamedRemoteInt("dynStart", 6)
+        val end = createNamedRemoteInt("dynEnd", 11)
+        val fromStartId = creationState.getId(s.substring(start))
+        val rangeId = creationState.getId(s.substring(start, end))
+
+        makeAndPaintCoreDocument()
+
+        assertThat(context.getText(fromStartId)).isEqualTo("world")
+        assertThat(context.getText(rangeId)).isEqualTo("world")
+    }
+
+    @Test
+    fun substring_outOfRange_throws() {
+        assertThrows(IndexOutOfBoundsException::class.java) { "abc".rs.substring(5.ri) }
+        assertThrows(IndexOutOfBoundsException::class.java) { "abc".rs.substring(2.ri, 1.ri) }
+
+        val s = createNamedRemoteString("oobStr", "abc")
+        creationState.getId(s.substring(2.ri, 1.ri))
+        assertThrows(IndexOutOfBoundsException::class.java) { makeAndPaintCoreDocument() }
     }
 
     @Test
@@ -340,8 +365,8 @@ class RemoteStringTest {
     @Test
     fun dynamicSubstringWithEnd() {
         val s = RemoteString("Hello world")
-        val start = s.length - 6
-        val end = s.length - 2
+        val start = s.length - 6.ri
+        val end = s.length - 2.ri
         val result = s.substring(start, end)
         val resultId = creationState.getId(result)
 
@@ -353,7 +378,7 @@ class RemoteStringTest {
     @Test
     fun dynamicSubstringWithEnd2() {
         val s = RemoteString("Hello world")
-        val result = s.substring(0, RemoteInt(5))
+        val result = s.substring(0.ri, RemoteInt(5))
         val resultId = creationState.getId(result)
 
         makeAndPaintCoreDocument()
@@ -365,16 +390,6 @@ class RemoteStringTest {
     fun extensionFunctionMatches() {
         assertThat("a".rs.constantValue).isEqualTo("a")
         assertThat("b".rs.constantValue).isEqualTo("b")
-    }
-
-    @Test
-    fun operatorPlusString() {
-        val str = "12345".rs + "678"
-        val len = str.length
-        val lenId = creationState.getId(len)
-        makeAndPaintCoreDocument()
-
-        assertThat(context.getInteger(lenId)).isEqualTo(8)
     }
 
     @Test

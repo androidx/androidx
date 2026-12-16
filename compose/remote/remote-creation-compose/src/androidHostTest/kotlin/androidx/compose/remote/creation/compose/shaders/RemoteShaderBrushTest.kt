@@ -109,8 +109,8 @@ class RemoteShaderBrushTest {
 
         RemoteBrush.image(bitmap, contentScale = RemoteContentScale.None).applyTo(paint, size)
 
-        val expectedDx = (size.width - bitmap.width) / 2f
-        val expectedDy = (size.height - bitmap.height) / 2f
+        val expectedDx = (size.width - bitmap.width) / 2f.rf
+        val expectedDy = (size.height - bitmap.height) / 2f.rf
         assertThat(paint.shader?.remoteMatrix3x3)
             .isEqualTo(RemoteMatrix3x3.createTranslateXy(expectedDx, expectedDy))
         assertThat(paint.shader?.remoteMatrix3x3?.isIdentity).isFalse()
@@ -127,8 +127,8 @@ class RemoteShaderBrushTest {
         RemoteBrush.image(bitmap, contentScale = RemoteContentScale.None)
             .applyTo(paint, size, extraMatrix)
 
-        val expectedDx = (size.width - bitmap.width) / 2f
-        val expectedDy = (size.height - bitmap.height) / 2f
+        val expectedDx = (size.width - bitmap.width) / 2f.rf
+        val expectedDy = (size.height - bitmap.height) / 2f.rf
         val expectedCentering = RemoteMatrix3x3.createTranslateXy(expectedDx, expectedDy)
         assertThat(paint.shader?.remoteMatrix3x3).isEqualTo(extraMatrix * expectedCentering)
     }

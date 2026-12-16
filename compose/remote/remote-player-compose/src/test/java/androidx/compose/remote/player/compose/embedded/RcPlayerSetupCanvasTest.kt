@@ -96,7 +96,7 @@ class RcPlayerSetupCanvasTest {
                         drawRect(
                             paint = RemotePaint { color = RemoteColor(Color.Red) },
                             topLeft = RemoteOffset(0f.rf, 0f.rf),
-                            size = RemoteSize(width - 50f, height),
+                            size = RemoteSize(width - 50f.rf, height),
                         )
                         drawContent()
                     }

@@ -20,7 +20,6 @@ import androidx.compose.remote.creation.RemotePath
 import androidx.compose.remote.creation.compose.state.RemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteStateScope
-import androidx.compose.remote.creation.compose.state.abs
 import androidx.compose.remote.creation.compose.state.atan2
 import androidx.compose.remote.creation.compose.state.ceil
 import androidx.compose.remote.creation.compose.state.cos
@@ -441,7 +440,7 @@ private fun arcToBezier(
 
     // Maximum of 45 degrees per cubic Bezier segment
     val numSegments =
-        ceil(abs(sweep * 4.rf / PI.toFloat().rf))
+        ceil((sweep * 4.rf / PI.toFloat().rf).absoluteValue)
             .toRemoteInt()
             // Temporary limitation that this must be a constant
             .constantValue

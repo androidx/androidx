@@ -94,7 +94,6 @@ import androidx.compose.remote.creation.compose.state.MutableRemoteInt
 import androidx.compose.remote.creation.compose.state.RemoteEasing
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemotePaint
-import androidx.compose.remote.creation.compose.state.abs
 import androidx.compose.remote.creation.compose.state.acos
 import androidx.compose.remote.creation.compose.state.animateRemoteFloatAsState
 import androidx.compose.remote.creation.compose.state.asin
@@ -487,7 +486,7 @@ class RcPlayerInteractivityTest {
             // width = height = ANIMATION_TIME * 100 (px). The embedded player
             // bridges ANIMATION_TIME to the frame loop's elapsed millis / 1000,
             // so this grows monotonically from 0 as the clock advances.
-            val size = RemoteFloat(RemoteContext.FLOAT_ANIMATION_TIME) * 100f
+            val size = RemoteFloat(RemoteContext.FLOAT_ANIMATION_TIME) * 100f.rf
             RemoteBox(
                 modifier =
                     RemoteModifier.semantics { contentDescription = "timed".rs }
@@ -527,10 +526,10 @@ class RcPlayerInteractivityTest {
                 captureSingleRemoteDocument(
                         context = context,
                         content = {
-                            val hrWidth = RemoteFloat(RemoteContext.FLOAT_TIME_IN_HR) * 10f
-                            val minWidth = RemoteFloat(RemoteContext.FLOAT_TIME_IN_MIN) * 2f
-                            val secWidth = RemoteFloat(RemoteContext.FLOAT_TIME_IN_SEC) * 2f
-                            val contWidth = RemoteFloat(RemoteContext.FLOAT_CONTINUOUS_SEC) * 2f
+                            val hrWidth = RemoteFloat(RemoteContext.FLOAT_TIME_IN_HR) * 10f.rf
+                            val minWidth = RemoteFloat(RemoteContext.FLOAT_TIME_IN_MIN) * 2f.rf
+                            val secWidth = RemoteFloat(RemoteContext.FLOAT_TIME_IN_SEC) * 2f.rf
+                            val contWidth = RemoteFloat(RemoteContext.FLOAT_CONTINUOUS_SEC) * 2f.rf
 
                             RemoteBox(
                                 modifier =
@@ -618,7 +617,7 @@ class RcPlayerInteractivityTest {
                 captureSingleRemoteDocument(
                         context = context,
                         content = {
-                            val secWidth = RemoteFloat(RemoteContext.FLOAT_TIME_IN_SEC) * 2f
+                            val secWidth = RemoteFloat(RemoteContext.FLOAT_TIME_IN_SEC) * 2f.rf
                             RemoteBox(
                                 modifier =
                                     RemoteModifier.semantics {
@@ -699,37 +698,37 @@ class RcPlayerInteractivityTest {
             val half = remember { MutableRemoteFloat(0.5f) }
             val one = remember { MutableRemoteFloat(1f) }
             val thousand = remember { MutableRemoteFloat(1000f) }
-            val a = v * 0.6f // 36
-            val b = v * 0.8f // 48
+            val a = v * 0.6f.rf // 36
+            val b = v * 0.8f.rf // 48
 
             val cases: List<Pair<String, RemoteFloat>> =
                 listOf(
                     "control" to v,
-                    "add" to v + 0f,
-                    "sub" to v - 0f,
-                    "mul" to v * 1f,
-                    "div" to v / 1f,
-                    "mod" to v.rem(100f),
+                    "add" to v + 0f.rf,
+                    "sub" to v - 0f.rf,
+                    "mul" to v * 1f.rf,
+                    "div" to v / 1f.rf,
+                    "mod" to v.rem(100f.rf),
                     "neg" to -(-v),
                     "max" to max(v, 10f),
                     "min" to min(v, 100f),
                     "pow" to pow(v, 1f),
                     "sqrt" to sqrt(v * v),
                     "cbrt" to cbrt(v * v * v),
-                    "abs" to abs(-v),
+                    "abs" to (-v).absoluteValue,
                     "sign" to sign(v) * v,
                     "copySign" to copySign(v, 1f),
                     "expLn" to exp(ln(v)),
-                    "ceil" to ceil(v - 0.8f),
-                    "floor" to floor(v + 0.8f),
-                    "round" to round(v - 0.3f),
-                    "sinAsin" to sin(asin(half)) * 120f,
-                    "cosAcos" to cos(acos(half)) * 120f,
+                    "ceil" to ceil(v - 0.8f.rf),
+                    "floor" to floor(v + 0.8f.rf),
+                    "round" to round(v - 0.3f.rf),
+                    "sinAsin" to sin(asin(half)) * 120f.rf,
+                    "cosAcos" to cos(acos(half)) * 120f.rf,
                     "tanAtan" to tan(atan(one)) * v,
-                    "atan2" to atan2(one, 1f) * 76.39437f,
+                    "atan2" to atan2(one, 1f) * 76.39437f.rf,
                     "degRad" to toDeg(toRad(v)),
-                    "log" to log(thousand) * 20f,
-                    "clamp" to clamp(v * 4f, 0f, 60f),
+                    "log" to log(thousand) * 20f.rf,
+                    "clamp" to clamp(v * 4f.rf, 0f, 60f),
                     "lerp" to lerp(0f, 120f, half),
                     "mad" to mad(v, one, RemoteFloat(0f)),
                     // compound: sqrt(36^2 + 48^2) == 60
@@ -2144,14 +2143,17 @@ class RcPlayerInteractivityTest {
                         drawCircle(
                             paint = RemotePaint(),
                             radius = 4f.rf,
-                            center = RemoteOffset(selectedFraction * width.rf, height / 2f),
+                            center = RemoteOffset(selectedFraction * width.rf, height / 2f.rf),
                         )
                     }
                 }
                 val label =
                     selectedFraction
                         .isLessThan(0f.rf)
-                        .select("None".rs, (selectedFraction * 100f).toRemoteInt().toRemoteString())
+                        .select(
+                            "None".rs,
+                            (selectedFraction * 100f.rf).toRemoteInt().toRemoteString(),
+                        )
                 RemoteText(label)
             }
         }
@@ -2325,7 +2327,10 @@ class RcPlayerInteractivityTest {
                 val text =
                     touchFraction
                         .isLessThan(0f.rf)
-                        .select("Unset".rs, (touchFraction * 100f).toRemoteInt().toRemoteString())
+                        .select(
+                            "Unset".rs,
+                            (touchFraction * 100f.rf).toRemoteInt().toRemoteString(),
+                        )
                 RemoteText(text)
             }
         }
@@ -2400,7 +2405,10 @@ class RcPlayerInteractivityTest {
                 val text =
                     touchFraction
                         .isLessThan(0f.rf)
-                        .select("Unset".rs, (touchFraction * 100f).toRemoteInt().toRemoteString())
+                        .select(
+                            "Unset".rs,
+                            (touchFraction * 100f.rf).toRemoteInt().toRemoteString(),
+                        )
                 RemoteText(text)
             }
         }
@@ -2473,7 +2481,10 @@ class RcPlayerInteractivityTest {
                 val text =
                     touchFraction
                         .isLessThan(0f.rf)
-                        .select("Unset".rs, (touchFraction * 100f).toRemoteInt().toRemoteString())
+                        .select(
+                            "Unset".rs,
+                            (touchFraction * 100f.rf).toRemoteInt().toRemoteString(),
+                        )
                 RemoteText(text)
             }
         }
@@ -2559,7 +2570,7 @@ class RcPlayerInteractivityTest {
                             .isLessThan(0f.rf)
                             .select(
                                 "Unset".rs,
-                                (touchFraction * 100f).toRemoteInt().toRemoteString(),
+                                (touchFraction * 100f.rf).toRemoteInt().toRemoteString(),
                             )
                     RemoteText(text)
                 }
@@ -2601,7 +2612,10 @@ class RcPlayerInteractivityTest {
                 val text =
                     touchFraction
                         .isLessThan(0f.rf)
-                        .select("Unset".rs, (touchFraction * 100f).toRemoteInt().toRemoteString())
+                        .select(
+                            "Unset".rs,
+                            (touchFraction * 100f.rf).toRemoteInt().toRemoteString(),
+                        )
                 RemoteText(text)
                 // The weighted spacer pushes LegacyCanvas to the right edge, so it moves
                 // (without resizing) when the host width changes.
@@ -2772,7 +2786,10 @@ class RcPlayerInteractivityTest {
                 val text =
                     touchFraction
                         .isLessThan(0f.rf)
-                        .select("Unset".rs, (touchFraction * 100f).toRemoteInt().toRemoteString())
+                        .select(
+                            "Unset".rs,
+                            (touchFraction * 100f.rf).toRemoteInt().toRemoteString(),
+                        )
                 RemoteText(text)
             }
         }
@@ -3119,7 +3136,7 @@ class RcPlayerInteractivityTest {
                         null,
                     )
                 }
-                RemoteText((sliderFraction * 100f).toRemoteInt().toRemoteString())
+                RemoteText((sliderFraction * 100f.rf).toRemoteInt().toRemoteString())
             }
         }
 

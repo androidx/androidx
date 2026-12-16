@@ -35,6 +35,7 @@ import androidx.compose.remote.creation.compose.state.MutableRemoteInt
 import androidx.compose.remote.creation.compose.state.MutableRemoteString
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rf
+import androidx.compose.remote.creation.compose.state.ri
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.remote.creation.compose.state.toRemoteString
 import androidx.compose.remote.player.compose.embedded.RcPlayerTestRule
@@ -135,7 +136,7 @@ class RcPlayerBasicA11yTest {
                 modifier =
                     RemoteModifier.fillMaxSize()
                         .clickable(
-                            valueChangeAction(remoteInt, remoteInt + 1),
+                            valueChangeAction(remoteInt, remoteInt + 1.ri),
                             role = RemoteRole.Button,
                         )
                         .background(Color.White.rc),

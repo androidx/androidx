@@ -60,7 +60,7 @@ class RemoteStringTest {
                 v,
                 RemoteFloat(10000f),
                 v.toRemoteString(DecimalFormat("#0")),
-                (v / 1000f).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
+                (v / 1000f.rf).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
             )
         val conditionalStringId = creationState.getId(conditionalString)
         makeAndPaintCoreDocument()
@@ -76,7 +76,7 @@ class RemoteStringTest {
                 v,
                 RemoteFloat(12345f),
                 v.toRemoteString(DecimalFormat("###0")),
-                (v / 1000f).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
+                (v / 1000f.rf).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
             )
         val conditionalStringId = creationState.getId(conditionalString)
         makeAndPaintCoreDocument()
@@ -92,7 +92,7 @@ class RemoteStringTest {
                 v,
                 RemoteFloat(10000f),
                 v.toRemoteString(DecimalFormat("###0")),
-                (v / 1000f).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
+                (v / 1000f.rf).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
             )
         val conditionalStringId = creationState.getId(conditionalString)
         makeAndPaintCoreDocument()
@@ -108,7 +108,7 @@ class RemoteStringTest {
                 v,
                 RemoteInt(10000),
                 v.toRemoteString(DecimalFormat("####")),
-                (v / 1000).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
+                (v / 1000.ri).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
             )
         val conditionalStringId = creationState.getId(conditionalString)
         makeAndPaintCoreDocument()
@@ -124,7 +124,7 @@ class RemoteStringTest {
                 v,
                 RemoteInt(12345),
                 v.toRemoteString(DecimalFormat("####")),
-                (v / 1000).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
+                (v / 1000.ri).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
             )
         val conditionalStringId = creationState.getId(conditionalString)
         makeAndPaintCoreDocument()
@@ -140,7 +140,7 @@ class RemoteStringTest {
                 v,
                 RemoteInt(10000),
                 v.toRemoteString(DecimalFormat("####")),
-                (v / 1000).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
+                (v / 1000.ri).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
             )
         val conditionalStringId = creationState.getId(conditionalString)
         makeAndPaintCoreDocument()
@@ -156,7 +156,7 @@ class RemoteStringTest {
                 v,
                 RemoteFloat(10000f),
                 v.toRemoteString(DecimalFormat("###0")),
-                (v / 1000f).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
+                (v / 1000f.rf).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
             )
         val conditionalStringId = creationState.getId(conditionalString)
         makeAndPaintCoreDocument()
@@ -172,7 +172,7 @@ class RemoteStringTest {
                 v,
                 RemoteFloat(1234f),
                 v.toRemoteString(DecimalFormat("###0")),
-                (v / 1000f).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
+                (v / 1000f.rf).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
             )
         val conditionalStringId = creationState.getId(conditionalString)
         makeAndPaintCoreDocument()
@@ -188,7 +188,7 @@ class RemoteStringTest {
                 v,
                 RemoteFloat(9999f),
                 v.toRemoteString(DecimalFormat("###0")),
-                (v / 1000f).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
+                (v / 1000f.rf).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
             )
         val conditionalStringId = creationState.getId(conditionalString)
         makeAndPaintCoreDocument()
@@ -204,7 +204,7 @@ class RemoteStringTest {
                 v,
                 RemoteInt(10000),
                 v.toRemoteString(DecimalFormat("####")),
-                (v / 1000).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
+                (v / 1000.ri).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
             )
         val conditionalStringId = creationState.getId(conditionalString)
         makeAndPaintCoreDocument()
@@ -220,7 +220,7 @@ class RemoteStringTest {
                 v,
                 RemoteInt(1234),
                 v.toRemoteString(DecimalFormat("####")),
-                (v / 1000).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
+                (v / 1000.ri).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
             )
         val conditionalStringId = creationState.getId(conditionalString)
         makeAndPaintCoreDocument()
@@ -236,7 +236,7 @@ class RemoteStringTest {
                 v,
                 RemoteInt(9999),
                 v.toRemoteString(DecimalFormat("####")),
-                (v / 1000).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
+                (v / 1000.ri).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
             )
         val conditionalStringId = creationState.getId(conditionalString)
         makeAndPaintCoreDocument()
@@ -251,7 +251,7 @@ class RemoteStringTest {
             selectIfGt(
                 v,
                 RemoteFloat(10000f),
-                (v / 1000f).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
+                (v / 1000f.rf).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
                 v.toRemoteString(DecimalFormat("###0")),
             )
         val conditionalStringId = creationState.getId(conditionalString)
@@ -267,7 +267,7 @@ class RemoteStringTest {
             selectIfGt(
                 v,
                 RemoteFloat(1234f),
-                (v / 1000f).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
+                (v / 1000f.rf).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
                 v.toRemoteString(DecimalFormat("###0")),
             )
         val conditionalStringId = creationState.getId(conditionalString)
@@ -283,7 +283,7 @@ class RemoteStringTest {
             selectIfGt(
                 v,
                 RemoteFloat(10000f),
-                (v / 1000f).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
+                (v / 1000f.rf).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
                 v.toRemoteString(DecimalFormat("###0")),
             )
         val conditionalStringId = creationState.getId(conditionalString)
@@ -299,7 +299,7 @@ class RemoteStringTest {
             selectIfGt(
                 v,
                 RemoteInt(10000),
-                (v / 1000).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
+                (v / 1000.ri).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
                 v.toRemoteString(DecimalFormat("####")),
             )
         val conditionalStringId = creationState.getId(conditionalString)
@@ -315,7 +315,7 @@ class RemoteStringTest {
             selectIfGt(
                 v,
                 RemoteInt(1234),
-                (v / 1000).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
+                (v / 1000.ri).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
                 v.toRemoteString(DecimalFormat("####")),
             )
         val conditionalStringId = creationState.getId(conditionalString)
@@ -331,7 +331,7 @@ class RemoteStringTest {
             selectIfGt(
                 v,
                 RemoteInt(10000),
-                (v / 1000).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
+                (v / 1000.ri).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
                 v.toRemoteString(DecimalFormat("####")),
             )
         val conditionalStringId = creationState.getId(conditionalString)
@@ -347,7 +347,7 @@ class RemoteStringTest {
             selectIfGe(
                 v,
                 RemoteFloat(10000f),
-                (v / 1000f).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
+                (v / 1000f.rf).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
                 v.toRemoteString(DecimalFormat("###0")),
             )
         val conditionalStringId = creationState.getId(conditionalString)
@@ -363,7 +363,7 @@ class RemoteStringTest {
             selectIfGe(
                 v,
                 RemoteFloat(10000f),
-                (v / 1000f).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
+                (v / 1000f.rf).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
                 v.toRemoteString(DecimalFormat("###0")),
             )
         val conditionalStringId = creationState.getId(conditionalString)
@@ -379,7 +379,7 @@ class RemoteStringTest {
             selectIfGe(
                 v,
                 RemoteFloat(10000f),
-                (v / 1000f).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
+                (v / 1000f.rf).toRemoteString(DecimalFormat("#0")) + RemoteString("K"),
                 v.toRemoteString(DecimalFormat("###0")),
             )
         val conditionalStringId = creationState.getId(conditionalString)
@@ -395,7 +395,7 @@ class RemoteStringTest {
             selectIfGe(
                 v,
                 RemoteInt(10000),
-                (v / 1000).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
+                (v / 1000.ri).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
                 v.toRemoteString(DecimalFormat("####")),
             )
         val conditionalStringId = creationState.getId(conditionalString)
@@ -411,7 +411,7 @@ class RemoteStringTest {
             selectIfGe(
                 v,
                 RemoteInt(10000),
-                (v / 1000).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
+                (v / 1000.ri).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
                 v.toRemoteString(DecimalFormat("####")),
             )
         val conditionalStringId = creationState.getId(conditionalString)
@@ -427,7 +427,7 @@ class RemoteStringTest {
             selectIfGe(
                 v,
                 RemoteInt(10000),
-                (v / 1000).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
+                (v / 1000.ri).toRemoteString(DecimalFormat("##")) + RemoteString("K"),
                 v.toRemoteString(DecimalFormat("####")),
             )
         val conditionalStringId = creationState.getId(conditionalString)

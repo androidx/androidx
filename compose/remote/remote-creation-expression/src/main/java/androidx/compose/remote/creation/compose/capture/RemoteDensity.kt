@@ -21,6 +21,7 @@ import androidx.compose.remote.creation.compose.state.RemoteConfiguration
 import androidx.compose.remote.creation.compose.state.RemoteDp
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteTextUnit
+import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.runtime.Immutable
 
 /**
@@ -75,7 +76,7 @@ public class RemoteDensity(
         public val Host: RemoteDensity
             get() {
                 val density = RemoteFloat(RemoteContext.FLOAT_DENSITY)
-                val fontScale = RemoteConfiguration.fontSizePx / DEFAULT_FONT_SIZE / density
+                val fontScale = RemoteConfiguration.fontSizePx / DEFAULT_FONT_SIZE.rf / density
                 return RemoteDensity(density, fontScale)
             }
     }

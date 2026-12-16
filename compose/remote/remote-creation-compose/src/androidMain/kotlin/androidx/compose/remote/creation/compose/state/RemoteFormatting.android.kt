@@ -156,7 +156,7 @@ internal fun formatRemoteFloat(value: RemoteFloat, format: IcuDecimalFormat): Re
         // errors are caught even when high precision (e.g. 6 decimal places) is requested.
         val epsilonVal = (0.5f * 10f.pow(-after)).coerceAtLeast(0.00001f)
         val epsilon = epsilonVal.rf
-        val isInteger = abs(value - round(value)).isLessThan(epsilon)
+        val isInteger = (value - round(value)).absoluteValue.isLessThan(epsilon)
         return isInteger.select(
             // If it is close to an integer, we round it first to the nearest integer
             // (to handle values close to the ceiling like 9.999999f correctly without

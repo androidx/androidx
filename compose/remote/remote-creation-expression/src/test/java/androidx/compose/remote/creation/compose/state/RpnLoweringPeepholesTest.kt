@@ -105,7 +105,7 @@ class RpnLoweringPeepholesTest {
         val sharedNeg = -x
         val cs2 = testCreationState()
         cs2.getId(sharedNeg)
-        val sharedSum = sharedNeg + 10f
+        val sharedSum = sharedNeg + 10f.rf
         val sharedArr = sharedSum.arrayForCreationState(cs2)
         assertThat(sharedArr).hasLength(3)
         assertThat(sharedArr[2].toRawBits()).isEqualTo(AnimatedFloatExpression.ADD.toRawBits())
@@ -131,14 +131,14 @@ class RpnLoweringPeepholesTest {
         assertThat(arrMad2[3].toRawBits()).isEqualTo(AnimatedFloatExpression.MAD.toRawBits())
         assertThat(evalFloat(mad2)).isEqualTo(17f)
 
-        val madSub = (x * y) - 2f
+        val madSub = (x * y) - 2f.rf
         val arrMadSub = madSub.arrayForCreationState(testCreationState())
         assertThat(arrMadSub).hasLength(4)
         assertThat(arrMadSub[2]).isEqualTo(-2f)
         assertThat(arrMadSub[3].toRawBits()).isEqualTo(AnimatedFloatExpression.MAD.toRawBits())
         assertThat(evalFloat(madSub)).isEqualTo(10f)
 
-        val divPow2Mad = (x / 2f) + z
+        val divPow2Mad = (x / 2f.rf) + z
         val arrDivMad = divPow2Mad.arrayForCreationState(testCreationState())
         assertThat(arrDivMad).hasLength(4)
         assertThat(arrDivMad[1]).isEqualTo(0.5f)
@@ -146,7 +146,7 @@ class RpnLoweringPeepholesTest {
         assertAllApi6FloatOpcodes(arrDivMad)
         assertThat(evalFloat(divPow2Mad)).isEqualTo(6.5f)
 
-        val divPow2SubMad = (x / 4f) - 1f
+        val divPow2SubMad = (x / 4f.rf) - 1f.rf
         val arrDivSubMad = divPow2SubMad.arrayForCreationState(testCreationState())
         assertThat(arrDivSubMad).hasLength(4)
         assertThat(arrDivSubMad[1]).isEqualTo(0.25f)
@@ -156,14 +156,14 @@ class RpnLoweringPeepholesTest {
         assertThat(evalFloat(divPow2SubMad)).isEqualTo(-0.25f)
 
         // Power-of-two divisor whose reciprocal is subnormal (`2^127`) MUST NOT fuse into MAD.
-        val subnormalRecipDiv = (x / Float.fromBits(0x7F000000)) + z
+        val subnormalRecipDiv = (x / Float.fromBits(0x7F000000).rf) + z
         val arrSubnormalRecip = subnormalRecipDiv.arrayForCreationState(testCreationState())
         assertThat(arrSubnormalRecip).hasLength(5)
         assertThat(arrSubnormalRecip[2].toRawBits())
             .isEqualTo(AnimatedFloatExpression.DIV.toRawBits())
 
         // Non-power-of-two divisor MUST NOT convert division to approximate reciprocal in MAD.
-        val divNonPow2 = (x / 3f) + z
+        val divNonPow2 = (x / 3f.rf) + z
         val arrDivNonPow2 = divNonPow2.arrayForCreationState(testCreationState())
         assertThat(arrDivNonPow2).hasLength(5)
         assertThat(arrDivNonPow2[2].toRawBits()).isEqualTo(AnimatedFloatExpression.DIV.toRawBits())
@@ -319,16 +319,18 @@ class RpnLoweringPeepholesTest {
         assertThat(evalInt(10.ri - x)).isEqualTo(5)
 
         // `x + 1` / `1 + x` -> `[x, OP_INCR]` and `x - 1` -> `[x, OP_DECR]` (2 tokens, exact)
-        val incrArr = (x + 1).arrayForCreationState(testCreationState())
+        val incrArr = (x + 1.ri).arrayForCreationState(testCreationState())
         assertThat(incrArr).hasLength(2)
         assertThat(incrArr[1]).isEqualTo(OP_INCR)
         assertThat((1.ri + x).arrayForCreationState(testCreationState())).hasLength(2)
-        assertThat(evalInt(x + 1, overrides = mapOf("x" to Int.MAX_VALUE))).isEqualTo(Int.MIN_VALUE)
+        assertThat(evalInt(x + 1.ri, overrides = mapOf("x" to Int.MAX_VALUE)))
+            .isEqualTo(Int.MIN_VALUE)
 
-        val decrArr = (x - 1).arrayForCreationState(testCreationState())
+        val decrArr = (x - 1.ri).arrayForCreationState(testCreationState())
         assertThat(decrArr).hasLength(2)
         assertThat(decrArr[1]).isEqualTo(OP_DECR)
-        assertThat(evalInt(x - 1, overrides = mapOf("x" to Int.MIN_VALUE))).isEqualTo(Int.MAX_VALUE)
+        assertThat(evalInt(x - 1.ri, overrides = mapOf("x" to Int.MIN_VALUE)))
+            .isEqualTo(Int.MAX_VALUE)
     }
 
     @Test
@@ -357,13 +359,13 @@ class RpnLoweringPeepholesTest {
         assertThat(sharedIntMadArr[2]).isEqualTo(OP_ADD)
         assertThat(evalInt(csSharedInt, csSharedInt.getId(sharedIntMad))).isEqualTo(22)
 
-        val madSubArr = ((x * y) - 2).arrayForCreationState(testCreationState())
+        val madSubArr = ((x * y) - 2.ri).arrayForCreationState(testCreationState())
         assertThat(madSubArr).hasLength(4)
         assertThat(madSubArr[2]).isEqualTo(-2L)
         assertThat(madSubArr[3]).isEqualTo(OP_MAD)
-        assertThat(evalInt((x * y) - 2)).isEqualTo(13)
+        assertThat(evalInt((x * y) - 2.ri)).isEqualTo(13)
 
-        val madMinSub = (x * y) - Int.MIN_VALUE
+        val madMinSub = (x * y) - Int.MIN_VALUE.ri
         assertThat(evalInt(madMinSub)).isEqualTo(15 - Int.MIN_VALUE)
 
         // Zero-comparison OP_SUB elision
@@ -411,17 +413,17 @@ class RpnLoweringPeepholesTest {
         val densityPx = 1.rdp.toPx()
         assertThat(densityPx.constantValueOrNull).isNull()
 
-        assertThat(cs.getFloatId(densityPx * 10f)).isEqualTo(25f)
-        assertThat(cs.getFloatId(densityPx + 1f)).isEqualTo(3.5f)
+        assertThat(cs.getFloatId(densityPx * 10f.rf)).isEqualTo(25f)
+        assertThat(cs.getFloatId(densityPx + 1f.rf)).isEqualTo(3.5f)
         assertThat(cs.getFloatId(-densityPx)).isEqualTo(-2.5f)
-        assertThat(cs.getFloatId(abs(-densityPx))).isEqualTo(2.5f)
-        assertThat(cs.getFloatId(densityPx * 10f + 5f)).isEqualTo(30f)
+        assertThat(cs.getFloatId((-densityPx).absoluteValue)).isEqualTo(2.5f)
+        assertThat(cs.getFloatId(densityPx * 10f.rf + 5f.rf)).isEqualTo(30f)
         assertThat(cs.getFloatId(selectIfLt(densityPx, 3f.rf, 10f.rf, 20f.rf))).isEqualTo(10f)
         assertThat(densityPx.toRemoteInt().arrayForCreationState(cs)).isEqualTo(longArrayOf(2L))
         assertThat((-densityPx).toRemoteInt().arrayForCreationState(cs)).isEqualTo(longArrayOf(-2L))
-        assertThat((densityPx.toRemoteInt() + 5).arrayForCreationState(cs))
+        assertThat((densityPx.toRemoteInt() + 5.ri).arrayForCreationState(cs))
             .isEqualTo(longArrayOf(7L))
-        assertThat(cs.getFloatId((densityPx.toRemoteInt() + 5).toRemoteFloat())).isEqualTo(7f)
+        assertThat(cs.getFloatId((densityPx.toRemoteInt() + 5.ri).toRemoteFloat())).isEqualTo(7f)
         assertThat(densityPx.isEqualTo(2.5f.rf).intValue.arrayForCreationState(cs))
             .isEqualTo(longArrayOf(1L))
         assertThat((!densityPx.isEqualTo(2.5f.rf)).intValue.arrayForCreationState(cs))
@@ -450,7 +452,7 @@ class RpnLoweringPeepholesTest {
 
         // Float div/rem by lowering-time zero: `2.5f / 0f -> +Inf`, while `0f / 0f` and `2.5f % 0f`
         // evaluate to NaN and must remain unfolded.
-        val zeroShift = densityPx - 2.5f
+        val zeroShift = densityPx - 2.5f.rf
         assertThat((densityPx / zeroShift).arrayForCreationState(cs))
             .isEqualTo(floatArrayOf(Float.POSITIVE_INFINITY))
         assertThat((zeroShift / zeroShift).arrayForCreationState(cs).size).isGreaterThan(1)
@@ -463,7 +465,7 @@ class RpnLoweringPeepholesTest {
     fun loweringConstFold_unitDensityFloatIdentitiesAndNegation() {
         val cs = testCreationState(remoteDensity = RemoteDensity(1f.rf, 1f.rf))
         val unitDensity = 1.rdp.toPx()
-        val zeroShift = 1.rdp.toPx() - 1f
+        val zeroShift = 1.rdp.toPx() - 1f.rf
         val negUnit = -1.rdp.toPx()
 
         assertThat(cs.getFloatId(RemoteConfiguration.windowWidthPx / unitDensity).toRawBits())
@@ -498,18 +500,18 @@ class RpnLoweringPeepholesTest {
         assertThat(cs.floatArrayCache.containsKey(deadFloat.cacheKey)).isFalse()
 
         val deadCompoundLhs = createNamedRemoteFloat("deadCompoundLhs", 42f)
-        assertThat(((deadCompoundLhs + 1f) * zeroShift).arrayForCreationState(cs))
+        assertThat(((deadCompoundLhs + 1f.rf) * zeroShift).arrayForCreationState(cs))
             .isEqualTo(floatArrayOf(0f))
         assertThat(cs.floatArrayCache.containsKey(deadCompoundLhs.cacheKey)).isFalse()
 
         val deadCompoundRhs = createNamedRemoteFloat("deadCompoundRhs", 42f)
-        assertThat((zeroShift * (deadCompoundRhs + 1f)).arrayForCreationState(cs))
+        assertThat((zeroShift * (deadCompoundRhs + 1f.rf)).arrayForCreationState(cs))
             .isEqualTo(floatArrayOf(0f))
         assertThat(cs.floatArrayCache.containsKey(deadCompoundRhs.cacheKey)).isFalse()
 
         // Lowering-time overflow to `+Infinity` multiplied by lowering-time `0f` (or negated)
         // MUST preserve `NaN` rather than short-circuiting to `0f`.
-        val loweredInf = (unitDensity * 1e25f) * 1e25f
+        val loweredInf = (unitDensity * 1e25f.rf) * 1e25f.rf
         val unitDensitySpec = RemoteDensity(1f.rf, 1f.rf)
         assertThat(
                 evalFloat(
@@ -576,7 +578,7 @@ class RpnLoweringPeepholesTest {
         val x = createNamedRemoteInt("x", 11)
         val y = createNamedRemoteInt("y", 4)
         val deadInt = createNamedRemoteInt("deadInt", 77)
-        val loweredZero = (1.rdp.toPx() - 1f).toRemoteInt()
+        val loweredZero = (1.rdp.toPx() - 1f.rf).toRemoteInt()
         val loweredOne = 1.rdp.toPx().toRemoteInt()
         val loweredNegOne = (-1.rdp.toPx()).toRemoteInt()
         val loweredTwo = 2.rdp.toPx().toRemoteInt()
@@ -626,7 +628,7 @@ class RpnLoweringPeepholesTest {
         assertThat(prodSubConst[3]).isEqualTo(OP_MAD)
 
         // Multi-op constant Int RPN folding, INCR/DECR & unit-factor MAD guard
-        assertThat(((loweredTwo + loweredThree) * 4).arrayForCreationState(cs))
+        assertThat(((loweredTwo + loweredThree) * 4.ri).arrayForCreationState(cs))
             .isEqualTo(longArrayOf(20L))
         assertThat(((x * loweredOne) + loweredOne).arrayForCreationState(cs)[1]).isEqualTo(OP_INCR)
         assertThat(((x * loweredOne) - loweredOne).arrayForCreationState(cs)[1]).isEqualTo(OP_DECR)
@@ -685,7 +687,9 @@ class RpnLoweringPeepholesTest {
         val nanProbeCs = testCreationState(remoteDensity = RemoteDensity(1f.rf, 1f.rf))
         val nanIntExpr = sqrt((-1).rdp.toPx()).toRemoteInt()
         assertThat(
-                ((1.rdp.toPx() - 1f).toRemoteInt() * nanIntExpr).arrayForCreationState(nanProbeCs)
+                ((1.rdp.toPx() - 1f.rf).toRemoteInt() * nanIntExpr).arrayForCreationState(
+                    nanProbeCs
+                )
             )
             .isEqualTo(longArrayOf(0L))
         assertThat(nanProbeCs.floatExpressionIds.isEmpty()).isTrue()
@@ -697,7 +701,7 @@ class RpnLoweringPeepholesTest {
     @Test
     fun loweringConstFold_preservesWrittenReferencesOnIdentityAndSelectShortCircuit() {
         val cs = testCreationState(remoteDensity = RemoteDensity(1f.rf, 1f.rf))
-        val zeroShift = 1.rdp.toPx() - 1f
+        val zeroShift = 1.rdp.toPx() - 1f.rf
         val unitDensity = 1.rdp.toPx()
         val loweredZero = zeroShift.toRemoteInt()
 
@@ -728,7 +732,7 @@ class RpnLoweringPeepholesTest {
         // select must also emit a 1-token variable reference instead of re-inlining.
         val ix = createNamedRemoteInt("ix", 5)
         val iy = createNamedRemoteInt("iy", 7)
-        val writtenIntExpr = ix * iy + 3
+        val writtenIntExpr = ix * iy + 3.ri
         val intRef = cs.getLongId(writtenIntExpr)
         assertThat(writtenIntExpr.hasBeenWrittenToDoc(cs)).isTrue()
         assertThat((writtenIntExpr + loweredZero).arrayForCreationState(cs))
@@ -738,13 +742,13 @@ class RpnLoweringPeepholesTest {
                     .arrayForCreationState(cs)
             )
             .isEqualTo(longArrayOf(intRef))
-        assertThat(evalInt(cs, cs.getId((writtenIntExpr + loweredZero) + 1))).isEqualTo(39)
+        assertThat(evalInt(cs, cs.getId((writtenIntExpr + loweredZero) + 1.ri))).isEqualTo(39)
     }
 
     @Test
     fun loweringConstFold_hostDensityAndNanResultsRemainUnfolded() {
         val hostCs = testCreationState(remoteDensity = RemoteDensity.Host)
-        val array = (1.rdp.toPx() * 10f).arrayForCreationState(hostCs)
+        val array = (1.rdp.toPx() * 10f.rf).arrayForCreationState(hostCs)
         assertThat(array.size).isEqualTo(3)
         assertThat(array[0].toRawBits()).isEqualTo(RemoteContext.FLOAT_DENSITY.toRawBits())
         assertThat(array[1]).isEqualTo(10f)

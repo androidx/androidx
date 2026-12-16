@@ -75,53 +75,6 @@ public sealed interface RemoteInt : RemoteValue<Int> {
     public fun toRemoteString(): RemoteString
 
     /**
-     * Returns a [RemoteInt] that is a reference of this RemoteInt.
-     *
-     * This is temporarily useful because the floatArray has a maximum size.
-     */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public fun createReference(): RemoteInt
-
-    /**
-     * Adds [other] to this [RemoteInt].
-     *
-     * @param other integer value to add
-     * @return a [RemoteInt] evaluating to `this + other`
-     */
-    public operator fun plus(other: Int): RemoteInt
-
-    /**
-     * Subtracts [other] from this [RemoteInt].
-     *
-     * @param other integer value to subtract
-     * @return a [RemoteInt] evaluating to `this - other`
-     */
-    public operator fun minus(other: Int): RemoteInt
-
-    /**
-     * Multiplies this [RemoteInt] by [other].
-     *
-     * @param other integer multiplier
-     * @return a [RemoteInt] evaluating to `this * other`
-     */
-    public operator fun times(other: Int): RemoteInt
-
-    /**
-     * Divides this [RemoteInt] by [other] using truncating integer division.
-     *
-     * @param other integer divisor
-     * @return a [RemoteInt] evaluating to `this / other`
-     */
-    public operator fun div(other: Int): RemoteInt
-
-    /**
-     * Computes the remainder of truncating division of this [RemoteInt] by [other].
-     *
-     * @param other integer divisor
-     * @return a [RemoteInt] evaluating to `this % other`
-     */
-    public operator fun rem(other: Int): RemoteInt
-
-    /**
      * Adds [other] to this [RemoteInt].
      *
      * @param other [RemoteInt] to add
@@ -168,9 +121,15 @@ public sealed interface RemoteInt : RemoteValue<Int> {
      */
     public operator fun unaryMinus(): RemoteInt
 
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public fun inv(): RemoteInt
+    /**
+     * Inverts the bits in this [RemoteInt].
+     *
+     * @return a [RemoteInt] evaluating to `this.inv()`
+     */
+    public fun inv(): RemoteInt
 
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public val absoluteValue: RemoteInt
+    /** The absolute value of this [RemoteInt]. */
+    public val absoluteValue: RemoteInt
 
     public companion object {
         /**
@@ -316,44 +275,45 @@ public sealed interface RemoteInt : RemoteValue<Int> {
     public fun isGreaterThanOrEqualTo(other: RemoteInt): RemoteBoolean
 
     /**
-     * Returns a [RemoteInt] that evaluates to the value of this [RemoteInt] shifted left by the
-     * value of [other].
+     * Shifts this [RemoteInt] left by [bitCount] bits.
      *
-     * This is designed to align with the standard Kotlin [Int.shl] infix function.
+     * @param bitCount number of bits to shift left
+     * @return a [RemoteInt] evaluating to `this shl bitCount`
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public infix fun shl(other: RemoteInt): RemoteInt
+    public infix fun shl(bitCount: RemoteInt): RemoteInt
 
     /**
-     * Returns a [RemoteInt] that evaluates to the value of this [RemoteInt] shifted right by the
-     * value of [other].
+     * Shifts this [RemoteInt] right by [bitCount] bits, filling the leftmost bits with copies of
+     * the sign bit.
      *
-     * This is designed to align with the standard Kotlin [Int.shr] infix function.
+     * @param bitCount number of bits to shift right
+     * @return a [RemoteInt] evaluating to `this shr bitCount`
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public infix fun shr(other: RemoteInt): RemoteInt
+    public infix fun shr(bitCount: RemoteInt): RemoteInt
 
     /**
-     * Returns a [RemoteInt] that evaluates to the value of this [RemoteInt] logic or with the value
-     * of [other].
+     * Performs a bitwise OR operation between this [RemoteInt] and [other].
      *
-     * This is designed to align with the standard Kotlin [Int.or] infix function.
+     * @param other [RemoteInt] to combine with
+     * @return a [RemoteInt] evaluating to `this or other`
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public infix fun or(other: RemoteInt): RemoteInt
+    public infix fun or(other: RemoteInt): RemoteInt
 
     /**
-     * Returns a [RemoteInt] that evaluates to the value of this [RemoteInt] logic and with the
-     * value of [other].
+     * Performs a bitwise AND operation between this [RemoteInt] and [other].
      *
-     * This is designed to align with the standard Kotlin [Int.and] infix function.
+     * @param other [RemoteInt] to combine with
+     * @return a [RemoteInt] evaluating to `this and other`
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public infix fun and(other: RemoteInt): RemoteInt
+    public infix fun and(other: RemoteInt): RemoteInt
 
     /**
-     * Returns a [RemoteInt] that evaluates to the value of this [RemoteInt] logic xor with the
-     * value of [other].
+     * Performs a bitwise XOR operation between this [RemoteInt] and [other].
      *
-     * This is designed to align with the standard Kotlin [Int.xor] infix function.
+     * @param other [RemoteInt] to combine with
+     * @return a [RemoteInt] evaluating to `this xor other`
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public infix fun xor(other: RemoteInt): RemoteInt
+    public infix fun xor(other: RemoteInt): RemoteInt
 }
 
 /**
@@ -604,7 +564,7 @@ internal abstract class BaseRemoteInt(cacheKey: RemoteStateCacheKey) :
                 flags = SEPARATOR_COMMA_PERIOD or GROUPING_BY3 or PAD_AFTER_NONE or PAD_PRE_NONE,
             )
 
-    override fun createReference(): RemoteInt {
+    internal fun createReference(): RemoteInt {
         return RemoteInt(
             constantValueOrNull = constantValueOrNull,
             cacheKey = RemoteOperationCacheKey.create(RemoteIntOperationKey.Reference, this),
@@ -613,21 +573,6 @@ internal abstract class BaseRemoteInt(cacheKey: RemoteStateCacheKey) :
             },
         )
     }
-
-    override fun plus(other: Int): RemoteInt =
-        binaryOp(this, other, RemoteIntOperationKey.Add) { a, b -> a + b }
-
-    override fun minus(other: Int): RemoteInt =
-        binaryOp(this, other, RemoteIntOperationKey.Sub) { a, b -> a - b }
-
-    override fun times(other: Int): RemoteInt =
-        binaryOp(this, other, RemoteIntOperationKey.Mul) { a, b -> a * b }
-
-    override fun div(other: Int): RemoteInt =
-        binaryOp(this, other, RemoteIntOperationKey.Div) { a, b -> a / b }
-
-    override fun rem(other: Int): RemoteInt =
-        binaryOp(this, other, RemoteIntOperationKey.Mod) { a, b -> a % b }
 
     override fun plus(other: RemoteInt): RemoteInt =
         binaryOp(this, other, RemoteIntOperationKey.Add) { a, b -> a + b }
@@ -681,11 +626,11 @@ internal abstract class BaseRemoteInt(cacheKey: RemoteStateCacheKey) :
             if (a >= b) 1 else 0
         }
 
-    override fun shl(other: RemoteInt): RemoteInt =
-        binaryOp(this, other, RemoteIntOperationKey.Shl) { a, b -> a shl b }
+    override fun shl(bitCount: RemoteInt): RemoteInt =
+        binaryOp(this, bitCount, RemoteIntOperationKey.Shl) { a, b -> a shl b }
 
-    override fun shr(other: RemoteInt): RemoteInt =
-        binaryOp(this, other, RemoteIntOperationKey.Shr) { a, b -> a shr b }
+    override fun shr(bitCount: RemoteInt): RemoteInt =
+        binaryOp(this, bitCount, RemoteIntOperationKey.Shr) { a, b -> a shr b }
 
     override fun or(other: RemoteInt): RemoteInt =
         binaryOp(this, other, RemoteIntOperationKey.Or) { a, b -> a or b }
@@ -888,6 +833,16 @@ private fun createConstantRemoteInt(value: Int): RemoteInt =
         cacheKey = RemoteConstantCacheKey(value, retainState = false),
         arrayProvider = { longArrayOf(value.toLong()) },
     )
+
+/**
+ * Returns a [RemoteInt] that is a reference of this [RemoteInt].
+ *
+ * This is temporarily useful because the floatArray has a maximum size.
+ *
+ * @return a [RemoteInt] referencing this value
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public fun RemoteInt.createReference(): RemoteInt = (this as BaseRemoteInt).createReference()
 
 /**
  * Creates a [RemoteInt] from a literal constant [Int] [value].

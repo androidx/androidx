@@ -41,7 +41,6 @@ import androidx.compose.remote.creation.compose.modifier.width
 import androidx.compose.remote.creation.compose.shapes.RemoteRectangleShape
 import androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape
 import androidx.compose.remote.creation.compose.state.RemotePaint
-import androidx.compose.remote.creation.compose.state.abs
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
@@ -208,8 +207,11 @@ fun ScrollViewDemo() {
         ) {
             for (i in 0 until numElements) {
                 val scale =
-                    0.8f.rf + (1.rf - abs(scrollState.value - (height * i.rf)) / height) * 0.2f.rf
-                val rotation = (abs(scrollState.value - (height * i.rf)) / height) * 40.rf
+                    0.8f.rf +
+                        (1.rf - (scrollState.value - (height * i.rf)).absoluteValue / height) *
+                            0.2f.rf
+                val rotation =
+                    ((scrollState.value - (height * i.rf)).absoluteValue / height) * 40.rf
                 CanvasCalendarMonth(
                     modifier =
                         RemoteModifier.graphicsLayer(

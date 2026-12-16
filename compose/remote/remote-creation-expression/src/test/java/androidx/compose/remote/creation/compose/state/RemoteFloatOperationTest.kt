@@ -86,7 +86,7 @@ class RemoteFloatOperationTest {
         ),
         ABS(
             "abs",
-            { a, _ -> abs(a) },
+            { a, _ -> a.absoluteValue },
             -10f,
             0f,
             10f,

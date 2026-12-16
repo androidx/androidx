@@ -31,6 +31,7 @@ import androidx.compose.remote.creation.compose.previews.utils.RemoteComponentPr
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
+import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.toRemoteDp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -45,7 +46,7 @@ fun RemoteComponentSample() {
         RemoteBox(
             modifier =
                 RemoteModifier.fillMaxWidth()
-                    .height((parentHeight * 0.5f).toRemoteDp())
+                    .height((parentHeight * 0.5f.rf).toRemoteDp())
                     .background(Color.Blue.rc)
         )
     }
@@ -62,7 +63,7 @@ fun RemoteComponentDrawScopeSample() {
                 val paint = RemotePaint().apply { color = Color.Cyan.rc }
                 drawCircle(
                     paint = paint,
-                    radius = component.width * 0.4f,
+                    radius = component.width * 0.4f.rf,
                     center = RemoteOffset(component.centerX, component.centerY),
                 )
                 drawContent()

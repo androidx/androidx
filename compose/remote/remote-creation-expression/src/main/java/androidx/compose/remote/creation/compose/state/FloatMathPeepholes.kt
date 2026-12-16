@@ -57,7 +57,7 @@ internal object FloatMathPeepholes {
             return when (operand.op) {
                 RemoteFloatOperationKey.Abs,
                 RemoteFloatOperationKey.Exp -> operand
-                RemoteFloatOperationKey.UnaryMinus -> abs(operand.operand)
+                RemoteFloatOperationKey.UnaryMinus -> operand.operand.absoluteValue
                 else -> null
             }
         }
@@ -69,7 +69,7 @@ internal object FloatMathPeepholes {
                 operand.op == RemoteFloatOperationKey.CopySign &&
                     operand.right.cacheKey.isDeterministic()
             ) {
-                return abs(operand.left)
+                return operand.left.absoluteValue
             }
             // `abs(x * x) == x * x` bit-exact in IEEE-754 (including `(-0f) * (-0f) == +0f` and
             // `NaN * NaN == NaN`) when `x` is deterministic.
@@ -208,14 +208,14 @@ internal object FloatMathPeepholes {
                 left.cacheKey == negRight.cacheKey &&
                 left.cacheKey.isDeterministic()
         ) {
-            return if (isMin) -abs(left) else abs(left)
+            return if (isMin) -left.absoluteValue else left.absoluteValue
         }
         if (
             negLeft != null &&
                 negLeft.cacheKey == right.cacheKey &&
                 right.cacheKey.isDeterministic()
         ) {
-            return if (isMin) -abs(right) else abs(right)
+            return if (isMin) -right.absoluteValue else right.absoluteValue
         }
 
         // `min(max(x, lo), hi) -> clamp(x, lo, hi)` and `max(min(x, hi), lo) -> clamp(x, lo, hi)`
@@ -269,7 +269,7 @@ internal object FloatMathPeepholes {
         val rConst = right.constantValueOrNull
         // IEEE-754 remainder sign depends strictly on dividend: `x % (-c) == x % c`.
         if (rConst != null && rConst.isFinite() && rConst < 0f) {
-            return left % (-rConst)
+            return left % (-rConst).rf
         }
         if (left is BinaryRemoteFloatOp && left.op == RemoteFloatOperationKey.Rem) {
             // `(x % y) % y -> x % y`
@@ -320,7 +320,7 @@ internal object FloatMathPeepholes {
         val rConst = right.constantValueOrNull
         if (rConst != null) {
             // Use raw sign bit so `-0.0f` selects `-abs(left)` rather than `abs(left)`.
-            return if (rConst.toRawBits() >= 0) abs(left) else -abs(left)
+            return if (rConst.toRawBits() >= 0) left.absoluteValue else -left.absoluteValue
         }
         if (left.cacheKey == right.cacheKey && left.cacheKey.isDeterministic()) {
             return preferNonMutable(left, right)
@@ -483,7 +483,7 @@ internal object FloatMathPeepholes {
         if (cC == 0f && cA != 0f && cB != 0f) return a * b
         if (cA != null && cB != null) {
             val prod = cA * cB
-            if (!prod.isNaN()) return c + prod
+            if (!prod.isNaN()) return c + prod.rf
         }
         val negA = unwrapNeg(a)
         val negB = unwrapNeg(b)
@@ -671,7 +671,7 @@ internal object FloatMathPeepholes {
                             unwrapNeg(ifTrue)?.cacheKey == a.cacheKey &&
                             ifFalse.cacheKey == a.cacheKey
                     ) {
-                        return abs(a)
+                        return a.absoluteValue
                     }
                 }
                 FloatComparisonOp.GT,
@@ -687,7 +687,7 @@ internal object FloatMathPeepholes {
                             ifTrue.cacheKey == a.cacheKey &&
                             unwrapNeg(ifFalse)?.cacheKey == a.cacheKey
                     ) {
-                        return abs(a)
+                        return a.absoluteValue
                     }
                 }
                 else -> {}

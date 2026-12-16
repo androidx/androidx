@@ -39,6 +39,7 @@ import androidx.compose.remote.creation.compose.state.RemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
+import androidx.compose.remote.creation.compose.state.ri
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.remote.creation.compose.text.RemoteTextAlign
 import androidx.compose.remote.player.compose.RcPlayerTestRule
@@ -118,7 +119,7 @@ abstract class BookendsTest(protected val implementation: BookendsImplementation
         setBookendsContent {
             val clicks = remember { MutableRemoteInt(0) }
             RemoteButton(
-                onClick = valueChangeAction(clicks, clicks + 1),
+                onClick = valueChangeAction(clicks, clicks + 1.ri),
                 secondaryLabel = { RemoteText("Clicks: ".rs + clicks.toRemoteString()) },
             ) {
                 RemoteText("Increment".rs)

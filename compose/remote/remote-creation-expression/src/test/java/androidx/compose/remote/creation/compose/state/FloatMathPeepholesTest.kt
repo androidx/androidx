@@ -79,17 +79,17 @@ class FloatMathPeepholesTest {
         val x = createNamedRemoteFloat("x", -3.7f)
         val y = createNamedRemoteFloat("y", 5f)
 
-        assertThat(abs(abs(x))).isEqualTo(abs(x))
-        assertThat(abs(-x)).isEqualTo(abs(x))
-        assertThat(abs(exp(x))).isEqualTo(exp(x))
-        assertThat(abs(x * x)).isEqualTo(x * x)
-        assertThat(abs(pow(x, 2f))).isEqualTo(pow(x, 2f))
-        assertThat(evalFloat(abs(pow(x, 2f)), overrides = mapOf("x" to -0.0f)).toRawBits())
+        assertThat(x.absoluteValue.absoluteValue).isEqualTo(x.absoluteValue)
+        assertThat((-x).absoluteValue).isEqualTo(x.absoluteValue)
+        assertThat(exp(x).absoluteValue).isEqualTo(exp(x))
+        assertThat((x * x).absoluteValue).isEqualTo(x * x)
+        assertThat(pow(x, 2f).absoluteValue).isEqualTo(pow(x, 2f))
+        assertThat(evalFloat(pow(x, 2f).absoluteValue, overrides = mapOf("x" to -0.0f)).toRawBits())
             .isEqualTo(0)
-        assertThat(abs(copySign(x, y))).isEqualTo(abs(x))
+        assertThat(copySign(x, y).absoluteValue).isEqualTo(x.absoluteValue)
         // `abs(sqrt(x))` must NOT fold because `sqrt(-0.0f) == -0.0f` while `abs(-0.0f) == +0.0f`.
-        assertThat(abs(sqrt(x))).isNotEqualTo(sqrt(x))
-        assertThat(evalFloat(abs(sqrt(x)), overrides = mapOf("x" to -0.0f)).toRawBits())
+        assertThat(sqrt(x).absoluteValue).isNotEqualTo(sqrt(x))
+        assertThat(evalFloat(sqrt(x).absoluteValue, overrides = mapOf("x" to -0.0f)).toRawBits())
             .isEqualTo(0)
     }
 
@@ -160,12 +160,12 @@ class FloatMathPeepholesTest {
         assertThat(min(5f, x)).isEqualTo(min(x, 5f))
         assertThat(min(min(x, 10f), 4f)).isEqualTo(min(x, 4f))
         assertThat(max(max(x, 2f), 8f)).isEqualTo(max(x, 8f))
-        assertThat(max(abs(x), 0f)).isEqualTo(abs(x))
-        assertThat(max(abs(x), -5f)).isEqualTo(abs(x))
+        assertThat(max(x.absoluteValue, 0f)).isEqualTo(x.absoluteValue)
+        assertThat(max(x.absoluteValue, -5f)).isEqualTo(x.absoluteValue)
         assertThat(min(-x, -y)).isEqualTo(-max(x, y))
         assertThat(max(-x, -y)).isEqualTo(-min(x, y))
-        assertThat(max(x, -x)).isEqualTo(abs(x))
-        assertThat(min(x, -x)).isEqualTo(-abs(x))
+        assertThat(max(x, -x)).isEqualTo(x.absoluteValue)
+        assertThat(min(x, -x)).isEqualTo(-x.absoluteValue)
     }
 
     @Test
@@ -201,11 +201,11 @@ class FloatMathPeepholesTest {
         val x = createNamedRemoteFloat("x", 5f)
         val y = createNamedRemoteFloat("y", -3f)
 
-        assertThat(x % (-4f)).isEqualTo(x % 4f)
+        assertThat(x % (-4f.rf)).isEqualTo(x % 4f.rf)
         assertThat((x % y) % y).isEqualTo(x % y)
-        assertThat((x % 3f) % 5f).isEqualTo(x % 3f)
-        assertThat((x % 3f) % 2f).isNotEqualTo(x % 3f)
-        assertThat(evalFloat((x % 3f) % 5f)).isEqualTo(2f)
+        assertThat((x % 3f.rf) % 5f.rf).isEqualTo(x % 3f.rf)
+        assertThat((x % 3f.rf) % 2f.rf).isNotEqualTo(x % 3f.rf)
+        assertThat(evalFloat((x % 3f.rf) % 5f.rf)).isEqualTo(2f)
     }
 
     @Test
@@ -220,8 +220,8 @@ class FloatMathPeepholesTest {
         assertThat(pow(x, 0.5f)).isNotEqualTo(sqrt(x))
         assertThat(pow(1f, x).constantValueOrNull).isEqualTo(1f)
         // `pow(1f, Inf)` is NaN in Java Math.pow, so non-finite exponent must NOT fold to 1f.
-        assertThat(pow(1f, x / 0f).constantValueOrNull).isNull()
-        assertThat(evalFloat(pow(1f, x / 0f))).isNaN()
+        assertThat(pow(1f, x / 0f.rf).constantValueOrNull).isNull()
+        assertThat(evalFloat(pow(1f, x / 0f.rf))).isNaN()
 
         // `pow(x, 2f)` retains `Pow`'s non-finite flag so overflow at `|x| >= 1.85e19f` is never
         // cancelled downstream (`+Inf - +Inf == NaN`, `pow(1f, +Inf) == NaN`).
@@ -240,13 +240,13 @@ class FloatMathPeepholesTest {
         val y = createNamedRemoteFloat("y", -3f)
         val z = createNamedRemoteFloat("z", 7f)
 
-        assertThat(copySign(x, 2f)).isEqualTo(abs(x))
-        assertThat(copySign(x, 0f)).isEqualTo(abs(x))
-        assertThat(copySign(x, -0f)).isEqualTo(-abs(x))
-        assertThat(copySign(x, -2f)).isEqualTo(-abs(x))
+        assertThat(copySign(x, 2f)).isEqualTo(x.absoluteValue)
+        assertThat(copySign(x, 0f)).isEqualTo(x.absoluteValue)
+        assertThat(copySign(x, -0f)).isEqualTo(-x.absoluteValue)
+        assertThat(copySign(x, -2f)).isEqualTo(-x.absoluteValue)
         assertThat(copySign(x, x)).isSameInstanceAs(x)
         assertThat(copySign(-x, y)).isEqualTo(copySign(x, y))
-        assertThat(copySign(abs(x), y)).isEqualTo(copySign(x, y))
+        assertThat(copySign(x.absoluteValue, y)).isEqualTo(copySign(x, y))
         assertThat(copySign(copySign(x, y), z)).isEqualTo(copySign(x, z))
         assertThat(copySign(copySign(x, rand()), z)).isNotEqualTo(copySign(x, z))
 
@@ -266,14 +266,14 @@ class FloatMathPeepholesTest {
     fun leftConstDivChains_reassociateProductsAndQuotients() {
         val d = createNamedRemoteFloat("d", 6f)
 
-        assertThat((12f.rf / d) * 2f).isEqualTo(24f.rf / d)
-        assertThat((12f.rf / d) / 3f).isEqualTo(4f.rf / d)
-        assertThat(12f.rf / (d * 3f)).isEqualTo(4f.rf / d)
-        assertThat(12f.rf / (d / 2f)).isEqualTo(24f.rf / d)
+        assertThat((12f.rf / d) * 2f.rf).isEqualTo(24f.rf / d)
+        assertThat((12f.rf / d) / 3f.rf).isEqualTo(4f.rf / d)
+        assertThat(12f.rf / (d * 3f.rf)).isEqualTo(4f.rf / d)
+        assertThat(12f.rf / (d / 2f.rf)).isEqualTo(24f.rf / d)
         // `c1 / (c2 / d)` MUST NOT rewrite to `d * (c1 / c2)` (preserves `Div`'s non-finite
         // flag and intermediate overflow/underflow semantics).
         val nestedDiv = 12f.rf / (4f.rf / d)
-        assertThat(nestedDiv).isNotEqualTo(d * 3f)
+        assertThat(nestedDiv).isNotEqualTo(d * 3f.rf)
         assertThat(evalFloat(nestedDiv)).isEqualTo(18f)
         assertThat(evalFloat(nestedDiv - nestedDiv, overrides = mapOf("d" to 2e38f))).isNaN()
         assertThat(evalFloat(1f.rf / (41f.rf / d), overrides = mapOf("d" to 41f))).isEqualTo(1f)
@@ -320,8 +320,8 @@ class FloatMathPeepholesTest {
         assertThat(evalFloat(negZeroLerp).toRawBits()).isEqualTo(0)
 
         // `lerp(0f, 0f, x / 0f)` and `lerp(0f, 0f, rand())` MUST NOT bypass `isSafeToCancel`.
-        assertThat(lerp(0f.rf, 0f.rf, x / 0f).constantValueOrNull).isNull()
-        assertThat(evalFloat(lerp(0f.rf, 0f.rf, x / 0f))).isNaN()
+        assertThat(lerp(0f.rf, 0f.rf, x / 0f.rf).constantValueOrNull).isNull()
+        assertThat(evalFloat(lerp(0f.rf, 0f.rf, x / 0f.rf))).isNaN()
         assertThat(lerp(0f.rf, 0f.rf, rand()).constantValueOrNull).isNull()
 
         // `lerp(wideFrom, 4f, 1f)` preserves IEEE-754 float32 cancellation semantics.
@@ -342,14 +342,14 @@ class FloatMathPeepholesTest {
         assertThat(mad(x, 1f.rf, y)).isEqualTo(x + y)
         assertThat(mad((-1f).rf, x, y)).isEqualTo(y - x)
         assertThat(mad(x, y, 0f.rf)).isEqualTo(x * y)
-        assertThat(mad(2f.rf, 3f.rf, y)).isEqualTo(y + 6f)
+        assertThat(mad(2f.rf, 3f.rf, y)).isEqualTo(y + 6f.rf)
         assertThat(mad(-x, -y, t)).isEqualTo(mad(x, y, t))
         assertThat(evalFloat(mad(-x, -y, t))).isEqualTo(50.5f)
         assertThat(evalFloat(mad((-1f).rf, x, y))).isEqualTo(5f)
 
         // `mad(0f, x / 0f, 0f)` and `mad(0f, rand(), 0f)` MUST NOT fold to 0f.
-        assertThat(mad(0f.rf, x / 0f, 0f.rf).constantValueOrNull).isNull()
-        assertThat(evalFloat(mad(0f.rf, x / 0f, 0f.rf))).isNaN()
+        assertThat(mad(0f.rf, x / 0f.rf, 0f.rf).constantValueOrNull).isNull()
+        assertThat(evalFloat(mad(0f.rf, x / 0f.rf, 0f.rf))).isNaN()
         assertThat(mad(0f.rf, rand(), 0f.rf).constantValueOrNull).isNull()
     }
 
@@ -391,7 +391,7 @@ class FloatMathPeepholesTest {
         assertThat(clamp(clamp(x, 0f, 5f), 10f, 20f).constantValueOrNull).isNull()
         assertThat(evalFloat(clamp(clamp(sqrt(neg), 0f, 5f), 10f, 20f))).isNaN()
 
-        assertThat(clamp(abs(x), 0f, 10f)).isEqualTo(min(abs(x), 10f))
+        assertThat(clamp(x.absoluteValue, 0f, 10f)).isEqualTo(min(x.absoluteValue, 10f))
         assertThat(clamp(sin(x), -1f, 1f)).isEqualTo(sin(x))
         assertThat(clamp(cos(x), -2f, 2f)).isEqualTo(cos(x))
         assertThat(clamp(sign(x), -1f, 1f)).isEqualTo(sign(x))
@@ -548,10 +548,10 @@ class FloatMathPeepholesTest {
         assertThat(selectIfLe(x, y, x, y)).isEqualTo(min(x, y))
         assertThat(selectIfGt(x, y, x, y)).isEqualTo(max(x, y))
         assertThat(selectIfGe(x, y, x, y)).isEqualTo(max(x, y))
-        assertThat(selectIfLt(x, 0f.rf, -x, x)).isEqualTo(abs(x))
-        assertThat(selectIfLe(x, 0f.rf, -x, x)).isEqualTo(abs(x))
-        assertThat(selectIfGt(x, 0f.rf, x, -x)).isEqualTo(abs(x))
-        assertThat(selectIfGe(x, 0f.rf, x, -x)).isEqualTo(abs(x))
+        assertThat(selectIfLt(x, 0f.rf, -x, x)).isEqualTo(x.absoluteValue)
+        assertThat(selectIfLe(x, 0f.rf, -x, x)).isEqualTo(x.absoluteValue)
+        assertThat(selectIfGt(x, 0f.rf, x, -x)).isEqualTo(x.absoluteValue)
+        assertThat(selectIfGe(x, 0f.rf, x, -x)).isEqualTo(x.absoluteValue)
         assertThat(evalFloat(selectIfLt(x, y, x, y))).isEqualTo(-4.6f)
         assertThat(evalFloat(selectIfGt(x, y, x, y))).isEqualTo(2f)
         assertThat(evalFloat(selectIfLt(x, 0f.rf, -x, x))).isEqualTo(4.6f)

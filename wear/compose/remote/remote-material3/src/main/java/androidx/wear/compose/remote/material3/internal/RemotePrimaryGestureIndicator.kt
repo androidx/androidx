@@ -30,6 +30,7 @@ import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteStrokeCap
 import androidx.compose.remote.creation.compose.state.RemoteStrokeJoin
 import androidx.compose.remote.creation.compose.state.clamp
+import androidx.compose.remote.creation.compose.state.createReference
 import androidx.compose.remote.creation.compose.state.cubicEasing
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
@@ -115,7 +116,7 @@ private class EasedSegment(
             easeY1.rf,
             easeX2.rf,
             easeY2.rf,
-            clamp((t - startSeconds) / durationSeconds, 0f.rf, 1f.rf),
+            clamp((t - startSeconds.rf) / durationSeconds.rf, 0f.rf, 1f.rf),
         )
 }
 
@@ -190,26 +191,26 @@ private object PrimaryTweens {
 @Suppress("RestrictedApiAndroidX") // createReference
 private class PrimaryGestureStage(stage: RemoteFloat) {
     private val w0 =
-        (clamp((stage - 1f) * -1f, 0f.rf, 1f.rf) + clamp(stage - 3f, 0f.rf, 1f.rf))
+        (clamp((stage - 1f.rf) * -1f.rf, 0f.rf, 1f.rf) + clamp(stage - 3f.rf, 0f.rf, 1f.rf))
             .createReference()
 
     private val w2 =
-        (clamp(stage - 1f, 0f.rf, 1f.rf) - clamp(stage - 2f, 0f.rf, 1f.rf)).createReference()
+        (clamp(stage - 1f.rf, 0f.rf, 1f.rf) - clamp(stage - 2f.rf, 0f.rf, 1f.rf)).createReference()
 
-    private val w1 = ((w0 + w2 - 1f) * -1f).createReference()
+    private val w1 = ((w0 + w2 - 1f.rf) * -1f.rf).createReference()
 
     // x() and y() are deliberately the same computation: the viewport is square and every offset in
     // the Compose original is measured from its centre. They are kept separate so that the call
     // sites below read as coordinate pairs.
 
     /** An x coordinate, relative to the centre of the viewport. */
-    fun x(p0: Float, p1: Float, p2: Float): RemoteFloat = interpolate(p0, p1, p2) + Tokens.Center
+    fun x(p0: Float, p1: Float, p2: Float): RemoteFloat = interpolate(p0, p1, p2) + Tokens.Center.rf
 
     /** A y coordinate, relative to the centre of the viewport. */
-    fun y(p0: Float, p1: Float, p2: Float): RemoteFloat = interpolate(p0, p1, p2) + Tokens.Center
+    fun y(p0: Float, p1: Float, p2: Float): RemoteFloat = interpolate(p0, p1, p2) + Tokens.Center.rf
 
     private fun interpolate(p0: Float, p1: Float, p2: Float): RemoteFloat =
-        w0 * p0 + w1 * p1 + w2 * p2
+        w0 * p0.rf + w1 * p1.rf + w2 * p2.rf
 }
 
 private object Tokens {

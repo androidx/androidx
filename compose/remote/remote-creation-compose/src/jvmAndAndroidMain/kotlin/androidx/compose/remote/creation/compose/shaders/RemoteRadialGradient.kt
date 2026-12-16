@@ -24,6 +24,7 @@ import androidx.compose.remote.creation.compose.layout.RemoteSize
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteTileMode
+import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.util.fastMap
 import androidx.compose.remote.document.RemotePaintWriter
 import androidx.compose.runtime.Immutable
@@ -118,11 +119,11 @@ internal data class RemoteRadialGradient(
 
     override fun createShader(size: RemoteSize): RemoteShader {
         val realCenter = center ?: size.center
-        val realRadius = radius ?: (size.minDimension / 2f)
+        val realRadius = radius ?: (size.minDimension / 2f.rf)
 
         val centerX = resolve(realCenter.x, size.width)
         val centerY = resolve(realCenter.y, size.height)
-        val resolvedRadius = resolve(realRadius, size.minDimension / 2f)
+        val resolvedRadius = resolve(realRadius, size.minDimension / 2f.rf)
 
         return RemoteRadialShader(
             centerX = centerX,

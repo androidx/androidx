@@ -79,7 +79,7 @@ class RemoteComponentScreenshotTest {
 }
 
 private fun dpStr(px: RemoteFloat): RemoteString =
-    (px.toRemoteDp().value + 0.5f).toRemoteInt().toRemoteString()
+    (px.toRemoteDp().value + 0.5f.rf).toRemoteInt().toRemoteString()
 
 internal fun remoteComponentEdgeCaseGridCells():
     List<Pair<String, @RemoteComposable @Composable () -> Unit>> =
@@ -107,13 +107,13 @@ private fun PrecedingSiblingTrapCell() {
         val parent = remoteComponent()
         RemoteBox(
             modifier =
-                RemoteModifier.width((parent.width * 0.5f).toRemoteDp())
-                    .height((parent.height * 0.5f).toRemoteDp())
+                RemoteModifier.width((parent.width * 0.5f.rf).toRemoteDp())
+                    .height((parent.height * 0.5f.rf).toRemoteDp())
                     .background(0xFF43A047.rc),
             contentAlignment = RemoteAlignment.Center,
         ) {
             RemoteText(
-                dpStr(parent.width * 0.5f) + "x".rs + dpStr(parent.height * 0.5f),
+                dpStr(parent.width * 0.5f.rf) + "x".rs + dpStr(parent.height * 0.5f.rf),
                 fontSize = 8.rsp,
                 color = RemoteColor.White,
             )
@@ -154,19 +154,19 @@ private fun ThreeLevelNestingCell() {
                 val inner = remoteComponent()
                 RemoteBox(
                     modifier =
-                        RemoteModifier.width((outer.width * 0.5f).toRemoteDp())
+                        RemoteModifier.width((outer.width * 0.5f.rf).toRemoteDp())
                             .height(10.rdp)
                             .background(0xFF1565C0.rc)
                 )
                 RemoteBox(
                     modifier =
-                        RemoteModifier.width((middle.width * 0.5f).toRemoteDp())
+                        RemoteModifier.width((middle.width * 0.5f.rf).toRemoteDp())
                             .height(10.rdp)
                             .background(0xFF00897B.rc)
                 )
                 RemoteBox(
                     modifier =
-                        RemoteModifier.width((inner.width * 0.5f).toRemoteDp())
+                        RemoteModifier.width((inner.width * 0.5f.rf).toRemoteDp())
                             .height(10.rdp)
                             .background(0xFFEF6C00.rc)
                 )
@@ -207,7 +207,7 @@ private fun LazyCanvasReadCell() {
                 drawRect(
                     paint = outerBarPaint,
                     topLeft = RemoteOffset(0f.rf, 0f.rf),
-                    size = RemoteSize(lazyOuter.width * 0.5f, lazyOuter.height * 0.25f),
+                    size = RemoteSize(lazyOuter.width * 0.5f.rf, lazyOuter.height * 0.25f.rf),
                 )
                 // Diagonal across the 72x56 canvas itself via remote.component.
                 drawLine(
@@ -345,8 +345,8 @@ private fun DistinctSiblingCacheKeyCell() {
             val top = remoteComponent()
             RemoteBox(
                 modifier =
-                    RemoteModifier.width((top.width * 0.5f).toRemoteDp())
-                        .height((top.height * 0.5f).toRemoteDp())
+                    RemoteModifier.width((top.width * 0.5f.rf).toRemoteDp())
+                        .height((top.height * 0.5f.rf).toRemoteDp())
                         .background(0xFF0288D1.rc)
             )
             RemoteBox(modifier = RemoteModifier.padding(start = 2.rdp, top = 24.rdp)) {
@@ -367,8 +367,8 @@ private fun DistinctSiblingCacheKeyCell() {
             val bottom = remoteComponent()
             RemoteBox(
                 modifier =
-                    RemoteModifier.width((bottom.width * 0.5f).toRemoteDp())
-                        .height((bottom.height * 0.5f).toRemoteDp())
+                    RemoteModifier.width((bottom.width * 0.5f.rf).toRemoteDp())
+                        .height((bottom.height * 0.5f.rf).toRemoteDp())
                         .background(0xFFF57C00.rc)
             )
             RemoteBox(modifier = RemoteModifier.padding(start = 2.rdp, top = 34.rdp)) {
@@ -399,11 +399,11 @@ private fun WrapContentLateSiblingCell() {
             RemoteBox(
                 modifier =
                     RemoteModifier.width(36.rdp)
-                        .height((row.height * 0.5f).toRemoteDp())
+                        .height((row.height * 0.5f.rf).toRemoteDp())
                         .background(0xFF26A69A.rc),
                 contentAlignment = RemoteAlignment.Center,
             ) {
-                RemoteText(dpStr(row.height * 0.5f), fontSize = 8.rsp, color = RemoteColor.White)
+                RemoteText(dpStr(row.height * 0.5f.rf), fontSize = 8.rsp, color = RemoteColor.White)
             }
             RemoteBox(modifier = RemoteModifier.width(6.rdp))
             // Tall sibling that dictates the wrap-content row's height.
@@ -443,7 +443,7 @@ private fun PaddedContainerCell() {
                 contentAlignment = RemoteAlignment.Center,
             ) {
                 RemoteText(
-                    "in:".rs + (innerWidthDp.value + 0.5f).toRemoteInt().toRemoteString(),
+                    "in:".rs + (innerWidthDp.value + 0.5f.rf).toRemoteInt().toRemoteString(),
                     fontSize = 7.rsp,
                     color = RemoteColor.White,
                 )
@@ -477,13 +477,13 @@ private fun NamedExpressionSiblingCell() {
         val namedCx = rememberNamedRemoteFloat("cell9_cx", comp.centerX)
         RemoteBox(
             modifier =
-                RemoteModifier.width((namedW * 0.5f).toRemoteDp())
-                    .height((namedH * 0.5f).toRemoteDp())
+                RemoteModifier.width((namedW * 0.5f.rf).toRemoteDp())
+                    .height((namedH * 0.5f.rf).toRemoteDp())
                     .background(0xFF00897B.rc),
             contentAlignment = RemoteAlignment.Center,
         ) {
             RemoteText(
-                dpStr(namedW * 0.5f) + "x".rs + dpStr(namedH * 0.5f),
+                dpStr(namedW * 0.5f.rf) + "x".rs + dpStr(namedH * 0.5f.rf),
                 fontSize = 8.rsp,
                 color = RemoteColor.White,
             )

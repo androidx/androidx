@@ -21,6 +21,7 @@ import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.state.MutableRemoteInt
+import androidx.compose.remote.creation.compose.state.ri
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -43,7 +44,7 @@ fun RemoteEdgeButtonSample(modifier: RemoteModifier = RemoteModifier) {
     val countSuffix = " (".rs + tapCount.toRemoteString() + " taps)".rs
 
     RemoteEdgeButton(
-        onClick = valueChangeAction(tapCount, tapCount + 1),
+        onClick = valueChangeAction(tapCount, tapCount + 1.ri),
         modifier = modifier,
         buttonSize = RemoteEdgeButtonSize.Small,
     ) {
@@ -59,7 +60,7 @@ fun RemoteEdgeButtonIconSample(modifier: RemoteModifier = RemoteModifier) {
     val tapCount = remember { MutableRemoteInt(0) }
 
     RemoteEdgeButton(
-        onClick = valueChangeAction(tapCount, tapCount + 1),
+        onClick = valueChangeAction(tapCount, tapCount + 1.ri),
         modifier = modifier,
         buttonSize = RemoteEdgeButtonSize.ExtraSmall,
     ) {
@@ -82,7 +83,7 @@ fun RemoteEdgeButtonFilledTonalSample(modifier: RemoteModifier = RemoteModifier)
     val tapCount = remember { MutableRemoteInt(0) }
 
     RemoteEdgeButton(
-        onClick = valueChangeAction(tapCount, tapCount + 1),
+        onClick = valueChangeAction(tapCount, tapCount + 1.ri),
         modifier = modifier,
         buttonSize = RemoteEdgeButtonSize.Medium,
         colors = RemoteEdgeButtonDefaults.filledTonalButtonColors(),
@@ -99,7 +100,7 @@ fun RemoteEdgeButtonMultiLineSample(modifier: RemoteModifier = RemoteModifier) {
     val tapCount = remember { MutableRemoteInt(0) }
 
     RemoteEdgeButton(
-        onClick = valueChangeAction(tapCount, tapCount + 1),
+        onClick = valueChangeAction(tapCount, tapCount + 1.ri),
         modifier = modifier,
         buttonSize = RemoteEdgeButtonSize.Large,
     ) {

@@ -71,23 +71,6 @@ public sealed interface RemoteString : RemoteValue<String> {
     public operator fun plus(other: RemoteString): RemoteString
 
     /**
-     * Concatenates this [RemoteString] with a [String].
-     *
-     * @param other The [String] to concatenate.
-     * @return A new [RemoteString] representing the concatenated string.
-     */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public operator fun plus(other: String): RemoteString
-
-    /**
-     * Returns a [RemoteString] that evaluates to a substring of this [RemoteString].
-     *
-     * @param start The inclusive index of the character at which the substring starts.
-     * @return A new [RemoteString] representing the substring.
-     */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public fun substring(start: Int): RemoteString
-
-    /**
      * Returns a [RemoteString] that evaluates to a upper case version of this [RemoteString] using
      * the system default locale.
      *
@@ -112,51 +95,30 @@ public sealed interface RemoteString : RemoteValue<String> {
     public fun trim(): RemoteString
 
     /**
-     * Returns a [RemoteString] that evaluates to a substring of this [RemoteString]. The substring
-     * starts at a dynamic [start] index (represented by a [RemoteInt]) and extends to the end of
-     * the string.
+     * Returns a substring of this [RemoteString] starting at the dynamic [startIndex].
      *
-     * @param start The [RemoteInt] representing the inclusive index of the character at which the
-     *   substring starts.
-     * @return A new [RemoteString] representing the substring.
+     * Out-of-range indices (negative or greater than the string length) throw
+     * [IndexOutOfBoundsException] — immediately when both the receiver and [startIndex] are
+     * constant, or during document evaluation when dynamic.
+     *
+     * @param startIndex inclusive start character index
+     * @return a new [RemoteString] representing the substring
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public fun substring(start: RemoteInt): RemoteString
+    public fun substring(startIndex: RemoteInt): RemoteString
 
     /**
-     * Returns a [RemoteString] that evaluates to a substring of this [RemoteString]. The substring
-     * starts at a fixed [start] index and ends before a fixed [end] index.
+     * Returns a substring of this [RemoteString] from the dynamic [startIndex] (inclusive) to the
+     * dynamic [endIndex] (exclusive).
      *
-     * @param start The inclusive index of the character at which the substring starts.
-     * @param end The exclusive index after the last character of the substring.
-     * @return A new [RemoteString] representing the substring.
-     */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public fun substring(start: Int, end: Int): RemoteString
-
-    /**
-     * Returns a [RemoteString] that evaluates to a substring of this [RemoteString]. The substring
-     * starts at a fixed [start] index and ends before a dynamic [end] index.
+     * Out-of-range indices (`startIndex < 0`, `endIndex > length`, or `startIndex > endIndex`)
+     * throw [IndexOutOfBoundsException] — immediately when the receiver and indices are constant,
+     * or during document evaluation when dynamic.
      *
-     * @param start The inclusive index of the character at which the substring starts.
-     * @param end The [RemoteInt] representing the exclusive index after the last character of the
-     *   substring.
-     * @return A new [RemoteString] representing the substring.
+     * @param startIndex inclusive start character index
+     * @param endIndex exclusive end character index
+     * @return a new [RemoteString] representing the substring
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public fun substring(start: Int, end: RemoteInt): RemoteString
-
-    /**
-     * Returns a [RemoteString] that evaluates to a substring of this [RemoteString]. Both the
-     * [start] and [end] indices are dynamic, represented by [RemoteInt]s.
-     *
-     * @param start The [RemoteInt] representing the inclusive index of the character at which the
-     *   substring starts.
-     * @param end The [RemoteInt] representing the exclusive index after the last character of the
-     *   substring.
-     * @return A new [RemoteString] representing the substring.
-     */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public fun substring(start: RemoteInt, end: RemoteInt): RemoteString
+    public fun substring(startIndex: RemoteInt, endIndex: RemoteInt): RemoteString
 
     public companion object {
         /**
@@ -484,35 +446,6 @@ private abstract class BaseRemoteString(
         )
     }
 
-    override fun plus(other: String): RemoteString = this + RemoteString(other)
-
-    override fun substring(start: Int): RemoteString {
-        constantValueOrNull?.let {
-            return RemoteString(it.substring(start))
-        }
-        if (start == 0) return this
-
-        return RemoteString(
-            constantValueOrNull = null,
-            cacheKey = RemoteOperationCacheKey.create(StringOperationKey.Substring, this, start),
-            object : LazyRemoteString {
-                override fun reserveTextId(creationState: RemoteComposeCreationState) =
-                    creationState.document
-                        .textSubtext(
-                            RemoteStringId(getId(creationState)),
-                            start.toFloat().mvf,
-                            (-1f).mvf,
-                        )
-                        .id
-
-                // TODO(b/): This is probably overestimate, consider refactoring.
-                override fun computeRequiredCodePointSet(
-                    creationState: RemoteComposeCreationState
-                ) = this@BaseRemoteString.computeRequiredCodePointSet(creationState)
-            },
-        )
-    }
-
     override fun uppercase(): RemoteString {
         constantValueOrNull?.let {
             return RemoteString(it.uppercase())
@@ -632,9 +565,9 @@ private abstract class BaseRemoteString(
         )
     }
 
-    override fun substring(start: RemoteInt): RemoteString {
+    override fun substring(startIndex: RemoteInt): RemoteString {
         val constV = constantValueOrNull
-        val constStart = start.constantValueOrNull
+        val constStart = startIndex.constantValueOrNull
         if (constV != null && constStart != null) {
             return RemoteString(constV.substring(constStart))
         }
@@ -642,13 +575,15 @@ private abstract class BaseRemoteString(
 
         return RemoteString(
             constantValueOrNull = null,
-            cacheKey = RemoteOperationCacheKey.create(StringOperationKey.Substring, this, start),
+            cacheKey =
+                RemoteOperationCacheKey.create(StringOperationKey.Substring, this, startIndex),
             object : LazyRemoteString {
                 override fun reserveTextId(creationState: RemoteComposeCreationState) =
                     creationState.document
                         .textSubtext(
                             RemoteStringId(getId(creationState)),
-                            creationState.getMaybeVariableFloat(start),
+                            constStart?.toFloat()?.mvf
+                                ?: creationState.getMaybeVariableFloat(startIndex),
                             (-1f).mvf,
                         )
                         .id
@@ -661,69 +596,10 @@ private abstract class BaseRemoteString(
         )
     }
 
-    override fun substring(start: Int, end: Int): RemoteString {
-        constantValueOrNull?.let {
-            return RemoteString(it.substring(start, end))
-        }
-        if (start == 0 && end == 0 && cacheKey.isDeterministic()) return RemoteString("")
-
-        return RemoteString(
-            constantValueOrNull = null,
-            cacheKey =
-                RemoteOperationCacheKey.create(StringOperationKey.Substring, this, start, end),
-            object : LazyRemoteString {
-                override fun reserveTextId(creationState: RemoteComposeCreationState) =
-                    creationState.document
-                        .textSubtext(
-                            RemoteStringId(getId(creationState)),
-                            start.toFloat().mvf,
-                            (end - start).toFloat().mvf,
-                        )
-                        .id
-
-                // TODO(b/): This is probably overestimate, consider refactoring.
-                override fun computeRequiredCodePointSet(
-                    creationState: RemoteComposeCreationState
-                ) = this@BaseRemoteString.computeRequiredCodePointSet(creationState)
-            },
-        )
-    }
-
-    override fun substring(start: Int, end: RemoteInt): RemoteString {
+    override fun substring(startIndex: RemoteInt, endIndex: RemoteInt): RemoteString {
         val constV = constantValueOrNull
-        val constEnd = end.constantValueOrNull
-        if (constV != null && constEnd != null) {
-            return RemoteString(constV.substring(start, constEnd))
-        }
-        if (start == 0 && constEnd == 0 && cacheKey.isDeterministic()) return RemoteString("")
-
-        return RemoteString(
-            constantValueOrNull = null,
-            cacheKey =
-                RemoteOperationCacheKey.create(StringOperationKey.Substring, this, start, end),
-            lazyRemoteString =
-                object : LazyRemoteString {
-                    override fun reserveTextId(creationState: RemoteComposeCreationState) =
-                        creationState.document
-                            .textSubtext(
-                                RemoteStringId(getId(creationState)),
-                                start.toFloat().mvf,
-                                creationState.getMaybeVariableFloat(end - start),
-                            )
-                            .id
-
-                    // TODO(b/): This is probably overestimate, consider refactoring.
-                    override fun computeRequiredCodePointSet(
-                        creationState: RemoteComposeCreationState
-                    ) = this@BaseRemoteString.computeRequiredCodePointSet(creationState)
-                },
-        )
-    }
-
-    override fun substring(start: RemoteInt, end: RemoteInt): RemoteString {
-        val constV = constantValueOrNull
-        val constStart = start.constantValueOrNull
-        val constEnd = end.constantValueOrNull
+        val constStart = startIndex.constantValueOrNull
+        val constEnd = endIndex.constantValueOrNull
         if (constV != null && constStart != null && constEnd != null) {
             return RemoteString(constV.substring(constStart, constEnd))
         }
@@ -732,17 +608,29 @@ private abstract class BaseRemoteString(
         return RemoteString(
             constantValueOrNull = null,
             cacheKey =
-                RemoteOperationCacheKey.create(StringOperationKey.Substring, this, start, end),
+                RemoteOperationCacheKey.create(
+                    StringOperationKey.Substring,
+                    this,
+                    startIndex,
+                    endIndex,
+                ),
             lazyRemoteString =
                 object : LazyRemoteString {
-                    override fun reserveTextId(creationState: RemoteComposeCreationState) =
-                        creationState.document
+                    override fun reserveTextId(creationState: RemoteComposeCreationState): Int {
+                        val rawLength = endIndex - startIndex
+                        // TextSubtext treats length == -1 as "to end of string"; remap -1 to -2 so
+                        // endIndex == startIndex - 1 throws IndexOutOfBoundsException at runtime.
+                        val length = rawLength.isEqualTo((-1).ri).select((-2).ri, rawLength)
+                        return creationState.document
                             .textSubtext(
                                 RemoteStringId(getId(creationState)),
-                                creationState.getMaybeVariableFloat(start),
-                                creationState.getMaybeVariableFloat(end - start),
+                                constStart?.toFloat()?.mvf
+                                    ?: creationState.getMaybeVariableFloat(startIndex),
+                                length.constantValueOrNull?.toFloat()?.mvf
+                                    ?: creationState.getMaybeVariableFloat(length),
                             )
                             .id
+                    }
 
                     // TODO(b/): This is probably overestimate, consider refactoring.
                     override fun computeRequiredCodePointSet(

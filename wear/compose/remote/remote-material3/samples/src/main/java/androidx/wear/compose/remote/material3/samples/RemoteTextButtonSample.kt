@@ -23,6 +23,7 @@ import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.state.MutableRemoteInt
 import androidx.compose.remote.creation.compose.state.rf
+import androidx.compose.remote.creation.compose.state.ri
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -43,7 +44,7 @@ fun RemoteTextButtonSimpleSample(modifier: RemoteModifier = RemoteModifier) {
     val text = "+".rs + tapCount.toRemoteString()
 
     RemoteTextButton(
-        onClick = valueChangeAction(tapCount, tapCount + 1),
+        onClick = valueChangeAction(tapCount, tapCount + 1.ri),
         modifier = modifier,
         colors =
             RemoteTextButtonDefaults.textButtonColors(
@@ -67,7 +68,7 @@ fun RemoteFilledTonalTextButtonSample(modifier: RemoteModifier = RemoteModifier)
     val text = "+".rs + tapCount.toRemoteString()
 
     RemoteTextButton(
-        onClick = valueChangeAction(tapCount, tapCount + 1),
+        onClick = valueChangeAction(tapCount, tapCount + 1.ri),
         modifier = modifier,
         colors = RemoteTextButtonDefaults.filledTonalTextButtonColors(),
     ) {

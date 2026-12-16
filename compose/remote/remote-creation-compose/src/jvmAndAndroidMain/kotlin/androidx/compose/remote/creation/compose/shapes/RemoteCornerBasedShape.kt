@@ -77,7 +77,7 @@ public abstract class RemoteCornerBasedShape(
         layoutDirection: RemoteLayoutDirection,
         density: RemoteDensity,
         strokeWidth: RemoteFloat = 0f.rf,
-        offset: RemoteOffset = RemoteOffset(strokeWidth / 2f, strokeWidth / 2f),
+        offset: RemoteOffset = RemoteOffset(strokeWidth / 2f.rf, strokeWidth / 2f.rf),
     ): RemoteOutline {
         // When all four corners are equal (e.g. RemoteCircleShape), compute a single shared
         // RemoteFloat radius expression so that:
@@ -89,11 +89,11 @@ public abstract class RemoteCornerBasedShape(
         if (topStart == topEnd && topEnd == bottomEnd && bottomEnd == bottomStart) {
             var radius =
                 if (topStart is RemotePercentCornerSize) {
-                    size.minDimension * (kotlinMin(topStart.percent, 50) / 100f)
+                    size.minDimension * (kotlinMin(topStart.percent, 50) / 100f).rf
                 } else {
-                    min(topStart.toPx(size, density), size.minDimension * 0.5f)
+                    min(topStart.toPx(size, density), size.minDimension * 0.5f.rf)
                 }
-            val halfStroke = strokeWidth / 2f
+            val halfStroke = strokeWidth / 2f.rf
             radius = max(radius - halfStroke, 0f)
             return createOutline(
                 corner = radius,
@@ -122,7 +122,7 @@ public abstract class RemoteCornerBasedShape(
         topEnd = shouldScaleEnd.select(ifTrue = topEnd * scaleEnd, ifFalse = topEnd)
         bottomEnd = shouldScaleEnd.select(ifTrue = bottomEnd * scaleEnd, ifFalse = bottomEnd)
 
-        val halfStroke = strokeWidth / 2f
+        val halfStroke = strokeWidth / 2f.rf
         topStart = max(topStart - halfStroke, 0f)
         topEnd = max(topEnd - halfStroke, 0f)
         bottomEnd = max(bottomEnd - halfStroke, 0f)
