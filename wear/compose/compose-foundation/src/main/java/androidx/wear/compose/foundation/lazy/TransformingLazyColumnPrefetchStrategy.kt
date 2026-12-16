@@ -20,25 +20,6 @@ import androidx.compose.foundation.lazy.layout.LazyLayoutPrefetchState
 import androidx.compose.runtime.Stable
 
 /**
- * Scope for callbacks in [TransformingLazyColumnPrefetchStrategy] which allows prefetches to be
- * requested.
- */
-internal interface TransformingLazyColumnPrefetchScope {
-
-    /**
-     * Schedules a prefetch for the given index. Requests are executed in the order they're
-     * requested. If a requested prefetch is no longer necessary (for example, due to changing
-     * scroll direction), the request should be canceled via
-     * [LazyLayoutPrefetchState.PrefetchHandle.cancel].
-     *
-     * See [androidx.compose.foundation.lazy.layout.PrefetchScheduler].
-     *
-     * @param index the index of the child to prefetch
-     */
-    fun schedulePrefetch(index: Int): LazyLayoutPrefetchState.PrefetchHandle
-}
-
-/**
  * The default prefetching strategy for TransformingLazyColumns - this will be used automatically if
  * no other strategy is provided.
  */
@@ -59,22 +40,21 @@ internal class TransformingLazyColumnPrefetchStrategy() {
      */
     private var wasScrollingForward = false
 
-    fun TransformingLazyColumnPrefetchScope.onScroll(
+    fun onScroll(
         delta: Float,
         measureResult: TransformingLazyColumnMeasureResult,
+        prefetchState: LazyLayoutPrefetchState,
     ) {
         if (measureResult.visibleItems.isNotEmpty()) {
             val scrollingForward = delta < 0
-            val indexToPrefetch =
+            val candidateIndex =
                 if (scrollingForward) {
                     measureResult.visibleItems.last().index + 1
                 } else {
                     measureResult.visibleItems.first().index - 1
                 }
-            if (indexToPrefetch in 0 until measureResult.totalItemsCount) {
-                if (
-                    indexToPrefetch != this@TransformingLazyColumnPrefetchStrategy.indexToPrefetch
-                ) {
+            if (candidateIndex in 0 until measureResult.totalItemsCount) {
+                if (candidateIndex != indexToPrefetch) {
                     if (wasScrollingForward != scrollingForward) {
                         // the scrolling direction has been changed which means the last prefetched
                         // is not going to be reached anytime soon so it is safer to dispose it.
@@ -82,10 +62,13 @@ internal class TransformingLazyColumnPrefetchStrategy() {
                         // as it will be no-op
                         currentPrefetchHandle?.cancel()
                     }
-                    this@TransformingLazyColumnPrefetchStrategy.wasScrollingForward =
-                        scrollingForward
-                    this@TransformingLazyColumnPrefetchStrategy.indexToPrefetch = indexToPrefetch
-                    currentPrefetchHandle = schedulePrefetch(indexToPrefetch)
+                    wasScrollingForward = scrollingForward
+                    indexToPrefetch = candidateIndex
+                    currentPrefetchHandle =
+                        prefetchState.schedulePrecompositionAndPremeasure(
+                            candidateIndex,
+                            measureResult.childConstraints,
+                        )
                 }
                 if (scrollingForward) {
                     val lastItem = measureResult.visibleItems.last()
@@ -109,9 +92,7 @@ internal class TransformingLazyColumnPrefetchStrategy() {
         }
     }
 
-    fun TransformingLazyColumnPrefetchScope.onVisibleItemsUpdated(
-        measureResult: TransformingLazyColumnMeasureResult
-    ) {
+    fun onVisibleItemsUpdated(measureResult: TransformingLazyColumnMeasureResult) {
         if (indexToPrefetch != -1 && measureResult.visibleItems.isNotEmpty()) {
             val expectedPrefetchIndex =
                 if (wasScrollingForward) {

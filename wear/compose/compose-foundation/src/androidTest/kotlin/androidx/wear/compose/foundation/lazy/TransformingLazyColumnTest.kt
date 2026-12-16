@@ -2902,6 +2902,270 @@ class TransformingLazyColumnTest {
         }
     }
 
+    @Test
+    fun transformedHeight_dynamicLambdaChange_updatesLayout() {
+        lateinit var state: TransformingLazyColumnState
+        var shrink by mutableStateOf(false)
+        rule.setContent {
+            state = rememberTransformingLazyColumnState()
+            TransformingLazyColumn(
+                state = state,
+                modifier = Modifier.size(200.dp),
+                verticalArrangement = Arrangement.Top,
+            ) {
+                item {
+                    val heightProvider: (Int, TransformingLazyColumnItemScrollProgress) -> Int =
+                        if (shrink) {
+                            { measuredHeight, _ -> measuredHeight - 20 }
+                        } else {
+                            { measuredHeight, _ -> measuredHeight }
+                        }
+                    Box(Modifier.fillMaxWidth().height(80.dp).transformedHeight(heightProvider))
+                }
+                item { Box(Modifier.fillMaxWidth().height(80.dp)) }
+            }
+        }
+        val measuredHeight = rule.runOnIdle {
+            val height = state.layoutInfo.visibleItems[0].measuredHeight
+            assertThat(state.layoutInfo.visibleItems[0].transformedHeight).isEqualTo(height)
+            assertThat(state.layoutInfo.visibleItems[1].offset).isEqualTo(height)
+            height
+        }
+
+        shrink = true
+
+        rule.runOnIdle {
+            assertThat(state.layoutInfo.visibleItems[0].transformedHeight)
+                .isEqualTo(measuredHeight - 20)
+            assertThat(state.layoutInfo.visibleItems[1].offset).isEqualTo(measuredHeight - 20)
+        }
+    }
+
+    @Test
+    fun transformedHeight_unchangedLambda_doesNotRemeasureParent() {
+        var heightProviderCalls = 0
+        val heightProvider: (Int, TransformingLazyColumnItemScrollProgress) -> Int =
+            { measuredHeight, _ ->
+                heightProviderCalls++
+                measuredHeight - 20
+            }
+        var label by mutableStateOf("first")
+        var itemCompositions = 0
+        var parentMeasures = 0
+        rule.setContent {
+            TransformingLazyColumn(
+                modifier =
+                    Modifier.size(200.dp).layout { measurable, constraints ->
+                        parentMeasures++
+                        val p = measurable.measure(constraints)
+                        layout(p.width, p.height) { p.place(0, 0) }
+                    },
+                verticalArrangement = Arrangement.Top,
+            ) {
+                item {
+                    itemCompositions++
+                    Box(Modifier.fillMaxWidth().height(80.dp).transformedHeight(heightProvider)) {
+                        BasicText(label)
+                    }
+                }
+                item { Box(Modifier.fillMaxWidth().height(80.dp)) }
+            }
+        }
+
+        var initialCompositions = 0
+        rule.runOnIdle {
+            assertThat(itemCompositions).isGreaterThan(0)
+            initialCompositions = itemCompositions
+            heightProviderCalls = 0
+            parentMeasures = 0
+        }
+
+        label = "second"
+
+        rule.runOnIdle {
+            assertThat(itemCompositions).isGreaterThan(initialCompositions)
+            assertThat(heightProviderCalls).isEqualTo(0)
+            assertThat(parentMeasures).isEqualTo(0)
+        }
+    }
+
+    @OptIn(ExperimentalWearFoundationApi::class)
+    @Test
+    fun transformedHeight_combinedWithSiblingParentDataModifiers_preservesAllData() {
+        lateinit var state: TransformingLazyColumnState
+        val minTopPadding = 30.dp
+        val minBottomPadding = 30.dp
+        rule.setContent {
+            state = rememberTransformingLazyColumnState()
+            TransformingLazyColumn(
+                state = state,
+                modifier = Modifier.size(200.dp),
+                verticalArrangement = Arrangement.Top,
+            ) {
+                item(key = "item0") {
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .height(80.dp)
+                            .animateItem()
+                            .transformedHeight { h, _ -> h - 20 }
+                            .minimumVerticalContentPadding(top = minTopPadding, bottom = 0.dp)
+                            .snapSegmentThreshold { _, h -> h + 1 }
+                    )
+                }
+                item(key = "item1") {
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .height(80.dp)
+                            .transformedHeight { h, _ -> h - 20 }
+                            .animateItem()
+                            .minimumVerticalContentPadding(top = 0.dp, bottom = minBottomPadding)
+                            .snapSegmentThreshold { _, h -> h + 2 }
+                    )
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            val items = state.layoutInfo.visibleItems
+            assertThat(items).hasSize(2)
+            assertThat(items[0].transformedHeight).isEqualTo(items[0].measuredHeight - 20)
+            assertThat(items[1].transformedHeight).isEqualTo(items[1].measuredHeight - 20)
+            assertThat(state.layoutInfo.beforeContentPadding)
+                .isEqualTo(with(rule.density) { minTopPadding.roundToPx() })
+            assertThat(state.layoutInfo.afterContentPadding)
+                .isEqualTo(with(rule.density) { minBottomPadding.roundToPx() })
+            assertThat(state.animator.getAnimation("item0")).isNotNull()
+            assertThat(state.animator.getAnimation("item1")).isNotNull()
+            if (WearComposeFoundationFlags.isTransformingLazyColumnSnapSegmentsEnabled) {
+                assertThat(items[0].snapSegmentThreshold).isEqualTo(items[0].measuredHeight + 1)
+                assertThat(items[1].snapSegmentThreshold).isEqualTo(items[1].measuredHeight + 2)
+            }
+        }
+    }
+
+    @Test
+    fun transformedHeight_equality_comparesProviderByReference() {
+        val providerA: (Int, TransformingLazyColumnItemScrollProgress) -> Int = { h, _ -> h / 2 }
+        val providerB = freshHeightProvider(0)
+        val providerC = freshHeightProvider(0)
+        lateinit var modA1: Modifier
+        lateinit var modA2: Modifier
+        lateinit var modB: Modifier
+        lateinit var modC: Modifier
+
+        rule.setContent {
+            CompositionLocalProvider(LocalReduceMotion provides false) {
+                TransformingLazyColumn {
+                    item {
+                        modA1 = Modifier.transformedHeight(providerA)
+                        modA2 = Modifier.transformedHeight(providerA)
+                        modB = Modifier.transformedHeight(providerB)
+                        modC = Modifier.transformedHeight(providerC)
+                        Box(modA1.size(50.dp))
+                    }
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            assertThat(modA1).isEqualTo(modA2)
+            assertThat(modA1.hashCode()).isEqualTo(modA2.hashCode())
+            assertThat(modA1).isNotEqualTo(modB)
+            assertThat(modB).isNotEqualTo(modC)
+        }
+    }
+
+    @Test
+    fun transformedHeight_sameProvider_skipsItemRecomposition() {
+        var trigger by mutableIntStateOf(0)
+        var seenStable = -1
+        var seenUnstable = -1
+        val stableCompositions = IntArray(1)
+        val unstableCompositions = IntArray(1)
+        val stableProvider: (Int, TransformingLazyColumnItemScrollProgress) -> Int = { h, _ ->
+            h / 2
+        }
+
+        rule.setContent {
+            CompositionLocalProvider(LocalReduceMotion provides false) {
+                TransformingLazyColumn(modifier = Modifier.size(200.dp)) {
+                    item(key = "stable") {
+                        // Reading trigger here recomposes this item without changing the modifier.
+                        seenStable = trigger
+                        CountingBox(
+                            compositionCount = stableCompositions,
+                            modifier = Modifier.transformedHeight(stableProvider),
+                        )
+                    }
+                    item(key = "unstable") {
+                        seenUnstable = trigger
+                        CountingBox(
+                            compositionCount = unstableCompositions,
+                            modifier = Modifier.transformedHeight(freshHeightProvider(trigger)),
+                        )
+                    }
+                }
+            }
+        }
+
+        var initialStable = 0
+        var initialUnstable = 0
+        rule.runOnIdle {
+            assertThat(stableCompositions[0]).isGreaterThan(0)
+            assertThat(unstableCompositions[0]).isGreaterThan(0)
+            initialStable = stableCompositions[0]
+            initialUnstable = unstableCompositions[0]
+            trigger++
+        }
+
+        rule.runOnIdle {
+            assertThat(seenStable).isEqualTo(1)
+            assertThat(seenUnstable).isEqualTo(1)
+            // A new provider makes an unequal modifier, so the child recomposes.
+            assertThat(unstableCompositions[0]).isGreaterThan(initialUnstable)
+            // The same provider makes an equal modifier, so the child skips recomposition.
+            assertThat(stableCompositions[0]).isEqualTo(initialStable)
+        }
+    }
+
+    @Test
+    fun transformedHeight_reduceMotionToggled_updatesHeightAndReturnsSameModifier() {
+        lateinit var state: TransformingLazyColumnState
+        var reduceMotion by mutableStateOf(false)
+        var resultModifier: Modifier? = null
+        val itemHeight = with(rule.density) { 100.toDp() }
+        val baseModifier = Modifier.size(itemHeight)
+        val halfHeight: (Int, TransformingLazyColumnItemScrollProgress) -> Int = { h, _ -> h / 2 }
+
+        rule.setContent {
+            state = rememberTransformingLazyColumnState()
+            CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
+                TransformingLazyColumn(state = state, modifier = Modifier.size(200.dp)) {
+                    item {
+                        val result = baseModifier.transformedHeight(halfHeight)
+                        resultModifier = result
+                        Box(result)
+                    }
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            assertThat(state.layoutInfo.visibleItems.single().transformedHeight).isEqualTo(50)
+            reduceMotion = true
+        }
+
+        rule.runOnIdle {
+            assertThat(resultModifier).isSameInstanceAs(baseModifier)
+            assertThat(state.layoutInfo.visibleItems.single().transformedHeight).isEqualTo(100)
+            reduceMotion = false
+        }
+
+        rule.runOnIdle {
+            assertThat(state.layoutInfo.visibleItems.single().transformedHeight).isEqualTo(50)
+        }
+    }
+
     @OptIn(ExperimentalWearFoundationApi::class)
     @Test
     fun snapSegmentThreshold_segmentsDisabled_lambdaNotInvoked() {
@@ -4831,3 +5095,18 @@ internal val NeverEqualObject =
             return false
         }
     }
+
+/**
+ * Returns a new provider instance on every call. Capturing [seed] prevents Kotlin from compiling
+ * the lambda into a singleton.
+ */
+private fun freshHeightProvider(seed: Int): (Int, TransformingLazyColumnItemScrollProgress) -> Int =
+    { measuredHeight, _ ->
+        if (seed >= 0) measuredHeight / 2 else 0
+    }
+
+@Composable
+private fun CountingBox(compositionCount: IntArray, modifier: Modifier = Modifier) {
+    compositionCount[0]++
+    Box(modifier.size(50.dp))
+}

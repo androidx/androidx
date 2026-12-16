@@ -2346,7 +2346,7 @@ class TransformingLazyColumnContentPaddingMeasurementStrategyTest {
             }
         }
 
-    private val mockItemAnimator = LazyLayoutItemAnimator<TransformingLazyColumnMeasuredItem>()
+    private val mockItemAnimator = LazyLayoutItemAnimator()
 
     private fun measurementStrategy(
         contentPadding: PaddingValues = PaddingValues(),
@@ -2366,7 +2366,7 @@ class TransformingLazyColumnContentPaddingMeasurementStrategyTest {
 
     private val strategy = measurementStrategy(PaddingValues())
 
-    private fun TransformingLazyColumnMeasurementStrategy.measure(
+    private fun TransformingLazyColumnContentPaddingMeasurementStrategy.measure(
         itemHeights: List<Int>,
         keys: List<Any> = List(itemHeights.size) { it },
         transformedHeight: ((Int, TransformingLazyColumnItemScrollProgress) -> Int)? = null,
