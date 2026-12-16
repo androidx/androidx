@@ -394,9 +394,11 @@ _androidx_gradlew_complete_projects() {
   done < <(
     # Pass parameters to awk via environment variables (ENVIRON[...]) rather
     # than `-v` so backslashes or special characters are never interpreted.
-    GRADLEC_PREFIX="$search_prefix" \
-    GRADLEC_BASE="$base" \
-    GRADLEC_STRIP="$strip_leading_colon" \
+    # Export inside this subshell rather than prefixing `command awk` because
+    # macOS Bash 3.2 drops inline assignments before the `command` builtin.
+    export GRADLEC_PREFIX="$search_prefix"
+    export GRADLEC_BASE="$base"
+    export GRADLEC_STRIP="$strip_leading_colon"
     command awk '
       # Pattern block: runs on every line of settings.gradle declaring an
       # includeProject(":path:to:project", ...) entry.
@@ -458,7 +460,7 @@ _androidx_gradlew_complete_projects() {
         }
       }
     # LC_ALL=C ensures deterministic byte-order sorting regardless of user locale.
-    ' "$settings_file" | LC_ALL=C command sort
+    ' "$settings_file" | { export LC_ALL=C; command sort; }
   )
 }
 
@@ -485,7 +487,7 @@ _androidx_gradlew_resolve_project_build_file() {
 
   local rel_dir
   rel_dir="$(
-    GRADLEC_PROJ="$project_path" \
+    export GRADLEC_PROJ="$project_path"
     command awk '
       # Track helper root directory variables such as:
       #   File samplesRoot = new File(rootDir, "samples")
@@ -891,7 +893,7 @@ _androidx_gradlew_complete_tasks() {
       fi
     done < <(
       printf '%s\n' "${_ANDROIDX_GRADLEW_ROOT_TASKS[@]}" "${_ANDROIDX_GRADLEW_BASE_TASKS[@]}" |
-        LC_ALL=C command sort -u
+        { export LC_ALL=C; command sort -u; }
     )
     return 0
   fi
@@ -905,7 +907,7 @@ _androidx_gradlew_complete_tasks() {
         COMPREPLY+=(":$task")
       fi
     done < <(
-      printf '%s\n' "${_ANDROIDX_GRADLEW_ROOT_TASKS[@]}" | LC_ALL=C command sort -u
+      printf '%s\n' "${_ANDROIDX_GRADLEW_ROOT_TASKS[@]}" | { export LC_ALL=C; command sort -u; }
     )
     return 0
   fi
@@ -933,7 +935,7 @@ _androidx_gradlew_complete_tasks() {
     while IFS= read -r cap; do
       _androidx_gradlew_tasks_for_capability "$cap"
     done < <(_androidx_gradlew_detect_project_capabilities "$build_file") |
-      LC_ALL=C command sort -u
+      { export LC_ALL=C; command sort -u; }
   )
 }
 
@@ -1023,8 +1025,8 @@ _androidx_gradlew_resolve_project_dirs() {
       found_any=1
     fi
   done < <(
-    GRADLEC_BEFORE_CUR="$before_cur" \
-    GRADLEC_BUILD_ROOT="$build_root" \
+    export GRADLEC_BEFORE_CUR="$before_cur"
+    export GRADLEC_BUILD_ROOT="$build_root"
     command awk '
       /^[ \t]*includeProject\([ \t]*"/ {
         line = $0
@@ -1270,7 +1272,7 @@ _androidx_gradlew_complete_test_filter() {
           sub(/[[:space:]]*\(.*/, "", line)
           if (line != "") print line
         }
-      ' "$test_file" 2>/dev/null | LC_ALL=C command sort -u
+      ' "$test_file" 2>/dev/null | { export LC_ALL=C; command sort -u; }
     )
     return 0
   fi
@@ -1287,15 +1289,15 @@ _androidx_gradlew_complete_test_filter() {
       COMPREPLY+=("$cand_line")
     fi
   done < <(
+    export GRADLEC_ITEM_PREFIX="$item_prefix"
+    export GRADLEC_ITEM_CUR="$item_cur"
+    export GRADLEC_MODE="$mode"
     {
       for src_root in "${src_roots[@]}"; do
         printf 'ROOT\t%s\n' "$src_root"
         command find "$src_root" -type f \( -name '*.kt' -o -name '*.java' \) 2>/dev/null
       done
-    } | GRADLEC_ITEM_PREFIX="$item_prefix" \
-        GRADLEC_ITEM_CUR="$item_cur" \
-        GRADLEC_MODE="$mode" \
-        command awk '
+    } | command awk '
       function parent_pkg(pkg_str, parts, count, res, idx) {
         sub(/\.$/, "", pkg_str)
         count = split(pkg_str, parts, ".")
@@ -1396,7 +1398,7 @@ _androidx_gradlew_complete_test_filter() {
           }
         }
       }
-    ' | LC_ALL=C command sort -u
+    ' | { export LC_ALL=C; command sort -u; }
   )
 }
 
@@ -1556,7 +1558,7 @@ _androidx_gradlew_complete_core() {
     local item
     while IFS= read -r item; do
       deduped+=("$item")
-    done < <(printf '%s\n' "${COMPREPLY[@]}" | LC_ALL=C command sort -u)
+    done < <(printf '%s\n' "${COMPREPLY[@]}" | { export LC_ALL=C; command sort -u; })
     COMPREPLY=("${deduped[@]}")
   fi
 
