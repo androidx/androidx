@@ -22,7 +22,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.testutils.withActivity
 import androidx.testutils.withUse
+import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import leakcanary.DetectLeaksAfterTestSuccess
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,6 +50,70 @@ class ComponentActivityReportFullyDrawnTest {
     }
 
     @Test
+    fun testReportFullyDrawnIgnoresSecurityException() {
+        withUse(ActivityScenario.launch(ReportFullyDrawnActivity::class.java)) {
+            withActivity {
+                var listenerCalled = false
+                fullyDrawnReporter.addOnReportDrawnListener { listenerCalled = true }
+                reportFullyDrawnException =
+                    SecurityException(
+                        "Permission Denial: broadcast from android asks to run as user -1"
+                    )
+
+                reportFullyDrawn()
+
+                assertThat(fullyDrawnReporter.isFullyDrawnReported).isTrue()
+                assertThat(listenerCalled).isTrue()
+            }
+        }
+    }
+
+    @Test
+    fun testFullyDrawnReporterIgnoresSecurityException() {
+        withUse(ActivityScenario.launch(ReportFullyDrawnActivity::class.java)) {
+            val latch = CountDownLatch(1)
+            withActivity {
+                setContentView(View(this))
+                reportFullyDrawnException =
+                    SecurityException(
+                        "Permission Denial: broadcast from android asks to run as user -1"
+                    )
+                fullyDrawnReporter.addOnReportDrawnListener { latch.countDown() }
+                fullyDrawnReporter.addReporter()
+                fullyDrawnReporter.removeReporter()
+            }
+
+            assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue()
+            withActivity { assertThat(fullyDrawnReporter.isFullyDrawnReported).isTrue() }
+        }
+    }
+
+    @Test
+    fun testReportFullyDrawnDoesNotCatchListenerSecurityException() {
+        withUse(ActivityScenario.launch(ReportFullyDrawnActivity::class.java)) {
+            withActivity {
+                fullyDrawnReporter.addOnReportDrawnListener {
+                    throw SecurityException("Listener error")
+                }
+
+                assertThrows(SecurityException::class.java) { reportFullyDrawn() }
+            }
+        }
+    }
+
+    @Test
+    fun testReportFullyDrawnDoesNotCatchOtherExceptions() {
+        withUse(ActivityScenario.launch(ReportFullyDrawnActivity::class.java)) {
+            withActivity {
+                reportFullyDrawnException = IllegalStateException("Unexpected error")
+
+                assertThrows(IllegalStateException::class.java) { reportFullyDrawn() }
+                assertThat(fullyDrawnReporter.isFullyDrawnReported).isFalse()
+            }
+        }
+    }
+
+    @Test
     fun testReportFullyDrawnRecreate() {
         val activity = ActivityScenario.launch(ReportFullyDrawnActivity::class.java)
         activity.withActivity { setContentView(View(this)) }
@@ -53,4 +121,11 @@ class ComponentActivityReportFullyDrawnTest {
     }
 }
 
-class ReportFullyDrawnActivity : ComponentActivity()
+class ReportFullyDrawnActivity : ComponentActivity() {
+    var reportFullyDrawnException: Throwable? = null
+
+    override fun reportActivityFullyDrawn() {
+        reportFullyDrawnException?.let { throw it }
+        super.reportActivityFullyDrawn()
+    }
+}

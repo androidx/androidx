@@ -57,6 +57,7 @@ import androidx.annotation.ContentView
 import androidx.annotation.LayoutRes
 import androidx.annotation.MainThread
 import androidx.annotation.RequiresApi
+import androidx.annotation.VisibleForTesting
 import androidx.core.app.ActivityCompat
 import androidx.core.app.ActivityOptionsCompat
 import androidx.core.app.MultiWindowModeChangedInfo
@@ -1202,13 +1203,22 @@ public open class ComponentActivity() :
             if (Trace.isEnabled()) {
                 Trace.beginSection("reportFullyDrawn() for ComponentActivity")
             }
-            super.reportFullyDrawn()
-            // Activity.reportFullyDrawn() was added in API 19, so we can't call super
-            // prior to that, but we still need to update our FullyLoadedReporter's state
+            try {
+                reportActivityFullyDrawn()
+            } catch (_: SecurityException) {
+                // Some devices intermittently throw a SecurityException from
+                // IActivityManager.reportActivityFullyDrawn(). Ignore it so reporting completion
+                // does not crash the app, and still update FullyDrawnReporter below.
+            }
             fullyDrawnReporter.fullyDrawnReported()
         } finally {
             Trace.endSection()
         }
+    }
+
+    @VisibleForTesting
+    internal open fun reportActivityFullyDrawn() {
+        super.reportFullyDrawn()
     }
 
     private fun createFullyDrawnExecutor(): ReportFullyDrawnExecutor =
