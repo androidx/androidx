@@ -287,10 +287,21 @@ public class Schedulers {
             Configuration configuration,
             TaskExecutor taskExecutor) {
 
-        Scheduler scheduler = new SystemJobScheduler(
+        boolean processIsolationEnabled =
+                IsolationInternalBridge.isProcessIsolationEnabled(configuration);
+        SystemJobScheduler scheduler = new SystemJobScheduler(
                 context, workDatabase, configuration, taskExecutor);
-        setServiceEnabled(context, SystemJobService.class, true);
-        Logger.get().debug(TAG, "Created SystemJobScheduler and enabled SystemJobService");
+        if (!processIsolationEnabled) {
+            // In isolated mode each process owns its manifest-declared JobService directly;
+            // runtime-enabling SystemJobService would override an explicit android:enabled="false"
+            // opt-out or re-enable the legacy service when a custom SystemJobService subclass is
+            // declared.
+            setServiceEnabled(context, SystemJobService.class, true);
+        }
+        Logger.get().debug(
+                TAG,
+                "Created SystemJobScheduler targeting "
+                        + scheduler.getWorkServiceComponent().getClassName());
         return scheduler;
     }
 

@@ -29,13 +29,17 @@ import androidx.work.impl.StartStopToken
 import androidx.work.impl.TestWorkManagerImpl
 import androidx.work.impl.WorkLauncher
 import androidx.work.impl.WorkManagerImpl
+import androidx.work.impl.background.systemjob.SystemJobService
 import androidx.work.impl.close
 import androidx.work.impl.constraints.trackers.Trackers
 import androidx.work.impl.model.WorkSpec
+import androidx.work.impl.utils.ComponentResolutionHelper
 import androidx.work.impl.utils.SynchronousExecutor
 import androidx.work.impl.utils.clearManifestDefaultCache
+import androidx.work.impl.utils.installWorkManagerServices
 import androidx.work.impl.utils.isDefaultProcess
 import androidx.work.impl.utils.taskexecutor.WorkManagerTaskExecutor
+import androidx.work.impl.utils.workManagerServiceInfo
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.TimeUnit
 import org.junit.Before
@@ -292,13 +296,27 @@ class GreedySchedulerProcessIsolationTest {
         configuration: Configuration,
         block: (WorkManagerImpl) -> Unit,
     ) {
-        val taskExecutor = WorkManagerTaskExecutor(directExecutor)
-        val workManager = TestWorkManagerImpl(context, configuration, taskExecutor)
+        var workManager: WorkManagerImpl? = null
         try {
+            ComponentResolutionHelper.clearCacheForTesting()
+            clearManifestDefaultCache()
+            // Robolectric always runs under context.packageName, even for "secondary process"
+            // cases that override Configuration.defaultProcessName.
+            installWorkManagerServices(
+                context,
+                workManagerServiceInfo(
+                    packageName = context.packageName,
+                    className = SystemJobService::class.java.name,
+                ),
+            )
+
+            val taskExecutor = WorkManagerTaskExecutor(directExecutor)
+            workManager = TestWorkManagerImpl(context, configuration, taskExecutor)
             block(workManager)
         } finally {
-            workManager.close()
+            workManager?.close()
             clearManifestDefaultCache()
+            ComponentResolutionHelper.clearCacheForTesting()
         }
     }
 

@@ -53,6 +53,7 @@ import androidx.work.Logger;
 import androidx.work.WorkInfo;
 import androidx.work.WorkerParameters;
 import androidx.work.impl.ExecutionListener;
+import androidx.work.impl.ProcessIsolationConfigurationException;
 import androidx.work.impl.Processor;
 import androidx.work.impl.StartStopToken;
 import androidx.work.impl.StartStopTokens;
@@ -88,6 +89,8 @@ public class SystemJobService extends JobService implements ExecutionListener {
             mWorkLauncher = new WorkLauncherImpl(processor,
                     mWorkManagerImpl.getWorkTaskExecutor());
             processor.addExecutionListener(this);
+        } catch (ProcessIsolationConfigurationException e) {
+            throw e;
         } catch (IllegalStateException e) {
             // This can occur if...
             // 1. The app is performing an auto-backup.  Prior to O, JobScheduler could erroneously

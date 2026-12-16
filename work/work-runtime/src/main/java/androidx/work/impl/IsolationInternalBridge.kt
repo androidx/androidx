@@ -16,28 +16,65 @@
 
 package androidx.work.impl
 
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
 import androidx.annotation.RestrictTo
 import androidx.work.Configuration
+import androidx.work.Logger
+import androidx.work.impl.background.systemjob.SystemJobService
+import androidx.work.impl.utils.ComponentResolutionHelper
+
+private val TAG = Logger.tagWithPrefix("IsolationBridge")
 
 /**
- * Read-only Java access to the Kotlin-`internal` process-isolation flag on [Configuration] for
- * callers within `work-runtime` (such as [WorkManagerImpl]).
- *
- * This is deliberately different from other internal knobs (which are exposed directly on
- * [Configuration] with `@RestrictTo(LIBRARY_GROUP)`):
- * - Keeping `Configuration.isProcessIsolationEnabled` and
- *   `Configuration.Builder.setProcessIsolationEnabled` Kotlin `internal` (+ `@JvmSynthetic`) keeps
- *   them out of the tracked API surface and adds no non-synthetic accessor to [Configuration]. Like
- *   `@RestrictTo`, this is a visibility measure, not an access-control boundary.
- * - It keeps [Configuration] free of `LIBRARY_GROUP` bytecode methods so the eventual public API
- *   shape remains flexible without requiring a deprecation cycle on [Configuration].
- * - Exposing only the read-only [isProcessIsolationEnabled] accessor here lets internal Java
- *   callers (such as [WorkManagerImpl]) inspect the flag without exposing a setter on this bridge.
+ * Internal Java bridge exposing `work-runtime`'s Kotlin-`internal` multiprocess-isolation helpers
+ * to Java callers within `work-runtime` without adding `LIBRARY_GROUP` methods to public classes.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY)
 public object IsolationInternalBridge {
-    /** Returns whether process isolation is enabled in the given [configuration]. */
+    /** Returns whether process isolation is enabled in [configuration]. */
     @JvmStatic
     public fun isProcessIsolationEnabled(configuration: Configuration): Boolean =
         configuration.isProcessIsolationEnabled
+
+    /** Resolves the active process's enabled WorkManager `SystemJobService` without mutating PM. */
+    @JvmStatic
+    public fun resolveCurrentProcessJobService(context: Context): ComponentName =
+        ComponentResolutionHelper.resolveCurrentProcessJobService(context)
+
+    /**
+     * Resets a stale runtime `ENABLED` override on [SystemJobService] back to `DEFAULT` without
+     * disturbing explicit `DISABLED` overrides.
+     *
+     * Non-isolated runs persist `COMPONENT_ENABLED_STATE_ENABLED` on [SystemJobService], which
+     * overrides manifest `android:enabled="false"` after upgrading to process isolation. Isolated
+     * callers must invoke this before first [ComponentResolutionHelper] discovery.
+     */
+    // TODO(b/571495222): Move to IsolationEnableMigrator once M6 flag migration lands.
+    @JvmStatic
+    public fun clearStaleLegacySystemJobServiceOverride(context: Context) {
+        try {
+            val targetContext = context.applicationContext ?: context
+            val legacyComponent = ComponentName(targetContext, SystemJobService::class.java)
+            val packageManager = targetContext.packageManager
+            if (
+                packageManager.getComponentEnabledSetting(legacyComponent) ==
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            ) {
+                packageManager.setComponentEnabledSetting(
+                    legacyComponent,
+                    PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                    PackageManager.DONT_KILL_APP,
+                )
+                Logger.get()
+                    .debug(
+                        TAG,
+                        "Reset stale runtime ENABLED override on SystemJobService to DEFAULT.",
+                    )
+            }
+        } catch (e: Exception) {
+            Logger.get().warning(TAG, "Unable to reset stale SystemJobService enabled state.", e)
+        }
+    }
 }

@@ -134,6 +134,8 @@ internal class WorkManagerWrapper : WorkManager {
         val resolved =
             try {
                 supplier.invoke()
+            } catch (e: ProcessIsolationConfigurationException) {
+                throw e
             } catch (e: IllegalStateException) {
                 val appContext = context
                 val isLocked =

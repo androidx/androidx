@@ -21,6 +21,7 @@ import android.content.Context;
 import android.content.Intent;
 
 import androidx.work.Logger;
+import androidx.work.impl.ProcessIsolationConfigurationException;
 import androidx.work.impl.WorkManagerImpl;
 
 /**
@@ -37,6 +38,11 @@ public class RescheduleReceiver extends BroadcastReceiver {
             WorkManagerImpl workManager = WorkManagerImpl.getInstance(context);
             final PendingResult pendingResult = goAsync();
             workManager.setReschedulePendingResult(pendingResult);
+        } catch (ProcessIsolationConfigurationException e) {
+            // TODO(b/571493955): Coordinate RescheduleReceiver across isolated processes (and
+            // default-process opt-out upgrades in b/571495222) before exposing process isolation
+            // publicly.
+            throw e;
         } catch (IllegalStateException e) {
             // WorkManager has not already been initialized.
             Logger.get().error(TAG,
