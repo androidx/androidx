@@ -16,7 +16,7 @@
 
 package androidx.glance.adaptive.appwidget.selection
 
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.selection.WidthTier
@@ -80,11 +80,15 @@ class AppWidgetSizeTiersTest {
         assertThat(h).isEqualTo(HeightTier.H2)
 
         val sizeTiers =
-            AppWidgetSizeTiers.from(Dimensions(250, 150), AppWidgetSurface.MOBILE_HOME_SCREEN)
+            AppWidgetSizeTiers.from(
+                GlanceSurfaceSize(250, 150),
+                AppWidgetSurface.MOBILE_HOME_SCREEN,
+            )
         assertThat(sizeTiers.width).isEqualTo(WidthTier.W3)
         assertThat(sizeTiers.height).isEqualTo(HeightTier.H2)
 
-        val sizeTiersExt = SizeTiers.from(Dimensions(250, 150), AppWidgetSurface.MOBILE_HOME_SCREEN)
+        val sizeTiersExt =
+            SizeTiers.from(GlanceSurfaceSize(250, 150), AppWidgetSurface.MOBILE_HOME_SCREEN)
         assertThat(sizeTiersExt).isEqualTo(sizeTiers)
     }
 }

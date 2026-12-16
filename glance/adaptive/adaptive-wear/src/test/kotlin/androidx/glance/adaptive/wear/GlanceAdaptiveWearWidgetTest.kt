@@ -20,7 +20,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
 import androidx.glance.adaptive.core.templates.track.trackTemplate
@@ -88,7 +88,7 @@ class GlanceAdaptiveWearWidgetTest {
         assertThat(data).isInstanceOf(WearWidgetDocument::class.java)
         assertThat(renderedTemplate).isSameInstanceAs(initial)
         assertThat(renderedSurface).isEqualTo(WearWidgetSurface.LARGE)
-        assertThat(renderedSurface?.dimensions).isEqualTo(Dimensions(180, 110))
+        assertThat(renderedSurface?.dimensions).isEqualTo(GlanceSurfaceSize(180, 110))
         assertThat(renderedSurface?.containerType).isEqualTo(ContainerInfo.CONTAINER_TYPE_LARGE)
     }
 

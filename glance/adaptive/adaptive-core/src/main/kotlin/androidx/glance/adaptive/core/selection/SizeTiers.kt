@@ -21,14 +21,14 @@ import androidx.annotation.IntRange
 import androidx.annotation.RestrictTo
 
 /**
- * Container width and height in dp.
+ * Widget's container width and height in dp.
  *
  * @property widthDp non-negative width in dp
  * @property heightDp non-negative height in dp
  * @throws IllegalArgumentException if [widthDp] or [heightDp] is negative
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public class Dimensions(
+public class GlanceSurfaceSize(
     @param:Dimension(unit = Dimension.DP)
     @get:Dimension(unit = Dimension.DP)
     @param:IntRange(from = 0)
@@ -47,13 +47,13 @@ public class Dimensions(
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
-        if (other !is Dimensions) return false
+        if (other !is GlanceSurfaceSize) return false
         return widthDp == other.widthDp && heightDp == other.heightDp
     }
 
     override fun hashCode(): Int = 31 * widthDp + heightDp
 
-    override fun toString(): String = "Dimensions(widthDp=$widthDp, heightDp=$heightDp)"
+    override fun toString(): String = "GlanceSurfaceSize(widthDp=$widthDp, heightDp=$heightDp)"
 }
 
 /** Standardized horizontal size tiers representing canonical width breakpoint columns (W1..W4). */
@@ -183,7 +183,7 @@ public class SizeTiers(public val width: WidthTier, public val height: HeightTie
          * @param dimensions Active container dimensions in DP.
          * @return Resolved [SizeTiers].
          */
-        public fun from(dimensions: Dimensions): SizeTiers =
+        public fun from(dimensions: GlanceSurfaceSize): SizeTiers =
             from(dimensions.widthDp, dimensions.heightDp)
 
         /**

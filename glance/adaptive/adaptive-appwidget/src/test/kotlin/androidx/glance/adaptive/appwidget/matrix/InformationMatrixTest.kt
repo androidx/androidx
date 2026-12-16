@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.sp
 import androidx.glance.adaptive.appwidget.components.actionrail.ActionRailDefaults
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.selection.WidthTier
@@ -1016,7 +1016,7 @@ class InformationMatrixTest {
         widthDp: Int,
         heightDp: Int,
         surface: AppWidgetSurface = AppWidgetSurface.MOBILE_HOME_SCREEN,
-    ) = surface.withDimensions(Dimensions(widthDp, heightDp))
+    ) = surface.withDimensions(GlanceSurfaceSize(widthDp, heightDp))
 
     private companion object {
         const val GLYPH = 1

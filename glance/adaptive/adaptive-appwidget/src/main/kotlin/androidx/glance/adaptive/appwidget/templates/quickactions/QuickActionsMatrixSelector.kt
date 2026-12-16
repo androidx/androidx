@@ -27,7 +27,7 @@ import androidx.glance.adaptive.appwidget.matrix.MatrixDefaults
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.selection.from
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.selection.WidthTier
@@ -270,7 +270,7 @@ public object QuickActionsMatrixSelector :
     private fun actionsCard(
         template: QuickActionsTemplate,
         tiers: SizeTiers,
-        dimensions: Dimensions,
+        dimensions: GlanceSurfaceSize,
     ): MatrixContent {
         val rows = if (tiers.height >= HeightTier.H3) 2 else 1
         val columns = columns(tiers.width)

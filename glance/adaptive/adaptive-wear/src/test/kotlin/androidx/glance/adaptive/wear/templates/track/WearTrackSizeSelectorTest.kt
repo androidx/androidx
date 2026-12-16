@@ -17,7 +17,7 @@
 package androidx.glance.adaptive.wear.templates.track
 
 import androidx.compose.ui.unit.dp
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.templates.track.trackTemplate
 import androidx.glance.adaptive.wear.selection.WearWidgetSurface
 import com.google.common.truth.Truth.assertThat
@@ -102,7 +102,7 @@ class WearTrackSizeSelectorTest {
             leading { progressRing(progress = 0.5f) }
             primary { text("11,056") }
         }
-        val surface = WearWidgetSurface.LARGE.withDimensions(Dimensions(212, 124))
+        val surface = WearWidgetSurface.LARGE.withDimensions(GlanceSurfaceSize(212, 124))
 
         assertThat(WearTrackSizeSelector.select(sparseTemplate, surface))
             .isEqualTo(WearTrackSizeSelector.select(template, surface))
@@ -115,6 +115,6 @@ class WearTrackSizeSelectorTest {
     ): WearTrackSlots =
         WearTrackSizeSelector.select(
             template,
-            surface.withDimensions(Dimensions(widthDp, heightDp)),
+            surface.withDimensions(GlanceSurfaceSize(widthDp, heightDp)),
         )
 }

@@ -16,7 +16,8 @@
 
 package androidx.glance.adaptive.core.selection
 
-internal class TestSurface(tag: String, dimensions: Dimensions = Dimensions(0, 0)) :
+internal class TestSurface(tag: String, dimensions: GlanceSurfaceSize = GlanceSurfaceSize(0, 0)) :
     GlanceSurface(tag, dimensions) {
-    override fun withDimensions(dimensions: Dimensions): TestSurface = TestSurface(tag, dimensions)
+    override fun withDimensions(dimensions: GlanceSurfaceSize): TestSurface =
+        TestSurface(tag, dimensions)
 }

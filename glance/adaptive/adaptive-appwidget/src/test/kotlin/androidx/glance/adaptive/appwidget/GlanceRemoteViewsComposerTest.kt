@@ -44,7 +44,7 @@ import androidx.glance.adaptive.appwidget.renderer.remoteViewsRenderer
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurfaceDetector
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -176,11 +176,11 @@ class GlanceRemoteViewsComposerTest {
         val groups = groupInstances(601)
 
         // Regression: instances used to be composed without the host-reported size, so every
-        // instance resolved to Dimensions(0, 0) and rendered the most compact archetype
+        // instance resolved to GlanceSurfaceSize(0, 0) and rendered the most compact archetype
         // regardless of how large the host had made it.
         assertThat(groups)
             .containsExactly(
-                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(348, 88)),
+                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(348, 88)),
                 listOf(601),
             )
     }
@@ -206,9 +206,9 @@ class GlanceRemoteViewsComposerTest {
         // composition and give one of the two instances the other's layout.
         assertThat(groups)
             .containsExactly(
-                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(88, 88)),
+                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(88, 88)),
                 listOf(611),
-                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(348, 88)),
+                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(348, 88)),
                 listOf(612),
             )
     }
@@ -232,7 +232,7 @@ class GlanceRemoteViewsComposerTest {
 
         assertThat(groups)
             .containsExactly(
-                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(348, 88)),
+                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(348, 88)),
                 listOf(621, 622),
             )
     }
@@ -274,8 +274,8 @@ class GlanceRemoteViewsComposerTest {
             .containsExactly(
                 RenderTarget(
                     AppWidgetSurface.MOBILE_HOME_SCREEN,
-                    Dimensions(373, 108),
-                    sizes = listOf(Dimensions(374, 199), Dimensions(788, 109)),
+                    GlanceSurfaceSize(373, 108),
+                    sizes = listOf(GlanceSurfaceSize(374, 199), GlanceSurfaceSize(788, 109)),
                 ),
                 listOf(641),
             )
@@ -293,7 +293,7 @@ class GlanceRemoteViewsComposerTest {
         val groups = groupInstances(651)
 
         assertThat(groups.keys.single().sizes)
-            .containsExactlyElementsIn(List(16) { Dimensions(101 + it, 100) })
+            .containsExactlyElementsIn(List(16) { GlanceSurfaceSize(101 + it, 100) })
             .inOrder()
     }
 
@@ -311,7 +311,7 @@ class GlanceRemoteViewsComposerTest {
 
         assertThat(groups)
             .containsExactly(
-                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(373, 108)),
+                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(373, 108)),
                 listOf(661),
             )
     }
@@ -331,7 +331,7 @@ class GlanceRemoteViewsComposerTest {
         // widget that can never be placed that small.
         assertThat(groups)
             .containsExactly(
-                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(348, 88)),
+                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(348, 88)),
                 listOf(homePreview(provider)),
             )
     }
@@ -347,9 +347,9 @@ class GlanceRemoteViewsComposerTest {
         // into one composition and advertise one provider with the other's layout.
         assertThat(groups)
             .containsExactly(
-                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(88, 88)),
+                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(88, 88)),
                 listOf(homePreview(small)),
-                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(348, 88)),
+                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(348, 88)),
                 listOf(homePreview(wide)),
             )
     }
@@ -363,7 +363,7 @@ class GlanceRemoteViewsComposerTest {
 
         assertThat(groups)
             .containsExactly(
-                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(348, 88)),
+                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(348, 88)),
                 listOf(homePreview(first), homePreview(second)),
             )
     }
@@ -388,7 +388,7 @@ class GlanceRemoteViewsComposerTest {
         // post-placement resize floor.
         assertThat(groups)
             .containsExactly(
-                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(348, 88)),
+                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(348, 88)),
                 listOf(homePreview(provider)),
             )
     }
@@ -527,7 +527,9 @@ class GlanceRemoteViewsComposerTest {
         // Sized like a picker preview, at the widget's initial placement size rather than its
         // post-placement resize floor.
         assertThat(target)
-            .isEqualTo(RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(348, 88)))
+            .isEqualTo(
+                RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(348, 88))
+            )
     }
 
     // endregion
@@ -536,12 +538,13 @@ class GlanceRemoteViewsComposerTest {
 
     @Test
     fun compose_providesTargetToRenderer() = runTest {
-        val target = RenderTarget(AppWidgetSurface.MOBILE_LOCK_SCREEN, Dimensions(348, 88))
+        val target = RenderTarget(AppWidgetSurface.MOBILE_LOCK_SCREEN, GlanceSurfaceSize(348, 88))
 
         composer.compose(TestTemplate(), target)
 
         assertThat(recordedSurfaces).containsExactly(AppWidgetSurface.MOBILE_LOCK_SCREEN)
-        assertThat(recordedSurfaces.map { it.dimensions }).containsExactly(Dimensions(348, 88))
+        assertThat(recordedSurfaces.map { it.dimensions })
+            .containsExactly(GlanceSurfaceSize(348, 88))
     }
 
     @Test
@@ -558,15 +561,15 @@ class GlanceRemoteViewsComposerTest {
         val target =
             RenderTarget(
                 AppWidgetSurface.MOBILE_HOME_SCREEN,
-                Dimensions(373, 108),
-                sizes = listOf(Dimensions(374, 199), Dimensions(788, 109)),
+                GlanceSurfaceSize(373, 108),
+                sizes = listOf(GlanceSurfaceSize(374, 199), GlanceSurfaceSize(788, 109)),
             )
 
         val result = composer.compose(TestTemplate(), target)
 
         assertThat(result).isNotNull()
         assertThat(recordedSurfaces.map { it.dimensions })
-            .containsExactly(Dimensions(374, 199), Dimensions(788, 109))
+            .containsExactly(GlanceSurfaceSize(374, 199), GlanceSurfaceSize(788, 109))
             .inOrder()
     }
 
@@ -588,8 +591,8 @@ class GlanceRemoteViewsComposerTest {
         val target =
             RenderTarget(
                 AppWidgetSurface.MOBILE_HOME_SCREEN,
-                Dimensions(373, 108),
-                sizes = listOf(Dimensions(374, 199), Dimensions(788, 109)),
+                GlanceSurfaceSize(373, 108),
+                sizes = listOf(GlanceSurfaceSize(374, 199), GlanceSurfaceSize(788, 109)),
             )
 
         val result = composer.compose(TestTemplate(), target)
@@ -606,13 +609,14 @@ class GlanceRemoteViewsComposerTest {
         val target =
             RenderTarget(
                 AppWidgetSurface.MOBILE_LOCK_SCREEN,
-                Dimensions(168, 28),
-                sizes = listOf(Dimensions(168, 28), Dimensions(200, 40)),
+                GlanceSurfaceSize(168, 28),
+                sizes = listOf(GlanceSurfaceSize(168, 28), GlanceSurfaceSize(200, 40)),
             )
 
         composer.compose(TestTemplate(), target)
 
-        assertThat(recordedSurfaces.map { it.dimensions }).containsExactly(Dimensions(168, 28))
+        assertThat(recordedSurfaces.map { it.dimensions })
+            .containsExactly(GlanceSurfaceSize(168, 28))
     }
 
     @Test
@@ -621,13 +625,14 @@ class GlanceRemoteViewsComposerTest {
         val target =
             RenderTarget(
                 AppWidgetSurface.MOBILE_HOME_SCREEN,
-                Dimensions(373, 108),
-                sizes = listOf(Dimensions(374, 199), Dimensions(788, 109)),
+                GlanceSurfaceSize(373, 108),
+                sizes = listOf(GlanceSurfaceSize(374, 199), GlanceSurfaceSize(788, 109)),
             )
 
         composer.compose(TestTemplate(), target)
 
-        assertThat(recordedSurfaces.map { it.dimensions }).containsExactly(Dimensions(373, 108))
+        assertThat(recordedSurfaces.map { it.dimensions })
+            .containsExactly(GlanceSurfaceSize(373, 108))
     }
 
     @Test
@@ -645,14 +650,14 @@ class GlanceRemoteViewsComposerTest {
                 expectedRemoteViews
             },
         )
-        val target = RenderTarget(AppWidgetSurface.MOBILE_LOCK_SCREEN, Dimensions(348, 88))
+        val target = RenderTarget(AppWidgetSurface.MOBILE_LOCK_SCREEN, GlanceSurfaceSize(348, 88))
 
         val result = composer.compose(TestTemplate(), target)
 
         assertThat(result).isSameInstanceAs(expectedRemoteViews)
         assertThat(observedContext).isEqualTo(context.applicationContext)
         assertThat(observedSurface).isEqualTo(target.surface)
-        assertThat(observedSurface?.dimensions).isEqualTo(Dimensions(348, 88))
+        assertThat(observedSurface?.dimensions).isEqualTo(GlanceSurfaceSize(348, 88))
     }
 
     @Test
@@ -664,7 +669,7 @@ class GlanceRemoteViewsComposerTest {
             TestTemplate::class.java,
             TemplateRenderer { _, _ -> RemoteViewsRenderOutput(expectedRemoteViews) },
         )
-        val target = RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(200, 100))
+        val target = RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(200, 100))
 
         val result = composer.compose(TestTemplate(), target)
 
@@ -687,7 +692,7 @@ class GlanceRemoteViewsComposerTest {
                 }
             },
         )
-        val target = RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(348, 88))
+        val target = RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(348, 88))
 
         val result = composer.compose(TestTemplate(), target)
 
@@ -695,7 +700,7 @@ class GlanceRemoteViewsComposerTest {
         assertThat(density).isEqualTo(2f)
         assertThat(remoteComposableInvoked).isTrue()
         assertThat(observedSurface).isEqualTo(target.surface)
-        assertThat(observedSurface?.dimensions).isEqualTo(Dimensions(348, 88))
+        assertThat(observedSurface?.dimensions).isEqualTo(GlanceSurfaceSize(348, 88))
 
         val actualParcelBytes = result.marshallParcel()
         val expectedSize = IntSize((348 * density).roundToInt(), (88 * density).roundToInt())
@@ -728,7 +733,7 @@ class GlanceRemoteViewsComposerTest {
             TestTemplate::class.java,
             remoteComposeRenderer { _, _ -> dpContent },
         )
-        val target = RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(348, 88))
+        val target = RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(348, 88))
 
         val result = composer.compose(TestTemplate(), target)
 
@@ -780,7 +785,7 @@ class GlanceRemoteViewsComposerTest {
             TestTemplate::class.java,
             remoteComposeRenderer { _, _ -> {} },
         )
-        val target = RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(200, 100))
+        val target = RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(200, 100))
 
         composer.compose(TestTemplate(), target)
     }
@@ -890,7 +895,7 @@ class GlanceRemoteViewsComposerTest {
     }
 
     private companion object {
-        val UNSPECIFIED = Dimensions(0, 0)
+        val UNSPECIFIED = GlanceSurfaceSize(0, 0)
 
         /**
          * Declared category that yields exactly one picker entry, keeping size assertions free of

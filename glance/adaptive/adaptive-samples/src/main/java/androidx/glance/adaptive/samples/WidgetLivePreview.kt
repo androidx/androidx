@@ -68,7 +68,7 @@ import androidx.glance.adaptive.appwidget.templates.quickactions.QuickActionsMat
 import androidx.glance.adaptive.appwidget.templates.track.TrackMatrixSelector
 import androidx.glance.adaptive.appwidget.templates.track.xr.XrTrackSelector
 import androidx.glance.adaptive.appwidget.templates.track.xr.XrTrackTemplateRenderer
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import androidx.glance.adaptive.core.templates.list.ListTemplate
 import androidx.glance.adaptive.core.templates.quickactions.QuickActionsTemplate
@@ -89,62 +89,63 @@ internal enum class WidgetPreviewPreset(
     @StringRes val chipLabelRes: Int,
     @StringRes val surfaceLabelRes: Int,
     val surface: AppWidgetSurface,
-    val dimensions: Dimensions,
+    val dimensions: GlanceSurfaceSize,
 ) {
     Home1x1(
         chipLabelRes = R.string.widget_preview_preset_1x1,
         surfaceLabelRes = R.string.widget_preview_surface_home,
         surface = AppWidgetSurface.MOBILE_HOME_SCREEN,
-        dimensions = Dimensions(widthDp = 88, heightDp = 88),
+        dimensions = GlanceSurfaceSize(widthDp = 88, heightDp = 88),
     ),
     Home2x2(
         chipLabelRes = R.string.widget_preview_preset_2x2,
         surfaceLabelRes = R.string.widget_preview_surface_home,
         surface = AppWidgetSurface.MOBILE_HOME_SCREEN,
-        dimensions = Dimensions(widthDp = 176, heightDp = 176),
+        dimensions = GlanceSurfaceSize(widthDp = 176, heightDp = 176),
     ),
     Home4x2(
         chipLabelRes = R.string.widget_preview_preset_4x2,
         surfaceLabelRes = R.string.widget_preview_surface_home,
         surface = AppWidgetSurface.MOBILE_HOME_SCREEN,
-        dimensions = Dimensions(widthDp = 348, heightDp = 132),
+        dimensions = GlanceSurfaceSize(widthDp = 348, heightDp = 132),
     ),
     Home4x3(
         chipLabelRes = R.string.widget_preview_preset_4x3,
         surfaceLabelRes = R.string.widget_preview_surface_home,
         surface = AppWidgetSurface.MOBILE_HOME_SCREEN,
-        dimensions = Dimensions(widthDp = 348, heightDp = 264),
+        dimensions = GlanceSurfaceSize(widthDp = 348, heightDp = 264),
     ),
     LockLinear(
         chipLabelRes = R.string.widget_preview_preset_lock_linear,
         surfaceLabelRes = R.string.widget_preview_surface_lock,
         surface = AppWidgetSurface.MOBILE_LOCK_SCREEN,
-        dimensions = Dimensions(widthDp = 176, heightDp = 24),
+        dimensions = GlanceSurfaceSize(widthDp = 176, heightDp = 24),
     ),
     LockMini(
         chipLabelRes = R.string.widget_preview_preset_lock_mini,
         surfaceLabelRes = R.string.widget_preview_surface_lock,
         surface = AppWidgetSurface.MOBILE_LOCK_SCREEN,
-        dimensions = Dimensions(widthDp = 56, heightDp = 56),
+        dimensions = GlanceSurfaceSize(widthDp = 56, heightDp = 56),
     ),
     XrCompact(
         chipLabelRes = R.string.widget_preview_preset_xr_compact,
         surfaceLabelRes = R.string.widget_preview_surface_xr,
         surface = AppWidgetSurface.XR,
-        dimensions = Dimensions(widthDp = 420, heightDp = 96),
+        dimensions = GlanceSurfaceSize(widthDp = 420, heightDp = 96),
     ),
     XrExpanded(
         chipLabelRes = R.string.widget_preview_preset_xr_expanded,
         surfaceLabelRes = R.string.widget_preview_surface_xr,
         surface = AppWidgetSurface.XR,
-        dimensions = Dimensions(widthDp = 420, heightDp = 136),
+        dimensions = GlanceSurfaceSize(widthDp = 420, heightDp = 136),
     ),
 }
 
 private sealed interface PreviewRenderState {
     data object Loading : PreviewRenderState
 
-    data class Ready(val remoteViews: RemoteViews, val dimensions: Dimensions) : PreviewRenderState
+    data class Ready(val remoteViews: RemoteViews, val dimensions: GlanceSurfaceSize) :
+        PreviewRenderState
 
     data class Error(val message: String?) : PreviewRenderState
 }
@@ -156,7 +157,7 @@ private sealed interface PreviewRenderState {
  *
  * [TrackMatrixSelector], [QuickActionsMatrixSelector], [ListMatrixSelector],
  * [RemoteViewsMatrixRenderer], [RemoteComposeMatrixRenderer], [AppWidgetSurface.withDimensions],
- * [Dimensions], [MatrixContent], and
+ * [GlanceSurfaceSize], [MatrixContent], and
  * [androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderOutput.toRemoteViews] are restricted
  * to the library group, so this is not a pattern external apps can copy: the sample uses them only
  * to preview templates and compare renderers side by side inside the demo app.
@@ -277,7 +278,7 @@ private data class PreviewRenderKey(
 @Composable
 private fun PreviewStage(
     surface: AppWidgetSurface,
-    dimensions: Dimensions,
+    dimensions: GlanceSurfaceSize,
     state: PreviewRenderState,
     onApplyError: (Exception) -> Unit,
 ) {
@@ -351,7 +352,7 @@ private fun PreviewStage(
 @Composable
 private fun RemoteViewsPreviewHost(
     remoteViews: RemoteViews,
-    dimensions: Dimensions,
+    dimensions: GlanceSurfaceSize,
     scale: Float,
     onApplyError: (Exception) -> Unit,
     modifier: Modifier = Modifier,
@@ -451,7 +452,7 @@ private suspend fun renderPreviewRemoteViews(
     context: Context,
     template: GlanceAdaptiveTemplate,
     surface: AppWidgetSurface,
-    dimensions: Dimensions,
+    dimensions: GlanceSurfaceSize,
     backend: WidgetBackend,
 ): RemoteViews {
     val sizedSurface = surface.withDimensions(dimensions)

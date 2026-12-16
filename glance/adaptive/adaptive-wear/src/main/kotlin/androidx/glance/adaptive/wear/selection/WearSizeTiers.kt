@@ -17,7 +17,7 @@
 package androidx.glance.adaptive.wear.selection
 
 import androidx.annotation.RestrictTo
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.selection.WidthTier
@@ -73,11 +73,13 @@ public object WearSizeTiers {
         from(widthDp.toFloat(), heightDp.toFloat(), surface)
 
     /** Resolves standardized [SizeTiers] given [dimensions] and target [surface]. */
-    public fun from(dimensions: Dimensions, surface: WearWidgetSurface): SizeTiers =
+    public fun from(dimensions: GlanceSurfaceSize, surface: WearWidgetSurface): SizeTiers =
         from(dimensions.widthDp.toFloat(), dimensions.heightDp.toFloat(), surface)
 }
 
 /** Resolves standardized [SizeTiers] for given [dimensions] on a [WearWidgetSurface]. */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public fun SizeTiers.Companion.from(dimensions: Dimensions, surface: WearWidgetSurface): SizeTiers =
-    WearSizeTiers.from(dimensions, surface)
+public fun SizeTiers.Companion.from(
+    dimensions: GlanceSurfaceSize,
+    surface: WearWidgetSurface,
+): SizeTiers = WearSizeTiers.from(dimensions, surface)

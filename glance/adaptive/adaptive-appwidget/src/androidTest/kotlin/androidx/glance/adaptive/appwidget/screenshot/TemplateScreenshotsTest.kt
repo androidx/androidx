@@ -28,7 +28,7 @@ import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderOutput
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.slots.Badge
 import androidx.glance.adaptive.core.slots.Ring
 import androidx.glance.adaptive.core.slots.TemplateText
@@ -158,7 +158,7 @@ class TemplateScreenshotsTest {
                 template = template,
                 renderer = renderer,
                 surface = AppWidgetSurface.XR,
-                dimensions = Dimensions(420, 96),
+                dimensions = GlanceSurfaceSize(420, 96),
                 backgroundColor = Color.BLACK,
             )
 
@@ -166,7 +166,7 @@ class TemplateScreenshotsTest {
         assertThat(bitmap.width).isEqualTo((420 * density.density).roundToInt())
         assertThat(bitmap.height).isEqualTo((96 * density.density).roundToInt())
         assertThat(drawnFor).isEqualTo(AppWidgetSurface.XR)
-        assertThat(drawnFor!!.dimensions).isEqualTo(Dimensions(420, 96))
+        assertThat(drawnFor!!.dimensions).isEqualTo(GlanceSurfaceSize(420, 96))
         assertThat(bitmap.getPixel(0, 0)).isEqualTo(Color.BLACK)
     }
 

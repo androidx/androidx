@@ -17,7 +17,7 @@
 package androidx.glance.adaptive.core.renderer
 
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.TestSurface
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import com.google.common.truth.Truth.assertThat
@@ -52,14 +52,14 @@ class ArchetypeRendererTest {
         assertThat(
                 renderer.render(
                     TestTemplate("Morning Run"),
-                    TestSurface("test_surface", Dimensions(200, 100)),
+                    TestSurface("test_surface", GlanceSurfaceSize(200, 100)),
                 )
             )
             .isEqualTo("Morning Run@200/WIDE")
         assertThat(
                 renderer.render(
                     TestTemplate("Morning Run"),
-                    TestSurface("test_surface", Dimensions(120, 100)),
+                    TestSurface("test_surface", GlanceSurfaceSize(120, 100)),
                 )
             )
             .isEqualTo("Morning Run@120/COMPACT")
@@ -77,7 +77,7 @@ class ArchetypeRendererTest {
 
         renderer.render(
             TestTemplate("Morning Run"),
-            TestSurface("test_surface", Dimensions(200, 100)),
+            TestSurface("test_surface", GlanceSurfaceSize(200, 100)),
         )
 
         assertThat(selections).isEqualTo(1)
@@ -103,7 +103,7 @@ class ArchetypeRendererTest {
                 observedSurface = surface
             }
         val template = TestTemplate("Morning Run")
-        val surface = TestSurface("test_surface", Dimensions(120, 100))
+        val surface = TestSurface("test_surface", GlanceSurfaceSize(120, 100))
 
         TemplateRenderer(recordingSelector, recordingRenderer).render(template, surface)
 

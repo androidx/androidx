@@ -28,7 +28,7 @@ import androidx.compose.remote.core.operations.layout.Container
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.capture.toCoreProfile
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.slots.Badge
 import androidx.glance.adaptive.core.slots.Graph
 import androidx.glance.adaptive.core.slots.Icon
@@ -75,7 +75,7 @@ class WearTrackTemplateRendererTest {
 
     @Test
     fun render_returnsWearWidgetRenderOutputWithoutComposing() {
-        val surface = WearWidgetSurface.SMALL.withDimensions(Dimensions(212, 64))
+        val surface = WearWidgetSurface.SMALL.withDimensions(GlanceSurfaceSize(212, 64))
         val output =
             WearTrackTemplateRenderer.render(
                 template,
@@ -89,7 +89,7 @@ class WearTrackTemplateRendererTest {
 
     @Test
     fun render_smallSurface_emitsRingPrimaryAndCaptionWithoutSupporting() = runTest {
-        val surface = WearWidgetSurface.SMALL.withDimensions(Dimensions(212, 64))
+        val surface = WearWidgetSurface.SMALL.withDimensions(GlanceSurfaceSize(212, 64))
         val document = captureWearDocument(template, surface)
 
         assertThat(document.mTextData.values).contains("11,056")
@@ -101,7 +101,7 @@ class WearTrackTemplateRendererTest {
     @Test
     fun render_largeSurfaceWithSupporting_emitsRingPrimaryAndJoinedSupportingWithoutCaption() =
         runTest {
-            val surface = WearWidgetSurface.LARGE.withDimensions(Dimensions(212, 124))
+            val surface = WearWidgetSurface.LARGE.withDimensions(GlanceSurfaceSize(212, 124))
             val document = captureWearDocument(template, surface)
 
             assertThat(document.mTextData.values).contains("11,056")
@@ -118,7 +118,7 @@ class WearTrackTemplateRendererTest {
             primary { text("11,056") }
             secondary { text("Steps") }
         }
-        val surface = WearWidgetSurface.LARGE.withDimensions(Dimensions(212, 124))
+        val surface = WearWidgetSurface.LARGE.withDimensions(GlanceSurfaceSize(212, 124))
         val document = captureWearDocument(noSupportingTemplate, surface)
 
         assertThat(document.mTextData.values).contains("11,056")
@@ -132,7 +132,7 @@ class WearTrackTemplateRendererTest {
             primary { text("11,056") }
             hero { barChart(listOf(ChartBar(0.6f), ChartBar(0.9f))) }
         }
-        val surface = WearWidgetSurface.LARGE.withDimensions(Dimensions(166, 96))
+        val surface = WearWidgetSurface.LARGE.withDimensions(GlanceSurfaceSize(166, 96))
         val document = captureWearDocument(barChartOnlyTemplate, surface)
 
         assertThat(document.mTextData.values).contains("11,056")
@@ -147,7 +147,7 @@ class WearTrackTemplateRendererTest {
                 primary = TemplateText("11,056"),
                 hero = Graph(values = floatListOf(0.5f, 0.8f)),
             )
-        val surface = WearWidgetSurface.SMALL.withDimensions(Dimensions(195, 64))
+        val surface = WearWidgetSurface.SMALL.withDimensions(GlanceSurfaceSize(195, 64))
         val document = captureWearDocument(iconTemplate, surface)
 
         assertThat(document.mTextData.values).contains("11,056")

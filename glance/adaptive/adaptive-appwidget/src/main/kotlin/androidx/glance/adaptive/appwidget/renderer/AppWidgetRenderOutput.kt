@@ -20,7 +20,7 @@ import android.content.Context
 import android.widget.RemoteViews
 import androidx.annotation.RestrictTo
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 
 /** Output produced by a [TemplateRenderer] for AppWidget surfaces. */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
@@ -29,14 +29,14 @@ public fun interface AppWidgetRenderOutput {
      * Builds [RemoteViews] for [context] and [dimensions].
      *
      * May run concurrently on background threads and multiple times per update for different
-     * placement sizes. Must handle `Dimensions(0, 0)` when no positive size is available.
+     * placement sizes. Must handle `GlanceSurfaceSize(0, 0)` when no positive size is available.
      *
      * @param context application [Context] used to build the [RemoteViews]
-     * @param dimensions target container [Dimensions] in dp
+     * @param dimensions target container [GlanceSurfaceSize] in dp
      * @return [RemoteViews] to deliver to the host
      */
     public suspend fun toRemoteViews(
         context: Context,
-        dimensions: Dimensions,
+        dimensions: GlanceSurfaceSize,
     ): RemoteViews
 }

@@ -25,7 +25,7 @@ import android.widget.RemoteViews
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.slots.Ring
 import androidx.glance.adaptive.core.slots.TemplateText
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
@@ -230,8 +230,10 @@ class WidgetTelemetryHandlerTest {
     fun ensureTelemetryOptions_forTrackTemplate_writesHasDroppedSlotsPerTargetSize() {
         bindWidget(710)
         bindWidget(711)
-        val compactTarget = RenderTarget(AppWidgetSurface.MOBILE_LOCK_SCREEN, Dimensions(168, 28))
-        val fullTarget = RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(348, 264))
+        val compactTarget =
+            RenderTarget(AppWidgetSurface.MOBILE_LOCK_SCREEN, GlanceSurfaceSize(168, 28))
+        val fullTarget =
+            RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(348, 264))
         val template =
             TrackTemplate(
                 leading = Ring(0.8f),
@@ -277,7 +279,8 @@ class WidgetTelemetryHandlerTest {
                 putBoolean(WidgetTelemetryHandler.OPTION_ADAPTIVE_WIDGET_CUSTOM_RENDERER, false)
             },
         )
-        val compactTarget = RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(88, 88))
+        val compactTarget =
+            RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(88, 88))
 
         handler.ensureTelemetryOptions(
             mapOf(compactTarget to listOf(712)),
@@ -300,7 +303,8 @@ class WidgetTelemetryHandlerTest {
     fun ensureTelemetryOptions_whenCustomRendererOverrideIsActive_skipsDroppedSlotTelemetry() {
         bindWidget(713)
         bindWidget(714)
-        val compactTarget = RenderTarget(AppWidgetSurface.MOBILE_LOCK_SCREEN, Dimensions(168, 28))
+        val compactTarget =
+            RenderTarget(AppWidgetSurface.MOBILE_LOCK_SCREEN, GlanceSurfaceSize(168, 28))
         val template =
             TrackTemplate(
                 leading = Ring(0.8f),
@@ -368,8 +372,10 @@ class WidgetTelemetryHandlerTest {
     fun ensureTelemetryOptions_customRendererOnLockScreenOnly_reportsItPerSurface() {
         bindWidget(715)
         bindWidget(716)
-        val lockTarget = RenderTarget(AppWidgetSurface.MOBILE_LOCK_SCREEN, Dimensions(168, 28))
-        val homeTarget = RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(88, 88))
+        val lockTarget =
+            RenderTarget(AppWidgetSurface.MOBILE_LOCK_SCREEN, GlanceSurfaceSize(168, 28))
+        val homeTarget =
+            RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(88, 88))
         registerCustomTrackRenderer(AppWidgetSurface.MOBILE_LOCK_SCREEN)
 
         handler.ensureTelemetryOptions(
@@ -409,7 +415,8 @@ class WidgetTelemetryHandlerTest {
     @Test
     fun ensureTelemetryOptions_afterUnregisteringCustomRenderer_reportsBuiltInLayoutAgain() {
         bindWidget(717)
-        val lockTarget = RenderTarget(AppWidgetSurface.MOBILE_LOCK_SCREEN, Dimensions(168, 28))
+        val lockTarget =
+            RenderTarget(AppWidgetSurface.MOBILE_LOCK_SCREEN, GlanceSurfaceSize(168, 28))
         registerCustomTrackRenderer(AppWidgetSurface.MOBILE_LOCK_SCREEN)
         handler.ensureTelemetryOptions(
             mapOf(lockTarget to listOf(717)),
@@ -444,7 +451,8 @@ class WidgetTelemetryHandlerTest {
     fun ensureTelemetryOptions_whenOnlyCustomRendererChanges_updatesOptions() {
         bindWidget(718)
         // At this size the built-in layout drops no slots, so only the custom renderer key changes.
-        val fullTarget = RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(348, 264))
+        val fullTarget =
+            RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(348, 264))
         handler.ensureTelemetryOptions(
             mapOf(fullTarget to listOf(718)),
             droppingTrackTemplate(),
@@ -586,8 +594,10 @@ class WidgetTelemetryHandlerTest {
     private companion object {
         const val TEST_PROVIDER_CLASS = "androidx.glance.adaptive.appwidget.TestProvider"
 
-        val HOME_SCREEN_TARGET = RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(0, 0))
-        val LOCK_SCREEN_TARGET = RenderTarget(AppWidgetSurface.MOBILE_LOCK_SCREEN, Dimensions(0, 0))
+        val HOME_SCREEN_TARGET =
+            RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(0, 0))
+        val LOCK_SCREEN_TARGET =
+            RenderTarget(AppWidgetSurface.MOBILE_LOCK_SCREEN, GlanceSurfaceSize(0, 0))
         const val CUSTOM_WIDGET = "custom_widget"
     }
 }

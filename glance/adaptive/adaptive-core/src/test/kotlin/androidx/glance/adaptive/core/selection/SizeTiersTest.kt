@@ -69,29 +69,29 @@ class SizeTiersTest {
     }
 
     @Test
-    fun dimensions_equalsHashCodeToString() {
-        val dim1 = Dimensions(100, 200)
-        val dim2 = Dimensions(100, 200)
-        val dimDiff = Dimensions(100, 300)
+    fun glanceSurfaceSize_equalsHashCodeToString() {
+        val dim1 = GlanceSurfaceSize(100, 200)
+        val dim2 = GlanceSurfaceSize(100, 200)
+        val dimDiff = GlanceSurfaceSize(100, 300)
 
         assertThat(dim1).isEqualTo(dim2)
         assertThat(dim1.hashCode()).isEqualTo(dim2.hashCode())
         assertThat(dim1).isNotEqualTo(dimDiff)
-        assertThat(dim1.toString()).isEqualTo("Dimensions(widthDp=100, heightDp=200)")
+        assertThat(dim1.toString()).isEqualTo("GlanceSurfaceSize(widthDp=100, heightDp=200)")
     }
 
     @Test
-    fun dimensions_zeroValues_areAllowed() {
-        val zero = Dimensions(0, 0)
+    fun glanceSurfaceSize_zeroValues_areAllowed() {
+        val zero = GlanceSurfaceSize(0, 0)
 
         assertThat(zero.widthDp).isEqualTo(0)
         assertThat(zero.heightDp).isEqualTo(0)
     }
 
     @Test
-    fun dimensions_negativeWidthOrHeight_throwsIllegalArgumentException() {
-        assertThrows(IllegalArgumentException::class.java) { Dimensions(-1, 100) }
-        assertThrows(IllegalArgumentException::class.java) { Dimensions(100, -1) }
+    fun glanceSurfaceSize_negativeWidthOrHeight_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException::class.java) { GlanceSurfaceSize(-1, 100) }
+        assertThrows(IllegalArgumentException::class.java) { GlanceSurfaceSize(100, -1) }
     }
 
     @Test
@@ -125,7 +125,7 @@ class SizeTiersTest {
 
     @Test
     fun sizeTiers_from_baselineDimensions() {
-        val tiers = SizeTiers.from(Dimensions(180, 150))
+        val tiers = SizeTiers.from(GlanceSurfaceSize(180, 150))
         assertThat(tiers.width).isEqualTo(WidthTier.W2)
         assertThat(tiers.height).isEqualTo(HeightTier.H2)
     }

@@ -20,7 +20,7 @@ import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.runtime.Composable
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import androidx.glance.adaptive.core.templates.list.ListTemplate
 import androidx.glance.adaptive.core.templates.quickactions.QuickActionsTemplate
@@ -98,7 +98,7 @@ class WearTemplateRegistryTest {
             val output =
                 WearTemplateRegistry.render(
                     template,
-                    targetSurface.withDimensions(Dimensions(166, 60)),
+                    targetSurface.withDimensions(GlanceSurfaceSize(166, 60)),
                 )
             assertThat(output.background).isNull()
         }
@@ -123,13 +123,13 @@ class WearTemplateRegistryTest {
         )
 
         val dummy = DummyTemplate("Test")
-        val placed = surface.withDimensions(dimensions = Dimensions(180, 120))
+        val placed = surface.withDimensions(dimensions = GlanceSurfaceSize(180, 120))
 
         val output = WearTemplateRegistry.render(dummy, placed)
 
         assertThat(observedTemplate).isSameInstanceAs(dummy)
         assertThat(observedSurface).isEqualTo(surface)
-        assertThat(observedSurface?.dimensions).isEqualTo(Dimensions(180, 120))
+        assertThat(observedSurface?.dimensions).isEqualTo(GlanceSurfaceSize(180, 120))
         assertThat(observedSurface?.containerType).isEqualTo(ContainerInfo.CONTAINER_TYPE_LARGE)
         assertThat(output.content).isSameInstanceAs(expectedContent)
         assertThat(output.background).isNull()
@@ -155,7 +155,7 @@ class WearTemplateRegistryTest {
 
         WearTemplateRegistry.render(
             DummyTemplate("Test"),
-            surface.withDimensions(Dimensions(190, 120)),
+            surface.withDimensions(GlanceSurfaceSize(190, 120)),
         )
 
         assertThat(observedArchetype).isEqualTo(DummyArchetype.LARGE_CARD)
@@ -183,7 +183,7 @@ class WearTemplateRegistryTest {
 
         WearTemplateRegistry.render(
             DummyTemplate("Test"),
-            surface.withDimensions(Dimensions(180, 100)),
+            surface.withDimensions(GlanceSurfaceSize(180, 100)),
         )
 
         assertThat(firstCalls).isEqualTo(0)
@@ -194,7 +194,7 @@ class WearTemplateRegistryTest {
     fun render_unregistered_throwsException() {
         WearTemplateRegistry.render(
             DummyTemplate("Unregistered"),
-            surface.withDimensions(Dimensions(180, 100)),
+            surface.withDimensions(GlanceSurfaceSize(180, 100)),
         )
     }
 
@@ -216,12 +216,12 @@ class WearTemplateRegistryTest {
         val largeOutput =
             WearTemplateRegistry.render(
                 DummyTemplate("Test"),
-                WearWidgetSurface.LARGE.withDimensions(Dimensions(180, 100)),
+                WearWidgetSurface.LARGE.withDimensions(GlanceSurfaceSize(180, 100)),
             )
         val smallOutput =
             WearTemplateRegistry.render(
                 DummyTemplate("Test"),
-                WearWidgetSurface.SMALL.withDimensions(Dimensions(140, 80)),
+                WearWidgetSurface.SMALL.withDimensions(GlanceSurfaceSize(140, 80)),
             )
 
         assertThat(largeOutput.content).isSameInstanceAs(defaultContent)
@@ -253,25 +253,25 @@ class WearTemplateRegistryTest {
         val customLargeOutput =
             WearTemplateRegistry.render(
                 DummyTemplate("Test"),
-                WearWidgetSurface.LARGE.withDimensions(Dimensions(180, 100)),
+                WearWidgetSurface.LARGE.withDimensions(GlanceSurfaceSize(180, 100)),
                 widgetName = "custom_widget",
             )
         val customSmallOutput =
             WearTemplateRegistry.render(
                 DummyTemplate("Test"),
-                WearWidgetSurface.SMALL.withDimensions(Dimensions(140, 80)),
+                WearWidgetSurface.SMALL.withDimensions(GlanceSurfaceSize(140, 80)),
                 widgetName = "custom_widget",
             )
         val defaultWidgetOutput =
             WearTemplateRegistry.render(
                 DummyTemplate("Test"),
-                WearWidgetSurface.LARGE.withDimensions(Dimensions(180, 100)),
+                WearWidgetSurface.LARGE.withDimensions(GlanceSurfaceSize(180, 100)),
                 widgetName = "other_widget",
             )
         val otherTemplateOnCustomWidgetOutput =
             WearTemplateRegistry.render(
                 OtherTemplate("Other"),
-                WearWidgetSurface.LARGE.withDimensions(Dimensions(180, 100)),
+                WearWidgetSurface.LARGE.withDimensions(GlanceSurfaceSize(180, 100)),
                 widgetName = "custom_widget",
             )
 

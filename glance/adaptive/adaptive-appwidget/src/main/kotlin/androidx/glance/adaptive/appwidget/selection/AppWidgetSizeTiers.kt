@@ -17,7 +17,7 @@
 package androidx.glance.adaptive.appwidget.selection
 
 import androidx.annotation.RestrictTo
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.selection.WidthTier
@@ -84,13 +84,13 @@ public object AppWidgetSizeTiers {
         from(widthDp.toFloat(), heightDp.toFloat(), surface)
 
     /** Resolves standardized [SizeTiers] given [dimensions] and target [surface]. */
-    public fun from(dimensions: Dimensions, surface: AppWidgetSurface): SizeTiers =
+    public fun from(dimensions: GlanceSurfaceSize, surface: AppWidgetSurface): SizeTiers =
         from(dimensions.widthDp.toFloat(), dimensions.heightDp.toFloat(), surface)
 }
 
 /** Resolves standardized [SizeTiers] for given [dimensions] on an [AppWidgetSurface]. */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun SizeTiers.Companion.from(
-    dimensions: Dimensions,
+    dimensions: GlanceSurfaceSize,
     surface: AppWidgetSurface,
 ): SizeTiers = AppWidgetSizeTiers.from(dimensions, surface)

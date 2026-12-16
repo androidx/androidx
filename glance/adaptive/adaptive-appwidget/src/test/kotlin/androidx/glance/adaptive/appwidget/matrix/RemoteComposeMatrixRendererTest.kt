@@ -43,7 +43,7 @@ import androidx.glance.adaptive.appwidget.templates.track.TrackMatrixSelector
 import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
 import androidx.glance.adaptive.core.action.GlanceAdaptiveActionCallback
 import androidx.glance.adaptive.core.renderer.ArchetypeRenderer
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.slots.Badge
 import androidx.glance.adaptive.core.slots.ChartLabel
 import androidx.glance.adaptive.core.slots.ContainedRing
@@ -96,7 +96,7 @@ class RemoteComposeMatrixRendererTest {
                     ),
             )
 
-        val rendered = render(content, Dimensions(348, 264))
+        val rendered = render(content, GlanceSurfaceSize(348, 264))
         assertThat(rendered.texts())
             .containsAtLeast("11,056", "Steps", "7 Day Avg", "13,843", "55%", "1,982 Cal", "Z2")
 
@@ -132,7 +132,7 @@ class RemoteComposeMatrixRendererTest {
                 actions = listOf(null, TemplateText("1,982 Cal")),
             )
 
-        val rendered = render(twoActionsWithNullFirst, Dimensions(260, 140))
+        val rendered = render(twoActionsWithNullFirst, GlanceSurfaceSize(260, 140))
         val cardChildren = rendered.cardColumn().layoutChildren()
         // Header + weighted spacer + action row = 3 children.
         assertThat(cardChildren).hasSize(3)
@@ -151,7 +151,7 @@ class RemoteComposeMatrixRendererTest {
                     primary = TemplateText("11,056"),
                     actions = listOf(TemplateText("55%")),
                 ),
-                Dimensions(176, 132),
+                GlanceSurfaceSize(176, 132),
             )
         val singleRow = singleAction.cardColumn().layoutChildren().last()
         val centeredItem = singleRow.layoutChildren().single()
@@ -167,14 +167,14 @@ class RemoteComposeMatrixRendererTest {
                     leading = Ring(progress = 0.55f, icon = TEST_VECTOR_GLYPH),
                     primary = TemplateText("11,056"),
                 ),
-                Dimensions(176, 120),
+                GlanceSurfaceSize(176, 120),
             )
         // Content box is 120 - 32 = 88 dp tall; 56 dp header centers at y = 16 dp inside it.
         val header = headerOnly.cardColumn().layoutChildren().single()
         assertThat(header.y).isWithin(1f).of(16.dpToPx(context))
         assertThat(header.y + header.height).isWithin(1f).of((88 - 16).dpToPx(context))
 
-        val empty = render(MatrixCardContent(), Dimensions(176, 88))
+        val empty = render(MatrixCardContent(), GlanceSurfaceSize(176, 88))
         assertThat(empty.cardColumn().layoutChildren()).isEmpty()
     }
 
@@ -193,7 +193,7 @@ class RemoteComposeMatrixRendererTest {
                             action = GlanceAdaptiveAction.DeeplinkAction(Uri.parse("app://action")),
                         ),
                 ),
-                Dimensions(88, 176),
+                GlanceSurfaceSize(88, 176),
             )
         val headerChildren = stacked.cardColumn().layoutChildren().single().layoutChildren()
         // Leading + 8dp spacer + primary + 8dp spacer + secondary = 5 children; trailing dropped.
@@ -205,7 +205,7 @@ class RemoteComposeMatrixRendererTest {
         val missingPrimary =
             render(
                 MatrixCardContent(secondary = TemplateText("Steps")),
-                Dimensions(88, 132),
+                GlanceSurfaceSize(88, 132),
             )
         val missingPrimaryChildren =
             missingPrimary.cardColumn().layoutChildren().single().layoutChildren()
@@ -249,7 +249,7 @@ class RemoteComposeMatrixRendererTest {
             )
 
         // Default renderer: deeplink is tappable (1 PendingIntent), callbacks are inert.
-        val unnamed = render(interactiveCard, Dimensions(344, 264))
+        val unnamed = render(interactiveCard, GlanceSurfaceSize(344, 264))
         assertThat(unnamed.texts()).containsAtLeast("11,056", "Steps today")
         assertThat(unnamed.captured.pendingIntents.size).isEqualTo(1)
         assertThat(shadowOf(unnamed.captured.pendingIntents[0]!!).savedIntent.dataString)
@@ -272,7 +272,7 @@ class RemoteComposeMatrixRendererTest {
         val named =
             render(
                 interactiveCard,
-                Dimensions(344, 264),
+                GlanceSurfaceSize(344, 264),
                 renderer = RemoteComposeMatrixRenderer.forWidget("track_steps"),
             )
         assertThat(named.captured.pendingIntents.size).isEqualTo(2)
@@ -284,7 +284,7 @@ class RemoteComposeMatrixRendererTest {
         val heroOnly =
             render(
                 MatrixCardContent(hero = Graph(values = floatListOf(0.5f, 1.0f))),
-                Dimensions(176, 132),
+                GlanceSurfaceSize(176, 132),
             )
         val cardChildren = heroOnly.cardColumn().layoutChildren()
         val heroBox = cardChildren.single()
@@ -304,7 +304,7 @@ class RemoteComposeMatrixRendererTest {
                         sensitiveReplacement = "--",
                     )
                 ),
-                Dimensions(120, 88),
+                GlanceSurfaceSize(120, 88),
                 surface = AppWidgetSurface.MOBILE_LOCK_SCREEN,
             )
         val ringCircle = ringBulb.firstLayoutChild().layoutChildren().single()
@@ -321,7 +321,7 @@ class RemoteComposeMatrixRendererTest {
                         action = GlanceAdaptiveAction.DeeplinkAction(Uri.parse("app://quick")),
                     )
                 ),
-                Dimensions(56, 56),
+                GlanceSurfaceSize(56, 56),
                 surface = AppWidgetSurface.MOBILE_LOCK_SCREEN,
             )
         val buttonCircle = buttonBulb.firstLayoutChild().layoutChildren().single()
@@ -354,11 +354,11 @@ class RemoteComposeMatrixRendererTest {
 
         for (dimensions in
             listOf(
-                Dimensions(88, 88), // W1H1 bulb
-                Dimensions(88, 176), // W1H3 stacked card
-                Dimensions(176, 88), // W2H1 row header card
-                Dimensions(260, 140), // W3H2 header + 2 actions
-                Dimensions(348, 264), // W4H4 full card with captioned graph + 3 actions
+                GlanceSurfaceSize(88, 88), // W1H1 bulb
+                GlanceSurfaceSize(88, 176), // W1H3 stacked card
+                GlanceSurfaceSize(176, 88), // W2H1 row header card
+                GlanceSurfaceSize(260, 140), // W3H2 header + 2 actions
+                GlanceSurfaceSize(348, 264), // W4H4 full card with captioned graph + 3 actions
             )) {
             val sized = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(dimensions)
             val matrix = TrackMatrixSelector.select(template, sized)
@@ -377,7 +377,7 @@ class RemoteComposeMatrixRendererTest {
             )
 
         val rendered =
-            render(MatrixCardContent(), Dimensions(176, 88), captureContext = captureContext)
+            render(MatrixCardContent(), GlanceSurfaceSize(176, 88), captureContext = captureContext)
         val theme = checkNotNull(rendered.document.themedColors).single()
         assertThat(theme.mLightModeFallback).isEqualTo(priorWallpaperBackground)
         val expectedBackground = context.getColor(android.R.color.system_accent2_50)
@@ -407,7 +407,7 @@ class RemoteComposeMatrixRendererTest {
         val rendered =
             render(
                 MatrixCardContent(primary = TemplateText("\u2588\u2588\u2588\u2588")),
-                Dimensions(176, 88),
+                GlanceSurfaceSize(176, 88),
                 captureContext = wallpaperContext,
                 playbackContext = wallpaperContext,
             )
@@ -433,14 +433,14 @@ class RemoteComposeMatrixRendererTest {
                 headerHorizontalPadding = 12.dp,
             )
 
-        val h1 = render(padded, Dimensions(176, 88))
+        val h1 = render(padded, GlanceSurfaceSize(176, 88))
         val h1Children = h1.cardColumn().layoutChildren().single().layoutChildren()
         val h1Trailing = h1Children.last()
         assertThat(h1Trailing.width).isWithin(1f).of(40.dpToPx(context))
         assertThat(h1Trailing.height).isWithin(1f).of(24.dpToPx(context))
 
-        val h2Padded = render(padded, Dimensions(176, 132))
-        val h2Unpadded = render(unpadded, Dimensions(176, 132))
+        val h2Padded = render(padded, GlanceSurfaceSize(176, 132))
+        val h2Unpadded = render(unpadded, GlanceSurfaceSize(176, 132))
         val h2PaddedChildren = h2Padded.cardColumn().layoutChildren().single().layoutChildren()
         val h2UnpaddedChildren = h2Unpadded.cardColumn().layoutChildren().single().layoutChildren()
         val h2Trailing = h2PaddedChildren.last()
@@ -460,7 +460,7 @@ class RemoteComposeMatrixRendererTest {
                     compactHeader = true,
                     stackHeaderInNarrowWidth = false,
                 ),
-                Dimensions(88, 88),
+                GlanceSurfaceSize(88, 88),
             )
         val w1Trailing = w1.cardColumn().layoutChildren().single().layoutChildren().last()
         assertThat(w1Trailing.width).isWithin(1f).of(24.dpToPx(context))
@@ -474,7 +474,7 @@ class RemoteComposeMatrixRendererTest {
                 leading = Ring(progress = 0.78f, icon = TEST_VECTOR_GLYPH),
                 primary = TemplateText("11,056", sensitiveReplacement = "--"),
             )
-        val dimensions = Dimensions(176, 56)
+        val dimensions = GlanceSurfaceSize(176, 56)
         val sized = AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(dimensions)
         val matrix = TrackMatrixSelector.select(template, sized)
         val rendered = render(matrix, dimensions, surface = AppWidgetSurface.MOBILE_LOCK_SCREEN)
@@ -500,7 +500,7 @@ class RemoteComposeMatrixRendererTest {
                     compactTrailingPill = true,
                     padding = 12.dp,
                 ),
-                Dimensions(176, 132),
+                GlanceSurfaceSize(176, 132),
             )
         val headerRow = rendered.cardColumn().layoutChildren().single()
         val trailingTarget = headerRow.layoutChildren().last()
@@ -543,7 +543,7 @@ class RemoteComposeMatrixRendererTest {
         val rendered =
             render(
                 content,
-                Dimensions(264, 220),
+                GlanceSurfaceSize(264, 220),
                 renderer = RemoteComposeMatrixRenderer.forWidget("list_widget"),
             )
         assertThat(rendered.texts()).containsAtLeast("Today", "Team Sync", "10:00", "Send notes")
@@ -585,7 +585,7 @@ class RemoteComposeMatrixRendererTest {
 
         // W3 x H4 (264 x 240): full 4-action rail is visible, header is hidden, and shared
         // action[0] between rail and live-revealed header pill is deduplicated to 4 intents.
-        val rendered = render(content, Dimensions(264, 240))
+        val rendered = render(content, GlanceSurfaceSize(264, 240))
         assertThat(rendered.captured.pendingIntents.size).isEqualTo(4)
         assertThat(rendered.texts()).contains("Material Next")
         assertThat(rendered.texts()).doesNotContain("Keep")
@@ -653,7 +653,7 @@ class RemoteComposeMatrixRendererTest {
                 padding = 12.dp,
             )
 
-        val rendered = render(content, Dimensions(176, 176))
+        val rendered = render(content, GlanceSurfaceSize(176, 176))
         assertThat(rendered.texts()).containsAtLeast("Morning Brief", "Yosemite")
         assertThat(rendered.semanticsDescriptions()).containsExactly("Refresh")
 
@@ -689,7 +689,7 @@ class RemoteComposeMatrixRendererTest {
                 padding = 12.dp,
                 slotSpacing = 8.dp,
             )
-        val trailingOnlyRendered = render(trailingOnly, Dimensions(176, 176))
+        val trailingOnlyRendered = render(trailingOnly, GlanceSurfaceSize(176, 176))
         val cardColumn = trailingOnlyRendered.firstLayoutChild().layoutChildren().single()
         assertThat(trailingOnlyRendered.semanticsDescriptions()).containsExactly("Refresh")
         assertThat(cardColumn.layoutChildren()).hasSize(2)
@@ -709,7 +709,7 @@ class RemoteComposeMatrixRendererTest {
                     )
             )
         val rendered =
-            render(bulb, Dimensions(56, 56), surface = AppWidgetSurface.MOBILE_LOCK_SCREEN)
+            render(bulb, GlanceSurfaceSize(56, 56), surface = AppWidgetSurface.MOBILE_LOCK_SCREEN)
         assertThat(rendered.captured.bytes).isNotEmpty()
     }
 
@@ -720,13 +720,13 @@ class RemoteComposeMatrixRendererTest {
         val rounded =
             render(
                 MatrixCardContent(),
-                Dimensions(176, 88),
+                GlanceSurfaceSize(176, 88),
                 captureContext = contextWithSystemBackgroundRadius(24f * density),
             )
         val sharp =
             render(
                 MatrixCardContent(),
-                Dimensions(176, 88),
+                GlanceSurfaceSize(176, 88),
                 captureContext = contextWithSystemBackgroundRadius(1f * density),
             )
         val expectedBackground = context.getColor(android.R.color.system_accent2_50)
@@ -738,7 +738,7 @@ class RemoteComposeMatrixRendererTest {
 
     private suspend fun render(
         content: MatrixContent,
-        dimensions: Dimensions,
+        dimensions: GlanceSurfaceSize,
         surface: AppWidgetSurface = AppWidgetSurface.MOBILE_HOME_SCREEN,
         captureContext: Context = context,
         playbackContext: Context = context,
