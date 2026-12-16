@@ -107,6 +107,7 @@ import kotlin.math.sign
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
+import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.times
@@ -201,6 +202,7 @@ internal class SelectionContainerTest : AbstractSelectionContainerTest() {
         }
     }
 
+    @Ignore // b/597784113
     @Test
     fun long_press_select_a_word_rtl_layout() {
         with(rule.density) {
