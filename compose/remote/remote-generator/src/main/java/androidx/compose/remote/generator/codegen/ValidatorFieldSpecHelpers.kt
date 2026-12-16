@@ -16,25 +16,226 @@
 
 package androidx.compose.remote.generator.codegen
 
+import androidx.compose.remote.generator.OperationSchema
 import androidx.compose.remote.generator.SchemaBitField
+import androidx.compose.remote.generator.SchemaExpandedField
 import androidx.compose.remote.generator.SchemaField
 import androidx.compose.remote.generator.SchemaFieldValidation
 import androidx.compose.remote.generator.SchemaIdUse
 import androidx.compose.remote.generator.SchemaValidatorBitRange
 import androidx.compose.remote.generator.VALID_ID_ENCODINGS
+import androidx.compose.remote.generator.VALID_ID_KINDS
 import androidx.compose.remote.generator.VALID_ID_SCOPES
 import androidx.compose.remote.generator.VALID_ID_USE_KINDS
 import androidx.compose.remote.generator.VALID_NESTED_CONTENTS
+import androidx.compose.remote.generator.VALID_READER_ID_CALLS
 import androidx.compose.remote.generator.codegen.KotlinValidatorTablesGenerator.Companion.CANONICAL_NAN_BITS
 import androidx.compose.remote.generator.codegen.KotlinValidatorTablesGenerator.Companion.formatValueDomain
+import androidx.compose.remote.generator.codegen.KotlinValidatorTablesGenerator.Companion.hexLiteral
+import com.squareup.kotlinpoet.CodeBlock
 
 /**
- * Resolves field-level validator specification fragments (bit ranges, ID uses, limits, counts, and
- * nested content) for [KotlinValidatorTablesGenerator].
+ * Formats field-level validator specification fragments (bit ranges, ID uses, limits, counts,
+ * nested content, expanded conditional fields, and paint-operation IDs) for
+ * [KotlinValidatorTablesGenerator].
  */
 internal class ValidatorFieldSpecHelpers(
-    private val conditionCompiler: ValidatorConditionCompiler
+    private val schema: OperationSchema,
+    private val conditionCompiler: ValidatorConditionCompiler,
 ) {
+
+    /**
+     * Emits one branch of an expanded union field, inheriting and simplifying parent `presentIf`.
+     */
+    fun emitExpandedField(
+        body: CodeBlock.Builder,
+        ef: SchemaExpandedField,
+        parentPresentIf: String?,
+        parentCompiled: CompiledCondition?,
+        priorScalarFields: List<SchemaField>,
+        priorBitIndex: Map<String, BitOwner>,
+        allScalarFields: List<SchemaField>,
+        allBitIndex: Map<String, BitOwner>,
+    ) {
+        val presentIfExpr =
+            resolveExpandedPresentIf(
+                parentPresentIf = parentPresentIf,
+                parentCompiled = parentCompiled,
+                childPresentIf = ef.presentIf,
+                priorScalarFields = priorScalarFields,
+                priorBitIndex = priorBitIndex,
+            )
+        val idUses = buildList {
+            if (ef.idUse != null && ef.idUse.role != "NONE") {
+                add(formatSchemaIdUse(ef.idUse, null, null, allScalarFields, allBitIndex))
+            }
+            for (u in ef.idUses) {
+                if (u.role != "NONE") {
+                    add(formatSchemaIdUse(u, null, null, allScalarFields, allBitIndex))
+                }
+            }
+        }
+        val domainExpr = ef.domain?.let { formatValueDomain(it) }
+        val limitExpr = ef.limit?.takeIf { it != "NONE" }?.let { "LimitKey.$it" }
+        val namedArgs = mutableListOf<String>()
+        when (ef.type) {
+            "float_or_id" -> {
+                check(ef.readerIdCall == null) {
+                    "Expanded float_or_id field '${ef.name}' does not support readerIdCall"
+                }
+                if (limitExpr != null) namedArgs.add("limit = $limitExpr")
+                if (presentIfExpr != null) namedArgs.add("presentIf = $presentIfExpr")
+                if (idUses.size == 1) namedArgs.add("id = ${idUses.first()}")
+                else if (idUses.size > 1)
+                    namedArgs.add("ids = listOf(${idUses.joinToString(", ")})")
+                if (domainExpr != null) namedArgs.add("domain = $domainExpr")
+                body.addFieldCall("floatOrId", ef.name, namedArgs)
+            }
+            "int" -> {
+                if (idUses.size == 1) namedArgs.add("id = ${idUses.first()}")
+                else if (idUses.size > 1)
+                    namedArgs.add("ids = listOf(${idUses.joinToString(", ")})")
+                if (domainExpr != null) namedArgs.add("domain = $domainExpr")
+                if (limitExpr != null) namedArgs.add("limit = $limitExpr")
+                if (presentIfExpr != null) namedArgs.add("presentIf = $presentIfExpr")
+                if (ef.readerIdCall != null) {
+                    check(ef.readerIdCall in VALID_READER_ID_CALLS) {
+                        "Unknown ReaderIdCall '${ef.readerIdCall}' on expanded field '${ef.name}'"
+                    }
+                    namedArgs.add("reader = ReaderIdCall.${ef.readerIdCall}")
+                }
+                body.addFieldCall("int", ef.name, namedArgs)
+            }
+            else -> error("Unsupported expanded field type '${ef.type}' on '${ef.name}'")
+        }
+    }
+
+    /** Emits a packed paint-operation ID using `idEncoding` masks to split ID vs variable deref. */
+    fun emitPaintOperationId(
+        body: CodeBlock.Builder,
+        field: SchemaField,
+        v: SchemaFieldValidation,
+        presentIfExpr: String?,
+        allScalarFields: List<SchemaField>,
+        allBitIndex: Map<String, BitOwner>,
+    ) {
+        val kind = checkNotNull(v.paintOperationIdKind)
+        check(kind in VALID_ID_KINDS) {
+            "Unknown paintOperationIdKind '$kind' on '${field.name}'"
+        }
+        val unsupported = buildList {
+            if (v.wireType != null && v.wireType != "int") add("wireType")
+            if (v.domain != null) add("domain")
+            if (v.requiredValues != null) add("requiredValues")
+            if (v.bits != null) add("bits")
+            if (v.reservedMask != null) add("reservedMask")
+            if (v.limit != null) add("limit")
+            if (v.readerIdCall != null) add("readerIdCall")
+            if (v.idUse != null) add("idUse")
+            if (v.idUses.isNotEmpty()) add("idUses")
+            if (v.nestedContent != null) add("nestedContent")
+            if (v.minimumCount != null) add("minimumCount")
+            if (v.minimumLength != null) add("minimumLength")
+            if (v.tooShortNote != null) add("tooShortNote")
+            if (v.signedLength) add("signedLength")
+            if (field.bits != null) add("field.bits")
+            if (field.mustBeZeroBits != null) add("mustBeZeroBits")
+        }
+        check(unsupported.isEmpty()) {
+            "paintOperationId field '${field.name}' does not support " +
+                unsupported.joinToString(", ")
+        }
+        val idEncoding =
+            checkNotNull(schema.idEncoding) {
+                "Missing idEncoding in operations.json (required for paintOperationId on '${field.name}')"
+            }
+        val ptrDereference = idEncoding.ptrDereference
+        check(ptrDereference != 0 && ptrDereference.countOneBits() == 1) {
+            "idEncoding.ptrDereference must be a single-bit mask, found ${hexLiteral(ptrDereference)}"
+        }
+        val derefLowBit = ptrDereference.countTrailingZeroBits()
+        val valueMask = idEncoding.valueMask
+        val valueBitCount = valueMask.countOneBits()
+        val expectedValueMask = if (valueBitCount == 32) -1 else (1 shl valueBitCount) - 1
+        check(valueMask != 0 && valueMask == expectedValueMask) {
+            "idEncoding.valueMask must be a contiguous low-bit mask, found ${hexLiteral(valueMask)}"
+        }
+        check((ptrDereference and valueMask) == 0) {
+            "idEncoding.ptrDereference (${hexLiteral(ptrDereference)}) and valueMask " +
+                "(${hexLiteral(valueMask)}) must not overlap"
+        }
+        val derefHex = hexLiteral(ptrDereference)
+        val hasDerefBit = "idWhenMasked(\"${field.name}\", $derefHex, $derefHex)"
+        val isVarExpr =
+            if (v.paintOperationIdAlsoDereferencedBy != null) {
+                val extra =
+                    conditionCompiler.compileCondition(
+                        v.paintOperationIdAlsoDereferencedBy,
+                        allScalarFields,
+                        allBitIndex,
+                        forIdUse = true,
+                    )
+                check(!extra.isNegated) {
+                    "Cannot combine negated paintOperationIdAlsoDereferencedBy condition " +
+                        "'${v.paintOperationIdAlsoDereferencedBy}' with 'or' on '${field.name}'"
+                }
+                "($hasDerefBit or ${extra.code})"
+            } else {
+                hasDerefBit
+            }
+        val negatedVarExpr =
+            if (conditionCompiler.isSingleParenGroup(isVarExpr)) "!$isVarExpr" else "!($isVarExpr)"
+        val mainUseArgs = mutableListOf("kind = IdKind.$kind")
+        if (v.paintOperationIdAbsent != null) {
+            mainUseArgs.add("absent = ${formatAbsentValue(v.paintOperationIdAbsent)}")
+        }
+        if (v.paintOperationIdDereferenced) {
+            mainUseArgs.add("isDereferenced = true")
+        }
+        mainUseArgs.add("onlyIf = $negatedVarExpr")
+        val mainFn = if (v.paintOperationIdMutates) "mutates" else "references"
+        val mainUse = "$mainFn(${mainUseArgs.joinToString(", ")})"
+        val varUse = "references(kind = IdKind.INTEGER, onlyIf = $isVarExpr)"
+
+        body.add("int(\n")
+        body.indent()
+        body.addStatement("name = %S,", field.name)
+        body.addStatement("reader = ReaderIdCall.READ_ID,")
+        if (presentIfExpr != null) {
+            body.addStatement("presentIf = %L,", presentIfExpr)
+        }
+        body.add("bits = listOf(\n")
+        body.indent()
+        body.addStatement(
+            "BitRange(%S, lowBit = 0, bitCount = %L, id = %L),",
+            field.name,
+            valueBitCount,
+            mainUse,
+        )
+        body.addStatement(
+            "BitRange(%S, lowBit = 0, bitCount = %L, id = %L),",
+            "${field.name}Variable",
+            valueBitCount,
+            varUse,
+        )
+        body.addStatement("BitRange(%S, lowBit = %L, bitCount = 1),", "dereference", derefLowBit)
+        body.unindent()
+        body.addStatement("),")
+        body.unindent()
+        body.addStatement(")")
+    }
+
+    private fun CodeBlock.Builder.addFieldCall(
+        fnName: String,
+        fieldName: String,
+        namedArgs: List<String>,
+    ) {
+        if (namedArgs.isEmpty()) {
+            addStatement("%L(%S)", fnName, fieldName)
+        } else {
+            addStatement("%L(%S, %L)", fnName, fieldName, namedArgs.joinToString(", "))
+        }
+    }
 
     /** Builds `listOf(BitRange(...))` from validation overrides or unskipped schema bitfields. */
     fun resolveBitsExpr(
@@ -184,6 +385,60 @@ internal class ValidatorFieldSpecHelpers(
      */
     fun isPrimitiveArrayType(type: String): Boolean =
         type == "int[]" || type == "short[]" || type == "float[]" || type == "float_or_id[]"
+
+    /** Combines parent and child `presentIf`, dropping parent when child already implies it. */
+    private fun resolveExpandedPresentIf(
+        parentPresentIf: String?,
+        parentCompiled: CompiledCondition?,
+        childPresentIf: String?,
+        priorScalarFields: List<SchemaField>,
+        priorBitIndex: Map<String, BitOwner>,
+    ): String? {
+        check((parentPresentIf == null) == (parentCompiled == null)) {
+            "parentPresentIf and parentCompiled must both be null or both be non-null"
+        }
+        if (parentPresentIf == null || parentCompiled == null) {
+            return childPresentIf?.let {
+                conditionCompiler
+                    .compileCondition(it, priorScalarFields, priorBitIndex, forIdUse = false)
+                    .code
+            }
+        }
+        if (childPresentIf == null) {
+            return parentCompiled.code
+        }
+        val childCompiled =
+            conditionCompiler.compileCondition(
+                childPresentIf,
+                priorScalarFields,
+                priorBitIndex,
+                forIdUse = false,
+            )
+        // If childPresentIf already implies parentPresentIf (e.g., parent is a disjunction
+        // "(tag >> 10) == 0 || (tag >> 10) == 1" and child is one branch "(tag & ~0x3FF) == 1024"),
+        // parent && child simplifies directly to child.
+        if (
+            !parentCompiled.isNegated &&
+                !childCompiled.isNegated &&
+                childCompiled.terms.isNotEmpty() &&
+                childCompiled.terms.all { it in parentCompiled.terms }
+        ) {
+            return childCompiled.code
+        }
+        // For negated conditions !(P) and !(P || Q), child strictly implies parent.
+        if (
+            parentCompiled.isNegated &&
+                childCompiled.isNegated &&
+                parentCompiled.terms.isNotEmpty() &&
+                parentCompiled.terms.all { it in childCompiled.terms }
+        ) {
+            return childCompiled.code
+        }
+        val combined = "($parentPresentIf) && ($childPresentIf)"
+        return conditionCompiler
+            .compileCondition(combined, priorScalarFields, priorBitIndex, forIdUse = false)
+            .code
+    }
 
     private fun formatValidatorBitRange(
         br: SchemaValidatorBitRange,
