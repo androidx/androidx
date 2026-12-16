@@ -1044,6 +1044,8 @@ internal class ImageAnalysisTest(
         val scannedFrameCount = AtomicInteger(0)
         val convertFailureCount = AtomicInteger(0)
         val savedSample = AtomicBoolean(false)
+        val isTearingDown = AtomicBoolean(false)
+        val sampleBitmapToSave = AtomicReference<Pair<Bitmap, String>?>()
         val latchForBarcodeDetect = CountDownLatch(1)
 
         imageAnalysis.setAnalyzer(CameraXExecutors.newHandlerExecutor(handler)) { image ->
@@ -1082,14 +1084,25 @@ internal class ImageAnalysisTest(
 
             var scanTimedOut = false
             try {
-                if (savedSample.compareAndSet(false, true)) {
+                // Capture an in-memory copy and defer disk/MediaStore export to finally so slow
+                // MediaProvider IPC never blocks MLKit scanning on the analysis HandlerThread.
+                if (
+                    LabTestUtil.isLabEnvironment() &&
+                        !isTearingDown.get() &&
+                        savedSample.compareAndSet(false, true)
+                ) {
                     val sampleName =
                         "ImageAnalysisTest_verifyHardwareBufferContent" +
                             "WithMLKit_lens${cameraSelector.lensFacing}" +
                             "_${bitmap.width}x${bitmap.height}" +
                             "_rot${rotation}" +
                             "_${System.currentTimeMillis()}"
-                    LabTestUtil.saveTestBitmap(bitmap, sampleName)
+                    bitmap.copy(Bitmap.Config.ARGB_8888, false)?.let { sampleCopy ->
+                        sampleBitmapToSave.set(sampleCopy to sampleName)
+                        if (isTearingDown.get()) {
+                            sampleBitmapToSave.getAndSet(null)?.first?.recycle()
+                        }
+                    }
                 }
                 scannedFrameCount.incrementAndGet()
                 val barcodes =
@@ -1131,15 +1144,26 @@ internal class ImageAnalysisTest(
                 .that(detected)
                 .isTrue()
         } finally {
-            imageAnalysis.clearAnalyzer()
-            withContext(NonCancellable + Dispatchers.Main) {
-                cameraProvider.unbind(imageAnalysis)
+            try {
+                imageAnalysis.clearAnalyzer()
+                withContext(NonCancellable + Dispatchers.Main) {
+                    cameraProvider.unbind(imageAnalysis)
+                }
+                val handlerIdleLatch = CountDownLatch(1)
+                if (handler.post { handlerIdleLatch.countDown() }) {
+                    handlerIdleLatch.await(6, TimeUnit.SECONDS)
+                }
+                barcodeScanner.close()
+            } finally {
+                isTearingDown.set(true)
+                sampleBitmapToSave.getAndSet(null)?.let { (sampleBitmap, sampleName) ->
+                    try {
+                        LabTestUtil.saveTestBitmap(sampleBitmap, sampleName)
+                    } finally {
+                        sampleBitmap.recycle()
+                    }
+                }
             }
-            val handlerIdleLatch = CountDownLatch(1)
-            if (handler.post { handlerIdleLatch.countDown() }) {
-                handlerIdleLatch.await(6, TimeUnit.SECONDS)
-            }
-            barcodeScanner.close()
         }
     }
 
