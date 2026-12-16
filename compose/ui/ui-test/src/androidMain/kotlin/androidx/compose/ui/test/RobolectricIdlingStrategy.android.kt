@@ -17,8 +17,10 @@
 package androidx.compose.ui.test
 
 import android.os.Build
+import android.os.Looper
 import androidx.test.espresso.AppNotIdleException
 import androidx.test.espresso.IdlingPolicies
+import java.lang.reflect.InvocationTargetException
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 
@@ -124,5 +126,44 @@ internal class RobolectricIdlingStrategy(
             .filter { it.shouldWaitForMeasureAndLayout }
             .onEach { it.view.requestLayout() }
             .isNotEmpty()
+    }
+}
+
+/** Runs due main-looper work on Robolectric up to a single pass when called on the UI thread. */
+// Uses ShadowPausedLooper.postSync() via reflection instead of Espresso.onIdle(), because
+// Espresso.onIdle() drains until completely idle (so self-reposting tasks or animations never
+// yield to check the condition, timeout, or cancellation) and blocks on Espresso IdlingResources.
+// Only targets ShadowPausedLooper; LEGACY mode is deprecated and runs posted tasks inline.
+@Suppress("BanUncheckedReflection")
+internal fun drainRobolectricMainLooperOnce() {
+    if (!isOnUiThread()) return
+    var sentinelRan = false
+    try {
+        val pausedLooperClass = Class.forName("org.robolectric.shadows.ShadowPausedLooper")
+        val shadowExtract =
+            Class.forName("org.robolectric.shadow.api.Shadow").getMethod("extract", Any::class.java)
+        val looper =
+            shadowExtract.invoke(null, Looper.getMainLooper())?.takeIf {
+                pausedLooperClass.isInstance(it)
+            } ?: return
+        if (pausedLooperClass.getMethod("isIdle").invoke(looper) as Boolean) return
+        pausedLooperClass
+            .getMethod("postSync", Runnable::class.java)
+            .invoke(looper, Runnable { sentinelRan = true })
+    } catch (e: InvocationTargetException) {
+        val cause = e.cause ?: throw e
+        // If a queued task itself drains the main looper (e.g. via ShadowLooper.idleMainLooper())
+        // and returns normally, our sentinel already ran during that inner drain and postSync()
+        // throws IllegalStateException when it no longer finds the sentinel in the queue.
+        if (
+            sentinelRan &&
+                cause is IllegalStateException &&
+                cause.message == "Runnable is not in the queue"
+        ) {
+            return
+        }
+        throw cause
+    } catch (_: ReflectiveOperationException) {
+        return
     }
 }
