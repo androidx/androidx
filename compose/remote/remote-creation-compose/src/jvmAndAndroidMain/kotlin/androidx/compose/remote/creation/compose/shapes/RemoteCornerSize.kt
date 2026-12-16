@@ -96,7 +96,7 @@ internal data class RemotePercentCornerSize(val percent: Int) : RemoteCornerSize
     override fun toString(): String = "CornerSize(size = $percent%)"
 
     override fun toPx(shapeSize: RemoteSize, density: RemoteDensity): RemoteFloat {
-        return shapeSize.minDimension * (percent / 100f)
+        return shapeSize.minDimension * (percent / 100f).rf
     }
 }
 

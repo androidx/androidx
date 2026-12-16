@@ -303,7 +303,7 @@ class RcPlayerPixelTest {
                 loop(from = 0f.rf, until = 3f.rf, step = 1f.rf) { index ->
                     drawRect(
                         paint = redPaint(),
-                        topLeft = RemoteOffset(index * 30f, 0f.rf),
+                        topLeft = RemoteOffset(index * 30f.rf, 0f.rf),
                         size = RemoteSize(20f.rf, 100f.rf),
                     )
                 }

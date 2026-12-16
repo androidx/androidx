@@ -110,19 +110,6 @@ public sealed interface RemoteBoolean : RemoteValue<Boolean> {
      * If this [RemoteBoolean] evaluates to `true` then the returned value evaluates to [ifTrue]
      * otherwise it evaluates to [ifFalse].
      *
-     * @param ifTrue The color to be selected if this boolean is `true` (as an [Int] representing an
-     *   ARGB color).
-     * @param ifFalse The color to be selected if this boolean is `false` (as an [Int] representing
-     *   an ARGB color).
-     * @return A new [RemoteColor] representing the conditionally selected color.
-     */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public fun select(@ColorInt ifTrue: Int, @ColorInt ifFalse: Int): RemoteColor
-
-    /**
-     * If this [RemoteBoolean] evaluates to `true` then the returned value evaluates to [ifTrue]
-     * otherwise it evaluates to [ifFalse].
-     *
      * @param ifTrue The [RemoteColor] to be selected if this boolean is `true`.
      * @param ifFalse The [RemoteColor] to be selected if this boolean is `false`.
      * @return A new [RemoteColor] representing the conditionally selected color.
@@ -489,7 +476,7 @@ private abstract class BaseRemoteBoolean(cacheKey: RemoteStateCacheKey) :
         )
     }
 
-    override fun select(ifTrue: Int, ifFalse: Int): RemoteColor {
+    internal fun select(ifTrue: Int, ifFalse: Int): RemoteColor {
         intValue.constantValueOrNull?.let {
             return if (it != 0) {
                 RemoteColor(ifTrue)
@@ -799,6 +786,20 @@ private val REMOTE_BOOLEAN_FALSE: RemoteBoolean =
         intValue = RemoteInt(0),
         cacheKey = RemoteConstantCacheKey(false, retainState = false),
     )
+
+/**
+ * If this [RemoteBoolean] evaluates to `true` then the returned value evaluates to [ifTrue]
+ * otherwise it evaluates to [ifFalse].
+ *
+ * @param ifTrue The color to be selected if this boolean is `true` (as an [Int] representing an
+ *   ARGB color).
+ * @param ifFalse The color to be selected if this boolean is `false` (as an [Int] representing an
+ *   ARGB color).
+ * @return A new [RemoteColor] representing the conditionally selected color.
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public fun RemoteBoolean.select(@ColorInt ifTrue: Int, @ColorInt ifFalse: Int): RemoteColor =
+    (this as BaseRemoteBoolean).select(ifTrue, ifFalse)
 
 /**
  * Creates a [RemoteBoolean] from a literal constant [Boolean] [value].

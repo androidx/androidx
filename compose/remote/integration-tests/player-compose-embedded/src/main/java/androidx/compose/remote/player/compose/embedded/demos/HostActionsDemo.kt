@@ -131,7 +131,7 @@ public fun HostActionsDemo() {
             DemoRow(
                 "Id 43 + metadata",
                 combinedAction(
-                    valueChangeAction(taps, taps + 1),
+                    valueChangeAction(taps, taps + 1.ri),
                     hostAction(
                         id = 43,
                         metadata = "screen=home&taps=".rs + taps.toRemoteString(),

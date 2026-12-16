@@ -37,6 +37,7 @@ import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
+import androidx.compose.remote.creation.compose.state.ri
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -57,7 +58,7 @@ fun TestDrawContentDemo() {
                     .clickable(
                         valueChangeAction(
                             remoteValue = visibility,
-                            updatedValue = (visibility + 1) % 2,
+                            updatedValue = (visibility + 1.ri) % 2.ri,
                         )
                     )
         ) {

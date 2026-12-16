@@ -438,6 +438,6 @@ public class RemoteStepperColors(
  * @return the vertical top and bottom [RemoteDp] padding
  */
 internal fun verticalContentPadding(): RemoteDp =
-    RemoteConfiguration.windowWidth * VerticalContentPaddingFraction
+    RemoteConfiguration.windowWidth * VerticalContentPaddingFraction.rf
 
 private const val VerticalContentPaddingFraction = 0.052f

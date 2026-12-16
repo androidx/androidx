@@ -138,7 +138,7 @@ class RcPlayerTracingTest {
             captureSingleRemoteDocument(
                     context = context,
                     content = {
-                        val widthExpr = RemoteFloat(RemoteContext.FLOAT_CONTINUOUS_SEC) * 2f
+                        val widthExpr = RemoteFloat(RemoteContext.FLOAT_CONTINUOUS_SEC) * 2f.rf
                         RemoteBox(modifier = RemoteModifier.width(widthExpr).height(10.rdp))
                     },
                 )

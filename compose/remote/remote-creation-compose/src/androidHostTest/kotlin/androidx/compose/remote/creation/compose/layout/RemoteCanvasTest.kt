@@ -258,8 +258,8 @@ class RemoteCanvasTest {
         val x = createNamedRemoteFloat("x", 10f)
         val y = createNamedRemoteFloat("y", 20f)
         val a = x + y
-        val b = a * 2f
-        val c = b + 5f
+        val b = a * 2f.rf
+        val c = b + 5f.rf
 
         val condition1 = createNamedRemoteBoolean("cond1", true)
         val condition2 = createNamedRemoteBoolean("cond2", true)
@@ -304,8 +304,8 @@ class RemoteCanvasTest {
         val x = createNamedRemoteFloat("x", 10f)
         val y = createNamedRemoteFloat("y", 20f)
         val a = x + y // Should be common!
-        val b = a * 2f // Common
-        val c = a + 5f // Not common
+        val b = a * 2f.rf // Common
+        val c = a + 5f.rf // Not common
 
         // Use b in two places
         remoteCanvas.drawRect(b, 0f.rf, 0f.rf, 0f.rf, null)
@@ -391,8 +391,8 @@ class RemoteCanvasTest {
         val y = createNamedRemoteFloat("y", 20f)
 
         val child = x + y
-        val parent = child * 2f
-        val grandParent = parent + 5f
+        val parent = child * 2f.rf
+        val grandParent = parent + 5f.rf
 
         val condition = createNamedRemoteBoolean("cond", true)
 
@@ -1952,7 +1952,7 @@ class RemoteCanvasTest {
         val x = createNamedRemoteFloat("x", 10f)
         val y = createNamedRemoteFloat("y", 20f)
         val depD = x + y // Dependency D
-        val cseB = depD * 2f // Expression B (depends on D)
+        val cseB = depD * 2f.rf // Expression B (depends on D)
 
         val condition1 = createNamedRemoteBoolean("cond1", true)
         val condition2 = createNamedRemoteBoolean("cond2", true)
@@ -1997,7 +1997,7 @@ class RemoteCanvasTest {
         val x = createNamedRemoteFloat("x", 10f)
         val y = createNamedRemoteFloat("y", 20f)
         val cseB = x + y // CSE_B
-        val cseA = cseB * 2f // CSE_A (depends on B)
+        val cseA = cseB * 2f.rf // CSE_A (depends on B)
 
         val condition1 = createNamedRemoteBoolean("cond1", true)
         val condition2 = createNamedRemoteBoolean("cond2", true)
@@ -2039,7 +2039,7 @@ class RemoteCanvasTest {
         val x = createNamedRemoteFloat("x", 10f)
         val y = createNamedRemoteFloat("y", 20f)
         val cseB = x + y // CSE_B
-        val cseA = cseB * 2f // CSE_A (depends on B)
+        val cseA = cseB * 2f.rf // CSE_A (depends on B)
 
         val condition1 = createNamedRemoteBoolean("cond1", true)
         val condition2 = createNamedRemoteBoolean("cond2", true)
@@ -2084,8 +2084,8 @@ class RemoteCanvasTest {
     @Test
     fun testCSE_HoistingWithNonCommonParent() {
         val x = createNamedRemoteFloat("x", 10f)
-        val cseA = x + 1f // CSE_A (Common)
-        val nonCommonB = cseA * 2f // Non-common parent (Used only once!)
+        val cseA = x + 1f.rf // CSE_A (Common)
+        val nonCommonB = cseA * 2f.rf // Non-common parent (Used only once!)
 
         val condition1 = createNamedRemoteBoolean("cond1", true)
         val condition2 = createNamedRemoteBoolean("cond2", true)
@@ -2128,7 +2128,7 @@ class RemoteCanvasTest {
         val x = createNamedRemoteFloat("x", 10f)
         val y = createNamedRemoteFloat("y", 20f)
         val expr1 = x + y
-        val expr2 = expr1 * 2f
+        val expr2 = expr1 * 2f.rf
 
         val counts = androidx.collection.MutableObjectIntMap<RemoteStateCacheKey>()
         val commonOps = mutableSetOf<RemoteOperationCacheKey>()
@@ -2270,12 +2270,12 @@ class RemoteCanvasTest {
         val condition2 = createNamedRemoteBoolean("cond2", true)
 
         remoteCanvas.drawConditionally(condition1) {
-            val sub = str.substring(6)
+            val sub = str.substring(6.ri)
             remoteCanvas.drawText(sub, 10f.rf, 10f.rf, RemotePaint())
         }
 
         remoteCanvas.drawConditionally(condition2) {
-            val sub = str.substring(6)
+            val sub = str.substring(6.ri)
             remoteCanvas.drawText(sub, 20f.rf, 20f.rf, RemotePaint())
         }
 

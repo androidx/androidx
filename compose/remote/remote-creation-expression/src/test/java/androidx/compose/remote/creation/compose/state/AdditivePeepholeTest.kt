@@ -159,7 +159,7 @@ class AdditivePeepholeTest {
         assertThat(trySimplifyMatchingOppositeSignTerms(-x, y, subtractB = true)).isNull()
 
         // Compound deterministic expressions cancel directly.
-        val scaled = x * 2f
+        val scaled = x * 2f.rf
         assertThat(
                 trySimplifyMatchingOppositeSignTerms(scaled, scaled, subtractB = true)
                     ?.constantValueOrNull
@@ -455,28 +455,31 @@ class AdditivePeepholeTest {
         val x = createNamedRemoteFloat("x", xVal)
         val y = createNamedRemoteFloat("y", yVal)
 
-        assertThat(trySimplifyMatchingOppositeSignTerms(x + 5f, y - 5f, subtractB = false))
+        assertThat(trySimplifyMatchingOppositeSignTerms(x + 5f.rf, y - 5f.rf, subtractB = false))
             .isEqualTo(x + y)
-        assertThat(trySimplifyMatchingOppositeSignTerms(x + (-5f), y + 5f, subtractB = false))
+        assertThat(trySimplifyMatchingOppositeSignTerms(x + (-5f.rf), y + 5f.rf, subtractB = false))
             .isEqualTo(x + y)
-        assertThat(trySimplifyMatchingOppositeSignTerms(x - (-5f), y - 5f, subtractB = false))
+        assertThat(trySimplifyMatchingOppositeSignTerms(x - (-5f.rf), y - 5f.rf, subtractB = false))
             .isEqualTo(x + y)
-        assertThat(trySimplifyMatchingOppositeSignTerms(x + 5f, y + 5f, subtractB = true))
+        assertThat(trySimplifyMatchingOppositeSignTerms(x + 5f.rf, y + 5f.rf, subtractB = true))
             .isEqualTo(x - y)
-        assertThat(trySimplifyMatchingOppositeSignTerms(x - 5f, y - 5f, subtractB = true))
+        assertThat(trySimplifyMatchingOppositeSignTerms(x - 5f.rf, y - 5f.rf, subtractB = true))
             .isEqualTo(x - y)
-        assertThat(trySimplifyMatchingOppositeSignTerms(x + 5f, y - (-5f), subtractB = true))
+        assertThat(trySimplifyMatchingOppositeSignTerms(x + 5f.rf, y - (-5f.rf), subtractB = true))
             .isEqualTo(x - y)
         assertThat(
-                trySimplifyMatchingOppositeSignTerms(x + 8f, 44f.rf - x, subtractB = false)
+                trySimplifyMatchingOppositeSignTerms(x + 8f.rf, 44f.rf - x, subtractB = false)
                     ?.constantValueOrNull
             )
             .isEqualTo(52f)
 
         // Same-sign constants do not cancel.
-        assertThat(trySimplifyMatchingOppositeSignTerms(x + 5f, y + 5f, subtractB = false)).isNull()
-        assertThat(trySimplifyMatchingOppositeSignTerms(x - 5f, y - 5f, subtractB = false)).isNull()
-        assertThat(trySimplifyMatchingOppositeSignTerms(x + 5f, y - 5f, subtractB = true)).isNull()
+        assertThat(trySimplifyMatchingOppositeSignTerms(x + 5f.rf, y + 5f.rf, subtractB = false))
+            .isNull()
+        assertThat(trySimplifyMatchingOppositeSignTerms(x - 5f.rf, y - 5f.rf, subtractB = false))
+            .isNull()
+        assertThat(trySimplifyMatchingOppositeSignTerms(x + 5f.rf, y - 5f.rf, subtractB = true))
+            .isNull()
     }
 
     @Test
@@ -505,11 +508,11 @@ class AdditivePeepholeTest {
 
         // Non-finite constants inside operands must not cancel.
         val inf = Float.POSITIVE_INFINITY
-        assertThat(trySimplifyMatchingOppositeSignTerms(x + inf, x + inf, subtractB = true))
+        assertThat(trySimplifyMatchingOppositeSignTerms(x + inf.rf, x + inf.rf, subtractB = true))
             .isNull()
         assertThat(trySimplifyMatchingOppositeSignTerms(x, inf.rf - x, subtractB = false)).isNull()
-        assertThat(trySimplifyMatchingOppositeSignTerms(x + inf, x, subtractB = true)).isNull()
-        assertThat(trySimplifyMatchingOppositeSignTerms(x + inf, y - inf, subtractB = false))
+        assertThat(trySimplifyMatchingOppositeSignTerms(x + inf.rf, x, subtractB = true)).isNull()
+        assertThat(trySimplifyMatchingOppositeSignTerms(x + inf.rf, y - inf.rf, subtractB = false))
             .isNull()
 
         // Non-finite select branches (literal or overflowed) must not cancel.
@@ -517,7 +520,7 @@ class AdditivePeepholeTest {
         val infSel = flag.select(inf.rf, 10f.rf)
         assertThat(trySimplifyMatchingOppositeSignTerms(infSel, infSel, subtractB = true)).isNull()
         val baseMaxSel = flag.select(Float.MAX_VALUE.rf, 10f.rf)
-        val overflowSel = baseMaxSel + Float.MAX_VALUE
+        val overflowSel = baseMaxSel + Float.MAX_VALUE.rf
         assertThat(trySimplifyMatchingOppositeSignTerms(overflowSel, overflowSel, subtractB = true))
             .isNull()
         assertThat(trySimplifyMatchingOppositeSignTerms(overflowSel, baseMaxSel, subtractB = true))
@@ -614,7 +617,7 @@ class AdditivePeepholeTest {
         // still rejecting deep non-deterministic or non-finite leaves in O(1).
         var deep: RemoteFloat = x
         var deepRand: RemoteFloat = rand()
-        var deepInf: RemoteFloat = x + Float.POSITIVE_INFINITY
+        var deepInf: RemoteFloat = x + Float.POSITIVE_INFINITY.rf
         repeat(200) {
             deep = sin(deep)
             deepRand = sin(deepRand)
@@ -645,7 +648,8 @@ class AdditivePeepholeTest {
         for (prevOp in ops) {
             for (prevConst in prevValues) {
                 val base =
-                    if (prevOp == RemoteFloatOperationKey.Plus) x + prevConst else x - prevConst
+                    if (prevOp == RemoteFloatOperationKey.Plus) x + prevConst.rf
+                    else x - prevConst.rf
                 val prevSigned =
                     if (prevOp == RemoteFloatOperationKey.Minus) -prevConst else prevConst
 
@@ -660,8 +664,8 @@ class AdditivePeepholeTest {
                         when {
                             expectedCombined == 0f -> assertThat(folded).isEqualTo(x)
                             expectedCombined < 0f ->
-                                assertThat(folded).isEqualTo(x - (-expectedCombined))
-                            else -> assertThat(folded).isEqualTo(x + expectedCombined)
+                                assertThat(folded).isEqualTo(x - (-expectedCombined.rf))
+                            else -> assertThat(folded).isEqualTo(x + expectedCombined.rf)
                         }
                         assertThat(evalFloat(folded!!)).isEqualTo(xVal + expectedCombined)
                     }
@@ -672,20 +676,20 @@ class AdditivePeepholeTest {
         // Chained constant folding on negated inner expression (e.g. (44f - x) - c).
         val baseNeg = 44f.rf - x
         assertThat(foldAdditiveConstFloat(baseNeg, 8f, RemoteFloatOperationKey.Minus))
-            .isEqualTo((-x) + 36f)
+            .isEqualTo((-x) + 36f.rf)
         assertThat(foldAdditiveConstFloat(baseNeg, 44f, RemoteFloatOperationKey.Minus))
             .isEqualTo(-x)
         assertThat(foldAdditiveConstFloat(baseNeg, 50f, RemoteFloatOperationKey.Minus))
-            .isEqualTo((-x) - 6f)
+            .isEqualTo((-x) - 6f.rf)
         assertThat(foldAdditiveConstFloat(baseNeg, 6f, RemoteFloatOperationKey.Plus))
-            .isEqualTo((-x) + 50f)
+            .isEqualTo((-x) + 50f.rf)
     }
 
     @Test
     fun foldAdditiveConstFloat_guardsAndNonFoldableInputs() {
         val x = createNamedRemoteFloat("x", xVal)
         val y = createNamedRemoteFloat("y", yVal)
-        val xPlus5 = x + 5f
+        val xPlus5 = x + 5f.rf
 
         // Unsupported operation keys return null.
         assertThat(foldAdditiveConstFloat(xPlus5, 2f, RemoteFloatOperationKey.Times)).isNull()
@@ -714,7 +718,7 @@ class AdditivePeepholeTest {
         // Non-finite previous constant or overflowing sum returns null.
         assertThat(
                 foldAdditiveConstFloat(
-                    x + Float.POSITIVE_INFINITY,
+                    x + Float.POSITIVE_INFINITY.rf,
                     Float.POSITIVE_INFINITY,
                     RemoteFloatOperationKey.Minus,
                 )
@@ -722,7 +726,7 @@ class AdditivePeepholeTest {
             .isNull()
         assertThat(
                 foldAdditiveConstFloat(
-                    x + Float.POSITIVE_INFINITY,
+                    x + Float.POSITIVE_INFINITY.rf,
                     5f,
                     RemoteFloatOperationKey.Plus,
                 )
@@ -730,7 +734,7 @@ class AdditivePeepholeTest {
             .isNull()
         assertThat(
                 foldAdditiveConstFloat(
-                    x + Float.MAX_VALUE,
+                    x + Float.MAX_VALUE.rf,
                     Float.MAX_VALUE,
                     RemoteFloatOperationKey.Plus,
                 )
@@ -738,7 +742,7 @@ class AdditivePeepholeTest {
             .isNull()
         assertThat(
                 foldAdditiveConstFloat(
-                    x - Float.MAX_VALUE,
+                    x - Float.MAX_VALUE.rf,
                     Float.MAX_VALUE,
                     RemoteFloatOperationKey.Minus,
                 )
@@ -749,13 +753,13 @@ class AdditivePeepholeTest {
         // retains its non-finite branch rather than cancelling back to a finite select.
         val flag = RemoteBoolean.createNamedRemoteBoolean("flag", true)
         val sel = flag.select(10f.rf, 20f.rf)
-        assertThat((sel + 5f) - 5f).isEqualTo(sel)
-        val foldedSel = ((sel + 5f) + 3f) as RemoteFloatSelect
+        assertThat((sel + 5f.rf) - 5f.rf).isEqualTo(sel)
+        val foldedSel = ((sel + 5f.rf) + 3f.rf) as RemoteFloatSelect
         assertThat(foldedSel).isEqualTo(flag.select(18f.rf, 28f.rf))
         assertThat(foldedSel.ifTrue.constantValueOrNull).isEqualTo(18f)
         assertThat(foldedSel.ifFalse.constantValueOrNull).isEqualTo(28f)
 
-        val overflowSel = flag.select(Float.MAX_VALUE.rf, 10f.rf) + Float.MAX_VALUE
+        val overflowSel = flag.select(Float.MAX_VALUE.rf, 10f.rf) + Float.MAX_VALUE.rf
         assertThat(
                 foldAdditiveConstFloat(
                     overflowSel,
@@ -768,7 +772,7 @@ class AdditivePeepholeTest {
         // Non-additive or variable-RHS operands return null.
         assertThat(foldAdditiveConstFloat(x, 5f, RemoteFloatOperationKey.Plus)).isNull()
         assertThat(foldAdditiveConstFloat(-x, 5f, RemoteFloatOperationKey.Plus)).isNull()
-        assertThat(foldAdditiveConstFloat(x * 2f, 5f, RemoteFloatOperationKey.Plus)).isNull()
+        assertThat(foldAdditiveConstFloat(x * 2f.rf, 5f, RemoteFloatOperationKey.Plus)).isNull()
         assertThat(foldAdditiveConstFloat(x + y, 5f, RemoteFloatOperationKey.Plus)).isNull()
         assertThat(foldAdditiveConstFloat(x - y, 5f, RemoteFloatOperationKey.Minus)).isNull()
         assertThat(foldAdditiveConstFloat(5f.rf, 3f, RemoteFloatOperationKey.Plus)).isNull()
@@ -872,22 +876,22 @@ class AdditivePeepholeTest {
             .isEqualTo(z - y)
         assertThat(trySimplifyMatchingOppositeSignTerms((-x) - y, (-x) + z, subtractB = true))
             .isEqualTo((-y) - z)
-        assertThat(trySimplifyMatchingOppositeSignTerms(x + 5, y - 5, subtractB = false))
+        assertThat(trySimplifyMatchingOppositeSignTerms(x + 5.ri, y - 5.ri, subtractB = false))
             .isEqualTo(x + y)
-        assertThat(trySimplifyMatchingOppositeSignTerms(x + (-5), y + 5, subtractB = false))
+        assertThat(trySimplifyMatchingOppositeSignTerms(x + (-5.ri), y + 5.ri, subtractB = false))
             .isEqualTo(x + y)
-        assertThat(trySimplifyMatchingOppositeSignTerms(x - (-5), y - 5, subtractB = false))
+        assertThat(trySimplifyMatchingOppositeSignTerms(x - (-5.ri), y - 5.ri, subtractB = false))
             .isEqualTo(x + y)
         assertThat(
                 trySimplifyMatchingOppositeSignTerms(
-                    x + Int.MIN_VALUE,
-                    y + Int.MIN_VALUE,
+                    x + Int.MIN_VALUE.ri,
+                    y + Int.MIN_VALUE.ri,
                     subtractB = false,
                 )
             )
             .isEqualTo(x + y)
         assertThat(
-                trySimplifyMatchingOppositeSignTerms(x + 8, 44.ri - x, subtractB = false)
+                trySimplifyMatchingOppositeSignTerms(x + 8.ri, 44.ri - x, subtractB = false)
                     ?.constantValueOrNull
             )
             .isEqualTo(52)
@@ -898,8 +902,8 @@ class AdditivePeepholeTest {
             .isEqualTo(0)
 
         // Non-deterministic rand().toRemoteInt() must not cancel.
-        val r1 = (rand() * 100f).toRemoteInt()
-        val r2 = (rand() * 100f).toRemoteInt()
+        val r1 = (rand() * 100f.rf).toRemoteInt()
+        val r2 = (rand() * 100f.rf).toRemoteInt()
         assertThat(trySimplifyMatchingOppositeSignTerms(r1, r2, subtractB = true)).isNull()
         assertThat(trySimplifyMatchingOppositeSignTerms(x + r1, y - r2, subtractB = false)).isNull()
     }
@@ -914,7 +918,8 @@ class AdditivePeepholeTest {
 
         for (prevOp in ops) {
             for (prevConst in prevValues) {
-                val base = if (prevOp == RemoteIntOperationKey.Add) x + prevConst else x - prevConst
+                val base =
+                    if (prevOp == RemoteIntOperationKey.Add) x + prevConst.ri else x - prevConst.ri
                 val prevSigned = if (prevOp == RemoteIntOperationKey.Sub) -prevConst else prevConst
 
                 for (nextOp in ops) {
@@ -928,8 +933,8 @@ class AdditivePeepholeTest {
                         when {
                             expectedCombined == 0 -> assertThat(folded).isEqualTo(x)
                             expectedCombined < 0 && expectedCombined != Int.MIN_VALUE ->
-                                assertThat(folded).isEqualTo(x - (-expectedCombined))
-                            else -> assertThat(folded).isEqualTo(x + expectedCombined)
+                                assertThat(folded).isEqualTo(x - (-expectedCombined.ri))
+                            else -> assertThat(folded).isEqualTo(x + expectedCombined.ri)
                         }
                         assertThat(evalInt(folded!!)).isEqualTo(xiVal + expectedCombined)
                     }
@@ -938,27 +943,27 @@ class AdditivePeepholeTest {
         }
 
         // Exact 32-bit wraparound including Int.MAX_VALUE / Int.MIN_VALUE.
-        assertThat(foldAdditiveConstInt(x + Int.MAX_VALUE, 1, RemoteIntOperationKey.Add))
-            .isEqualTo(x + Int.MIN_VALUE)
+        assertThat(foldAdditiveConstInt(x + Int.MAX_VALUE.ri, 1, RemoteIntOperationKey.Add))
+            .isEqualTo(x + Int.MIN_VALUE.ri)
         assertThat(
-                foldAdditiveConstInt(x + Int.MIN_VALUE, Int.MIN_VALUE, RemoteIntOperationKey.Add)
+                foldAdditiveConstInt(x + Int.MIN_VALUE.ri, Int.MIN_VALUE, RemoteIntOperationKey.Add)
             )
             .isEqualTo(x)
         assertThat(
-                foldAdditiveConstInt(x - Int.MIN_VALUE, Int.MIN_VALUE, RemoteIntOperationKey.Sub)
+                foldAdditiveConstInt(x - Int.MIN_VALUE.ri, Int.MIN_VALUE, RemoteIntOperationKey.Sub)
             )
             .isEqualTo(x)
         val wrapped =
-            foldAdditiveConstInt(x + 2_000_000_000, 2_000_000_000, RemoteIntOperationKey.Add)
-        assertThat(wrapped).isEqualTo(x - 294_967_296)
+            foldAdditiveConstInt(x + 2_000_000_000.ri, 2_000_000_000, RemoteIntOperationKey.Add)
+        assertThat(wrapped).isEqualTo(x - 294_967_296.ri)
         assertThat(evalInt(wrapped!!)).isEqualTo(xiVal + 2_000_000_000 + 2_000_000_000)
 
         // Unsupported ops and non-foldable operands return null.
-        assertThat(foldAdditiveConstInt(x + 5, 2, RemoteIntOperationKey.Mul)).isNull()
-        assertThat(foldAdditiveConstInt(x + 5, 2, RemoteIntOperationKey.Div)).isNull()
+        assertThat(foldAdditiveConstInt(x + 5.ri, 2, RemoteIntOperationKey.Mul)).isNull()
+        assertThat(foldAdditiveConstInt(x + 5.ri, 2, RemoteIntOperationKey.Div)).isNull()
         assertThat(foldAdditiveConstInt(x, 5, RemoteIntOperationKey.Add)).isNull()
         assertThat(foldAdditiveConstInt(-x, 5, RemoteIntOperationKey.Add)).isNull()
-        assertThat(foldAdditiveConstInt(x * 2, 5, RemoteIntOperationKey.Add)).isNull()
+        assertThat(foldAdditiveConstInt(x * 2.ri, 5, RemoteIntOperationKey.Add)).isNull()
         assertThat(foldAdditiveConstInt(x + y, 5, RemoteIntOperationKey.Add)).isNull()
         assertThat(foldAdditiveConstInt(5.ri, 3, RemoteIntOperationKey.Add)).isNull()
     }
@@ -1105,21 +1110,23 @@ class AdditivePeepholeTest {
         assertThat(sumsToZero(x, 1, xVal.rf, -1)).isFalse()
 
         // Deterministic compound expression vs non-deterministic / non-finite guards.
-        val det = sin(x) * 2f
+        val det = sin(x) * 2f.rf
         assertThat(sumsToZero(det, 1, det, -1)).isTrue()
         assertThat(sumsToZero(det, 1, -det, 1)).isTrue()
         assertThat(sumsToZero(det, 1, det, 1)).isFalse()
 
         assertThat(sumsToZero(rand(), 1, rand(), -1)).isFalse()
         assertThat(sumsToZero(randRange(0f.rf, 1f.rf), 1, randRange(0f.rf, 1f.rf), -1)).isFalse()
-        assertThat(sumsToZero(x + Float.POSITIVE_INFINITY, 1, x + Float.POSITIVE_INFINITY, -1))
+        assertThat(
+                sumsToZero(x + Float.POSITIVE_INFINITY.rf, 1, x + Float.POSITIVE_INFINITY.rf, -1)
+            )
             .isFalse()
 
         val flag = RemoteBoolean.createNamedRemoteBoolean("flag", true)
         val finiteSel = flag.select(1f.rf, 2f.rf)
         val infSel = flag.select(Float.POSITIVE_INFINITY.rf, 2f.rf)
         val baseMaxSel = flag.select(Float.MAX_VALUE.rf, 2f.rf)
-        val overflowSel = baseMaxSel + Float.MAX_VALUE
+        val overflowSel = baseMaxSel + Float.MAX_VALUE.rf
         assertThat(sumsToZero(finiteSel, 1, finiteSel, -1)).isTrue()
         assertThat(sumsToZero(infSel, 1, infSel, -1)).isFalse()
         assertThat(sumsToZero(overflowSel, 1, overflowSel, -1)).isFalse()
@@ -1203,7 +1210,7 @@ class AdditivePeepholeTest {
             }
         }
 
-        val randInt = (rand() * 10f).toRemoteInt()
+        val randInt = (rand() * 10f.rf).toRemoteInt()
         assertThat(sumsToZero(randInt, 1, randInt, -1)).isFalse()
 
         val m1 = MutableRemoteInt(3)
@@ -1242,15 +1249,15 @@ class AdditivePeepholeTest {
 
         // Canonical Select cache keys match equivalent directly constructed Select nodes.
         val sel = flag.select(10f.rf, 20f.rf)
-        assertThat(sel + 5f).isEqualTo(flag.select(15f.rf, 25f.rf))
-        assertThat((sel + 5f).cacheKey).isEqualTo(flag.select(15f.rf, 25f.rf).cacheKey)
+        assertThat(sel + 5f.rf).isEqualTo(flag.select(15f.rf, 25f.rf))
+        assertThat((sel + 5f.rf).cacheKey).isEqualTo(flag.select(15f.rf, 25f.rf).cacheKey)
 
         val selInt = flag.select(10.ri, 20.ri)
-        assertThat(selInt + 5).isEqualTo(flag.select(15.ri, 25.ri))
-        assertThat((selInt + 5).cacheKey).isEqualTo(flag.select(15.ri, 25.ri).cacheKey)
+        assertThat(selInt + 5.ri).isEqualTo(flag.select(15.ri, 25.ri))
+        assertThat((selInt + 5.ri).cacheKey).isEqualTo(flag.select(15.ri, 25.ri).cacheKey)
 
         // Overflowed select directly exposes non-finite float flag on its canonical cacheKey.
-        val overflowSel = flag.select(Float.MAX_VALUE.rf, 10f.rf) + Float.MAX_VALUE
+        val overflowSel = flag.select(Float.MAX_VALUE.rf, 10f.rf) + Float.MAX_VALUE.rf
         assertThat(overflowSel.cacheKey.isDeterministic(requireFiniteFloats = false)).isTrue()
         assertThat(overflowSel.cacheKey.isDeterministic(requireFiniteFloats = true)).isFalse()
 
@@ -1277,11 +1284,11 @@ class AdditivePeepholeTest {
         val rawNan = RemoteFloat(Float.NaN)
         assertThat((rawNan - rawNan).constantValueOrNull).isNull()
 
-        val divZero = x / 0f
+        val divZero = x / 0f.rf
         assertThat((divZero - divZero).constantValueOrNull).isNull()
         assertThat(evalFloat(divZero - divZero)).isNaN()
 
-        val remZero = x % 0f
+        val remZero = x % 0f.rf
         assertThat((remZero + (44f.rf - remZero)).constantValueOrNull).isNull()
         assertThat(evalFloat(remZero + (44f.rf - remZero))).isNaN()
 
@@ -1300,7 +1307,7 @@ class AdditivePeepholeTest {
         assertThat((dynSel - dynSel).constantValueOrNull).isEqualTo(0f)
         assertThat((dynSel + (44f.rf - dynSel)).constantValueOrNull).isEqualTo(44f)
 
-        val nonFiniteDynSel = flag.select(x + Float.POSITIVE_INFINITY, y)
+        val nonFiniteDynSel = flag.select(x + Float.POSITIVE_INFINITY.rf, y)
         assertThat((nonFiniteDynSel - nonFiniteDynSel).constantValueOrNull).isNull()
         assertThat(evalFloat(nonFiniteDynSel - nonFiniteDynSel)).isNaN()
     }
@@ -1319,9 +1326,9 @@ class AdditivePeepholeTest {
         assertThat(evalFloat(lambdaInf - lambdaInf)).isNaN()
 
         // Integer divide-by-zero after additive/xor/select simplification must not throw.
-        assertThat(((xi - xi) / 0).constantValueOrNull).isEqualTo(0)
-        assertThat(((xi xor xi) / 0).constantValueOrNull).isEqualTo(0)
-        val collapsedSelectDivZero = (flag.select(4.ri, 8.ri) + flag.select(6.ri, 2.ri)) / 0
+        assertThat(((xi - xi) / 0.ri).constantValueOrNull).isEqualTo(0)
+        assertThat(((xi xor xi) / 0.ri).constantValueOrNull).isEqualTo(0)
+        val collapsedSelectDivZero = (flag.select(4.ri, 8.ri) + flag.select(6.ri, 2.ri)) / 0.ri
         assertThat(evalInt(collapsedSelectDivZero)).isEqualTo(0)
 
         // Mixed MutableRemote* and read-only Remote* sharing an ID must collapse symmetrically.
@@ -1366,7 +1373,7 @@ class AdditivePeepholeTest {
             RemoteFloat(constantValueOrNull = null, cacheKey = customNonFiniteKey) {
                 floatArrayOf(Float.POSITIVE_INFINITY)
             }
-        val shiftedCustomInf = customInfFloat + 1f
+        val shiftedCustomInf = customInfFloat + 1f.rf
         assertThat((shiftedCustomInf - shiftedCustomInf).constantValueOrNull).isNull()
         assertThat(evalFloat(shiftedCustomInf - shiftedCustomInf)).isNaN()
 

@@ -208,7 +208,7 @@ class RemoteCanvasCaptureTest {
     }
 
     private fun constructSimpleConditionalDocument(flag: RemoteBoolean): CoreDocument {
-        val angle = RemoteTimeVariables.continuousSeconds * 6f % 360.0f
+        val angle = RemoteTimeVariables.continuousSeconds * 6f.rf % 360.0f.rf
         remoteCanvas.drawConditionally(flag) {
             remoteCanvas.save()
             remoteCanvas.rotate(angle, 150f.rf, 150f.rf)
@@ -259,7 +259,7 @@ class RemoteCanvasCaptureTest {
     private class Hues(val hue1: RemoteString, val hue2: RemoteString)
 
     private fun createConditionalHues(flag: RemoteBoolean): Hues {
-        val tweenFactor = RemoteTimeVariables.continuousSeconds / 30f % 1f
+        val tweenFactor = RemoteTimeVariables.continuousSeconds / 30f.rf % 1f.rf
         val colorRamp = lerp(RemoteColor.Red, RemoteColor.Blue, tweenFactor)
         val hue = colorRamp.hue
         val hueString1 = hue.toRemoteString(DecimalFormat("0.00"))
@@ -775,8 +775,8 @@ class RemoteCanvasCaptureTest {
         val paint = RemotePaint { color = RemoteColor.Blue }
         val crossPattern =
             remoteCanvas.definePattern { x: RemoteFloat, y: RemoteFloat, size: RemoteFloat ->
-                val halfSize = size * 0.5f
-                val halfBar = size * 0.15f
+                val halfSize = size * 0.5f.rf
+                val halfBar = size * 0.15f.rf
                 val radius = halfSize
 
                 // Horizontal rect intersecting circle

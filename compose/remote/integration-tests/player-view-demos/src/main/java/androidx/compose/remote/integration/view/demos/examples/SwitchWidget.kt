@@ -125,7 +125,7 @@ fun SwitchWidget(value: MutableRemoteEnum<SwitchState>) {
         RemoteModifier.clickable(
             valueChangeAction(
                 remoteValue = value.remoteInt,
-                updatedValue = (value.remoteInt + 1) % 2,
+                updatedValue = (value.remoteInt + 1.ri) % 2.ri,
             )
         )
 

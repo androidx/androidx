@@ -527,33 +527,33 @@ class ScalarPeepholeOptimizerTest {
     fun floatOptimizer_identitiesCanonicalizationAndAstOpNodes() {
         val x = createNamedRemoteFloat("x", 8f)
 
-        assertThat(x + 0f).isSameInstanceAs(x)
-        assertThat(x + (-0f)).isSameInstanceAs(x)
+        assertThat(x + 0f.rf).isSameInstanceAs(x)
+        assertThat(x + (-0f.rf)).isSameInstanceAs(x)
         assertThat(0f.rf + x).isSameInstanceAs(x)
         assertThat((-0f).rf + x).isSameInstanceAs(x)
-        assertThat(x - 0f).isSameInstanceAs(x)
-        assertThat(x - (-0f)).isSameInstanceAs(x)
-        assertThat(x * 1f).isSameInstanceAs(x)
+        assertThat(x - 0f.rf).isSameInstanceAs(x)
+        assertThat(x - (-0f.rf)).isSameInstanceAs(x)
+        assertThat(x * 1f.rf).isSameInstanceAs(x)
         assertThat(1f.rf * x).isSameInstanceAs(x)
-        assertThat(x / 1f).isSameInstanceAs(x)
-        assertThat((x * 0f).constantValueOrNull).isEqualTo(0f)
+        assertThat(x / 1f.rf).isSameInstanceAs(x)
+        assertThat((x * 0f.rf).constantValueOrNull).isEqualTo(0f)
         assertThat((0f.rf * x).constantValueOrNull).isEqualTo(0f)
         assertThat((0f.rf / x).constantValueOrNull).isEqualTo(0f)
 
         val cPlusX = 5f.rf + x
         assertThat(cPlusX).isInstanceOf(BinaryRemoteFloatOp::class.java)
-        assertThat(cPlusX).isEqualTo(x + 5f)
+        assertThat(cPlusX).isEqualTo(x + 5f.rf)
 
         val zeroMinusX = 0f.rf - x
         assertThat(zeroMinusX).isInstanceOf(UnaryRemoteFloatOp::class.java)
         assertThat(zeroMinusX).isEqualTo(-x)
 
         val cMinusX = 20f.rf - x
-        assertThat(cMinusX).isEqualTo((-x) + 20f)
+        assertThat(cMinusX).isEqualTo((-x) + 20f.rf)
         assertThat(evalFloat(cMinusX)).isEqualTo(12f)
 
         val cTimesX = 3f.rf * x
-        assertThat(cTimesX).isEqualTo(x * 3f)
+        assertThat(cTimesX).isEqualTo(x * 3f.rf)
 
         val cDivX = 24f.rf / x
         assertThat(cDivX).isInstanceOf(BinaryRemoteFloatOp::class.java)
@@ -568,7 +568,7 @@ class ScalarPeepholeOptimizerTest {
         assertThat(sqrtNeg.constantValueOrNull).isNull()
         assertThat(evalFloat(sqrtNeg)).isNaN()
 
-        val remZero = 5f.rf % 0f
+        val remZero = 5f.rf % 0f.rf
         assertThat(remZero).isInstanceOf(BinaryRemoteFloatOp::class.java)
         assertThat(remZero.constantValueOrNull).isNull()
         assertThat(evalFloat(remZero)).isNaN()
@@ -588,17 +588,17 @@ class ScalarPeepholeOptimizerTest {
     fun floatOptimizer_trailingConstants_allAdditiveAndMulDivMatrixAndGuards() {
         val x = createNamedRemoteFloat("x", 12f)
 
-        assertThat((x + 5f) + 3f).isEqualTo(x + 8f)
-        assertThat((x + 5f) - 8f).isEqualTo(x - 3f)
-        assertThat((x - 5f) + 8f).isEqualTo(x + 3f)
-        assertThat((x - 5f) - 3f).isEqualTo(x - 8f)
-        assertThat((x + 5f) - 5f).isSameInstanceAs(x)
-        assertThat((x - 5f) + 5f).isSameInstanceAs(x)
+        assertThat((x + 5f.rf) + 3f.rf).isEqualTo(x + 8f.rf)
+        assertThat((x + 5f.rf) - 8f.rf).isEqualTo(x - 3f.rf)
+        assertThat((x - 5f.rf) + 8f.rf).isEqualTo(x + 3f.rf)
+        assertThat((x - 5f.rf) - 3f.rf).isEqualTo(x - 8f.rf)
+        assertThat((x + 5f.rf) - 5f.rf).isSameInstanceAs(x)
+        assertThat((x - 5f.rf) + 5f.rf).isSameInstanceAs(x)
 
         assertThat(
                 FloatPeepholeOptimizer.tryFoldTrailingConstant(
                     AlgebraicOpKind.Add,
-                    x + Float.MAX_VALUE,
+                    x + Float.MAX_VALUE.rf,
                     Float.MAX_VALUE,
                 )
             )
@@ -606,18 +606,18 @@ class ScalarPeepholeOptimizerTest {
         assertThat(
                 FloatPeepholeOptimizer.tryFoldTrailingConstant(
                     AlgebraicOpKind.Sub,
-                    x + Float.POSITIVE_INFINITY,
+                    x + Float.POSITIVE_INFINITY.rf,
                     Float.POSITIVE_INFINITY,
                 )
             )
             .isNull()
 
-        assertThat((x * 3f) * 4f).isEqualTo(x * 12f)
-        assertThat((x * 12f) / 4f).isEqualTo(x * 3f)
-        assertThat((x / 12f) * 4f).isEqualTo(x / 3f)
-        assertThat((x / 3f) / 4f).isEqualTo(x / 12f)
-        assertThat((x * 0.5f) * 2f).isSameInstanceAs(x)
-        assertThat((x / 0.5f) / 2f).isSameInstanceAs(x)
+        assertThat((x * 3f.rf) * 4f.rf).isEqualTo(x * 12f.rf)
+        assertThat((x * 12f.rf) / 4f.rf).isEqualTo(x * 3f.rf)
+        assertThat((x / 12f.rf) * 4f.rf).isEqualTo(x / 3f.rf)
+        assertThat((x / 3f.rf) / 4f.rf).isEqualTo(x / 12f.rf)
+        assertThat((x * 0.5f.rf) * 2f.rf).isSameInstanceAs(x)
+        assertThat((x / 0.5f.rf) / 2f.rf).isSameInstanceAs(x)
 
         val rawZeroMul = BinaryRemoteFloatOp(RemoteFloatOperationKey.Times, x, 0f.rf)
         assertThat(
@@ -633,7 +633,7 @@ class ScalarPeepholeOptimizerTest {
         assertThat(
                 FloatPeepholeOptimizer.tryFoldTrailingConstant(
                     AlgebraicOpKind.Div,
-                    x * 1e-25f,
+                    x * 1e-25f.rf,
                     1e25f,
                 )
             )
@@ -641,7 +641,7 @@ class ScalarPeepholeOptimizerTest {
         assertThat(
                 FloatPeepholeOptimizer.tryFoldTrailingConstant(
                     AlgebraicOpKind.Mul,
-                    x / 1e25f,
+                    x / 1e25f.rf,
                     1e-25f,
                 )
             )
@@ -649,7 +649,7 @@ class ScalarPeepholeOptimizerTest {
         assertThat(
                 FloatPeepholeOptimizer.tryFoldTrailingConstant(
                     AlgebraicOpKind.Div,
-                    x * 2f,
+                    x * 2f.rf,
                     0f,
                 )
             )
@@ -657,7 +657,7 @@ class ScalarPeepholeOptimizerTest {
         assertThat(
                 FloatPeepholeOptimizer.tryFoldTrailingConstant(
                     AlgebraicOpKind.Add,
-                    x * 2f,
+                    x * 2f.rf,
                     3f,
                 )
             )
@@ -669,7 +669,7 @@ class ScalarPeepholeOptimizerTest {
         val x = createNamedRemoteFloat("x", 6f)
         val y = createNamedRemoteFloat("y", 2f)
 
-        val negMul = -(x * 3f)
+        val negMul = -(x * 3f.rf)
         assertThat(negMul).isInstanceOf(UnaryRemoteFloatOp::class.java)
         val cs1 = testCreationState()
         val arrMul = negMul.arrayForCreationState(cs1)
@@ -678,7 +678,7 @@ class ScalarPeepholeOptimizerTest {
         assertThat(arrMul[2].toRawBits()).isEqualTo(AnimatedFloatExpression.MUL.toRawBits())
         assertThat(evalFloat(negMul)).isEqualTo(-18f)
 
-        val negDiv = -(x / 2f)
+        val negDiv = -(x / 2f.rf)
         val cs2 = testCreationState()
         val arrDiv = negDiv.arrayForCreationState(cs2)
         assertThat(arrDiv).hasLength(3)
@@ -707,7 +707,7 @@ class ScalarPeepholeOptimizerTest {
         assertThat(lowerFloatNegation(cs3, -x).map { it.toRawBits() })
             .isEqualTo(xArr.map { it.toRawBits() })
 
-        val shared = x * 3f
+        val shared = x * 3f.rf
         val cs4 = testCreationState()
         cs4.getId(shared)
         val sharedNegArr = lowerFloatNegation(cs4, shared)
@@ -727,19 +727,19 @@ class ScalarPeepholeOptimizerTest {
         val x = createNamedRemoteFloat("x", 5f)
         val flag = RemoteBoolean.createNamedRemoteBoolean("flag", true)
 
-        val boolSel = ((flag.select(10f.rf, 20f.rf) + 4f) * 0.5f) - 2f
+        val boolSel = ((flag.select(10f.rf, 20f.rf) + 4f.rf) * 0.5f.rf) - 2f.rf
         assertThat(boolSel).isEqualTo(flag.select(5f.rf, 10f.rf))
         assertThat(boolSel.cacheKey).isEqualTo(flag.select(5f.rf, 10f.rf).cacheKey)
         assertThat(evalFloat(boolSel, boolOverrides = mapOf("flag" to true))).isEqualTo(5f)
         assertThat(evalFloat(boolSel, boolOverrides = mapOf("flag" to false))).isEqualTo(10f)
 
-        val cmpSel = -(selectIfLt(x, 10f.rf, 4f.rf, 8f.rf) * 3f)
+        val cmpSel = -(selectIfLt(x, 10f.rf, 4f.rf, 8f.rf) * 3f.rf)
         assertThat(cmpSel).isEqualTo(selectIfLt(x, 10f.rf, (-12f).rf, (-24f).rf))
         assertThat(evalFloat(cmpSel, overrides = mapOf("x" to 5f))).isEqualTo(-12f)
         assertThat(evalFloat(cmpSel, overrides = mapOf("x" to 15f))).isEqualTo(-24f)
 
         // Unary abs collapses symmetric branches to constant, but preserves -0.0f vs +0.0f raw bits
-        assertThat(abs(flag.select((-7f).rf, 7f.rf)).constantValueOrNull).isEqualTo(7f)
+        assertThat(flag.select((-7f).rf, 7f.rf).absoluteValue.constantValueOrNull).isEqualTo(7f)
         assertThat((-flag.select(0f.rf, (-0f).rf)).constantValueOrNull).isNull()
 
         // Non-commutative LHS constant lifting: `100f / sel` and `pow(2f, sel)`
@@ -763,26 +763,26 @@ class ScalarPeepholeOptimizerTest {
     fun intOptimizer_identitiesCanonicalizationAndAstOpNodes() {
         val x = createNamedRemoteInt("x", 8)
 
-        assertThat(x + 0).isSameInstanceAs(x)
+        assertThat(x + 0.ri).isSameInstanceAs(x)
         assertThat(0.ri + x).isSameInstanceAs(x)
-        assertThat(x - 0).isSameInstanceAs(x)
-        assertThat(x * 1).isSameInstanceAs(x)
+        assertThat(x - 0.ri).isSameInstanceAs(x)
+        assertThat(x * 1.ri).isSameInstanceAs(x)
         assertThat(1.ri * x).isSameInstanceAs(x)
-        assertThat(x / 1).isSameInstanceAs(x)
-        assertThat((x * 0).constantValueOrNull).isEqualTo(0)
+        assertThat(x / 1.ri).isSameInstanceAs(x)
+        assertThat((x * 0.ri).constantValueOrNull).isEqualTo(0)
         assertThat((0.ri * x).constantValueOrNull).isEqualTo(0)
         assertThat((0.ri / x).constantValueOrNull).isEqualTo(0)
 
         val cPlusX = 5.ri + x
         assertThat(cPlusX).isInstanceOf(BinaryRemoteIntOp::class.java)
-        assertThat(cPlusX).isEqualTo(x + 5)
+        assertThat(cPlusX).isEqualTo(x + 5.ri)
 
         val zeroMinusX = 0.ri - x
         assertThat(zeroMinusX).isInstanceOf(UnaryRemoteIntOp::class.java)
         assertThat(zeroMinusX).isEqualTo(-x)
 
         val minMinusX = Int.MIN_VALUE.ri - x
-        assertThat(minMinusX).isEqualTo((-x) + Int.MIN_VALUE)
+        assertThat(minMinusX).isEqualTo((-x) + Int.MIN_VALUE.ri)
         assertThat(evalInt(minMinusX)).isEqualTo(Int.MIN_VALUE - 8)
 
         val andZero = x and 0.ri
@@ -797,42 +797,42 @@ class ScalarPeepholeOptimizerTest {
     fun intOptimizer_trailingConstants_allAdditiveAndMulDivMatrixAndWraparound() {
         val x = createNamedRemoteInt("x", 36)
 
-        assertThat((x + 10) + 5).isEqualTo(x + 15)
-        assertThat((x + 10) - 15).isEqualTo(x - 5)
-        assertThat((x - 10) + 15).isEqualTo(x + 5)
-        assertThat((x - 10) - 5).isEqualTo(x - 15)
-        assertThat((x + 10) - 10).isSameInstanceAs(x)
-        assertThat((x - 10) + 10).isSameInstanceAs(x)
-        assertThat((x + Int.MAX_VALUE) + 1).isEqualTo(x + Int.MIN_VALUE)
-        assertThat((x + Int.MIN_VALUE) + Int.MIN_VALUE).isSameInstanceAs(x)
+        assertThat((x + 10.ri) + 5.ri).isEqualTo(x + 15.ri)
+        assertThat((x + 10.ri) - 15.ri).isEqualTo(x - 5.ri)
+        assertThat((x - 10.ri) + 15.ri).isEqualTo(x + 5.ri)
+        assertThat((x - 10.ri) - 5.ri).isEqualTo(x - 15.ri)
+        assertThat((x + 10.ri) - 10.ri).isSameInstanceAs(x)
+        assertThat((x - 10.ri) + 10.ri).isSameInstanceAs(x)
+        assertThat((x + Int.MAX_VALUE.ri) + 1.ri).isEqualTo(x + Int.MIN_VALUE.ri)
+        assertThat((x + Int.MIN_VALUE.ri) + Int.MIN_VALUE.ri).isSameInstanceAs(x)
 
-        assertThat((x * 3) * 4).isEqualTo(x * 12)
-        assertThat((x * -1) * -1).isSameInstanceAs(x)
-        assertThat((x * 12) / 4).isEqualTo(x * 3)
-        assertThat((x * 4) / 4).isSameInstanceAs(x)
-        assertThat((x / 3) / 4).isEqualTo(x / 12)
-        assertThat((x / -1) / -1).isSameInstanceAs(x)
+        assertThat((x * 3.ri) * 4.ri).isEqualTo(x * 12.ri)
+        assertThat((x * -1.ri) * -1.ri).isSameInstanceAs(x)
+        assertThat((x * 12.ri) / 4.ri).isEqualTo(x * 3.ri)
+        assertThat((x * 4.ri) / 4.ri).isSameInstanceAs(x)
+        assertThat((x / 3.ri) / 4.ri).isEqualTo(x / 12.ri)
+        assertThat((x / -1.ri) / -1.ri).isSameInstanceAs(x)
 
-        val exactMinDiv = (x / -65536) / 32768
-        assertThat(exactMinDiv).isEqualTo(x / Int.MIN_VALUE)
+        val exactMinDiv = (x / -65536.ri) / 32768.ri
+        assertThat(exactMinDiv).isEqualTo(x / Int.MIN_VALUE.ri)
         assertThat(evalInt(exactMinDiv, overrides = mapOf("x" to Int.MIN_VALUE))).isEqualTo(1)
         assertThat(evalInt(exactMinDiv, overrides = mapOf("x" to Int.MAX_VALUE))).isEqualTo(0)
 
-        assertThat(IntPeepholeOptimizer.tryFoldTrailingConstant(AlgebraicOpKind.Div, x * 10, 3))
+        assertThat(IntPeepholeOptimizer.tryFoldTrailingConstant(AlgebraicOpKind.Div, x * 10.ri, 3))
             .isNull()
         assertThat(
                 IntPeepholeOptimizer.tryFoldTrailingConstant(
                     AlgebraicOpKind.Div,
-                    x * Int.MIN_VALUE,
+                    x * Int.MIN_VALUE.ri,
                     -1,
                 )
             )
             .isNull()
-        assertThat(IntPeepholeOptimizer.tryFoldTrailingConstant(AlgebraicOpKind.Mul, x / 2, 2))
+        assertThat(IntPeepholeOptimizer.tryFoldTrailingConstant(AlgebraicOpKind.Mul, x / 2.ri, 2))
             .isNull()
-        assertThat(IntPeepholeOptimizer.tryFoldTrailingConstant(AlgebraicOpKind.Div, x * 4, 0))
+        assertThat(IntPeepholeOptimizer.tryFoldTrailingConstant(AlgebraicOpKind.Div, x * 4.ri, 0))
             .isNull()
-        assertThat(IntPeepholeOptimizer.tryFoldTrailingConstant(AlgebraicOpKind.Div, x / 4, 0))
+        assertThat(IntPeepholeOptimizer.tryFoldTrailingConstant(AlgebraicOpKind.Div, x / 4.ri, 0))
             .isNull()
     }
 
@@ -841,13 +841,13 @@ class ScalarPeepholeOptimizerTest {
         val x = createNamedRemoteInt("x", 5)
         val flag = RemoteBoolean.createNamedRemoteBoolean("flag", true)
 
-        val sel = ((flag.select(10.ri, 20.ri) + 6) * 2) / 4
+        val sel = ((flag.select(10.ri, 20.ri) + 6.ri) * 2.ri) / 4.ri
         assertThat(sel).isEqualTo(flag.select(8.ri, 13.ri))
         assertThat(sel.cacheKey).isEqualTo(flag.select(8.ri, 13.ri).cacheKey)
         assertThat(evalInt(sel, boolOverrides = mapOf("flag" to true))).isEqualTo(8)
         assertThat(evalInt(sel, boolOverrides = mapOf("flag" to false))).isEqualTo(13)
 
-        val cmpSel = selectIfGe(x, 10.ri, 100.ri, 200.ri) - 25
+        val cmpSel = selectIfGe(x, 10.ri, 100.ri, 200.ri) - 25.ri
         assertThat(cmpSel).isEqualTo(selectIfGe(x, 10.ri, 75.ri, 175.ri))
         assertThat(evalInt(cmpSel, overrides = mapOf("x" to 5))).isEqualTo(175)
         assertThat(evalInt(cmpSel, overrides = mapOf("x" to 12))).isEqualTo(75)
@@ -860,7 +860,7 @@ class ScalarPeepholeOptimizerTest {
         assertThat(1.ri shl flag.select(3.ri, 5.ri)).isEqualTo(flag.select(8.ri, 32.ri))
 
         // Divide/modulo by zero on either LHS or RHS select branch leaves binary op intact
-        val selDivZero = flag.select(10.ri, 20.ri) / 0
+        val selDivZero = flag.select(10.ri, 20.ri) / 0.ri
         val lhsDivZeroBranch = 100.ri / flag.select(0.ri, 5.ri)
         assertThat(selDivZero).isInstanceOf(BinaryRemoteIntOp::class.java)
         assertThat(lhsDivZeroBranch).isInstanceOf(BinaryRemoteIntOp::class.java)
@@ -870,8 +870,8 @@ class ScalarPeepholeOptimizerTest {
 
         // Non-deterministic int select condition (`(rand() * 10f).toRemoteInt() < 5`) does NOT
         // merge
-        val randIntCond1 = selectIfLt((rand() * 10f).toRemoteInt(), 5.ri, 1.ri, 2.ri)
-        val randIntCond2 = selectIfLt((rand() * 10f).toRemoteInt(), 5.ri, 2.ri, 1.ri)
+        val randIntCond1 = selectIfLt((rand() * 10f.rf).toRemoteInt(), 5.ri, 1.ri, 2.ri)
+        val randIntCond2 = selectIfLt((rand() * 10f.rf).toRemoteInt(), 5.ri, 2.ri, 1.ri)
         val randIntSum = randIntCond1 + randIntCond2
         assertThat(randIntSum.constantValueOrNull).isNull()
         assertThat(randIntSum).isInstanceOf(BinaryRemoteIntOp::class.java)
@@ -945,14 +945,14 @@ class ScalarPeepholeOptimizerTest {
     fun floatOptimizer_subnormalConstantUnderflow_doesNotReassociate_andNaNPrimitivesWork() {
         val x = createNamedRemoteFloat("x", 1e38f)
 
-        val subnormalMul = (x * 1e-22f) * 1e-22f
+        val subnormalMul = (x * 1e-22f.rf) * 1e-22f.rf
         assertThat(subnormalMul.toString()).isEqualTo("user:x * 1.0E-22 * 1.0E-22")
         assertThat(evalFloat(subnormalMul)).isEqualTo((1e38f * 1e-22f) * 1e-22f)
 
         assertThat(
                 FloatPeepholeOptimizer.tryFoldTrailingConstant(
                     AlgebraicOpKind.Div,
-                    x * 1e-22f,
+                    x * 1e-22f.rf,
                     1e22f,
                 )
             )
@@ -960,14 +960,14 @@ class ScalarPeepholeOptimizerTest {
         assertThat(
                 FloatPeepholeOptimizer.tryFoldTrailingConstant(
                     AlgebraicOpKind.Mul,
-                    x / 1e22f,
+                    x / 1e22f.rf,
                     1e-22f,
                 )
             )
             .isNull()
 
         val nanLeft = max(Float.NaN, x)
-        val nanRight = x + Float.NaN
+        val nanRight = x + Float.NaN.rf
         assertThat(nanLeft).isInstanceOf(BinaryRemoteFloatOp::class.java)
         assertThat(nanRight).isInstanceOf(BinaryRemoteFloatOp::class.java)
         assertThat(nanLeft.constantValueOrNull).isNull()
@@ -977,7 +977,7 @@ class ScalarPeepholeOptimizerTest {
             androidx.compose.remote.document.NanEncoding.asNan(
                 androidx.compose.remote.core.RemoteContext.ID_WINDOW_WIDTH
             )
-        assertThat((x + winWidthNan).toString()).isEqualTo("user:x + context:window_width")
+        assertThat((x + winWidthNan.rf).toString()).isEqualTo("user:x + context:window_width")
         assertThat(max(winWidthNan, x).toString()).isEqualTo("max(context:window_width, user:x)")
     }
 
@@ -987,19 +987,19 @@ class ScalarPeepholeOptimizerTest {
         val y = createNamedRemoteFloat("y", 4f)
 
         assertThat(-(x - y)).isEqualTo(y - x)
-        assertThat(-(x + 5f)).isEqualTo((-x) - 5f)
+        assertThat(-(x + 5f.rf)).isEqualTo((-x) - 5f.rf)
         assertThat(10f.rf - (10f.rf - x)).isSameInstanceAs(x)
-        assertThat(10f.rf - (x + 3f)).isEqualTo((-x) + 7f)
-        assertThat(10f.rf - (x - 3f)).isEqualTo((-x) + 13f)
-        assertThat(evalFloat(10f.rf - (x + 3f))).isEqualTo(1f)
-        assertThat(evalFloat(10f.rf - (x - 3f))).isEqualTo(7f)
+        assertThat(10f.rf - (x + 3f.rf)).isEqualTo((-x) + 7f.rf)
+        assertThat(10f.rf - (x - 3f.rf)).isEqualTo((-x) + 13f.rf)
+        assertThat(evalFloat(10f.rf - (x + 3f.rf))).isEqualTo(1f)
+        assertThat(evalFloat(10f.rf - (x - 3f.rf))).isEqualTo(7f)
 
         // Deep overflowing trailing-constant chains negate iteratively without StackOverflowError.
         var deepAdd: RemoteFloat = x
         var deepSub: RemoteFloat = x
         repeat(5_000) {
-            deepAdd += Float.MAX_VALUE
-            deepSub -= Float.MAX_VALUE
+            deepAdd += Float.MAX_VALUE.rf
+            deepSub -= Float.MAX_VALUE.rf
         }
         assertThat((-deepAdd).constantValueOrNull).isNull()
         assertThat((-deepSub).constantValueOrNull).isNull()
@@ -1010,29 +1010,29 @@ class ScalarPeepholeOptimizerTest {
         val x = createNamedRemoteFloat("x", 6f)
         val y = createNamedRemoteFloat("y", 4f)
 
-        assertThat(x + (-5f)).isEqualTo(x - 5f)
-        assertThat(x - (-5f)).isEqualTo(x + 5f)
+        assertThat(x + (-5f.rf)).isEqualTo(x - 5f.rf)
+        assertThat(x - (-5f.rf)).isEqualTo(x + 5f.rf)
         assertThat(x + (-y)).isEqualTo(x - y)
         assertThat((-x) + y).isEqualTo(y - x)
         assertThat(x - (-y)).isEqualTo(x + y)
-        assertThat(x * (-1f)).isEqualTo(-x)
+        assertThat(x * (-1f.rf)).isEqualTo(-x)
         assertThat((-1f).rf * x).isEqualTo(-x)
-        assertThat(x / (-1f)).isEqualTo(-x)
+        assertThat(x / (-1f.rf)).isEqualTo(-x)
         assertThat((-x) * (-y)).isEqualTo(x * y)
-        assertThat((-x) * 3f).isEqualTo(x * (-3f))
+        assertThat((-x) * 3f.rf).isEqualTo(x * (-3f.rf))
         assertThat((-x) / (-y)).isEqualTo(x / y)
-        assertThat((-x) / 2f).isEqualTo(x / (-2f))
+        assertThat((-x) / 2f.rf).isEqualTo(x / (-2f.rf))
         assertThat(12f.rf / (-x)).isEqualTo((-12f).rf / x)
-        assertThat((-(x * 3f)) * 2f).isEqualTo(x * (-6f))
-        assertThat((-(x * 3f)) / (-3f)).isSameInstanceAs(x)
-        assertThat((x * (-2f)) * (-1f)).isEqualTo(x * 2f)
-        assertThat((-1f).rf * (x * (-2f))).isEqualTo(x * 2f)
-        assertThat((x * (-2f)) / (-1f)).isEqualTo(x * 2f)
-        assertThat((x / 2f) * (-1f)).isEqualTo(x / (-2f))
-        assertThat((x / (-2f)) / (-1f)).isEqualTo(x / 2f)
+        assertThat((-(x * 3f.rf)) * 2f.rf).isEqualTo(x * (-6f.rf))
+        assertThat((-(x * 3f.rf)) / (-3f.rf)).isSameInstanceAs(x)
+        assertThat((x * (-2f.rf)) * (-1f.rf)).isEqualTo(x * 2f.rf)
+        assertThat((-1f).rf * (x * (-2f.rf))).isEqualTo(x * 2f.rf)
+        assertThat((x * (-2f.rf)) / (-1f.rf)).isEqualTo(x * 2f.rf)
+        assertThat((x / 2f.rf) * (-1f.rf)).isEqualTo(x / (-2f.rf))
+        assertThat((x / (-2f.rf)) / (-1f.rf)).isEqualTo(x / 2f.rf)
 
         // Division by 0f MUST NOT absorb negation into `-0.0f`.
-        val negDivZero = (-x) / 0f
+        val negDivZero = (-x) / 0f.rf
         assertThat(negDivZero).isInstanceOf(BinaryRemoteFloatOp::class.java)
         assertThat((negDivZero as BinaryRemoteFloatOp).right.constantValueOrNull?.toRawBits())
             .isEqualTo(0)
@@ -1046,26 +1046,26 @@ class ScalarPeepholeOptimizerTest {
         val y = createNamedRemoteInt("y", 5)
 
         assertThat(-(x - y)).isEqualTo(y - x)
-        assertThat(-(x + 5)).isEqualTo((-x) - 5)
+        assertThat(-(x + 5.ri)).isEqualTo((-x) - 5.ri)
         assertThat(10.ri - (10.ri - x)).isSameInstanceAs(x)
-        assertThat(10.ri - (x + 3)).isEqualTo((-x) + 7)
-        assertThat(x + (-5)).isEqualTo(x - 5)
-        assertThat(x - (-5)).isEqualTo(x + 5)
+        assertThat(10.ri - (x + 3.ri)).isEqualTo((-x) + 7.ri)
+        assertThat(x + (-5.ri)).isEqualTo(x - 5.ri)
+        assertThat(x - (-5.ri)).isEqualTo(x + 5.ri)
         assertThat(x + (-y)).isEqualTo(x - y)
         assertThat((-x) + y).isEqualTo(y - x)
         assertThat(x - (-y)).isEqualTo(x + y)
-        assertThat(x * -1).isEqualTo(-x)
+        assertThat(x * -1.ri).isEqualTo(-x)
         assertThat((-1).ri * x).isEqualTo(-x)
-        assertThat(x / -1).isEqualTo(-x)
+        assertThat(x / -1.ri).isEqualTo(-x)
         assertThat((-x) * (-y)).isEqualTo(x * y)
-        assertThat((-x) * 3).isEqualTo(x * -3)
-        assertThat((-(x * 3)) * 2).isEqualTo(x * -6)
-        assertThat((x * -2) * -1).isEqualTo(x * 2)
-        assertThat((-1).ri * (x * -2)).isEqualTo(x * 2)
-        assertThat((x * -2) / -1).isEqualTo(x * 2)
-        assertThat((x / -2) / -1).isEqualTo(x / 2)
-        assertThat((x * 3) * -1).isEqualTo(x * -3)
-        assertThat(((x * 3) * -1) / 3).isEqualTo(-x)
+        assertThat((-x) * 3.ri).isEqualTo(x * -3.ri)
+        assertThat((-(x * 3.ri)) * 2.ri).isEqualTo(x * -6.ri)
+        assertThat((x * -2.ri) * -1.ri).isEqualTo(x * 2.ri)
+        assertThat((-1).ri * (x * -2.ri)).isEqualTo(x * 2.ri)
+        assertThat((x * -2.ri) / -1.ri).isEqualTo(x * 2.ri)
+        assertThat((x / -2.ri) / -1.ri).isEqualTo(x / 2.ri)
+        assertThat((x * 3.ri) * -1.ri).isEqualTo(x * -3.ri)
+        assertThat(((x * 3.ri) * -1.ri) / 3.ri).isEqualTo(-x)
     }
 
     @Test
@@ -1075,11 +1075,11 @@ class ScalarPeepholeOptimizerTest {
 
         // Int division MUST NOT absorb negation because `-Int.MIN_VALUE == Int.MIN_VALUE`:
         // 1) `(-x) / 2` vs `x / -2` at `x = Int.MIN_VALUE`
-        val negDivPos = (-x) / 2
-        assertThat(negDivPos).isNotEqualTo(x / -2)
+        val negDivPos = (-x) / 2.ri
+        assertThat(negDivPos).isNotEqualTo(x / -2.ri)
         assertThat(evalInt(negDivPos, overrides = mapOf("x" to Int.MIN_VALUE)))
             .isEqualTo(-1_073_741_824)
-        assertThat(evalInt(x / -2, overrides = mapOf("x" to Int.MIN_VALUE)))
+        assertThat(evalInt(x / -2.ri, overrides = mapOf("x" to Int.MIN_VALUE)))
             .isEqualTo(1_073_741_824)
 
         // 2) `(-x) / (-y)` vs `x / y` at `x = Int.MIN_VALUE, y = 2`
@@ -1092,8 +1092,8 @@ class ScalarPeepholeOptimizerTest {
 
         // 3) `(-(x * 2)) / 2` MUST NOT fold to `-x` because at `x = -2^30`, `x * 2 ==
         // Int.MIN_VALUE`, `-(x * 2) == Int.MIN_VALUE`, and `Int.MIN_VALUE / 2 == -2^30 != +2^30`.
-        val rawNegMul = UnaryRemoteIntOp(RemoteIntOperationKey.Neg, x * 2)
-        val negMulDiv = rawNegMul / 2
+        val rawNegMul = UnaryRemoteIntOp(RemoteIntOperationKey.Neg, x * 2.ri)
+        val negMulDiv = rawNegMul / 2.ri
         assertThat(negMulDiv).isNotEqualTo(-x)
         assertThat(evalInt(negMulDiv, overrides = mapOf("x" to -1_073_741_824)))
             .isEqualTo(-1_073_741_824)
@@ -1109,12 +1109,12 @@ class ScalarPeepholeOptimizerTest {
         val iz = createNamedRemoteInt("iz", 3)
 
         assertThat(((x + y) + z) - x).isEqualTo(y + z)
-        assertThat((x + 1f) + (y + 2f)).isEqualTo((x + y) + 3f)
-        assertThat(((x + 1f) + y) + 2f).isEqualTo((x + y) + 3f)
-        assertThat(evalFloat(((x + 1f) + y) + 2f)).isEqualTo(13f)
+        assertThat((x + 1f.rf) + (y + 2f.rf)).isEqualTo((x + y) + 3f.rf)
+        assertThat(((x + 1f.rf) + y) + 2f.rf).isEqualTo((x + y) + 3f.rf)
+        assertThat(evalFloat(((x + 1f.rf) + y) + 2f.rf)).isEqualTo(13f)
 
         assertThat(((ix + iy) + iz) - ix).isEqualTo(iy + iz)
-        assertThat((ix + 1) + (iy + 2)).isEqualTo((ix + iy) + 3)
+        assertThat((ix + 1.ri) + (iy + 2.ri)).isEqualTo((ix + iy) + 3.ri)
     }
 
     @Test
@@ -1135,24 +1135,24 @@ class ScalarPeepholeOptimizerTest {
         val x = createNamedRemoteFloat("x", 6f)
         val ix = createNamedRemoteInt("ix", 12)
 
-        assertThat(x + x).isEqualTo(x * 2f)
-        assertThat((x * 3f) + (x * 5f)).isEqualTo(x * 8f)
-        assertThat((x * 2f) - x).isSameInstanceAs(x)
-        assertThat(x - (x * 2f)).isEqualTo(-x)
-        assertThat((-x) - x).isEqualTo(x * (-2f))
-        assertThat(((x * 3f) + (x * (-3f))).constantValueOrNull).isEqualTo(0f)
+        assertThat(x + x).isEqualTo(x * 2f.rf)
+        assertThat((x * 3f.rf) + (x * 5f.rf)).isEqualTo(x * 8f.rf)
+        assertThat((x * 2f.rf) - x).isSameInstanceAs(x)
+        assertThat(x - (x * 2f.rf)).isEqualTo(-x)
+        assertThat((-x) - x).isEqualTo(x * (-2f.rf))
+        assertThat(((x * 3f.rf) + (x * (-3f.rf))).constantValueOrNull).isEqualTo(0f)
         assertThat((rand() + rand()) is BinaryRemoteFloatOp).isTrue()
         assertThat(((rand() + rand()) as BinaryRemoteFloatOp).op)
             .isEqualTo(RemoteFloatOperationKey.Plus)
-        val infExpr = x + Float.POSITIVE_INFINITY
-        assertThat(((infExpr * 2f) - infExpr).constantValueOrNull).isNull()
-        assertThat(evalFloat((infExpr * 2f) - infExpr)).isNaN()
+        val infExpr = x + Float.POSITIVE_INFINITY.rf
+        assertThat(((infExpr * 2f.rf) - infExpr).constantValueOrNull).isNull()
+        assertThat(evalFloat((infExpr * 2f.rf) - infExpr)).isNaN()
 
-        assertThat(ix + ix).isEqualTo(ix * 2)
-        assertThat((ix * 3) + (ix * 5)).isEqualTo(ix * 8)
-        assertThat((ix * 2) - ix).isSameInstanceAs(ix)
-        assertThat((-ix) - ix).isEqualTo(ix * -2)
-        assertThat(((ix * 4) - (ix * 4)).constantValueOrNull).isEqualTo(0)
+        assertThat(ix + ix).isEqualTo(ix * 2.ri)
+        assertThat((ix * 3.ri) + (ix * 5.ri)).isEqualTo(ix * 8.ri)
+        assertThat((ix * 2.ri) - ix).isSameInstanceAs(ix)
+        assertThat((-ix) - ix).isEqualTo(ix * -2.ri)
+        assertThat(((ix * 4.ri) - (ix * 4.ri)).constantValueOrNull).isEqualTo(0)
     }
 
     @Test
@@ -1227,7 +1227,7 @@ class ScalarPeepholeOptimizerTest {
             .isEqualTo(Int.MIN_VALUE.toFloat())
         // Equal lifted select branches must NOT drop a non-deterministic condition.
         val randCond = rand().isLessThan(0.5f.rf)
-        assertThat(abs(randCond.select((-1f).rf, 1f.rf)).constantValueOrNull).isNull()
+        assertThat(randCond.select((-1f).rf, 1f.rf).absoluteValue.constantValueOrNull).isNull()
         assertThat(min(randCond.select(1f.rf, 2f.rf), 0f.rf).constantValueOrNull).isNull()
     }
 
@@ -1251,7 +1251,7 @@ class ScalarPeepholeOptimizerTest {
         assertThat(directSum).isInstanceOf(BinaryRemoteFloatOp::class.java)
         assertThat((directSum as BinaryRemoteFloatOp).op).isEqualTo(RemoteFloatOperationKey.Plus)
 
-        val diffFromDouble = (roAlias * 2f) - mut
+        val diffFromDouble = (roAlias * 2f.rf) - mut
         assertThat(diffFromDouble).isInstanceOf(BinaryRemoteFloatOp::class.java)
         assertThat(diffFromDouble).isNotEqualTo(roAlias)
     }

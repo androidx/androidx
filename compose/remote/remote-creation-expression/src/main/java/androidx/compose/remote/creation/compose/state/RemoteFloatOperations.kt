@@ -31,7 +31,6 @@ import androidx.compose.remote.core.operations.utilities.easing.CubicEasing
 import androidx.compose.remote.core.operations.utilities.easing.FloatAnimation
 import androidx.compose.remote.core.operations.utilities.easing.MonotonicSpline
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.asin
 import kotlin.math.atan
@@ -170,15 +169,6 @@ public fun pow(a: RemoteFloat, b: RemoteFloat): RemoteFloat =
  */
 public fun sqrt(a: RemoteFloat): RemoteFloat =
     unaryOp(a, RemoteFloatOperationKey.Sqrt) { a -> sqrt(a) }
-
-/**
- * Returns a [RemoteFloat] that evaluates to the absolute value of [a].
- *
- * @param a The [RemoteFloat] whose absolute value is computed.
- * @return A [RemoteFloat] representing the absolute value of [a].
- */
-public fun abs(a: RemoteFloat): RemoteFloat =
-    unaryOp(a, RemoteFloatOperationKey.Abs) { a -> abs(a) }
 
 /**
  * Returns a [RemoteFloat] that evaluates to the sign of [a].

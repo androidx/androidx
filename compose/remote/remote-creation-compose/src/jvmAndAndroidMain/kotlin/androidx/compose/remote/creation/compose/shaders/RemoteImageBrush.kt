@@ -118,8 +118,8 @@ internal data class RemoteImageBrush(
                 ) {
                     return createIdentity()
                 }
-                val dx = (size.width - intrinsicWidth) / 2f
-                val dy = (size.height - intrinsicHeight) / 2f
+                val dx = (size.width - intrinsicWidth) / 2f.rf
+                val dy = (size.height - intrinsicHeight) / 2f.rf
                 return if (dx.constantValueOrNull == 0f && dy.constantValueOrNull == 0f) {
                     createIdentity()
                 } else {
@@ -129,8 +129,8 @@ internal data class RemoteImageBrush(
             else -> return createIdentity()
         }
 
-        val dx = (size.width - (intrinsicWidth * finalScaleX)) / 2f
-        val dy = (size.height - (intrinsicHeight * finalScaleY)) / 2f
+        val dx = (size.width - (intrinsicWidth * finalScaleX)) / 2f.rf
+        val dy = (size.height - (intrinsicHeight * finalScaleY)) / 2f.rf
 
         return createTranslateXy(dx, dy) * createScaleX(finalScaleX) * createScaleY(finalScaleY)
     }

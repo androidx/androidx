@@ -127,7 +127,7 @@ class RemoteComponentEmbeddedPlayerTest {
     }
 
     private fun dpLabel(pxValue: RemoteFloat): RemoteString =
-        (pxValue.toRemoteDp().value + 0.5f).toRemoteInt().toRemoteString()
+        (pxValue.toRemoteDp().value + 0.5f.rf).toRemoteInt().toRemoteString()
 
     @Test
     fun remoteComponent_afterPrecedingSibling_resolvesToEnclosingContainer() {
@@ -138,12 +138,12 @@ class RemoteComponentEmbeddedPlayerTest {
 
                 val parent = remoteComponent()
                 val namedQuarterHeight =
-                    rememberNamedRemoteFloat("parent_quarter_h", parent.height * 0.25f)
+                    rememberNamedRemoteFloat("parent_quarter_h", parent.height * 0.25f.rf)
 
                 RemoteBox(
                     modifier =
-                        RemoteModifier.width((parent.width * 0.5f).toRemoteDp())
-                            .height((parent.height * 0.25f).toRemoteDp())
+                        RemoteModifier.width((parent.width * 0.5f.rf).toRemoteDp())
+                            .height((parent.height * 0.25f.rf).toRemoteDp())
                             .semantics { contentDescription = "HalfParentBox".rs }
                 )
                 RemoteBox(
@@ -206,16 +206,16 @@ class RemoteComponentEmbeddedPlayerTest {
                             topLeft = RemoteOffset(0f.rf, 0f.rf),
                             size =
                                 RemoteSize(
-                                    lazyOuter.width * 0.1f + remote.component.width * 0.2f,
-                                    middle.height * 0.1f + remote.component.height * 0.2f,
+                                    lazyOuter.width * 0.1f.rf + remote.component.width * 0.2f.rf,
+                                    middle.height * 0.1f.rf + remote.component.height * 0.2f.rf,
                                 ),
                         )
                     }
 
                     RemoteBox(
                         modifier =
-                            RemoteModifier.width((lazyOuter.width * 0.5f).toRemoteDp())
-                                .height((middle.height * 0.25f).toRemoteDp())
+                            RemoteModifier.width((lazyOuter.width * 0.5f.rf).toRemoteDp())
+                                .height((middle.height * 0.25f.rf).toRemoteDp())
                                 .semantics { contentDescription = "ScopedDescendantBox".rs }
                     ) {
                         val shifted = remoteComponent()
@@ -257,8 +257,8 @@ class RemoteComponentEmbeddedPlayerTest {
                     val comp = remoteComponent()
                     RemoteBox(
                         modifier =
-                            RemoteModifier.width((comp.width * 0.5f).toRemoteDp())
-                                .height((comp.height * 0.5f).toRemoteDp())
+                            RemoteModifier.width((comp.width * 0.5f.rf).toRemoteDp())
+                                .height((comp.height * 0.5f.rf).toRemoteDp())
                                 .semantics { contentDescription = "FirstHalfBox".rs }
                     )
                 }
@@ -266,8 +266,8 @@ class RemoteComponentEmbeddedPlayerTest {
                     val comp = remoteComponent()
                     RemoteBox(
                         modifier =
-                            RemoteModifier.width((comp.width * 0.5f).toRemoteDp())
-                                .height((comp.height * 0.5f).toRemoteDp())
+                            RemoteModifier.width((comp.width * 0.5f.rf).toRemoteDp())
+                                .height((comp.height * 0.5f.rf).toRemoteDp())
                                 .semantics { contentDescription = "SecondHalfBox".rs }
                     )
                 }
@@ -299,8 +299,8 @@ class RemoteComponentEmbeddedPlayerTest {
                 val comp = remoteComponent()
                 RemoteBox(
                     modifier =
-                        RemoteModifier.width((comp.width * 0.5f).toRemoteDp())
-                            .height((comp.height * 0.5f).toRemoteDp())
+                        RemoteModifier.width((comp.width * 0.5f.rf).toRemoteDp())
+                            .height((comp.height * 0.5f.rf).toRemoteDp())
                             .semantics { contentDescription = "ReactiveHalfBox".rs }
                 )
                 RemoteText("host=".rs + dpLabel(comp.width) + "x".rs + dpLabel(comp.height))
@@ -388,8 +388,8 @@ class RemoteComponentEmbeddedPlayerTest {
             val namedWidth = rememberNamedRemoteFloat("recomposed_w", parent.width)
             RemoteBox(
                 modifier =
-                    RemoteModifier.width((namedWidth * 0.5f).toRemoteDp())
-                        .height((parent.height * 0.5f).toRemoteDp())
+                    RemoteModifier.width((namedWidth * 0.5f.rf).toRemoteDp())
+                        .height((parent.height * 0.5f.rf).toRemoteDp())
                         .semantics { contentDescription = "RecomposedChildBox".rs }
             )
             RemoteText("recomposed=".rs + dpLabel(parent.width) + "x".rs + dpLabel(parent.height))
@@ -403,8 +403,8 @@ class RemoteComponentEmbeddedPlayerTest {
 
             // Expressions created outside composition continue to work with normal forms.
             val base = MutableRemoteFloat(20f)
-            val outsideMutable = MutableRemoteFloat(base + 20f)
-            val outsideNamed = createNamedRemoteFloat("outside_named", base + 30f)
+            val outsideMutable = MutableRemoteFloat(base + 20f.rf)
+            val outsideNamed = createNamedRemoteFloat("outside_named", base + 30f.rf)
 
             rule.setRemoteContent(remoteCreationDisplayInfo = displayInfo()) {
                 val rootNamed = rememberNamedRemoteFloat("root_named", 30f.rf)
@@ -417,7 +417,7 @@ class RemoteComponentEmbeddedPlayerTest {
                     RemoteBox(
                         modifier =
                             RemoteModifier.size(
-                                    RemoteDp(base + 40f),
+                                    RemoteDp(base + 40f.rf),
                                     RemoteDp(outsideNamed),
                                 )
                                 .semantics { contentDescription = "OutsideExprBox".rs }

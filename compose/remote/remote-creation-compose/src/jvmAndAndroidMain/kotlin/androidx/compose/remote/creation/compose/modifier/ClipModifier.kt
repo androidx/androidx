@@ -29,6 +29,7 @@ import androidx.compose.remote.creation.compose.state.InternalRemoteStateScope
 import androidx.compose.remote.creation.compose.state.RemoteStateScope
 import androidx.compose.remote.creation.compose.state.densityBehavior
 import androidx.compose.remote.creation.compose.state.min
+import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.modifiers.ClipModifier as CoreClipModifier
 import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.remote.creation.modifiers.RectShape as CoreRectShape
@@ -47,9 +48,9 @@ internal data class ClipModifier(val shape: RemoteShape = RemoteRectangleShape) 
                         val remoteSize = RemoteSize(component.width, component.height)
                         val radius =
                             if (densityBehavior == RemoteDensityBehavior.Dp) {
-                                min(remoteSize.width, remoteSize.height) / density.density / 2f
+                                min(remoteSize.width, remoteSize.height) / density.density / 2f.rf
                             } else {
-                                min(remoteSize.width, remoteSize.height) / 2f
+                                min(remoteSize.width, remoteSize.height) / 2f.rf
                             }
                         CoreRoundedRectShape(
                             radius.floatId,

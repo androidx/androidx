@@ -55,6 +55,7 @@ import androidx.compose.remote.creation.compose.modifier.verticalScroll
 import androidx.compose.remote.creation.compose.state.MutableRemoteInt
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
+import androidx.compose.remote.creation.compose.state.ri
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.remote.integration.demos.common.RemoteDemo
 import androidx.compose.runtime.Composable
@@ -161,7 +162,10 @@ fun DragPropagationDemo(onDocument: (CoreDocument) -> Unit = {}) {
                                 RemoteModifier.background(Color(0xFFC8E6C9).rc)
                                     .padding(horizontal = 12.rdp, vertical = 8.rdp)
                                     .clickable(
-                                        valueChangeAction(valueChangeClicks, valueChangeClicks + 1)
+                                        valueChangeAction(
+                                            valueChangeClicks,
+                                            valueChangeClicks + 1.ri,
+                                        )
                                     ),
                             contentAlignment = RemoteAlignment.Center,
                         ) {
@@ -193,7 +197,7 @@ fun DragPropagationDemo(onDocument: (CoreDocument) -> Unit = {}) {
                                     .padding(horizontal = 12.rdp, vertical = 8.rdp)
                                     .onTouchDown(hostAction("host_touch_down_action".rs))
                                     .onTouchUp(
-                                        valueChangeAction(touchValueClicks, touchValueClicks + 1)
+                                        valueChangeAction(touchValueClicks, touchValueClicks + 1.ri)
                                     ),
                             contentAlignment = RemoteAlignment.Center,
                         ) {

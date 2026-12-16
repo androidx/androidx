@@ -58,7 +58,7 @@ class RemoteFloatOperationsTest {
     @Test
     fun toString_abs() {
         val a = createNamedRemoteFloat("a", -10f)
-        assertThat(abs(a).toString()).isEqualTo("abs(user:a)")
+        assertThat(a.absoluteValue.toString()).isEqualTo("abs(user:a)")
     }
 
     @Test

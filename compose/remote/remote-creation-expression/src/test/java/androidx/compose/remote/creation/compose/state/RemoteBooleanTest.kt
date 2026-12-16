@@ -970,7 +970,7 @@ class RemoteBooleanTest {
         val interactiveState = createNamedRemoteBoolean("interactive_state", false)
         val term1 = interactiveState.select(255f.rf, 0f.rf) // Non-constant
         val term2 = interactiveState.select(0f.rf, 0f.rf) // Constant
-        val expr = (term1 / 255f) * (term2 / 255f)
+        val expr = (term1 / 255f.rf) * (term2 / 255f.rf)
 
         assertThat(expr.constantValueOrNull).isEqualTo(0f)
         assertThat(expr.hasConstantValue).isTrue()
@@ -988,7 +988,7 @@ class RemoteBooleanTest {
     fun select_notConstantExpression() {
         val interactiveState = createNamedRemoteBoolean("interactive_state", false)
         val term = interactiveState.select(255f.rf, 0f.rf) // Non-constant
-        val expr = (term / 255f) * (term / 255f)
+        val expr = (term / 255f.rf) * (term / 255f.rf)
 
         assertThat(expr.constantValueOrNull).isNull()
         assertThat(expr.hasConstantValue).isFalse()

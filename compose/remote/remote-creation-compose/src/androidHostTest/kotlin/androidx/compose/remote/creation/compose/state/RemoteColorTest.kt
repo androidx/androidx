@@ -103,7 +103,7 @@ class RemoteColorTest {
                     drawRect(paint = RemotePaint { color = copy })
                     drawCircle(
                         paint = RemotePaint { color = copy },
-                        radius = size.minDimension / 2f,
+                        radius = size.minDimension / 2f.rf,
                     )
                 }
             }

@@ -71,8 +71,8 @@ fun RemoteOneHandedGestureDemos(modifier: Modifier = Modifier) {
                     )
                 }
             }
-            val cycleTime = RemoteTime().ContinuousSec() % 1.617f
-            val loopingProgress = clamp(cycleTime / 0.617f, 0f.rf, 1f.rf)
+            val cycleTime = RemoteTime().ContinuousSec() % 1.617f.rf
+            val loopingProgress = clamp(cycleTime / 0.617f.rf, 0f.rf, 1f.rf)
             remoteDemoItem("Primary (double pinch)") {
                 RemotePrimaryGestureIndicator(progress = loopingProgress)
             }

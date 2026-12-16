@@ -329,9 +329,9 @@ class DomainPeepholesTest {
     fun string_concat_eliminatesEmptyAndMergesAdjacentLiterals() {
         val s = createNamedRemoteString("s", "hello")
 
-        assertThat(s + "").isSameInstanceAs(s)
+        assertThat(s + "".rs).isSameInstanceAs(s)
         assertThat("".rs + s).isSameInstanceAs(s)
-        assertThat((s + "a") + "b").isEqualTo(s + "ab")
+        assertThat((s + "a".rs) + "b".rs).isEqualTo(s + "ab".rs)
         assertThat("a".rs + ("b".rs + s)).isEqualTo("ab".rs + s)
     }
 
@@ -340,13 +340,10 @@ class DomainPeepholesTest {
         val s = createNamedRemoteString("s", "hello")
         val randStr = rand().toRemoteString()
 
-        assertThat(s.substring(0)).isSameInstanceAs(s)
         assertThat(s.substring(0.ri)).isSameInstanceAs(s)
-        assertThat(s.substring(0, 0).constantValueOrNull).isEqualTo("")
-        assertThat(s.substring(0, 0.ri).constantValueOrNull).isEqualTo("")
         assertThat(s.substring(0.ri, 0.ri).constantValueOrNull).isEqualTo("")
-        assertThat(s.substring(1, 1).constantValueOrNull).isNull()
-        assertThat(randStr.substring(0, 0).constantValueOrNull).isNull()
+        assertThat(s.substring(1.ri, 1.ri).constantValueOrNull).isNull()
+        assertThat(randStr.substring(0.ri, 0.ri).constantValueOrNull).isNull()
 
         val trimmed = s.trim()
         assertThat(trimmed.trim()).isSameInstanceAs(trimmed)
@@ -363,9 +360,9 @@ class DomainPeepholesTest {
         val randStr = rand().toRemoteString()
 
         assertThat((s + t).length).isEqualTo(s.length + t.length)
-        assertThat((s + "x").isEmpty.constantValueOrNull).isFalse()
-        assertThat((s + "x").isNotEmpty.constantValueOrNull).isTrue()
-        assertThat((randStr + "x").isEmpty.constantValueOrNull).isNull()
+        assertThat((s + "x".rs).isEmpty.constantValueOrNull).isFalse()
+        assertThat((s + "x".rs).isNotEmpty.constantValueOrNull).isTrue()
+        assertThat((randStr + "x".rs).isEmpty.constantValueOrNull).isNull()
         assertThat(s.uppercase().isEmpty).isEqualTo(s.isEmpty)
         assertThat(s.lowercase().isNotEmpty).isEqualTo(s.isNotEmpty)
         assertThat(s.trim().isEmpty).isNotEqualTo(s.isEmpty)
@@ -395,7 +392,7 @@ class DomainPeepholesTest {
         assertThat(selectIfLt(rand(), 0.5f.rf, s, s)).isNotEqualTo(s)
         assertThat(selectIfLt(fx, 5f.rf, randStr, randStr)).isNotEqualTo(randStr)
         assertThat(selectIfLe(fx, fx, s, randStr)).isNotEqualTo(s)
-        assertThat(selectIfLt((rand() * 10f).toRemoteInt(), 5.ri, s, s)).isNotEqualTo(s)
+        assertThat(selectIfLt((rand() * 10f.rf).toRemoteInt(), 5.ri, s, s)).isNotEqualTo(s)
         assertThat(selectIfGe(ix, ix, s, randStr)).isNotEqualTo(s)
     }
 
@@ -421,7 +418,8 @@ class DomainPeepholesTest {
         assertThat(createRotationAround(0f.rf, x, y).isIdentity).isTrue()
         assertThat(createRotationAround(0f.rf, sqrt(neg), y).isIdentity).isFalse()
         assertThat(createRotationAround(deg, 0f.rf, 0f.rf)).isEqualTo(createRotate(deg))
-        assertThat(createRotationAround(x / 0f, 0f.rf, 0f.rf)).isNotEqualTo(createRotate(x / 0f))
+        assertThat(createRotationAround(x / 0f.rf, 0f.rf, 0f.rf))
+            .isNotEqualTo(createRotate(x / 0f.rf))
     }
 
     @Test
@@ -440,28 +438,28 @@ class DomainPeepholesTest {
             .isEqualTo(createRotationAround(30f.rf, x, y))
         // Non-finite pivots must NOT fuse (`0 * Inf` / `Inf - Inf` produces NaN unfused).
         assertThat(
-                createRotationAround(90f.rf, x / 0f, 0f.rf) *
-                    createRotationAround(90f.rf, x / 0f, 0f.rf)
+                createRotationAround(90f.rf, x / 0f.rf, 0f.rf) *
+                    createRotationAround(90f.rf, x / 0f.rf, 0f.rf)
             )
-            .isNotEqualTo(createRotationAround(180f.rf, x / 0f, 0f.rf))
+            .isNotEqualTo(createRotationAround(180f.rf, x / 0f.rf, 0f.rf))
         assertThat(createScaleX(2f.rf) * createScaleX(3f.rf)).isEqualTo(createScaleX(6f.rf))
         assertThat(createScaleY(2f.rf) * createScaleY(3f.rf)).isEqualTo(createScaleY(6f.rf))
-        assertThat(createScaleX(x / 0f) * createScaleX(0f.rf))
-            .isNotEqualTo(createScaleX((x / 0f) * 0f))
+        assertThat(createScaleX(x / 0f.rf) * createScaleX(0f.rf))
+            .isNotEqualTo(createScaleX((x / 0f.rf) * 0f.rf))
         assertThat((createScaleX(2f.rf) * createTranslateX(3f.rf)) * createTranslateX(4f.rf))
             .isEqualTo(createScaleX(2f.rf) * createTranslateX(7f.rf))
 
         // Non-finite translate/rotate inputs and overflowing/underflowing constant sums/products
         // MUST NOT fuse (preserves IEEE-754 NaN propagation and finite matrix behavior).
-        assertThat(createTranslateX(10f.rf) * createTranslateY(x / 0f))
-            .isNotEqualTo(createTranslateXy(10f.rf, x / 0f))
-        assertThat(createRotate(x / 0f) * createRotate(30f.rf))
-            .isNotEqualTo(createRotate((x / 0f) + 30f.rf))
+        assertThat(createTranslateX(10f.rf) * createTranslateY(x / 0f.rf))
+            .isNotEqualTo(createTranslateXy(10f.rf, x / 0f.rf))
+        assertThat(createRotate(x / 0f.rf) * createRotate(30f.rf))
+            .isNotEqualTo(createRotate((x / 0f.rf) + 30f.rf))
         assertThat(
-                createRotationAround(x / 0f, 1f.rf, 2f.rf) *
+                createRotationAround(x / 0f.rf, 1f.rf, 2f.rf) *
                     createRotationAround(30f.rf, 1f.rf, 2f.rf)
             )
-            .isNotEqualTo(createRotationAround((x / 0f) + 30f.rf, 1f.rf, 2f.rf))
+            .isNotEqualTo(createRotationAround((x / 0f.rf) + 30f.rf, 1f.rf, 2f.rf))
         assertThat(createRotate(3e38f.rf) * createRotate(3e38f.rf))
             .isNotEqualTo(createRotate(Float.POSITIVE_INFINITY.rf))
         assertThat(createTranslateX(3e38f.rf) * createTranslateX(3e38f.rf))
@@ -501,7 +499,7 @@ class DomainPeepholesTest {
 
         // Keeps IDENTITY + MUL when RHS translate has non-finite input (`x / 0f`).
         val x = createNamedRemoteFloat("x", 10f)
-        val (_, nonFiniteExpr) = evalMatrix(createTranslateX(10f.rf) * createTranslateY(x / 0f))
+        val (_, nonFiniteExpr) = evalMatrix(createTranslateX(10f.rf) * createTranslateY(x / 0f.rf))
         assertThat(nonFiniteExpr).contains("MUL")
     }
 
@@ -654,9 +652,9 @@ class DomainPeepholesTest {
 
         // Opaque fg over non-finite bg channel (constant or dynamic alpha) MUST NOT drop `bg`;
         // transparent-over-transparent constant alphas preserve `(0, 0, 0, 0)` behavior.
-        val nonFiniteBg = RemoteColor(dynR / 0f, 0f.rf, 0f.rf, 1f.rf)
+        val nonFiniteBg = RemoteColor(dynR / 0f.rf, 0f.rf, 0f.rf, 1f.rf)
         assertThat(opaqueDynRgbFg.compositeOver(nonFiniteBg)).isNotEqualTo(opaqueDynRgbFg)
-        val nonFiniteDynAlphaBg = RemoteColor(dynR / 0f, 0f.rf, 0f.rf, dynAlpha)
+        val nonFiniteDynAlphaBg = RemoteColor(dynR / 0f.rf, 0f.rf, 0f.rf, dynAlpha)
         assertThat(opaqueDynRgbFg.compositeOver(nonFiniteDynAlphaBg)).isNotEqualTo(opaqueDynRgbFg)
         val transparentDynRgbBg = RemoteColor(dynR, 0f.rf, 0f.rf, 0f.rf)
         assertThat(transparentFg.compositeOver(transparentDynRgbBg))
@@ -706,7 +704,7 @@ class DomainPeepholesTest {
         assertThat((-0f).rdp.toPx().constantValueOrNull).isNull()
         assertThat((-0f).rsp.toPx().constantValueOrNull).isNull()
 
-        val nonFiniteDensity = RemoteDensity(dynR / 0f, 1f.rf)
+        val nonFiniteDensity = RemoteDensity(dynR / 0f.rf, 1f.rf)
         assertThat(0f.rsp.toPx(nonFiniteDensity).constantValueOrNull).isNull()
     }
 
@@ -714,7 +712,7 @@ class DomainPeepholesTest {
     fun enum_ordinalRoundTripAndUniformStringCollapse() {
         val ord = createNamedRemoteInt("ord", 1)
         val flag = createNamedRemoteBoolean("flag", true)
-        val exprOrd = ord + 1
+        val exprOrd = ord + 1.ri
         val wrappedEnum = RemoteEnum(exprOrd, enumEntries<SampleState>())
         assertThat(wrappedEnum.ordinal).isSameInstanceAs(exprOrd)
         // Unbounded `ord + 1` may be out-of-bounds at runtime, so MUST NOT bypass `textLookup`.
@@ -731,7 +729,10 @@ class DomainPeepholesTest {
         val mutEnum = MutableRemoteEnum(MutableRemoteInt(1), enumEntries<SampleState>())
         assertThat(mutEnum.ordinal).isNotInstanceOf(MutableRemoteInt::class.java)
         val randEnum =
-            RemoteEnum(clamp(0.ri, 2.ri, (rand() * 2f).toRemoteInt()), enumEntries<SampleState>())
+            RemoteEnum(
+                clamp(0.ri, 2.ri, (rand() * 2f.rf).toRemoteInt()),
+                enumEntries<SampleState>(),
+            )
         assertThat(randEnum.toRemoteString { "same".rs }.constantValueOrNull).isNull()
         // Non-deterministic mapped strings and MutableRemoteString must NOT collapse directly.
         val randStr = rand().toRemoteString()

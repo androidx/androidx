@@ -128,8 +128,8 @@ fun RcSimpleClock1(
             val rad = min(centerX, centerY)
             val top = centerY - rad
             val bezel_thick: Float = 100f
-            val hourHandLength = rad * 0.4f
-            val minHandLength = rad * 0.7f
+            val hourHandLength = rad * 0.4f.rf
+            val minHandLength = rad * 0.7f.rf
             val bezel1 = Color(0xFF1A1A5E)
             val bezel2 = Color(0xFF5E1A1A)
 
@@ -144,11 +144,11 @@ fun RcSimpleClock1(
             val min = timeMin
             val utcOff = timeUtcOffset
 
-            val secondAngle = (timeContinuousSec % 60f) * 6f
-            val minAngle = min * 6f
-            val hrAngle = hr * 30f
+            val secondAngle = (timeContinuousSec % 60f.rf) * 6f.rf
+            val minAngle = min * 6f.rf
+            val hrAngle = hr * 30f.rf
             val faceTop = centerY - rad
-            val gmtAngle = ((hr - utcOff / 3600f) + ((min % 60f) / 60f)) * 15f
+            val gmtAngle = ((hr - utcOff / 3600f.rf) + ((min % 60f.rf) / 60f.rf)) * 15f.rf
             val handWidth = 20f
             drawCircle(bezel1.paint(), rad, RemoteOffset(centerX, centerY))
 
@@ -158,34 +158,34 @@ fun RcSimpleClock1(
                 drawCircle(bezel2.paint(), rad, RemoteOffset(centerX, centerY))
             }
             drawCircle(Color.Black.paint(), rad, RemoteOffset(centerX, centerY))
-            drawCircle(Color.DarkGray.paint(), rad - bezel_thick, RemoteOffset(centerX, centerY))
+            drawCircle(Color.DarkGray.paint(), rad - bezel_thick.rf, RemoteOffset(centerX, centerY))
 
             for (i in 0 until 60) {
                 rotate((i * 6f).rf, RemoteOffset(centerX, centerY)) {
                     drawLine(
                         ticksColor.paint(strokeWidth = 2f),
-                        RemoteOffset(centerX, top + (bezel_thick + 20f)),
-                        RemoteOffset(centerX, top + bezel_thick),
+                        RemoteOffset(centerX, top + (bezel_thick + 20f).rf),
+                        RemoteOffset(centerX, top + bezel_thick.rf),
                     )
                 }
             }
 
             // hour hand
             withTransform({
-                translate((centerX - 64f), ((centerY + top) / 2f))
+                translate((centerX - 64f.rf), ((centerY + top) / 2f.rf))
                 scale(5f.rf, 5f.rf, RemoteOffset.Zero)
             }) {
                 drawPath(androidPath, Color(0xFFA4C639).paint())
             }
 
-            val shift = faceTop + bezel_thick + 20f
+            val shift = faceTop + bezel_thick.rf + 20f.rf
             // bezel circles
             for (i in 0 until 12) {
-                rotate(15f.rf + 30f * i, RemoteOffset(centerX, centerY)) {
+                rotate((15f + 30f * i).rf, RemoteOffset(centerX, centerY)) {
                     drawCircle(
                         minHandColor.paint(),
                         8f.rf,
-                        RemoteOffset(centerX, top + bezel_thick / 2),
+                        RemoteOffset(centerX, top + (bezel_thick / 2).rf),
                     )
                 }
             }
@@ -199,7 +199,7 @@ fun RcSimpleClock1(
                         drawAnchoredText(
                             ("" + (i * 2)).rs,
                             centerX,
-                            top + bezel_thick / 2,
+                            top + (bezel_thick / 2).rf,
                             panX = 0f.rf,
                             panY = 0f.rf,
                             paint = Color.White.paint(textSize = 50f),
@@ -214,7 +214,7 @@ fun RcSimpleClock1(
                         drawCircle(
                             minHandColor.paint(),
                             20f.rf,
-                            RemoteOffset(centerX, top + (bezel_thick + 20f) + 20f),
+                            RemoteOffset(centerX, top + (bezel_thick + 20f).rf + 20f.rf),
                         )
                     }
                 } else {
@@ -223,7 +223,7 @@ fun RcSimpleClock1(
                         rotate(30f.rf * i.rf + 30.rf, RemoteOffset(centerX, centerY)) {
                             drawRect(
                                 minHandColor.paint(),
-                                topLeft = RemoteOffset(centerX - 10f, shift),
+                                topLeft = RemoteOffset(centerX - 10f.rf, shift),
                                 size = RemoteSize(20f.rf, 40f.rf),
                             )
                         }
@@ -231,7 +231,7 @@ fun RcSimpleClock1(
                         rotate(30f.rf * i.rf + 30.rf, RemoteOffset(centerX, centerY)) {
                             drawRoundRect(
                                 minHandColor.paint(),
-                                topLeft = RemoteOffset(centerX - 10f, shift),
+                                topLeft = RemoteOffset(centerX - 10f.rf, shift),
                                 size = RemoteSize(20f.rf, 40f.rf),
                                 RemoteCornerRadius(10f.rf, 10f.rf),
                             )
@@ -246,7 +246,7 @@ fun RcSimpleClock1(
                                 close()
                             }
 
-                            translate((centerX), (faceTop + bezel_thick / 2f - 20f)) {
+                            translate((centerX), (faceTop + (bezel_thick / 2f).rf - 20f.rf)) {
                                 drawPath(path = path, minHandColor.paint())
                             }
                         }
@@ -255,10 +255,10 @@ fun RcSimpleClock1(
             }
 
             // =========== DATE Complication ===========
-            val dateLeft = centerX + rad - bezel_thick - 115f
-            val dateTop = centerY - 30f
-            val dateBottom = centerY + 30f
-            val cx = dateLeft + 40f
+            val dateLeft = centerX + rad - bezel_thick.rf - 115f.rf
+            val dateTop = centerY - 30f.rf
+            val dateBottom = centerY + 30f.rf
+            val cx = dateLeft + 40f.rf
             drawRect(
                 bezelMarkColor.paint(),
                 RemoteOffset(dateLeft, dateTop),
@@ -266,9 +266,9 @@ fun RcSimpleClock1(
             )
             drawAnchoredText("32".rs, cx, centerY, paint = Color.Black.paint(textSize = 40f))
             // =============== DAY Complication ===============
-            val dayCenterX = centerX + rad - 280f
-            val dayLeft = dayCenterX - 46f
-            val dayRight = dayCenterX + 46f
+            val dayCenterX = centerX + rad - 280f.rf
+            val dayLeft = dayCenterX - 46f.rf
+            val dayRight = dayCenterX + 46f.rf
 
             clipRect(dayLeft, dateTop, dayRight, dateBottom) {
                 drawCircle(
@@ -279,7 +279,7 @@ fun RcSimpleClock1(
                 for (i in 0 until 7) {
                     val anim =
                         animateRemoteFloatAsState(
-                            (timeSeconds + i.toFloat()) * 360f / 7f,
+                            (timeSeconds + i.toFloat().rf) * 360f.rf / 7f.rf,
                             remoteTween(durationMillis = 200),
                         )
                     rotate(anim, RemoteOffset(centerX, centerY)) {
@@ -313,9 +313,9 @@ fun RcSimpleClock1(
 
             val gmtPath = remotePath {
                 moveTo(x = 1f.rf, y = 1f.rf)
-                moveTo(x = centerX - 20f, y = top + bezel_thick + 60f)
-                lineTo(x = centerX + 20f, y = top + bezel_thick + 60f)
-                lineTo(x = centerX, y = top + bezel_thick + 30f)
+                moveTo(x = centerX - 20f.rf, y = top + bezel_thick.rf + 60f.rf)
+                lineTo(x = centerX + 20f.rf, y = top + bezel_thick.rf + 60f.rf)
+                lineTo(x = centerX, y = top + bezel_thick.rf + 30f.rf)
                 close()
             }
 
@@ -323,7 +323,7 @@ fun RcSimpleClock1(
                 drawLine(
                     gmtColor.paint(strokeWidth = 3f),
                     RemoteOffset(centerX, centerY),
-                    RemoteOffset(centerX, top + bezel_thick + 60f),
+                    RemoteOffset(centerX, top + bezel_thick.rf + 60f.rf),
                 )
                 drawPath(
                     gmtPath,
@@ -343,7 +343,7 @@ fun RcSimpleClock1(
                 drawCircle(
                     minHandColor.paint(),
                     handWidth.rf,
-                    RemoteOffset(centerX, centerY - minHandLength * 0.7f),
+                    RemoteOffset(centerX, centerY - minHandLength * 0.7f.rf),
                 )
             }
 

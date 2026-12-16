@@ -34,7 +34,6 @@ import androidx.compose.remote.creation.compose.state.RemoteStateIdKey
 import androidx.compose.remote.creation.compose.state.RemoteString
 import androidx.compose.remote.creation.compose.state.RemoteStringArray
 import androidx.compose.remote.creation.compose.state.RemoteValue
-import androidx.compose.remote.creation.compose.state.abs
 import androidx.compose.remote.creation.compose.state.animatedRemoteFloat
 import androidx.compose.remote.creation.compose.state.atan
 import androidx.compose.remote.creation.compose.state.atan2
@@ -42,6 +41,7 @@ import androidx.compose.remote.creation.compose.state.cacheKey
 import androidx.compose.remote.creation.compose.state.ceil
 import androidx.compose.remote.creation.compose.state.clamp
 import androidx.compose.remote.creation.compose.state.cos
+import androidx.compose.remote.creation.compose.state.createReference
 import androidx.compose.remote.creation.compose.state.exp
 import androidx.compose.remote.creation.compose.state.floor
 import androidx.compose.remote.creation.compose.state.lerp
@@ -222,7 +222,7 @@ class IntervalOptimizerTest {
             )
             .isFalse()
         assertThat(
-                exp(-abs(unboundedX))
+                exp(-unboundedX.absoluteValue)
                     .isLessThanOrEqualTo(1f.rf)
                     .optimizeWithIntervals(env)
                     .hasConstantValue
@@ -236,7 +236,7 @@ class IntervalOptimizerTest {
             )
             .isFalse()
         assertThat(
-                abs(unboundedX)
+                unboundedX.absoluteValue
                     .isGreaterThanOrEqualTo(0f.rf)
                     .optimizeWithIntervals(env)
                     .hasConstantValue
@@ -331,8 +331,8 @@ class IntervalOptimizerTest {
                 .withNamedFloat("fIdx01", FloatInterval(0f, 1.5f))
 
         // Float abs, min, max, clamp, integer-valued rounding
-        assertThat(abs(pos).optimizeWithIntervals(env)).isEqualTo(pos)
-        assertThat(abs(neg).optimizeWithIntervals(env)).isEqualTo(-neg)
+        assertThat(pos.absoluteValue.optimizeWithIntervals(env)).isEqualTo(pos)
+        assertThat(neg.absoluteValue.optimizeWithIntervals(env)).isEqualTo(-neg)
         assertThat(min(pos, pos + 5f.rf).optimizeWithIntervals(env)).isEqualTo(pos)
         assertThat(max(pos, 1f.rf).optimizeWithIntervals(env)).isEqualTo(pos)
         assertThat(clamp(value = pos, min = 0f.rf, max = 10f.rf).optimizeWithIntervals(env))
@@ -402,7 +402,7 @@ class IntervalOptimizerTest {
             .isEqualTo(min(posInt, 5.ri))
 
         // Literal array point-index folding (with dynamic elements optimized bottom-up)
-        val dynArr = RemoteFloatArray(listOf(pos, abs(pos)))
+        val dynArr = RemoteFloatArray(listOf(pos, pos.absoluteValue))
         assertThat(dynArr[idxPoint].optimizeWithIntervals(env)).isEqualTo(pos)
 
         val intArr = RemoteIntArray(listOf(posInt, posInt + 1.ri))
@@ -473,7 +473,8 @@ class IntervalOptimizerTest {
             .isEqualTo(posInt.isGreaterThan(0.ri))
 
         val noRangeMath = IntervalOptimizerConfig(simplifyRangeMath = false)
-        assertThat(abs(pos).optimizeWithIntervals(env, noRangeMath)).isEqualTo(abs(pos))
+        assertThat(pos.absoluteValue.optimizeWithIntervals(env, noRangeMath))
+            .isEqualTo(pos.absoluteValue)
 
         val noPointFold = IntervalOptimizerConfig(foldPointConstants = false)
         assertThat((pos - pos).optimizeWithIntervals(env, noPointFold)).isEqualTo(pos - pos)
@@ -574,14 +575,14 @@ class IntervalOptimizerTest {
                     value: RemoteValue<*>,
                     context: IntervalOptimizationContext,
                 ): RemoteValue<*>? {
-                    if (context.isInRefinedBranch && value == abs(x)) {
+                    if (context.isInRefinedBranch && value == x.absoluteValue) {
                         sawRefinedBranch = true
                         return context.optimizeUnrefined(value)
                     }
                     return null
                 }
             }
-        val branchWithAbs = x.isGreaterThan(0f.rf).select(abs(x), 0f.rf)
+        val branchWithAbs = x.isGreaterThan(0f.rf).select(x.absoluteValue, 0f.rf)
         assertThat(branchWithAbs.optimizeWithIntervals(env, rules = listOf(beforeRule)))
             .isEqualTo(branchWithAbs)
         assertThat(sawRefinedBranch).isTrue()
@@ -653,7 +654,7 @@ class IntervalOptimizerTest {
         assertThat(IntervalOptimizer.hasBoundedFloatOperands(deepPositive.cacheKey, evaluator))
             .isTrue()
         // abs(deepPositive) simplifies away abs() cleanly.
-        assertThat(abs(deepPositive).optimizeWithIntervals(env)).isEqualTo(deepPositive)
+        assertThat(deepPositive.absoluteValue.optimizeWithIntervals(env)).isEqualTo(deepPositive)
 
         // Nested op requiring bounded float operands must still block folding on unbounded input.
         val nestedUnboundedClamp = clamp(value = u, min = 5f.rf, max = 5f.rf) + 1f.rf

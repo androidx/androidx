@@ -326,7 +326,7 @@ private class RemoteButtonGroupScopeImpl(
                 (RemoteDp(rowWidth / RemoteDensity.Host.density) -
                     contentPadding.start -
                     contentPadding.end -
-                    spacing * (items.size - 1)) / 1.rdp,
+                    spacing * (items.size - 1).rf) / 1.rdp,
                 0f.rf,
             )
         return buttonGroupWidths(

@@ -50,7 +50,7 @@ public sealed interface RemoteDrawTransform {
 
     /** Center coordinate of the current drawing area in pixels. */
     public val center: RemoteOffset
-        get() = RemoteOffset(size.width / 2f, size.height / 2f)
+        get() = RemoteOffset(size.width / 2f.rf, size.height / 2f.rf)
 
     /**
      * Translates the coordinate space by [left] and [top] pixels.
@@ -164,7 +164,7 @@ public sealed interface RemoteDrawScope : RemoteStateScope {
 
     /** The center of the drawing area in pixels as a [RemoteOffset]. */
     public val center: RemoteOffset
-        get() = RemoteOffset(width / 2f, height / 2f)
+        get() = RemoteOffset(width / 2f.rf, height / 2f.rf)
 
     /** The size of the drawing area in pixels as a [RemoteSize]. */
     public val size: RemoteSize
@@ -611,7 +611,6 @@ internal open class RemoteCanvasDrawScope(override val remoteCanvas: RemoteCanva
     }
 
     override fun drawCircle(paint: RemotePaint, radius: RemoteFloat, center: RemoteOffset) {
-        RemoteSize(radius * 2f, radius * 2f)
         remoteCanvas.drawCircle(center.x, center.y, radius, paint)
     }
 

@@ -185,7 +185,7 @@ class RcPlayerOpCountTest {
                     RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) {
                         val paint = RemotePaint()
                         loop(0f.rf, 1f.rf, 40f.rf) { index ->
-                            val x = (index * 2f) + 1f
+                            val x = (index * 2f.rf) + 1f.rf
                             drawCircle(
                                 paint = paint,
                                 center = RemoteOffset(x, trigger),

@@ -82,22 +82,6 @@ public sealed interface RemoteDp : RemoteValue<Float> {
     public operator fun unaryMinus(): RemoteDp
 
     /**
-     * Divides this [RemoteDp] by a scalar [Float].
-     *
-     * @param other The scalar divisor.
-     * @return A [RemoteDp] representing `this / other`.
-     */
-    public operator fun div(other: Float): RemoteDp
-
-    /**
-     * Divides this [RemoteDp] by a scalar [Int].
-     *
-     * @param other The scalar divisor.
-     * @return A [RemoteDp] representing `this / other`.
-     */
-    public operator fun div(other: Int): RemoteDp
-
-    /**
      * Divides this [RemoteDp] by a [RemoteFloat].
      *
      * @param other The [RemoteFloat] divisor.
@@ -120,22 +104,6 @@ public sealed interface RemoteDp : RemoteValue<Float> {
      * @return A [RemoteFloat] representing the ratio `this / other`.
      */
     public operator fun div(other: RemoteDp): RemoteFloat
-
-    /**
-     * Multiplies this [RemoteDp] by a scalar [Float].
-     *
-     * @param other The scalar multiplier.
-     * @return A [RemoteDp] representing `this * other`.
-     */
-    public operator fun times(other: Float): RemoteDp
-
-    /**
-     * Multiplies this [RemoteDp] by a scalar [Int].
-     *
-     * @param other The scalar multiplier.
-     * @return A [RemoteDp] representing `this * other`.
-     */
-    public operator fun times(other: Int): RemoteDp
 
     /**
      * Multiplies this [RemoteDp] by a [RemoteFloat].
@@ -303,19 +271,11 @@ private class RemoteDpImpl(override val value: RemoteFloat, cacheKey: RemoteStat
 
     override fun unaryMinus(): RemoteDp = RemoteDp(-value)
 
-    override fun div(other: Float): RemoteDp = RemoteDp(value / other)
-
-    override fun div(other: Int): RemoteDp = RemoteDp(value / other.toFloat())
-
     override fun div(other: RemoteFloat): RemoteDp = RemoteDp(value / other)
 
     override fun div(other: RemoteInt): RemoteDp = RemoteDp(value / other.toRemoteFloat())
 
     override fun div(other: RemoteDp): RemoteFloat = value / other.value
-
-    override fun times(other: Float): RemoteDp = RemoteDp(value * other)
-
-    override fun times(other: Int): RemoteDp = RemoteDp(value * other.toFloat())
 
     override fun times(other: RemoteFloat): RemoteDp = RemoteDp(value * other)
 

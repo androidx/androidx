@@ -221,8 +221,8 @@ class RemoteFloatIntegerValuedTest {
         assertThat((-intFloatA).cacheKey.isResultWholeNumber).isTrue()
         assertThat((-dynamicFloat).cacheKey.isResultWholeNumber).isFalse()
 
-        assertThat(abs(intFloatA).cacheKey.isResultWholeNumber).isTrue()
-        assertThat(abs(dynamicFloat).cacheKey.isResultWholeNumber).isFalse()
+        assertThat(intFloatA.absoluteValue.cacheKey.isResultWholeNumber).isTrue()
+        assertThat(dynamicFloat.absoluteValue.cacheKey.isResultWholeNumber).isFalse()
 
         assertThat(copySign(intFloatA, dynamicFloat).cacheKey.isResultWholeNumber).isTrue()
         assertThat(copySign(5f, dynamicFloat).cacheKey.isResultWholeNumber).isTrue()
@@ -232,9 +232,9 @@ class RemoteFloatIntegerValuedTest {
     @Test
     fun integerPreservingBinaryOperations() {
         assertThat((intFloatA + intFloatB).cacheKey.isResultWholeNumber).isTrue()
-        assertThat((intFloatA + 3f).cacheKey.isResultWholeNumber).isTrue()
+        assertThat((intFloatA + 3f.rf).cacheKey.isResultWholeNumber).isTrue()
         assertThat((intFloatA + dynamicFloat).cacheKey.isResultWholeNumber).isFalse()
-        assertThat((intFloatA + 0.5f).cacheKey.isResultWholeNumber).isFalse()
+        assertThat((intFloatA + 0.5f.rf).cacheKey.isResultWholeNumber).isFalse()
 
         assertThat((intFloatA - intFloatB).cacheKey.isResultWholeNumber).isTrue()
         assertThat((intFloatA - dynamicFloat).cacheKey.isResultWholeNumber).isFalse()
@@ -243,9 +243,9 @@ class RemoteFloatIntegerValuedTest {
         assertThat((intFloatA * dynamicFloat).cacheKey.isResultWholeNumber).isFalse()
 
         assertThat((intFloatA % intFloatB).cacheKey.isResultWholeNumber).isTrue()
-        assertThat((intFloatA % 60f).cacheKey.isResultWholeNumber).isTrue()
+        assertThat((intFloatA % 60f.rf).cacheKey.isResultWholeNumber).isTrue()
         assertThat((intFloatA % dynamicFloat).cacheKey.isResultWholeNumber).isFalse()
-        assertThat((intFloatA % 0.5f).cacheKey.isResultWholeNumber).isFalse()
+        assertThat((intFloatA % 0.5f.rf).cacheKey.isResultWholeNumber).isFalse()
 
         assertThat(min(intFloatA, intFloatB).cacheKey.isResultWholeNumber).isTrue()
         assertThat(min(intFloatA, dynamicFloat).cacheKey.isResultWholeNumber).isFalse()

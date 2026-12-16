@@ -23,7 +23,6 @@ import androidx.compose.remote.creation.compose.state.RemoteInt
 import androidx.compose.remote.creation.compose.state.RemoteNamedCacheKey
 import androidx.compose.remote.creation.compose.state.RemoteOperationCacheKey
 import androidx.compose.remote.creation.compose.state.RemoteStateCacheKey
-import androidx.compose.remote.creation.compose.state.abs
 import androidx.compose.remote.creation.compose.state.cacheKey
 import androidx.compose.remote.creation.compose.state.intValue
 import androidx.compose.remote.creation.compose.state.lerp
@@ -224,7 +223,7 @@ class RemoteAffineAndRefinementTest {
             .isEqualTo(FloatInterval(10f, 50f))
 
         // abs(x) <= 0f -> x == 0f
-        val absLeZero = abs(x).isLessThanOrEqualTo(0f.rf)
+        val absLeZero = x.absoluteValue.isLessThanOrEqualTo(0f.rf)
         val refinedAbs = env.refine(absLeZero.cacheKey, true)
         assertThat(RemoteValueIntervalEvaluator(refinedAbs).evalFloat(x))
             .isEqualTo(FloatInterval.ZERO)

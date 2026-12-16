@@ -842,8 +842,8 @@ public class RemotePathScope constructor() {
         radiusX: RemoteFloat,
         radiusY: RemoteFloat = radiusX,
     ) {
-        val rx2 = radiusX * 2f
-        val ry2 = radiusY * 2f
+        val rx2 = radiusX * 2f.rf
+        val ry2 = radiusY * 2f.rf
         moveTo(left + radiusX, top)
         lineTo(right - radiusX, top)
         arcTo(right - rx2, top, right, top + ry2, 270f.rf, 90f.rf, forceMoveTo = false)

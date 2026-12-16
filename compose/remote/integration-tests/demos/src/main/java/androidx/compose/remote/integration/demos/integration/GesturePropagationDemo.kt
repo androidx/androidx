@@ -56,6 +56,7 @@ import androidx.compose.remote.creation.compose.state.MutableRemoteInt
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
+import androidx.compose.remote.creation.compose.state.ri
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
@@ -197,7 +198,7 @@ fun GesturePropagationDemo(onDocument: (CoreDocument) -> Unit = {}) {
                             modifier =
                                 RemoteModifier.size(80.rdp)
                                     .background(RemoteColor(Color.Green))
-                                    .clickable(valueChangeAction(clickCount, clickCount + 1)),
+                                    .clickable(valueChangeAction(clickCount, clickCount + 1.ri)),
                             contentAlignment = RemoteAlignment.Center,
                         ) {
                             RemoteText("ValueChange.".rs, color = Color.Black.rc)
@@ -225,14 +226,17 @@ fun GesturePropagationDemo(onDocument: (CoreDocument) -> Unit = {}) {
                                 RemoteModifier.size(80.rdp)
                                     .background(RemoteColor(Color.Green))
                                     .combinedClickable(
-                                        onClick = valueChangeAction(clickCount, clickCount + 1),
+                                        onClick = valueChangeAction(clickCount, clickCount + 1.ri),
                                         onDoubleClick =
                                             valueChangeAction(
                                                 doubleClickCount,
-                                                doubleClickCount + 1,
+                                                doubleClickCount + 1.ri,
                                             ),
                                         onLongClick =
-                                            valueChangeAction(longClickCount, longClickCount + 1),
+                                            valueChangeAction(
+                                                longClickCount,
+                                                longClickCount + 1.ri,
+                                            ),
                                     ),
                             contentAlignment = RemoteAlignment.Center,
                         ) {

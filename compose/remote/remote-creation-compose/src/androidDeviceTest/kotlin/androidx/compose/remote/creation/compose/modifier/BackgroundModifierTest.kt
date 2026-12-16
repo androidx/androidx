@@ -34,6 +34,7 @@ import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteInt
 import androidx.compose.remote.creation.compose.state.RemoteString
 import androidx.compose.remote.creation.compose.state.rememberNamedRemoteColor
+import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.ri
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.remote.creation.compose.state.rsp
@@ -106,15 +107,15 @@ class BackgroundModifierTest {
     }
 
     fun RemoteFloat.toHexString(): RemoteString {
-        return (toRemoteInt() / 16).toHexDigit() + (toRemoteInt() % 16).toHexDigit()
+        return (toRemoteInt() / 16.ri).toHexDigit() + (toRemoteInt() % 16.ri).toHexDigit()
     }
 
     fun RemoteColor.toHexString(): RemoteString {
         return "0x".rs +
-            (alpha * 255f).toHexString() +
-            (red * 255f).toHexString() +
-            (green * 255f).toHexString() +
-            (blue * 255f).toHexString()
+            (alpha * 255f.rf).toHexString() +
+            (red * 255f.rf).toHexString() +
+            (green * 255f.rf).toHexString() +
+            (blue * 255f.rf).toHexString()
     }
 
     @Test
@@ -124,7 +125,7 @@ class BackgroundModifierTest {
             playComposableWrapper = ComposableWrappers.blackBackground,
         ) {
             val blue = RemoteColor.Blue
-            DemoBox("background(".rs + blue.toHexString() + ".rc)") {
+            DemoBox("background(".rs + blue.toHexString() + ".rc)".rs) {
                 RemoteBox(modifier = RemoteModifier.fillMaxSize().background(blue))
             }
         }
@@ -137,7 +138,7 @@ class BackgroundModifierTest {
             playComposableWrapper = ComposableWrappers.blackBackground,
         ) {
             val blue = rememberNamedRemoteColor("ABC", RemoteColor.Blue)
-            DemoBox("background(".rs + blue.toHexString() + ".rc named)") {
+            DemoBox("background(".rs + blue.toHexString() + ".rc named)".rs) {
                 RemoteBox(modifier = RemoteModifier.fillMaxSize().background(blue))
             }
         }
@@ -150,7 +151,7 @@ class BackgroundModifierTest {
             playComposableWrapper = ComposableWrappers.blackBackground,
         ) {
             val blue = RemoteColor.Blue
-            DemoBox("background(0x".rs + Integer.toHexString(blue.constantValue) + ")") {
+            DemoBox("background(0x".rs + Integer.toHexString(blue.constantValue).rs + ")".rs) {
                 RemoteBox(modifier = RemoteModifier.fillMaxSize().background(blue))
             }
         }

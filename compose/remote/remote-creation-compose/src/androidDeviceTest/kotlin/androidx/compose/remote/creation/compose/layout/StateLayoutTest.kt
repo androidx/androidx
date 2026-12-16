@@ -130,7 +130,7 @@ class StateLayoutTest {
                 modifier =
                     RemoteModifier.fillMaxSize().border(1.rdp, RemoteColor.Blue).padding(10.rdp)
             ) {
-                RemoteText(label + " / " + layoutState.toString(), color = RemoteColor.Black)
+                RemoteText(label + " / ".rs + layoutState.toString().rs, color = RemoteColor.Black)
                 when (layoutState) {
                     LayoutState.First -> {
                         content(layoutState)

@@ -55,7 +55,7 @@ class RemoteIntTest {
 
     @Test
     fun addition() {
-        val sum = RemoteInt(100) + 20 + RemoteInt(3)
+        val sum = RemoteInt(100) + 20.ri + RemoteInt(3)
 
         assertThat(sum.computeValue(creationState)).isEqualTo(123)
     }
@@ -69,28 +69,28 @@ class RemoteIntTest {
 
     @Test
     fun subtraction() {
-        val sum = RemoteInt(100) - 20 - RemoteInt(3)
+        val sum = RemoteInt(100) - 20.ri - RemoteInt(3)
 
         assertThat(sum.computeValue(creationState)).isEqualTo(77)
     }
 
     @Test
     fun times() {
-        val sum = RemoteInt(2) * 3 * RemoteInt(4)
+        val sum = RemoteInt(2) * 3.ri * RemoteInt(4)
 
         assertThat(sum.computeValue(creationState)).isEqualTo(24)
     }
 
     @Test
     fun divide() {
-        val sum = RemoteInt(100) / 10 / RemoteInt(2)
+        val sum = RemoteInt(100) / 10.ri / RemoteInt(2)
 
         assertThat(sum.computeValue(creationState)).isEqualTo(5)
     }
 
     @Test
     fun remainder() {
-        val sum = RemoteInt(101) % 2
+        val sum = RemoteInt(101) % 2.ri
 
         assertThat(sum.computeValue(creationState)).isEqualTo(1)
     }
@@ -204,7 +204,7 @@ class RemoteIntTest {
 
     @Test
     fun toRemoteString() {
-        val sum = RemoteInt(100) + 20
+        val sum = RemoteInt(100) + 20.ri
         val sumString = sum.toRemoteString()
         val sumStringId = creationState.getId(sumString)
         makeAndPaintCoreDocument()
@@ -407,6 +407,34 @@ class RemoteIntTest {
     }
 
     @Test
+    fun dynamicBitwiseAndAbsoluteValue() {
+        val a = createNamedRemoteInt("a", 0b1100)
+        val b = createNamedRemoteInt("b", 0b1010)
+        val shift = createNamedRemoteInt("shift", 2)
+        val neg = createNamedRemoteInt("neg", -42)
+        val minVal = createNamedRemoteInt("minVal", Int.MIN_VALUE)
+
+        val andId = creationState.getId(a and b)
+        val orId = creationState.getId(a or b)
+        val xorId = creationState.getId(a xor b)
+        val shlId = creationState.getId(a shl shift)
+        val shrId = creationState.getId(a shr shift)
+        val invId = creationState.getId(a.inv())
+        val absId = creationState.getId(neg.absoluteValue)
+        val absMinId = creationState.getId(minVal.absoluteValue)
+        makeAndPaintCoreDocument()
+
+        assertThat(context.getInteger(andId)).isEqualTo(0b1100 and 0b1010)
+        assertThat(context.getInteger(orId)).isEqualTo(0b1100 or 0b1010)
+        assertThat(context.getInteger(xorId)).isEqualTo(0b1100 xor 0b1010)
+        assertThat(context.getInteger(shlId)).isEqualTo(0b1100 shl 2)
+        assertThat(context.getInteger(shrId)).isEqualTo(0b1100 shr 2)
+        assertThat(context.getInteger(invId)).isEqualTo(0b1100.inv())
+        assertThat(context.getInteger(absId)).isEqualTo(42)
+        assertThat(context.getInteger(absMinId)).isEqualTo(Int.MIN_VALUE)
+    }
+
+    @Test
     fun min() {
         val result = min(RemoteInt(20), RemoteInt(10))
         val resultId = creationState.getId(result)
@@ -576,7 +604,7 @@ class RemoteIntTest {
 
     @Test
     fun peepholeOptimization_plus() {
-        val expr = (time + 10) + 1
+        val expr = (time + 10.ri) + 1.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -591,7 +619,7 @@ class RemoteIntTest {
 
     @Test
     fun peepholeOptimization_minus() {
-        val expr = (time - 10) - 1
+        val expr = (time - 10.ri) - 1.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -606,7 +634,7 @@ class RemoteIntTest {
 
     @Test
     fun peepholeOptimization_minus2() {
-        val expr = (time + 10) - 1
+        val expr = (time + 10.ri) - 1.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -621,7 +649,7 @@ class RemoteIntTest {
 
     @Test
     fun peepholeOptimization_times() {
-        val expr = (time * 10) * 2
+        val expr = (time * 10.ri) * 2.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -636,7 +664,7 @@ class RemoteIntTest {
 
     @Test
     fun peepholeOptimization_div() {
-        val expr = (time / 10) / 2
+        val expr = (time / 10.ri) / 2.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -651,7 +679,7 @@ class RemoteIntTest {
 
     @Test
     fun peepholeOptimization_div2() {
-        val expr = (time * 10) / 2
+        val expr = (time * 10.ri) / 2.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -666,7 +694,7 @@ class RemoteIntTest {
 
     @Test
     fun peepholeOptimization_complex() {
-        val expr = (time + 10) - 5 + 2
+        val expr = (time + 10.ri) - 5.ri + 2.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -681,7 +709,7 @@ class RemoteIntTest {
 
     @Test
     fun peepholeOptimization_madLoweringAndNonFoldable() {
-        val madExpr = (time * 10) + 2
+        val madExpr = (time * 10.ri) + 2.ri
         creationState.getId(madExpr)
 
         val madOps = getOperationsStrings()
@@ -694,7 +722,7 @@ class RemoteIntTest {
             .inOrder()
 
         creationState = testCreationState()
-        val nonFoldable = (time + 10) * 2
+        val nonFoldable = (time + 10.ri) * 2.ri
         creationState.getId(nonFoldable)
         val nonFoldableOps = getOperationsStrings()
         assertThat(nonFoldableOps)
@@ -709,7 +737,7 @@ class RemoteIntTest {
     @Test
     fun peepholeOptimization_select_div() {
         val myBool = RemoteBoolean.createNamedRemoteBoolean("myBool", true)
-        val expr = myBool.select(10.ri, 20.ri) / 2
+        val expr = myBool.select(10.ri, 20.ri) / 2.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -725,7 +753,7 @@ class RemoteIntTest {
     @Test
     fun peepholeOptimization_select_rem() {
         val myBool = RemoteBoolean.createNamedRemoteBoolean("myBool", true)
-        val expr = myBool.select(10.ri, 20.ri) % 3
+        val expr = myBool.select(10.ri, 20.ri) % 3.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -741,7 +769,7 @@ class RemoteIntTest {
     @Test
     fun peepholeOptimization_select_times() {
         val myBool = RemoteBoolean.createNamedRemoteBoolean("myBool", true)
-        val expr = myBool.select(10.ri, 20.ri) * 3
+        val expr = myBool.select(10.ri, 20.ri) * 3.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -757,7 +785,7 @@ class RemoteIntTest {
     @Test
     fun peepholeOptimization_select_plus() {
         val myBool = RemoteBoolean.createNamedRemoteBoolean("myBool", true)
-        val expr = myBool.select(10.ri, 20.ri) + 5
+        val expr = myBool.select(10.ri, 20.ri) + 5.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -773,7 +801,7 @@ class RemoteIntTest {
     @Test
     fun peepholeOptimization_select_minus() {
         val myBool = RemoteBoolean.createNamedRemoteBoolean("myBool", true)
-        val expr = myBool.select(10.ri, 20.ri) - 5
+        val expr = myBool.select(10.ri, 20.ri) - 5.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -789,7 +817,7 @@ class RemoteIntTest {
     @Test
     fun peepholeOptimization_select_chained() {
         val myBool = RemoteBoolean.createNamedRemoteBoolean("myBool", true)
-        val expr = (myBool.select(10.ri, 20.ri) + 10) * 2 / 4
+        val expr = (myBool.select(10.ri, 20.ri) + 10.ri) * 2.ri / 4.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -806,7 +834,7 @@ class RemoteIntTest {
     fun peepholeOptimization_selectIfLt_div() {
         val x = RemoteInt.createNamedRemoteInt("x", 5)
         val y = RemoteInt.createNamedRemoteInt("y", 10)
-        val expr = selectIfLt(x, y, 100.ri, 200.ri) / 10
+        val expr = selectIfLt(x, y, 100.ri, 200.ri) / 10.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -824,7 +852,7 @@ class RemoteIntTest {
     @Test
     fun peepholeOptimization_selectIfGt_times() {
         val x = RemoteInt.createNamedRemoteInt("x", 5)
-        val expr = selectIfGt(x, 10.ri, 10.ri, 20.ri) * 2
+        val expr = selectIfGt(x, 10.ri, 10.ri, 20.ri) * 2.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -840,7 +868,7 @@ class RemoteIntTest {
     @Test
     fun peepholeOptimization_selectIfLe_plus() {
         val x = RemoteInt.createNamedRemoteInt("x", 5)
-        val expr = selectIfLe(x, 10.ri, 10.ri, 20.ri) + 5
+        val expr = selectIfLe(x, 10.ri, 10.ri, 20.ri) + 5.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -856,7 +884,7 @@ class RemoteIntTest {
     @Test
     fun peepholeOptimization_selectIfGe_minus() {
         val x = RemoteInt.createNamedRemoteInt("x", 5)
-        val expr = selectIfGe(x, 10.ri, 10.ri, 20.ri) - 5
+        val expr = selectIfGe(x, 10.ri, 10.ri, 20.ri) - 5.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -873,7 +901,7 @@ class RemoteIntTest {
     fun peepholeOptimization_booleanComparisonSelect_times() {
         val x = RemoteInt.createNamedRemoteInt("x", 5)
         val y = RemoteInt.createNamedRemoteInt("y", 10)
-        val expr = (x.isLessThan(y)).select(10.ri, 20.ri) * 3
+        val expr = (x.isLessThan(y)).select(10.ri, 20.ri) * 3.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -907,7 +935,7 @@ class RemoteIntTest {
                 )
             }
 
-        val expr = rawSelect * 2
+        val expr = rawSelect * 2.ri
         creationState.getId(expr)
         val ops = getOperationsStrings()
         assertThat(ops)
@@ -926,7 +954,7 @@ class RemoteIntTest {
         val x = RemoteInt.createNamedRemoteInt("x", 5)
         val y = RemoteInt.createNamedRemoteInt("y", 10)
         val mult = x * y
-        val divExpr = mult / 0
+        val divExpr = mult / 0.ri
         creationState.getId(divExpr)
         val ops = getOperationsStrings()
         assertThat(ops)
@@ -943,7 +971,7 @@ class RemoteIntTest {
     @Test
     fun peepholeOptimization_select_divByZero_doesNotCrashDuringPeepHole() {
         val myBool = RemoteBoolean.createNamedRemoteBoolean("myBool", true)
-        val expr = myBool.select(10.ri, 20.ri) / 0
+        val expr = myBool.select(10.ri, 20.ri) / 0.ri
         creationState.getId(expr)
         val ops = getOperationsStrings()
         assertThat(ops)
@@ -958,7 +986,7 @@ class RemoteIntTest {
     @Test
     fun peepholeOptimization_select_remByZero_doesNotCrashDuringPeepHole() {
         val myBool = RemoteBoolean.createNamedRemoteBoolean("myBool", true)
-        val expr = myBool.select(10.ri, 20.ri) % 0
+        val expr = myBool.select(10.ri, 20.ri) % 0.ri
         creationState.getId(expr)
         val ops = getOperationsStrings()
         assertThat(ops)
@@ -975,7 +1003,7 @@ class RemoteIntTest {
         val x = RemoteInt.createNamedRemoteInt("x", 5)
         val y = RemoteInt.createNamedRemoteInt("y", 10)
         val mult = x * y
-        val divExpr = mult / 2
+        val divExpr = mult / 2.ri
         creationState.getId(divExpr)
         val ops = getOperationsStrings()
         assertThat(ops)
@@ -994,7 +1022,7 @@ class RemoteIntTest {
         val x = RemoteInt.createNamedRemoteInt("x", 19)
         // (19 / 10) * 2 = 1 * 2 = 2.
         // If incorrectly folded to x / (10 / 2) = 19 / 5 = 3.
-        val expr = (x / 10) * 2
+        val expr = (x / 10.ri) * 2.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -1012,7 +1040,7 @@ class RemoteIntTest {
         val x = RemoteInt.createNamedRemoteInt("x", 5)
         // 2_000_000_000L * 3L = 6_000_000_000L >= 0x100000000L.
         // Truncated to 32-bit int: 1_705_032_704.
-        val expr = (x * 2_000_000_000) * 3
+        val expr = (x * 2_000_000_000.ri) * 3.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -1030,7 +1058,7 @@ class RemoteIntTest {
         val myBool = RemoteBoolean.createNamedRemoteBoolean("myBool", true)
         // 2_000_000_000L * 3L = 6_000_000_000L >= 0x100000000L -> 1_705_032_704
         // 1_000_000_000L * 3L = 3_000_000_000L -> -1_294_967_296
-        val expr = myBool.select(2_000_000_000.ri, 1_000_000_000.ri) * 3
+        val expr = myBool.select(2_000_000_000.ri, 1_000_000_000.ri) * 3.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -1054,7 +1082,7 @@ class RemoteIntTest {
 
     @Test
     fun peepholeOptimization_trimToIdentity_plusMinus() {
-        val expr = (time + 10) - 10
+        val expr = (time + 10.ri) - 10.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -1066,7 +1094,7 @@ class RemoteIntTest {
 
     @Test
     fun peepholeOptimization_trimToIdentity_minusPlus() {
-        val expr = (time - 10) + 10
+        val expr = (time - 10.ri) + 10.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -1078,7 +1106,7 @@ class RemoteIntTest {
 
     @Test
     fun peepholeOptimization_trimToIdentity_timesDiv() {
-        val expr = (time * 2) / 2
+        val expr = (time * 2.ri) / 2.ri
         creationState.getId(expr)
 
         val ops = getOperationsStrings()
@@ -1146,7 +1174,7 @@ class RemoteIntTest {
     fun peepholeOptimization_doubleNegation() {
         val x = createNamedRemoteInt("x", 10)
         assertThat(-(-x)).isEqualTo(x)
-        assertThat(44.ri - (-x)).isEqualTo(x + 44)
+        assertThat(44.ri - (-x)).isEqualTo(x + 44.ri)
     }
 
     @Test
@@ -1154,10 +1182,10 @@ class RemoteIntTest {
         val x = createNamedRemoteInt("x", 5)
 
         assertThat((x + (Int.MIN_VALUE.ri - x)).constantValueOrNull).isEqualTo(Int.MIN_VALUE)
-        assertThat((x - Int.MIN_VALUE) - Int.MIN_VALUE).isEqualTo(x)
+        assertThat((x - Int.MIN_VALUE.ri) - Int.MIN_VALUE.ri).isEqualTo(x)
 
         // 2_000_000_000 + 2_000_000_000 wraps in 32-bit int to -294_967_296 -> x - 294_967_296
-        val wrapped = (x + 2_000_000_000) + 2_000_000_000
+        val wrapped = (x + 2_000_000_000.ri) + 2_000_000_000.ri
         val wrappedId = creationState.getId(wrapped)
         assertThat(getOperationsStrings())
             .containsExactly(
@@ -1187,8 +1215,8 @@ class RemoteIntTest {
 
     @Test
     fun peepholeOptimization_additiveCancellation_nonDeterministicRandToInt_doesNotCancel() {
-        val r1 = (rand() * 100f).toRemoteInt()
-        val r2 = (rand() * 100f).toRemoteInt()
+        val r1 = (rand() * 100f.rf).toRemoteInt()
+        val r2 = (rand() * 100f.rf).toRemoteInt()
 
         assertThat((r1 - r2).constantValueOrNull).isNull()
         assertThat((r1 + (10.ri - r2)).constantValueOrNull).isNull()
@@ -1213,7 +1241,7 @@ class RemoteIntTest {
 
         assertThat(myBool.select((-10).ri, 10.ri).absoluteValue.constantValueOrNull).isEqualTo(10)
         assertThat((sel + (44.ri - sel)).constantValueOrNull).isEqualTo(44)
-        assertThat((sel + 5) - 5).isEqualTo(sel)
+        assertThat((sel + 5.ri) - 5.ri).isEqualTo(sel)
         assertThat(-(-sel)).isEqualTo(sel)
 
         val combinedSelect = myBool.select(4.ri, 8.ri) + myBool.select(2.ri, 6.ri)
@@ -1228,7 +1256,7 @@ class RemoteIntTest {
         val y = createNamedRemoteInt("y", 3)
         val collapsedWithExtraVar =
             (x + myBool.select(4.ri, 8.ri)) + (myBool.select(6.ri, 2.ri) - x) + y
-        assertThat(collapsedWithExtraVar).isEqualTo(y + 10)
+        assertThat(collapsedWithExtraVar).isEqualTo(y + 10.ri)
     }
 
     @Test
@@ -1243,11 +1271,10 @@ class RemoteIntTest {
 
     @Test
     fun peepholeOptimization_zeroDivByZero_doesNotThrow() {
-        assertThat((0.ri / 0).constantValueOrNull).isEqualTo(0)
         assertThat((0.ri / 0.ri).constantValueOrNull).isEqualTo(0)
 
-        val divZero = 10.ri / 0
-        val modZero = 10.ri % 0
+        val divZero = 10.ri / 0.ri
+        val modZero = 10.ri % 0.ri
         val divZeroId = creationState.getId(divZero)
         val modZeroId = creationState.getId(modZero)
         makeAndPaintCoreDocument()
@@ -1259,28 +1286,28 @@ class RemoteIntTest {
     fun peepholeOptimization_divDiv_overflowAndNegOne_doesNotMisFold() {
         val x99 = createNamedRemoteInt("x99", 99)
         // 3 * -1_431_655_765 == 1 in wrapping 32-bit Int; must NOT fold to Identity (x99).
-        val modInvExpr = (x99 / 3) / -1_431_655_765
+        val modInvExpr = (x99 / 3.ri) / -1_431_655_765.ri
         val modInvId = creationState.getId(modInvExpr)
 
         // 65536 * 65536 == 0 in wrapping 32-bit Int; must NOT rewrite to x99 / 0.
-        val wrapZeroExpr = (x99 / 65536) / 65536
+        val wrapZeroExpr = (x99 / 65536.ri) / 65536.ri
         assertThat(wrapZeroExpr.toString()).isEqualTo("user:x99 / 65536 / 65536")
         val wrapZeroId = creationState.getId(wrapZeroExpr)
         val substituted = wrapZeroExpr.transform { state -> if (state == x99) 100.ri else null }
         assertThat(substituted.constantValueOrNull).isEqualTo(0)
 
         val xBig = createNamedRemoteInt("xBig", 2_000_000_000)
-        val overflowProdExpr = (xBig / 2_000_000_000) / 3
+        val overflowProdExpr = (xBig / 2_000_000_000.ri) / 3.ri
         val overflowProdId = creationState.getId(overflowProdExpr)
 
         val xMin = createNamedRemoteInt("xMin", Int.MIN_VALUE)
-        val wrapMinExpr = (xMin / 65536) / 32768
+        val wrapMinExpr = (xMin / 65536.ri) / 32768.ri
         val wrapMinId = creationState.getId(wrapMinExpr)
 
-        val negOneDivTwoExpr = (xMin / -1) / 2
+        val negOneDivTwoExpr = (xMin / -1.ri) / 2.ri
         val negOneDivTwoId = creationState.getId(negOneDivTwoExpr)
 
-        assertThat((xMin / -1) / -1).isEqualTo(xMin)
+        assertThat((xMin / -1.ri) / -1.ri).isEqualTo(xMin)
 
         makeAndPaintCoreDocument()
         assertThat(context.getInteger(modInvId)).isEqualTo(0)
@@ -1295,7 +1322,7 @@ class RemoteIntTest {
         val timeId = creationState.getId(time)
         val mutableTime = MutableRemoteInt.createMutableForId(timeId.toLong())
 
-        val expr = (mutableTime + 2) / 2
+        val expr = (mutableTime + 2.ri) / 2.ri
         val exprId = creationState.getId(expr)
 
         makeAndPaintCoreDocument()
@@ -1305,8 +1332,8 @@ class RemoteIntTest {
 
     @Test
     fun sharedExpressionReferenced() {
-        val a = (time + 123) * 456
-        val b = a + 789
+        val a = (time + 123.ri) * 456.ri
+        val b = a + 789.ri
 
         // Write 'a' to document first to ensure it's in the document and hasBeenWrittenToDoc
         // returns true
@@ -1324,8 +1351,8 @@ class RemoteIntTest {
 
     @Test
     fun unsharedExpressionInlined() {
-        val a = (time + 123) * 456
-        val b = a + 789
+        val a = (time + 123.ri) * 456.ri
+        val b = a + 789.ri
 
         // 'b' should inline 'a' and fuse `(a) + 789` into MAD instead of referencing 'a'
         val bArray = b.arrayForCreationState(creationState)
@@ -1370,7 +1397,7 @@ class RemoteIntTest {
     fun toString_arithmetic() {
         val x = createNamedRemoteInt("x", 0)
         val y = createNamedRemoteInt("y", 0)
-        val expr = -x * y + 2
+        val expr = -x * y + 2.ri
         assertThat(expr.toString()).isEqualTo("-user:x * user:y + 2")
     }
 
@@ -1420,16 +1447,16 @@ class RemoteIntTest {
 
     @Test
     fun companionContextVariables() {
-        val secondOfHourId = creationState.getId((RemoteTimeVariables.secondOfHour + 1))
-        val minuteOfDayId = creationState.getId((RemoteTimeVariables.minuteOfDay + 1))
-        val hourOfDayId = creationState.getId((RemoteTimeVariables.hourOfDay + 1))
-        val monthId = creationState.getId((RemoteTimeVariables.month + 1))
-        val dayOfMonthId = creationState.getId((RemoteTimeVariables.dayOfMonth + 1))
-        val dayOfWeekId = creationState.getId((RemoteTimeVariables.dayOfWeek + 1))
-        val dayOfYearId = creationState.getId((RemoteTimeVariables.dayOfYear + 1))
-        val yearId = creationState.getId((RemoteTimeVariables.year + 1))
-        val utcOffsetSecondsId = creationState.getId((RemoteTimeVariables.utcOffsetSeconds + 1))
-        val epochSecondId = creationState.getId((RemoteTimeVariables.epochSecond + 1))
+        val secondOfHourId = creationState.getId((RemoteTimeVariables.secondOfHour + 1.ri))
+        val minuteOfDayId = creationState.getId((RemoteTimeVariables.minuteOfDay + 1.ri))
+        val hourOfDayId = creationState.getId((RemoteTimeVariables.hourOfDay + 1.ri))
+        val monthId = creationState.getId((RemoteTimeVariables.month + 1.ri))
+        val dayOfMonthId = creationState.getId((RemoteTimeVariables.dayOfMonth + 1.ri))
+        val dayOfWeekId = creationState.getId((RemoteTimeVariables.dayOfWeek + 1.ri))
+        val dayOfYearId = creationState.getId((RemoteTimeVariables.dayOfYear + 1.ri))
+        val yearId = creationState.getId((RemoteTimeVariables.year + 1.ri))
+        val utcOffsetSecondsId = creationState.getId((RemoteTimeVariables.utcOffsetSeconds + 1.ri))
+        val epochSecondId = creationState.getId((RemoteTimeVariables.epochSecond + 1.ri))
 
         makeAndUpdateCoreDocument {
             // Mirror TimeVariables.updateTime: calendar fields are loaded as floats (and mirrored
@@ -1823,7 +1850,7 @@ class RemoteIntTest {
     fun orderedComparisons_leftConstantAndSingleOperandDuplication_noOverflow() {
         val x = createNamedRemoteInt("x", 0)
         val y = createNamedRemoteInt("y", 0)
-        val compoundY = y + 2
+        val compoundY = y + 2.ri
 
         val constLeftLt = creationState.getId((-1).ri.isLessThan(compoundY).toRemoteInt())
         val constLeftLe = creationState.getId((-1).ri.isLessThanOrEqualTo(compoundY).toRemoteInt())
@@ -1888,7 +1915,7 @@ class RemoteIntTest {
     fun orderedComparisons_compoundOperands_materializesDuplicatedOperandOnce() {
         val x = createNamedRemoteInt("x", 0)
         val y = createNamedRemoteInt("y", 0)
-        val expr = (x + 2).isLessThan(y + 3).toRemoteInt()
+        val expr = (x + 2.ri).isLessThan(y + 3.ri).toRemoteInt()
         val exprId = creationState.getId(expr)
 
         val ops = getOperationsStrings()

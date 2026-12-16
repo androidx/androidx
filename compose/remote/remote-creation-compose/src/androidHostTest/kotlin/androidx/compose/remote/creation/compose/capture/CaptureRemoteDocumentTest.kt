@@ -245,8 +245,8 @@ class CaptureRemoteDocumentTest {
                             val bluePaint = RemotePaint { color = RemoteColor.Blue }
                             drawCircle(
                                 paint = bluePaint,
-                                center = RemoteOffset(width / 2f, height / 2f),
-                                radius = width / 4f,
+                                center = RemoteOffset(width / 2f.rf, height / 2f.rf),
+                                radius = width / 4f.rf,
                             )
                             val textPaint = RemotePaint {
                                 isAntiAlias = true
@@ -256,8 +256,8 @@ class CaptureRemoteDocumentTest {
 
                             drawTextOnCircle(
                                 text = "10:09".rs,
-                                center = RemoteOffset(width / 2f, height / 2f),
-                                radius = width / 2f,
+                                center = RemoteOffset(width / 2f.rf, height / 2f.rf),
+                                radius = width / 2f.rf,
                                 startAngle = 0f.rf,
                                 warpRadiusOffset = 0f.rf,
                                 paint = textPaint,

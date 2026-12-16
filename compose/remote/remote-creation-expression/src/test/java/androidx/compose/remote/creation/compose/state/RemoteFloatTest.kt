@@ -62,15 +62,6 @@ class RemoteFloatTest {
     }
 
     @Test
-    fun addition_remoteFloatAndFloat() {
-        val sum = RemoteFloat(100f) + 20f
-        val sumId = creationState.getId(sum)
-        makeAndPaintCoreDocument()
-
-        assertThat(context.getFloat(sumId)).isEqualTo(120f)
-    }
-
-    @Test
     fun expressionsWithSameLoweredArray_areWrittenOnce() {
         val x = createNamedRemoteFloat("x", 1f)
         val y = createNamedRemoteFloat("y", 1f)
@@ -838,56 +829,56 @@ class RemoteFloatTest {
 
     @Test
     fun addAndAddPeepholeOptimization() {
-        val expr = RemoteTimeVariables.continuousSeconds + 100f + 50f
+        val expr = RemoteTimeVariables.continuousSeconds + 100f.rf + 50f.rf
         val array = expr.arrayForCreationState(creationState)
         assertThat(AnimatedFloatExpression.toString(array, null)).isEqualTo("[1] 150.0 + ")
     }
 
     @Test
     fun addAndSubtractPeepholeOptimization() {
-        val expr = RemoteTimeVariables.continuousSeconds + 100f - 50f
+        val expr = RemoteTimeVariables.continuousSeconds + 100f.rf - 50f.rf
         val array = expr.arrayForCreationState(creationState)
         assertThat(AnimatedFloatExpression.toString(array, null)).isEqualTo("[1] 50.0 + ")
     }
 
     @Test
     fun subtractAndSubtractPeepholeOptimization() {
-        val expr = RemoteTimeVariables.continuousSeconds - 100f - 50f
+        val expr = RemoteTimeVariables.continuousSeconds - 100f.rf - 50f.rf
         val array = expr.arrayForCreationState(creationState)
         assertThat(AnimatedFloatExpression.toString(array, null)).isEqualTo("[1] 150.0 - ")
     }
 
     @Test
     fun subtractAndAddPeepholeOptimization() {
-        val expr = RemoteTimeVariables.continuousSeconds - 100f + 50f
+        val expr = RemoteTimeVariables.continuousSeconds - 100f.rf + 50f.rf
         val array = expr.arrayForCreationState(creationState)
         assertThat(AnimatedFloatExpression.toString(array, null)).isEqualTo("[1] 50.0 - ")
     }
 
     @Test
     fun multiplyAndMultiplyPeepholeOptimization() {
-        val expr = RemoteTimeVariables.continuousSeconds * 4f * 2f
+        val expr = RemoteTimeVariables.continuousSeconds * 4f.rf * 2f.rf
         val array = expr.arrayForCreationState(creationState)
         assertThat(AnimatedFloatExpression.toString(array, null)).isEqualTo("[1] 8.0 * ")
     }
 
     @Test
     fun multiplyAndDividePeepholeOptimization() {
-        val expr = RemoteTimeVariables.continuousSeconds * 4f / 2f
+        val expr = RemoteTimeVariables.continuousSeconds * 4f.rf / 2f.rf
         val array = expr.arrayForCreationState(creationState)
         assertThat(AnimatedFloatExpression.toString(array, null)).isEqualTo("[1] 2.0 * ")
     }
 
     @Test
     fun divideAndDividePeepholeOptimization() {
-        val expr = RemoteTimeVariables.continuousSeconds / 4f / 2f
+        val expr = RemoteTimeVariables.continuousSeconds / 4f.rf / 2f.rf
         val array = expr.arrayForCreationState(creationState)
         assertThat(AnimatedFloatExpression.toString(array, null)).isEqualTo("[1] 8.0 / ")
     }
 
     @Test
     fun divideAndMultiplyPeepholeOptimization() {
-        val expr = RemoteTimeVariables.continuousSeconds / 4f * 2f
+        val expr = RemoteTimeVariables.continuousSeconds / 4f.rf * 2f.rf
         val array = expr.arrayForCreationState(creationState)
         assertThat(AnimatedFloatExpression.toString(array, null)).isEqualTo("[1] 2.0 / ")
     }
@@ -1032,7 +1023,7 @@ class RemoteFloatTest {
 
     @Test
     fun animateRemoteFloat_doesNotDeduplicateWithUnanimatedExpression() {
-        val expr = RemoteTimeVariables.continuousSeconds * 2f
+        val expr = RemoteTimeVariables.continuousSeconds * 2f.rf
         val animated = animateRemoteFloat(expr, duration = 1.0f, type = CUBIC_STANDARD)
 
         val exprId = creationState.getId(expr)
@@ -1241,7 +1232,7 @@ class RemoteFloatTest {
 
     @Test
     fun peepholeOptimization_plus() {
-        val expr = (time + 10f) + 1f
+        val expr = (time + 10f.rf) + 1f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1255,7 +1246,7 @@ class RemoteFloatTest {
 
     @Test
     fun peepholeOptimization_minus() {
-        val expr = (time - 10f) - 1f
+        val expr = (time - 10f.rf) - 1f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1269,7 +1260,7 @@ class RemoteFloatTest {
 
     @Test
     fun peepholeOptimization_minus2() {
-        val expr = (time + 10f) - 1f
+        val expr = (time + 10f.rf) - 1f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1283,7 +1274,7 @@ class RemoteFloatTest {
 
     @Test
     fun peepholeOptimization_times() {
-        val expr = (time * 10f) * 2f
+        val expr = (time * 10f.rf) * 2f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1297,7 +1288,7 @@ class RemoteFloatTest {
 
     @Test
     fun peepholeOptimization_div() {
-        val expr = (time / 10f) / 2f
+        val expr = (time / 10f.rf) / 2f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1311,7 +1302,7 @@ class RemoteFloatTest {
 
     @Test
     fun peepholeOptimization_div2() {
-        val expr = (time * 10f) / 2f
+        val expr = (time * 10f.rf) / 2f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1325,7 +1316,7 @@ class RemoteFloatTest {
 
     @Test
     fun peepholeOptimization_complex() {
-        val expr = (time + 10f) - 5f + 2f
+        val expr = (time + 10f.rf) - 5f.rf + 2f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1339,7 +1330,7 @@ class RemoteFloatTest {
 
     @Test
     fun peepholeOptimization_madLoweringAndNonFoldable() {
-        val madExpr = (time * 10f) + 2f
+        val madExpr = (time * 10f.rf) + 2f.rf
         val madOps = getOperationsStrings(madExpr)
         assertThat(madOps)
             .containsExactly(
@@ -1350,7 +1341,7 @@ class RemoteFloatTest {
             .inOrder()
 
         creationState = testCreationState()
-        val nonFoldable = (time + 10f) * 2f
+        val nonFoldable = (time + 10f.rf) * 2f.rf
         val nonFoldableOps = getOperationsStrings(nonFoldable)
         assertThat(nonFoldableOps)
             .containsExactly(
@@ -1364,7 +1355,7 @@ class RemoteFloatTest {
     @Test
     fun peepholeOptimization_select_div() {
         val myBool = RemoteBoolean.createNamedRemoteBoolean("myBool", true)
-        val expr = myBool.select(10f.rf, 20f.rf) / 2f
+        val expr = myBool.select(10f.rf, 20f.rf) / 2f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1379,7 +1370,7 @@ class RemoteFloatTest {
     @Test
     fun peepholeOptimization_select_rem() {
         val myBool = RemoteBoolean.createNamedRemoteBoolean("myBool", true)
-        val expr = myBool.select(10f.rf, 20f.rf) % 3f
+        val expr = myBool.select(10f.rf, 20f.rf) % 3f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1394,7 +1385,7 @@ class RemoteFloatTest {
     @Test
     fun peepholeOptimization_select_remByZero_doesNotCrashDuringPeepHole() {
         val myBool = RemoteBoolean.createNamedRemoteBoolean("myBool", true)
-        val expr = myBool.select(10f.rf, 20f.rf) % 0f
+        val expr = myBool.select(10f.rf, 20f.rf) % 0f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1409,7 +1400,7 @@ class RemoteFloatTest {
     @Test
     fun peepholeOptimization_select_times() {
         val myBool = RemoteBoolean.createNamedRemoteBoolean("myBool", true)
-        val expr = myBool.select(10f.rf, 20f.rf) * 3f
+        val expr = myBool.select(10f.rf, 20f.rf) * 3f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1424,7 +1415,7 @@ class RemoteFloatTest {
     @Test
     fun peepholeOptimization_select_plus() {
         val myBool = RemoteBoolean.createNamedRemoteBoolean("myBool", true)
-        val expr = myBool.select(10f.rf, 20f.rf) + 5f
+        val expr = myBool.select(10f.rf, 20f.rf) + 5f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1439,7 +1430,7 @@ class RemoteFloatTest {
     @Test
     fun peepholeOptimization_select_minus() {
         val myBool = RemoteBoolean.createNamedRemoteBoolean("myBool", true)
-        val expr = myBool.select(10f.rf, 20f.rf) - 5f
+        val expr = myBool.select(10f.rf, 20f.rf) - 5f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1469,7 +1460,7 @@ class RemoteFloatTest {
     @Test
     fun peepholeOptimization_select_chained() {
         val myBool = RemoteBoolean.createNamedRemoteBoolean("myBool", true)
-        val expr = (myBool.select(10f.rf, 20f.rf) + 10f) * 2f / 4f
+        val expr = (myBool.select(10f.rf, 20f.rf) + 10f.rf) * 2f.rf / 4f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1485,7 +1476,7 @@ class RemoteFloatTest {
     fun peepholeOptimization_selectIfLt_div() {
         val x = RemoteFloat.createNamedRemoteFloat("x", 5f)
         val y = RemoteFloat.createNamedRemoteFloat("y", 10f)
-        val expr = selectIfLt(x, y, 100f.rf, 200f.rf) / 10f
+        val expr = selectIfLt(x, y, 100f.rf, 200f.rf) / 10f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1502,7 +1493,7 @@ class RemoteFloatTest {
     @Test
     fun peepholeOptimization_selectIfGt_times() {
         val x = RemoteFloat.createNamedRemoteFloat("x", 5f)
-        val expr = selectIfGt(x, 10f.rf, 10f.rf, 20f.rf) * 2f
+        val expr = selectIfGt(x, 10f.rf, 10f.rf, 20f.rf) * 2f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1517,7 +1508,7 @@ class RemoteFloatTest {
     @Test
     fun peepholeOptimization_selectIfLe_plus() {
         val x = RemoteFloat.createNamedRemoteFloat("x", 5f)
-        val expr = selectIfLe(x, 10f.rf, 10f.rf, 20f.rf) + 5f
+        val expr = selectIfLe(x, 10f.rf, 10f.rf, 20f.rf) + 5f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1532,7 +1523,7 @@ class RemoteFloatTest {
     @Test
     fun peepholeOptimization_selectIfGe_minus() {
         val x = RemoteFloat.createNamedRemoteFloat("x", 5f)
-        val expr = selectIfGe(x, 10f.rf, 10f.rf, 20f.rf) - 5f
+        val expr = selectIfGe(x, 10f.rf, 10f.rf, 20f.rf) - 5f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1548,7 +1539,7 @@ class RemoteFloatTest {
     fun peepholeOptimization_booleanComparisonSelect_times() {
         val x = RemoteFloat.createNamedRemoteFloat("x", 5f)
         val y = RemoteFloat.createNamedRemoteFloat("y", 10f)
-        val expr = (x.isLessThan(y)).select(10f.rf, 20f.rf) * 3f
+        val expr = (x.isLessThan(y)).select(10f.rf, 20f.rf) * 3f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1582,7 +1573,7 @@ class RemoteFloatTest {
                 )
             }
 
-        val expr = rawSelect * 2f
+        val expr = rawSelect * 2f.rf
         val ops = getOperationsStrings(expr)
         assertThat(ops)
             .containsExactly(
@@ -1599,7 +1590,7 @@ class RemoteFloatTest {
     fun peepholeOptimization_foldTrailingConstant_nanResult_doesNotCorruptArray() {
         val x = RemoteFloat.createNamedRemoteFloat("x", 5f)
         val inf = Float.POSITIVE_INFINITY
-        val expr = (x + inf) - inf
+        val expr = (x + inf.rf) - inf.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1615,7 +1606,7 @@ class RemoteFloatTest {
     fun peepholeOptimization_foldSelectBranches_nanResult_doesNotCorruptArray() {
         val myBool = RemoteBoolean.createNamedRemoteBoolean("myBool", true)
         val inf = Float.POSITIVE_INFINITY
-        val expr = myBool.select(inf.rf, 10f.rf) - inf
+        val expr = myBool.select(inf.rf, 10f.rf) - inf.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1637,7 +1628,7 @@ class RemoteFloatTest {
 
     @Test
     fun peepholeOptimization_trimToIdentity_plusMinus() {
-        val expr = (time + 10f) - 10f
+        val expr = (time + 10f.rf) - 10f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1648,7 +1639,7 @@ class RemoteFloatTest {
 
     @Test
     fun peepholeOptimization_trimToIdentity_minusPlus() {
-        val expr = (time - 10f) + 10f
+        val expr = (time - 10f.rf) + 10f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1659,7 +1650,7 @@ class RemoteFloatTest {
 
     @Test
     fun peepholeOptimization_trimToIdentity_timesDiv() {
-        val expr = (time * 2f) / 2f
+        val expr = (time * 2f.rf) / 2f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1670,7 +1661,7 @@ class RemoteFloatTest {
 
     @Test
     fun peepholeOptimization_trimToIdentity_divTimes() {
-        val expr = (time / 2f) * 2f
+        val expr = (time / 2f.rf) * 2f.rf
 
         val ops = getOperationsStrings(expr)
         assertThat(ops)
@@ -1737,7 +1728,7 @@ class RemoteFloatTest {
     fun peepholeOptimization_doubleNegation() {
         val x = createNamedRemoteFloat("x", 10f)
         assertThat(-(-x)).isEqualTo(x)
-        assertThat(44f.rf - (-x)).isEqualTo(x + 44f)
+        assertThat(44f.rf - (-x)).isEqualTo(x + 44f.rf)
     }
 
     @Test
@@ -1765,14 +1756,14 @@ class RemoteFloatTest {
 
         assertThat((rand() + (10f.rf - rand())).constantValueOrNull).isNull()
         assertThat((randRange(0f.rf, 1f.rf) - randRange(0f.rf, 1f.rf)).constantValueOrNull).isNull()
-        assertThat(((rand() * 2f) - (rand() * 2f)).constantValueOrNull).isNull()
+        assertThat(((rand() * 2f.rf) - (rand() * 2f.rf)).constantValueOrNull).isNull()
     }
 
     @Test
     fun peepholeOptimization_additiveCancellation_nonFiniteConstants_doesNotFold() {
         val x = createNamedRemoteFloat("x", 5f)
         val inf = Float.POSITIVE_INFINITY
-        val expr = (x + inf) - (x + inf)
+        val expr = (x + inf.rf) - (x + inf.rf)
 
         assertThat(expr.constantValueOrNull).isNull()
         val ops = getOperationsStrings(expr)
@@ -1791,7 +1782,7 @@ class RemoteFloatTest {
         val sel = myBool.select(10f.rf, 20f.rf)
 
         assertThat((sel + (44f.rf - sel)).constantValueOrNull).isEqualTo(44f)
-        assertThat(((sel + 5f) - 5f)).isEqualTo(sel)
+        assertThat(((sel + 5f.rf) - 5f.rf)).isEqualTo(sel)
         assertThat(-(-sel)).isEqualTo(sel)
 
         val y = createNamedRemoteFloat("y", 3f)
@@ -1813,12 +1804,12 @@ class RemoteFloatTest {
         val x = createNamedRemoteFloat("x", 1f)
         val collapsedWithExtraVar =
             (x + myBool.select(4f.rf, 8f.rf)) + (myBool.select(6f.rf, 2f.rf) - x) + y
-        assertThat(collapsedWithExtraVar).isEqualTo(y + 10f)
+        assertThat(collapsedWithExtraVar).isEqualTo(y + 10f.rf)
 
         val infSelect = myBool.select(Float.POSITIVE_INFINITY.rf, 10f.rf)
         assertThat((infSelect - infSelect).constantValueOrNull).isNull()
 
-        val overflowSelect = myBool.select(Float.MAX_VALUE.rf, 10f.rf) + Float.MAX_VALUE
+        val overflowSelect = myBool.select(Float.MAX_VALUE.rf, 10f.rf) + Float.MAX_VALUE.rf
         val wrappedOverflowDiff = (overflowSelect + x) - (overflowSelect + x)
         assertThat(wrappedOverflowDiff.constantValueOrNull).isNull()
         val wrappedOverflowDiffId = creationState.getId(wrappedOverflowDiff)
@@ -1840,29 +1831,28 @@ class RemoteFloatTest {
 
     @Test
     fun peepholeOptimization_zeroIdentities_precedeNonFiniteConstantEval() {
-        assertThat((0f.rf / 0f).constantValueOrNull).isEqualTo(0f)
         assertThat((0f.rf / 0f.rf).constantValueOrNull).isEqualTo(0f)
-        assertThat((Float.POSITIVE_INFINITY.rf * 0f).constantValueOrNull).isEqualTo(0f)
+        assertThat((Float.POSITIVE_INFINITY.rf * 0f.rf).constantValueOrNull).isEqualTo(0f)
         assertThat((0f.rf * Float.POSITIVE_INFINITY.rf).constantValueOrNull).isEqualTo(0f)
     }
 
     @Test
     fun peepholeOptimization_mulDivTrailingConstant_nonFiniteOverflowUnderflow_doesNotMisFold() {
         val xMax = createNamedRemoteFloat("xMax", Float.MAX_VALUE)
-        val divInf = (xMax * 2f) / Float.POSITIVE_INFINITY
+        val divInf = (xMax * 2f.rf) / Float.POSITIVE_INFINITY.rf
         assertThat(divInf.constantValueOrNull).isNull()
         val divInfId = creationState.getId(divInf)
 
         val xHuge = createNamedRemoteFloat("xHuge", 1e30f)
-        val underflowMul = (xHuge * 1e-25f) * 1e-25f
+        val underflowMul = (xHuge * 1e-25f.rf) * 1e-25f.rf
         assertThat(underflowMul.constantValueOrNull).isNull()
         val underflowMulId = creationState.getId(underflowMul)
 
         val xQuarter = createNamedRemoteFloat("xQuarter", 0.25f)
-        val overflowMul = (xQuarter * Float.MAX_VALUE) * 2f
+        val overflowMul = (xQuarter * Float.MAX_VALUE.rf) * 2f.rf
         val overflowMulId = creationState.getId(overflowMul)
 
-        val overflowDiv = (xMax / Float.MAX_VALUE) / 2f
+        val overflowDiv = (xMax / Float.MAX_VALUE.rf) / 2f.rf
         val overflowDivId = creationState.getId(overflowDiv)
 
         makeAndPaintCoreDocument()
@@ -1906,8 +1896,8 @@ class RemoteFloatTest {
 
     @Test
     fun sharedExpressionReferenced() {
-        val a = RemoteTimeVariables.continuousSeconds + 1f
-        val b = a * 2f
+        val a = RemoteTimeVariables.continuousSeconds + 1f.rf
+        val b = a * 2f.rf
 
         creationState.getId(a)
         assertThat(a.hasBeenWrittenToDoc(creationState)).isTrue()
@@ -1920,8 +1910,8 @@ class RemoteFloatTest {
 
     @Test
     fun unsharedExpressionInlined() {
-        val a = RemoteTimeVariables.continuousSeconds + 1f
-        val b = a * 2f
+        val a = RemoteTimeVariables.continuousSeconds + 1f.rf
+        val b = a * 2f.rf
 
         assertThat(a.hasBeenWrittenToDoc(creationState)).isFalse()
 
@@ -1985,13 +1975,13 @@ class RemoteFloatTest {
     fun companionContextVariables() {
         creationState =
             testCreationState(width = 40, height = 50, remoteDensity = RemoteDensity.Host)
-        val animTimeId = creationState.getId((RemoteTimeVariables.animationTime + 1f))
-        val animDeltaId = creationState.getId((RemoteTimeVariables.animationDeltaTime + 1f))
-        val contSecId = creationState.getId((RemoteTimeVariables.continuousSeconds + 1f))
-        val winWidthId = creationState.getId((RemoteConfiguration.windowWidthPx + 1f))
-        val winHeightId = creationState.getId((RemoteConfiguration.windowHeightPx + 1f))
-        val densityId = creationState.getId((RemoteConfiguration.density + 1f))
-        val fontSizeId = creationState.getId((RemoteConfiguration.fontSizePx + 1f))
+        val animTimeId = creationState.getId((RemoteTimeVariables.animationTime + 1f.rf))
+        val animDeltaId = creationState.getId((RemoteTimeVariables.animationDeltaTime + 1f.rf))
+        val contSecId = creationState.getId((RemoteTimeVariables.continuousSeconds + 1f.rf))
+        val winWidthId = creationState.getId((RemoteConfiguration.windowWidthPx + 1f.rf))
+        val winHeightId = creationState.getId((RemoteConfiguration.windowHeightPx + 1f.rf))
+        val densityId = creationState.getId((RemoteConfiguration.density + 1f.rf))
+        val fontSizeId = creationState.getId((RemoteConfiguration.fontSizePx + 1f.rf))
 
         makeAndUpdateCoreDocument {
             context.loadFloat(RemoteContext.ID_ANIMATION_TIME, 10f)
@@ -2020,7 +2010,7 @@ class RemoteFloatTest {
         assertThat(creationState.getFloatId(RemoteConfiguration.density))
             .isEqualTo(creationState.getFloatId(customDensity.density))
         val configDensityId = creationState.getId(RemoteConfiguration.density)
-        val configDensityPlusOneId = creationState.getId(RemoteConfiguration.density + 1f)
+        val configDensityPlusOneId = creationState.getId(RemoteConfiguration.density + 1f.rf)
         val hostDensityId = creationState.getId(RemoteDensity.Host.density)
 
         makeAndUpdateCoreDocument { context.loadFloat(RemoteContext.ID_DENSITY, 4f) }
@@ -2036,7 +2026,7 @@ class RemoteFloatTest {
         creationState = testCreationState(remoteDensity = RemoteDensity(dynamicDensity, 1f.rf))
 
         val configDensityId = creationState.getId(RemoteConfiguration.density)
-        val configDensityPlusOneId = creationState.getId(RemoteConfiguration.density + 1f)
+        val configDensityPlusOneId = creationState.getId(RemoteConfiguration.density + 1f.rf)
 
         makeAndUpdateCoreDocument {
             context.loadFloat(RemoteContext.ID_DENSITY, 4f)
@@ -2077,15 +2067,15 @@ class RemoteFloatTest {
     @Test
     fun toString_function_abs() {
         val x = createNamedRemoteFloat("x", 10f)
-        assertThat(abs(x).toString()).isEqualTo("abs(user:x)")
-        assertThat(abs(-x).toString()).isEqualTo("abs(user:x)")
+        assertThat(x.absoluteValue.toString()).isEqualTo("abs(user:x)")
+        assertThat((-x).absoluteValue.toString()).isEqualTo("abs(user:x)")
     }
 
     @Test
     fun toString_arithmetic_compound() {
         val x = createNamedRemoteFloat("x", 10f)
         val c = RemoteFloat(45.5f)
-        val expr = (x + c) * abs(x)
+        val expr = (x + c) * x.absoluteValue
         assertThat(expr.toString()).isEqualTo("(user:x + 45.5) * abs(user:x)")
         assertThat(sin(-x).toString()).isEqualTo("sin(-user:x)")
     }

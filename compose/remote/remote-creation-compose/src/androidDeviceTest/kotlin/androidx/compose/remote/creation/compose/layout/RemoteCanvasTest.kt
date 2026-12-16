@@ -29,6 +29,7 @@ import androidx.compose.remote.creation.compose.shaders.solidColor
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.RemoteString
+import androidx.compose.remote.creation.compose.state.createReference
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
@@ -92,7 +93,7 @@ class RemoteCanvasTest {
             val w = width
             drawAnchoredText(
                 text = text,
-                anchorX = w / 2f,
+                anchorX = w / 2f.rf,
                 anchorY = 40f.rf,
                 paint =
                     RemotePaint {
@@ -102,7 +103,7 @@ class RemoteCanvasTest {
             )
             drawAnchoredText(
                 text = text,
-                anchorX = w / 2f,
+                anchorX = w / 2f.rf,
                 anchorY = 80f.rf,
                 paint =
                     RemotePaint {
@@ -112,7 +113,7 @@ class RemoteCanvasTest {
             )
             drawAnchoredText(
                 text = text,
-                anchorX = w / 2f,
+                anchorX = w / 2f.rf,
                 anchorY = 120f.rf,
                 paint =
                     RemotePaint {
@@ -160,7 +161,7 @@ class RemoteCanvasTest {
         RemoteCanvas(
             modifier =
                 RemoteModifier.size(100.rdp).drawWithContent {
-                    rotate(45.rf, pivot = RemoteOffset(width / 2f, height / 2f)) {
+                    rotate(45.rf, pivot = RemoteOffset(width / 2f.rf, height / 2f.rf)) {
                         this@drawWithContent.drawContent()
                     }
                 }
@@ -192,7 +193,7 @@ class RemoteCanvasTest {
             val w = width
             drawAnchoredText(
                 text = text,
-                anchorX = w / 2f,
+                anchorX = w / 2f.rf,
                 anchorY = 40f.rf,
                 paint =
                     RemotePaint {
@@ -202,7 +203,7 @@ class RemoteCanvasTest {
             )
             drawAnchoredText(
                 text = text,
-                anchorX = w / 2f,
+                anchorX = w / 2f.rf,
                 anchorY = 80f.rf,
                 paint =
                     RemotePaint {
@@ -212,7 +213,7 @@ class RemoteCanvasTest {
             )
             drawAnchoredText(
                 text = text,
-                anchorX = w / 2f,
+                anchorX = w / 2f.rf,
                 anchorY = 120f.rf,
                 paint =
                     RemotePaint {
@@ -239,7 +240,7 @@ class RemoteCanvasTest {
             val w = width
             drawAnchoredText(
                 text = text,
-                anchorX = w / 2f,
+                anchorX = w / 2f.rf,
                 anchorY = 40f.rf,
                 paint =
                     RemotePaint {

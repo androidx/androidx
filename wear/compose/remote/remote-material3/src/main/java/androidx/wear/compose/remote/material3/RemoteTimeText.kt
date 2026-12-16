@@ -40,6 +40,7 @@ import androidx.compose.remote.creation.compose.state.RemoteTimeVariables
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.remote.creation.compose.state.rsp
+import androidx.compose.remote.creation.compose.state.toRemoteStringOptions
 import androidx.compose.remote.creation.compose.text.RemoteFontFamily
 import androidx.compose.remote.creation.compose.text.RemoteFontStyle
 import androidx.compose.remote.creation.compose.text.RemoteFontVariation
@@ -351,7 +352,7 @@ public object RemoteTimeTextDefaults {
     @Suppress("RestrictedApiAndroidX")
     public fun defaultTimeString(is24HourFormat: RemoteBoolean = is24HourFormat()): RemoteString {
         val mins =
-            (RemoteTimeVariables.minuteOfDay.toRemoteFloat() % 60f).toRemoteStringOptions(
+            (RemoteTimeVariables.minuteOfDay.toRemoteFloat() % 60f.rf).toRemoteStringOptions(
                 2,
                 0,
                 PAD_PRE_ZERO,
@@ -359,11 +360,11 @@ public object RemoteTimeTextDefaults {
         val currentHour = RemoteTimeVariables.hourOfDay.toRemoteFloat()
         val hours24String: RemoteString = currentHour.toRemoteStringOptions(2, 0, PAD_PRE_ZERO)
         val hour12: RemoteFloat =
-            ((currentHour % 12f).isEqualTo(0.rf)).select(RemoteFloat(12f), currentHour % 12f)
+            ((currentHour % 12f.rf).isEqualTo(0.rf)).select(RemoteFloat(12f), currentHour % 12f.rf)
         val hours12String: RemoteString = hour12.toRemoteStringOptions(2, 0, PAD_PRE_NONE)
 
-        val time24 = hours24String + ":" + mins
-        val time12 = hours12String + ":" + mins
+        val time24 = hours24String + ":".rs + mins
+        val time12 = hours12String + ":".rs + mins
         return is24HourFormat.select(time24, time12)
     }
 }
