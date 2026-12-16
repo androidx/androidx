@@ -60,17 +60,24 @@ import androidx.camera.video.internal.encoder.VideoEncoderDataSpace.ENCODER_DATA
 import androidx.camera.video.internal.encoder.VideoEncoderDataSpace.ENCODER_DATA_SPACE_BT709
 import androidx.camera.video.internal.encoder.VideoEncoderDataSpace.ENCODER_DATA_SPACE_UNSPECIFIED
 import com.google.common.truth.Truth.assertThat
+import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.internal.DoNotInstrument
+import org.robolectric.shadows.ShadowBuild
 
 @RunWith(RobolectricTestRunner::class)
 @DoNotInstrument
 @Config(sdk = [Config.ALL_SDKS])
 class VideoConfigUtilTest {
+
+    @After
+    fun tearDown() {
+        ShadowBuild.reset()
+    }
 
     @Test
     fun resolveFrameRates_expectedCaptureFrameRateUnspecified_videoSpecUnspecified() {
@@ -709,11 +716,100 @@ class VideoConfigUtilTest {
         assertThat(result.dataSpace).isEqualTo(ENCODER_DATA_SPACE_BT2020_HLG)
     }
 
-    private fun createSdrVideoEncoderConfig(dataSpace: VideoEncoderDataSpace) =
+    @Test
+    fun workaroundDataSpace_withoutGlProcessing_uhdOnAffectedDevices_usesBt709() {
+        val affectedDevices =
+            listOf(
+                Triple("motorola", "motorola", "motorola edge 30"),
+                Triple("xiaomi", "Xiaomi", "Redmi Note 8"),
+                Triple("Redmi", "Xiaomi", "Redmi Note 8"),
+            )
+        for ((brand, manufacturer, model) in affectedDevices) {
+            ShadowBuild.reset()
+            ShadowBuild.setBrand(brand)
+            ShadowBuild.setManufacturer(manufacturer)
+            ShadowBuild.setModel(model)
+
+            val landscapeResult =
+                VideoConfigUtil.workaroundDataSpaceIfRequired(
+                    createSdrVideoEncoderConfig(
+                        dataSpace = ENCODER_DATA_SPACE_UNSPECIFIED,
+                        resolution = Size(3840, 2160),
+                    ),
+                    false,
+                )
+            assertThat(landscapeResult.dataSpace).isEqualTo(ENCODER_DATA_SPACE_BT709)
+
+            val portraitResult =
+                VideoConfigUtil.workaroundDataSpaceIfRequired(
+                    createSdrVideoEncoderConfig(
+                        dataSpace = ENCODER_DATA_SPACE_UNSPECIFIED,
+                        resolution = Size(2160, 3840),
+                    ),
+                    false,
+                )
+            assertThat(portraitResult.dataSpace).isEqualTo(ENCODER_DATA_SPACE_BT709)
+        }
+    }
+
+    @Test
+    fun workaroundDataSpace_withoutGlProcessing_nonUhdOnAffectedDevice_keepsUnspecified() {
+        ShadowBuild.setBrand("motorola")
+        ShadowBuild.setManufacturer("motorola")
+        ShadowBuild.setModel("motorola edge 30")
+
+        for (resolution in listOf(Size(1920, 1080), Size(1280, 720), Size(720, 480))) {
+            val config =
+                createSdrVideoEncoderConfig(
+                    dataSpace = ENCODER_DATA_SPACE_UNSPECIFIED,
+                    resolution = resolution,
+                )
+            val result = VideoConfigUtil.workaroundDataSpaceIfRequired(config, false)
+
+            assertThat(result.dataSpace).isEqualTo(ENCODER_DATA_SPACE_UNSPECIFIED)
+        }
+    }
+
+    @Test
+    fun workaroundDataSpace_withoutGlProcessing_uhdOnNonAffectedDevice_keepsUnspecified() {
+        ShadowBuild.setBrand("google")
+        ShadowBuild.setManufacturer("Google")
+        ShadowBuild.setModel("Pixel 9")
+
+        val config =
+            createSdrVideoEncoderConfig(
+                dataSpace = ENCODER_DATA_SPACE_UNSPECIFIED,
+                resolution = Size(3840, 2160),
+            )
+        val result = VideoConfigUtil.workaroundDataSpaceIfRequired(config, false)
+
+        assertThat(result.dataSpace).isEqualTo(ENCODER_DATA_SPACE_UNSPECIFIED)
+    }
+
+    @Test
+    fun workaroundDataSpace_withoutGlProcessing_uhdWithSpecifiedDataSpace_keepsIt() {
+        ShadowBuild.setBrand("motorola")
+        ShadowBuild.setManufacturer("motorola")
+        ShadowBuild.setModel("motorola edge 30")
+
+        val config =
+            createSdrVideoEncoderConfig(
+                dataSpace = ENCODER_DATA_SPACE_BT2020_HLG,
+                resolution = Size(3840, 2160),
+            )
+        val result = VideoConfigUtil.workaroundDataSpaceIfRequired(config, false)
+
+        assertThat(result.dataSpace).isEqualTo(ENCODER_DATA_SPACE_BT2020_HLG)
+    }
+
+    private fun createSdrVideoEncoderConfig(
+        dataSpace: VideoEncoderDataSpace,
+        resolution: Size = Size(1920, 1080),
+    ) =
         VideoEncoderConfig.builder()
             .setMimeType(MIMETYPE_VIDEO_AVC)
             .setInputTimebase(Timebase.UPTIME)
-            .setResolution(Size(1920, 1080))
+            .setResolution(resolution)
             .setColorFormat(MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             .setBitrate(10 * 1024 * 1024)
             .setCaptureFrameRate(30)
