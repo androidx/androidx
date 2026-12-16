@@ -301,15 +301,18 @@ theorem ideal_evalIntrinsicChain_nonneg
 
 /-- **Universal Intrinsic Padding Addition Law** (formalizes the v5 fix for v4's
     `ColumnLayout.minIntrinsicHeight` bug that took `max(padding, childH)` instead of adding):
-    padding along the queried axis ALWAYS adds `max 0 l + max 0 r` (or `max 0 t + max 0 b`) to
-    the inner intrinsic size! -/
+    padding along any queried `ax : Axis` adds `max 0 l + max 0 r` (horizontal) or
+    `max 0 t + max 0 b` (vertical) to the inner intrinsic size while shrinking `crossAvail`. -/
 theorem ideal_evalIntrinsicChain_padding_adds
     (innerIntrinsic : Axis → Bool → Option Rat → Rat)
-    (l t r b : Rat) (rest : List IdealMod) (isMax : Bool) (crossAvail : Option Rat) :
-    evalIntrinsicChain innerIntrinsic (.padding l t r b :: rest) .vertical isMax crossAvail =
-      (max 0 t + max 0 b) +
-        evalIntrinsicChain innerIntrinsic rest .vertical isMax
-          (crossAvail.map fun ca => max 0 (ca - (max 0 l + max 0 r))) := rfl
+    (l t r b : Rat) (rest : List IdealMod) (ax : Axis) (isMax : Bool) (crossAvail : Option Rat) :
+    evalIntrinsicChain innerIntrinsic (.padding l t r b :: rest) ax isMax crossAvail =
+      (match ax with | .horizontal => max 0 l + max 0 r | .vertical => max 0 t + max 0 b) +
+        evalIntrinsicChain innerIntrinsic rest ax isMax
+          (crossAvail.map fun ca => max 0 (ca - (match ax with
+            | .horizontal => max 0 t + max 0 b
+            | .vertical => max 0 l + max 0 r))) := by
+  cases ax <;> rfl
 
 /-- Standard unit leaf `inner` that reports its clamped minimum size. -/
 def tightLeafInner : IdealConstraints → PlaceResult := fun c =>

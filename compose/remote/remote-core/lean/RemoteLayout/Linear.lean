@@ -620,10 +620,10 @@ theorem ideal_linear_intrinsic_nonneg (containerAxis queryAxis : Axis) (arr : Ar
     grind
   · exact hFoldMax _ 0 (by decide) _
 
-/-- **Genuine Dynamic Relayout Boundary Soundness for `Linear` Containers**:
-    if child `i`'s externally observed layout summary (`size`, `weight`, `alignBy`, `vis`) is
-    unchanged by an internal subtree change, then `measureLinear` produces IDENTICAL container
-    dimensions and IDENTICAL sibling placement rects! (Note `alignBy` is part of the summary.) -/
+/-- **Linear Input Congruence (Relayout-Boundary Precondition)**:
+    if child `i`'s `LinearInput` summary (`id`, `size`, `weight`, `alignBy`, `vis`, `zIndex`,
+    `interactive`) is unchanged after an internal subtree edit, `measureLinear` produces identical
+    container dimensions and identical sibling placement rects. -/
 theorem ideal_linear_boundary_sound (axis : Axis) (arr : Arrange) (crossAlign : Align)
     (before after : List IdealItem) (oldChild newChild : IdealItem) (c : IdealConstraints)
     (hSize : newChild.size = oldChild.size)

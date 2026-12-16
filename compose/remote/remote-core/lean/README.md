@@ -9,7 +9,9 @@ relayout boundaries).
 
 All library modules compile offline with zero `sorry`, zero `partial def`, zero
 `native_decide`, zero warnings, and standard Lean 4 axioms only (`propext`,
-`Classical.choice`, `Quot.sound`), totaling **210 public machine-checked theorems**:
+`Classical.choice`, `Quot.sound`), totaling **131 public machine-checked theorems** (112
+universal specification laws across 8 spec modules + 19 concrete regression/liveness witnesses in
+`Regressions.lean`, supported by 105 `private` induction lemmas):
 
 - `RemoteLayout/Arith.lean`: Exact rational (`Rat`) clamping, non-negativity, division,
   and linear interpolation (`ratLerp`) lemmas.
@@ -35,10 +37,9 @@ All library modules compile offline with zero `sorry`, zero `partial def`, zero
   adaptive vertical `AdaptiveNode` autosize subtrees from b/564054337 via
   `collapsibleSelectTree` / `collapsibleSelectTreeWith` — proven budget-sound,
   `INVISIBLE`-preserving, overflow self-hiding, non-adaptive zero-regression, sequential Compose
-  `Column`/`Box` bounds, `[fixed, autosize]` and padded `Box` non-squish bounds, multi-item
+  `Column`/`Box` bounds, `[fixed, autosize]` and padded `Box` non-squish bounds, and multi-item
   adapt-before-collapse liveness, true-overflow collapse, `autosize(h, h) ≡ fixed(h)` continuity,
-  range-widening monotonicity, explicit `exactH` non-squish, and formal `ErrorLayout` 32dp-vs-12dp
-  pre-fix refutation),
+  range-widening monotonicity, and explicit `exactH` non-squish),
   `FitBox` (`fitBoxSelect`, proven empty/no-fit self-hiding and selection soundness),
   `BoxLayout` (`measureBox`, 9-way alignment + fractional `fillMax*`), `FlowLayout`
   (`measureFlow`, per-row `alignBy` baseline preservation via `placeFlowRow`,
@@ -54,46 +55,36 @@ All library modules compile offline with zero `sorry`, zero `partial def`, zero
   rose-tree `IdealTree` (`applyLayoutTree`, `paintVisibleIds`, `tickTree`), arbitrary-depth
   first-mount & ancestor `GONE → VISIBLE` descendant snap, mid-animation relayout
   stability, and top-down `POS_ROOT_X/Y` ancestor propagation.
-- `RemoteLayout/Incremental.lean`: The *incremental* (dynamic partial relayout) protocol of
-  `COMPOSITIONAL_MEASURE`, as opposed to the pure layout function the other modules specify:
-  in-tree `mNeedsMeasure`/cache state, `measureInc` (cache guard), `layoutInc`, `invalidate`
-  (nearest `LayoutManager` ancestor registered as dirty boundary), `partialPass` (queue drain +
-  size-change escalation to the nearest tight ancestor), and the producer/variable-store model
-  of `FloatExpression` ordering. Laws: `layoutInc_dirtyList` (layout never clears
-  `mNeedsMeasure`), `measureInc_sound` (cache-guarded measure is the denotational measure and
-  leaves the subtree clean), `enqueueIfNotInTail_mem` (escalation re-queues processed tight
-  ancestors), `measureOrdered_congr` (producers-first evaluation is a function of its inputs),
-  plus decidable regression witnesses: the pre-aosp/4505173 variants are refuted on the
-  b/594293995 tree (`buggyLayoutClearing_isUnsound`, `buggyContainsWholeQueue_isUnsound`) while
-  the fixed protocol is sound on it (`partialPass_sound_regression`), and children-first
-  expression evaluation is refuted on the b/594295306 shape (`late_firstPass_stale`).
-  Also models the frame-loop visibility quiescence protocol (`VTree`, `evalLayoutCompute`,
-  `layoutVis`, `layoutVisLegacyPoisoned`, `paintFrame`, `paintFrameN`, b/596730091): proves
-  universal 1-frame fixed-point quiescence (`paintFrame_fixed_quiescent`,
-  `paintFrame_fixed_idempotent`, `paintFrame_mv5_quiescent`,
-  `paintFrame_mv4_poisoned_quiescent`) when `Component.setVisibility` normalizes and compares
-  only base scheduled visibility, and refutes the pre-fix `visibility != mVisibility` check
-  with proven infinite repaint loops (`∀ n : Nat`) across `CollapsibleRow` overflow,
-  `CollapsibleRow` `selfHidden`, `FitBox` unselected children, and `GONE`-ancestor descendants
-  (`buggySetVis_collapsibleRow_overflow_loops`, `buggySetVis_collapsibleRow_selfHidden_loops`,
-  `buggySetVis_fitBox_unselected_loops`, `buggySetVis_goneAncestor_descendant_loops`).
-  Also models post-layout paint-phase `VariableSupport` (`CoreText` / `TextMerge` /
-  `ColorExpression`) updates and stably-`GONE` invalidation isolation (`GTree`, `evalVis`,
-  `layoutG`, `paintPassG`, `paintFrameG`, `paintFrameGN`, b/597263636): proves universal
-  idle-frame quiescence and exact fixed-point idempotence (`paintFrameG_fixed_quiescent`,
-  `paintFrameG_fixed_idempotent`, `paintFrameG_fromLayout_quiescent`), stably-`GONE` isolation
-  even under continuous/spurious variable notifications (`paintPassG_fixed_stablyGone_no_inv`,
-  `fixedInv_carControls_quiescent_evenUnderBuggyStoreWrite`,
-  `goneAncestor_directInvalidate_buggy_vs_fixed`), liveness & shrink-to-fit promotion
-  (`fixed_goneCoreText_recovers_whenVisible`,
-  `fixed_fitBox_overrideGone_coreText_promotes_whenShrunk`,
-  `fixed_collapsibleRow_overrideGone_coreText_promotes_whenShrunk`), and pre-fix infinite
-  repaint loops (`∀ n : Nat`) across `CarControlsWidget` `GONE` `CoreText`, `FitBox` unselected
-  `OVERRIDE_GONE` `CoreText`, and `CollapsibleRow` overflowed-past `OVERRIDE_GONE` `CoreText`
-  (`buggyInv_carControls_goneCoreText_loops`,
-  `buggyStoreWrite_fitBox_overrideGone_coreText_loops`,
-  `buggyStoreWrite_collapsibleRow_overrideGone_coreText_loops`).
-- `RemoteLayout/IdealSpec.lean`: Umbrella module re-exporting all 7 submodules under
+- `RemoteLayout/Incremental.lean`: Dynamic partial relayout protocol (`ITree`: `mNeedsMeasure`,
+  `measureInc` cache guard, `layoutInc`, `invalidate`, `partialPass`, size-change escalation)
+  and `FloatExpression` producer ordering (`PTree`: `WellScoped`, `measureOrdered`). Public laws:
+  `layoutInc_dirtyList`, `measureInc_sound`, `enqueueIfNotInTail_mem`, and
+  `measureOrdered_congr`.
+- `RemoteLayout/Quiescence.lean`: Unified frame-loop visibility & post-layout paint-phase
+  `VariableSupport` quiescence protocol (`GTree`: `ComponentVisibilityOperation` via `SetVisFn`,
+  MV=5 `layoutG`, MV≤4 `layoutGLegacyPoisoned`, `CoreText` / `TextMerge` / `ColorExpression`
+  `paintPassG`, and `isStablyGone` invalidation gating, b/596730091 & b/597263636). Public laws:
+  `paintFrameG_fixed_quiescent`, `paintFrameG_fixed_idempotent`,
+  `paintFrameG_fromLayout_quiescent`, `paintFrameG_mv4_poisoned_quiescent`,
+  `paintPassG_fixed_stablyGone_no_inv`, and `paintFrameGNWith_infinite_loop`.
+- `RemoteLayout/Regressions.lean`: Concrete regression refutations and liveness witnesses
+  separated from the core specs across 5 bugs:
+  - b/594293995 (`partialPass_sound_regression`, `buggyLayoutClearing_isUnsound`,
+    `buggyContainsWholeQueue_isUnsound`)
+  - b/594295306 (`ordered_firstPass`, `ordered_child_sees_producer`, `late_firstPass_stale`)
+  - b/596730091 (`buggySetVis_collapsibleRow_overflow_loops`,
+    `buggySetVis_collapsibleRow_selfHidden_loops`, `buggySetVis_fitBox_unselected_loops`,
+    `buggySetVis_goneAncestor_descendant_loops`)
+  - b/597263636 (`buggyInv_carControls_goneCoreText_loops`,
+    `fixedInv_carControls_quiescent_evenUnderBuggyStoreWrite`,
+    `goneAncestor_directInvalidate_buggy_vs_fixed`,
+    `buggyStoreWrite_fitBox_overrideGone_coreText_loops`,
+    `buggyStoreWrite_collapsibleRow_overrideGone_coreText_loops`,
+    `fixed_goneCoreText_recovers_whenVisible`,
+    `fixed_fitBox_overrideGone_coreText_promotes_whenShrunk`,
+    `fixed_collapsibleRow_overrideGone_coreText_promotes_whenShrunk`)
+  - b/564054337 (`buggyCollapsible_errorLayout_32f_collapses_while_12f_fits`)
+- `RemoteLayout/IdealSpec.lean`: Umbrella module re-exporting all 9 submodules under
   `RemoteLayout.IdealSpec`.
 - `LeanCompositionalTestGen.lean`: Deterministic generator producing **2,550** exact
   rational oracle vectors (`../src/test/resources/lean_compositional_oracles.txt`) consumed
