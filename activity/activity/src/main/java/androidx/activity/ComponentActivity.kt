@@ -714,6 +714,7 @@ public open class ComponentActivity() :
 
     private inner class ComponentActivityInput : NavigationEventInput() {
 
+        // TODO(b/597873461): Remove @OptIn once navigationevent 1.3.0 is released.
         @OptIn(ExperimentalNavigationEventApi::class)
         override fun onHistoryChanged(history: NavigationEventHistory) {
             if (history.currentIndex < 0) return

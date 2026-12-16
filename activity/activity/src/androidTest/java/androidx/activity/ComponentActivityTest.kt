@@ -119,6 +119,7 @@ class ComponentActivityTest {
         }
     }
 
+    // TODO(b/597873461): Remove @OptIn once navigationevent 1.3.0 is released.
     @OptIn(ExperimentalNavigationEventApi::class)
     @Test
     fun navigationEventInfoTitle_updatesActivityTitle() {
@@ -138,6 +139,7 @@ class ComponentActivityTest {
     }
 }
 
+// TODO(b/597873461): Remove @OptIn once navigationevent 1.3.0 is released.
 @OptIn(ExperimentalNavigationEventApi::class)
 private data class TitleInfo(override val title: String?) : NavigationEventInfo()
 
