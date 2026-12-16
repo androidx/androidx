@@ -259,7 +259,7 @@ class VirtualCameraAdapterTest {
     fun setUseCaseActiveAndInactive_surfaceConnectsAndDisconnects() {
         // Arrange.
         adapter.bindChildren()
-        adapter.setChildrenEdges(childrenEdges, selectedChildSizes)
+        adapter.setChildrenEdges(childrenEdges, selectedChildSizes, emptySet())
         child1.updateSessionConfigForTesting(sessionConfigWithSurface)
         // Assert: edge open by default.
         verifyEdge(child1, OPEN, NO_PROVIDER)
@@ -278,7 +278,7 @@ class VirtualCameraAdapterTest {
     fun resetWithClosedChildSurface_invokesErrorListener() {
         // Arrange.
         adapter.bindChildren()
-        adapter.setChildrenEdges(childrenEdges, selectedChildSizes)
+        adapter.setChildrenEdges(childrenEdges, selectedChildSizes, emptySet())
         child1.updateSessionConfigForTesting(sessionConfigWithSurface)
         child1.notifyActiveForTesting()
 
@@ -296,7 +296,7 @@ class VirtualCameraAdapterTest {
     fun resetWithClosedChildSurfaceInUse_invokesErrorListener() {
         // Arrange.
         adapter.bindChildren()
-        adapter.setChildrenEdges(childrenEdges, selectedChildSizes)
+        adapter.setChildrenEdges(childrenEdges, selectedChildSizes, emptySet())
         child1.updateSessionConfigForTesting(sessionConfigWithSurface)
         child1.notifyActiveForTesting()
         val childSurface = sessionConfigWithSurface.surfaces[0]
@@ -323,7 +323,7 @@ class VirtualCameraAdapterTest {
     fun resetWithClosedChildSurface_skipsErrorListenerIfSurfaceIsReplaced() {
         // Arrange.
         adapter.bindChildren()
-        adapter.setChildrenEdges(childrenEdges, selectedChildSizes)
+        adapter.setChildrenEdges(childrenEdges, selectedChildSizes, emptySet())
         child1.updateSessionConfigForTesting(sessionConfigWithSurface)
         child1.notifyActiveForTesting()
         val childSurface = sessionConfigWithSurface.surfaces[0]
@@ -357,7 +357,7 @@ class VirtualCameraAdapterTest {
     fun resetWithClosedChildSurface_skipsErrorListenerIfUnbound() {
         // Arrange.
         adapter.bindChildren()
-        adapter.setChildrenEdges(childrenEdges, selectedChildSizes)
+        adapter.setChildrenEdges(childrenEdges, selectedChildSizes, emptySet())
         child1.updateSessionConfigForTesting(sessionConfigWithSurface)
         child1.notifyActiveForTesting()
         val childSurface = sessionConfigWithSurface.surfaces[0]
@@ -381,7 +381,7 @@ class VirtualCameraAdapterTest {
     fun resetWithOpenChildSurface_connectsWithoutError() {
         // Arrange.
         adapter.bindChildren()
-        adapter.setChildrenEdges(childrenEdges, selectedChildSizes)
+        adapter.setChildrenEdges(childrenEdges, selectedChildSizes, emptySet())
         child1.updateSessionConfigForTesting(sessionConfigWithSurface)
         child1.notifyActiveForTesting()
 
@@ -398,7 +398,7 @@ class VirtualCameraAdapterTest {
     fun resetUseCase_edgeInvalidated() {
         // Arrange: setup and get the old DeferrableSurface.
         adapter.bindChildren()
-        adapter.setChildrenEdges(childrenEdges, selectedChildSizes)
+        adapter.setChildrenEdges(childrenEdges, selectedChildSizes, emptySet())
         child1.updateSessionConfigForTesting(sessionConfigWithSurface)
         child1.notifyActiveForTesting()
         val oldSurface = childrenEdges[child1]!!.deferrableSurfaceForTesting
@@ -415,7 +415,7 @@ class VirtualCameraAdapterTest {
     fun updateUseCaseWithAndWithoutSurface_surfaceConnectsAndDisconnects() {
         // Arrange
         adapter.bindChildren()
-        adapter.setChildrenEdges(childrenEdges, selectedChildSizes)
+        adapter.setChildrenEdges(childrenEdges, selectedChildSizes, emptySet())
         child1.notifyActiveForTesting()
         verifyEdge(child1, OPEN, NO_PROVIDER)
 
@@ -551,7 +551,7 @@ class VirtualCameraAdapterTest {
         // Act: update children with the map.
         val selectedChildSizes =
             mapOf<UseCase, Size>(child1 to Size(400, 300), child2 to Size(720, 480))
-        adapter.setChildrenEdges(childrenEdges, selectedChildSizes)
+        adapter.setChildrenEdges(childrenEdges, selectedChildSizes, emptySet())
         // Assert: surface size, original selected size, crop rect and transformation propagated
         // to children
         assertThat(child1.attachedStreamSpec!!.resolution).isEqualTo(INPUT_SIZE)
@@ -570,7 +570,7 @@ class VirtualCameraAdapterTest {
     fun activeChildConfigChanged_triggersUpdateConfigAndOutputOnUpdated() {
         // Arrange.
         adapter.bindChildren()
-        adapter.setChildrenEdges(childrenEdges, selectedChildSizes)
+        adapter.setChildrenEdges(childrenEdges, selectedChildSizes, emptySet())
 
         // Make child2 active.
         child2.notifyActiveForTesting()
@@ -589,7 +589,7 @@ class VirtualCameraAdapterTest {
     fun activeChildConfigChanged_triggersUpdateConfigAndOutputOnReset() {
         // Arrange.
         adapter.bindChildren()
-        adapter.setChildrenEdges(childrenEdges, selectedChildSizes)
+        adapter.setChildrenEdges(childrenEdges, selectedChildSizes, emptySet())
 
         // Make child2 active.
         child2.notifyActiveForTesting()
@@ -608,7 +608,7 @@ class VirtualCameraAdapterTest {
     fun inactiveChildConfigChanged_triggersUpdateConfigAndOutputOnActive() {
         // Arrange.
         adapter.bindChildren()
-        adapter.setChildrenEdges(childrenEdges, selectedChildSizes)
+        adapter.setChildrenEdges(childrenEdges, selectedChildSizes, emptySet())
 
         // Act 1: Change config of inactive child2.
         child2.mirrorMode = MIRROR_MODE_OFF
@@ -634,7 +634,7 @@ class VirtualCameraAdapterTest {
         child1.notifyActiveForTesting()
         child1.updateSessionConfigForTesting(createSessionConfig(staleSurface))
         adapter.bindChildren()
-        adapter.setChildrenEdges(childrenEdges, selectedChildSizes)
+        adapter.setChildrenEdges(childrenEdges, selectedChildSizes, emptySet())
 
         // Act: child1 creates a new surface when the session starts, like VideoCapture does.
         val newSurface = createFakeDeferrableSurface()
@@ -650,7 +650,7 @@ class VirtualCameraAdapterTest {
         // Arrange: child1 is active and connected in a session.
         val oldSurface = createFakeDeferrableSurface()
         adapter.bindChildren()
-        adapter.setChildrenEdges(childrenEdges, selectedChildSizes)
+        adapter.setChildrenEdges(childrenEdges, selectedChildSizes, emptySet())
         adapter.notifySessionStart()
         child1.updateSessionConfigForTesting(createSessionConfig(oldSurface))
         child1.notifyActiveForTesting()
@@ -665,6 +665,24 @@ class VirtualCameraAdapterTest {
 
         // Assert: the edge is connected to the new surface.
         verifyEdgeConnectedTo(child1, newSurface)
+    }
+
+    @Test
+    fun setChildrenEdges_updatesHasUpstreamEffectPerChild() {
+        adapter.bindChildren()
+
+        adapter.setChildrenEdges(childrenEdges, selectedChildSizes, setOf(child1))
+        assertThat(child1.hasUpstreamEffect).isTrue()
+        assertThat(child2.hasUpstreamEffect).isFalse()
+
+        adapter.setChildrenEdges(childrenEdges, selectedChildSizes, emptySet())
+        assertThat(child1.hasUpstreamEffect).isFalse()
+        assertThat(child2.hasUpstreamEffect).isFalse()
+
+        adapter.setChildrenEdges(childrenEdges, selectedChildSizes, setOf(child1))
+        assertThat(child1.hasUpstreamEffect).isTrue()
+        adapter.unbindChildren()
+        assertThat(child1.hasUpstreamEffect).isFalse()
     }
 
     private fun createFakeDeferrableSurface(): FakeDeferrableSurface =

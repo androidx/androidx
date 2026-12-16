@@ -34,17 +34,25 @@ import android.view.Surface
 import android.view.SurfaceView
 import android.view.TextureView
 import android.widget.FrameLayout
+import androidx.camera.core.CameraEffect
+import androidx.camera.core.CameraEffect.IMAGE_CAPTURE
+import androidx.camera.core.CameraEffect.OUTPUT_OPTION_ONE_FOR_EACH_TARGET
 import androidx.camera.core.CameraEffect.PREVIEW
+import androidx.camera.core.CameraEffect.TRANSFORMATION_ARBITRARY
+import androidx.camera.core.CameraEffect.VIDEO_CAPTURE
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CompositionSettings
+import androidx.camera.core.ImageCapture
 import androidx.camera.core.MirrorMode
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
 import androidx.camera.core.impl.AdapterCameraInfo
 import androidx.camera.core.impl.CameraConfigs
 import androidx.camera.core.impl.CameraInfoInternal
+import androidx.camera.core.impl.ConstantObservable
 import androidx.camera.core.impl.ForwardingCameraInfo
+import androidx.camera.core.impl.Observable
 import androidx.camera.core.impl.StreamSpec
 import androidx.camera.core.impl.utils.executor.CameraXExecutors.mainThreadExecutor
 import androidx.camera.core.processing.DefaultSurfaceProcessor
@@ -56,6 +64,11 @@ import androidx.camera.testing.impl.fakes.FakeSurfaceProcessorInternal
 import androidx.camera.testing.impl.fakes.FakeUseCase
 import androidx.camera.testing.impl.fakes.FakeUseCaseConfig
 import androidx.camera.testing.impl.fakes.FakeUseCaseConfigFactory
+import androidx.camera.testing.impl.fakes.FakeVideoEncoderInfo
+import androidx.camera.video.MediaSpec
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoOutput
+import androidx.camera.video.internal.encoder.VideoEncoderInfo
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.TimeUnit
@@ -787,6 +800,122 @@ class PreviewViewDisplayRotationTest {
         assertThat(previewView.mUseDisplayRotation).isFalse()
         assertThat(previewView.mPreviewTransform.surfaceViewContentRotationDegrees).isEqualTo(0)
         assertThat(textureView.getTransform(null).isIdentity).isTrue()
+    }
+
+    @Test
+    fun compatibleStreamSharingTopLevelEffect_followsDefaultDisplayOnExternalDisplay() {
+        val processor = createFakeProcessor()
+        val effect = FakeSurfaceEffect(PREVIEW or VIDEO_CAPTURE, processor)
+        assertCompatibleStreamSharingWithEffectFollowsDefaultDisplayOnExternalDisplay(
+            topLevelEffect = effect,
+            subGroupEffect = null,
+        )
+    }
+
+    @Test
+    fun compatibleStreamSharingSubGroupEffect_followsDefaultDisplayOnExternalDisplay() {
+        val processor = createFakeProcessor()
+        val subGroupEffect =
+            object :
+                CameraEffect(
+                    PREVIEW or IMAGE_CAPTURE,
+                    OUTPUT_OPTION_ONE_FOR_EACH_TARGET,
+                    TRANSFORMATION_ARBITRARY,
+                    mainThreadExecutor(),
+                    processor,
+                    {},
+                ) {}
+        assertCompatibleStreamSharingWithEffectFollowsDefaultDisplayOnExternalDisplay(
+            topLevelEffect = null,
+            subGroupEffect = subGroupEffect,
+        )
+    }
+
+    private fun assertCompatibleStreamSharingWithEffectFollowsDefaultDisplayOnExternalDisplay(
+        topLevelEffect: CameraEffect?,
+        subGroupEffect: CameraEffect?,
+    ) {
+        val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val externalDisplayId = ShadowDisplayManager.addDisplay("w1920dp-h1080dp")
+        addedDisplayIds.add(externalDisplayId)
+        val externalDisplay = displayManager.getDisplay(externalDisplayId)
+        shadowOf(externalDisplay).setRotation(Surface.ROTATION_0)
+        shadowOf(defaultDisplay).setRotation(Surface.ROTATION_0)
+
+        val (_, previewView) =
+            createAttachedPreviewView(
+                width = 300,
+                height = 200,
+                mode = PreviewView.ImplementationMode.COMPATIBLE,
+                displayOverride = externalDisplay,
+            )
+        val camera = createFakeCamera(sensorRotation = 90, CameraSelector.LENS_FACING_BACK)
+        val sharingProcessor = createFakeProcessor()
+        DefaultSurfaceProcessor.Factory.setSupplier { sharingProcessor }
+
+        val preview =
+            Preview.Builder().setTargetRotation(Surface.ROTATION_0).build().apply {
+                setSurfaceProvider(previewView.surfaceProvider)
+            }
+        val videoOutput =
+            object : VideoOutput {
+                override fun onSurfaceRequested(request: SurfaceRequest) {
+                    request.willNotProvideSurface()
+                }
+
+                override fun getMediaSpec(): Observable<MediaSpec> =
+                    ConstantObservable.withValue(MediaSpec.builder().build())
+
+                override fun getVideoEncoderInfoFinder(): VideoEncoderInfo.Finder =
+                    VideoEncoderInfo.Finder {
+                        FakeVideoEncoderInfo()
+                    }
+            }
+        val videoCapture =
+            VideoCapture.Builder(videoOutput).setTargetRotation(Surface.ROTATION_0).build()
+        val children = buildSet {
+            add(preview)
+            add(videoCapture)
+            if (subGroupEffect != null) {
+                add(ImageCapture.Builder().setTargetRotation(Surface.ROTATION_0).build())
+            }
+        }
+        val effects = listOfNotNull(topLevelEffect, subGroupEffect)
+        val streamSharing =
+            StreamSharing(
+                    camera,
+                    /* secondaryCamera= */ null,
+                    CompositionSettings.DEFAULT,
+                    CompositionSettings.DEFAULT,
+                    children,
+                    effects,
+                    useCaseConfigFactory,
+                )
+                .apply { effect = topLevelEffect }
+        bindUseCaseToCamera(streamSharing, camera, Size(640, 480))
+
+        val textureView = previewView.provideTextureViewSurface()
+        assertThat(previewView.mUseDisplayRotation).isTrue()
+        val transformAt0 = Matrix(checkNotNull(previewView.sensorToViewTransform))
+        val correctionAt0 = textureView.getTransform(null)
+
+        // Quarter-turn on DEFAULT_DISPLAY must be applied immediately on the external display.
+        shadowOf(defaultDisplay).setRotation(Surface.ROTATION_90)
+        shadowOf(getMainLooper()).idle()
+        assertThat(previewView.mPreviewTransform.surfaceViewContentRotationDegrees).isEqualTo(270)
+        assertThat(previewView.sensorToViewTransform).isNotEqualTo(transformAt0)
+        assertThat(textureView.getTransform(null)).isNotEqualTo(correctionAt0)
+
+        shadowOf(defaultDisplay).setRotation(Surface.ROTATION_270)
+        shadowOf(getMainLooper()).idle()
+        assertThat(previewView.mPreviewTransform.surfaceViewContentRotationDegrees).isEqualTo(90)
+
+        // Rotating the external display itself must be ignored.
+        val transformAt270 = Matrix(checkNotNull(previewView.sensorToViewTransform))
+        shadowOf(externalDisplay).setRotation(Surface.ROTATION_180)
+        shadowOf(getMainLooper()).idle()
+        assertThat(previewView.mPreviewTransform.surfaceViewContentRotationDegrees).isEqualTo(90)
+        assertThat(previewView.sensorToViewTransform).isEqualTo(transformAt270)
     }
 
     @Test

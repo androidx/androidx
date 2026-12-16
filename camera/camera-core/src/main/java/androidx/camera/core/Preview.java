@@ -26,6 +26,7 @@ import static androidx.camera.core.impl.ImageOutputConfig.OPTION_APP_TARGET_ROTA
 import static androidx.camera.core.impl.ImageOutputConfig.OPTION_CUSTOM_ORDERED_RESOLUTIONS;
 import static androidx.camera.core.impl.ImageOutputConfig.OPTION_MIRROR_MODE;
 import static androidx.camera.core.impl.ImageOutputConfig.OPTION_RESOLUTION_SELECTOR;
+import static androidx.camera.core.impl.ImageOutputConfig.ROTATION_NOT_SPECIFIED;
 import static androidx.camera.core.impl.PreviewConfig.OPTION_BACKGROUND_EXECUTOR;
 import static androidx.camera.core.impl.PreviewConfig.OPTION_CAPTURE_CONFIG_UNPACKER;
 import static androidx.camera.core.impl.PreviewConfig.OPTION_DEFAULT_CAPTURE_CONFIG;
@@ -253,7 +254,7 @@ public final class Preview extends UseCase {
                 camera.getHasTransform(),
                 requireNonNull(getCropRect(streamSpec.getResolution())),
                 getRelativeRotation(camera, isMirroringRequired(camera)),
-                getAppTargetRotation(),
+                getEdgeTargetRotation(),
                 shouldMirror(camera));
 
         CameraEffect effect = getEffect();
@@ -468,8 +469,15 @@ public final class Preview extends UseCase {
         if (cameraInternal != null && cameraEdge != null) {
             cameraEdge.updateTransformation(
                     getRelativeRotation(cameraInternal, isMirroringRequired(cameraInternal)),
-                    getAppTargetRotation());
+                    getEdgeTargetRotation());
         }
+    }
+
+    // Match SurfaceProcessorNode output edges, which use ROTATION_NOT_SPECIFIED when an upstream
+    // CameraEffect already processes frames so PreviewView follows display rotation.
+    @ImageOutputConfig.OptionalRotationValue
+    private int getEdgeTargetRotation() {
+        return getHasUpstreamEffect() ? ROTATION_NOT_SPECIFIED : getAppTargetRotation();
     }
 
     /**

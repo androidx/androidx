@@ -172,6 +172,8 @@ public abstract class UseCase {
 
     private @Nullable CameraEffect mEffect;
 
+    private volatile boolean mHasUpstreamEffect;
+
     private @Nullable String mPhysicalCameraId;
 
     @GuardedBy("mRotationProviderLock")
@@ -1000,6 +1002,7 @@ public abstract class UseCase {
         mAttachedStreamSpec = null;
         mSecondaryAttachedStreamSpec = null;
         mViewPortCropRect = null;
+        mHasUpstreamEffect = false;
 
         // Resets the mUseCaseConfig to the initial status when the use case was created to make
         // the use case reusable.
@@ -1106,6 +1109,24 @@ public abstract class UseCase {
     @RestrictTo(Scope.LIBRARY_GROUP)
     public @Nullable CameraEffect getEffect() {
         return mEffect;
+    }
+
+    /**
+     * Sets whether this use case receives frames processed by an upstream {@link CameraEffect},
+     * such as an effect owned by {@code StreamSharing} or a sub-sharing node.
+     */
+    @RestrictTo(Scope.LIBRARY_GROUP)
+    public void setHasUpstreamEffect(boolean hasUpstreamEffect) {
+        mHasUpstreamEffect = hasUpstreamEffect;
+    }
+
+    /**
+     * Returns whether this use case receives frames processed by an upstream {@link CameraEffect},
+     * such as an effect owned by {@code StreamSharing} or a sub-sharing node.
+     */
+    @RestrictTo(Scope.LIBRARY_GROUP)
+    public boolean getHasUpstreamEffect() {
+        return mHasUpstreamEffect;
     }
 
     /**
