@@ -159,6 +159,7 @@ public class WebViewFeature {
             DOWNLOAD_HANDLER_EXPERIMENTAL_V1,
             PAGE_GET_CANONICAL_URL,
             SERIALIZE_STATE,
+            INSET_EXPERIMENTAL_V1,
     })
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.PARAMETER, ElementType.METHOD})
@@ -1156,6 +1157,14 @@ public class WebViewFeature {
      * {@link WebViewCompat#restoreState(WebView, byte[])}.
      */
     public static final String SERIALIZE_STATE = "SERIALIZE_STATE";
+
+    /**
+     * Feature for {@link #isFeatureSupported(String)}.
+     * This feature covers {@link WebViewCompat#setInset(WebView, int, int, int)}.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    @WebViewCompat.ExperimentalInset
+    public static final String INSET_EXPERIMENTAL_V1 = "INSET_EXPERIMENTAL_V1";
 
     /**
      * Return whether a feature is supported at run-time. This will check whether a feature is

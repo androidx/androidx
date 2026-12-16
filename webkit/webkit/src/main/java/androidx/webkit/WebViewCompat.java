@@ -40,6 +40,7 @@ import androidx.annotation.AnyThread;
 import androidx.annotation.CheckResult;
 import androidx.annotation.IntDef;
 import androidx.annotation.IntRange;
+import androidx.annotation.Px;
 import androidx.annotation.ReplaceWith;
 import androidx.annotation.RequiresFeature;
 import androidx.annotation.RequiresOptIn;
@@ -187,6 +188,30 @@ public class WebViewCompat {
     @RequiresOptIn(level = RequiresOptIn.Level.ERROR)
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public @interface ExperimentalVariations {}
+
+    /**
+     * Denotes that the inset API surface is experimental.
+     * It may change or be removed without warning.
+     */
+    @Retention(RetentionPolicy.CLASS)
+    @Target({ElementType.METHOD, ElementType.TYPE, ElementType.FIELD})
+    @RequiresOptIn(level = RequiresOptIn.Level.ERROR)
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public @interface ExperimentalInset {}
+
+    /** Top edge of the {@link WebView}. */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    @ExperimentalInset
+    public static final int INSET_TYPE_TOP = WebViewProviderBoundaryInterface.InsetType.TOP;
+
+    /** Edges of the {@link WebView} that an inset can be set for. */
+    @RestrictTo(RestrictTo.Scope.LIBRARY)
+    @IntDef(value = {INSET_TYPE_TOP})
+    @Retention(RetentionPolicy.SOURCE)
+    @Target({ElementType.PARAMETER, ElementType.METHOD})
+    @ExperimentalInset
+    public @interface InsetType {
+    }
 
     /**
      * This listener receives messages sent on the JavaScript object which was injected by {@link
@@ -2389,6 +2414,69 @@ public class WebViewCompat {
         VariationsIdBuffer.add(id);
     }
 
+    /**
+     * Sets how much of an edge of the {@link WebView} is covered by an opaque bar that the app
+     * draws over it, such as a collapsible top toolbar.
+     *
+     * <p>The WebView keeps its size while the bar moves: the page is drawn below the covered
+     * region, touch events follow it, and fixed/sticky elements stay aligned.
+     *
+     * <p>Each call passes two pixel heights for {@code type}:
+     * <ul>
+     * <li>{@code visualInset}: how much of the edge is currently covered. Cheap to update on every
+     * animation frame before the WebView draws (calls after draw take effect on the next frame)
+     * and never triggers a Blink layout.</li>
+     * <li>{@code layoutInset}: the bar height the web page is laid out for. Expensive: changing it
+     * triggers a Blink layout pass and updates the CSS dynamic viewport height ({@code dvh}),
+     * {@code window.innerHeight}, {@code window.resize}, and hit testing. Keep it constant while
+     * dragging or animating; set it to the bar height when shown and {@code 0} once the bar is
+     * fully hidden (or when the bar's size changes).</li>
+     * </ul>
+     *
+     * <p>WebView remembers the last positive {@code layoutInset} as the bar's full height for
+     * CSS small and large viewport height units ({@code svh} and {@code lvh}) and clamps
+     * {@code visualInset} to it, including while {@code layoutInset} is {@code 0} so expanding
+     * the bar back from hidden still tracks smoothly before layout runs. If no positive
+     * {@code layoutInset} has been passed yet, {@code visualInset} clamps to {@code 0}.
+     *
+     * <p>For a bar that starts hidden, pass {@code visualInset = 0} with {@code layoutInset} set
+     * to the bar's full height first, then animate {@code visualInset}. Passing an intermediate
+     * positive {@code layoutInset} lays the page out at that height and replaces the remembered
+     * full height; if the bar later grows taller, raise {@code layoutInset} before raising
+     * {@code visualInset} past it to avoid a one-frame jump on scrolled pages.
+     *
+     * <p>While the page is in HTML fullscreen (via
+     * {@link android.webkit.WebChromeClient#onShowCustomView}), WebView temporarily ignores both
+     * insets so fullscreen content fills the whole view, and restores them when fullscreen exits.
+     *
+     * @param webView the {@link WebView} that the bar covers.
+     * @param type the edge the bar covers (currently {@link #INSET_TYPE_TOP}).
+     * @param visualInset how much of the edge is currently covered, in pixels.
+     * @param layoutInset the bar height that the page is laid out for, in pixels.
+     * @throws IllegalArgumentException if {@code type} is unsupported or if {@code visualInset}
+     *     or {@code layoutInset} is negative.
+     * @throws UnsupportedOperationException if {@link WebViewFeature#INSET_EXPERIMENTAL_V1} is
+     *     not supported.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    @RequiresFeature(
+            name = WebViewFeature.INSET_EXPERIMENTAL_V1,
+            enforcement = "androidx.webkit.WebViewFeature#isFeatureSupported")
+    @ExperimentalInset
+    @UiThread
+    public static void setInset(
+            @NonNull WebView webView,
+            @InsetType int type,
+            @Px @IntRange(from = 0) int visualInset,
+            @Px @IntRange(from = 0) int layoutInset) {
+        ApiFeature.NoFramework feature = WebViewFeatureInternal.INSET_V1;
+        if (feature.isSupportedByWebView()) {
+            checkThread(webView);
+            getProvider(webView).setInset(type, visualInset, layoutInset);
+        } else {
+            throw WebViewFeatureInternal.getUnsupportedOperationException();
+        }
+    }
     private static WebViewProviderFactory getFactory() {
         return WebViewGlueCommunicator.getFactory();
     }

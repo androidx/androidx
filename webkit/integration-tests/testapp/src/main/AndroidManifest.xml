@@ -212,6 +212,9 @@
         <activity
             android:name=".DownloadHandlerActivity"
             android:exported="true" />
+        <activity
+            android:name=".InsetActivity"
+            android:exported="true" />
         <!-- This is important for the ImageDragActivity to work and it shouldn't be removed -->
         <provider
             android:authorities="com.example.androidx.webkit.DropDataProvider"

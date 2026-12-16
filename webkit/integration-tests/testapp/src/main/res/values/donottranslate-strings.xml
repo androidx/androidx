@@ -227,4 +227,11 @@
     <string name="download_handler_instructions">Tap the link to download hello.txt.</string>
     <string name="download_handler_saved">Saved %1$d bytes to %2$s</string>
     <string name="download_handler_failed">Download failed with error code %1$d</string>
+
+    <!-- Inset -->
+    <string name="inset_activity_title">Top Inset Demo</string>
+    <string name="inset_url_hint">Enter URL</string>
+    <string name="inset_hide">HIDE</string>
+    <string name="inset_show">SHOW</string>
+    <string name="inset_status_format">%1$d / %2$d px</string>
 </resources>

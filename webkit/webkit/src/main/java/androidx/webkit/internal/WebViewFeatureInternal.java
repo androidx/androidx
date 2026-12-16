@@ -1271,6 +1271,13 @@ public class WebViewFeatureInternal {
             new ApiFeature.NoFramework(WebViewFeature.SERIALIZE_STATE,
                     Features.SERIALIZE_STATE);
 
+    /**
+     * Feature for {@link WebViewFeature#isFeatureSupported(String)}.
+     * This feature covers {@link WebViewCompat#setInset(WebView, int, int, int)}.
+     */
+    public static final ApiFeature.NoFramework INSET_V1 =
+            new ApiFeature.NoFramework(WebViewFeature.INSET_EXPERIMENTAL_V1, Features.INSET_V1);
+
     // --- Add new feature constants above this line ---
 
     private WebViewFeatureInternal() {
