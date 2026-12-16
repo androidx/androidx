@@ -16,16 +16,20 @@
 
 package androidx.compose.foundation.text.input
 
+import android.content.ClipDescription
 import android.net.Uri
+import android.view.DragEvent
 import android.view.View
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.TestActivity
 import androidx.compose.foundation.content.DragAndDropScope
+import androidx.compose.foundation.content.MediaType
 import androidx.compose.foundation.content.ReceiveContentListener
 import androidx.compose.foundation.content.TransferableContent
 import androidx.compose.foundation.content.consume
 import androidx.compose.foundation.content.contentReceiver
 import androidx.compose.foundation.content.createClipData
+import androidx.compose.foundation.content.hasMediaType
 import androidx.compose.foundation.content.testDragAndDrop
 import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,7 +41,10 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.TEST_FONT_FAMILY
 import androidx.compose.foundation.text.input.internal.DragAndDropHoverInteraction
+import androidx.compose.foundation.text.input.internal.DragAndDropTestUtils
 import androidx.compose.foundation.text.input.internal.collectIsDragAndDropHoveredAsState
+import androidx.compose.foundation.text.selection.assertMagnifierExists
+import androidx.compose.foundation.text.selection.assertNoMagnifierExists
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -246,6 +253,239 @@ class TextFieldDragAndDropTest {
         testDragAndDrop(view, Density(1f)) { drag(Offset(1f, 1f), null) }
 
         // completes without crash
+    }
+
+    @Test
+    fun droppingNullClipData_withReceiveContent_doesNotCrashAndClearsHoverState() {
+        val state = TextFieldState("Hello")
+        val interactionSource = MutableInteractionSource()
+        val observedInteractionEvents = mutableListOf<String>()
+        val calls = mutableListOf<String>()
+        lateinit var view: View
+        val density = Density(1f, 1f)
+        rule.setContent { // Do not use setTextFieldTestContent for DnD tests.
+            view = LocalView.current
+            CompositionLocalProvider(
+                LocalDensity provides density,
+                LocalWindowInfo provides
+                    object : WindowInfo {
+                        override val isWindowFocused = false
+                    },
+            ) {
+                LaunchedEffect(interactionSource) {
+                    interactionSource.interactions.collect { interaction ->
+                        when (interaction) {
+                            is DragAndDropHoverInteraction.Enter ->
+                                observedInteractionEvents.add("dnd-enter")
+                            is DragAndDropHoverInteraction.Exit ->
+                                observedInteractionEvents.add("dnd-exit")
+                        }
+                    }
+                }
+                Box(
+                    modifier =
+                        Modifier.size(200.dp)
+                            .contentReceiver(
+                                object : ReceiveContentListener {
+                                    override fun onDragStart() {
+                                        calls += "start"
+                                    }
+
+                                    override fun onDragEnd() {
+                                        calls += "end"
+                                    }
+
+                                    override fun onDragEnter() {
+                                        calls += "enter"
+                                    }
+
+                                    override fun onDragExit() {
+                                        calls += "exit"
+                                    }
+
+                                    override fun onReceive(
+                                        c: TransferableContent
+                                    ): TransferableContent? {
+                                        calls += "receive"
+                                        return c
+                                    }
+                                }
+                            )
+                ) {
+                    BasicTextField(
+                        state = state,
+                        interactionSource = interactionSource,
+                        textStyle = TextStyle(fontFamily = TEST_FONT_FAMILY, fontSize = 20.sp),
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier.width(100.dp).height(40.dp).align(Alignment.Center),
+                    )
+                }
+            }
+        }
+
+        testDragAndDrop(view, density) {
+            rule.runOnIdle { drag(Offset(100f, 100f), null) }
+            rule.waitForIdle()
+            assertThat(observedInteractionEvents).isEqualTo(listOf("dnd-enter"))
+
+            val handled = rule.runOnIdle { drop() }
+            rule.waitForIdle()
+            assertThat(handled).isFalse()
+            assertThat(state.text.toString()).isEqualTo("Hello")
+            assertThat(observedInteractionEvents).isEqualTo(listOf("dnd-enter", "dnd-exit"))
+            assertThat(rule.activity.requestedDragAndDropPermissions).isEmpty()
+        }
+
+        rule.runOnIdle {
+            view.dispatchDragEvent(
+                DragAndDropTestUtils.makeDragEvent(DragEvent.ACTION_DRAG_ENDED, null)
+            )
+        }
+        rule.waitForIdle()
+        assertThat(calls).isEqualTo(listOf("start", "enter", "end"))
+    }
+
+    @Test
+    fun droppingNullClipData_withTextClipDescription_doesNotCrashAndClearsHoverState() {
+        val state = TextFieldState("Hello")
+        val interactionSource = MutableInteractionSource()
+        val observedInteractionEvents = mutableListOf<String>()
+        lateinit var view: View
+        rule.setContent { // Do not use setTextFieldTestContent for DnD tests.
+            view = LocalView.current
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                LaunchedEffect(interactionSource) {
+                    interactionSource.interactions.collect { interaction ->
+                        when (interaction) {
+                            is DragAndDropHoverInteraction.Enter ->
+                                observedInteractionEvents.add("dnd-enter")
+                            is DragAndDropHoverInteraction.Exit ->
+                                observedInteractionEvents.add("dnd-exit")
+                        }
+                    }
+                }
+                BasicTextField(
+                    state = state,
+                    interactionSource = interactionSource,
+                    textStyle = TextStyle(fontFamily = TEST_FONT_FAMILY, fontSize = 20.sp),
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier.width(100.dp).height(40.dp),
+                )
+            }
+        }
+
+        val description = ClipDescription("", arrayOf(ClipDescription.MIMETYPE_TEXT_PLAIN))
+        val handled = rule.runOnIdle {
+            view.dispatchDragEvent(
+                DragAndDropTestUtils.makeDragEvent(
+                    action = DragEvent.ACTION_DRAG_STARTED,
+                    clipData = null,
+                    position = Offset(10f, 10f),
+                    clipDescription = description,
+                )
+            )
+            view.dispatchDragEvent(
+                DragAndDropTestUtils.makeDragEvent(
+                    action = DragEvent.ACTION_DRAG_LOCATION,
+                    clipData = null,
+                    position = Offset(10f, 10f),
+                    clipDescription = description,
+                )
+            )
+            view.dispatchDragEvent(
+                DragAndDropTestUtils.makeDragEvent(
+                    action = DragEvent.ACTION_DROP,
+                    clipData = null,
+                    position = Offset(10f, 10f),
+                    clipDescription = description,
+                )
+            )
+        }
+        rule.waitForIdle()
+        assertThat(handled).isFalse()
+        assertThat(state.text.toString()).isEqualTo("Hello")
+        assertThat(observedInteractionEvents).isEqualTo(listOf("dnd-enter", "dnd-exit"))
+
+        rule.runOnIdle {
+            view.dispatchDragEvent(
+                DragAndDropTestUtils.makeDragEvent(DragEvent.ACTION_DRAG_ENDED, null)
+            )
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = 28)
+    @Test
+    fun droppingNullClipData_withReceiveContent_clearsMagnifier() {
+        rule.setContentAndTestDragAndDrop(
+            textContent = "aaaa",
+            modifier = Modifier.contentReceiver { it },
+        ) {
+            drag(Offset(fontSize.toPx() * 2, 10f), null)
+            assertMagnifierExists(rule)
+
+            val handled = drop()
+            assertThat(handled).isFalse()
+            assertNoMagnifierExists(rule)
+            cancelDrag()
+        }
+    }
+
+    @Test
+    fun droppingNullClipDescription_withClipData_usesClipDataDescription() {
+        val state = TextFieldState("Hello")
+        var receivedHasText = false
+        lateinit var view: View
+        rule.setContent { // Do not use setTextFieldTestContent for DnD tests.
+            view = LocalView.current
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                BasicTextField(
+                    state = state,
+                    textStyle = TextStyle(fontFamily = TEST_FONT_FAMILY, fontSize = 20.sp),
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier =
+                        Modifier.width(200.dp).height(40.dp).contentReceiver { content ->
+                            receivedHasText = content.hasMediaType(MediaType.Text)
+                            content
+                        },
+                )
+            }
+        }
+
+        val clipData = createClipData { addText(" World") }
+        val handled = rule.runOnIdle {
+            val position = Offset(190f, 10f)
+            view.dispatchDragEvent(
+                DragAndDropTestUtils.makeDragEvent(
+                    action = DragEvent.ACTION_DRAG_STARTED,
+                    clipData = null,
+                    position = position,
+                )
+            )
+            view.dispatchDragEvent(
+                DragAndDropTestUtils.makeDragEvent(
+                    action = DragEvent.ACTION_DRAG_LOCATION,
+                    clipData = null,
+                    position = position,
+                )
+            )
+            val result =
+                view.dispatchDragEvent(
+                    DragAndDropTestUtils.makeDragEvent(
+                        action = DragEvent.ACTION_DROP,
+                        clipData = clipData,
+                        position = position,
+                        clipDescription = null,
+                    )
+                )
+            view.dispatchDragEvent(
+                DragAndDropTestUtils.makeDragEvent(DragEvent.ACTION_DRAG_ENDED, null)
+            )
+            result
+        }
+        rule.waitForIdle()
+        assertThat(handled).isTrue()
+        assertThat(receivedHasText).isTrue()
+        assertThat(state.text.toString()).isEqualTo("Hello World")
     }
 
     @Test

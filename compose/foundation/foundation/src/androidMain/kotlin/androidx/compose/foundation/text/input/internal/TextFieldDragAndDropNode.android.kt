@@ -30,7 +30,7 @@ import androidx.compose.ui.platform.toClipMetadata
 
 internal actual fun textFieldDragAndDropNode(
     hintMediaTypes: () -> Set<MediaType>,
-    onDrop: (clipEntry: ClipEntry, clipMetadata: ClipMetadata) -> Boolean,
+    onDrop: (clipEntry: ClipEntry?, clipMetadata: ClipMetadata?) -> Boolean,
     dragAndDropRequestPermission: (DragAndDropEvent) -> Unit,
     onStarted: ((event: DragAndDropEvent) -> Unit)?,
     onEntered: ((event: DragAndDropEvent) -> Unit)?,
@@ -53,11 +53,14 @@ internal actual fun textFieldDragAndDropNode(
         target =
             object : DragAndDropTarget {
                 override fun onDrop(event: DragAndDropEvent): Boolean {
+                    val dragEvent = event.toAndroidDragEvent()
+                    val clipData = dragEvent.clipData ?: return onDrop.invoke(null, null)
+                    val clipDescription =
+                        dragEvent.clipDescription
+                            ?: clipData.description
+                            ?: return onDrop.invoke(null, null)
                     dragAndDropRequestPermission(event)
-                    return onDrop.invoke(
-                        event.toAndroidDragEvent().clipData.toClipEntry(),
-                        event.toAndroidDragEvent().clipDescription.toClipMetadata(),
-                    )
+                    return onDrop.invoke(clipData.toClipEntry(), clipDescription.toClipMetadata())
                 }
 
                 override fun onStarted(event: DragAndDropEvent) = onStarted?.invoke(event) ?: Unit

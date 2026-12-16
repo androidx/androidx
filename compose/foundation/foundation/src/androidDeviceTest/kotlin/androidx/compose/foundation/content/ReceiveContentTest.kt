@@ -20,6 +20,7 @@ import android.content.ClipData
 import android.content.ClipDescription
 import android.content.Intent
 import android.net.Uri
+import android.view.DragEvent
 import android.view.View
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.TestActivity
@@ -27,6 +28,7 @@ import androidx.compose.foundation.content.internal.ReceiveContentConfiguration
 import androidx.compose.foundation.content.internal.getReceiveContentConfiguration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.input.internal.DragAndDropTestUtils
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -776,6 +778,122 @@ class ReceiveContentTest {
             assertThat(calls.take(3))
                 .containsExactlyElementsIn(listOf("start-1", "start-2", "start-3"))
             assertThat(calls.drop(3)).containsExactlyElementsIn(listOf("end-1", "end-2", "end-3"))
+        }
+    }
+
+    @Test
+    fun dragAndDrop_nullClipData_doesNotCrashOrCallOnReceive() {
+        lateinit var view: View
+        val calls = mutableListOf<String>()
+        rule.setContent {
+            view = LocalView.current
+            Box(
+                modifier =
+                    Modifier.size(100.dp)
+                        .contentReceiver(
+                            object : ReceiveContentListener {
+                                override fun onDragStart() {
+                                    calls += "start"
+                                }
+
+                                override fun onDragEnd() {
+                                    calls += "end"
+                                }
+
+                                override fun onDragEnter() {
+                                    calls += "enter"
+                                }
+
+                                override fun onDragExit() {
+                                    calls += "exit"
+                                }
+
+                                override fun onReceive(
+                                    transferableContent: TransferableContent
+                                ): TransferableContent? {
+                                    calls += "receive"
+                                    return transferableContent.consume { true }
+                                }
+                            }
+                        )
+            )
+        }
+
+        val handled = rule.runOnIdle {
+            var result = true
+            testDragAndDrop(view, rule.density) {
+                drag(Offset(50.dp.toPx(), 50.dp.toPx()), null)
+                result = drop()
+                cancelDrag()
+            }
+            result
+        }
+
+        rule.runOnIdle {
+            assertThat(handled).isFalse()
+            assertThat(calls).isEqualTo(listOf("start", "enter", "end"))
+            assertThat(rule.activity.requestedDragAndDropPermissions).isEmpty()
+        }
+    }
+
+    @Test
+    fun dragAndDrop_nullClipDescription_withClipData_usesClipDataDescription() {
+        lateinit var view: View
+        var receivedHasText = false
+        var receivedText: String? = null
+        rule.setContent {
+            view = LocalView.current
+            Box(
+                modifier =
+                    Modifier.size(100.dp).contentReceiver { content ->
+                        receivedHasText = content.hasMediaType(MediaType.Text)
+                        content.consume { item ->
+                            receivedText = item.text?.toString()
+                            true
+                        }
+                    }
+            )
+        }
+
+        val clipData = createClipData { addText("hello") }
+        val handled = rule.runOnIdle {
+            val center = with(rule.density) { Offset(50.dp.toPx(), 50.dp.toPx()) }
+            view.dispatchDragEvent(
+                DragAndDropTestUtils.makeDragEvent(
+                    action = DragEvent.ACTION_DRAG_STARTED,
+                    clipData = null,
+                    position = center,
+                )
+            )
+            view.dispatchDragEvent(
+                DragAndDropTestUtils.makeDragEvent(
+                    action = DragEvent.ACTION_DRAG_LOCATION,
+                    clipData = null,
+                    position = center,
+                )
+            )
+            val result =
+                view.dispatchDragEvent(
+                    DragAndDropTestUtils.makeDragEvent(
+                        action = DragEvent.ACTION_DROP,
+                        clipData = clipData,
+                        position = center,
+                        clipDescription = null,
+                    )
+                )
+            view.dispatchDragEvent(
+                DragAndDropTestUtils.makeDragEvent(
+                    action = DragEvent.ACTION_DRAG_ENDED,
+                    clipData = null,
+                )
+            )
+            result
+        }
+
+        rule.runOnIdle {
+            assertThat(handled).isTrue()
+            assertThat(receivedHasText).isTrue()
+            assertThat(receivedText).isEqualTo("hello")
         }
     }
 

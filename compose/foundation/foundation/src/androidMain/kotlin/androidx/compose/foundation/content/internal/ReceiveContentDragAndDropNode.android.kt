@@ -54,9 +54,9 @@ internal actual fun ReceiveContentDragAndDropNode(
                 }
 
                 override fun onDrop(event: DragAndDropEvent): Boolean {
+                    val original = event.toTransferableContent() ?: return false
                     dragAndDropRequestPermission(event)
 
-                    val original = event.toTransferableContent()
                     val remaining =
                         receiveContentConfiguration.receiveContentListener.onReceive(original)
                     return original != remaining
@@ -66,12 +66,13 @@ internal actual fun ReceiveContentDragAndDropNode(
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-internal fun DragAndDropEvent.toTransferableContent(): TransferableContent {
-    return with(toAndroidDragEvent()) {
-        TransferableContent(
-            clipEntry = clipData.toClipEntry(),
-            clipMetadata = clipDescription.toClipMetadata(),
-            source = TransferableContent.Source.DragAndDrop,
-        )
-    }
+internal fun DragAndDropEvent.toTransferableContent(): TransferableContent? {
+    val dragEvent = toAndroidDragEvent()
+    val clipData = dragEvent.clipData ?: return null
+    val clipDescription = dragEvent.clipDescription ?: clipData.description ?: return null
+    return TransferableContent(
+        clipEntry = clipData.toClipEntry(),
+        clipMetadata = clipDescription.toClipMetadata(),
+        source = TransferableContent.Source.DragAndDrop,
+    )
 }

@@ -16,6 +16,7 @@
 
 package androidx.compose.foundation.text.input.internal
 
+import android.content.ClipDescription
 import android.net.Uri
 import android.view.DragEvent
 import androidx.compose.foundation.content.createClipData
@@ -81,5 +82,35 @@ class DragAndDropTestUtilsTest {
             .that(dragEvent.action)
             .isEqualTo(DragEvent.ACTION_DROP)
         assertWithMessage("dragEvent.clipData").that(dragEvent.clipData).isNull()
+        assertWithMessage("dragEvent.clipDescription").that(dragEvent.clipDescription).isNull()
+    }
+
+    @Test
+    fun makeDragEvent_withIndependentClipDescription_preservesBothFields() {
+        val description = ClipDescription("", arrayOf(ClipDescription.MIMETYPE_TEXT_PLAIN))
+        val nullDataEvent =
+            DragAndDropTestUtils.makeDragEvent(
+                action = DragEvent.ACTION_DROP,
+                clipData = null,
+                clipDescription = description,
+            )
+        assertWithMessage("nullDataEvent.clipData").that(nullDataEvent.clipData).isNull()
+        assertWithMessage("nullDataEvent.clipDescription")
+            .that(nullDataEvent.clipDescription?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN))
+            .isTrue()
+
+        val clipData = createClipData { addText("test") }
+        val nullDescriptionEvent =
+            DragAndDropTestUtils.makeDragEvent(
+                action = DragEvent.ACTION_DROP,
+                clipData = clipData,
+                clipDescription = null,
+            )
+        assertWithMessage("nullDescriptionEvent.clipData")
+            .that(nullDescriptionEvent.clipData)
+            .isNotNull()
+        assertWithMessage("nullDescriptionEvent.clipDescription")
+            .that(nullDescriptionEvent.clipDescription)
+            .isNull()
     }
 }

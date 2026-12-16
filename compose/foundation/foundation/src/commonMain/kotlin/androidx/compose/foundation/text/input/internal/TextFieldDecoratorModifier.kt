@@ -319,27 +319,31 @@ internal class TextFieldDecoratorModifierNode(
                 onDrop = { clipEntry, clipMetadata ->
                     emitDragExitEvent()
                     textFieldSelectionState.clearHandleDragging()
-                    var plainText = clipEntry.readAllPlainText()
+                    if (clipEntry == null || clipMetadata == null) {
+                        false
+                    } else {
+                        var plainText = clipEntry.readAllPlainText()
 
-                    val receiveContentConfiguration = getReceiveContentConfiguration()
-                    // if receiveContent configuration is set, all drag operations should be
-                    // accepted. ReceiveContent handler should evaluate the incoming content.
-                    if (receiveContentConfiguration != null) {
-                        val transferableContent =
-                            TransferableContent(
-                                clipEntry,
-                                clipMetadata,
-                                TransferableContent.Source.DragAndDrop,
-                            )
+                        val receiveContentConfiguration = getReceiveContentConfiguration()
+                        // if receiveContent configuration is set, all drag operations should be
+                        // accepted. ReceiveContent handler should evaluate the incoming content.
+                        if (receiveContentConfiguration != null) {
+                            val transferableContent =
+                                TransferableContent(
+                                    clipEntry,
+                                    clipMetadata,
+                                    TransferableContent.Source.DragAndDrop,
+                                )
 
-                        val remaining =
-                            receiveContentConfiguration.receiveContentListener.onReceive(
-                                transferableContent
-                            )
-                        plainText = remaining?.clipEntry?.readAllPlainText()
+                            val remaining =
+                                receiveContentConfiguration.receiveContentListener.onReceive(
+                                    transferableContent
+                                )
+                            plainText = remaining?.clipEntry?.readAllPlainText()
+                        }
+                        plainText?.let(textFieldState::replaceSelectedText)
+                        true
                     }
-                    plainText?.let(textFieldState::replaceSelectedText)
-                    true
                 },
                 onExited = {
                     emitDragExitEvent()
