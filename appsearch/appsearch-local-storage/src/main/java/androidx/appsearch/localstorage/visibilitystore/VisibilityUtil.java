@@ -23,7 +23,6 @@ import androidx.appsearch.app.ExperimentalAppSearchApi;
 import androidx.appsearch.app.InternalVisibilityConfig;
 import androidx.appsearch.app.PackageIdentifier;
 import androidx.appsearch.app.SchemaVisibilityConfig;
-import androidx.appsearch.flags.Flags;
 import androidx.core.util.Preconditions;
 
 import org.jspecify.annotations.NonNull;
@@ -62,27 +61,6 @@ public class VisibilityUtil {
         Preconditions.checkNotNull(targetPackageName);
         Preconditions.checkNotNull(prefixedSchema);
 
-        if (!Flags.enablePccDataEncapsulation()) {
-            // Before enabling PCC data encapsulation, callers that have self access can retrieve
-            // their own data without checking the VisibilityChecker, unless tag-scoped package
-            // visibility restricts the owning package via attribution tags.
-            if (callerAccess.doesCallerHaveSelfAccess()
-                    && callerAccess.getCallingPackageName().equals(targetPackageName)
-                    && (!Flags.enableSchemaVisibleToPackageWithTags()
-                            || visibilityStore == null
-                            || visibilityChecker == null
-                            || !hasTagRestrictionForPackage(
-                                    visibilityStore.getVisibility(prefixedSchema),
-                                    targetPackageName))) {
-                return true; // Caller is allowed to retrieve its own data.
-            }
-            if (visibilityStore == null || visibilityChecker == null) {
-                return false; // No visibility is configured at this time; no other access possible.
-            }
-            return visibilityChecker.isSchemaSearchableByCaller(
-                    callerAccess, targetPackageName, prefixedSchema, visibilityStore);
-        }
-
         if (visibilityStore == null || visibilityChecker == null) {
             // No visibility is configured at this time; only access to own data will be allowed.
             // This is the default for local-storage.
@@ -90,9 +68,8 @@ public class VisibilityUtil {
                     && callerAccess.getCallingPackageName().equals(targetPackageName);
         }
 
-        // If PCC encapsulation is enabled, self-access is no longer automatic and must be
-        // verified by the VisibilityChecker, which takes the writer UID into account and does a
-        // per-type check.
+        // Self-access is not automatic and must be verified by the VisibilityChecker, which takes
+        // the writer UID into account and does a per-type check.
         return visibilityChecker.isSchemaSearchableByCaller(
                 callerAccess, targetPackageName, prefixedSchema, visibilityStore);
     }
