@@ -121,7 +121,7 @@ final class TextureViewImplementation extends ViewfinderImplementation {
     @Nullable
     TextureView mTextureView;
 
-    TextureViewImplementation(@NonNull FrameLayout parent,
+    TextureViewImplementation(@NonNull ViewfinderView parent,
             @NonNull ViewfinderTransformation viewfinderTransformation) {
         super(parent, viewfinderTransformation);
     }

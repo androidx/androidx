@@ -111,16 +111,19 @@ class StreamSharingActivity : AppCompatActivity() {
             override fun onDisplayRemoved(displayId: Int) = Unit
 
             override fun onDisplayChanged(displayId: Int) {
-                val display = previewView.display ?: return
-                if (display.displayId == displayId) {
-                    updateTargetRotation(display.rotation)
+                val targetDisplay =
+                    DisplayUtil.getTargetDisplay(this@StreamSharingActivity, previewView.display)
+                if (targetDisplay?.displayId == displayId) {
+                    updateTargetRotation(targetDisplay.rotation)
                 }
             }
         }
     private val previewAttachListener =
         object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: View) {
-                view.display?.let { updateTargetRotation(it.rotation) }
+                DisplayUtil.getTargetDisplay(this@StreamSharingActivity, view.display)?.let {
+                    updateTargetRotation(it.rotation)
+                }
             }
 
             override fun onViewDetachedFromWindow(view: View) = Unit
@@ -230,7 +233,9 @@ class StreamSharingActivity : AppCompatActivity() {
                 createImageAnalysis(),
                 createVideoCapture(),
             )
-        previewView.display?.let { updateTargetRotation(it.rotation) }
+        DisplayUtil.getTargetDisplay(this, previewView.display)?.let {
+            updateTargetRotation(it.rotation)
+        }
         isUseCasesBound =
             try {
                 camera = cameraProvider.bindToLifecycle(this, cameraSelector, *useCases)

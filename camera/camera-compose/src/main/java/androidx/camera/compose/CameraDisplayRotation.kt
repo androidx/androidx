@@ -19,16 +19,15 @@ package androidx.camera.compose
 import android.content.Context
 import android.content.res.Configuration
 import android.hardware.display.DisplayManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Display
 import android.view.Surface
 import android.view.View
-import androidx.camera.viewfinder.core.ImplementationMode
-import androidx.camera.viewfinder.core.TransformationMode
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -50,52 +49,40 @@ import androidx.compose.ui.platform.LocalView
  * - Otherwise, only a half turn is accepted, such as from [DisplayManager.DisplayListener] or a
  *   same-size relayout, since a half turn does not change the configuration or window size.
  *
- * When the view is on an external display, [ImplementationMode.EXTERNAL] and
- * [TransformationMode.PRE_APPLIED] streams follow [Display.DEFAULT_DISPLAY] instead, matching
- * `PreviewView`, since the camera rotates with the device and `SurfaceView` buffer transforms are
- * relative to the default display. Its rotation does not relayout the window on the external
- * display, so any change is accepted.
+ * When the view is on an external display, it follows [Display.DEFAULT_DISPLAY] instead, matching
+ * `PreviewView` and [androidx.camera.viewfinder.compose.Viewfinder], since the camera rotates with
+ * the device, whose orientation [Display.DEFAULT_DISPLAY] reports. Its rotation does not relayout
+ * the window on the external display, so any change is accepted immediately. On API 36.1+,
+ * secondary built-in displays follow their own display rotation.
  *
- * @param implementationMode The resolved [ImplementationMode] of the viewfinder.
- * @param transformationMode The [TransformationMode] of the stream.
  * @return The display rotation as a [Surface] rotation constant.
  */
 @Composable
-internal fun rememberCameraDisplayRotation(
-    implementationMode: ImplementationMode,
-    transformationMode: Int,
-): Int {
+internal fun rememberCameraDisplayRotation(): Int {
     val view = LocalView.current
     val configuration = LocalConfiguration.current
     val isInInspectionMode = LocalInspectionMode.current
-    val useDefaultDisplay =
-        implementationMode == ImplementationMode.EXTERNAL ||
-            transformationMode == TransformationMode.PRE_APPLIED
-    // Not keyed by useDefaultDisplay: a new state would accept the current display rotation at
-    // once,
-    // ahead of the configuration update that the viewfinder waits for after a quarter turn.
-    val state = remember(view) { CameraDisplayRotationState(view, useDefaultDisplay) }
-    SideEffect { state.useDefaultDisplay = useDefaultDisplay }
+    val state = remember(view) { CameraDisplayRotationState(view) }
     if (!isInInspectionMode) {
         DisposableEffect(state) {
             state.startListening()
             onDispose { state.stopListening() }
         }
     }
-    return state.resolve(configuration, useDefaultDisplay)
+    return state.resolve(configuration)
 }
 
-private class CameraDisplayRotationState(
-    private val view: View,
-    /** Whether to follow [Display.DEFAULT_DISPLAY] when the view is on an external display. */
-    var useDefaultDisplay: Boolean,
-) {
+// Keep in sync with androidx.camera.viewfinder.compose.DisplayRotation.
+private class CameraDisplayRotationState(private val view: View) {
     /** Incremented to re-run [resolve] when a new rotation should be accepted. */
     private var invalidations by mutableIntStateOf(0)
     private var acceptedRotation = Surface.ROTATION_0
     private var acceptedConfiguration: Configuration? = null
-    private var acceptedDisplayId: Int? = null
+    private var acceptedDisplayId = Display.INVALID_DISPLAY
     private var isUpdatePending = false
+    private var isListening = false
+    private var cachedDisplayId = Display.INVALID_DISPLAY
+    private var cachedIsBuiltIn = false
 
     // Use the view's context rather than the application context, which may omit the default
     // display when an external display is connected.
@@ -104,13 +91,21 @@ private class CameraDisplayRotationState(
 
     private val displayListener =
         object : DisplayManager.DisplayListener {
-            override fun onDisplayAdded(displayId: Int) {}
+            override fun onDisplayAdded(displayId: Int) {
+                cachedDisplayId = Display.INVALID_DISPLAY
+            }
 
-            override fun onDisplayRemoved(displayId: Int) {}
+            override fun onDisplayRemoved(displayId: Int) {
+                cachedDisplayId = Display.INVALID_DISPLAY
+            }
 
             override fun onDisplayChanged(displayId: Int) {
-                if (displayId != targetDisplay()?.displayId) return
-                requestUpdate(acceptAnyRotation = false)
+                if (displayId != Display.DEFAULT_DISPLAY && displayId != view.display?.displayId) {
+                    return
+                }
+                val display = targetDisplay() ?: return
+                if (displayId != display.displayId) return
+                requestUpdate(acceptAnyRotation = false, display = display)
             }
         }
 
@@ -143,12 +138,11 @@ private class CameraDisplayRotationState(
      * Returns the rotation to use for the given [configuration] in the current composition.
      *
      * A change of the followed display, such as between an external display and
-     * [Display.DEFAULT_DISPLAY], is accepted immediately, while a change of [useDefaultDisplay]
-     * that keeps following the same display preserves the accepted rotation.
+     * [Display.DEFAULT_DISPLAY], is accepted immediately.
      */
-    fun resolve(configuration: Configuration, useDefaultDisplay: Boolean): Int {
+    fun resolve(configuration: Configuration): Int {
         observeInvalidations()
-        val display = targetDisplay(useDefaultDisplay) ?: return acceptedRotation
+        val display = targetDisplay() ?: return acceptedRotation
         if (
             isUpdatePending ||
                 configuration !== acceptedConfiguration ||
@@ -165,7 +159,11 @@ private class CameraDisplayRotationState(
     fun startListening() {
         view.addOnAttachStateChangeListener(attachListener)
         view.addOnLayoutChangeListener(layoutListener)
-        displayManager?.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
+        if (displayManager != null) {
+            isListening = true
+            cachedDisplayId = Display.INVALID_DISPLAY
+            displayManager.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
+        }
         // The view may have attached or rotated between composition and registration.
         requestUpdate(acceptAnyRotation = true)
     }
@@ -173,18 +171,23 @@ private class CameraDisplayRotationState(
     fun stopListening() {
         view.removeOnAttachStateChangeListener(attachListener)
         view.removeOnLayoutChangeListener(layoutListener)
+        isListening = false
+        cachedDisplayId = Display.INVALID_DISPLAY
         displayManager?.unregisterDisplayListener(displayListener)
     }
 
     /**
-     * Requests [resolve] to accept the current rotation if it differs from the accepted one and,
-     * unless [acceptAnyRotation] is set or another display is followed, it is a half turn away.
+     * Requests [resolve] to accept the current rotation if it differs from the accepted one (or if
+     * the followed display changed) and, unless [acceptAnyRotation] is set or another display is
+     * followed, it is a half turn away.
      */
-    private fun requestUpdate(acceptAnyRotation: Boolean) {
-        val display = targetDisplay() ?: return
+    private fun requestUpdate(acceptAnyRotation: Boolean, display: Display? = targetDisplay()) {
+        if (display == null) return
+        val isDisplayChanged = display.displayId != acceptedDisplayId
         val delta = (display.rotation - acceptedRotation).mod(4)
         val isOtherDisplay = display.displayId != view.display?.displayId
-        val shouldUpdate = if (acceptAnyRotation || isOtherDisplay) delta != 0 else delta == 2
+        val shouldUpdate =
+            isDisplayChanged || if (acceptAnyRotation || isOtherDisplay) delta != 0 else delta == 2
         if (shouldUpdate) {
             isUpdatePending = true
             invalidations++
@@ -192,14 +195,40 @@ private class CameraDisplayRotationState(
     }
 
     /** Returns the display to follow, or `null` if the view is not attached to a display. */
-    private fun targetDisplay(useDefaultDisplay: Boolean = this.useDefaultDisplay): Display? {
+    private fun targetDisplay(): Display? {
         val viewDisplay = view.display ?: return null
-        if (!useDefaultDisplay || viewDisplay.displayId == Display.DEFAULT_DISPLAY) {
+        if (isBuiltInDisplay(viewDisplay)) {
             return viewDisplay
         }
         return displayManager?.getDisplay(Display.DEFAULT_DISPLAY) ?: viewDisplay
     }
 
+    private fun isBuiltInDisplay(display: Display): Boolean {
+        val displayId = display.displayId
+        if (displayId == Display.DEFAULT_DISPLAY) {
+            return true
+        }
+        if (isListening && displayId == cachedDisplayId) {
+            return cachedIsBuiltIn
+        }
+        val isBuiltIn =
+            displayManager != null &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA &&
+                Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1 &&
+                Api36Point1Impl.getBuiltInDisplays(displayManager).any { it.displayId == displayId }
+        if (isListening) {
+            cachedDisplayId = displayId
+            cachedIsBuiltIn = isBuiltIn
+        }
+        return isBuiltIn
+    }
+
     /** Reads [invalidations] so that the caller re-runs when it changes. */
     private fun observeInvalidations(): Int = invalidations
+
+    @RequiresApi(Build.VERSION_CODES_FULL.BAKLAVA_1)
+    private object Api36Point1Impl {
+        fun getBuiltInDisplays(displayManager: DisplayManager): Array<Display> =
+            displayManager.getDisplays(DisplayManager.DISPLAY_CATEGORY_BUILT_IN_DISPLAYS)
+    }
 }

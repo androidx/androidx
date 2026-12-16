@@ -22,7 +22,6 @@ import android.view.Display;
 import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
-import android.widget.FrameLayout;
 
 import androidx.camera.viewfinder.core.ImplementationMode;
 import androidx.camera.viewfinder.core.ViewfinderSurfaceRequest;
@@ -39,13 +38,13 @@ import org.jspecify.annotations.Nullable;
  */
 abstract class ViewfinderImplementation {
 
-    protected final @NonNull FrameLayout mParent;
+    protected final @NonNull ViewfinderView mParent;
 
     private final @NonNull ViewfinderTransformation mViewfinderTransformation;
 
     private boolean mWasSurfaceProvided = false;
 
-    ViewfinderImplementation(@NonNull FrameLayout parent,
+    ViewfinderImplementation(@NonNull ViewfinderView parent,
             @NonNull ViewfinderTransformation viewfinderTransformation) {
         mParent = parent;
         mViewfinderTransformation = viewfinderTransformation;
@@ -86,7 +85,9 @@ abstract class ViewfinderImplementation {
             return;
         }
 
-        Display display = viewfinder.getDisplay();
+        // Follow DEFAULT_DISPLAY on external displays since the camera rotates with the device,
+        // querying mParent consistently with its size and layout direction below.
+        Display display = mParent.getTargetDisplay();
         if (display == null) {
             return;
         }
@@ -102,7 +103,7 @@ abstract class ViewfinderImplementation {
             return null;
         }
 
-        Display display = viewfinder.getDisplay();
+        Display display = mParent.getTargetDisplay();
         if (display == null) {
             return null;
         }

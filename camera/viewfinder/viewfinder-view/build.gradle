@@ -40,6 +40,10 @@ dependencies {
     implementation(libs.kotlinCoroutinesCore)
     implementation(libs.kotlinCoroutinesAndroid)
 
+    testImplementation(libs.truth)
+    testImplementation(libs.testCore)
+    testImplementation(libs.junit)
+
     androidTestImplementation(libs.mockitoCore)
     androidTestImplementation(libs.testCore)
     androidTestImplementation(libs.testRunner)
@@ -70,4 +74,5 @@ androidx {
     inceptionYear = "2022"
     description = "Standalone View-based Viewfinder for Camera"
     addGoldenImageAssets()
+    enableRobolectric()
 }

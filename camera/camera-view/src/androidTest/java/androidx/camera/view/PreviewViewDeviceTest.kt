@@ -1314,7 +1314,7 @@ class PreviewViewDeviceTest(private val implName: String, private val cameraConf
         val settledLatch = CountDownLatch(1)
         val tryCaptureSettled = {
             attachedAfterRotation = previewView.isAttachedToWindow
-            val displayRotation = previewView.defaultDisplay?.rotation
+            val displayRotation = previewView.targetDisplay?.rotation
             val currentSize = Size(previewView.width, previewView.height)
             val currentTransform = previewView.sensorToViewTransform
             if (currentSize != initialSize) {

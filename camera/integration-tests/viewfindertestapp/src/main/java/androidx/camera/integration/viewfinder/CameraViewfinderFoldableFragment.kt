@@ -33,6 +33,7 @@ import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.DngCreator
 import android.hardware.camera2.TotalCaptureResult
+import android.hardware.display.DisplayManager
 import android.media.ExifInterface
 import android.media.Image
 import android.media.ImageReader
@@ -41,9 +42,11 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.provider.MediaStore
 import android.util.Log
 import android.util.Size
+import android.view.Display
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuInflater
@@ -53,11 +56,12 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.Toast
+import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AlertDialog
 import androidx.camera.viewfinder.core.ImplementationMode
 import androidx.camera.viewfinder.core.ScaleType
+import androidx.camera.viewfinder.core.TransformationInfo
 import androidx.camera.viewfinder.core.ViewfinderSurfaceRequest
-import androidx.camera.viewfinder.core.camera2.Camera2TransformationInfo
 import androidx.camera.viewfinder.view.ViewfinderView
 import androidx.camera.viewfinder.view.requestSurfaceSession
 import androidx.core.view.MenuProvider
@@ -201,6 +205,34 @@ class CameraViewfinderFoldableFragment : Fragment(), View.OnClickListener {
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                // Use the fragment/view context rather than applicationContext, which may omit
+                // Display.DEFAULT_DISPLAY when an external display is connected.
+                val displayManager =
+                    requireContext().getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+                val viewfinderView = mViewfinderView
+                val displayListener =
+                    object : DisplayManager.DisplayListener {
+                        override fun onDisplayAdded(displayId: Int) {}
+
+                        override fun onDisplayRemoved(displayId: Int) {}
+
+                        override fun onDisplayChanged(displayId: Int) {
+                            val targetDisplay = getTargetDisplay(displayManager)
+                            if (targetDisplay != null && targetDisplay.displayId == displayId) {
+                                updateTransformationInfo(targetDisplay.rotation)
+                            }
+                        }
+                    }
+                val attachListener =
+                    object : View.OnAttachStateChangeListener {
+                        override fun onViewAttachedToWindow(v: View) {
+                            getTargetDisplay(displayManager)?.let {
+                                updateTransformationInfo(it.rotation)
+                            }
+                        }
+
+                        override fun onViewDetachedFromWindow(v: View) {}
+                    }
                 try {
                     cameraThread = HandlerThread("CameraThread").apply { start() }
                     cameraHandler =
@@ -223,6 +255,11 @@ class CameraViewfinderFoldableFragment : Fragment(), View.OnClickListener {
                     mViewfinderView.viewTreeObserver.addOnGlobalLayoutListener(
                         layoutChangedListener
                     )
+                    displayManager?.registerDisplayListener(
+                        displayListener,
+                        Handler(Looper.getMainLooper()),
+                    )
+                    viewfinderView.addOnAttachStateChangeListener(attachListener)
 
                     launch {
                         windowInfoTracker.windowLayoutInfo(requireActivity()).collect {
@@ -244,10 +281,12 @@ class CameraViewfinderFoldableFragment : Fragment(), View.OnClickListener {
                             Pair(implementationMode, cameraId)
                         }
                         .collectLatest { (implementationMode, cameraId) ->
-                            runCamera(implementationMode, cameraId)
+                            runCamera(implementationMode, cameraId, displayManager)
                         }
                 } finally {
                     withContext(NonCancellable) {
+                        displayManager?.unregisterDisplayListener(displayListener)
+                        viewfinderView.removeOnAttachStateChangeListener(attachListener)
                         cameraThread?.quitSafely()
                         imageReaderThread?.quitSafely()
                     }
@@ -269,7 +308,11 @@ class CameraViewfinderFoldableFragment : Fragment(), View.OnClickListener {
     }
 
     // ------------- Create Capture Session --------------
-    private suspend fun runCamera(implementationMode: ImplementationMode?, cameraId: String) {
+    private suspend fun runCamera(
+        implementationMode: ImplementationMode?,
+        cameraId: String,
+        displayManager: DisplayManager?,
+    ) {
         setUpCameraOutputs(cameraId)
 
         val chosenResolution = requireNotNull(resolution)
@@ -281,10 +324,9 @@ class CameraViewfinderFoldableFragment : Fragment(), View.OnClickListener {
                 implementationMode = implementationMode,
             )
 
+        val displayRotation = getTargetDisplay(displayManager)?.rotation ?: Surface.ROTATION_0
         val transformationInfo =
-            Camera2TransformationInfo.createFromCharacteristics(
-                cameraCharacteristics = requireNotNull(characteristics)
-            )
+            createTransformationInfo(requireNotNull(characteristics), displayRotation)
 
         try {
             mViewfinderView.transformationInfo = transformationInfo
@@ -295,6 +337,76 @@ class CameraViewfinderFoldableFragment : Fragment(), View.OnClickListener {
         } finally {
             withContext(NonCancellable) { closeCamera() }
         }
+    }
+
+    private fun getTargetDisplay(displayManager: DisplayManager?): Display? {
+        val viewDisplay = if (::mViewfinderView.isInitialized) mViewfinderView.display else null
+        if (viewDisplay != null && isBuiltInDisplay(displayManager, viewDisplay)) {
+            return viewDisplay
+        }
+        return displayManager?.getDisplay(Display.DEFAULT_DISPLAY) ?: viewDisplay
+    }
+
+    private fun isBuiltInDisplay(displayManager: DisplayManager?, display: Display): Boolean {
+        if (display.displayId == Display.DEFAULT_DISPLAY) {
+            return true
+        }
+        if (
+            displayManager != null &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA &&
+                Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1
+        ) {
+            return Api36Point1Impl.getBuiltInDisplays(displayManager).any {
+                it.displayId == display.displayId
+            }
+        }
+        return false
+    }
+
+    @RequiresApi(Build.VERSION_CODES_FULL.BAKLAVA_1)
+    private object Api36Point1Impl {
+        fun getBuiltInDisplays(displayManager: DisplayManager): Array<Display> =
+            displayManager.getDisplays(DisplayManager.DISPLAY_CATEGORY_BUILT_IN_DISPLAYS)
+    }
+
+    private fun updateTransformationInfo(displayRotation: Int) {
+        val cameraCharacteristics = characteristics ?: return
+        if (!::mViewfinderView.isInitialized) return
+        val transformationInfo = createTransformationInfo(cameraCharacteristics, displayRotation)
+        if (mViewfinderView.transformationInfo != transformationInfo) {
+            mViewfinderView.transformationInfo = transformationInfo
+        }
+    }
+
+    private fun createTransformationInfo(
+        cameraCharacteristics: CameraCharacteristics,
+        displayRotation: Int,
+    ): TransformationInfo {
+        val sensorOrientation =
+            cameraCharacteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+        val lensFacing =
+            cameraCharacteristics.get(CameraCharacteristics.LENS_FACING)
+                ?: CameraCharacteristics.LENS_FACING_BACK
+        val displayRotationDegrees =
+            when (displayRotation) {
+                Surface.ROTATION_0 -> 0
+                Surface.ROTATION_90 -> 90
+                Surface.ROTATION_180 -> 180
+                Surface.ROTATION_270 -> 270
+                else -> 0
+            }
+        val relativeRotation =
+            if (lensFacing == CameraCharacteristics.LENS_FACING_BACK) {
+                (sensorOrientation - displayRotationDegrees).mod(360)
+            } else {
+                (sensorOrientation + displayRotationDegrees).mod(360)
+            }
+        return TransformationInfo(
+            sourceRotation = relativeRotation,
+            // Match CameraX's TransformUtils horizontal-mirroring convention:
+            // Transformations.getSurfaceToViewfinderMatrix adjusts for 90/270 rotations.
+            isSourceMirroredHorizontally = lensFacing == CameraCharacteristics.LENS_FACING_FRONT,
+        )
     }
 
     private fun setUpCameraOutputs(cameraId: String) {
