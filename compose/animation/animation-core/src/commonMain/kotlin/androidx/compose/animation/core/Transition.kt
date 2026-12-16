@@ -1400,8 +1400,7 @@ protected constructor(
             // the side effect that may not have happened when this function in invoked.
             // Copying to a list to avoid ConcurrentModificationException since resetAnimation()
             // can modify the animations list. This operation is trivial with SnapshotStateList.
-            @Suppress("ListIterator") val animations = animations.toList()
-            animations.fastForEach { it.resetAnimation() }
+            _animations.toList().fastForEach { it.resetAnimation() }
         }
     }
 
