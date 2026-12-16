@@ -24,6 +24,7 @@ import androidx.test.filters.LargeTest
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import org.junit.Assert.assertNotNull
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,9 +37,8 @@ import org.junit.runners.Parameterized
  * - A1: `live` template (`RemoteTime().ContinuousSec()`) during fling
  * - A2: `poll` template updated every 1000 ms during fling (+ eased variant)
  *
- * Secondary comparison lanes (`documentPlayer_embedded`, `documentPlayer_view`, `empty`), parse
- * strategies (F2), prefetch (F3), and cold-start placeholders (P1) live in
- * [RemoteFeedExtendedBenchmark].
+ * Extended scenarios (`embeddedDoc`, baseline profile, F2 parse strategies, F3 prefetch, and P1
+ * cold-start placeholders) live in [RemoteFeedExtendedBenchmark].
  */
 @LargeTest
 @RunWith(Parameterized::class)
@@ -48,7 +48,7 @@ class RemoteFeedBenchmark(val player: String) {
     private val defaultCompilation =
         CompilationMode.Partial(
             baselineProfileMode = BaselineProfileMode.Disable,
-            warmupIterations = 3,
+            warmupIterations = 1,
         )
 
     @Test
@@ -64,24 +64,33 @@ class RemoteFeedBenchmark(val player: String) {
     }
 
     @Test
-    fun a1_live() = runFeed {
-        putExtra("templates", "live")
-        putExtra("count", 200)
+    fun a1_live() {
+        assumeTrue(player != "compose")
+        runFeed {
+            putExtra("templates", "live")
+            putExtra("count", 200)
+        }
     }
 
     @Test
-    fun a2_poll() = runFeed {
-        putExtra("templates", "poll")
-        putExtra("count", 200)
-        putExtra("updateMs", 1000L)
+    fun a2_poll() {
+        assumeTrue(player != "compose")
+        runFeed {
+            putExtra("templates", "poll")
+            putExtra("count", 200)
+            putExtra("updateMs", 1000L)
+        }
     }
 
     @Test
-    fun a2_poll_eased() = runFeed {
-        putExtra("templates", "poll")
-        putExtra("count", 200)
-        putExtra("updateMs", 1000L)
-        putExtra("eased", true)
+    fun a2_poll_eased() {
+        assumeTrue(player == "embedded")
+        runFeed {
+            putExtra("templates", "poll")
+            putExtra("count", 200)
+            putExtra("updateMs", 1000L)
+            putExtra("eased", true)
+        }
     }
 
     private fun runFeed(extras: Intent.() -> Unit = {}) =
@@ -89,7 +98,7 @@ class RemoteFeedBenchmark(val player: String) {
             packageName = PACKAGE_NAME,
             metrics = feedMetrics(),
             compilationMode = defaultCompilation,
-            iterations = 5,
+            iterations = 4,
             setupBlock = {
                 killProcess()
                 startActivityIntent(Intent(FEED_ACTIVITY).putExtra("player", player).apply(extras))

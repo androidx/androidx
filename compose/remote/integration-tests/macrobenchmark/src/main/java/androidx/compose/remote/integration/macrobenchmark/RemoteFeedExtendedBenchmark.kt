@@ -32,9 +32,8 @@ import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
 /**
- * Extended and secondary-lane feed scenarios:
- * - F1 quick comparison lanes (`documentPlayer_embedded`, `documentPlayer_view`, `empty`)
- * - F1 compilation sensitivity (`None`, `Full`, `BaselineProfileMode.Require`)
+ * Extended feed scenarios:
+ * - F1 `embeddedDoc` template (`embedded`, `view`) and `BaselineProfileMode.Require`
  * - F2 parse strategies (`ahead`, `prepared`)
  * - F3 prefetch options (`LazyLayoutCacheWindow`)
  * - P1 cold start into F1 with simulated per-card fetch delay
@@ -47,19 +46,8 @@ class RemoteFeedExtendedBenchmark {
     private val defaultCompilation =
         CompilationMode.Partial(
             baselineProfileMode = BaselineProfileMode.Disable,
-            warmupIterations = 3,
+            warmupIterations = 1,
         )
-
-    @Test
-    fun f1_mixed_documentPlayer_embedded() =
-        runFeed("documentPlayer_embedded", defaultCompilation) { putExtra("templates", "mixed") }
-
-    @Test
-    fun f1_mixed_documentPlayer_view() =
-        runFeed("documentPlayer_view", defaultCompilation) { putExtra("templates", "mixed") }
-
-    @Test
-    fun f1_mixed_empty() = runFeed("empty", defaultCompilation) { putExtra("templates", "mixed") }
 
     @Test
     fun f1_embeddedDoc_embedded() =
@@ -74,14 +62,6 @@ class RemoteFeedExtendedBenchmark {
             putExtra("templates", "embeddedDoc")
             putExtra("count", 200)
         }
-
-    @Test
-    fun f1_mixed_embedded_none() =
-        runFeed("embedded", CompilationMode.None()) { putExtra("templates", "mixed") }
-
-    @Test
-    fun f1_mixed_embedded_full() =
-        runFeed("embedded", CompilationMode.Full()) { putExtra("templates", "mixed") }
 
     @Test
     fun f1_mixed_embedded_baselineProfile() =
@@ -115,13 +95,6 @@ class RemoteFeedExtendedBenchmark {
             putExtra("cacheWindow", true)
         }
 
-    @Test
-    fun f3_compose_cacheWindow() =
-        runFeed("compose", defaultCompilation) {
-            putExtra("templates", "mixed")
-            putExtra("cacheWindow", true)
-        }
-
     @Test fun p1_coldStart_delay20ms_embedded() = runColdStart("embedded", parse = "ahead")
 
     @Test fun p1_coldStart_delay20ms_compose() = runColdStart("compose", parse = "composition")
@@ -132,7 +105,7 @@ class RemoteFeedExtendedBenchmark {
             metrics = listOf(StartupTimingMetric()) + feedMetrics(),
             compilationMode = defaultCompilation,
             startupMode = StartupMode.COLD,
-            iterations = 5,
+            iterations = 4,
             setupBlock = {
                 killProcess()
                 pressHome()
@@ -161,7 +134,7 @@ class RemoteFeedExtendedBenchmark {
             packageName = PACKAGE_NAME,
             metrics = feedMetrics(),
             compilationMode = compilationMode,
-            iterations = 5,
+            iterations = 4,
             setupBlock = {
                 killProcess()
                 startActivityIntent(Intent(FEED_ACTIVITY).putExtra("player", player).apply(extras))

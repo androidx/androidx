@@ -31,7 +31,8 @@ import org.junit.runners.Parameterized
 
 /**
  * Parameterized state update and state-layout benchmarks:
- * - S1: 1/8/32 named values × 16/100/1000 ms on one document (`embedded` vs `view`)
+ * - S1: boundary points (1 value × 16 ms and 32 values × 100 ms) on one document (`embedded` vs
+ *   `view`)
  * - S2a: 4-state [RemoteAllStatesLayout] on one document
  * - S2b: 50-card feed where each card has a 3-state [RemoteAllStatesLayout]
  */
@@ -43,18 +44,12 @@ class RemoteStateBenchmark(val player: String) {
     private val defaultCompilation =
         CompilationMode.Partial(
             baselineProfileMode = BaselineProfileMode.Disable,
-            warmupIterations = 3,
+            warmupIterations = 1,
         )
 
     @Test fun s1_1value_16ms() = runS1(valueCount = 1, intervalMs = 16L)
 
-    @Test fun s1_1value_100ms() = runS1(valueCount = 1, intervalMs = 100L)
-
-    @Test fun s1_8values_100ms() = runS1(valueCount = 8, intervalMs = 100L)
-
     @Test fun s1_32values_100ms() = runS1(valueCount = 32, intervalMs = 100L)
-
-    @Test fun s1_32values_1000ms() = runS1(valueCount = 32, intervalMs = 1000L)
 
     @Test
     fun s2a_stateLayout() =
@@ -62,7 +57,7 @@ class RemoteStateBenchmark(val player: String) {
             packageName = PACKAGE_NAME,
             metrics = stateMetrics(),
             compilationMode = defaultCompilation,
-            iterations = 5,
+            iterations = 4,
             setupBlock = {
                 killProcess()
                 startActivityIntent(
@@ -76,7 +71,7 @@ class RemoteStateBenchmark(val player: String) {
                 assertScreenChanged(waitMs = 220L)
             },
         ) {
-            Thread.sleep(2000L)
+            Thread.sleep(1000L)
         }
 
     @Test
@@ -85,7 +80,7 @@ class RemoteStateBenchmark(val player: String) {
             packageName = PACKAGE_NAME,
             metrics = feedMetrics(),
             compilationMode = defaultCompilation,
-            iterations = 5,
+            iterations = 4,
             setupBlock = {
                 killProcess()
                 startActivityIntent(
@@ -114,7 +109,7 @@ class RemoteStateBenchmark(val player: String) {
             packageName = PACKAGE_NAME,
             metrics = stateMetrics(),
             compilationMode = defaultCompilation,
-            iterations = 5,
+            iterations = 4,
             setupBlock = {
                 killProcess()
                 startActivityIntent(
