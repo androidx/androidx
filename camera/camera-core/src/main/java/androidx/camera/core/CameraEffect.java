@@ -225,13 +225,13 @@ public abstract class CameraEffect {
      *                       Currently, {@link ImageProcessor} can only target
      *                       {@link #IMAGE_CAPTURE}. Targeting other {@link UseCase} will throw
      *                       {@link IllegalArgumentException}.
-     * @param executor       the {@link Executor} on which the {@param imageProcessor} and
-     *                       {@param errorListener} will be invoked.
+     * @param executor       the {@link Executor} on which the {@code imageProcessor} and
+     *                       {@code errorListener} will be invoked.
      * @param imageProcessor a {@link ImageProcessor} implementation. Once the effect is active,
      *                       CameraX will send frames to the {@link ImageProcessor} on the
-     *                       {@param executor}, and deliver the processed frames to the app.
+     *                       {@code executor}, and deliver the processed frames to the app.
      * @param errorListener  invoked if the effect runs into unrecoverable errors. This is
-     *                       invoked on the provided {@param executor}.
+     *                       invoked on the provided {@code executor}.
      */
     protected CameraEffect(
             @Targets int targets,
@@ -327,16 +327,16 @@ public abstract class CameraEffect {
      *                         not apply a {@link SurfaceProcessor} effect.
      *                         Targeting other {@link UseCase} combinations will throw
      *                         {@link IllegalArgumentException}.
-     * @param executor         the {@link Executor} on which the {@param imageProcessor} and
-     *                         {@param errorListener} will be invoked.
+     * @param executor         the {@link Executor} on which the {@code surfaceProcessor} and
+     *                         {@code errorListener} will be invoked.
      * @param surfaceProcessor a {@link SurfaceProcessor} implementation. Once the effect is
      *                         active, CameraX will send frames to the {@link SurfaceProcessor}
-     *                         on the {@param executor}, and deliver the processed frames to the
+     *                         on the {@code executor}, and deliver the processed frames to the
      *                         app.
      * @param errorListener    invoked if the effect runs into unrecoverable errors. The
      *                         {@link Throwable} will be the error thrown by this
      *                         {@link CameraEffect}. For example, {@link ProcessingException}.
-     *                         This is invoked on the provided {@param executor}.
+     *                         This is invoked on the provided {@code executor}.
      */
     protected CameraEffect(
             @Targets int targets,

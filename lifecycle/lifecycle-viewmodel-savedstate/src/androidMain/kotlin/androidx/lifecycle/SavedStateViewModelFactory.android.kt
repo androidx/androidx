@@ -113,8 +113,12 @@ public actual class SavedStateViewModelFactory : ViewModelProvider.Factory {
     }
 
     /**
-     * {@inheritDoc}
+     * Creates a new instance of the given [Class].
      *
+     * @param modelClass [Class] of the [ViewModel] to create
+     * @param extras [CreationExtras] passed to the [ViewModelProvider.Factory] to create the
+     *   [ViewModel]
+     * @return new [ViewModel] instance of type [T]
      * @throws IllegalStateException if the provided extras do not provide a
      *   [ViewModelProvider.NewInstanceFactory.VIEW_MODEL_KEY]
      */
@@ -229,8 +233,12 @@ public actual class SavedStateViewModelFactory : ViewModelProvider.Factory {
     }
 
     /**
-     * {@inheritDoc}
+     * Creates a new instance of the given [Class].
      *
+     * Default implementation throws [UnsupportedOperationException].
+     *
+     * @param modelClass [Class] of the [ViewModel] to create
+     * @return new [ViewModel] instance of type [T]
      * @throws IllegalArgumentException if the given modelClass does not have a classname
      */
     override fun <T : ViewModel> create(modelClass: Class<T>): T {

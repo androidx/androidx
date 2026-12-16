@@ -489,7 +489,7 @@ internal fun UncheckedColor(
  * [sRGB][ColorSpaces.Srgb] color space.
  *
  * @param color The ARGB color int to create a <code>Color</code> from.
- * @return A non-null instance of {@link Color}
+ * @return A non-null instance of [Color]
  */
 @Stable
 public fun Color(@ColorInt color: Int): Color {
@@ -504,7 +504,7 @@ public fun Color(@ColorInt color: Int): Color {
  *     val color = Color(0xFF000080)
  *
  * @param color The 32-bit ARGB color int to create a <code>Color</code> from
- * @return A non-null instance of {@link Color}
+ * @return A non-null instance of [Color]
  */
 @Stable
 public fun Color(color: Long): Color {
@@ -519,7 +519,7 @@ public fun Color(color: Long): Color {
  * @param green The green component of the color, between 0 and 255.
  * @param blue The blue component of the color, between 0 and 255.
  * @param alpha The alpha component of the color, between 0 and 255.
- * @return A non-null instance of {@link Color}
+ * @return A non-null instance of [Color]
  */
 @Stable
 public fun Color(

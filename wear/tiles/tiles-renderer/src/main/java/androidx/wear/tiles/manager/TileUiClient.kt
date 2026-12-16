@@ -56,9 +56,8 @@ import kotlinx.coroutines.withContext
  * contents into the provided parentView. This also handles requested updates, re-fetching the tile
  * on-demand.
  *
- * After creation, you should call {@link #connect} to connect and start the initial fetch.
- * Likewise, when the owning activity is destroyed, you should call {@link #close} to disconnect and
- * release resources.
+ * After creation, you should call [connect] to connect and start the initial fetch. Likewise, when
+ * the owning activity is destroyed, you should call [close] to disconnect and release resources.
  */
 public class TileUiClient(
     private val context: Context,
@@ -102,8 +101,8 @@ public class TileUiClient(
     private var isRunning = false
 
     /**
-     * Initialize this {@link TileManager}. This will cause the {@link TileManager} to connect to
-     * the tile service and request the first tile. It will also trigger any requested updates.
+     * Initialize this [TileUiClient]. This will cause the [TileUiClient] to connect to the tile
+     * service and request the first tile. It will also trigger any requested updates.
      */
     @MainThread
     public fun connect() {
@@ -120,7 +119,7 @@ public class TileUiClient(
     }
 
     /**
-     * Shut down this {@link TileManager}. This will cancel any scheduled updates, and close the
+     * Shut down this [TileUiClient]. This will cancel any scheduled updates, and close the
      * connection with the tile service.
      */
     @MainThread

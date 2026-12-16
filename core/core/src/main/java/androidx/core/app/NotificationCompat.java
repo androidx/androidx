@@ -10898,7 +10898,7 @@ public class NotificationCompat {
             /**
              * Creates a {@link BubbleMetadata.Builder} based on a {@link ShortcutInfoCompat}. To
              * create a shortcut bubble, ensure that the shortcut associated with the provided
-             * {@param shortcutId} is published as a dynamic shortcut that was built with
+             * {@code shortcutId} is published as a dynamic shortcut that was built with
              * {@link ShortcutInfoCompat.Builder#setLongLived(boolean)} being true, otherwise your
              * notification will not be able to bubble.
              *

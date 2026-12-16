@@ -199,7 +199,7 @@ public final class TestAppAuthenticatorBuilder {
     /**
      * Sets the policy to be used by the {@link AppAuthenticator} for the test.
      *
-     * @param testPolicy the test policy to be used by the {@code AppAuthenticator{}
+     * @param testPolicy the test policy to be used by the {@link AppAuthenticator}
      * @return this instance of the {@code TestAppAuthenticatorBuilder}
      * @see #POLICY_SIGNATURE_ACCEPTED_FOR_DECLARED_PACKAGES
      * @see #POLICY_DENY_ALL

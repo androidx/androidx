@@ -305,7 +305,9 @@ public open class FragmentNavigator(
     }
 
     /**
-     * {@inheritDoc}
+     * Attempt to pop this navigator's back stack, performing the appropriate navigation.
+     *
+     * All destinations back to [popUpTo] should be popped off the back stack.
      *
      * This method must call [FragmentTransaction.setPrimaryNavigationFragment] if the pop succeeded
      * so that the newly visible Fragment can be retrieved with
@@ -313,6 +315,11 @@ public open class FragmentNavigator(
      *
      * Note that the default implementation pops the Fragment asynchronously, so the newly visible
      * Fragment from the back stack is not instantly available after this call completes.
+     *
+     * @param popUpTo the entry that should be popped off the [NavigatorState.backStack] along with
+     *   all entries above this entry.
+     * @param savedState whether any Navigator specific state associated with [popUpTo] should be
+     *   saved to later be restored by a call to [navigate] with [NavOptions.shouldRestoreState].
      */
     override fun popBackStack(popUpTo: NavBackStackEntry, savedState: Boolean) {
         if (fragmentManager.isStateSaved) {
@@ -400,7 +407,11 @@ public open class FragmentNavigator(
     }
 
     /**
-     * {@inheritDoc}
+     * Navigate to a destination.
+     *
+     * Requests navigation to a given destination associated with this navigator in the navigation
+     * graph. This method generally should not be called directly; [NavController] will delegate to
+     * it when appropriate.
      *
      * This method should always call [FragmentTransaction.setPrimaryNavigationFragment] so that the
      * Fragment associated with the new destination can be retrieved with
@@ -410,6 +421,10 @@ public open class FragmentNavigator(
      * Fragment is not instantly available after this call completes.
      *
      * This call will be ignored if the FragmentManager state has already been saved.
+     *
+     * @param entries destination(s) to navigate to
+     * @param navOptions additional options for navigation
+     * @param navigatorExtras extras unique to your Navigator.
      */
     override fun navigate(
         entries: List<NavBackStackEntry>,
@@ -470,7 +485,9 @@ public open class FragmentNavigator(
     }
 
     /**
-     * {@inheritDoc}
+     * Informational callback indicating that the given [backStackEntry] has been affected by a
+     * [NavOptions.shouldLaunchSingleTop] operation. The entry provided is a new [NavBackStackEntry]
+     * instance with all the previous state of the old entry and possibly new arguments.
      *
      * This method should always call [FragmentTransaction.setPrimaryNavigationFragment] so that the
      * Fragment associated with the new destination can be retrieved with

@@ -140,7 +140,7 @@ public class OverlayEffect extends CameraEffect implements AutoCloseable {
      * @param errorListener invoked if the effect runs into unrecoverable errors. The
      *                      {@link Throwable} will be the error thrown by this
      *                      {@link CameraEffect}. For example, {@link ProcessingException}.
-     *                      This is invoked on the provided {@param Handler}.
+     *                      This is invoked on the provided {@code handler}.
      */
     public OverlayEffect(int targets, int queueDepth, @NonNull Handler handler,
             @NonNull Consumer<Throwable> errorListener) {

@@ -29,7 +29,7 @@ import androidx.annotation.IntRange
 public abstract class EmbeddingAnimationBackground private constructor() {
 
     /**
-     * An {@link EmbeddingAnimationBackground} to specify of using a developer-defined color as the
+     * An [EmbeddingAnimationBackground] to specify of using a developer-defined color as the
      * animation background. Only opaque background is supported.
      *
      * @see EmbeddingAnimationBackground.createColorBackground

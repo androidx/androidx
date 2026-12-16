@@ -119,7 +119,7 @@ private constructor(
     }
 
     /**
-     * {@inheritDoc}
+     * The [Lifecycle] of this owner.
      *
      * If the [androidx.navigation.NavHost] has not called
      * [androidx.navigation.NavHostController.setLifecycleOwner], the Lifecycle will be capped at
@@ -163,7 +163,7 @@ private constructor(
     }
 
     /**
-     * {@inheritDoc}
+     * The owned [ViewModelStore]
      *
      * @throws IllegalStateException if called before the [lifecycle] has moved to
      *   [Lifecycle.State.CREATED] or before the [androidx.navigation.NavHost] has called

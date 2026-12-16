@@ -105,7 +105,7 @@ public abstract class ExercisePerformanceTarget internal constructor() {
 
     /**
      * An [ExercisePerformanceTarget] that requires a target heart rate range, in BPM, to be met
-     * during the associated {@link PlannedExerciseStep}.
+     * during the associated [PlannedExerciseStep].
      */
     public class HeartRateTarget(public val minHeartRate: Double, public val maxHeartRate: Double) :
         ExercisePerformanceTarget() {
@@ -153,7 +153,7 @@ public abstract class ExercisePerformanceTarget internal constructor() {
 
     /**
      * An [ExercisePerformanceTarget] that requires a target RPE (rate of perceived exertion) to be
-     * met during the associated {@link PlannedExerciseStep}.
+     * met during the associated [PlannedExerciseStep].
      *
      * <p>Values correspond to the Borg CR10 RPE scale and must be in the range 0 to 10 inclusive.
      * 0: No exertion (at rest) 1: Very light 2-3: Light 4-5: Moderate 6-7: Hard 8-9: Very hard 10:

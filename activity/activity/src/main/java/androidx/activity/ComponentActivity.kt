@@ -344,10 +344,18 @@ public open class ComponentActivity() :
     }
 
     /**
-     * {@inheritDoc}
+     * Called when the activity is starting.
      *
      * If your ComponentActivity is annotated with [ContentView], this will call [setContentView]
      * for you.
+     *
+     * @param savedInstanceState If the activity is being re-initialized after previously being shut
+     *   down then this [Bundle] contains the data it most recently supplied in
+     *   [onSaveInstanceState]. ***Note: Otherwise it is null.***
+     * @see onStart
+     * @see onSaveInstanceState
+     * @see onRestoreInstanceState
+     * @see onPostCreate
      */
     override fun onCreate(savedInstanceState: Bundle?) {
         // Restore the Saved State first so that it is available to
@@ -458,12 +466,21 @@ public open class ComponentActivity() :
     }
 
     /**
-     * {@inheritDoc}
+     * Add a new [OnContextAvailableListener] for receiving a callback for when this class is
+     * associated with a [android.content.Context].
+     *
+     * Listeners are triggered in the order they are added when added before the
+     * [android.content.Context] is available. Listeners added after the context has been made
+     * available will have the [android.content.Context] synchronously delivered to them as part of
+     * this call.
      *
      * Any listener added here will receive a callback as part of `super.onCreate()`, but
      * importantly **before** any other logic is done (including calling through to the framework
      * [Activity.onCreate]) with the exception of restoring the state of the [savedStateRegistry]
      * for use in your listener.
+     *
+     * @param listener The listener that should be added.
+     * @see removeOnContextAvailableListener
      */
     final override fun addOnContextAvailableListener(listener: OnContextAvailableListener) {
         contextAwareHelper.addOnContextAvailableListener(listener)
@@ -529,7 +546,7 @@ public open class ComponentActivity() :
     }
 
     /**
-     * {@inheritDoc}
+     * The [Lifecycle] of this owner.
      *
      * Overriding this method is no longer supported and this method will be made `final` in a
      * future version of ComponentActivity. If you do override this method, you *must*:
@@ -604,7 +621,8 @@ public open class ComponentActivity() :
     @get:CallSuper
     override val defaultViewModelCreationExtras: CreationExtras
         /**
-         * {@inheritDoc}
+         * The default [CreationExtras] to pass into [ViewModelProvider.Factory.create] when no
+         * overriding [CreationExtras] are provided.
          *
          * The extras of [getIntent] when this is first called will be used as the defaults to any
          * [androidx.lifecycle.SavedStateHandle] passed to a view model created using this extra.
@@ -713,7 +731,6 @@ public open class ComponentActivity() :
     final override val savedStateRegistry: SavedStateRegistry
         get() = savedStateRegistryController.savedStateRegistry
 
-    /** {@inheritDoc} */
     @Deprecated(
         """This method has been deprecated in favor of using the Activity Result API
       which brings increased type safety via an {@link ActivityResultContract} and the prebuilt
@@ -728,7 +745,6 @@ public open class ComponentActivity() :
         super.startActivityForResult(intent, requestCode)
     }
 
-    /** {@inheritDoc} */
     @Deprecated(
         """This method has been deprecated in favor of using the Activity Result API
       which brings increased type safety via an {@link ActivityResultContract} and the prebuilt
@@ -743,7 +759,6 @@ public open class ComponentActivity() :
         super.startActivityForResult(intent, requestCode, options)
     }
 
-    /** {@inheritDoc} */
     @Deprecated(
         """This method has been deprecated in favor of using the Activity Result API
       which brings increased type safety via an {@link ActivityResultContract} and the prebuilt
@@ -774,7 +789,6 @@ public open class ComponentActivity() :
         )
     }
 
-    /** {@inheritDoc} */
     @Deprecated(
         """This method has been deprecated in favor of using the Activity Result API
       which brings increased type safety via an {@link ActivityResultContract} and the prebuilt
@@ -807,7 +821,6 @@ public open class ComponentActivity() :
         )
     }
 
-    /** {@inheritDoc} */
     @CallSuper
     @Deprecated(
         """This method has been deprecated in favor of using the Activity Result API
@@ -826,7 +839,6 @@ public open class ComponentActivity() :
         }
     }
 
-    /** {@inheritDoc} */
     @CallSuper
     @Deprecated(
         """This method has been deprecated in favor of using the Activity Result API
@@ -878,9 +890,22 @@ public open class ComponentActivity() :
     }
 
     /**
-     * {@inheritDoc}
+     * Called by the system when the device configuration changes while your activity is running.
+     * Note that this will only be called if you have selected configurations you would like to
+     * handle with the [android.R.attr.configChanges] attribute in your manifest. If any
+     * configuration change occurs that is not selected to be reported by that attribute, then
+     * instead of reporting it the system will stop and restart the activity (to have it launched
+     * with the new configuration). The only exception is if a size-based configuration is not large
+     * enough to be considered significant, in which case the system will not recreate the activity
+     * and will instead call this method. For details on this see the documentation on
+     * [size-based config change](https://developer.android.com/guide/topics/resources/runtime-changes).
+     *
+     * At the time that this function has been called, your [android.content.res.Resources] object
+     * will have been updated to return resource values matching the new configuration.
      *
      * Dispatches this call to all listeners added via [addOnConfigurationChangedListener].
+     *
+     * @param newConfig The new device configuration.
      */
     @CallSuper
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -899,9 +924,20 @@ public open class ComponentActivity() :
     }
 
     /**
-     * {@inheritDoc}
+     * Called when the operating system has determined that it is a good time for a process to trim
+     * unneeded memory from its process.
+     *
+     * You should never compare to exact values of the level, since new intermediate values may be
+     * added -- you will typically want to compare if the value is greater or equal to a level you
+     * are interested in.
+     *
+     * To retrieve the processes current trim level at any point, you can use
+     * [android.app.ActivityManager.getMyMemoryState].
      *
      * Dispatches this call to all listeners added via [addOnTrimMemoryListener].
+     *
+     * @param level The context of the trim, giving a hint of the amount of trimming the application
+     *   may like to perform.
      */
     @CallSuper
     override fun onTrimMemory(level: Int) {
@@ -920,9 +956,28 @@ public open class ComponentActivity() :
     }
 
     /**
-     * {@inheritDoc}
+     * This is called for activities that set launchMode to "singleTop" in their package, or if a
+     * client used the [Intent.FLAG_ACTIVITY_SINGLE_TOP] flag when calling [startActivity]. In
+     * either case, when the activity is re-launched while at the top of the activity stack instead
+     * of a new instance of the activity being started, [onNewIntent] will be called on the existing
+     * instance with the Intent that was used to re-launch it.
+     *
+     * An activity can never receive a new intent in the resumed state. You can count on [onResume]
+     * being called after this method, though not necessarily immediately after the completion of
+     * this callback. If the activity was resumed, it will be paused and new intent will be
+     * delivered, followed by [onResume]. If the activity wasn't in the resumed state, then new
+     * intent can be delivered immediately, with [onResume] called sometime later when activity
+     * becomes active again.
+     *
+     * Note that [getIntent] still returns the original Intent. You can use [setIntent] to update it
+     * to this new Intent.
      *
      * Dispatches this call to all listeners added via [addOnNewIntentListener].
+     *
+     * @param intent The new intent that was used to start the activity
+     * @see getIntent
+     * @see setIntent
+     * @see onResume
      */
     @CallSuper
     override fun onNewIntent(@Suppress("InvalidNullabilityOverride") intent: Intent) {
@@ -941,9 +996,14 @@ public open class ComponentActivity() :
     }
 
     /**
-     * {@inheritDoc}
+     * Called by the system when the activity changes from fullscreen mode to multi-window mode and
+     * visa-versa.
      *
      * Dispatches this call to all listeners added via [addOnMultiWindowModeChangedListener].
+     *
+     * @param isInMultiWindowMode True if the activity is in multi-window mode.
+     * @see android.R.attr.resizeableActivity
+     * @deprecated Use [onMultiWindowModeChanged] instead.
      */
     @Deprecated("Deprecated in android.app.Activity")
     @CallSuper
@@ -960,9 +1020,15 @@ public open class ComponentActivity() :
     }
 
     /**
-     * {@inheritDoc}
+     * Called by the system when the activity changes from fullscreen mode to multi-window mode and
+     * visa-versa. This method provides the same configuration that will be sent in the following
+     * [onConfigurationChanged] call after the activity enters this mode.
      *
      * Dispatches this call to all listeners added via [addOnMultiWindowModeChangedListener].
+     *
+     * @param isInMultiWindowMode True if the activity is in multi-window mode.
+     * @param newConfig The new configuration of the activity with the state [isInMultiWindowMode].
+     * @see android.R.attr.resizeableActivity
      */
     @RequiresApi(api = Build.VERSION_CODES.O)
     @CallSuper
@@ -994,9 +1060,13 @@ public open class ComponentActivity() :
     }
 
     /**
-     * {@inheritDoc}
+     * Called by the system when the activity changes to and from picture-in-picture mode.
      *
      * Dispatches this call to all listeners added via [addOnPictureInPictureModeChangedListener].
+     *
+     * @param isInPictureInPictureMode True if the activity is in picture-in-picture mode.
+     * @see android.R.attr.supportsPictureInPicture
+     * @deprecated Use [onPictureInPictureModeChanged] instead.
      */
     @Deprecated("Deprecated in android.app.Activity")
     @CallSuper
@@ -1013,9 +1083,16 @@ public open class ComponentActivity() :
     }
 
     /**
-     * {@inheritDoc}
+     * Called by the system when the activity changes to and from picture-in-picture mode. This
+     * method provides the same configuration that will be sent in the following
+     * [onConfigurationChanged] call after the activity enters this mode.
      *
      * Dispatches this call to all listeners added via [addOnPictureInPictureModeChangedListener].
+     *
+     * @param isInPictureInPictureMode True if the activity is in picture-in-picture mode.
+     * @param newConfig The new configuration of the activity with the state
+     *   [isInPictureInPictureMode].
+     * @see android.R.attr.supportsPictureInPicture
      */
     @RequiresApi(api = Build.VERSION_CODES.O)
     @CallSuper
@@ -1037,7 +1114,6 @@ public open class ComponentActivity() :
         }
     }
 
-    /** {@inheritDoc} */
     @RequiresApi(api = Build.VERSION_CODES.S)
     @CallSuper
     override fun onPictureInPictureUiStateChanged(pipState: PictureInPictureUiState) {
@@ -1089,9 +1165,21 @@ public open class ComponentActivity() :
     }
 
     /**
-     * {@inheritDoc}
+     * Called as part of the activity lifecycle when an activity is about to go into the background
+     * as the result of user choice. For example, when the user presses the Home key,
+     * [onUserLeaveHint] will be called, but when an incoming phone call causes the in-call Activity
+     * to be automatically brought to the foreground, [onUserLeaveHint] will not be called on the
+     * activity being interrupted. In cases when it is invoked, this method is called right before
+     * the activity's [onPause] callback.
+     *
+     * This callback and [onUserInteraction] are intended to help activities manage status bar
+     * notifications intelligently; specifically, for helping activities determine the proper time
+     * to cancel a notification.
      *
      * Dispatches this call to all listeners added via [addOnUserLeaveHintListener].
+     *
+     * @see onUserInteraction
+     * @see Intent.FLAG_ACTIVITY_NO_USER_ACTION
      */
     @CallSuper
     override fun onUserLeaveHint() {

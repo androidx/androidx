@@ -185,9 +185,23 @@ public class FragmentContainerView : FrameLayout {
     public override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets = insets
 
     /**
-     * {@inheritDoc}
+     * Request to apply the given window insets to this view or another view in its subtree.
+     *
+     * This method should be called by clients wishing to apply insets corresponding to areas
+     * obscured by window decorations or overlays. This can include the status and navigation bars,
+     * action bars, input methods and more. New inset categories may be added in the future. The
+     * method returns the insets provided minus any that were applied by this view or its children.
+     *
+     * Clients wishing to provide custom behavior should override the [onApplyWindowInsets] method
+     * or alternatively provide a [OnApplyWindowInsetsListener] via the
+     * [setOnApplyWindowInsetsListener] method.
+     *
+     * This method replaces the older [fitSystemWindows] method.
      *
      * The sys ui flags must be set to enable extending the layout into the window insets.
+     *
+     * @param insets Insets to apply
+     * @return The provided insets minus the insets that were consumed
      */
     public override fun dispatchApplyWindowInsets(insets: WindowInsets): WindowInsets {
         val insetsCompat = WindowInsetsCompat.toWindowInsetsCompat(insets)
@@ -251,7 +265,14 @@ public class FragmentContainerView : FrameLayout {
      * FragmentContainerView will only allow views returned by a Fragment's [Fragment.onCreateView].
      * Attempting to add any other view will result in an [IllegalStateException].
      *
-     * {@inheritDoc}
+     * Adds a child view with the specified layout parameters.
+     *
+     * **Note:** do not invoke this method from [draw], [onDraw], [dispatchDraw] or any related
+     * method.
+     *
+     * @param child the child view to add
+     * @param index the position at which to add the child or -1 to add last
+     * @param params the layout parameters to set on the child
      */
     public override fun addView(child: View, index: Int, params: ViewGroup.LayoutParams?) {
         checkNotNull(FragmentManager.getViewFragment(child)) {

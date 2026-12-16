@@ -173,7 +173,7 @@ public class CallsManager(context: Context) : CallsManagerExtensions {
          * network management logic can use this flag to disable the system's behavior and manage
          * network requests themselves.
          *
-         * This capability should be passed in {@link #registerAppWithTelecom(int, int)}.
+         * This capability should be passed in [CallsManager.registerAppWithTelecom].
          */
         public const val CAPABILITY_OPT_OUT_OF_PREMIUM_NETWORK: Int = 1 shl 3
 

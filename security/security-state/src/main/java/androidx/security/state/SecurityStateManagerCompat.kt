@@ -75,46 +75,41 @@ constructor(
             )
 
         /**
-         * The system supplemental patches key returned as part of the {@code Bundle} from {@code
-         * getGlobalSecurityState}.
+         * The system supplemental patches key returned as part of the `Bundle` from
+         * `getGlobalSecurityState`.
          *
-         * The value is a {@code String[]} containing CVE IDs.
+         * The value is a `String[]` containing CVE IDs.
          */
         public const val KEY_SYSTEM_SUPPLEMENTAL_PATCHES: String =
             "system_supplemental_security_patches"
 
         /**
-         * The vendor supplemental patches key returned as part of the {@code Bundle} from {@code
-         * getGlobalSecurityState}.
+         * The vendor supplemental patches key returned as part of the `Bundle` from
+         * `getGlobalSecurityState`.
          *
-         * The value is a {@code String[]} containing CVE IDs.
+         * The value is a `String[]` containing CVE IDs.
          */
         public const val KEY_VENDOR_SUPPLEMENTAL_PATCHES: String =
             "vendor_supplemental_security_patches"
 
         /**
-         * The system SPL key returned as part of the {@code Bundle} from {@code
-         * getGlobalSecurityState}.
+         * The system SPL key returned as part of the `Bundle` from `getGlobalSecurityState`.
          *
-         * The value is a {@code String} representing the security patch level in "YYYY-MM-DD"
-         * format.
+         * The value is a `String` representing the security patch level in "YYYY-MM-DD" format.
          */
         public const val KEY_SYSTEM_SPL: String = "system_spl"
 
         /**
-         * The vendor SPL key returned as part of the {@code Bundle} from {@code
-         * getGlobalSecurityState}.
+         * The vendor SPL key returned as part of the `Bundle` from `getGlobalSecurityState`.
          *
-         * The value is a {@code String} representing the security patch level in "YYYY-MM-DD"
-         * format.
+         * The value is a `String` representing the security patch level in "YYYY-MM-DD" format.
          */
         public const val KEY_VENDOR_SPL: String = "vendor_spl"
 
         /**
-         * The kernel version key returned as part of the {@code Bundle} from {@code
-         * getGlobalSecurityState}.
+         * The kernel version key returned as part of the `Bundle` from `getGlobalSecurityState`.
          *
-         * The value is a {@code String} representing the kernel version in "X.X.XX" format.
+         * The value is a `String` representing the kernel version in "X.X.XX" format.
          */
         public const val KEY_KERNEL_VERSION: String = "kernel_version"
     }

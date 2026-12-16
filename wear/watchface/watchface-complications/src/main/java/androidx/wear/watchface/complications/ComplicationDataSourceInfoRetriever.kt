@@ -304,7 +304,7 @@ public class ComplicationDataSourceInfo(
     public val type: ComplicationType,
 
     /**
-     * The complication data source's {@link ComponentName}.
+     * The complication data source's [ComponentName].
      *
      * This field is populated only on Android R and above and it is `null` otherwise.
      */

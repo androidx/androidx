@@ -84,8 +84,8 @@ import kotlin.math.ceil
  * other content should be added at the top of the screen as it will be overlapped with the system
  * placed icon.
  *
- * At the bottom, there is an optional fixed slot for either {@link EdgeButton} as a main action or
- * small non tappable content.
+ * At the bottom, there is an optional fixed slot for either [textEdgeButton] or [iconEdgeButton] as
+ * a main action, or small non tappable content.
  *
  * The middle of the layout is main content, that will fill the available space. For the best
  * results across different screen sizes, it's recommended that this content's dimension are also

@@ -112,8 +112,9 @@ constructor(private val rendererVersionInfo: VersionInfo = DEFAULT_RENDERER_VERS
     }
 
     /**
-     * Returns [Resources] object containing all previously registered resources, with {@link
-     * Image#setImageResource} and {@link Image#Builder(ProtoLayoutScope).
+     * Returns [Resources] object containing all previously registered resources, with
+     * [LayoutElementBuilders.Image.Builder.setImageResource] and
+     * [LayoutElementBuilders.Image.Builder].
      *
      * Resource is registered with the String ID that is a hash value of all resources.
      */

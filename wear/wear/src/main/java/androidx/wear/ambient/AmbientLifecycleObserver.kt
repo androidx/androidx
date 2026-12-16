@@ -138,7 +138,7 @@ public interface AmbientLifecycleObserver : DefaultLifecycleObserver {
         /**
          * Called when an activity is entering ambient mode. This event is sent while an activity is
          * running (after onResume, before onPause). All drawing should complete by the conclusion
-         * of this method. Note that {@code invalidate()} calls will be executed before resuming
+         * of this method. Note that `invalidate()` calls will be executed before resuming
          * lower-power mode.
          *
          * @param ambientDetails instance of [AmbientDetails] containing information about the
@@ -159,6 +159,6 @@ public interface AmbientLifecycleObserver : DefaultLifecycleObserver {
         public fun onExitAmbient() {}
     }
 
-    /** Returns {@code true} if the activity is currently in ambient. */
+    /** Returns `true` if the activity is currently in ambient. */
     public val isAmbient: Boolean
 }
