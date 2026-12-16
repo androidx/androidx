@@ -32,7 +32,7 @@ CameraX involves complex hardware interactions, making robust testing essential.
   (e.g., using `-q` or redirecting output to a file). For long multi-module or
   device test runs, coordinators may delegate execution to a high-throughput
   `runner` worker with fail-closed escalation to `architect` on any non-PASS
-  result or `0` executed tests (see
+  result or `0` non-skipped executed tests (see
   `camera/.agents/skills/camerax-code-review/MULTI_MODEL_HARNESS.md`).
   Only re-run specific failing tests with verbose logging when necessary for
   debugging, and always remove any temporary files (e.g., `.log` files) created
@@ -380,15 +380,23 @@ CameraX involves complex hardware interactions, making robust testing essential.
     `setTurnScreenOn(true)` on API 27+, or matching
     `WindowManager.LayoutParams` flags on older APIs, plus
     `FLAG_KEEP_SCREEN_ON`).
-  - *Signal & Sibling-Suite Harness Sweep*: `NoActivityResumedException` with
-    the Activity stuck in `STARTED` or `CREATED` typically indicates a violated
-    rule/window precondition or an environment overlay rather than a camera bug.
-    Fix the test setup instead of adding retries or sleeps, and whenever fixing
-    a shared test-harness, `@Rule` ordering, orientation-lock, or window
-    readiness defect in an `androidTest` class, scan sibling test classes across
-    `camera/` (`git --no-lazy-fetch grep`) for the identical harness
-    anti-pattern (fixing same-suite occurrences in-scope or opening a deduped
-    follow-up issue for cross-module suites per `Strict Scope Isolation`).
+  - *Signal, Sample-App Purity & Sibling-Suite Harness Sweep*:
+    `NoActivityResumedException` with the Activity stuck in `STARTED` or
+    `CREATED` typically indicates a violated rule/window precondition or an
+    environment overlay rather than a camera bug. Fix the test setup instead of
+    adding retries or sleeps; keep `integration-tests/*` sample/reference
+    Activities as clean recommended implementations (address OEM issues via
+    library `Quirk`s or shared test utilities—never silently skipping via
+    `assume*` or deleting intentional coverage assertions/idling resources);
+    before adding local device-environment recovery helpers, check shared
+    utilities (`RequireForegroundRule`, `CoreAppTestUtil`, `CameraUtil`) and
+    open sibling CLs to consolidate centrally; whenever fixing a shared
+    test-harness, `@Rule` ordering, orientation-lock, or window readiness
+    defect in an `androidTest` class, scan sibling test classes across `camera/`
+    (`git --no-lazy-fetch grep`) for identical harness anti-patterns (fixing
+    same-suite occurrences in-scope or opening a deduped follow-up per `Strict
+    Scope Isolation`); and verify `> 0` non-skipped executions on the target
+    SDK/HW (`COMMIT_AND_AMEND.md` Stage 2).
 - **Main Thread Requirements & Off-Main Blocking Teardown**:
   - Ensure lifecycle binding (`bindToLifecycle`, `unbindAll`) and surface
     provider interactions are executed on the Main thread (using
@@ -509,12 +517,13 @@ CameraX involves complex hardware interactions, making robust testing essential.
     execution branches (e.g., framework `*CompositeStream` fallback vs.
     HAL-native output, `HLG10` vs. `HDR10`) confirming `>= 1` `Fail -> Pass` on
     the reproduced path and `0` `Pass -> Fail` regressions; pair `Before` and
-    `After` repetitions (`5x–10x`) on the same device model(s) for intermittent
-    races/timeouts; ensure non-zero scene illumination (enclosure lighting or
-    torch) when benchmarking camera FPS so 0-lux auto-exposure frame-duration
-    drops do not skew encoder FPS; and re-run the **exact original failing
-    test** and affected device suites on the current `PSn+1` patchset whenever
-    post-review or rebase edits rewrite production logic or locking.
+    `After` repetitions sized to the failure rate (`COMMIT_AND_AMEND.md` Stage
+    2) on the same device model(s) for intermittent races/timeouts; ensure
+    non-zero scene illumination (enclosure lighting or torch) when benchmarking
+    camera FPS so 0-lux auto-exposure frame-duration drops do not skew encoder
+    FPS; and re-run the **exact original failing test** and affected device
+    suites on the current `PSn+1` patchset whenever post-review or rebase edits
+    rewrite production logic or locking.
   - **Broad Multi-OEM Pool Verification & Quality-First Suite Rubric**:
     When a non-test CameraX library change exercises camera or HAL execution
     paths without a provably narrow single-device, quirk, or chart-only blast

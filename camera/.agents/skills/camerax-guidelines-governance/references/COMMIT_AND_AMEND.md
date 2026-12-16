@@ -120,10 +120,25 @@ stages:
      ./gradlew :camera:camera-core:runErrorProneRelease \
        :camera:camera-camera2:runErrorProneRelease
      ```
-  4. **Compilation, Current-Patchset Device Re-Test (`PSn+1` Invalidation),
-     Paired A/B & Downstream Integration Check**:
+  4. **Compilation, Verification Integrity, Current-Patchset Device Re-Test
+     (`PSn+1` Invalidation), Paired A/B & Downstream Integration Check
+     (Unconditional Sequential Gate)**:
      - Run host/device tests to confirm zero regressions, and verify added
-       bug-fix regression tests fail when the production fix is reverted.
+       bug-fix regression tests fail when the production fix is reverted. Every
+       code/test upload passes sequentially through all applicable checks below
+       (never bypassed by fast-paths or conditional branches):
+     - *Effective Non-Skipped Execution, Target SDK/HW Pinning, Flake Power &
+       Runtime Latency Calibration*: Never treat a passing test target as
+       verification proof without confirming `> 0` actually executed
+       (non-skipped, non-`Assume`, non-`@SdkSuppress`-filtered) test cases on
+       the target SDK/hardware dimension. For intermittent failures with
+       baseline failure rate `p`, choose `N` so `(1-p)^N <= 0.05` (~`3/p`), or
+       use `>= 10` runs per affected model when `p` is unknown, and inspect logs
+       across affected models to confirm absence of the underlying fault
+       signature rather than relying solely on JUnit `PASS`. Whenever adding or
+       tightening timeouts, deadlines, or retry caps, calibrate bounds against
+       observed healthy runtime latency distributions rather than assuming unit
+       tests validate real-world timing.
      - *Current-Patchset Tested-Rate (`PSn+1` Invalidation)*: Prior patchset
        (`PSn`) device or lab passes do **not** carry over after any production
        logic rewrite, concurrency/lock refactor, or scope-widening edit in
@@ -134,7 +149,7 @@ stages:
      - *Paired Before/After (`A/B`) & Downstream Consumer Check*: For
        intermittent races, timeouts, or hardware workarounds, pair `Before`
        (`base`) and `After` (`HEAD`) runs on the same device model(s) and
-       repetition count (`5x–10x`); when modifying core CameraX
+       repetition count sized to the failure rate; when modifying core CameraX
        initialization/shutdown, executor/scheduler contracts (`CameraXConfig`),
        lifecycle binding, or `@RestrictTo` `impl/` SPIs, also verify downstream
        `camera/integration-tests/*` suites (and downstream consumer targets per
