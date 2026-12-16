@@ -44,6 +44,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -52,6 +53,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -87,6 +89,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val TAG = "AdaptiveDemoActivity"
 internal val ContentMaxWidth = 600.dp
@@ -97,8 +100,8 @@ internal val ContentMaxWidth = 600.dp
  * Organizes templates under a unified three-level flow (template catalog -> use-case picker -> live
  * preview & renderer configuration -> pin), publishes picker previews through
  * [GlanceAdaptiveWidgetManager.setPreview], and pins widgets through
- * [GlanceAdaptiveWidgetManager.requestPin]. Opened from a Quick Actions demo widget, it shows which
- * tile or button was tapped.
+ * [GlanceAdaptiveWidgetManager.requestPin]. Opened from a Quick Actions or List demo widget, it
+ * shows which tile, item, or button was tapped.
  */
 class AdaptiveDemoActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -113,12 +116,22 @@ class AdaptiveDemoActivity : ComponentActivity() {
         setContent { AdaptiveSamplesTheme { DemoScreen() } }
     }
 
-    /** Shows the Quick Actions widget tile or button that [intent] was started from, if any. */
+    /** Shows the Quick Actions or List widget element that [intent] was started from, if any. */
     private fun showWidgetAction(intent: Intent) {
-        val label = intent.getStringExtra(QuickActionsSample.EXTRA_QUICK_ACTION) ?: return
+        val quickActionLabel = intent.getStringExtra(QuickActionsSample.EXTRA_QUICK_ACTION)
+        if (quickActionLabel != null) {
+            Toast.makeText(
+                    this,
+                    getString(R.string.quick_actions_action_tapped, quickActionLabel),
+                    Toast.LENGTH_SHORT,
+                )
+                .show()
+            return
+        }
+        val listActionLabel = intent.getStringExtra(ListSample.EXTRA_LIST_ACTION) ?: return
         Toast.makeText(
                 this,
-                getString(R.string.quick_actions_action_tapped, label),
+                getString(R.string.list_action_tapped, listActionLabel),
                 Toast.LENGTH_SHORT,
             )
             .show()
@@ -182,7 +195,8 @@ private data class TemplateUseCase(
     val remoteViewsWidgetName: String,
     val remoteComposeWidgetName: String? = null,
     @StringRes val remoteComposeUnavailableReasonRes: Int? = null,
-    val buildPayload: () -> GlanceAdaptiveTemplate,
+    val supportsScrollableToggle: Boolean = false,
+    val buildPayload: (context: Context, isScrollable: Boolean) -> GlanceAdaptiveTemplate,
 ) : TemplateEntry {
     /**
      * Returns the string resource explaining why [WidgetBackend.RemoteCompose] cannot be selected
@@ -226,6 +240,14 @@ internal enum class WidgetBackend {
 private val isRemoteComposeSupported: Boolean
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN
 
+/**
+ * Resolves the enabled RemoteViews receiver for a List use case: the dedicated `*RemoteViews*`
+ * comparison receiver is enabled only on API 37+ (`@bool/remotecompose_widgets_enabled`), while
+ * older releases route RemoteViews through the default receiver.
+ */
+private fun listRemoteViewsWidgetName(defaultName: String, comparisonName: String): String =
+    if (isRemoteComposeSupported) comparisonName else defaultName
+
 private val TrackPreviewPresets =
     listOf(
         WidgetPreviewPreset.Home1x1,
@@ -237,7 +259,7 @@ private val TrackPreviewPresets =
         WidgetPreviewPreset.XrExpanded,
     )
 
-private val QuickActionsPreviewPresets =
+private val MobilePreviewPresets =
     listOf(
         WidgetPreviewPreset.Home1x1,
         WidgetPreviewPreset.Home2x2,
@@ -264,7 +286,7 @@ private val DemoTemplateGroups =
                         subtitleRes = R.string.track_steps_use_case_subtitle,
                         remoteViewsWidgetName = TrackRemoteViewsWidgetReceiver.WIDGET_NAME,
                         remoteComposeWidgetName = TrackRemoteComposeWidgetReceiver.WIDGET_NAME,
-                        buildPayload = { TrackSample.SampleData },
+                        buildPayload = { _, _ -> TrackSample.SampleData },
                     ),
                     ActivitySampleEntry(
                         id = "track_steps_health_connect",
@@ -279,7 +301,7 @@ private val DemoTemplateGroups =
             titleRes = R.string.quick_actions_template_entry,
             subtitleRes = R.string.quick_actions_template_entry_subtitle,
             pickerInstructionsRes = R.string.quick_actions_use_case_instructions,
-            previewPresets = QuickActionsPreviewPresets,
+            previewPresets = MobilePreviewPresets,
             defaultPreviewPreset = WidgetPreviewPreset.Home4x2,
             useCases =
                 listOf(
@@ -291,7 +313,7 @@ private val DemoTemplateGroups =
                         remoteComposeWidgetName = null,
                         remoteComposeUnavailableReasonRes =
                             R.string.remotecompose_quick_actions_unavailable,
-                        buildPayload = { WorkoutsQuickActionsWidgetReceiver.SampleData },
+                        buildPayload = { _, _ -> WorkoutsQuickActionsWidgetReceiver.SampleData },
                     ),
                     TemplateUseCase(
                         id = "quick_actions_contacts",
@@ -301,7 +323,83 @@ private val DemoTemplateGroups =
                         remoteComposeWidgetName = null,
                         remoteComposeUnavailableReasonRes =
                             R.string.remotecompose_quick_actions_unavailable,
-                        buildPayload = { ContactsQuickActionsWidgetReceiver.SampleData },
+                        buildPayload = { _, _ -> ContactsQuickActionsWidgetReceiver.SampleData },
+                    ),
+                ),
+        ),
+        TemplateGroup(
+            id = "list",
+            titleRes = R.string.list_template_entry,
+            subtitleRes = R.string.list_template_entry_subtitle,
+            pickerInstructionsRes = R.string.list_use_case_instructions,
+            previewPresets = MobilePreviewPresets,
+            defaultPreviewPreset = WidgetPreviewPreset.Home4x3,
+            useCases =
+                listOf(
+                    TemplateUseCase(
+                        id = "list_calendar",
+                        titleRes = R.string.calendar_list_use_case_title,
+                        subtitleRes = R.string.calendar_list_use_case_subtitle,
+                        remoteViewsWidgetName =
+                            listRemoteViewsWidgetName(
+                                defaultName = CalendarListWidgetReceiver.WIDGET_NAME,
+                                comparisonName = CalendarListRemoteViewsWidgetReceiver.WIDGET_NAME,
+                            ),
+                        remoteComposeWidgetName = CalendarListWidgetReceiver.WIDGET_NAME,
+                        supportsScrollableToggle = true,
+                        buildPayload = { _, isScrollable ->
+                            CalendarListSample.calendarAgendaPayload(isScrollable = isScrollable)
+                        },
+                    ),
+                    TemplateUseCase(
+                        id = "list_morning_brief",
+                        titleRes = R.string.morning_brief_list_use_case_title,
+                        subtitleRes = R.string.morning_brief_list_use_case_subtitle,
+                        remoteViewsWidgetName =
+                            listRemoteViewsWidgetName(
+                                defaultName = MorningBriefListWidgetReceiver.WIDGET_NAME,
+                                comparisonName =
+                                    MorningBriefListRemoteViewsWidgetReceiver.WIDGET_NAME,
+                            ),
+                        remoteComposeWidgetName = MorningBriefListWidgetReceiver.WIDGET_NAME,
+                        supportsScrollableToggle = true,
+                        buildPayload = { _, isScrollable ->
+                            MorningBriefListSample.morningBriefPayload(isScrollable = isScrollable)
+                        },
+                    ),
+                    TemplateUseCase(
+                        id = "list_keep_notes",
+                        titleRes = R.string.keep_notes_list_use_case_title,
+                        subtitleRes = R.string.keep_notes_list_use_case_subtitle,
+                        remoteViewsWidgetName =
+                            listRemoteViewsWidgetName(
+                                defaultName = KeepNotesListWidgetReceiver.WIDGET_NAME,
+                                comparisonName = KeepNotesListRemoteViewsWidgetReceiver.WIDGET_NAME,
+                            ),
+                        remoteComposeWidgetName = KeepNotesListWidgetReceiver.WIDGET_NAME,
+                        supportsScrollableToggle = true,
+                        buildPayload = { _, isScrollable ->
+                            KeepNotesListSample.keepNotesPayload(isScrollable = isScrollable)
+                        },
+                    ),
+                    TemplateUseCase(
+                        id = "list_keep_checklist",
+                        titleRes = R.string.keep_checklist_list_use_case_title,
+                        subtitleRes = R.string.keep_checklist_list_use_case_subtitle,
+                        remoteViewsWidgetName =
+                            listRemoteViewsWidgetName(
+                                defaultName = KeepChecklistListWidgetReceiver.WIDGET_NAME,
+                                comparisonName =
+                                    KeepChecklistListRemoteViewsWidgetReceiver.WIDGET_NAME,
+                            ),
+                        remoteComposeWidgetName = KeepChecklistListWidgetReceiver.WIDGET_NAME,
+                        supportsScrollableToggle = true,
+                        buildPayload = { ctx, isScrollable ->
+                            KeepChecklistListSample.keepChecklistPayload(
+                                isScrollable = isScrollable,
+                                checkedIds = KeepChecklistListSample.checkedIds(ctx),
+                            )
+                        },
                     ),
                 ),
         ),
@@ -329,7 +427,7 @@ private fun DemoScreen() {
             val manager = GlanceAdaptiveWidgetManager(appContext)
             for (group in DemoTemplateGroups) {
                 for (useCase in group.useCases.filterIsInstance<TemplateUseCase>()) {
-                    val preview = useCase.buildPayload()
+                    val preview = useCase.buildPayload(appContext, true)
                     for (widgetName in useCase.previewWidgetNames()) {
                         publishPreviewSafely(manager, widgetName, preview)
                     }
@@ -359,12 +457,24 @@ private fun DemoScreen() {
                 previewPresets = selectedTemplate.previewPresets,
                 defaultPreviewPreset = selectedTemplate.defaultPreviewPreset,
                 onBack = { selectedUseCaseId = null },
-                onPin = { widgetName ->
+                onPin = { widgetName, isScrollable ->
+                    val appContext = context.applicationContext ?: context
                     scope.launch {
+                        val payload =
+                            withContext(Dispatchers.IO) {
+                                selectedUseCase.buildPayload(appContext, isScrollable)
+                            }
+                        val widgetId =
+                            if (selectedUseCase.supportsScrollableToggle) {
+                                ListSample.widgetId(isScrollable)
+                            } else {
+                                null
+                            }
                         pinWidget(
                             context = context,
                             widgetName = widgetName,
-                            payload = selectedUseCase.buildPayload(),
+                            payload = payload,
+                            widgetId = widgetId,
                         )
                     }
                 },
@@ -475,8 +585,10 @@ private fun UseCaseConfigScreen(
     previewPresets: List<WidgetPreviewPreset>,
     defaultPreviewPreset: WidgetPreviewPreset,
     onBack: () -> Unit,
-    onPin: (widgetName: String) -> Unit,
+    onPin: (widgetName: String, isScrollable: Boolean) -> Unit,
 ) {
+    val context = LocalContext.current
+    val appContext = context.applicationContext ?: context
     val remoteComposeDisabledReasonRes = useCase.remoteComposeDisabledReasonRes()
     val remoteComposeAvailable = remoteComposeDisabledReasonRes == null
     val availablePresets =
@@ -494,6 +606,7 @@ private fun UseCaseConfigScreen(
                 }
             )
         }
+    var isScrollable by rememberSaveable(useCase.id) { mutableStateOf(true) }
     var selectedPreset by rememberSaveable(useCase.id) { mutableStateOf(defaultPreviewPreset) }
 
     Box(
@@ -517,12 +630,17 @@ private fun UseCaseConfigScreen(
             )
 
             WidgetLivePreviewSection(
-                useCaseKey = useCase.id,
+                useCaseKey =
+                    if (useCase.supportsScrollableToggle) {
+                        "${useCase.id}:$isScrollable"
+                    } else {
+                        useCase.id
+                    },
                 backend = selectedBackend,
                 presets = availablePresets,
                 selectedPreset = selectedPreset,
                 onSelectPreset = { selectedPreset = it },
-                buildPayload = useCase.buildPayload,
+                buildPayload = { useCase.buildPayload(appContext, isScrollable) },
             )
 
             HorizontalDivider()
@@ -549,10 +667,40 @@ private fun UseCaseConfigScreen(
                 onClick = { selectedBackend = WidgetBackend.RemoteViews },
             )
 
+            if (useCase.supportsScrollableToggle) {
+                HorizontalDivider()
+
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .toggleable(
+                                value = isScrollable,
+                                role = Role.Switch,
+                                onValueChange = { isScrollable = it },
+                            )
+                            .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = stringResource(R.string.list_config_scrollable_label),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Text(
+                            text = stringResource(R.string.list_config_scrollable_description),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = isScrollable, onCheckedChange = null)
+                }
+            }
+
             Spacer(modifier = Modifier.height(8.dp))
 
             Button(
-                onClick = { onPin(useCase.resolveWidgetName(selectedBackend)) },
+                onClick = { onPin(useCase.resolveWidgetName(selectedBackend), isScrollable) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.widget_config_pin_button))
@@ -666,11 +814,10 @@ private suspend fun publishPreviewSafely(
         manager.setPreview(widgetName = widgetName, previewData = previewData)
     } catch (e: CancellationException) {
         throw e
-    } catch (e: IllegalArgumentException) {
-        throw e
     } catch (e: Exception) {
-        // Platform setWidgetPreview is rate-limited across rapid relaunches and may also surface
-        // platform/Binder errors; keep the previously published or static XML preview rather than
+        // Platform setWidgetPreview is rate-limited across rapid relaunches and may also reject
+        // categories unsupported on this device (e.g. XR category 16) with
+        // IllegalArgumentException; keep the previously published or static XML preview rather than
         // crashing the demo.
         Log.w(TAG, "Failed to publish preview for $widgetName", e)
     }
@@ -680,11 +827,12 @@ private suspend fun pinWidget(
     context: Context,
     widgetName: String,
     payload: GlanceAdaptiveTemplate,
+    widgetId: String? = null,
 ) {
     val pinned =
         try {
             GlanceAdaptiveWidgetManager(context)
-                .requestPin(widgetName = widgetName, initialData = payload)
+                .requestPin(widgetName = widgetName, widgetId = widgetId, initialData = payload)
         } catch (e: IllegalStateException) {
             Log.w(TAG, "Failed to pin widget $widgetName", e)
             false

@@ -91,4 +91,22 @@
     <string name="keep_checklist_list_widget_description">Adaptive List template widget for Keep checklist</string>
     <string name="keep_checklist_list_widget_name">Keep Checklist Widget</string>
     <string name="keep_checklist_list_remoteviews_widget_name">Keep Checklist Widget (RemoteViews)</string>
+
+    <string name="list_template_entry">List Template</string>
+    <string name="list_template_entry_subtitle">Calendar, Morning Brief, Keep Notes &amp; Keep Checklist</string>
+    <string name="list_use_case_instructions">Choose a List Template use case to configure and pin.</string>
+    <string name="list_config_scrollable_label">Scrollable list</string>
+    <string name="list_config_scrollable_description">Scroll vertically on home screens; turn off for fixed non-scrollable slicing (XR / Auto / Lockscreen style).</string>
+
+    <string name="calendar_list_use_case_title">Calendar</string>
+    <string name="calendar_list_use_case_subtitle">Agenda events, room location, section divider, OOO &amp; declined items</string>
+    <string name="morning_brief_list_use_case_title">Morning Brief</string>
+    <string name="morning_brief_list_use_case_subtitle">Compact header, refresh action &amp; focused summary cards</string>
+    <string name="keep_notes_list_use_case_title">Keep Notes</string>
+    <string name="keep_notes_list_use_case_subtitle">Detail cards, inline checklist preview &amp; adaptive action rail</string>
+    <string name="keep_checklist_list_use_case_title">Keep Checklist</string>
+    <string name="keep_checklist_list_use_case_subtitle">Interactive checklist with live check &amp; strikethrough toggle</string>
+
+    <!-- Shown when a List demo widget opens the demo. %1$s is the tapped item or button label. -->
+    <string name="list_action_tapped">List: %1$s</string>
 </resources>
