@@ -230,57 +230,66 @@ public final class Mesh2DGenerator {
      */
     public static int @NonNull [] @NonNull [] antialiasLoops(int layout, int uCount, int vCount) {
         switch (layout) {
-            case LAYOUT_FAN: {
-                if (uCount < 3) {
-                    return new int[0][];
-                }
-                int[] rim = new int[uCount];
-                for (int i = 0; i < uCount; i++) {
-                    rim[i] = 1 + i;
-                }
-                return new int[][] {rim};
-            }
+            case LAYOUT_FAN:
+                return fanLoops(uCount);
             case LAYOUT_POLAR:
-            case LAYOUT_RING: {
-                if (uCount < 3 || vCount < 2) {
-                    return new int[0][];
-                }
-                // The body's triangles run along the first row backwards and the last forwards.
-                int[] first = new int[uCount];
-                int[] last = new int[uCount];
-                int lastRow = (vCount - 1) * uCount;
-                for (int i = 0; i < uCount; i++) {
-                    first[i] = (uCount - i) % uCount;
-                    last[i] = lastRow + i;
-                }
-                return new int[][] {first, last};
-            }
+            case LAYOUT_RING:
+                return ringLoops(uCount, vCount);
             case LAYOUT_GRID:
             case LAYOUT_STRIP:
             case LAYOUT_PATH_STRIP:
-            default: {
+            default:
                 // Anything else is wired as a grid by generateIndices, so it is bounded as one.
-                if (uCount < 2 || vCount < 2) {
-                    return new int[0][];
-                }
-                int[] loop = new int[2 * (uCount + vCount) - 4];
-                int k = 0;
-                // Down the first column, along the last row, up the last column, back along row 0.
-                for (int j = 0; j < vCount; j++) {
-                    loop[k++] = j * uCount;
-                }
-                for (int i = 1; i < uCount; i++) {
-                    loop[k++] = (vCount - 1) * uCount + i;
-                }
-                for (int j = vCount - 2; j >= 0; j--) {
-                    loop[k++] = j * uCount + uCount - 1;
-                }
-                for (int i = uCount - 2; i >= 1; i--) {
-                    loop[k++] = i;
-                }
-                return new int[][] {loop};
-            }
+                return gridLoops(uCount, vCount);
         }
+    }
+
+    private static int[][] fanLoops(int uCount) {
+        if (uCount < 3) {
+            return new int[0][];
+        }
+        int[] rim = new int[uCount];
+        for (int i = 0; i < uCount; i++) {
+            rim[i] = 1 + i;
+        }
+        return new int[][] {rim};
+    }
+
+    private static int[][] ringLoops(int uCount, int vCount) {
+        if (uCount < 3 || vCount < 2) {
+            return new int[0][];
+        }
+        // The body's triangles run along the first row backwards and the last forwards.
+        int[] first = new int[uCount];
+        int[] last = new int[uCount];
+        int lastRow = (vCount - 1) * uCount;
+        for (int i = 0; i < uCount; i++) {
+            first[i] = (uCount - i) % uCount;
+            last[i] = lastRow + i;
+        }
+        return new int[][] {first, last};
+    }
+
+    private static int[][] gridLoops(int uCount, int vCount) {
+        if (uCount < 2 || vCount < 2) {
+            return new int[0][];
+        }
+        int[] loop = new int[2 * (uCount + vCount) - 4];
+        int k = 0;
+        // Down the first column, along the last row, up the last column, back along row 0.
+        for (int j = 0; j < vCount; j++) {
+            loop[k++] = j * uCount;
+        }
+        for (int i = 1; i < uCount; i++) {
+            loop[k++] = (vCount - 1) * uCount + i;
+        }
+        for (int j = vCount - 2; j >= 0; j--) {
+            loop[k++] = j * uCount + uCount - 1;
+        }
+        for (int i = uCount - 2; i >= 1; i--) {
+            loop[k++] = i;
+        }
+        return new int[][] {loop};
     }
 
     /**
