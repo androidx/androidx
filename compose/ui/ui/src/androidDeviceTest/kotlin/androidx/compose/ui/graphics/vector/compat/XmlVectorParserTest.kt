@@ -16,9 +16,13 @@
 
 package androidx.compose.ui.graphics.vector.compat
 
+import android.content.pm.ActivityInfo
 import android.content.res.Resources
+import android.util.TypedValue
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -27,6 +31,8 @@ import androidx.compose.ui.graphics.vector.PathNode
 import androidx.compose.ui.graphics.vector.VectorGroup
 import androidx.compose.ui.graphics.vector.VectorNode
 import androidx.compose.ui.graphics.vector.VectorPath
+import androidx.compose.ui.res.ImageVectorCache
+import androidx.compose.ui.res.loadVectorResourceIntoCache
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.tests.R
 import androidx.compose.ui.unit.dp
@@ -34,6 +40,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -307,6 +316,70 @@ class XmlVectorParserTest {
         assertEquals(1.0f, path.strokeAlpha, 0.0f)
         assertEquals(1.0f, path.fillAlpha, 0.0f)
         assertEquals(StrokeCap.Butt, path.strokeLineCap)
+    }
+
+    @Test
+    fun testComplexPathAttributesAndBrushes() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val themed =
+            context.resources.newTheme().apply { applyStyle(R.style.VectorTestTheme, true) }
+
+        val themedAsset = loadVector(R.drawable.test_compose_vector_complex_attrs, themed)
+        assertTrue(themedAsset.autoMirror)
+        assertEquals(3, themedAsset.root.size)
+
+        val gradientPath = themedAsset.root[0].assertType<VectorPath>()
+        assertEquals("gradientAndCslPath", gradientPath.name)
+        assertTrue(gradientPath.fill is ShaderBrush)
+        assertEquals(Color.Blue, (gradientPath.stroke as SolidColor).value)
+        assertEquals(PathFillType.EvenOdd, gradientPath.pathFillType)
+        assertEquals(0.75f, gradientPath.fillAlpha, 0.001f)
+        assertEquals(0.5f, gradientPath.strokeAlpha, 0.001f)
+        assertEquals(3.0f, gradientPath.strokeLineWidth, 0.001f)
+        assertEquals(StrokeCap.Round, gradientPath.strokeLineCap)
+        assertEquals(StrokeJoin.Bevel, gradientPath.strokeLineJoin)
+        assertEquals(8.0f, gradientPath.strokeLineMiter, 0.001f)
+
+        val transparentPath = themedAsset.root[1].assertType<VectorPath>()
+        assertEquals("transparentPath", transparentPath.name)
+        assertNull(transparentPath.fill)
+        assertNull(transparentPath.stroke)
+
+        val themedFillPath = themedAsset.root[2].assertType<VectorPath>()
+        assertEquals("themeFillPath", themedFillPath.name)
+        assertEquals(Color.Green, (themedFillPath.fill as SolidColor).value)
+
+        // Without theme providing android:colorAccent, unresolved TYPE_ATTRIBUTE resolves to null.
+        val unthemedAsset = loadVector(R.drawable.test_compose_vector_complex_attrs, null)
+        val unthemedFillPath = unthemedAsset.root[2].assertType<VectorPath>()
+        assertNull(unthemedFillPath.fill)
+    }
+
+    @Test
+    fun testMissingPathDataThrows() {
+        assertThrows(IllegalArgumentException::class.java) {
+            loadVector(R.xml.test_compose_vector_missing_path_data)
+        }
+    }
+
+    @Test
+    fun testChangingConfigurationsTracked() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val res = context.resources
+        val value = TypedValue()
+        res.getValue(R.drawable.ic_triangle_config, value, true)
+        assertEquals(0, value.changingConfigurations and ActivityInfo.CONFIG_ORIENTATION)
+        val cache = ImageVectorCache()
+        val key = ImageVectorCache.Key(context.theme, R.drawable.ic_triangle_config)
+        val vector =
+            res.getXml(R.drawable.ic_triangle_config).use { parser ->
+                parser.seekToStartTag()
+                loadVectorResourceIntoCache(res, parser, value.changingConfigurations, cache, key)
+            }
+        cache.prune(ActivityInfo.CONFIG_LOCALE)
+        assertSame(vector, cache[key])
+        cache.prune(ActivityInfo.CONFIG_ORIENTATION)
+        assertNull(cache[key])
     }
 
     private fun loadVector(id: Int, theme: Resources.Theme? = null): ImageVector {

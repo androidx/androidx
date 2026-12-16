@@ -16,12 +16,11 @@
 
 package androidx.compose.ui.graphics.vector.compat
 
-import android.content.res.ColorStateList
 import android.content.res.Resources
 import android.content.res.TypedArray
+import android.graphics.Color as AndroidColor
 import android.util.AttributeSet
 import android.util.TypedValue
-import androidx.annotation.ColorInt
 import androidx.annotation.StyleableRes
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -40,11 +39,10 @@ import androidx.compose.ui.graphics.vector.DefaultTranslationX
 import androidx.compose.ui.graphics.vector.DefaultTranslationY
 import androidx.compose.ui.graphics.vector.EmptyPath
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.PathNode
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
+import androidx.core.content.res.ColorStateListInflaterCompat
 import androidx.core.content.res.ComplexColorCompat
-import androidx.core.content.res.TypedArrayUtils
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 
@@ -147,106 +145,114 @@ internal fun AndroidVectorParser.createVectorImageBuilder(
             AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_TYPE_ARRAY,
         )
 
-    val autoMirror =
-        getNamedBoolean(
-            vectorAttrs,
-            "autoMirrored",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_AUTO_MIRRORED,
-            false,
-        )
+    try {
+        val autoMirror =
+            vectorAttrs.getBoolean(
+                AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_AUTO_MIRRORED,
+                false,
+            )
 
-    val viewportWidth =
-        getNamedFloat(
-            vectorAttrs,
-            "viewportWidth",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_VIEWPORT_WIDTH,
-            0.0f,
-        )
+        val viewportWidth =
+            vectorAttrs.getFloat(
+                AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_VIEWPORT_WIDTH,
+                0.0f,
+            )
 
-    val viewportHeight =
-        getNamedFloat(
-            vectorAttrs,
-            "viewportHeight",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_VIEWPORT_HEIGHT,
-            0.0f,
-        )
+        val viewportHeight =
+            vectorAttrs.getFloat(
+                AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_VIEWPORT_HEIGHT,
+                0.0f,
+            )
 
-    if (viewportWidth <= 0) {
-        throw XmlPullParserException(
-            vectorAttrs.positionDescription + "<VectorGraphic> tag requires viewportWidth > 0"
-        )
-    } else if (viewportHeight <= 0) {
-        throw XmlPullParserException(
-            vectorAttrs.positionDescription + "<VectorGraphic> tag requires viewportHeight > 0"
-        )
-    }
+        if (viewportWidth <= 0) {
+            throw XmlPullParserException(
+                vectorAttrs.positionDescription + "<VectorGraphic> tag requires viewportWidth > 0"
+            )
+        } else if (viewportHeight <= 0) {
+            throw XmlPullParserException(
+                vectorAttrs.positionDescription + "<VectorGraphic> tag requires viewportHeight > 0"
+            )
+        }
 
-    val defaultWidth =
-        getDimension(vectorAttrs, AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_WIDTH, 0.0f)
-    val defaultHeight =
-        getDimension(vectorAttrs, AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_HEIGHT, 0.0f)
+        val defaultWidth =
+            vectorAttrs.getDimension(AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_WIDTH, 0.0f)
+        val defaultHeight =
+            vectorAttrs.getDimension(AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_HEIGHT, 0.0f)
 
-    val tintColor =
-        if (vectorAttrs.hasValue(AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_TINT)) {
-            val value = TypedValue()
-            vectorAttrs.getValue(AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_TINT, value)
-            // Unable to parse theme attributes outside of the framework here.
-            // This is a similar limitation to VectorDrawableCompat's parsing logic within
-            // updateStateFromTypedArray as TypedArray#extractThemeAttrs is not a public API
-            // ignore tint colors provided from the theme itself.
-            if (value.type == TypedValue.TYPE_ATTRIBUTE) {
-                Color.Unspecified
-            } else {
-                val tintColorStateList =
-                    getNamedColorStateList(
-                        vectorAttrs,
-                        theme,
-                        "tint",
-                        AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_TINT,
+        val tintColor =
+            when (vectorAttrs.getType(AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_TINT)) {
+                TypedValue.TYPE_NULL,
+                // Unable to parse theme attributes outside of the framework here.
+                // This is a similar limitation to VectorDrawableCompat's parsing logic within
+                // updateStateFromTypedArray as TypedArray#extractThemeAttrs is not a public API
+                // ignore tint colors provided from the theme itself.
+                TypedValue.TYPE_ATTRIBUTE -> Color.Unspecified
+                in TypedValue.TYPE_FIRST_COLOR_INT..TypedValue.TYPE_LAST_COLOR_INT ->
+                    Color(
+                        vectorAttrs.getColor(
+                            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_TINT,
+                            0,
+                        )
                     )
-                if (tintColorStateList != null) {
-                    Color(tintColorStateList.defaultColor)
-                } else {
-                    Color.Unspecified
+                else -> {
+                    val tintResId =
+                        vectorAttrs.getResourceId(
+                            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_TINT,
+                            0,
+                        )
+                    val tintColorStateList =
+                        if (tintResId != 0) {
+                            ColorStateListInflaterCompat.inflate(
+                                vectorAttrs.resources,
+                                tintResId,
+                                theme,
+                            )
+                        } else {
+                            null
+                        }
+                    if (tintColorStateList != null) {
+                        Color(tintColorStateList.defaultColor)
+                    } else {
+                        Color.Unspecified
+                    }
                 }
             }
-        } else {
-            Color.Unspecified
-        }
 
-    val blendModeValue =
-        getInt(vectorAttrs, AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_TINT_MODE, -1)
-    val tintBlendMode =
-        if (blendModeValue != -1) {
-            when (blendModeValue) {
-                3 -> BlendMode.SrcOver
-                5 -> BlendMode.SrcIn
-                9 -> BlendMode.SrcAtop
-                // b/73224934 PorterDuff Multiply maps to Skia Modulate so actually
-                // return BlendMode.MODULATE here
-                14 -> BlendMode.Modulate
-                15 -> BlendMode.Screen
-                16 -> BlendMode.Plus
-                else -> BlendMode.SrcIn
+        val blendModeValue =
+            vectorAttrs.getInt(AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_TINT_MODE, -1)
+
+        val tintBlendMode =
+            if (blendModeValue != -1) {
+                when (blendModeValue) {
+                    3 -> BlendMode.SrcOver
+                    5 -> BlendMode.SrcIn
+                    9 -> BlendMode.SrcAtop
+                    // b/73224934 PorterDuff Multiply maps to Skia Modulate so actually
+                    // return BlendMode.MODULATE here
+                    14 -> BlendMode.Modulate
+                    15 -> BlendMode.Screen
+                    16 -> BlendMode.Plus
+                    else -> BlendMode.SrcIn
+                }
+            } else {
+                BlendMode.SrcIn
             }
-        } else {
-            BlendMode.SrcIn
-        }
 
-    val defaultWidthDp = (defaultWidth / res.displayMetrics.density).dp
-    val defaultHeightDp = (defaultHeight / res.displayMetrics.density).dp
+        val defaultWidthDp = (defaultWidth / res.displayMetrics.density).dp
+        val defaultHeightDp = (defaultHeight / res.displayMetrics.density).dp
 
-    vectorAttrs.recycle()
-
-    return ImageVector.Builder(
-        defaultWidth = defaultWidthDp,
-        defaultHeight = defaultHeightDp,
-        viewportWidth = viewportWidth,
-        viewportHeight = viewportHeight,
-        tintColor = tintColor,
-        tintBlendMode = tintBlendMode,
-        autoMirror = autoMirror,
-    )
+        return ImageVector.Builder(
+            defaultWidth = defaultWidthDp,
+            defaultHeight = defaultHeightDp,
+            viewportWidth = viewportWidth,
+            viewportHeight = viewportHeight,
+            tintColor = tintColor,
+            tintBlendMode = tintBlendMode,
+            autoMirror = autoMirror,
+        )
+    } finally {
+        vectorAttrs.recycle()
+    }
 }
 
 @Throws(IllegalArgumentException::class)
@@ -259,150 +265,119 @@ internal fun AndroidVectorParser.parsePath(
     val a =
         obtainAttributes(res, theme, attrs, AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH)
 
-    val hasPathData = TypedArrayUtils.hasAttribute(xmlParser, "pathData")
-    if (!hasPathData) {
+    try {
         // If there is no pathData in the VPath tag, then this is an empty VPath,
         // nothing need to be drawn.
-        throw IllegalArgumentException("No path data available")
+        val pathStr =
+            a.getString(AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_PATH_DATA)
+                ?: throw IllegalArgumentException("No path data available")
+
+        val name = a.getString(AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_NAME) ?: ""
+
+        val pathData = pathParser.pathStringToNodes(pathStr)
+
+        val fillBrush =
+            obtainBrushFromTypedArray(
+                a,
+                theme,
+                AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_FILL_COLOR,
+            )
+        val fillAlpha =
+            a.getFloat(AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_FILL_ALPHA, 1.0f)
+        val lineCap =
+            a.getInt(AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_STROKE_LINE_CAP, -1)
+        val strokeLineCap = getStrokeLineCap(lineCap, StrokeCap.Butt)
+        val lineJoin =
+            a.getInt(AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_STROKE_LINE_JOIN, -1)
+        val strokeLineJoin = getStrokeLineJoin(lineJoin, StrokeJoin.Miter)
+        val strokeMiterLimit =
+            a.getFloat(
+                AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_STROKE_MITER_LIMIT,
+                4.0f,
+            )
+        val strokeBrush =
+            obtainBrushFromTypedArray(
+                a,
+                theme,
+                AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_STROKE_COLOR,
+            )
+        val strokeAlpha =
+            a.getFloat(AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_STROKE_ALPHA, 1.0f)
+        val strokeLineWidth =
+            a.getFloat(AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_STROKE_WIDTH, 1.0f)
+
+        val trimPathEnd =
+            a.getFloat(AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_TRIM_PATH_END, 1.0f)
+        val trimPathOffset =
+            a.getFloat(AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_TRIM_PATH_OFFSET, 0.0f)
+        val trimPathStart =
+            a.getFloat(AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_TRIM_PATH_START, 0.0f)
+
+        val fillRule =
+            a.getInt(
+                AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_TRIM_PATH_FILLTYPE,
+                FILL_TYPE_WINDING,
+            )
+        val fillPathType = if (fillRule == 0) PathFillType.NonZero else PathFillType.EvenOdd
+
+        builder.addPath(
+            pathData,
+            fillPathType,
+            name,
+            fillBrush,
+            fillAlpha,
+            strokeBrush,
+            strokeAlpha,
+            strokeLineWidth,
+            strokeLineCap,
+            strokeLineJoin,
+            strokeMiterLimit,
+            trimPathStart,
+            trimPathEnd,
+            trimPathOffset,
+        )
+    } finally {
+        a.recycle()
     }
-
-    val name: String =
-        getString(a, AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_NAME) ?: ""
-
-    val pathStr = getString(a, AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_PATH_DATA)
-    val pathData: List<PathNode> =
-        if (pathStr == null) {
-            EmptyPath
-        } else {
-            pathParser.pathStringToNodes(pathStr)
-        }
-
-    val fillColor =
-        getNamedComplexColor(
-            a,
-            theme,
-            "fillColor",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_FILL_COLOR,
-            0,
-        )
-    val fillAlpha =
-        getNamedFloat(
-            a,
-            "fillAlpha",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_FILL_ALPHA,
-            1.0f,
-        )
-    val lineCap =
-        getNamedInt(
-            a,
-            "strokeLineCap",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_STROKE_LINE_CAP,
-            -1,
-        )
-    val strokeLineCap = getStrokeLineCap(lineCap, StrokeCap.Butt)
-    val lineJoin =
-        getNamedInt(
-            a,
-            "strokeLineJoin",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_STROKE_LINE_JOIN,
-            -1,
-        )
-    val strokeLineJoin = getStrokeLineJoin(lineJoin, StrokeJoin.Miter)
-    val strokeMiterLimit =
-        getNamedFloat(
-            a,
-            "strokeMiterLimit",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_STROKE_MITER_LIMIT,
-            4.0f,
-        )
-    val strokeColor =
-        getNamedComplexColor(
-            a,
-            theme,
-            "strokeColor",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_STROKE_COLOR,
-            0,
-        )
-    val strokeAlpha =
-        getNamedFloat(
-            a,
-            "strokeAlpha",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_STROKE_ALPHA,
-            1.0f,
-        )
-    val strokeLineWidth =
-        getNamedFloat(
-            a,
-            "strokeWidth",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_STROKE_WIDTH,
-            1.0f,
-        )
-
-    val trimPathEnd =
-        getNamedFloat(
-            a,
-            "trimPathEnd",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_TRIM_PATH_END,
-            1.0f,
-        )
-    val trimPathOffset =
-        getNamedFloat(
-            a,
-            "trimPathOffset",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_TRIM_PATH_OFFSET,
-            0.0f,
-        )
-    val trimPathStart =
-        getNamedFloat(
-            a,
-            "trimPathStart",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_TRIM_PATH_START,
-            0.0f,
-        )
-
-    val fillRule =
-        getNamedInt(
-            a,
-            "fillType",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_PATH_TRIM_PATH_FILLTYPE,
-            FILL_TYPE_WINDING,
-        )
-
-    a.recycle()
-
-    val fillBrush = obtainBrushFromComplexColor(fillColor)
-    val strokeBrush = obtainBrushFromComplexColor(strokeColor)
-    val fillPathType = if (fillRule == 0) PathFillType.NonZero else PathFillType.EvenOdd
-
-    builder.addPath(
-        pathData,
-        fillPathType,
-        name,
-        fillBrush,
-        fillAlpha,
-        strokeBrush,
-        strokeAlpha,
-        strokeLineWidth,
-        strokeLineCap,
-        strokeLineJoin,
-        strokeMiterLimit,
-        trimPathStart,
-        trimPathEnd,
-        trimPathOffset,
-    )
 }
 
-private fun obtainBrushFromComplexColor(complexColor: ComplexColorCompat): Brush? =
-    if (complexColor.willDraw()) {
-        val shader = complexColor.shader
-        if (shader != null) {
-            ShaderBrush(shader)
-        } else {
-            SolidColor(Color(complexColor.color))
+private fun obtainBrushFromTypedArray(
+    typedArray: TypedArray,
+    theme: Resources.Theme?,
+    @StyleableRes index: Int,
+): Brush? {
+    return when (typedArray.getType(index)) {
+        TypedValue.TYPE_NULL,
+        TypedValue.TYPE_ATTRIBUTE -> null
+        in TypedValue.TYPE_FIRST_COLOR_INT..TypedValue.TYPE_LAST_COLOR_INT -> {
+            val color = typedArray.getColor(index, 0)
+            if (color != AndroidColor.TRANSPARENT) {
+                SolidColor(Color(color))
+            } else {
+                null
+            }
         }
-    } else {
-        null
+        else -> {
+            val resourceId = typedArray.getResourceId(index, 0)
+            if (resourceId == 0) {
+                null
+            } else {
+                val complexColor =
+                    ComplexColorCompat.inflate(typedArray.resources, resourceId, theme)
+                if (complexColor != null && complexColor.willDraw()) {
+                    val shader = complexColor.shader
+                    if (shader != null) {
+                        ShaderBrush(shader)
+                    } else {
+                        SolidColor(Color(complexColor.color))
+                    }
+                } else {
+                    null
+                }
+            }
+        }
     }
+}
 
 internal fun AndroidVectorParser.parseClipPath(
     res: Resources,
@@ -418,16 +393,20 @@ internal fun AndroidVectorParser.parseClipPath(
             AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_CLIP_PATH,
         )
 
-    val name: String =
-        getString(a, AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_CLIP_PATH_NAME) ?: ""
-    val pathStr = getString(a, AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_CLIP_PATH_PATH_DATA)
-    val pathData = if (pathStr == null) EmptyPath else pathParser.pathStringToNodes(pathStr)
-    a.recycle()
+    try {
+        val name =
+            a.getString(AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_CLIP_PATH_NAME) ?: ""
+        val pathStr =
+            a.getString(AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_CLIP_PATH_PATH_DATA)
+        val pathData = if (pathStr == null) EmptyPath else pathParser.pathStringToNodes(pathStr)
 
-    // <clip-path> is parsed out as an additional VectorGroup.
-    // This allows us to replicate the behavior of VectorDrawable where <clip-path> only affects
-    // <path> that comes after it in <group>.
-    builder.addGroup(name = name, clipPathData = pathData)
+        // <clip-path> is parsed out as an additional VectorGroup.
+        // This allows us to replicate the behavior of VectorDrawable where <clip-path> only affects
+        // <path> that comes after it in <group>.
+        builder.addGroup(name = name, clipPathData = pathData)
+    } finally {
+        a.recycle()
+    }
 }
 
 internal fun AndroidVectorParser.parseGroup(
@@ -439,75 +418,58 @@ internal fun AndroidVectorParser.parseGroup(
     val a =
         obtainAttributes(res, theme, attrs, AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_GROUP)
 
-    // Account for any configuration changes.
-    // mChangingConfigurations |= Utils.getChangingConfigurations(a);
+    try {
+        val rotate =
+            a.getFloat(
+                AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_GROUP_ROTATION,
+                DefaultRotation,
+            )
+        val pivotX =
+            a.getFloat(
+                AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_GROUP_PIVOT_X,
+                DefaultPivotX,
+            )
+        val pivotY =
+            a.getFloat(
+                AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_GROUP_PIVOT_Y,
+                DefaultPivotY,
+            )
+        val scaleX =
+            a.getFloat(
+                AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_GROUP_SCALE_X,
+                DefaultScaleX,
+            )
+        val scaleY =
+            a.getFloat(
+                AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_GROUP_SCALE_Y,
+                DefaultScaleY,
+            )
+        val translateX =
+            a.getFloat(
+                AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_GROUP_TRANSLATE_X,
+                DefaultTranslationX,
+            )
+        val translateY =
+            a.getFloat(
+                AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_GROUP_TRANSLATE_Y,
+                DefaultTranslationY,
+            )
+        val name = a.getString(AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_GROUP_NAME) ?: ""
 
-    // Extract the theme attributes, if any.
-    // mThemeAttrs = null // TODO TINT THEME Not supported yet a.extractThemeAttrs();
-
-    // This is added in API 11
-    val rotate =
-        getNamedFloat(
-            a,
-            "rotation",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_GROUP_ROTATION,
-            DefaultRotation,
+        builder.addGroup(
+            name,
+            rotate,
+            pivotX,
+            pivotY,
+            scaleX,
+            scaleY,
+            translateX,
+            translateY,
+            EmptyPath,
         )
-
-    val pivotX =
-        getFloat(a, AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_GROUP_PIVOT_X, DefaultPivotX)
-    val pivotY =
-        getFloat(a, AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_GROUP_PIVOT_Y, DefaultPivotY)
-
-    // This is added in API 11
-    val scaleX =
-        getNamedFloat(
-            a,
-            "scaleX",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_GROUP_SCALE_X,
-            DefaultScaleX,
-        )
-
-    // This is added in API 11
-    val scaleY =
-        getNamedFloat(
-            a,
-            "scaleY",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_GROUP_SCALE_Y,
-            DefaultScaleY,
-        )
-
-    val translateX =
-        getNamedFloat(
-            a,
-            "translateX",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_GROUP_TRANSLATE_X,
-            DefaultTranslationX,
-        )
-    val translateY =
-        getNamedFloat(
-            a,
-            "translateY",
-            AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_GROUP_TRANSLATE_Y,
-            DefaultTranslationY,
-        )
-
-    val name: String =
-        getString(a, AndroidVectorResources.STYLEABLE_VECTOR_DRAWABLE_GROUP_NAME) ?: ""
-
-    a.recycle()
-
-    builder.addGroup(
-        name,
-        rotate,
-        pivotX,
-        pivotY,
-        scaleX,
-        scaleY,
-        translateX,
-        translateY,
-        EmptyPath,
-    )
+    } finally {
+        a.recycle()
+    }
 }
 
 /**
@@ -559,8 +521,8 @@ internal class AndroidVectorParser(val xmlParser: XmlPullParser, var config: Int
     }
 
     /**
-     * Helper method to parse the attributre set update the configuration flags this that these
-     * attributes may depend on
+     * Helper method to parse the attribute set and update the configuration flags that these
+     * attributes may depend on.
      */
     fun obtainAttributes(
         res: Resources,
@@ -568,159 +530,9 @@ internal class AndroidVectorParser(val xmlParser: XmlPullParser, var config: Int
         set: AttributeSet,
         attrs: IntArray,
     ): TypedArray {
-        val typedArray = TypedArrayUtils.obtainAttributes(res, theme, set, attrs)
+        val typedArray =
+            theme?.obtainStyledAttributes(set, attrs, 0, 0) ?: res.obtainAttributes(set, attrs)
         updateConfig(typedArray.changingConfigurations)
         return typedArray
-    }
-
-    /**
-     * Helper method to parse an int with the given resource identifier and attribute name as well
-     * as update the configuration flags this int may depend on.
-     */
-    fun getNamedInt(
-        typedArray: TypedArray,
-        attrName: String,
-        @StyleableRes resId: Int,
-        defaultValue: Int,
-    ): Int {
-        with(typedArray) {
-            val result = TypedArrayUtils.getNamedInt(this, xmlParser, attrName, resId, defaultValue)
-            updateConfig(changingConfigurations)
-            return result
-        }
-    }
-
-    /**
-     * Helper method to parse a float with the given resource identifier and attribute name as well
-     * as update the configuration flags this float may depend on.
-     */
-    fun getNamedFloat(
-        typedArray: TypedArray,
-        attrName: String,
-        @StyleableRes resId: Int,
-        defaultValue: Float,
-    ): Float {
-        with(typedArray) {
-            val result =
-                TypedArrayUtils.getNamedFloat(this, xmlParser, attrName, resId, defaultValue)
-            updateConfig(changingConfigurations)
-            return result
-        }
-    }
-
-    /**
-     * Helper method to parse a boolean with the given resource identifier and attribute name as
-     * well as update the configuration flags this float may depend on.
-     */
-    fun getNamedBoolean(
-        typedArray: TypedArray,
-        attrName: String,
-        @StyleableRes resId: Int,
-        defaultValue: Boolean,
-    ): Boolean {
-        with(typedArray) {
-            val result =
-                TypedArrayUtils.getNamedBoolean(this, xmlParser, attrName, resId, defaultValue)
-            updateConfig(changingConfigurations)
-            return result
-        }
-    }
-
-    /**
-     * Helper method to parse a float with the given resource identifier and update the
-     * configuration flags this float may depend on.
-     */
-    fun getFloat(typedArray: TypedArray, index: Int, defaultValue: Float): Float {
-        with(typedArray) {
-            val result = getFloat(index, defaultValue)
-            updateConfig(changingConfigurations)
-            return result
-        }
-    }
-
-    /**
-     * Helper method to parse an int with the given resource identifier and update the configuration
-     * flags this int may depend on.
-     */
-    fun getInt(typedArray: TypedArray, index: Int, defaultValue: Int): Int {
-        with(typedArray) {
-            val result = getInt(index, defaultValue)
-            updateConfig(changingConfigurations)
-            return result
-        }
-    }
-
-    /**
-     * Helper method to parse a String with the given resource identifier and update the
-     * configuration flags this String may depend on.
-     */
-    fun getString(typedArray: TypedArray, index: Int): String? {
-        with(typedArray) {
-            val result = getString(index)
-            updateConfig(changingConfigurations)
-            return result
-        }
-    }
-
-    /**
-     * Helper method to parse a dimension with the given resource identifier and update the
-     * configuration flags this dimension may depend on.
-     */
-    fun getDimension(typedArray: TypedArray, index: Int, defValue: Float): Float {
-        with(typedArray) {
-            val result = getDimension(index, defValue)
-            updateConfig(changingConfigurations)
-            return result
-        }
-    }
-
-    /**
-     * Helper method to parse a ComplexColor with the given resource identifier and name as well as
-     * update the configuration flags this ComplexColor may depend on.
-     */
-    fun getNamedComplexColor(
-        typedArray: TypedArray,
-        theme: Resources.Theme?,
-        attrName: String,
-        @StyleableRes resId: Int,
-        @ColorInt defaultValue: Int,
-    ): ComplexColorCompat {
-        with(typedArray) {
-            val result =
-                TypedArrayUtils.getNamedComplexColor(
-                    this,
-                    xmlParser,
-                    theme,
-                    attrName,
-                    resId,
-                    defaultValue,
-                )
-            updateConfig(changingConfigurations)
-            return result
-        }
-    }
-
-    /**
-     * Helper method to parse a ColorStateList with the given resource identifier and name as well
-     * as update the configuration flags this ColorStateList may depend on.
-     */
-    fun getNamedColorStateList(
-        typedArray: TypedArray,
-        theme: Resources.Theme?,
-        attrName: String,
-        @StyleableRes resId: Int,
-    ): ColorStateList? {
-        with(typedArray) {
-            val result =
-                TypedArrayUtils.getNamedColorStateList(
-                    typedArray,
-                    xmlParser,
-                    theme,
-                    attrName,
-                    resId,
-                )
-            updateConfig(changingConfigurations)
-            return result
-        }
     }
 }
