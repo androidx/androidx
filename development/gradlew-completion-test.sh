@@ -78,6 +78,8 @@ setup_fixture() {
     "${support_dir}/kmp/kmp-lib" \
     "${support_dir}/samples/MySamples" \
     "${support_dir}/xr/scenecore/scenecore/src/test/kotlin/androidx/xr/scenecore/sub" \
+    "${support_dir}/xr/scenecore/scenecore/src/androidTest/kotlin/androidx/xr/scenecore" \
+    "${support_dir}/xr/scenecore/scenecore/src/androidTest/java/androidx/xr/scenecore" \
     "${support_dir}/xr/compose/compose/samples/src/androidTest/kotlin/androidx/xr/compose/samples" \
     "${support_dir}/playground-projects/activity-playground/app/subdir" \
     "${support_dir}/playground-projects/kts-only/app" \
@@ -254,6 +256,38 @@ EOF
 package androidx.xr.scenecore
 
 object TestHelper
+EOF
+
+  cat > "${support_dir}/xr/scenecore/scenecore/src/androidTest/kotlin/androidx/xr/scenecore/DevicePanelTest.kt" <<'EOF'
+package androidx.xr.scenecore
+
+class DevicePanelTest {
+  @org.junit.Test
+  fun rendersPanel() {}
+
+  @Test
+  fun resizesPanel() {}
+}
+EOF
+
+  cat > "${support_dir}/xr/scenecore/scenecore/src/androidTest/kotlin/androidx/xr/scenecore/DevicePoseTest.kt" <<'EOF'
+package androidx.xr.scenecore
+
+class DevicePoseTest {
+  @Test
+  fun tracksPose() {}
+}
+EOF
+
+  cat > "${support_dir}/xr/scenecore/scenecore/src/androidTest/java/androidx/xr/scenecore/JavaSmokeTest.java" <<'EOF'
+package androidx.xr.scenecore;
+
+public class JavaSmokeTest {
+  @Test
+  public void checksJava() {}
+
+  public void testJunit3() {}
+}
 EOF
 
   cat > "${support_dir}/xr/compose/compose/samples/src/androidTest/kotlin/androidx/xr/compose/samples/SampleUiTest.kt" <<'EOF'
@@ -582,7 +616,54 @@ run_bash_suite() {
   reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
   assert_eq "bash unregistered intermediate group emits subproject only, no tasks" "testapp" "$reply"
 
-  # 15. COMP_WORDBREAKS still untouched after all completion runs
+  # 15. -Pandroid.testInstrumentationRunnerArguments.* keys, values, methods, packages, lists
+  output="$(run_bash_complete "$support_dir" "./gradlew -Pandroid.")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash -Pandroid. completes runner base prefix" "-Pandroid.testInstrumentationRunnerArguments." "$reply"
+  assert_eq "bash -Pandroid. keeps nospace" "-o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew -Pandroidx.val")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash -Pandroidx flags remain intact" "-Pandroidx.validateNoUnrecognizedMessages" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew -Pandroid.testInstrumentationRunnerArguments.cl")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash runner arg key completion" "-Pandroid.testInstrumentationRunnerArguments.class=" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew -P android.testInstrumentationRunnerArguments.si")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash space-separated -P runner key completion" "android.testInstrumentationRunnerArguments.size=" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew -Pandroid.testInstrumentationRunnerArguments.size=s")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash runner size value completion" "small" "$reply"
+  assert_eq "bash runner size single match restores space" "+o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew -Pandroid.testInstrumentationRunnerArguments.updateGoldens=t")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash runner boolean value completion" "true" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash runner package completion" "androidx.xr.scenecore" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=androidx.xr.scenecore.Device")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash runner instrumented class completion" "androidx.xr.scenecore.DevicePanelTest|androidx.xr.scenecore.DevicePoseTest" "$reply"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=DevicePanelTest#ren")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  compopt_val="$(printf '%s\n' "$output" | sed -n 's/^COMPOPT=//p')"
+  assert_eq "bash runner simple class #method completion (BSD head -n 1 path)" "DevicePanelTest#rendersPanel" "$reply"
+  assert_eq "bash runner #method single match restores space" "+o nospace" "$compopt_val"
+
+  output="$(run_bash_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=androidx.xr.scenecore.DevicePanelTest,Java")"
+  reply="$(printf '%s\n' "$output" | sed -n 's/^REPLY=//p')"
+  assert_eq "bash runner comma-separated list short-name fallback" "androidx.xr.scenecore.DevicePanelTest,androidx.xr.scenecore.JavaSmokeTest" "$reply"
+
+  # 16. COMP_WORDBREAKS still untouched after all completion runs
   assert_eq "COMP_WORDBREAKS unchanged after completions" "$original_wordbreaks" "$COMP_WORDBREAKS"
 
   unset -f compopt
@@ -817,6 +898,27 @@ run_zsh_suite() {
   output="$(run_zsh_complete "$support_dir" "./gradlew :compose:ui:h")"
   compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
   assert_eq "zsh container project single task uses space suffix" " ::compose:ui:help" "$compadd_val"
+
+  # 10. Zsh -Pandroid.testInstrumentationRunnerArguments.* completion
+  output="$(run_zsh_complete "$support_dir" "./gradlew -Pandroid.")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh -Pandroid. completes runner base prefix with empty suffix" ":-Pandroid.testInstrumentationRunnerArguments." "$compadd_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh runner package completion" ":-Pandroid.testInstrumentationRunnerArguments.package=androidx.xr.scenecore" "$compadd_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=DevicePanelTest#ren")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh runner #method completion uses space suffix" " :-Pandroid.testInstrumentationRunnerArguments.class=DevicePanelTest#rendersPanel" "$compadd_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.size=m")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh runner size completion uses space suffix" " :-Pandroid.testInstrumentationRunnerArguments.size=medium" "$compadd_val"
+
+  output="$(run_zsh_complete "$support_dir" "./gradlew :xr:scenecore:scenecore:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=androidx.xr.scenecore.DevicePanelTest,Java")"
+  compadd_val="$(printf '%s\n' "$output" | sed -n 's/^COMPADD=//p')"
+  assert_eq "zsh runner comma list short-name passes -U to compadd" "U:-Pandroid.testInstrumentationRunnerArguments.class=androidx.xr.scenecore.DevicePanelTest,androidx.xr.scenecore.JavaSmokeTest" "$compadd_val"
 
   export HOME="$saved_home"
 }
