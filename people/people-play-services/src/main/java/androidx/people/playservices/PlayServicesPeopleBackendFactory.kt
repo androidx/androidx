@@ -58,7 +58,8 @@ constructor(
     public constructor() :
         this(
             checkGooglePlayServicesAvailability = { context ->
-                GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context)
+                GoogleApiAvailability.getInstance()
+                    .isGooglePlayServicesAvailable(context, MIN_GMS_APK_VERSION)
             },
             createProviderClient = { context -> PeopleProviderCompatClient.getClient(context) },
             createDirectoryClient = { context -> PeopleDirectoryCompatClient.getClient(context) },
@@ -117,6 +118,13 @@ constructor(
 
     private companion object {
         const val TAG = "PlayServicesPeople"
+
+        /**
+         * The minimum Google Play services version to check for. The default minimum is the version
+         * of the client library, which in first-party builds is newer than any released Google Play
+         * services.
+         */
+        const val MIN_GMS_APK_VERSION = 264800000
 
         val TRANSIENT_CONNECTION_ERRORS =
             setOf(
