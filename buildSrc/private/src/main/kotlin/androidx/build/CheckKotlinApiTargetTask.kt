@@ -43,6 +43,7 @@ abstract class CheckKotlinApiTargetTask : DefaultTask() {
                     it.isPublished() &&
                     // Don't check any tooling configurations.
                     !it.name.endsWith("AnnotationProcessorClasspath") &&
+                    !it.name.startsWith("androidLintTool") &&
                     !it.name.endsWith("LintChecksClasspath") &&
                     !it.name.startsWith("benchmarkGenerator") &&
                     !it.name.startsWith("importInspector") &&
