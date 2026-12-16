@@ -47,9 +47,8 @@ import kotlin.math.roundToInt
  * Instead of calling [ComposeContentTestRule.setContent] or [ComposeUiTest.setContent] directly,
  * call [setContent] on this tester.
  *
- * Functions whose names start with `setUp` configure [setContent] when it is called with only a
- * composable. Once any `setUp` function has been called, calling the parameterized [setContent]
- * overload throws [IllegalStateException] instead of ignoring the configuration.
+ * Call [setUpDisplayInfo] (and optionally [setUpCreation] and [setUpPlayer]) before calling
+ * [setContent].
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class RemoteContentTester
@@ -59,7 +58,7 @@ internal constructor(internal val baseTester: RemoteBaseContentTester) {
     private var creationConfig: CreationConfig = CreationConfig()
 
     init {
-        baseTester.setDefaultPlayer(DefaultContentPlayer)
+        baseTester.setUpPlayer(DefaultContentPlayer)
     }
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
@@ -70,8 +69,7 @@ internal constructor(internal val baseTester: RemoteBaseContentTester) {
     public constructor(composeTest: ComposeUiTest) : this(RemoteBaseContentTester(composeTest))
 
     /**
-     * Sets the display info that [setContent] uses to capture the content and size the player when
-     * it is called with only a composable.
+     * Sets the display info that [setContent] uses to capture the content and size the player.
      *
      * @param remoteCreationDisplayInfo display info used to capture the content and whose width and
      *   height in dp become the player size
@@ -86,10 +84,11 @@ internal constructor(internal val baseTester: RemoteBaseContentTester) {
                 remoteCreationDisplayInfo.heightDp.value,
             )
         )
+        updateBaseCreation()
     }
 
     /**
-     * Configures how [setContent] captures the content when it is called with only a composable.
+     * Configures how [setContent] captures the content.
      *
      * Each call replaces the whole creation configuration, so a parameter that is left out goes
      * back to its default.
@@ -117,13 +116,10 @@ internal constructor(internal val baseTester: RemoteBaseContentTester) {
                 onCoreDocumentCreated = onCoreDocumentCreated,
                 composableWrapper = composableWrapper,
             )
-        baseTester.markExplicitSetUp()
+        updateBaseCreation()
     }
 
-    /**
-     * Configures how [setContent] plays the content when it is called with only a composable. See
-     * [RemoteBaseContentTester.setUpPlayer].
-     */
+    /** Configures how [setContent] plays the content. See [RemoteBaseContentTester.setUpPlayer]. */
     public fun setUpPlayer(
         player: RemoteBaseContentTester.Player = DefaultContentPlayer,
         composableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = { it() },
@@ -137,12 +133,14 @@ internal constructor(internal val baseTester: RemoteBaseContentTester) {
      * [RemoteBaseContentTester.setContent].
      */
     public fun setContent(composable: @RemoteComposable @Composable () -> Unit) {
-        val configuredDisplayInfo =
-            checkNotNull(displayInfo) {
-                "setUpDisplayInfo must be called before setContent(composable)."
-            }
+        checkNotNull(displayInfo) { "setUpDisplayInfo must be called before setContent." }
+        baseTester.setContent(composable)
+    }
+
+    private fun updateBaseCreation() {
+        val configuredDisplayInfo = displayInfo ?: return
         val config = creationConfig
-        baseTester.setDefaultCreation(
+        baseTester.setUpCreation(
             creation =
                 DefaultContentCreation(
                     remoteCreationDisplayInfo = configuredDisplayInfo,
@@ -152,48 +150,6 @@ internal constructor(internal val baseTester: RemoteBaseContentTester) {
                 ),
             onCoreDocumentCreated = config.onCoreDocumentCreated,
             composableWrapper = config.composableWrapper,
-        )
-        baseTester.setContent(composable)
-    }
-
-    /**
-     * Captures and plays [composable] as the content of the test host.
-     *
-     * @throws IllegalStateException if any `setUp` function has been called
-     */
-    public fun setContent(
-        remoteCreationDisplayInfo: RemoteCreationDisplayInfo,
-        profile: Profile = RcPlatformProfiles.ANDROIDX,
-        writerEvents: RemoteWriterEvents = RemoteWriterEvents(),
-        clock: RemoteClock = RemoteClock.SYSTEM,
-        creationComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
-            it()
-        },
-        onCoreDocumentCreated: ((CoreDocument) -> Unit)? = null,
-        player: RemoteBaseContentTester.Player = DefaultContentPlayer,
-        playComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
-            it()
-        },
-        composable: @RemoteComposable @Composable () -> Unit,
-    ) {
-        baseTester.setContent(
-            creation =
-                DefaultContentCreation(
-                    remoteCreationDisplayInfo = remoteCreationDisplayInfo,
-                    profile = profile,
-                    writerEvents = writerEvents,
-                    clock = clock,
-                ),
-            creationComposableWrapper = creationComposableWrapper,
-            onCoreDocumentCreated = onCoreDocumentCreated,
-            player = player,
-            size =
-                Size(
-                    remoteCreationDisplayInfo.widthDp.value,
-                    remoteCreationDisplayInfo.heightDp.value,
-                ),
-            playComposableWrapper = playComposableWrapper,
-            composable = composable,
         )
     }
 }

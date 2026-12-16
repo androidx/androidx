@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.testing
 
+import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
@@ -50,9 +51,11 @@ class RemoteContentTesterTest {
 
     @Test
     fun remoteContentTester_withComposeTestRule_rendersAndCaptures() {
-        contentTester.setContent(
+        contentTester.setUpDisplayInfo(
             RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
-        ) {
+        )
+
+        contentTester.setContent {
             RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
         }
 
@@ -82,9 +85,29 @@ class RemoteContentTesterTest {
     }
 
     @Test
-    fun setContent_withConfiguredDisplayInfo_rendersAndCaptures() {
+    fun setUpDisplayInfo_calledDuringSetContent_throwsIllegalStateException() {
+        val displayInfo = RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
+        var callbackException: IllegalStateException? = null
+        contentTester.setUpDisplayInfo(displayInfo)
+        contentTester.setUpCreation(
+            onCoreDocumentCreated = {
+                callbackException = assertFailsWith { contentTester.setUpDisplayInfo(displayInfo) }
+            }
+        )
+
+        contentTester.setContent {
+            RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
+        }
+        contentTester.captureRootToImage()
+
+        assertThat(callbackException).hasMessageThat().contains("setUpDisplayInfo")
+    }
+
+    @Test
+    @Config(qualifiers = "420dpi")
+    fun setContent_withHighDensityDisplayInfo_playsAtLogicalDpSize() {
         contentTester.setUpDisplayInfo(
-            RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
+            RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 420)
         )
 
         contentTester.setContent {
@@ -98,81 +121,61 @@ class RemoteContentTesterTest {
     }
 
     @Test
-    fun setContent_parameterizedAfterSetUpDisplayInfo_throwsIllegalStateException() {
-        val displayInfo = RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
-        contentTester.setUpDisplayInfo(displayInfo)
-
-        val exception =
-            assertFailsWith<IllegalStateException> {
-                contentTester.setContent(displayInfo) {
-                    RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
-                }
-            }
-
-        assertThat(exception).hasMessageThat().contains("cannot be combined")
-    }
-
-    @Test
-    fun setContent_parameterizedAfterSetUpPlayer_throwsIllegalStateException() {
-        val displayInfo = RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
-        contentTester.setUpPlayer()
-
-        val exception =
-            assertFailsWith<IllegalStateException> {
-                contentTester.setContent(displayInfo) {
-                    RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
-                }
-            }
-
-        assertThat(exception).hasMessageThat().contains("cannot be combined")
-    }
-
-    @Test
-    fun setContent_parameterizedAfterSetUpCreation_throwsIllegalStateException() {
-        val displayInfo = RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
-        contentTester.setUpCreation()
-
-        val exception =
-            assertFailsWith<IllegalStateException> {
-                contentTester.setContent(displayInfo) {
-                    RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
-                }
-            }
-
-        assertThat(exception).hasMessageThat().contains("cannot be combined")
-    }
-
-    @Test
-    fun setUpDisplayInfo_calledDuringSetContent_throwsIllegalStateException() {
-        val displayInfo = RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
-        var callbackException: IllegalStateException? = null
-
-        contentTester.setContent(
-            remoteCreationDisplayInfo = displayInfo,
-            onCoreDocumentCreated = {
-                callbackException = assertFailsWith { contentTester.setUpDisplayInfo(displayInfo) }
+    fun setUpCreation_beforeSetUpDisplayInfo_appliesCreationConfig() {
+        var createdDocument: CoreDocument? = null
+        var wrapperInvoked = false
+        contentTester.setUpCreation(
+            onCoreDocumentCreated = { createdDocument = it },
+            composableWrapper = { content ->
+                wrapperInvoked = true
+                content()
             },
-        ) {
-            RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
-        }
-        contentTester.captureRootToImage()
+        )
+        contentTester.setUpDisplayInfo(
+            RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
+        )
 
-        assertThat(callbackException).hasMessageThat().contains("setUpDisplayInfo")
-    }
-
-    @Test
-    @Config(qualifiers = "420dpi")
-    fun setContent_withHighDensityDisplayInfo_playsAtLogicalDpSize() {
-        contentTester.setContent(
-            RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 420)
-        ) {
+        contentTester.setContent {
             RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Red.rc))
         }
 
         val bitmap = contentTester.captureRootToImage().asAndroidBitmap()
+        assertThat(wrapperInvoked).isTrue()
+        assertThat(createdDocument).isNotNull()
         assertThat(bitmap.width).isEqualTo(120)
         assertThat(bitmap.height).isEqualTo(80)
         assertThat(bitmap.getPixel(60, 40)).isEqualTo(Color.Red.toArgb())
+    }
+
+    @Test
+    fun setUpDisplayInfo_afterSetUpCreation_preservesCreationConfigAndUpdatesDisplayInfo() {
+        var createdDocument: CoreDocument? = null
+        var wrapperInvoked = false
+        contentTester.setUpDisplayInfo(
+            RemoteCreationDisplayInfo(width = 60, height = 40, densityDpi = 160)
+        )
+        contentTester.setUpCreation(
+            onCoreDocumentCreated = { createdDocument = it },
+            composableWrapper = { content ->
+                wrapperInvoked = true
+                content()
+            },
+        )
+        contentTester.setUpDisplayInfo(
+            RemoteCreationDisplayInfo(width = 140, height = 90, densityDpi = 160)
+        )
+
+        contentTester.setContent {
+            RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Green.rc))
+        }
+
+        val bitmap = contentTester.captureRootToImage().asAndroidBitmap()
+        assertThat(wrapperInvoked).isTrue()
+        assertThat(createdDocument?.width).isEqualTo(140)
+        assertThat(createdDocument?.height).isEqualTo(90)
+        assertThat(bitmap.width).isEqualTo(140)
+        assertThat(bitmap.height).isEqualTo(90)
+        assertThat(bitmap.getPixel(70, 45)).isEqualTo(Color.Green.toArgb())
     }
 }
 
@@ -184,8 +187,11 @@ class RemoteContentTesterCustomActivityTest {
     @Test
     fun remoteContentTester_withCustomActivityRule_rendersAndCaptures() {
         val tester = RemoteContentTester(composeTestRule)
+        tester.setUpDisplayInfo(
+            RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)
+        )
 
-        tester.setContent(RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160)) {
+        tester.setContent {
             RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Magenta.rc))
         }
 
@@ -203,8 +209,11 @@ class RemoteContentTesterV2Test {
     @Test
     fun remoteContentTester_withComposeUiTest_rendersAndCaptures() = runComposeUiTest {
         val tester = RemoteContentTester(this)
+        tester.setUpDisplayInfo(
+            RemoteCreationDisplayInfo(width = 115, height = 75, densityDpi = 160)
+        )
 
-        tester.setContent(RemoteCreationDisplayInfo(width = 115, height = 75, densityDpi = 160)) {
+        tester.setContent {
             RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Green.rc))
         }
 

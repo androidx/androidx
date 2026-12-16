@@ -53,8 +53,6 @@ private constructor(internal val remoteBaseContentTestRule: RemoteBaseContentTes
     /** [ComposeContentTestRule] used by this [TestRule]. */
     public val composeTestRule: ComposeContentTestRule = remoteBaseContentTestRule.composeTestRule
 
-    internal val tester: RemoteContentTester = RemoteContentTester(composeTestRule)
-
     override fun apply(base: Statement, description: Description): Statement =
         remoteBaseContentTestRule.apply(base, description)
 
@@ -73,17 +71,17 @@ private constructor(internal val remoteBaseContentTestRule: RemoteBaseContentTes
         },
         composable: @RemoteComposable @Composable () -> Unit,
     ) {
-        tester.setContent(
-            remoteCreationDisplayInfo = remoteCreationDisplayInfo,
+        val tester = RemoteContentTester(composeTestRule)
+        tester.setUpCreation(
             profile = profile,
             writerEvents = writerEvents,
             clock = clock,
-            creationComposableWrapper = creationComposableWrapper,
             onCoreDocumentCreated = onCoreDocumentCreated,
-            player = player,
-            playComposableWrapper = playComposableWrapper,
-            composable = composable,
+            composableWrapper = creationComposableWrapper,
         )
+        tester.setUpDisplayInfo(remoteCreationDisplayInfo)
+        tester.setUpPlayer(player = player, composableWrapper = playComposableWrapper)
+        tester.setContent(composable)
     }
 }
 
@@ -93,4 +91,5 @@ private constructor(internal val remoteBaseContentTestRule: RemoteBaseContentTes
  * @return The captured hierarchy rendering as an image.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public fun RemoteContentTestRule.captureRootToImage(): ImageBitmap = tester.captureRootToImage()
+public fun RemoteContentTestRule.captureRootToImage(): ImageBitmap =
+    composeTestRule.captureRootNodeToImage()

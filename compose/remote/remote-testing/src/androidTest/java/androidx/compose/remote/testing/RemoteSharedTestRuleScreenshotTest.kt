@@ -62,7 +62,8 @@ class RemoteSharedTestRuleScreenshotTest {
 
     @Test
     fun content() {
-        remoteContentTester.setContent(createRemoteCreationDisplayInfo(context)) {
+        remoteContentTester.setUpDisplayInfo(createRemoteCreationDisplayInfo(context))
+        remoteContentTester.setContent {
             val text = remember { MutableRemoteString("Initial") }
             RemoteBox(
                 modifier = RemoteModifier.fillMaxSize().background(Color.White.rc),
