@@ -79,5 +79,6 @@ androidx {
     inceptionYear = "2021"
     description = "Navigation Compose Hilt Integration"
     samples(project(":hilt:hilt-navigation-compose-samples"))
+    kotlinTarget = KotlinTarget.KOTLIN_2_3
 }
 

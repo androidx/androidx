@@ -482,6 +482,7 @@
             <trusting group="com.squareup.wire"/>
          </trusted-key>
          <trusted-key id="95115197C5227C0887299D000F9FE62F88E938D8" group="com.google.dagger"/>
+         <trusted-key id="97C1ED6ABAA8AADC75F49FAFF8AA8FC31B5A274B" group="com.google.dagger"/>
          <trusted-key id="98465301A4939C0279F2E847D89D05374952262B" group="org.jetbrains.dokka"/>
          <trusted-key id="998AF0E2B935996F5CEBD56B9B1FDA9F3C062231">
             <trusting group="org.apache"/>
