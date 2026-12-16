@@ -41,7 +41,7 @@ import kotlin.reflect.KProperty
 /**
  * Return a new [MutableState] initialized with the passed in [value]
  *
- * The MutableState class is a single value holder whose reads and writes are observed by Compose.
+ * The [MutableState] class is a single value holder whose reads and writes are observed by Compose.
  * Additionally, writes to it are transacted as part of the [Snapshot] system.
  *
  * @param value the initial value for the [MutableState]

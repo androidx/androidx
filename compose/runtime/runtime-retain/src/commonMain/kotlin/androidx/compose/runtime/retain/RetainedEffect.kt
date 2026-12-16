@@ -113,7 +113,7 @@ private const val RetainedEffectNoParamError =
  *
  * A [RetainedEffect]'s _key_ is a value that defines the identity of the [RetainedEffect]. If a
  * [RetainedEffect] is recomposed with different keys, a new effect will be created and the previous
- * effect will be retired. If the current RetainedValuesStore is not retaining exited values, the
+ * effect will be retired. If the current [RetainedValuesStore] is not retaining exited values, the
  * retirement happens before the new effect is started. Otherwise, the prior instance of the effect
  * will continue to be retained for possible restoration until the scope stops retaining exited
  * values.
@@ -161,7 +161,7 @@ public fun RetainedEffect(key1: Any?, effect: RetainedEffectScope.() -> Retained
  *
  * A [RetainedEffect]'s _key_ is a value that defines the identity of the [RetainedEffect]. If a
  * [RetainedEffect] is recomposed with different keys, a new effect will be created and the previous
- * effect will be retired. If the current RetainedValuesStore is not retaining exited values, the
+ * effect will be retired. If the current [RetainedValuesStore] is not retaining exited values, the
  * retirement happens before the new effect is started. Otherwise, the prior instance of the effect
  * will continue to be retained for possible restoration until the scope stops retaining exited
  * values.
@@ -213,7 +213,7 @@ public fun RetainedEffect(
  *
  * A [RetainedEffect]'s _key_ is a value that defines the identity of the [RetainedEffect]. If a
  * [RetainedEffect] is recomposed with different keys, a new effect will be created and the previous
- * effect will be retired. If the current RetainedValuesStore is not retaining exited values, the
+ * effect will be retired. If the current [RetainedValuesStore] is not retaining exited values, the
  * retirement happens before the new effect is started. Otherwise, the prior instance of the effect
  * will continue to be retained for possible restoration until the scope stops retaining exited
  * values.
@@ -265,7 +265,7 @@ public fun RetainedEffect(
  *
  * A [RetainedEffect]'s _key_ is a value that defines the identity of the [RetainedEffect]. If a
  * [RetainedEffect] is recomposed with different keys, a new effect will be created and the previous
- * effect will be retired. If the current RetainedValuesStore is not retaining exited values, the
+ * effect will be retired. If the current [RetainedValuesStore] is not retaining exited values, the
  * retirement happens before the new effect is started. Otherwise, the prior instance of the effect
  * will continue to be retained for possible restoration until the scope stops retaining exited
  * values.

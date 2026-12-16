@@ -28,8 +28,8 @@ package androidx.compose.runtime.retain
  * whether, how, and for how long retained values should be stored after they leave the composition.
  *
  * The general pattern for retention is as follows:
- * 1. The RetainedValuesStore receives a call to [onContentExitComposition] signaling that the owned
- *    content is about to be removed.
+ * 1. The [RetainedValuesStore] receives a call to [onContentExitComposition] signaling that the
+ *    owned content is about to be removed.
  * 2. Transient content removal begins. The content is recomposed, removed from the hierarchy, and
  *    remembered values are forgotten. Values remembered by [retain] leave the composition but are
  *    not yet released. Every value returned by [retain] will be passed as an argument to

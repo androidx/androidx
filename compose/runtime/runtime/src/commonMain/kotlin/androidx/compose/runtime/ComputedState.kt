@@ -87,7 +87,7 @@ private class ComputedSnapshotState<T>(
  * means that invalidations triggered by reads in a [computedStateOf] will conditionally invalidate
  * the body of the composable based on whether the new result of [calculation] is different from the
  * last value read at that point. It's considered an error to use [neverEqualPolicy] with
- * [computedStateOf], as this defeats all skipping behavior provided by using a ComputedState.
+ * [computedStateOf], as this defeats all skipping behavior provided by using a [ComputedState].
  *
  * A [ComputedState][computedStateOf] should be preferred over a [DerivedState][derivedStateOf] when
  * you don't need the caching behavior that `DerivedState` provides.

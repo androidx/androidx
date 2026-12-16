@@ -23,9 +23,9 @@ package androidx.compose.runtime
  * compiler plugin.
  *
  * The [description] value can be used to supply a string that is used to describe the group of
- * composable function instead of applier parameter of the [ComposableTarget]. See UiComposable and
- * VectorComposable for examples. If no description is provided, the fully-qualified name of the
- * marked annotation is used instead.
+ * composable function instead of applier parameter of the [ComposableTarget]. See `UiComposable`
+ * and `VectorComposable` for examples. If no description is provided, the fully-qualified name of
+ * the marked annotation is used instead.
  */
 @Retention(AnnotationRetention.BINARY)
 @Target(AnnotationTarget.ANNOTATION_CLASS)

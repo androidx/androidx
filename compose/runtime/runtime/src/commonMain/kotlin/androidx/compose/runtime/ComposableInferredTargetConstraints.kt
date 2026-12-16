@@ -29,9 +29,9 @@ package androidx.compose.runtime
  *
  * For example, a function that has:
  * 1) a body and a single lambda parameter that expect the same applier, where that applier is only
- *    allowed to have the name "WComposable" or "XComposable"
- * 2) a return type that is a lambda whose body expects an applier that has the name "YComposable"
- *    or "ZComposable"
+ *    allowed to have the name "`WComposable`" or "`XComposable`"
+ * 2) a return type that is a lambda whose body expects an applier that has the name "`YComposable`"
+ *    or "`ZComposable`"
  *
  * would have the following annotations added to it by the compiler plugin:
  * ```
