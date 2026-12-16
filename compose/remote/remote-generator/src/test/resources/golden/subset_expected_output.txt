@@ -8100,7 +8100,7 @@ from dataclasses import dataclass, field
 import enum
 import math
 import struct
-from typing import ClassVar, Dict, List, Optional, Type
+from typing import ClassVar, Dict, List, Optional, Type, Union
 
 
 class OpCode(enum.IntEnum):
@@ -8131,13 +8131,62 @@ class OpCode(enum.IntEnum):
 
 class Operation:
     """Base class for all RemoteCompose operations."""
-    op_code: ClassVar[OpCode]
+    op_code: ClassVar[int]
 
     def write(self, buffer: WireBuffer) -> None:
         raise NotImplementedError
 
     def read_fields(self, buffer: WireBuffer) -> None:
         raise NotImplementedError
+
+
+class ExtensionOperation(Operation):
+    EXTENSION_NAMESPACE: ClassVar[str]
+    @property
+    def vendor_id(self) -> int: return type(self).op_code >> 16
+    @property
+    def local_id(self) -> int: return type(self).op_code & 0xFFFF
+    def write_payload(self, buffer: WireBuffer) -> None: raise NotImplementedError
+    def write(self, buffer: WireBuffer) -> None:
+        op_code = type(self).op_code
+        if not WireBuffer.is_valid_extended_opcode(op_code):
+            raise ValueError(f"Invalid extended opcode: 0x{op_code:X}")
+        buffer.write_opcode(op_code)
+        self.write_payload(buffer)
+
+class ExtensionModule:
+    VENDOR_ID: ClassVar[int]
+    NAMESPACE: ClassVar[str]
+    VERSION: ClassVar[int] = 1
+    @classmethod
+    def read_operation(
+        cls, op_code: int, buffer: WireBuffer
+    ) -> Optional[ExtensionOperation]:
+        raise NotImplementedError
+
+ExtensionModuleLike = Union[ExtensionModule, Type[ExtensionModule]]
+
+class ExtensionRegistry:
+    def __init__(self) -> None: self._modules: Dict[int, ExtensionModuleLike] = {}
+    @classmethod
+    def of(cls, *modules: ExtensionModuleLike) -> ExtensionRegistry:
+        reg = cls()
+        for m in modules: reg.register(m)
+        return reg
+    def register(self, module: ExtensionModuleLike) -> ExtensionRegistry:
+        vid = module.VENDOR_ID
+        if not (0x0001 <= vid <= 0x7FFE):
+            raise ValueError(f"Invalid extension vendorId: 0x{vid:04X}")
+        if vid in self._modules:
+            raise ValueError(f"Duplicate extension vendorId: 0x{vid:04X}")
+        self._modules[vid] = module
+        return self
+    def has_vendor(self, vendor_id: int) -> bool: return vendor_id in self._modules
+    def read_operation(
+        self, op_code: int, buffer: WireBuffer
+    ) -> Optional[ExtensionOperation]:
+        m = self._modules.get(op_code >> 16)
+        return m.read_operation(op_code, buffer) if m is not None else None
 
 
 class WireBuffer:
@@ -8206,6 +8255,27 @@ class WireBuffer:
         val = struct.unpack_from(">B", self._buffer, self._index)[0]
         self._index += 1
         return val
+
+    @staticmethod
+    def is_valid_extended_opcode(op_code: int) -> bool:
+        return 256 <= op_code < 0x7FFF0000 and (
+            (op_code >> 16) == 0 or (op_code & 0xFFFF) != 0
+        )
+    def read_opcode(self) -> int:
+        first = self.read_byte()
+        if first != 0xFF: return first
+        if self.remaining() < 4:
+            raise EOFError("WireBuffer underflow reading extended opcode")
+        op_code = self.read_int() & 0xFFFFFFFF
+        if not self.is_valid_extended_opcode(op_code):
+            raise ValueError(f"Invalid extended opcode: 0x{op_code:X}")
+        return op_code
+    def write_opcode(self, op_code: int) -> None:
+        if 0 <= op_code < 0xFF: self.write_byte(op_code); return
+        if not self.is_valid_extended_opcode(op_code):
+            raise ValueError(f"Invalid extended opcode: 0x{op_code:X}")
+        self.write_byte(0xFF)
+        self.write_int(op_code)
 
     def write_short(self, val: int) -> None:
         self._ensure_capacity(2)
@@ -8427,7 +8497,7 @@ class Header(Operation):
         self.capabilities = buffer.read_long()
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         buffer.write_int(self.major_version)
         buffer.write_int(self.minor_version)
         buffer.write_int(self.patch_version)
@@ -8450,7 +8520,7 @@ class DrawCircle(Operation):
         self.radius = buffer.read_nan_id()
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         buffer.write_nan_id(self.center_x)
         buffer.write_nan_id(self.center_y)
         buffer.write_nan_id(self.radius)
@@ -8485,7 +8555,7 @@ class FloatExpression(Operation):
         self.animation_spec = [buffer.read_nan_id() for _ in range(_animation_spec_count)]
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         buffer.write_int(self.id)
         expression_length = len(self.expression)
         animation_length = len(self.animation_spec)
@@ -8528,7 +8598,7 @@ class BitmapData(Operation):
         return (((self.height_and_encoding & 0xFFFFFFFF) >> 16) & 0xFFFF)
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         buffer.write_int(self.image_id)
         buffer.write_int(self.width_and_type)
         buffer.write_int(self.height_and_encoding)
@@ -8547,7 +8617,7 @@ class TextData(Operation):
         self.text = buffer.read_utf8(4000)
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         buffer.write_int(self.text_id)
         buffer.write_utf8(self.text)
 
@@ -8582,7 +8652,7 @@ class BitmapFontData(Operation):
             self.kerning_table = []
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         buffer.write_int(self.id)
         num_glyphs = len(self.glyphs)
         version = (1 if len(self.kerning_table) > 0 else 0)
@@ -8618,7 +8688,7 @@ class TimeAttribute(Operation):
         self.args = [buffer.read_int() for _ in range(_args_count)]
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         buffer.write_int(self.id)
         buffer.write_int(self.time_id)
         buffer.write_short(self.type)
@@ -8650,7 +8720,7 @@ class ConditionalOperations(Operation):
         self.var_b = buffer.read_nan_id()
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         buffer.write_byte(self.type)
         buffer.write_nan_id(self.var_a)
         buffer.write_nan_id(self.var_b)
@@ -8679,7 +8749,7 @@ class BitmapTextMeasure(Operation):
         self.type = buffer.read_int()
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         has_glyph_spacing = (1 if self.glyph_spacing is not None else 0)
         buffer.write_int((((((self.id & 0x7FFFFFFF)) | (((has_glyph_spacing & 0x1) << 31))) & 0xFFFFFFFF) - 0x100000000 if ((((self.id & 0x7FFFFFFF)) | (((has_glyph_spacing & 0x1) << 31))) & 0xFFFFFFFF) >= 0x80000000 else ((((self.id & 0x7FFFFFFF)) | (((has_glyph_spacing & 0x1) << 31))) & 0xFFFFFFFF)))
         if has_glyph_spacing != 0:
@@ -8700,7 +8770,7 @@ class ContainerEnd(Operation):
         pass
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
 
 
 @dataclass
@@ -8735,7 +8805,7 @@ class TextStyle(Operation):
                 raise ValueError(f"Unknown sparse parameter ID: {_param_id}")
 
     def write(self, buffer: WireBuffer) -> None:
-        buffer.write_byte(self.op_code.value)
+        buffer.write_byte(int(self.op_code))
         _sparse_count = 0
         if self.id is not None:
             _sparse_count += 1
@@ -8791,8 +8861,8 @@ class RemoteDocument:
     operations: List[Operation] = field(default_factory=list)
 
     @classmethod
-    def load(cls, data: bytes, max_operations: int = MAX_OPERATION_COUNT) -> RemoteDocument:
-        return cls._load_impl(data, max_operations, False, 0, 0)
+    def load(cls, data: bytes, max_operations: int = MAX_OPERATION_COUNT, extensions: Optional[ExtensionRegistry] = None) -> RemoteDocument:
+        return cls._load_impl(data, max_operations, False, 0, 0, extensions)
 
     @classmethod
     def load_for_player(
@@ -8801,8 +8871,9 @@ class RemoteDocument:
         player_api_level: int,
         player_profiles: int = 0,
         max_operations: int = MAX_OPERATION_COUNT,
+        extensions: Optional[ExtensionRegistry] = None,
     ) -> RemoteDocument:
-        return cls._load_impl(data, max_operations, True, player_api_level, player_profiles)
+        return cls._load_impl(data, max_operations, True, player_api_level, player_profiles, extensions)
 
     @classmethod
     def _load_impl(
@@ -8812,6 +8883,7 @@ class RemoteDocument:
         evaluate_skip: bool,
         player_api_level: int,
         player_profiles: int,
+        extensions: Optional[ExtensionRegistry] = None,
     ) -> RemoteDocument:
         buffer = WireBuffer.from_bytes(data)
         doc = cls()
@@ -8873,7 +8945,28 @@ class RemoteDocument:
         while buffer.available():
             if len(doc.operations) >= max_operations:
                 raise ValueError(f"Operation count exceeds limit {max_operations}")
-            op_byte = buffer.read_byte()
+            op_byte = buffer.read_opcode()
+            if op_byte >= 256:
+                ext = (
+                    extensions.read_operation(op_byte, buffer)
+                    if extensions is not None
+                    else None
+                )
+                if ext is None:
+                    vid = op_byte >> 16
+                    lid = op_byte & 0xFFFF
+                    if extensions is not None and extensions.has_vendor(vid):
+                        raise ValueError(
+                            f"Unknown local_id {lid} for registered extension "
+                            f"vendor 0x{vid:04X} (opcode 0x{op_byte:X})"
+                        )
+                    raise ValueError(
+                        f"Unregistered extension opcode 0x{op_byte:X} "
+                        f"(vendor_id=0x{vid:04X}, local_id={lid}); register via "
+                        "ExtensionRegistry.of(...)"
+                    )
+                doc.operations.append(ext)
+                continue
             try:
                 op_code = OpCode(op_byte)
             except ValueError:

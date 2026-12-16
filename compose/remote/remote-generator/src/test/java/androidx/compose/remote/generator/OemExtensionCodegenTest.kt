@@ -20,6 +20,7 @@ import androidx.compose.remote.generator.RemoteSerializationCodeGenerator as Gen
 import androidx.compose.remote.generator.codegen.CodegenExprUtils
 import androidx.compose.remote.generator.codegen.CppGenerator
 import androidx.compose.remote.generator.codegen.KotlinGenerator
+import androidx.compose.remote.generator.codegen.PythonGenerator
 import androidx.kruth.assertThat
 import androidx.kruth.assertWithMessage
 import java.io.File
@@ -699,6 +700,129 @@ class OemExtensionCodegenTest {
             .isEqualTo(4)
         val cxx = findCppCompiler().also { assumeNotNull("C++ compiler not found", it) }!!
         withTempDir("oem-cpp") { dir -> buildAndRunCppSample(dir, cxx, File(dir, "doc.bin")) }
+    }
+
+    // endregion
+
+    // region Section 4: Python 3
+
+    @Test
+    fun python_roundTripAndValidation() {
+        val py = findOnPath("python3").also { assumeNotNull("python3 not found", it) }!!
+        withTempDir("oem-py") { dir ->
+            val pyGen = PythonGenerator(coreSubset("Header", "DrawCircle", "ContainerEnd"))
+            File(dir, "remote_compose.py").writeText(pyGen.generate())
+            File(dir, "acme_operations.py").writeText(pyGen.generateExtension(acme))
+            File(dir, "check.py")
+                .writeText(
+                    """
+                    from remote_compose import (
+                        DrawCircle,
+                        ExtensionOperation,
+                        ExtensionRegistry,
+                        RemoteDocument,
+                        WireBuffer,
+                    )
+                    from acme_operations import (
+                        AcmeBegin,
+                        AcmeEnd,
+                        AcmeExtensionModule,
+                        AcmePing,
+                        AcmePoint,
+                        AcmeRich,
+                    )
+                    assert (
+                        chr(34) * 3 in (AcmePing.__doc__ or '')
+                        and (AcmePing.__doc__ or '').endswith('\\')
+                    )
+                    assert (
+                        AcmePing.op_code == 0x12340001
+                        and AcmePing().op_code == 0x12340001
+                        and not hasattr(ExtensionRegistry, 'EMPTY')
+                    )
+                    doc = RemoteDocument(width=100, height=200)
+                    doc.operations = [
+                        DrawCircle(center_x=1.0, center_y=2.0, radius=3.0), AcmePing(),
+                        AcmeRich(
+                            id=10, target=20, comp_id=30, mut_id=40, s=-3, b=7, l=99, f=1.5,
+                            flag=True, label='hi', blob=b'\x01\x02\x03', val_or_id=2.5,
+                            tint=0x11223344, pt=AcmePoint(1.0, 2.0), ints=[4, 5], shorts=[6],
+                            floats=[7.5], var_floats=[8.5], n=2, counted=[8, 9],
+                            pts=[AcmePoint(3.0, 4.0)],
+                        ),
+                        AcmeBegin(tag=5), AcmeEnd(),
+                    ]
+                    data = doc.save(); reg = ExtensionRegistry.of(AcmeExtensionModule)
+                    assert len(RemoteDocument.load(data, extensions=reg).operations) == 5
+                    assert RemoteDocument.load(data, extensions=reg).save() == data
+                    assert len(
+                        RemoteDocument.load(
+                            data,
+                            extensions=ExtensionRegistry.of(AcmeExtensionModule()),
+                        ).operations
+                    ) == 5
+                    try: RemoteDocument.load(data); raise AssertionError('expected ValueError')
+                    except ValueError as e: assert 'ExtensionRegistry.of' in str(e)
+                    wb = WireBuffer()
+                    wb.write_bytes(RemoteDocument().save())
+                    wb.write_opcode(0x12340099)
+                    try:
+                        RemoteDocument.load(wb.get_bytes(), extensions=reg)
+                        raise AssertionError('expected ValueError')
+                    except ValueError as e:
+                        assert (
+                            'Unknown local_id' in str(e)
+                            and 'ExtensionRegistry.of' not in str(e)
+                        )
+                    class BadOp(ExtensionOperation):
+                        op_code = 1; EXTENSION_NAMESPACE = 'com.acme.remote'
+                        def write_payload(self, buffer): pass
+                    try: BadOp().write(WireBuffer()); raise AssertionError('expected ValueError')
+                    except ValueError: pass
+                    for raw, exc in [
+                        (b'\xff\x01', EOFError),
+                        (b'\xff\x00\x00\x00\xff', ValueError),
+                        (b'\xff\x7f\xff\x00\x00', ValueError),
+                        (b'\xff\x12\x34\x00\x00', ValueError),
+                    ]:
+                        try:
+                            WireBuffer.from_bytes(raw).read_opcode()
+                            raise AssertionError('expected error')
+                        except exc:
+                            pass
+                    """
+                        .trimIndent()
+                )
+            runChecked(listOf(py, "check.py"), dir, "python3 run")
+        }
+    }
+
+    @Test
+    fun python_cppWireParity() {
+        val py = findOnPath("python3").also { assumeNotNull("python3 not found", it) }!!
+        val cxx = findCppCompiler().also { assumeNotNull("C++ compiler not found", it) }!!
+        withTempDir("oem-parity") { dir ->
+            val bin = File(dir, "doc.bin")
+            buildAndRunCppSample(dir, cxx, bin)
+            val pyGen = PythonGenerator(coreSubset("Header", "DrawCircle", "ContainerEnd"))
+            File(dir, "remote_compose.py").writeText(pyGen.generate())
+            File(dir, "acme_operations.py").writeText(pyGen.generateExtension(acme))
+            val script =
+                """
+                import sys; from pathlib import Path
+                from remote_compose import ExtensionRegistry, RemoteDocument
+                from acme_operations import AcmeExtensionModule
+                d = Path(sys.argv[1]).read_bytes()
+                assert (
+                    RemoteDocument.load(
+                        d, extensions=ExtensionRegistry.of(AcmeExtensionModule)
+                    ).save() == d
+                )
+                """
+                    .trimIndent()
+            File(dir, "parity.py").writeText(script)
+            runChecked(listOf(py, "parity.py", bin.absolutePath), dir, "cpp-py parity")
+        }
     }
 
     // endregion

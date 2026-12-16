@@ -21,6 +21,7 @@ import androidx.compose.remote.generator.DerivedExpr
 import androidx.compose.remote.generator.OperationSchema
 import androidx.compose.remote.generator.SchemaBitField
 import androidx.compose.remote.generator.SchemaConditionalSkip
+import androidx.compose.remote.generator.SchemaExtensionModule
 import androidx.compose.remote.generator.SchemaField
 import androidx.compose.remote.generator.SchemaOperation
 import androidx.compose.remote.generator.SchemaSparseParam
@@ -46,13 +47,13 @@ internal class PythonGenerator(private val schema: OperationSchema) {
         line("import enum")
         line("import math")
         line("import struct")
-        line("from typing import ClassVar, Dict, List, Optional, Type")
+        line("from typing import ClassVar, Dict, List, Optional, Type, Union")
         line()
         line()
         pyBlock("class OpCode(enum.IntEnum)") {
             line("${TQ}Operation wire identifiers for RemoteCompose.$TQ")
             for (op in schema.operations) {
-                val desc = op.description.replace("\n", " ").trim()
+                val desc = op.description.replace("\r", " ").replace("\n", " ").trim()
                 if (desc.isNotEmpty()) {
                     line("# $desc")
                 }
@@ -63,7 +64,7 @@ internal class PythonGenerator(private val schema: OperationSchema) {
         line()
         pyBlock("class Operation") {
             line("${TQ}Base class for all RemoteCompose operations.$TQ")
-            line("op_code: ClassVar[OpCode]")
+            line("op_code: ClassVar[int]")
             line()
             pyBlock("def write(self, buffer: WireBuffer) -> None") {
                 line("raise NotImplementedError")
@@ -73,6 +74,60 @@ internal class PythonGenerator(private val schema: OperationSchema) {
                 line("raise NotImplementedError")
             }
         }
+        line()
+        line()
+        line(
+            """
+            class ExtensionOperation(Operation):
+                EXTENSION_NAMESPACE: ClassVar[str]
+                @property
+                def vendor_id(self) -> int: return type(self).op_code >> 16
+                @property
+                def local_id(self) -> int: return type(self).op_code & 0xFFFF
+                def write_payload(self, buffer: WireBuffer) -> None: raise NotImplementedError
+                def write(self, buffer: WireBuffer) -> None:
+                    op_code = type(self).op_code
+                    if not WireBuffer.is_valid_extended_opcode(op_code):
+                        raise ValueError(f"Invalid extended opcode: 0x{op_code:X}")
+                    buffer.write_opcode(op_code)
+                    self.write_payload(buffer)
+
+            class ExtensionModule:
+                VENDOR_ID: ClassVar[int]
+                NAMESPACE: ClassVar[str]
+                VERSION: ClassVar[int] = 1
+                @classmethod
+                def read_operation(
+                    cls, op_code: int, buffer: WireBuffer
+                ) -> Optional[ExtensionOperation]:
+                    raise NotImplementedError
+
+            ExtensionModuleLike = Union[ExtensionModule, Type[ExtensionModule]]
+
+            class ExtensionRegistry:
+                def __init__(self) -> None: self._modules: Dict[int, ExtensionModuleLike] = {}
+                @classmethod
+                def of(cls, *modules: ExtensionModuleLike) -> ExtensionRegistry:
+                    reg = cls()
+                    for m in modules: reg.register(m)
+                    return reg
+                def register(self, module: ExtensionModuleLike) -> ExtensionRegistry:
+                    vid = module.VENDOR_ID
+                    if not (0x0001 <= vid <= 0x7FFE):
+                        raise ValueError(f"Invalid extension vendorId: 0x{vid:04X}")
+                    if vid in self._modules:
+                        raise ValueError(f"Duplicate extension vendorId: 0x{vid:04X}")
+                    self._modules[vid] = module
+                    return self
+                def has_vendor(self, vendor_id: int) -> bool: return vendor_id in self._modules
+                def read_operation(
+                    self, op_code: int, buffer: WireBuffer
+                ) -> Optional[ExtensionOperation]:
+                    m = self._modules.get(op_code >> 16)
+                    return m.read_operation(op_code, buffer) if m is not None else None
+            """
+                .trimIndent()
+        )
         line()
         line()
         emitWireBuffer(this)
@@ -187,6 +242,32 @@ internal class PythonGenerator(private val schema: OperationSchema) {
                 line("self._index += 1")
                 line("return val")
             }
+            line()
+            line(
+                """
+                @staticmethod
+                def is_valid_extended_opcode(op_code: int) -> bool:
+                    return 256 <= op_code < 0x7FFF0000 and (
+                        (op_code >> 16) == 0 or (op_code & 0xFFFF) != 0
+                    )
+                def read_opcode(self) -> int:
+                    first = self.read_byte()
+                    if first != 0xFF: return first
+                    if self.remaining() < 4:
+                        raise EOFError("WireBuffer underflow reading extended opcode")
+                    op_code = self.read_int() & 0xFFFFFFFF
+                    if not self.is_valid_extended_opcode(op_code):
+                        raise ValueError(f"Invalid extended opcode: 0x{op_code:X}")
+                    return op_code
+                def write_opcode(self, op_code: int) -> None:
+                    if 0 <= op_code < 0xFF: self.write_byte(op_code); return
+                    if not self.is_valid_extended_opcode(op_code):
+                        raise ValueError(f"Invalid extended opcode: 0x{op_code:X}")
+                    self.write_byte(0xFF)
+                    self.write_int(op_code)
+                """
+                    .trimIndent()
+            )
             line()
             pyBlock("def write_short(self, val: int) -> None") {
                 line("self._ensure_capacity(2)")
@@ -359,9 +440,10 @@ internal class PythonGenerator(private val schema: OperationSchema) {
             line()
             line("@classmethod")
             pyBlock(
-                "def load(cls, data: bytes, max_operations: int = MAX_OPERATION_COUNT) -> RemoteDocument"
+                "def load(cls, data: bytes, max_operations: int = MAX_OPERATION_COUNT, " +
+                    "extensions: Optional[ExtensionRegistry] = None) -> RemoteDocument"
             ) {
-                line("return cls._load_impl(data, max_operations, False, 0, 0)")
+                line("return cls._load_impl(data, max_operations, False, 0, 0, extensions)")
             }
             line()
             line("@classmethod")
@@ -375,10 +457,12 @@ internal class PythonGenerator(private val schema: OperationSchema) {
                 line("player_api_level: int,")
                 line("player_profiles: int = 0,")
                 line("max_operations: int = MAX_OPERATION_COUNT,")
+                line("extensions: Optional[ExtensionRegistry] = None,")
             }
             pyBlock(") -> RemoteDocument") {
                 line(
-                    "return cls._load_impl(data, max_operations, True, player_api_level, player_profiles)"
+                    "return cls._load_impl(data, max_operations, True, " +
+                        "player_api_level, player_profiles, extensions)"
                 )
             }
             line()
@@ -394,6 +478,7 @@ internal class PythonGenerator(private val schema: OperationSchema) {
                 line("evaluate_skip: bool,")
                 line("player_api_level: int,")
                 line("player_profiles: int,")
+                line("extensions: Optional[ExtensionRegistry] = None,")
             }
             pyBlock(") -> RemoteDocument") {
                 line("buffer = WireBuffer.from_bytes(data)")
@@ -471,7 +556,33 @@ internal class PythonGenerator(private val schema: OperationSchema) {
                             "raise ValueError(f\"Operation count exceeds limit {max_operations}\")"
                         )
                     }
-                    line("op_byte = buffer.read_byte()")
+                    line("op_byte = buffer.read_opcode()")
+                    line(
+                        """
+                        if op_byte >= 256:
+                            ext = (
+                                extensions.read_operation(op_byte, buffer)
+                                if extensions is not None
+                                else None
+                            )
+                            if ext is None:
+                                vid = op_byte >> 16
+                                lid = op_byte & 0xFFFF
+                                if extensions is not None and extensions.has_vendor(vid):
+                                    raise ValueError(
+                                        f"Unknown local_id {lid} for registered extension "
+                                        f"vendor 0x{vid:04X} (opcode 0x{op_byte:X})"
+                                    )
+                                raise ValueError(
+                                    f"Unregistered extension opcode 0x{op_byte:X} "
+                                    f"(vendor_id=0x{vid:04X}, local_id={lid}); register via "
+                                    "ExtensionRegistry.of(...)"
+                                )
+                            doc.operations.append(ext)
+                            continue
+                        """
+                            .trimIndent()
+                    )
                     pyBlock("try") { line("op_code = OpCode(op_byte)") }
                     pyBlock("except ValueError") {
                         line(
@@ -518,7 +629,7 @@ internal class PythonGenerator(private val schema: OperationSchema) {
         val props = structDef.astProperties
         w.line("@dataclass")
         w.pyBlock("class ${structDef.name}") {
-            val desc = structDef.description.replace("\n", " ").trim()
+            val desc = cleanDoc(structDef.description)
             if (desc.isNotEmpty()) {
                 line("$TQ$desc$TQ")
             }
@@ -551,15 +662,18 @@ internal class PythonGenerator(private val schema: OperationSchema) {
         }
     }
 
-    private fun emitClass(w: CodeWriter, op: SchemaOperation) {
+    private fun emitClass(w: CodeWriter, op: SchemaOperation, extensionBase: String? = null) {
         val props = op.astProperties
         w.line("@dataclass")
-        w.pyBlock("class ${op.name}(Operation)") {
-            val desc = op.description.replace("\n", " ").trim()
+        w.pyBlock("class ${op.name}(${extensionBase ?: "Operation"})") {
+            val desc = cleanDoc(op.description)
             if (desc.isNotEmpty()) {
                 line("$TQ$desc$TQ")
             }
-            line("op_code: ClassVar[OpCode] = OpCode.${op.name}")
+            line(
+                if (extensionBase != null) "op_code: ClassVar[int] = ${hexInt(op.id)}"
+                else "op_code: ClassVar[OpCode] = OpCode.${op.name}"
+            )
             multiLang.emitPythonOpEnumConstants(this, op.fields)
             for (p in props) {
                 val fieldName = sanitizePythonIdentifier(p.name)
@@ -648,13 +762,14 @@ internal class PythonGenerator(private val schema: OperationSchema) {
                 }
                 line()
             }
-            pyBlock("def write(self, buffer: WireBuffer) -> None") {
+            val writeFn = if (extensionBase != null) "write_payload" else "write"
+            pyBlock("def $writeFn(self, buffer: WireBuffer) -> None") {
                 emitPyWriteBody(
                     this,
                     op.fields,
                     op.sparseParameters,
                     props,
-                    writeOpcode = true,
+                    writeOpcode = extensionBase == null,
                     sparseCountType = op.sparseCountType,
                     sparseKeyType = op.sparseKeyType,
                     conditionalSkip = op.conditionalSkip,
@@ -958,7 +1073,7 @@ internal class PythonGenerator(private val schema: OperationSchema) {
         conditionalSkip: SchemaConditionalSkip? = null,
     ) {
         if (writeOpcode) {
-            w.line("buffer.write_byte(self.op_code.value)")
+            w.line("buffer.write_byte(int(self.op_code))")
         } else if (fields.isEmpty() && sparseParameters.isNullOrEmpty()) {
             w.line("pass")
             return
@@ -1138,6 +1253,70 @@ internal class PythonGenerator(private val schema: OperationSchema) {
             "bytes" -> "buffer.write_buffer($varExpr)"
             else -> "$varExpr.write(buffer)"
         }
+
+    fun generateExtension(
+        module: SchemaExtensionModule,
+        coreModule: String = "remote_compose",
+    ): String = buildCode {
+        val scoped = PythonGenerator(module.asScopedSchema(schema))
+        val vendorHex = hexInt(module.vendorId)
+        val base = "${module.prefix}Operation"
+        val syms = listOf("ExtensionModule", "ExtensionOperation", "WireBuffer")
+        line(
+            """
+            # Generated by RemoteCompose Schema Codegen. DO NOT EDIT.
+            from __future__ import annotations
+            from dataclasses import dataclass, field
+            from typing import ClassVar, Dict, List, Optional, Type
+            from $coreModule import ${syms.joinToString(", ")}
+            VENDOR_ID: int = $vendorHex
+            NAMESPACE: str = "${module.namespace}"
+            VERSION: int = ${module.version}
+            class $base(ExtensionOperation):
+                EXTENSION_NAMESPACE: ClassVar[str] = "${module.namespace}"
+            """
+                .trimIndent()
+        )
+        for (s in module.structs.values) scoped.emitAuxStruct(this, s)
+        for (op in module.operations) scoped.emitClass(this, op, base)
+        val entries = module.operations.joinToString(", ") { "${hexInt(it.id)}: ${it.name}" }
+        line(
+            """
+            class ${module.prefix}ExtensionModule(ExtensionModule):
+                VENDOR_ID: ClassVar[int] = $vendorHex
+                NAMESPACE: ClassVar[str] = "${module.namespace}"
+                VERSION: ClassVar[int] = ${module.version}
+                OPERATION_REGISTRY: ClassVar[Dict[int, Type[$base]]] = {$entries}
+                @classmethod
+                def read_operation(
+                    cls, op_code: int, buffer: WireBuffer
+                ) -> Optional[ExtensionOperation]:
+                    op_cls = cls.OPERATION_REGISTRY.get(op_code)
+                    if op_cls is None: return None
+                    op = op_cls()
+                    op.read_fields(buffer)
+                    return op
+            """
+                .trimIndent()
+        )
+    }
+
+    private fun escapePythonDocstring(s: String): String {
+        val escaped = s.replace("\\", "\\\\").replace(TQ, "\\\"\\\"\\\"")
+        return if (
+            escaped.endsWith("\"") &&
+                escaped.dropLast(1).takeLastWhile { it == '\\' }.length % 2 == 0
+        ) {
+            escaped.dropLast(1) + "\\\""
+        } else {
+            escaped
+        }
+    }
+
+    private fun cleanDoc(s: String): String =
+        escapePythonDocstring(s.replace("\r", " ").replace("\n", " ").trim())
+
+    private fun hexInt(v: Int): String = "0x" + v.toUInt().toString(16).uppercase()
 
     companion object {
         private const val TQ = "\"\"\""
