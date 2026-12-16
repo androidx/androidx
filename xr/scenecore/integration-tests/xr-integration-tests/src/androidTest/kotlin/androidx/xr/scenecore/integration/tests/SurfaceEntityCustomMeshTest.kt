@@ -535,13 +535,13 @@ class SurfaceEntityCustomMeshTest {
 
         override fun close() {
             mediaPlayerRef.getAndSet(null)?.let { player ->
-                runCatching { player.setSurface(null) }
-                runCatching {
+                val _ = runCatching { player.setSurface(null) }
+                val _ = runCatching {
                     if (player.isPlaying) {
                         player.stop()
                     }
                 }
-                runCatching { player.release() }
+                val _ = runCatching { player.release() }
             }
         }
     }
