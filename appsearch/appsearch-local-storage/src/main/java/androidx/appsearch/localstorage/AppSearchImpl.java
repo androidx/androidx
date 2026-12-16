@@ -94,6 +94,7 @@ import androidx.appsearch.localstorage.visibilitystore.VisibilityStore;
 import androidx.appsearch.localstorage.visibilitystore.VisibilityUtil;
 import androidx.appsearch.observer.DocumentChangeInfo;
 import androidx.appsearch.observer.DocumentChangeRecord;
+import androidx.appsearch.observer.DocumentChangeResponse.CompletenessRecord;
 import androidx.appsearch.observer.DocumentChangeResponse;
 import androidx.appsearch.observer.ObserverCallback;
 import androidx.appsearch.observer.ObserverSpec;
@@ -232,6 +233,13 @@ public final class AppSearchImpl implements Closeable {
 
     @VisibleForTesting
     static final PersistType.@NonNull Code DEFAULT_PERSIST_TYPE = PersistType.Code.RECOVERY_PROOF;
+
+    /**
+     * The value Icing sets {@code DocumentChangeResponseProto.deletion_cutoff_timestamp_ms} to if
+     * no deletions in the requested time range are missing.
+     */
+    @VisibleForTesting
+    static final long NO_MISSING_DELETIONS_CUTOFF_TIMESTAMP_MILLIS = Long.MIN_VALUE;
 
     /** A GetResultSpec that uses projection to skip all properties. */
     private static final GetResultSpecProto GET_RESULT_SPEC_NO_PROPERTIES =
@@ -5796,7 +5804,9 @@ public final class AppSearchImpl implements Closeable {
                 // into Icing here. There is nothing the caller can see, so return an empty
                 // response that preserves the caller's position.
                 return new DocumentChangeResponse(
-                        Collections.emptyList(), /*hasMoreChanges=*/ false, paginationToken);
+                        Collections.emptyList(), /*hasMoreChanges=*/ false, paginationToken,
+                        new CompletenessRecord(CompletenessRecord.COMPLETENESS_RECORD_COMPLETE,
+                                /*deletionCutoffTimestampMillis=*/ 0));
             }
 
             GetDocumentChangesRequestProto request = GetDocumentChangesRequestProto.newBuilder()
@@ -5918,8 +5928,21 @@ public final class AppSearchImpl implements Closeable {
                         ? new OfflineObserverPaginationToken(
                                 responseProto.getNextPageToken().getLastSyncTimestampMs())
                         : requestPaginationToken;
+        // Icing always sets the deletion cutoff, and sets it to
+        // NO_MISSING_DELETIONS_CUTOFF_TIMESTAMP_MILLIS if no deletions are missing. Any other
+        // value, including the default of an unset field, is treated as incomplete so that a
+        // missing cutoff can't be mistaken for a complete response.
+        long deletionCutoffTimestampMillis = responseProto.getDeletionCutoffTimestampMs();
+        CompletenessRecord completenessRecord =
+                deletionCutoffTimestampMillis == NO_MISSING_DELETIONS_CUTOFF_TIMESTAMP_MILLIS
+                        ? new CompletenessRecord(CompletenessRecord.COMPLETENESS_RECORD_COMPLETE,
+                                /*deletionCutoffTimestampMillis=*/ 0)
+                        : new CompletenessRecord(
+                                CompletenessRecord.COMPLETENESS_RECORD_DELETIONS_INCOMPLETE,
+                                deletionCutoffTimestampMillis);
         return new DocumentChangeResponse(
-                documentChangeRecords, responseProto.getHasMoreChanges(), nextPaginationToken);
+                documentChangeRecords, responseProto.getHasMoreChanges(), nextPaginationToken,
+                completenessRecord);
     }
 
     /**
