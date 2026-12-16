@@ -26,13 +26,14 @@ internal object UserInfo {
         get() {
             // UserHandle does not have public api but it's parcelable so we can read through that.
             val parcel = Parcel.obtain()
-            Process.myUserHandle().writeToParcel(parcel, 0)
-            parcel.setDataPosition(0)
-            return parcel.readInt()
+            return try {
+                Process.myUserHandle().writeToParcel(parcel, 0)
+                parcel.setDataPosition(0)
+                parcel.readInt()
+            } finally {
+                parcel.recycle()
+            }
         }
-
-    val isNonPrimaryUser: Boolean
-        get() = currentUserId > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     val isUnsupportedNonPrimaryUser: Boolean
         get() = currentUserId > 0 && Build.VERSION.SDK_INT == Build.VERSION_CODES.R
