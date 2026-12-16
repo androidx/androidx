@@ -892,14 +892,12 @@ package androidx.compose.material3 {
   @SuppressCompatibility @androidx.compose.material3.ExperimentalMaterial3Api public final class ComposeMaterial3Flags {
     property public boolean isCheckboxStylingFixEnabled;
     property public boolean isDockedSearchBarMatchCollapsedWidthEnabled;
-    property public boolean isExpressiveListItemHeightBasedOnTextLinesFixEnabled;
     property public boolean isPrecisionPointerComponentSizingEnabled;
     property public boolean isSnackbarStylingFixEnabled;
     property public boolean isTabIndicatorOffsetNodeEnabled;
     field public static final androidx.compose.material3.ComposeMaterial3Flags INSTANCE;
     field public static boolean isCheckboxStylingFixEnabled;
     field public static boolean isDockedSearchBarMatchCollapsedWidthEnabled;
-    field public static boolean isExpressiveListItemHeightBasedOnTextLinesFixEnabled;
     field public static boolean isPrecisionPointerComponentSizingEnabled;
     field public static boolean isSnackbarStylingFixEnabled;
     field public static boolean isTabIndicatorOffsetNodeEnabled;

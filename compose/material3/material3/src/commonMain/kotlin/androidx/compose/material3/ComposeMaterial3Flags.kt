@@ -66,20 +66,6 @@ public object ComposeMaterial3Flags {
     public var isPrecisionPointerComponentSizingEnabled: Boolean = false
 
     /**
-     * This flag affects overloads of [ListItem] and [SegmentedListItem] that use expressive
-     * styling.
-     *
-     * When true (default), list item minimum height will depend on the lines of text in its
-     * content.
-     *
-     * When false, the number of lines in a list item has no effect on its minimum height.
-     */
-    // TODO: b/524205564
-    @field:Suppress("MutableBareField")
-    @JvmField
-    public var isExpressiveListItemHeightBasedOnTextLinesFixEnabled: Boolean = true
-
-    /**
      * Whether to use Modifier.Node instead of Modifier.composed in
      * TabRowDefaults.tabIndicatorOffset(TabPosition).
      */
