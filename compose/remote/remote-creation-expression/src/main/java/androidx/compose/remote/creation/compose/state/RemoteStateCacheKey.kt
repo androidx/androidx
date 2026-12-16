@@ -26,6 +26,7 @@ import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationSta
 import androidx.compose.remote.creation.compose.layout.RemoteComponentToken
 import androidx.compose.runtime.Immutable
 import java.lang.ref.WeakReference
+import java.util.IdentityHashMap
 import kotlin.math.floor as mathFloor
 import kotlin.reflect.KClass
 
@@ -180,20 +181,32 @@ internal const val FLAG_HAS_STATE_ID: Int = 1 shl 4
 /**
  * Traverses this [RemoteStateCacheKey] DAG using the provided [visitor].
  *
+ * Memoizes visited nodes by [RemoteStateCacheKey] object identity ([IdentityHashMap]) so shared DAG
+ * sub-expressions are visited once while distinct [RemoteValue] instances with equal raw cache keys
+ * (such as different value types, mutabilities, or enum classes sharing an ID or name) never
+ * collide.
+ *
  * @param visitor The visitor that inspects each node.
- * @param memo A memoization map to ensure shared DAG nodes are visited once.
  * @return The result of visiting this node.
  */
-internal fun <R> RemoteStateCacheKey.accept(
+internal fun <R> RemoteStateCacheKey.accept(visitor: RemoteStateVisitor<R>): R {
+    if (args.isEmpty()) {
+        val state = (this as? BaseRemoteStateCacheKey)?.getState()
+        return visitor.visit(this, state, emptyList())
+    }
+    return acceptInternal(visitor, IdentityHashMap())
+}
+
+private fun <R> RemoteStateCacheKey.acceptInternal(
     visitor: RemoteStateVisitor<R>,
-    memo: MutableMap<RemoteStateCacheKey, R> = mutableMapOf(),
+    memo: IdentityHashMap<RemoteStateCacheKey, R>,
 ): R {
     memo[this]?.let {
         return it
     }
     val visitedArgs = ArrayList<R>(args.size)
     for (i in 0 until args.size) {
-        visitedArgs.add(args[i].accept(visitor, memo))
+        visitedArgs.add(args[i].acceptInternal(visitor, memo))
     }
     val state = (this as? BaseRemoteStateCacheKey)?.getState()
     val result = visitor.visit(this, state, visitedArgs)

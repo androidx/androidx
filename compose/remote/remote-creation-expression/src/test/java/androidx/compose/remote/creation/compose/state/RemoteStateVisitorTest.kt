@@ -17,6 +17,7 @@
 package androidx.compose.remote.creation.compose.state
 
 import androidx.compose.remote.core.operations.Utils
+import androidx.compose.remote.document.RemoteBitmapId
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -590,6 +591,11 @@ class RemoteStateVisitorTest {
         Second,
     }
 
+    enum class OtherTestEnum {
+        Alpha,
+        Beta,
+    }
+
     @Test
     fun testRemoteEnumToString_reconstruction() {
         val namedInt = RemoteInt.createNamedRemoteInt("enum_ord", 0)
@@ -908,5 +914,438 @@ class RemoteStateVisitorTest {
         val replacedDirect = directWrapped.replaceNamedVariables(mapOf(backingInt to 1.ri))
         assertThat(replacedDirect.hasConstantValue).isTrue()
         assertThat(replacedDirect.constantValue).isEqualTo(TestEnum.Second)
+    }
+
+    @Test
+    fun testTransform_sameIdKeyUsedAsBothFloatAndInt() {
+        val floatLeaf = RemoteFloat.createForId(Utils.asNan(42))
+        val intLeaf = RemoteInt.createForId(42L + 0x100000000L)
+        val expr = floatLeaf + (intLeaf and 1.ri).toRemoteFloat()
+
+        val remapped = expr.transform { node ->
+            val key = node.cacheKey
+            if (key is RemoteStateIdKey && key.id == 42) {
+                when (node) {
+                    is RemoteFloat -> RemoteFloat.createForId(Utils.asNan(99))
+                    is RemoteInt -> RemoteInt.createForId(99L + 0x100000000L)
+                    else -> null
+                }
+            } else {
+                null
+            }
+        }
+
+        assertThat(remapped.cacheKey.toDebugString())
+            .isEqualTo("context:#99 + (context:#99 and 1).toRemoteFloat()")
+    }
+
+    @Test
+    fun testTransform_sameNamedKeyUsedAsBothBooleanAndInt() {
+        val flag = RemoteBoolean.createNamedRemoteBoolean("flag", false)
+        val other = RemoteBoolean.createNamedRemoteBoolean("other", true)
+        val expr = flag.select(1f.rf, 2f.rf) + (flag.intValue and 3.ri).toRemoteFloat()
+
+        val transformed = expr.transform { node -> if (node == flag) other else null }
+
+        assertThat(transformed.cacheKey.toDebugString())
+            .isEqualTo("(user:other ? 1.0 : 2.0) + (user:flag and 3).toRemoteFloat()")
+    }
+
+    @Test
+    fun testTransform_repeatedSameTypeIdLeafVisitedOnce() {
+        val x = RemoteFloat.createForId(Utils.asNan(42))
+        val expr = sin(x) * cos(x)
+        var visits = 0
+
+        val transformed = expr.transform { node ->
+            val key = node.cacheKey
+            if (key is RemoteStateIdKey && key.id == 42) {
+                visits++
+                RemoteFloat.createForId(Utils.asNan(99))
+            } else {
+                null
+            }
+        }
+
+        assertThat(visits).isEqualTo(1)
+        assertThat(transformed.cacheKey.toDebugString())
+            .isEqualTo("sin(context:#99) * cos(context:#99)")
+    }
+
+    @Test
+    fun testTransform_constantUrlUsedAsBothImageBitmapAndString() {
+        val url = "https://example.com/a.png"
+        val otherUrl = "https://example.com/b.png"
+        val img = RemoteImageBitmap(url)
+        val str = RemoteString(url)
+        val fallback = RemoteString.createNamedRemoteString("fallback", "fb")
+        val otherFallback = RemoteString.createNamedRemoteString("other_fb", "fb2")
+
+        // Order 1: RemoteImageBitmap(url) visited before RemoteString(url).
+        val imgFirst = selectIfGt(img.width, 0f.rf, str, fallback)
+        val imgFirstReplaced = imgFirst.transform { node ->
+            if (node == fallback) otherFallback else null
+        }
+        assertThat(imgFirstReplaced.cacheKey.toDebugString())
+            .isEqualTo("\"$url\".width > 0.0 ? \"$url\" : user:other_fb")
+
+        // Order 2: RemoteString(url) visited before RemoteImageBitmap(url).
+        val strFirst = str + selectIfGt(img.width, 0f.rf, ":ok".rs, fallback)
+        val strFirstReplaced = strFirst.transform { node ->
+            if (node == fallback) otherFallback else null
+        }
+        assertThat(strFirstReplaced.cacheKey.toDebugString())
+            .isEqualTo("\"$url\" + (\"$url\".width > 0.0 ? \":ok\" : user:other_fb)")
+
+        // Replacing only the bitmap leaves the same-URL RemoteString untouched, and vice versa.
+        val bitmapReplaced = imgFirst.transform { node ->
+            if (node == img) RemoteImageBitmap(otherUrl) else null
+        }
+        assertThat(bitmapReplaced.cacheKey.toDebugString())
+            .isEqualTo("\"$otherUrl\".width > 0.0 ? \"$url\" : user:fallback")
+
+        val stringReplaced = strFirst.transform { node ->
+            if (node == str) otherUrl.rs else null
+        }
+        assertThat(stringReplaced.cacheKey.toDebugString())
+            .isEqualTo("\"$otherUrl\" + (\"$url\".width > 0.0 ? \":ok\" : user:fallback)")
+    }
+
+    @Test
+    fun testTransform_polymorphicFloatArrayGetWithSameIdFloatAndInt() {
+        val arr = RemoteFloatArray(listOf(10f.rf, 20f.rf, 30f.rf))
+        val floatLeaf = RemoteFloat.createForId(Utils.asNan(42))
+        val intLeaf = RemoteInt.createForId(42L + 0x100000000L)
+
+        // Use a non-linear combination so construction-time additive peepholes do not collapse
+        // arr[floatLeaf] and arr[intLeaf] before transform() runs.
+        val direct = arr[floatLeaf] * arr[floatLeaf] + arr[intLeaf]
+        val foldedDirect = direct.transform { node ->
+            val key = node.cacheKey
+            if (key is RemoteStateIdKey && key.id == 42) {
+                when (node) {
+                    is RemoteFloat -> 0f.rf
+                    is RemoteInt -> 2.ri
+                    else -> null
+                }
+            } else {
+                null
+            }
+        }
+        assertThat(foldedDirect.hasConstantValue).isTrue()
+        assertThat(foldedDirect.constantValue).isEqualTo(130f)
+
+        // Nested operations above polymorphic ops must also remain distinct.
+        val floatPlusOne = arr[floatLeaf] + 1f.rf
+        val intPlusOne = arr[intLeaf] + 1f.rf
+        val nested = floatPlusOne * floatPlusOne + intPlusOne
+        val foldedNested = nested.transform { node ->
+            val key = node.cacheKey
+            if (key is RemoteStateIdKey && key.id == 42) {
+                when (node) {
+                    is RemoteFloat -> 0f.rf
+                    is RemoteInt -> 2.ri
+                    else -> null
+                }
+            } else {
+                null
+            }
+        }
+        assertThat(foldedNested.hasConstantValue).isTrue()
+        assertThat(foldedNested.constantValue).isEqualTo(152f)
+
+        val remapped = direct.transform { node ->
+            val key = node.cacheKey
+            if (key is RemoteStateIdKey && key.id == 42) {
+                when (node) {
+                    is RemoteFloat -> RemoteFloat.createForId(Utils.asNan(99))
+                    is RemoteInt -> RemoteInt.createForId(88L + 0x100000000L)
+                    else -> null
+                }
+            } else {
+                null
+            }
+        }
+        assertThat(remapped.cacheKey.toDebugString())
+            .isEqualTo(
+                "arrayOf(10.0, 20.0, 30.0)[context:#99] * " +
+                    "arrayOf(10.0, 20.0, 30.0)[context:#99] + " +
+                    "arrayOf(10.0, 20.0, 30.0)[context:#88]"
+            )
+    }
+
+    @Test
+    fun testTransform_polymorphicIntArrayGetWithSameIdFloatAndInt() {
+        val arr = RemoteIntArray(listOf(10.ri, 20.ri, 30.ri))
+        val floatLeaf = RemoteFloat.createForId(Utils.asNan(42))
+        val intLeaf = RemoteInt.createForId(42L + 0x100000000L)
+
+        val expr = arr[floatLeaf] * arr[floatLeaf] + arr[intLeaf]
+        val folded = expr.transform { node ->
+            val key = node.cacheKey
+            if (key is RemoteStateIdKey && key.id == 42) {
+                when (node) {
+                    is RemoteFloat -> 0f.rf
+                    is RemoteInt -> 2.ri
+                    else -> null
+                }
+            } else {
+                null
+            }
+        }
+
+        assertThat(folded.hasConstantValue).isTrue()
+        assertThat(folded.constantValue).isEqualTo(130)
+    }
+
+    @Test
+    fun testTransform_polymorphicStringSelectIfWithSameIdFloatAndInt() {
+        val fA = RemoteFloat.createForId(Utils.asNan(42))
+        val fB = RemoteFloat.createForId(Utils.asNan(43))
+        val iA = RemoteInt.createForId(42L + 0x100000000L)
+        val iB = RemoteInt.createForId(43L + 0x100000000L)
+
+        val expr =
+            selectIfLt(fA, fB, "lt".rs, "ge".rs) + ":".rs + selectIfLt(iA, iB, "lt".rs, "ge".rs)
+        val folded = expr.transform { node ->
+            val key = node.cacheKey as? RemoteStateIdKey ?: return@transform null
+            when {
+                key.id == 42 && node is RemoteFloat -> 1f.rf
+                key.id == 43 && node is RemoteFloat -> 2f.rf
+                key.id == 42 && node is RemoteInt -> 5.ri
+                key.id == 43 && node is RemoteInt -> 2.ri
+                else -> null
+            }
+        }
+
+        assertThat(folded.hasConstantValue).isTrue()
+        assertThat(folded.constantValue).isEqualTo("lt:ge")
+    }
+
+    @Test
+    fun testTransform_distinctEnumTypesSharingSameIdNameAndOperation() {
+        // 1. Distinct RemoteEnum types sharing a RemoteStateIdKey.
+        val idEnumA = RemoteEnum.createForId<TestEnum>(42)
+        val idEnumB = RemoteEnum.createForId<OtherTestEnum>(42)
+        val idExpr = idEnumA.toRemoteString() + ":".rs + idEnumB.toRemoteString()
+        val foldedId = idExpr.transform { node ->
+            when (node) {
+                idEnumA -> RemoteEnum(TestEnum.First)
+                idEnumB -> RemoteEnum(OtherTestEnum.Beta)
+                else -> null
+            }
+        }
+        assertThat(foldedId.hasConstantValue).isTrue()
+        assertThat(foldedId.constantValue).isEqualTo("First:Beta")
+
+        val idOrdinalExpr = idEnumA.ordinal * idEnumA.ordinal + idEnumB.ordinal
+        val foldedIdOrdinal = idOrdinalExpr.transform { node ->
+            when (node) {
+                idEnumA -> RemoteEnum(TestEnum.First)
+                idEnumB -> RemoteEnum(OtherTestEnum.Beta)
+                else -> null
+            }
+        }
+        assertThat(foldedIdOrdinal.hasConstantValue).isTrue()
+        assertThat(foldedIdOrdinal.constantValue).isEqualTo(1)
+
+        // 2. Distinct RemoteEnum types sharing a RemoteNamedCacheKey.
+        val namedEnumA = RemoteEnum.createNamedRemoteEnum("mode", TestEnum.First)
+        val namedEnumB = RemoteEnum.createNamedRemoteEnum("mode", OtherTestEnum.Alpha)
+        val namedExpr = namedEnumA.toRemoteString() + ":".rs + namedEnumB.toRemoteString()
+        val foldedNamed = namedExpr.transform { node ->
+            when (node) {
+                namedEnumA -> RemoteEnum(TestEnum.Second)
+                namedEnumB -> RemoteEnum(OtherTestEnum.Alpha)
+                else -> null
+            }
+        }
+        assertThat(foldedNamed.hasConstantValue).isTrue()
+        assertThat(foldedNamed.constantValue).isEqualTo("Second:Alpha")
+
+        // 3. Distinct RemoteEnum types sharing EnumOperationKey.RemoteEnum on the same operand.
+        val backingOrd = RemoteInt.createNamedRemoteInt("ord", 0)
+        val baseInt = backingOrd + 1.ri
+        val opEnumA = RemoteEnum(baseInt, TestEnum.entries)
+        val opEnumB = RemoteEnum(baseInt, OtherTestEnum.entries)
+        val opExpr = opEnumA.toRemoteString() + ":".rs + opEnumB.toRemoteString()
+        val foldedOp = opExpr.transform { node ->
+            when (node) {
+                opEnumA -> RemoteEnum(TestEnum.First)
+                backingOrd -> 0.ri
+                else -> null
+            }
+        }
+        assertThat(foldedOp.hasConstantValue).isTrue()
+        assertThat(foldedOp.constantValue).isEqualTo("First:Beta")
+    }
+
+    @Test
+    fun testTransform_mutableAndImmutableSameIdRemainDistinct() {
+        val mutableFloat = MutableRemoteFloat.createMutableForId(Utils.asNan(42))
+        val immutableFloat = RemoteFloat.createForId(Utils.asNan(42))
+        val expr = sin(mutableFloat) * sin(mutableFloat) + sin(immutableFloat)
+
+        var mutableVisits = 0
+        val remapped = expr.transform { node ->
+            if (node is MutableRemoteFloat) {
+                mutableVisits++
+                RemoteFloat.createForId(Utils.asNan(99))
+            } else {
+                null
+            }
+        }
+        assertThat(mutableVisits).isEqualTo(1)
+        assertThat(remapped.cacheKey.toDebugString())
+            .isEqualTo("sin(context:#99) * sin(context:#99) + sin(context:#42)")
+
+        // Replacing mutableFloat with immutableFloat (same ID, different mutability) must rebuild.
+        val pairExpr = sin(mutableFloat) + cos(immutableFloat)
+        val frozen = pairExpr.transform { node ->
+            if (node is MutableRemoteFloat) immutableFloat else null
+        }
+        val leftArg =
+            ((frozen.cacheKey as RemoteOperationCacheKey).args[0] as RemoteOperationCacheKey)
+                .args[0]
+                as BaseRemoteStateCacheKey
+        assertThat(leftArg.getState()).isNotInstanceOf(MutableRemoteValue::class.java)
+
+        // MutableRemote* vs immutable Remote* sharing a RemoteNamedCacheKey must remain distinct.
+        val immutableImg =
+            RemoteImageBitmap.createNamedRemoteImageBitmap("avatar", "https://example.com/a.png")
+        val mutableImg =
+            MutableRemoteImageBitmap(
+                constantValueOrNull = null,
+                cacheKey = RemoteNamedCacheKey(RemoteValue.Domain.User, "avatar"),
+            ) {
+                RemoteBitmapId(1)
+            }
+        val imgExpr = mutableImg.width * mutableImg.width + immutableImg.width
+        val remappedImg = imgExpr.transform { node ->
+            if (node is MutableRemoteImageBitmap) {
+                RemoteImageBitmap("https://example.com/mut.png")
+            } else {
+                null
+            }
+        }
+        assertThat(remappedImg.cacheKey.toDebugString())
+            .isEqualTo(
+                "\"https://example.com/mut.png\".width * \"https://example.com/mut.png\".width + " +
+                    "user:avatar.width"
+            )
+    }
+
+    @Test
+    fun testTransform_sharedOperationWithIdenticalChildTypesVisitedOnce() {
+        val x = RemoteFloat.createForId(Utils.asNan(42))
+        val sub = sin(x) + 1f.rf
+        val sharedInstanceExpr = sub * sub
+        var leafVisits = 0
+        var sinVisits = 0
+
+        val transformedShared = sharedInstanceExpr.transform { node ->
+            val key = node.cacheKey
+            if (key is RemoteStateIdKey && key.id == 42) {
+                leafVisits++
+                RemoteFloat.createForId(Utils.asNan(99))
+            } else if (key is RemoteOperationCacheKey && key.op == RemoteFloatOperationKey.Sin) {
+                sinVisits++
+                null
+            } else {
+                null
+            }
+        }
+        assertThat(leafVisits).isEqualTo(1)
+        assertThat(sinVisits).isEqualTo(1)
+        assertThat(transformedShared.cacheKey.toDebugString())
+            .isEqualTo("(sin(context:#99) + 1.0) * (sin(context:#99) + 1.0)")
+
+        // Separately constructed sub-expressions visit each distinct operation instance once while
+        // still visiting their shared leaf once.
+        val duplicateExpr = (sin(x) + 1f.rf) * (sin(x) + 1f.rf)
+        leafVisits = 0
+        sinVisits = 0
+        val transformedDuplicate = duplicateExpr.transform { node ->
+            val key = node.cacheKey
+            if (key is RemoteStateIdKey && key.id == 42) {
+                leafVisits++
+                RemoteFloat.createForId(Utils.asNan(99))
+            } else if (key is RemoteOperationCacheKey && key.op == RemoteFloatOperationKey.Sin) {
+                sinVisits++
+                null
+            } else {
+                null
+            }
+        }
+        assertThat(leafVisits).isEqualTo(1)
+        assertThat(sinVisits).isEqualTo(2)
+        assertThat(transformedDuplicate.cacheKey.toDebugString())
+            .isEqualTo("(sin(context:#99) + 1.0) * (sin(context:#99) + 1.0)")
+    }
+
+    @Test(timeout = 10_000)
+    fun testTransform_deepDiamondDagIsLinear() {
+        fun buildDiamond(depth: Int, leaf: RemoteFloat): RemoteFloat {
+            var cur = leaf
+            repeat(depth) { cur = sin(cur) + cos(cur) }
+            return cur
+        }
+
+        val leaf = RemoteFloat.createForId(Utils.asNan(42))
+        val diamond = buildDiamond(depth = 60, leaf = leaf)
+        var totalVisits = 0
+        var leafVisits = 0
+
+        val transformed = diamond.transform { node ->
+            totalVisits++
+            val key = node.cacheKey
+            if (key is RemoteStateIdKey && key.id == 42) {
+                leafVisits++
+                RemoteFloat.createForId(Utils.asNan(99))
+            } else {
+                null
+            }
+        }
+        assertThat(leafVisits).isEqualTo(1)
+        assertThat(totalVisits).isEqualTo(1 + 3 * 60)
+        assertThat(transformed).isNotSameInstanceAs(diamond)
+
+        // Two separately constructed diamonds sharing a leaf still traverse in linear time.
+        val d1 = buildDiamond(depth = 60, leaf = leaf)
+        val d2 = buildDiamond(depth = 60, leaf = leaf)
+        val combined = sin(d1) + cos(d2)
+        var combinedVisits = 0
+        val unchanged = combined.transform {
+            combinedVisits++
+            null
+        }
+        assertThat(combinedVisits).isEqualTo(1 + 2 * (3 * 60) + 3)
+        assertThat(unchanged).isSameInstanceAs(combined)
+    }
+
+    @Test
+    fun testTransform_positiveAndNegativeZeroConstantsRemainDistinct() {
+        val x = RemoteFloat.createNamedRemoteFloat("x", 1f)
+        val y = RemoteFloat.createNamedRemoteFloat("y", 1f)
+        val expr = selectIfGt(x, 1f.rf, 0f.rf, (-0f).rf)
+
+        var zeroVisits = 0
+        val transformed = expr.transform { node ->
+            when {
+                node == x -> y
+                node is RemoteFloat && node.constantValueOrNull == 0f -> {
+                    zeroVisits++
+                    null
+                }
+                else -> null
+            }
+        }
+
+        assertThat(zeroVisits).isEqualTo(2)
+        val opKey = transformed.cacheKey as RemoteOperationCacheKey
+        val trueConst = (opKey.args[2] as RemoteConstantCacheKey).value as Float
+        val falseConst = (opKey.args[3] as RemoteConstantCacheKey).value as Float
+        assertThat(trueConst.toRawBits()).isEqualTo(0f.toRawBits())
+        assertThat(falseConst.toRawBits()).isEqualTo((-0f).toRawBits())
     }
 }

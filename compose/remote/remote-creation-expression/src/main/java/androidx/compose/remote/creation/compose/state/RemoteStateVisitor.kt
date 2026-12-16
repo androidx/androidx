@@ -74,7 +74,11 @@ public fun <S : RemoteValue<*>> S.transform(
                         transform(node)
                             ?: if (key is RemoteNamedCacheKey && node is RemoteEnum<*>) {
                                 (transform(node.intValue) as? RemoteInt)?.let {
-                                    RemoteEnum(it, node.enumEntries)
+                                    if (it === node.intValue) {
+                                        node
+                                    } else {
+                                        RemoteEnum(it, node.enumEntries)
+                                    }
                                 }
                             } else {
                                 null
@@ -119,7 +123,15 @@ private fun hasArgsChanged(
     visited: List<RemoteValue<*>>,
 ): Boolean {
     for (i in 0 until original.size) {
-        if (visited[i].cacheKey != original[i]) return true
+        val orig = original[i]
+        val origState = (orig as? BaseRemoteStateCacheKey)?.getState()
+        val changed =
+            if (origState != null) {
+                visited[i] !== origState
+            } else {
+                visited[i].cacheKey != orig
+            }
+        if (changed) return true
     }
     return false
 }
