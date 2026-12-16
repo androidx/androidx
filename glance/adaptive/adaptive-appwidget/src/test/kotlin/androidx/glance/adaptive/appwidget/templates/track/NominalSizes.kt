@@ -16,7 +16,7 @@
 
 package androidx.glance.adaptive.appwidget.templates.track
 
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.WidthTier
 
@@ -40,5 +40,5 @@ private val NominalHeightDp =
     )
 
 /** The container size the design nominates for a cell of the breakpoint matrix. */
-internal fun nominalDimensions(width: WidthTier, height: HeightTier): Dimensions =
-    Dimensions(NominalWidthDp.getValue(width), NominalHeightDp.getValue(height))
+internal fun nominalDimensions(width: WidthTier, height: HeightTier): GlanceSurfaceSize =
+    GlanceSurfaceSize(NominalWidthDp.getValue(width), NominalHeightDp.getValue(height))

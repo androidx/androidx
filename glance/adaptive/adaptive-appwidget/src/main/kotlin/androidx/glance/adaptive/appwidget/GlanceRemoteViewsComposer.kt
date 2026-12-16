@@ -28,7 +28,7 @@ import androidx.collection.IntObjectMap
 import androidx.collection.MutableIntObjectMap
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurfaceDetector
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -45,8 +45,8 @@ import kotlinx.coroutines.CancellationException
  */
 internal data class RenderTarget(
     val surface: AppWidgetSurface,
-    val dimensions: Dimensions,
-    val sizes: List<Dimensions> = emptyList(),
+    val dimensions: GlanceSurfaceSize,
+    val sizes: List<GlanceSurfaceSize> = emptyList(),
 )
 
 /**
@@ -215,7 +215,7 @@ internal class GlanceRemoteViewsComposer(
     private suspend fun composeAt(
         data: GlanceAdaptiveTemplate,
         surface: AppWidgetSurface,
-        dimensions: Dimensions,
+        dimensions: GlanceSurfaceSize,
         widgetName: String?,
         appContext: Context,
     ): RemoteViews =
@@ -223,7 +223,7 @@ internal class GlanceRemoteViewsComposer(
             .toRemoteViews(appContext, dimensions)
 
     /** Reads the guaranteed minimum size the host reports for a placed instance, in dp. */
-    private fun hostReportedDimensions(options: Bundle): Dimensions {
+    private fun hostReportedDimensions(options: Bundle): GlanceSurfaceSize {
         return dimensionsOf(
             widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0),
             heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0),
@@ -237,7 +237,7 @@ internal class GlanceRemoteViewsComposer(
      * Returns an empty list before API 31 or when the host reports no usable size. Keeps at most
      * [MAX_SIZED_REMOTE_VIEWS] sizes, the most a size-mapped [RemoteViews] accepts.
      */
-    private fun hostReportedSizes(options: Bundle): List<Dimensions> {
+    private fun hostReportedSizes(options: Bundle): List<GlanceSurfaceSize> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return emptyList()
         val sizes =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -249,7 +249,7 @@ internal class GlanceRemoteViewsComposer(
                 @Suppress("DEPRECATION")
                 options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
             } ?: return emptyList()
-        val distinctSizes = LinkedHashSet<Dimensions>()
+        val distinctSizes = LinkedHashSet<GlanceSurfaceSize>()
         for (i in sizes.indices) {
             val dimensions =
                 dimensionsOf(
@@ -271,7 +271,7 @@ internal class GlanceRemoteViewsComposer(
      * placement dimensions, while resize bounds only apply after placement (where
      * [hostReportedDimensions] takes over).
      */
-    private fun declaredDimensions(providerInfo: AppWidgetProviderInfo): Dimensions {
+    private fun declaredDimensions(providerInfo: AppWidgetProviderInfo): GlanceSurfaceSize {
         val density = context.resources.displayMetrics.density
         if (density <= 0f) return UNSPECIFIED_DIMENSIONS
         return dimensionsOf(
@@ -282,20 +282,20 @@ internal class GlanceRemoteViewsComposer(
 
     companion object {
         /** Used whenever no usable container size is available. */
-        private val UNSPECIFIED_DIMENSIONS = Dimensions(0, 0)
+        private val UNSPECIFIED_DIMENSIONS = GlanceSurfaceSize(0, 0)
 
         /** Most sizes a size-mapped [RemoteViews] accepts. */
         private const val MAX_SIZED_REMOTE_VIEWS = 16
 
         /**
-         * Normalizes a resolved dp pair into [Dimensions].
+         * Normalizes a resolved dp pair into [GlanceSurfaceSize].
          *
          * Returns [UNSPECIFIED_DIMENSIONS] when either bound is missing or non-positive so
          * templates fall back to their most compact tier.
          */
-        private fun dimensionsOf(widthDp: Int, heightDp: Int): Dimensions =
+        private fun dimensionsOf(widthDp: Int, heightDp: Int): GlanceSurfaceSize =
             if (widthDp > 0 && heightDp > 0) {
-                Dimensions(widthDp = widthDp, heightDp = heightDp)
+                GlanceSurfaceSize(widthDp = widthDp, heightDp = heightDp)
             } else {
                 UNSPECIFIED_DIMENSIONS
             }

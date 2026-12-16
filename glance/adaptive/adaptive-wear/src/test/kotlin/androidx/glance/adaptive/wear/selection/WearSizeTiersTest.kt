@@ -16,7 +16,7 @@
 
 package androidx.glance.adaptive.wear.selection
 
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.selection.WidthTier
@@ -57,21 +57,21 @@ class WearSizeTiersTest {
         assertThat(smallW).isEqualTo(WidthTier.W2)
         assertThat(smallH).isEqualTo(HeightTier.H1)
 
-        val largeTiers = WearSizeTiers.from(Dimensions(195, 160), WearWidgetSurface.LARGE)
+        val largeTiers = WearSizeTiers.from(GlanceSurfaceSize(195, 160), WearWidgetSurface.LARGE)
         assertThat(largeTiers.width).isEqualTo(WidthTier.W2)
         assertThat(largeTiers.height).isEqualTo(HeightTier.H2)
 
-        val largeTiersExt = SizeTiers.from(Dimensions(195, 160), WearWidgetSurface.LARGE)
+        val largeTiersExt = SizeTiers.from(GlanceSurfaceSize(195, 160), WearWidgetSurface.LARGE)
         assertThat(largeTiersExt).isEqualTo(largeTiers)
 
         // Wear maps container types directly to Wear tiers, diverging from the mobile baseline:
         // 212x64dp is H0 on mobile but W2 x H1 on Wear Small, and 195x160dp is H3 on mobile but
         // W2 x H2 on Wear Large.
-        val smallBaseline = SizeTiers.from(Dimensions(212, 64))
+        val smallBaseline = SizeTiers.from(GlanceSurfaceSize(212, 64))
         assertThat(smallBaseline.width).isEqualTo(WidthTier.W2)
         assertThat(smallBaseline.height).isEqualTo(HeightTier.H0)
 
-        val largeBaseline = SizeTiers.from(Dimensions(195, 160))
+        val largeBaseline = SizeTiers.from(GlanceSurfaceSize(195, 160))
         assertThat(largeBaseline.width).isEqualTo(WidthTier.W2)
         assertThat(largeBaseline.height).isEqualTo(HeightTier.H3)
     }

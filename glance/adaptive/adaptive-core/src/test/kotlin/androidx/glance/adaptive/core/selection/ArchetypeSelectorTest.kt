@@ -30,7 +30,7 @@ class ArchetypeSelectorTest {
     }
 
     private fun placedSurface(widthDp: Int, heightDp: Int) =
-        TestSurface("test_surface", Dimensions(widthDp, heightDp))
+        TestSurface("test_surface", GlanceSurfaceSize(widthDp, heightDp))
 
     @Test
     fun select_resolvesFromDimensionsAndData() {

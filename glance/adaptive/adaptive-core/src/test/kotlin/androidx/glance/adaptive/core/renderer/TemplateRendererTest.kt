@@ -16,8 +16,8 @@
 
 package androidx.glance.adaptive.core.renderer
 
-import androidx.glance.adaptive.core.selection.Dimensions
 import androidx.glance.adaptive.core.selection.GlanceSurface
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.TestSurface
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import com.google.common.truth.Truth.assertThat
@@ -27,7 +27,7 @@ class TemplateRendererTest {
 
     private class TestTemplate(val title: String) : GlanceAdaptiveTemplate(templateId = 1)
 
-    private val testSurface = TestSurface("test_surface", Dimensions(200, 100))
+    private val testSurface = TestSurface("test_surface", GlanceSurfaceSize(200, 100))
 
     @Test
     fun render_receivesTemplateAndSurface() {

@@ -17,7 +17,7 @@
 package androidx.glance.adaptive.core.renderer
 
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.TestSurface
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import com.google.common.truth.Truth.assertThat
@@ -71,9 +71,19 @@ class TemplateRegistryTest {
     fun render_usesTheRegisteredRenderer() {
         registry.registerDefault(TestTemplate::class.java, renderer("default"))
 
-        assertThat(registry.render(TestTemplate("Run"), TestSurface("home", Dimensions(300, 100))))
+        assertThat(
+                registry.render(
+                    TestTemplate("Run"),
+                    TestSurface("home", GlanceSurfaceSize(300, 100)),
+                )
+            )
             .isEqualTo("default:Run:wide:home")
-        assertThat(registry.render(TestTemplate("Run"), TestSurface("lock", Dimensions(120, 50))))
+        assertThat(
+                registry.render(
+                    TestTemplate("Run"),
+                    TestSurface("lock", GlanceSurfaceSize(120, 50)),
+                )
+            )
             .isEqualTo("default:Run:narrow:lock")
     }
 
@@ -117,7 +127,12 @@ class TemplateRegistryTest {
     fun render_placedSurface_findsEntriesOfItsSurfaceConstant() {
         registry.registerDefault(TestTemplate::class.java, renderer("lock"), lock)
 
-        assertThat(registry.render(TestTemplate("Run"), TestSurface("lock", Dimensions(300, 100))))
+        assertThat(
+                registry.render(
+                    TestTemplate("Run"),
+                    TestSurface("lock", GlanceSurfaceSize(300, 100)),
+                )
+            )
             .isEqualTo("lock:Run:wide:lock")
     }
 
@@ -333,7 +348,7 @@ class TemplateRegistryTest {
                 registry.hasOverride(
                     "custom",
                     TestTemplate::class.java,
-                    TestSurface("lock", Dimensions(200, 100)),
+                    TestSurface("lock", GlanceSurfaceSize(200, 100)),
                 )
             )
             .isTrue()

@@ -19,7 +19,7 @@ package androidx.glance.adaptive.wear.templates.track
 import androidx.annotation.RestrictTo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.wear.core.ContainerInfo
@@ -105,14 +105,14 @@ internal constructor(
          * @param tiers Resolved container breakpoints.
          * @param containerType The host container type (e.g. [ContainerInfo.CONTAINER_TYPE_SMALL]
          *   or [ContainerInfo.CONTAINER_TYPE_LARGE]).
-         * @param dimensions Active container dimensions in dp, or `Dimensions(0, 0)` when
+         * @param dimensions Active container dimensions in dp, or `GlanceSurfaceSize(0, 0)` when
          *   unspecified.
          * @return The layout plan for that container.
          */
         public fun from(
             tiers: SizeTiers,
             containerType: Int = ContainerInfo.CONTAINER_TYPE_SMALL,
-            dimensions: Dimensions = Dimensions(0, 0),
+            dimensions: GlanceSurfaceSize = GlanceSurfaceSize(0, 0),
         ): WearTrackSlots {
             val isLarge =
                 tiers.height >= HeightTier.H2 || containerType != ContainerInfo.CONTAINER_TYPE_SMALL

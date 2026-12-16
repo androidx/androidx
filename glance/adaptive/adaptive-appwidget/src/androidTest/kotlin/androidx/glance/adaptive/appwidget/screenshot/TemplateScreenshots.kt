@@ -42,7 +42,7 @@ import androidx.glance.adaptive.appwidget.renderer.RemoteComposeRenderOutput
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.screenshot.AndroidXScreenshotTestRule
@@ -108,7 +108,7 @@ internal enum class TierSize(
 
     /** [surface] carrying this container's size. */
     val sizedSurface: AppWidgetSurface
-        get() = surface.withDimensions(Dimensions(widthDp, heightDp))
+        get() = surface.withDimensions(GlanceSurfaceSize(widthDp, heightDp))
 }
 
 private const val W1_DP = 88
@@ -144,7 +144,7 @@ internal fun <T : GlanceAdaptiveTemplate> renderTemplate(
         template = template,
         renderer = renderer,
         surface = surface,
-        dimensions = Dimensions(size.widthDp, size.heightDp),
+        dimensions = GlanceSurfaceSize(size.widthDp, size.heightDp),
         nightMode = nightMode,
         fontScale = fontScale,
     )
@@ -159,7 +159,7 @@ internal fun <T : GlanceAdaptiveTemplate> renderTemplate(
     template: T,
     renderer: TemplateRenderer<T, AppWidgetSurface, AppWidgetRenderOutput>,
     surface: AppWidgetSurface,
-    dimensions: Dimensions,
+    dimensions: GlanceSurfaceSize,
     nightMode: Boolean = false,
     fontScale: Float = 1f,
     @ColorInt backgroundColor: Int = Color.TRANSPARENT,
@@ -222,7 +222,7 @@ internal fun <T : GlanceAdaptiveTemplate> AndroidXScreenshotTestRule.assertTempl
     template: T,
     renderer: TemplateRenderer<T, AppWidgetSurface, AppWidgetRenderOutput>,
     surface: AppWidgetSurface,
-    dimensions: Dimensions,
+    dimensions: GlanceSurfaceSize,
     golden: String,
     nightMode: Boolean = false,
     fontScale: Float = 1f,

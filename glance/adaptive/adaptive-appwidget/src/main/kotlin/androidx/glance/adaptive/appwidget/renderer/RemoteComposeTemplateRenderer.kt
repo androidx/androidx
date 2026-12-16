@@ -31,8 +31,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.IntSize
 import androidx.glance.adaptive.core.renderer.ArchetypeRenderer
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
-import androidx.glance.adaptive.core.selection.Dimensions
 import androidx.glance.adaptive.core.selection.GlanceSurface
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import kotlin.math.roundToInt
 
@@ -51,7 +51,7 @@ internal class RemoteComposeRenderOutput(val content: @RemoteComposable @Composa
 
     override suspend fun toRemoteViews(
         context: Context,
-        dimensions: Dimensions,
+        dimensions: GlanceSurfaceSize,
     ): RemoteViews {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
             throw IllegalStateException(
@@ -73,7 +73,7 @@ internal class RemoteComposeRenderOutput(val content: @RemoteComposable @Composa
         @OptIn(ExperimentalRemoteCreationComposeApi::class)
         suspend fun composeRemoteCompose(
             context: Context,
-            dimensions: Dimensions,
+            dimensions: GlanceSurfaceSize,
             content: @RemoteComposable @Composable () -> Unit,
         ): RemoteViews {
             val captured =
@@ -111,7 +111,7 @@ internal class RemoteComposeRenderOutput(val content: @RemoteComposable @Composa
          */
         private fun creationDisplayInfo(
             context: Context,
-            dimensions: Dimensions,
+            dimensions: GlanceSurfaceSize,
         ): RemoteCreationDisplayInfo {
             if (dimensions.widthDp <= 0 || dimensions.heightDp <= 0) {
                 return RemoteCreationDisplayInfo(context)

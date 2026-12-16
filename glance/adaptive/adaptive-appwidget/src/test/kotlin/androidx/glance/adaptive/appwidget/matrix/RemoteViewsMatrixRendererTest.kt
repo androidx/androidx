@@ -45,7 +45,7 @@ import androidx.glance.adaptive.appwidget.templates.quickactions.QuickActionsMat
 import androidx.glance.adaptive.appwidget.templates.track.TrackMatrixSelector
 import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
 import androidx.glance.adaptive.core.action.GlanceAdaptiveActionCallback
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.slots.Badge
 import androidx.glance.adaptive.core.slots.ChartLabel
 import androidx.glance.adaptive.core.slots.ContainedRing
@@ -87,7 +87,7 @@ class RemoteViewsMatrixRendererTest {
     fun graph_allBarsHaveConsistentWidthAndFlushOuterEdges() {
         for (widthDp in listOf(176, 264, 348)) {
             for (heightDp in listOf(176, 264)) {
-                val root = render(fullCard(), Dimensions(widthDp, heightDp))
+                val root = render(fullCard(), GlanceSurfaceSize(widthDp, heightDp))
                 val barsRow =
                     root.findViewById<ViewGroup>(R.id.glance_adaptive_appwidget_remoteviews_bars)
                 assertThat(barsRow.childCount).isEqualTo(week.values.size)
@@ -125,7 +125,7 @@ class RemoteViewsMatrixRendererTest {
         val root =
             render(
                 MatrixCardContent(primary = TemplateText("11,056"), hero = captioned),
-                Dimensions(348, 264),
+                GlanceSurfaceSize(348, 264),
             )
 
         val startText =
@@ -173,7 +173,7 @@ class RemoteViewsMatrixRendererTest {
                     hero =
                         Graph(values = floatListOf(0.4f, 0.95f), endLabel = ChartLabel("13,843")),
                 ),
-                Dimensions(348, 264),
+                GlanceSurfaceSize(348, 264),
             )
 
         val startText =
@@ -193,7 +193,7 @@ class RemoteViewsMatrixRendererTest {
     @Test
     fun graph_tallestBarFillsFullAvailableHeightAboveLabel() {
         for (heightDp in listOf(176, 264)) {
-            val root = render(fullCard(), Dimensions(348, heightDp))
+            val root = render(fullCard(), GlanceSurfaceSize(348, heightDp))
             val barsRow =
                 root.findViewById<ViewGroup>(R.id.glance_adaptive_appwidget_remoteviews_bars)
             val lastColumn = barsRow.getChildAt(barsRow.childCount - 1)
@@ -215,7 +215,7 @@ class RemoteViewsMatrixRendererTest {
         val root =
             render(
                 MatrixCardContent(primary = TemplateText("6 / 8"), hero = water),
-                Dimensions(348, 176),
+                GlanceSurfaceSize(348, 176),
             )
         val barsRow = root.findViewById<ViewGroup>(R.id.glance_adaptive_appwidget_remoteviews_bars)
 
@@ -238,11 +238,11 @@ class RemoteViewsMatrixRendererTest {
 
     @Test
     fun actionRow_isShownWithActionsAndHiddenWithout() {
-        val withActions = render(fullCard(), Dimensions(348, 132))
+        val withActions = render(fullCard(), GlanceSurfaceSize(348, 132))
         assertThat(actionRow(withActions).visibility).isEqualTo(View.VISIBLE)
 
         val withoutActions =
-            render(MatrixCardContent(primary = TemplateText("11,056")), Dimensions(348, 132))
+            render(MatrixCardContent(primary = TemplateText("11,056")), GlanceSurfaceSize(348, 132))
         assertThat(actionRow(withoutActions).visibility).isEqualTo(View.GONE)
     }
 
@@ -253,7 +253,7 @@ class RemoteViewsMatrixRendererTest {
                 primary = TemplateText("11,056"),
                 actions = listOf(null, TemplateText("3,118 to go")),
             )
-        val row = actionRow(render(card, Dimensions(348, 132)))
+        val row = actionRow(render(card, GlanceSurfaceSize(348, 132)))
 
         // The empty first position keeps its spacer, so the value stays at the trailing edge.
         assertThat(row.childCount).isEqualTo(2)
@@ -262,12 +262,12 @@ class RemoteViewsMatrixRendererTest {
 
     @Test
     fun header_showsSecondaryTextOnlyWhenPresent() {
-        val withSecondary = render(fullCard(), Dimensions(348, 132))
+        val withSecondary = render(fullCard(), GlanceSurfaceSize(348, 132))
         assertThat(secondary(withSecondary).visibility).isEqualTo(View.VISIBLE)
         assertThat(secondary(withSecondary).text.toString()).isEqualTo("Steps")
 
         val withoutSecondary =
-            render(MatrixCardContent(primary = TemplateText("11,056")), Dimensions(348, 132))
+            render(MatrixCardContent(primary = TemplateText("11,056")), GlanceSurfaceSize(348, 132))
         assertThat(secondary(withoutSecondary).visibility).isEqualTo(View.GONE)
     }
 
@@ -280,7 +280,7 @@ class RemoteViewsMatrixRendererTest {
                     primary = TemplateText("11,056"),
                     secondary = TemplateText("Steps walked since midnight on all of your devices"),
                 ),
-                Dimensions(348, 132),
+                GlanceSurfaceSize(348, 132),
             )
 
         val primary =
@@ -295,7 +295,10 @@ class RemoteViewsMatrixRendererTest {
     @Test
     fun header_emptyPrimaryKeepsItsPlace() {
         val root =
-            render(MatrixCardContent(secondary = TemplateText("Steps")), Dimensions(348, 132))
+            render(
+                MatrixCardContent(secondary = TemplateText("Steps")),
+                GlanceSurfaceSize(348, 132),
+            )
 
         assertThat(
                 root
@@ -307,7 +310,7 @@ class RemoteViewsMatrixRendererTest {
 
     @Test
     fun card_withEverySlotEmptyDrawsOnlyItsBackground() {
-        val root = render(MatrixCardContent(), Dimensions(348, 176))
+        val root = render(MatrixCardContent(), GlanceSurfaceSize(348, 176))
 
         assertThat(
                 root
@@ -329,7 +332,7 @@ class RemoteViewsMatrixRendererTest {
         val root =
             render(
                 MatrixBulbContent(ContainedRing(progress = 0.5f, value = "42")),
-                Dimensions(88, 88),
+                GlanceSurfaceSize(88, 88),
             )
 
         assertThat(
@@ -363,7 +366,7 @@ class RemoteViewsMatrixRendererTest {
                         Badge("Z2", outlineColor = 0xFFFFE347.toInt()),
                     ),
             )
-        val dimensions = Dimensions(348, 264)
+        val dimensions = GlanceSurfaceSize(348, 264)
         val homeSurface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(dimensions)
         val homeRoot = render(TrackMatrixSelector.select(track, homeSurface), dimensions)
 
@@ -412,7 +415,8 @@ class RemoteViewsMatrixRendererTest {
 
     @Test
     fun card_isNotClickable() {
-        val root = render(MatrixCardContent(primary = TemplateText("11,056")), Dimensions(176, 88))
+        val root =
+            render(MatrixCardContent(primary = TemplateText("11,056")), GlanceSurfaceSize(176, 88))
 
         val card = root.findViewById<View>(android.R.id.background)
         assertThat(card.hasOnClickListeners()).isFalse()
@@ -455,7 +459,7 @@ class RemoteViewsMatrixRendererTest {
                     leadingSize = 24.dp,
                     primaryTextSize = 16.sp,
                 ),
-                Dimensions(348, 264),
+                GlanceSurfaceSize(348, 264),
             )
 
         val icon = root.findViewById<ImageView>(R.id.glance_adaptive_appwidget_remoteviews_icon)
@@ -474,7 +478,7 @@ class RemoteViewsMatrixRendererTest {
                     leadingSize = 56.dp,
                     primaryTextSize = 18.sp,
                 ),
-                Dimensions(348, 264),
+                GlanceSurfaceSize(348, 264),
             )
 
         val density = context.density
@@ -495,7 +499,7 @@ class RemoteViewsMatrixRendererTest {
                     padding = 0.dp,
                     leadingSize = 16.dp,
                 ),
-                Dimensions(168, 28),
+                GlanceSurfaceSize(168, 28),
             )
         assertThat(
                 strip.findViewById<View>(R.id.glance_adaptive_appwidget_remoteviews_icon_container)
@@ -514,7 +518,7 @@ class RemoteViewsMatrixRendererTest {
                     leadingSize = 24.dp,
                     primaryTextSize = 16.sp,
                 ),
-                Dimensions(348, 264),
+                GlanceSurfaceSize(348, 264),
             )
 
         val header = root.findViewById<View>(R.id.glance_adaptive_appwidget_remoteviews_slot_header)
@@ -532,7 +536,7 @@ class RemoteViewsMatrixRendererTest {
                     leadingSize = 40.dp,
                     primaryTextSize = 16.sp,
                 ),
-                Dimensions(348, 132),
+                GlanceSurfaceSize(348, 132),
             )
 
         val primary =
@@ -554,7 +558,7 @@ class RemoteViewsMatrixRendererTest {
                     leadingSize = 16.dp,
                     primaryTextSize = 14.sp,
                 ),
-                Dimensions(168, 28),
+                GlanceSurfaceSize(168, 28),
                 AppWidgetSurface.MOBILE_LOCK_SCREEN,
             )
 
@@ -566,7 +570,8 @@ class RemoteViewsMatrixRendererTest {
 
     @Test
     fun card_withoutHeaderStartsItsHeroAtThePadding() {
-        val root = render(MatrixCardContent(hero = week, padding = 12.dp), Dimensions(176, 176))
+        val root =
+            render(MatrixCardContent(hero = week, padding = 12.dp), GlanceSurfaceSize(176, 176))
 
         assertThat(
                 root.findViewById<View>(R.id.glance_adaptive_appwidget_remoteviews_slot_hero).top
@@ -579,7 +584,7 @@ class RemoteViewsMatrixRendererTest {
         val button = IconButton(GLYPH, "Start a run", RUN)
         val density = context.density
 
-        val large = render(MatrixBulbContent(button), Dimensions(88, 88))
+        val large = render(MatrixBulbContent(button), GlanceSurfaceSize(88, 88))
         val largeButton = iconButton(large)
         assertThat(iconButtonGlyph(large).maxWidth).isEqualTo(44f.dpToPx(density))
         // The circle is padded out from the glyph to the 88 dp diameter.
@@ -587,7 +592,7 @@ class RemoteViewsMatrixRendererTest {
             .isEqualTo(88f.dpToPx(density) - 44f.dpToPx(density))
         assertThat(largeButton.contentDescription.toString()).isEqualTo("Start a run")
 
-        val small = render(MatrixBulbContent(button), Dimensions(56, 56))
+        val small = render(MatrixBulbContent(button), GlanceSurfaceSize(56, 56))
         assertThat(iconButtonGlyph(small).maxWidth).isEqualTo(26f.dpToPx(density))
 
         largeButton.performClick()
@@ -607,7 +612,7 @@ class RemoteViewsMatrixRendererTest {
                     leadingSize = 56.dp,
                     primaryTextSize = 18.sp,
                 ),
-                Dimensions(264, 88),
+                GlanceSurfaceSize(264, 88),
             )
 
         val density = context.density
@@ -633,7 +638,8 @@ class RemoteViewsMatrixRendererTest {
 
     @Test
     fun header_withoutTrailingComponentHidesTheTrailingSlot() {
-        val root = render(MatrixCardContent(primary = TemplateText("11,056")), Dimensions(348, 132))
+        val root =
+            render(MatrixCardContent(primary = TemplateText("11,056")), GlanceSurfaceSize(348, 132))
 
         assertThat(
                 root
@@ -648,7 +654,7 @@ class RemoteViewsMatrixRendererTest {
         val root =
             render(
                 MatrixCardContent(trailing = IconButton(GLYPH, "Other workouts", RUN), hero = week),
-                Dimensions(348, 176),
+                GlanceSurfaceSize(348, 176),
             )
 
         assertThat(
@@ -662,7 +668,7 @@ class RemoteViewsMatrixRendererTest {
 
     @Test
     fun iconButton_withoutActionIsNotClickable() {
-        val root = render(MatrixBulbContent(IconButton(GLYPH, "Run")), Dimensions(88, 88))
+        val root = render(MatrixBulbContent(IconButton(GLYPH, "Run")), GlanceSurfaceSize(88, 88))
 
         assertThat(iconButton(root).isClickable).isFalse()
         assertThat(iconButton(root).hasOnClickListeners()).isFalse()
@@ -670,7 +676,7 @@ class RemoteViewsMatrixRendererTest {
 
     @Test
     fun forWidget_callbackTapIsDeliveredForTheWidget() {
-        val surface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(88, 88))
+        val surface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(88, 88))
         val content =
             MatrixBulbContent(
                 IconButton(GLYPH, "Run", GlanceAdaptiveAction.CallbackAction<NoOpCallback>())
@@ -695,7 +701,7 @@ class RemoteViewsMatrixRendererTest {
                 MatrixBulbContent(
                     IconButton(GLYPH, "Run", GlanceAdaptiveAction.CallbackAction<NoOpCallback>())
                 ),
-                Dimensions(88, 88),
+                GlanceSurfaceSize(88, 88),
             )
 
         assertThat(iconButton(root).isClickable).isFalse()
@@ -710,7 +716,7 @@ class RemoteViewsMatrixRendererTest {
                     primary = TemplateText("11,056"),
                     actions = listOf(TemplateText("1"), IconButton(GLYPH, "More", RUN)),
                 ),
-                Dimensions(348, 132),
+                GlanceSurfaceSize(348, 132),
             )
 
         val button = iconButton(root)
@@ -732,7 +738,7 @@ class RemoteViewsMatrixRendererTest {
                             rows = 2,
                         )
                 ),
-                Dimensions(264, 176),
+                GlanceSurfaceSize(264, 176),
             )
 
         val grid =
@@ -755,7 +761,7 @@ class RemoteViewsMatrixRendererTest {
                     hero = IconGrid(List(6) { IconTile(GLYPH, "Workout $it") }, 3, 2),
                     padding = 12.dp,
                 ),
-                Dimensions(264, 248),
+                GlanceSurfaceSize(264, 248),
             )
 
         val grid =
@@ -780,7 +786,8 @@ class RemoteViewsMatrixRendererTest {
 
     @Test
     fun iconGrid_cellFilledAgainOnAnUpdateShowsItsTile() {
-        val surface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(264, 176))
+        val surface =
+            AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 176))
         fun content(tiles: Int) =
             MatrixCardContent(hero = IconGrid(List(tiles) { IconTile(GLYPH, "Workout $it") }, 3, 2))
         val view =
@@ -805,7 +812,7 @@ class RemoteViewsMatrixRendererTest {
                 MatrixCardContent(
                     hero = IconGrid(listOf(IconTile(GLYPH, "Rachel", RUN)), columns = 1, rows = 1)
                 ),
-                Dimensions(176, 132),
+                GlanceSurfaceSize(176, 132),
             )
 
         val row =
@@ -838,7 +845,8 @@ class RemoteViewsMatrixRendererTest {
             )
         // The host may draw the widget taller than the size it reports, as a phone launcher does in
         // portrait; the rows fill the size it draws at.
-        val root = render(content, Dimensions(348, 200), drawnAt = Dimensions(348, 400))
+        val root =
+            render(content, GlanceSurfaceSize(348, 200), drawnAt = GlanceSurfaceSize(348, 400))
 
         val density = context.density
         val grid =
@@ -870,7 +878,7 @@ class RemoteViewsMatrixRendererTest {
                     hero = IconGrid(List(4) { IconTile(GLYPH, "Workout $it") }, 4, 1),
                     padding = 12.dp,
                 ),
-                Dimensions(348, 400),
+                GlanceSurfaceSize(348, 400),
             )
 
         val grid =
@@ -881,7 +889,7 @@ class RemoteViewsMatrixRendererTest {
 
     @Test
     fun iconGrid_tileBudgetsItsTextLinesAtTheDefaultFontScale() {
-        val tile = subtitledTileIn(Dimensions(176, 120))
+        val tile = subtitledTileIn(GlanceSurfaceSize(176, 120))
 
         // A 96 dp row leaves 52 dp beneath the glyph: 3 lines of 16 dp.
         assertThat(tileLabel(tile).maxLines).isEqualTo(2)
@@ -891,7 +899,7 @@ class RemoteViewsMatrixRendererTest {
     @Test
     @Config(fontScale = 2f)
     fun iconGrid_tileDropsTextLinesAtALargeFontScale() {
-        val tile = subtitledTileIn(Dimensions(176, 120))
+        val tile = subtitledTileIn(GlanceSurfaceSize(176, 120))
 
         // At twice the font size, the same 52 dp holds a single line of label.
         assertThat(tileLabel(tile).maxLines).isEqualTo(1)
@@ -920,7 +928,7 @@ class RemoteViewsMatrixRendererTest {
                             ),
                         padding = 12.dp,
                     ),
-                    Dimensions(176, heightDp),
+                    GlanceSurfaceSize(176, heightDp),
                 )
             return tile(
                 root.findViewById(R.id.glance_adaptive_appwidget_remoteviews_icon_grid_row),
@@ -976,7 +984,7 @@ class RemoteViewsMatrixRendererTest {
                             showLabels = false,
                         )
                 ),
-                Dimensions(176, 132),
+                GlanceSurfaceSize(176, 132),
             )
 
         val row =
@@ -1008,7 +1016,7 @@ class RemoteViewsMatrixRendererTest {
                             rows = 1,
                         )
                 ),
-                Dimensions(176, 132),
+                GlanceSurfaceSize(176, 132),
             )
 
         val row =
@@ -1033,7 +1041,7 @@ class RemoteViewsMatrixRendererTest {
                             rows = 1,
                         )
                 ),
-                Dimensions(176, 132),
+                GlanceSurfaceSize(176, 132),
                 AppWidgetSurface.MOBILE_LOCK_SCREEN,
             )
 
@@ -1050,7 +1058,7 @@ class RemoteViewsMatrixRendererTest {
                     primary = TemplateText("11,056"),
                     actions = listOf(Badge("Z2")),
                 ),
-                Dimensions(348, 132),
+                GlanceSurfaceSize(348, 132),
             )
 
         val badgeLabel =
@@ -1069,7 +1077,7 @@ class RemoteViewsMatrixRendererTest {
                     primary = TemplateText("11,056"),
                     actions = listOf(Badge("Z2", outlineColor = yellow)),
                 ),
-                Dimensions(348, 132),
+                GlanceSurfaceSize(348, 132),
             )
 
         assertThat(badgeOutline(root).colorFilter).isEqualTo(outlineFilter(yellow))
@@ -1106,7 +1114,7 @@ class RemoteViewsMatrixRendererTest {
         root.findViewById(R.id.glance_adaptive_appwidget_remoteviews_icon_button_glyph)
 
     /** The only tile of a one-tile grid with a subtitle, drawn in a 12 dp padded card. */
-    private fun subtitledTileIn(dimensions: Dimensions): View {
+    private fun subtitledTileIn(dimensions: GlanceSurfaceSize): View {
         val root =
             render(
                 MatrixCardContent(
@@ -1167,7 +1175,8 @@ class RemoteViewsMatrixRendererTest {
 
         // Reapplying a contained trailing button onto a card previously showing an uncontained
         // button replaces the dedicated uncontained layout cleanly on API 31+.
-        val surface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(264, 132))
+        val surface =
+            AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 132))
         val cardView =
             RemoteViewsMatrixRenderer.renderRemoteViews(
                     context,
@@ -1302,7 +1311,7 @@ class RemoteViewsMatrixRendererTest {
             )
 
         // At H1, an uncontained trailing button renders 40 x 24 dp around a 24 dp glyph.
-        val h1 = render(content, Dimensions(176, 88))
+        val h1 = render(content, GlanceSurfaceSize(176, 88))
         val h1Header = h1.findViewById<View>(R.id.glance_adaptive_appwidget_remoteviews_header_row)
         assertThat(h1Header.paddingLeft).isEqualTo(12f.dpToPx(density))
         assertThat(h1Header.paddingRight).isEqualTo(12f.dpToPx(density))
@@ -1314,7 +1323,7 @@ class RemoteViewsMatrixRendererTest {
         assertThat(h1Button.paddingTop + h1Button.paddingBottom).isEqualTo(0)
 
         // At H2+, an uncontained trailing button expands vertically to a 40 x 40 dp touch target.
-        val h2 = render(content, Dimensions(176, 132))
+        val h2 = render(content, GlanceSurfaceSize(176, 132))
         val h2Button = iconButton(h2)
         assertThat(h2Button.background).isNull()
         assertThat(iconButtonGlyph(h2).maxWidth).isEqualTo(24f.dpToPx(density))
@@ -1324,7 +1333,8 @@ class RemoteViewsMatrixRendererTest {
             .isEqualTo(40f.dpToPx(density) - 24f.dpToPx(density))
 
         // Reapplying an unpadded header resets horizontal padding on recycled API 31+ views.
-        val surface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(176, 132))
+        val surface =
+            AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 132))
         val view =
             RemoteViewsMatrixRenderer.renderRemoteViews(context, template, content, surface)
                 .apply(context, FrameLayout(context))
@@ -1351,7 +1361,7 @@ class RemoteViewsMatrixRendererTest {
                     compactHeader = true,
                     stackHeaderInNarrowWidth = false,
                 ),
-                Dimensions(88, 88),
+                GlanceSurfaceSize(88, 88),
             )
         val narrowButton = iconButton(narrow)
         assertThat(narrowButton.background).isNull()
@@ -1369,11 +1379,12 @@ class RemoteViewsMatrixRendererTest {
                 leading = Ring(progress = 0.78f, icon = GLYPH),
                 primary = TemplateText("11,056", sensitiveReplacement = "--"),
             )
-        val lockSurface = AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(Dimensions(176, 56))
+        val lockSurface =
+            AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(176, 56))
         val root =
             render(
                 TrackMatrixSelector.select(track, lockSurface),
-                Dimensions(176, 56),
+                GlanceSurfaceSize(176, 56),
                 surface = AppWidgetSurface.MOBILE_LOCK_SCREEN,
             )
 
@@ -1386,7 +1397,8 @@ class RemoteViewsMatrixRendererTest {
         assertThat(ring.bottom).isAtMost(header.height)
 
         // Resizing back to a nominal 88 dp home screen card restores the 56 dp header minHeight.
-        val homeSurface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(176, 88))
+        val homeSurface =
+            AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 88))
         RemoteViewsMatrixRenderer.renderRemoteViews(
                 context,
                 track,
@@ -1410,7 +1422,7 @@ class RemoteViewsMatrixRendererTest {
                     compactTrailingPill = true,
                     padding = 12.dp,
                 ),
-                Dimensions(176, 132),
+                GlanceSurfaceSize(176, 132),
             )
         val density = context.density
         val button =
@@ -1430,7 +1442,7 @@ class RemoteViewsMatrixRendererTest {
             context.resources.getDimension(android.R.dimen.system_app_widget_background_radius)
         val expectedInnerRadius =
             context.resources.getDimension(android.R.dimen.system_app_widget_inner_radius)
-        val dimensions = Dimensions(264, 176)
+        val dimensions = GlanceSurfaceSize(264, 176)
         val surface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(dimensions)
 
         val quickActions =
@@ -1461,7 +1473,7 @@ class RemoteViewsMatrixRendererTest {
                 .background as GradientDrawable
         assertThat(actionsOnlyBg.cornerRadius).isWithin(0.5f).of(expectedOuterRadius)
 
-        val narrowDimensions = Dimensions(88, 176)
+        val narrowDimensions = GlanceSurfaceSize(88, 176)
         val narrowSurface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(narrowDimensions)
         val narrowBg =
             render(QuickActionsMatrixSelector.select(quickActions, narrowSurface), narrowDimensions)
@@ -1484,7 +1496,7 @@ class RemoteViewsMatrixRendererTest {
                 MatrixCardContent(
                     hero = IconGrid(listOf(IconTile(GLYPH, "Run", RUN)), columns = 1, rows = 1)
                 ),
-                Dimensions(176, 132),
+                GlanceSurfaceSize(176, 132),
             )
         val gridRow =
             root.findViewById<ViewGroup>(R.id.glance_adaptive_appwidget_remoteviews_icon_grid_row)
@@ -1510,9 +1522,9 @@ class RemoteViewsMatrixRendererTest {
      */
     private fun render(
         content: MatrixContent,
-        dimensions: Dimensions,
+        dimensions: GlanceSurfaceSize,
         surface: AppWidgetSurface = AppWidgetSurface.MOBILE_HOME_SCREEN,
-        drawnAt: Dimensions = dimensions,
+        drawnAt: GlanceSurfaceSize = dimensions,
     ): View {
         val surface = surface.withDimensions(dimensions)
         val rv = RemoteViewsMatrixRenderer.renderRemoteViews(context, template, content, surface)

@@ -21,8 +21,8 @@ import android.widget.RemoteViews
 import androidx.annotation.RestrictTo
 import androidx.glance.adaptive.core.renderer.ArchetypeRenderer
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
-import androidx.glance.adaptive.core.selection.Dimensions
 import androidx.glance.adaptive.core.selection.GlanceSurface
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 
 /**
@@ -48,7 +48,7 @@ internal class RemoteViewsRenderOutput(val provider: (Context) -> RemoteViews) :
 
     override suspend fun toRemoteViews(
         context: Context,
-        dimensions: Dimensions,
+        dimensions: GlanceSurfaceSize,
     ): RemoteViews = provider(context)
 }
 

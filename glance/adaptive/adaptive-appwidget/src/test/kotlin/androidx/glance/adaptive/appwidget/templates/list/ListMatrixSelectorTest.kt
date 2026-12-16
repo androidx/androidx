@@ -26,7 +26,7 @@ import androidx.glance.adaptive.appwidget.matrix.MatrixBulbContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.slots.Badge
 import androidx.glance.adaptive.core.slots.Icon
 import androidx.glance.adaptive.core.slots.IconButton
@@ -81,7 +81,7 @@ class ListMatrixSelectorTest {
         val trailingBulb =
             ListMatrixSelector.select(
                 withTrailing,
-                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(Dimensions(56, 56)),
+                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(56, 56)),
             ) as MatrixBulbContent
         val trailingButton = trailingBulb.component as IconButton
         assertThat(trailingButton.icon).isEqualTo(101)
@@ -108,7 +108,7 @@ class ListMatrixSelectorTest {
         val actionBulb =
             ListMatrixSelector.select(
                 withActions,
-                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(Dimensions(56, 56)),
+                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(56, 56)),
             ) as MatrixBulbContent
         val actionButton = actionBulb.component as IconButton
         assertThat(actionButton.icon).isEqualTo(103)
@@ -116,7 +116,7 @@ class ListMatrixSelectorTest {
         assertThat(actionButton.sensitiveReplacement).isEqualTo("Add")
         assertThat(actionButton.action).isEqualTo(primaryQuickAction)
 
-        // Title fallback; Dimensions(0, 0) also routes to bulb.
+        // Title fallback; GlanceSurfaceSize(0, 0) also routes to bulb.
         val withTitle =
             ListTemplate(
                 title = TemplateText("Oct 6, TUE", sensitiveReplacement = "Today"),
@@ -125,7 +125,7 @@ class ListMatrixSelectorTest {
         val titleBulb =
             ListMatrixSelector.select(
                 withTitle,
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(0, 0)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(0, 0)),
             ) as MatrixBulbContent
         val titleButton = titleBulb.component as IconButton
         assertThat(titleButton.icon).isEqualTo(104)
@@ -148,7 +148,7 @@ class ListMatrixSelectorTest {
         val itemIconButton =
             (ListMatrixSelector.select(
                     trailingIconOnly,
-                    AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(Dimensions(56, 56)),
+                    AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(56, 56)),
                 ) as MatrixBulbContent)
                 .component as IconButton
         assertThat(itemIconButton.icon).isEqualTo(105)
@@ -162,7 +162,7 @@ class ListMatrixSelectorTest {
         val fallbackBulb =
             ListMatrixSelector.select(
                 iconless,
-                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(Dimensions(56, 56)),
+                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(56, 56)),
             ) as MatrixBulbContent
         assertThat((fallbackBulb.component as IconButton).icon)
             .isEqualTo(R.drawable.glance_adaptive_appwidget_ic_list_fallback)
@@ -189,7 +189,7 @@ class ListMatrixSelectorTest {
         val compactStrip =
             ListMatrixSelector.select(
                 compactTemplate,
-                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(Dimensions(176, 48)),
+                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(176, 48)),
             ) as MatrixCardContent
         val stripLeading = compactStrip.leading as Icon
         assertThat(stripLeading.icon).isEqualTo(101)
@@ -221,7 +221,7 @@ class ListMatrixSelectorTest {
         val detailStrip =
             ListMatrixSelector.select(
                 detailActionTemplate,
-                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(Dimensions(176, 48)),
+                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(176, 48)),
             ) as MatrixCardContent
         assertThat((detailStrip.leading as Icon).icon).isEqualTo(202)
         assertThat((detailStrip.leading as Icon).contentDescription).isNull()
@@ -238,7 +238,7 @@ class ListMatrixSelectorTest {
         val checkboxHeaderStrip =
             ListMatrixSelector.select(
                 checkboxWithHeader,
-                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(Dimensions(176, 48)),
+                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(176, 48)),
             ) as MatrixCardContent
         assertThat((checkboxHeaderStrip.primary as TemplateText).value).isEqualTo("Groceries")
 
@@ -249,7 +249,7 @@ class ListMatrixSelectorTest {
         val checkboxItemStrip =
             ListMatrixSelector.select(
                 checkboxNoHeader,
-                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(Dimensions(176, 48)),
+                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(176, 48)),
             ) as MatrixCardContent
         assertThat((checkboxItemStrip.primary as TemplateText).value).isEqualTo("Milk")
         assertThat(checkboxItemStrip.hasDroppedSlots).isFalse()
@@ -263,7 +263,7 @@ class ListMatrixSelectorTest {
         val ringStrip =
             ListMatrixSelector.select(
                 ringLeading,
-                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(Dimensions(176, 48)),
+                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(176, 48)),
             ) as MatrixCardContent
         assertThat(ringStrip.leading).isNull()
         assertThat(ringStrip.hasDroppedSlots).isTrue()
@@ -293,7 +293,9 @@ class ListMatrixSelectorTest {
             val card =
                 ListMatrixSelector.select(
                     template,
-                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(widthDp, 88)),
+                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(
+                        GlanceSurfaceSize(widthDp, 88)
+                    ),
                 ) as MatrixCardContent
             assertThat(card.leading).isNull()
             assertThat(card.primary).isNull()
@@ -328,7 +330,7 @@ class ListMatrixSelectorTest {
         val h1Checklist =
             ListMatrixSelector.select(
                 checklistTemplate,
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(264, 88)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 88)),
             ) as MatrixCardContent
         val h1ChecklistItems = h1Checklist.hero as ItemList
         assertThat(h1ChecklistItems.items).hasSize(2)
@@ -349,7 +351,7 @@ class ListMatrixSelectorTest {
         val h4Headerless =
             ListMatrixSelector.select(
                 headerlessWithCompactTitle,
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(264, 220)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 220)),
             ) as MatrixCardContent
         val h4Item = (h4Headerless.hero as ItemList).items.single() as ListItem.Compact
         assertThat(h4Item.subtitle?.value).isEqualTo("10:30")
@@ -383,7 +385,7 @@ class ListMatrixSelectorTest {
         val w1h3 =
             ListMatrixSelector.select(
                 template,
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(110, 176)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(110, 176)),
             ) as MatrixCardContent
         assertThat((w1h3.leading as Icon).icon).isEqualTo(101)
         assertThat((w1h3.primary as TemplateText).value).isEqualTo("Brief")
@@ -404,7 +406,7 @@ class ListMatrixSelectorTest {
         val w2h2 =
             ListMatrixSelector.select(
                 template,
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(176, 132)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 132)),
             ) as MatrixCardContent
         assertThat((w2h2.primary as TemplateText).value).isEqualTo("Morning Brief")
         assertThat(w2h2.trailing).isEqualTo(refresh)
@@ -435,7 +437,7 @@ class ListMatrixSelectorTest {
         val w2h2Uncontained =
             ListMatrixSelector.select(
                 uncontainedTemplate,
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(176, 132)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 132)),
             ) as MatrixCardContent
         assertThat((w2h2Uncontained.trailing as IconButton).contained).isFalse()
         assertThat(w2h2Uncontained.compactTrailingPill).isFalse()
@@ -463,7 +465,7 @@ class ListMatrixSelectorTest {
         val w3h4Home =
             ListMatrixSelector.select(
                 template,
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(264, 264)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 264)),
             ) as MatrixCardContent
         val rail = w3h4Home.quickActions as CardQuickActions.AdaptiveRail
         assertThat(rail.actions).isEqualTo(actions)
@@ -484,7 +486,7 @@ class ListMatrixSelectorTest {
         val w3h4Xr =
             ListMatrixSelector.select(
                 template,
-                AppWidgetSurface.XR.withDimensions(Dimensions(264, 264)),
+                AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(264, 264)),
             ) as MatrixCardContent
         assertThat(w3h4Xr.quickActions)
             .isEqualTo(CardQuickActions.AdaptiveRail(actions, hideHeader = true))
@@ -502,18 +504,18 @@ class ListMatrixSelectorTest {
         val w3h3 =
             ListMatrixSelector.select(
                 titleless,
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(264, 176)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 176)),
             ) as MatrixCardContent
         assertThat(w3h3.hasDroppedSlots).isTrue()
         val w3h4AllFit =
             ListMatrixSelector.select(
                 titleless,
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(264, 264)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 264)),
             ) as MatrixCardContent
         assertThat(w3h4AllFit.hasDroppedSlots).isFalse()
 
         // Medium cards: promote actions[0] to header pill.
-        for (dims in listOf(Dimensions(176, 220), Dimensions(264, 132))) {
+        for (dims in listOf(GlanceSurfaceSize(176, 220), GlanceSurfaceSize(264, 132))) {
             val promoted =
                 ListMatrixSelector.select(
                     template,
@@ -530,7 +532,7 @@ class ListMatrixSelectorTest {
         val w1h4 =
             ListMatrixSelector.select(
                 template,
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(110, 220)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(110, 220)),
             ) as MatrixCardContent
         assertThat(w1h4.quickActions).isNull()
         assertThat((w1h4.primary as TemplateText).value).isEqualTo("Keep")
@@ -542,7 +544,7 @@ class ListMatrixSelectorTest {
         val w3h1 =
             ListMatrixSelector.select(
                 template,
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(264, 88)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 88)),
             ) as MatrixCardContent
         assertThat(w3h1.quickActions).isNull()
         assertThat(w3h1.primary).isNull()
@@ -567,7 +569,7 @@ class ListMatrixSelectorTest {
         val promotedUncontained =
             ListMatrixSelector.select(
                 uncontainedPrimaryTemplate,
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(176, 220)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 220)),
             ) as MatrixCardContent
         val promotedButton = promotedUncontained.trailing as IconButton
         assertThat(promotedButton.icon).isEqualTo(310)
@@ -593,7 +595,9 @@ class ListMatrixSelectorTest {
         fun cardAt(widthDp: Int, heightDp: Int): MatrixCardContent =
             ListMatrixSelector.select(
                 template,
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(widthDp, heightDp)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(
+                    GlanceSurfaceSize(widthDp, heightDp)
+                ),
             ) as MatrixCardContent
 
         assertThat((cardAt(110, 88).hero as ItemList).showTertiaryText).isFalse() // W1 x H1
@@ -651,7 +655,7 @@ class ListMatrixSelectorTest {
         val homeScrollable =
             (ListMatrixSelector.select(
                     scrollableTemplate,
-                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(176, 132)),
+                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 132)),
                 ) as MatrixCardContent)
                 .hero as ItemList
         assertThat(homeScrollable.isScrollable).isTrue()
@@ -660,7 +664,7 @@ class ListMatrixSelectorTest {
         val xrSliced =
             (ListMatrixSelector.select(
                     scrollableTemplate,
-                    AppWidgetSurface.XR.withDimensions(Dimensions(176, 132)),
+                    AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(176, 132)),
                 ) as MatrixCardContent)
                 .hero as ItemList
         assertThat(xrSliced.isScrollable).isFalse()
@@ -674,7 +678,7 @@ class ListMatrixSelectorTest {
                     items = inertItems,
                     isScrollable = false,
                 ),
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(176, 220)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 220)),
             ) as MatrixCardContent
         val tappableCard =
             ListMatrixSelector.select(
@@ -683,7 +687,7 @@ class ListMatrixSelectorTest {
                     items = tappableItems,
                     isScrollable = false,
                 ),
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(176, 220)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 220)),
             ) as MatrixCardContent
 
         val inertCount = (inertCard.hero as ItemList).items.size
@@ -701,7 +705,7 @@ class ListMatrixSelectorTest {
                     items = tappableItems,
                     isScrollable = false,
                 ),
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(264, 352)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 352)),
             ) as MatrixCardContent
         assertThat((tallCard.hero as ItemList).items.size).isGreaterThan(tappableCount)
 
@@ -722,7 +726,7 @@ class ListMatrixSelectorTest {
         val tightCard =
             ListMatrixSelector.select(
                 dividerFirst,
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(176, 110)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 110)),
             ) as MatrixCardContent
         val tightItems = (tightCard.hero as ItemList).items
         assertThat(tightItems).hasSize(1)
@@ -762,17 +766,17 @@ class ListMatrixSelectorTest {
             val h4 =
                 ListMatrixSelector.select(
                     template,
-                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(264, 220)),
+                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 220)),
                 ) as MatrixCardContent
             val h1 =
                 ListMatrixSelector.select(
                     template,
-                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(264, 88)),
+                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 88)),
                 ) as MatrixCardContent
             val w1 =
                 ListMatrixSelector.select(
                     template,
-                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(110, 220)),
+                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(110, 220)),
                 ) as MatrixCardContent
             val spec = checkNotNull(h4.liveResize)
 

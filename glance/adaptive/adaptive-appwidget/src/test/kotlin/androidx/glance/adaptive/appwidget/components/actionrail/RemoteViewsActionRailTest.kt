@@ -33,7 +33,7 @@ import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
 import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRenderer
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.selection.WidthTier
@@ -177,7 +177,8 @@ class RemoteViewsActionRailTest {
                 quickActions = CardQuickActions.AdaptiveRail(actions, hideHeader = true),
                 padding = 12.dp,
             )
-        val surface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(264, 264))
+        val surface =
+            AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 264))
         val template = ListTemplate(items = listOf(staticItem), actions = actions)
 
         val staticRoot =
@@ -264,7 +265,8 @@ class RemoteViewsActionRailTest {
 
     @Test
     fun matrixCard_reapplyTappabilityChangeReplacesChildInsteadOfLeakingOldClickListener() {
-        val surface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(264, 264))
+        val surface =
+            AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 264))
         val item = ListItem.DetailCard(TemplateText("Note"))
         val tappableAction =
             IconButton(

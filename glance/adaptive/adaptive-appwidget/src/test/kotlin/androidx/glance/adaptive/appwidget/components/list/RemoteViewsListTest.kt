@@ -45,7 +45,7 @@ import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRe
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
 import androidx.glance.adaptive.core.action.GlanceAdaptiveActionCallback
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.SizeTiers
 import androidx.glance.adaptive.core.selection.WidthTier
@@ -419,7 +419,8 @@ class RemoteViewsListTest {
                 context = context,
                 template = ListTemplate(items = list.items),
                 archetype = MatrixCardContent(primary = TemplateText("Today"), hero = list),
-                surface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(264, 264)),
+                surface =
+                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 264)),
             )
         val root = inflate(rv)
         val listView =

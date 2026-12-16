@@ -35,7 +35,7 @@ import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.templates.matrixTemplateRegistration
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.slots.Ring
 import androidx.glance.adaptive.core.slots.TemplateText
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
@@ -114,7 +114,7 @@ class AppWidgetTemplateRegistryTest {
             val output =
                 AppWidgetTemplateRegistry.render(
                     template,
-                    targetSurface.withDimensions(Dimensions(200, 100)),
+                    targetSurface.withDimensions(GlanceSurfaceSize(200, 100)),
                 )
             val expectedOutputClass =
                 if (targetSurface == AppWidgetSurface.XR) {
@@ -139,7 +139,7 @@ class AppWidgetTemplateRegistryTest {
             val output =
                 AppWidgetTemplateRegistry.render(
                     template,
-                    targetSurface.withDimensions(Dimensions(200, 100)),
+                    targetSurface.withDimensions(GlanceSurfaceSize(200, 100)),
                 )
             assertThat(output).isInstanceOf(RemoteComposeRenderOutput::class.java)
         }
@@ -159,21 +159,21 @@ class AppWidgetTemplateRegistryTest {
             val output =
                 AppWidgetTemplateRegistry.render(
                     template,
-                    targetSurface.withDimensions(Dimensions(200, 100)),
+                    targetSurface.withDimensions(GlanceSurfaceSize(200, 100)),
                 )
             assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
         }
         assertThat(
                 AppWidgetTemplateRegistry.hasDroppedSlots(
                     template,
-                    surface.withDimensions(Dimensions(344, 264)),
+                    surface.withDimensions(GlanceSurfaceSize(344, 264)),
                 )
             )
             .isFalse()
         assertThat(
                 AppWidgetTemplateRegistry.hasDroppedSlots(
                     template,
-                    surface.withDimensions(Dimensions(177, 132)),
+                    surface.withDimensions(GlanceSurfaceSize(177, 132)),
                 )
             )
             .isTrue()
@@ -196,7 +196,7 @@ class AppWidgetTemplateRegistryTest {
         val output =
             registration.renderer.renderer.render(
                 DummyTemplate("Test"),
-                surface.withDimensions(Dimensions(200, 100)),
+                surface.withDimensions(GlanceSurfaceSize(200, 100)),
             )
 
         assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
@@ -219,7 +219,7 @@ class AppWidgetTemplateRegistryTest {
         val output =
             registration.renderer.renderer.render(
                 DummyTemplate("Test"),
-                surface.withDimensions(Dimensions(200, 100)),
+                surface.withDimensions(GlanceSurfaceSize(200, 100)),
             )
 
         assertThat(output).isInstanceOf(RemoteComposeRenderOutput::class.java)
@@ -241,7 +241,7 @@ class AppWidgetTemplateRegistryTest {
         val output =
             registration.renderer.renderer.render(
                 DummyTemplate("Test"),
-                surface.withDimensions(Dimensions(200, 100)),
+                surface.withDimensions(GlanceSurfaceSize(200, 100)),
             )
 
         assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
@@ -263,7 +263,7 @@ class AppWidgetTemplateRegistryTest {
         val output =
             registration.renderer.renderer.render(
                 DummyTemplate("Test"),
-                surface.withDimensions(Dimensions(200, 100)),
+                surface.withDimensions(GlanceSurfaceSize(200, 100)),
             )
 
         assertThat(output).isInstanceOf(RemoteComposeRenderOutput::class.java)
@@ -295,7 +295,7 @@ class AppWidgetTemplateRegistryTest {
             val output =
                 AppWidgetTemplateRegistry.render(
                     template,
-                    targetSurface.withDimensions(Dimensions(200, 140)),
+                    targetSurface.withDimensions(GlanceSurfaceSize(200, 140)),
                 )
             assertThat(output).isInstanceOf(RemoteComposeRenderOutput::class.java)
             val rendered =
@@ -310,7 +310,7 @@ class AppWidgetTemplateRegistryTest {
         val unsizedOutput =
             AppWidgetTemplateRegistry.render(
                 template,
-                surface.withDimensions(Dimensions(0, 0)),
+                surface.withDimensions(GlanceSurfaceSize(0, 0)),
             )
         assertThat(unsizedOutput).isInstanceOf(RemoteComposeRenderOutput::class.java)
         assertThat(
@@ -327,14 +327,14 @@ class AppWidgetTemplateRegistryTest {
         assertThat(
                 AppWidgetTemplateRegistry.hasDroppedSlots(
                     template,
-                    surface.withDimensions(Dimensions(348, 264)),
+                    surface.withDimensions(GlanceSurfaceSize(348, 264)),
                 )
             )
             .isFalse()
         assertThat(
                 AppWidgetTemplateRegistry.hasDroppedSlots(
                     template,
-                    surface.withDimensions(Dimensions(168, 88)),
+                    surface.withDimensions(GlanceSurfaceSize(168, 88)),
                 )
             )
             .isTrue()
@@ -352,14 +352,17 @@ class AppWidgetTemplateRegistryTest {
             val output =
                 AppWidgetTemplateRegistry.render(
                     template,
-                    targetSurface.withDimensions(Dimensions(200, 140)),
+                    targetSurface.withDimensions(GlanceSurfaceSize(200, 140)),
                 )
             assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
             val rv = (output as RemoteViewsRenderOutput).provider(context)
             assertThat(rv.apply(context, FrameLayout(context))).isNotNull()
         }
         val unsized =
-            AppWidgetTemplateRegistry.render(template, surface.withDimensions(Dimensions(0, 0)))
+            AppWidgetTemplateRegistry.render(
+                template,
+                surface.withDimensions(GlanceSurfaceSize(0, 0)),
+            )
         assertThat(unsized).isInstanceOf(RemoteViewsRenderOutput::class.java)
         assertThat(
                 (unsized as RemoteViewsRenderOutput)
@@ -392,13 +395,16 @@ class AppWidgetTemplateRegistryTest {
         val dummy = DummyTemplate("Test")
 
         val output =
-            AppWidgetTemplateRegistry.render(dummy, surface.withDimensions(Dimensions(200, 100)))
+            AppWidgetTemplateRegistry.render(
+                dummy,
+                surface.withDimensions(GlanceSurfaceSize(200, 100)),
+            )
         assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
         val _ = (output as RemoteViewsRenderOutput).provider(context)
 
         assertThat(observedTemplate).isSameInstanceAs(dummy)
         assertThat(observedSurface).isEqualTo(surface)
-        assertThat(observedSurface?.dimensions).isEqualTo(Dimensions(200, 100))
+        assertThat(observedSurface?.dimensions).isEqualTo(GlanceSurfaceSize(200, 100))
         assertThat(rendered).isTrue()
     }
 
@@ -423,7 +429,7 @@ class AppWidgetTemplateRegistryTest {
         val output =
             AppWidgetTemplateRegistry.render(
                 DummyTemplate("Test"),
-                surface.withDimensions(Dimensions(300, 100)),
+                surface.withDimensions(GlanceSurfaceSize(300, 100)),
             )
         val _ = (output as RemoteViewsRenderOutput).provider(context)
 
@@ -443,7 +449,7 @@ class AppWidgetTemplateRegistryTest {
         val output =
             AppWidgetTemplateRegistry.render(
                 DummyTemplate("Test"),
-                surface.withDimensions(Dimensions(200, 100)),
+                surface.withDimensions(GlanceSurfaceSize(200, 100)),
             )
 
         assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
@@ -462,7 +468,7 @@ class AppWidgetTemplateRegistryTest {
         val output =
             AppWidgetTemplateRegistry.render(
                 DummyTemplate("Test"),
-                surface.withDimensions(Dimensions(200, 100)),
+                surface.withDimensions(GlanceSurfaceSize(200, 100)),
             )
 
         assertThat(output).isInstanceOf(RemoteComposeRenderOutput::class.java)
@@ -494,7 +500,7 @@ class AppWidgetTemplateRegistryTest {
         val output =
             AppWidgetTemplateRegistry.render(
                 DummyTemplate("Test"),
-                surface.withDimensions(Dimensions(200, 100)),
+                surface.withDimensions(GlanceSurfaceSize(200, 100)),
             )
         val _ = (output as RemoteViewsRenderOutput).provider(context)
 
@@ -506,7 +512,7 @@ class AppWidgetTemplateRegistryTest {
     fun render_unregistered_throwsException() {
         AppWidgetTemplateRegistry.render(
             DummyTemplate("Unregistered"),
-            surface.withDimensions(Dimensions(200, 100)),
+            surface.withDimensions(GlanceSurfaceSize(200, 100)),
         )
     }
 
@@ -528,12 +534,12 @@ class AppWidgetTemplateRegistryTest {
         val homeOutput =
             AppWidgetTemplateRegistry.render(
                 DummyTemplate("Test"),
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(200, 100)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(200, 100)),
             )
         val lockOutput =
             AppWidgetTemplateRegistry.render(
                 DummyTemplate("Test"),
-                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(Dimensions(200, 100)),
+                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(200, 100)),
             )
 
         assertThat(homeOutput).isInstanceOf(RemoteComposeRenderOutput::class.java)
@@ -565,25 +571,25 @@ class AppWidgetTemplateRegistryTest {
         val customLockOutput =
             AppWidgetTemplateRegistry.render(
                 DummyTemplate("Test"),
-                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(Dimensions(200, 100)),
+                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(200, 100)),
                 widgetName = "custom_widget",
             )
         val customHomeOutput =
             AppWidgetTemplateRegistry.render(
                 DummyTemplate("Test"),
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(200, 100)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(200, 100)),
                 widgetName = "custom_widget",
             )
         val defaultWidgetLockOutput =
             AppWidgetTemplateRegistry.render(
                 DummyTemplate("Test"),
-                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(Dimensions(200, 100)),
+                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(200, 100)),
                 widgetName = "other_widget",
             )
         val otherTemplateOnCustomWidgetOutput =
             AppWidgetTemplateRegistry.render(
                 OtherTemplate("Other"),
-                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(Dimensions(200, 100)),
+                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(200, 100)),
                 widgetName = "custom_widget",
             )
 
@@ -607,35 +613,35 @@ class AppWidgetTemplateRegistryTest {
         assertThat(
                 AppWidgetTemplateRegistry.hasDroppedSlots(
                     track,
-                    AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(Dimensions(168, 28)),
+                    AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(168, 28)),
                 )
             )
             .isTrue()
         assertThat(
                 AppWidgetTemplateRegistry.hasDroppedSlots(
                     track,
-                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(348, 264)),
+                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(348, 264)),
                 )
             )
             .isFalse()
         assertThat(
                 AppWidgetTemplateRegistry.hasDroppedSlots(
                     track,
-                    AppWidgetSurface.XR.withDimensions(Dimensions(420, 96)),
+                    AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 96)),
                 )
             )
             .isTrue()
         assertThat(
                 AppWidgetTemplateRegistry.hasDroppedSlots(
                     track,
-                    AppWidgetSurface.XR.withDimensions(Dimensions(420, 136)),
+                    AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 136)),
                 )
             )
             .isFalse()
         assertThat(
                 AppWidgetTemplateRegistry.hasDroppedSlots(
                     DummyTemplate("Unregistered"),
-                    surface.withDimensions(Dimensions(88, 88)),
+                    surface.withDimensions(GlanceSurfaceSize(88, 88)),
                 )
             )
             .isFalse()
@@ -652,7 +658,8 @@ class AppWidgetTemplateRegistryTest {
                 },
             surface = AppWidgetSurface.MOBILE_LOCK_SCREEN,
         )
-        val placedLock = AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(Dimensions(168, 28))
+        val placedLock =
+            AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(168, 28))
 
         assertThat(
                 AppWidgetTemplateRegistry.hasOverride(

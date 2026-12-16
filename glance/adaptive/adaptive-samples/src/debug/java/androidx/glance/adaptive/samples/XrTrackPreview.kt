@@ -32,7 +32,7 @@ import androidx.compose.ui.tooling.preview.PreviewWrapper
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.templates.track.xr.XrTrackSelector
 import androidx.glance.adaptive.appwidget.templates.track.xr.XrTrackTemplateRenderer
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 
 @Preview(name = "XR Track - Compact", widthDp = 444, heightDp = 120)
 // TODO(b/590734152): Switch from RemotePreviewWrapper (RemoteProfile.AndroidX) to an XR-specific
@@ -58,7 +58,7 @@ private fun XrTrackExpandedPreview() {
 @Composable
 private fun XrTrackPreviewFrame(widthDp: Int, heightDp: Int) {
     val template = TrackSample.SampleData
-    val surface = AppWidgetSurface.XR.withDimensions(Dimensions(widthDp, heightDp))
+    val surface = AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(widthDp, heightDp))
     val archetype = XrTrackSelector.select(template, surface)
     RemoteBox(modifier = RemoteModifier.background(Color.Black.rc).padding(12.rdp)) {
         RemoteBox(modifier = RemoteModifier.size(widthDp.rdp, heightDp.rdp)) {

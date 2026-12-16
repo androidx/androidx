@@ -25,7 +25,7 @@ import androidx.glance.adaptive.appwidget.matrix.MatrixContent
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.templates.track.nominalDimensions
 import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.selection.HeightTier
 import androidx.glance.adaptive.core.selection.WidthTier
 import androidx.glance.adaptive.core.slots.Icon
@@ -228,7 +228,8 @@ class QuickActionsMatrixSelectorTest {
                 264 to true, // Two 117 dp rows.
             )
         for ((heightDp, expected) in labelled) {
-            val card = select(Dimensions(264, heightDp), template = contacts) as MatrixCardContent
+            val card =
+                select(GlanceSurfaceSize(264, heightDp), template = contacts) as MatrixCardContent
             assertThat((card.hero as IconGrid).showLabels).isEqualTo(expected)
         }
     }
@@ -328,12 +329,12 @@ class QuickActionsMatrixSelectorTest {
         // A slot too short for the card's 56 dp icon in 16 dp padding is still the strip, and a
         // narrow one the bulb.
         assertThat(
-                select(Dimensions(260, 87), AppWidgetSurface.MOBILE_LOCK_SCREEN).let {
+                select(GlanceSurfaceSize(260, 87), AppWidgetSurface.MOBILE_LOCK_SCREEN).let {
                     (it as MatrixCardContent).leadingSize
                 }
             )
             .isEqualTo(16.dp)
-        assertThat(select(Dimensions(88, 88), AppWidgetSurface.MOBILE_LOCK_SCREEN))
+        assertThat(select(GlanceSurfaceSize(88, 88), AppWidgetSurface.MOBILE_LOCK_SCREEN))
             .isInstanceOf(MatrixBulbContent::class.java)
     }
 
@@ -420,7 +421,7 @@ class QuickActionsMatrixSelectorTest {
         // header, extra actions, or a subtitle marks hasDroppedSlots.
         assertThat(
                 select(
-                        Dimensions(56, 56),
+                        GlanceSurfaceSize(56, 56),
                         AppWidgetSurface.MOBILE_LOCK_SCREEN,
                         singleContact,
                     )
@@ -429,7 +430,7 @@ class QuickActionsMatrixSelectorTest {
             .isFalse()
         assertThat(
                 select(
-                        Dimensions(168, 28),
+                        GlanceSurfaceSize(168, 28),
                         AppWidgetSurface.MOBILE_LOCK_SCREEN,
                         singleContact,
                     )
@@ -438,7 +439,7 @@ class QuickActionsMatrixSelectorTest {
             .isFalse()
         assertThat(
                 select(
-                        Dimensions(56, 56),
+                        GlanceSurfaceSize(56, 56),
                         AppWidgetSurface.MOBILE_LOCK_SCREEN,
                         workouts,
                     )
@@ -447,7 +448,7 @@ class QuickActionsMatrixSelectorTest {
             .isTrue()
         assertThat(
                 select(
-                        Dimensions(168, 28),
+                        GlanceSurfaceSize(168, 28),
                         AppWidgetSurface.MOBILE_LOCK_SCREEN,
                         contacts,
                     )
@@ -466,7 +467,7 @@ class QuickActionsMatrixSelectorTest {
 
     @Test
     fun unsizedWidget_isTheBulb() {
-        assertThat(select(Dimensions(0, 0))).isInstanceOf(MatrixBulbContent::class.java)
+        assertThat(select(GlanceSurfaceSize(0, 0))).isInstanceOf(MatrixBulbContent::class.java)
     }
 
     /** This template's header with [actions] instead of its own. */
@@ -474,16 +475,16 @@ class QuickActionsMatrixSelectorTest {
         QuickActionsTemplate(actions, leading, primary, secondary, trailing)
 
     private fun bulb(template: QuickActionsTemplate): IconButton =
-        (select(Dimensions(56, 56), AppWidgetSurface.MOBILE_LOCK_SCREEN, template)
+        (select(GlanceSurfaceSize(56, 56), AppWidgetSurface.MOBILE_LOCK_SCREEN, template)
                 as MatrixBulbContent)
             .component as IconButton
 
     private fun miniHeaderCard(template: QuickActionsTemplate): MatrixCardContent =
-        select(Dimensions(260, 88), AppWidgetSurface.MOBILE_LOCK_SCREEN, template)
+        select(GlanceSurfaceSize(260, 88), AppWidgetSurface.MOBILE_LOCK_SCREEN, template)
             as MatrixCardContent
 
     private fun strip(template: QuickActionsTemplate): MatrixCardContent =
-        select(Dimensions(168, 28), AppWidgetSurface.MOBILE_LOCK_SCREEN, template)
+        select(GlanceSurfaceSize(168, 28), AppWidgetSurface.MOBILE_LOCK_SCREEN, template)
             as MatrixCardContent
 
     private fun card(
@@ -494,7 +495,7 @@ class QuickActionsMatrixSelectorTest {
         select(nominalDimensions(width, height), template = template) as MatrixCardContent
 
     private fun select(
-        dimensions: Dimensions,
+        dimensions: GlanceSurfaceSize,
         surface: AppWidgetSurface = AppWidgetSurface.MOBILE_HOME_SCREEN,
         template: QuickActionsTemplate = workouts,
     ): MatrixContent =

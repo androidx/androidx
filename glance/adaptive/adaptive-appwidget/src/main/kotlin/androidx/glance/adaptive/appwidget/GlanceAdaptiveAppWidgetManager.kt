@@ -192,7 +192,7 @@ public fun GlanceAdaptiveWidgetManager.setConfigurationResult(
  * @param T concrete [GlanceAdaptiveTemplate] type matched by exact runtime class
  * @param widgetName non-blank widget identifier matching [GlanceAdaptiveWidgetReceiver.widgetName]
  * @param surface target [AppWidgetSurface]
- * @param renderer renders [T] into [AppWidgetRenderOutput]; must handle `Dimensions(0, 0)`
+ * @param renderer renders [T] into [AppWidgetRenderOutput]; must handle `GlanceSurfaceSize(0, 0)`
  * @throws IllegalStateException if this manager was not created for AppWidget hosts
  * @throws IllegalArgumentException if [widgetName] is blank or [T] is [GlanceAdaptiveTemplate]
  */

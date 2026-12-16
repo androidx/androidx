@@ -17,8 +17,8 @@
 package androidx.glance.adaptive.wear.selection
 
 import androidx.annotation.RestrictTo
-import androidx.glance.adaptive.core.selection.Dimensions
 import androidx.glance.adaptive.core.selection.GlanceSurface
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.wear.core.ContainerInfo
 import androidx.glance.wear.core.WearWidgetParams
 import java.util.Collections
@@ -38,18 +38,18 @@ private constructor(
     @param:ContainerInfo.ContainerType
     @get:ContainerInfo.ContainerType
     public val containerType: Int,
-    dimensions: Dimensions = UNSPECIFIED_DIMENSIONS,
+    dimensions: GlanceSurfaceSize = UNSPECIFIED_DIMENSIONS,
 ) : GlanceSurface(tag, dimensions) {
 
     /**
      * Returns this surface placed at [dimensions], for the selector and renderer of one placement.
      */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    override fun withDimensions(dimensions: Dimensions): WearWidgetSurface =
+    override fun withDimensions(dimensions: GlanceSurfaceSize): WearWidgetSurface =
         WearWidgetSurface(tag, containerType, dimensions)
 
     public companion object {
-        private val UNSPECIFIED_DIMENSIONS = Dimensions(0, 0)
+        private val UNSPECIFIED_DIMENSIONS = GlanceSurfaceSize(0, 0)
 
         /** Small Wear OS widget container surface ([ContainerInfo.CONTAINER_TYPE_SMALL]). */
         @JvmField
@@ -86,7 +86,7 @@ private constructor(
          */
         internal fun fromContainerType(
             @ContainerInfo.ContainerType containerType: Int,
-            dimensions: Dimensions = UNSPECIFIED_DIMENSIONS,
+            dimensions: GlanceSurfaceSize = UNSPECIFIED_DIMENSIONS,
         ): WearWidgetSurface {
             val surface =
                 when (containerType) {
@@ -111,7 +111,7 @@ private constructor(
             val height = heightDp.roundToInt()
             val dimensions =
                 if (width > 0 && height > 0) {
-                    Dimensions(widthDp = width, heightDp = height)
+                    GlanceSurfaceSize(widthDp = width, heightDp = height)
                 } else {
                     UNSPECIFIED_DIMENSIONS
                 }

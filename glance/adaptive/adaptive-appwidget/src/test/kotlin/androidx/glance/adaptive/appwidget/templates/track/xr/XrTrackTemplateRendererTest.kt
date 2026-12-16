@@ -32,7 +32,7 @@ import androidx.glance.adaptive.appwidget.components.dpToPx
 import androidx.glance.adaptive.appwidget.components.withDensityDpi
 import androidx.glance.adaptive.appwidget.components.withFontScale
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
-import androidx.glance.adaptive.core.selection.Dimensions
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.slots.Badge
 import androidx.glance.adaptive.core.slots.Graph
 import androidx.glance.adaptive.core.slots.Icon
@@ -74,7 +74,7 @@ class XrTrackTemplateRendererTest {
         val content =
             XrTrackSelector.select(
                 template,
-                AppWidgetSurface.XR.withDimensions(Dimensions(420, 96)),
+                AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 96)),
             )
 
         assertThat(content.layout).isEqualTo(XrTrackLayout.Compact)
@@ -94,7 +94,7 @@ class XrTrackTemplateRendererTest {
         val content =
             XrTrackSelector.select(
                 template,
-                AppWidgetSurface.XR.withDimensions(Dimensions(420, 96)),
+                AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 96)),
             )
 
         assertThat(content.layout).isEqualTo(XrTrackLayout.Compact)
@@ -134,7 +134,7 @@ class XrTrackTemplateRendererTest {
         val content =
             XrTrackSelector.select(
                 template,
-                AppWidgetSurface.XR.withDimensions(Dimensions(420, 135)),
+                AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 135)),
             )
 
         assertThat(content.layout).isEqualTo(XrTrackLayout.Compact)
@@ -157,7 +157,7 @@ class XrTrackTemplateRendererTest {
         val content =
             XrTrackSelector.select(
                 template,
-                AppWidgetSurface.XR.withDimensions(Dimensions(420, 136)),
+                AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 136)),
             )
 
         assertThat(content.layout).isEqualTo(XrTrackLayout.Expanded)
@@ -177,7 +177,7 @@ class XrTrackTemplateRendererTest {
         val content =
             XrTrackSelector.select(
                 template,
-                AppWidgetSurface.XR.withDimensions(Dimensions(420, 136)),
+                AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 136)),
             )
 
         assertThat(content.layout).isEqualTo(XrTrackLayout.Compact)
@@ -202,7 +202,7 @@ class XrTrackTemplateRendererTest {
         val content =
             XrTrackSelector.select(
                 template,
-                AppWidgetSurface.XR.withDimensions(Dimensions(420, 136)),
+                AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 136)),
             )
 
         assertThat(content.layout).isEqualTo(XrTrackLayout.Expanded)
@@ -224,7 +224,7 @@ class XrTrackTemplateRendererTest {
         val content =
             XrTrackSelector.select(
                 template,
-                AppWidgetSurface.XR.withDimensions(Dimensions(420, 136)),
+                AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 136)),
             )
 
         assertThat(content.layout).isEqualTo(XrTrackLayout.Compact)
@@ -245,7 +245,7 @@ class XrTrackTemplateRendererTest {
                 secondary = TemplateText("steps"),
                 supporting = listOf(TemplateText("Goal: 10,000")),
             )
-        val surface = AppWidgetSurface.XR.withDimensions(Dimensions(420, 96))
+        val surface = AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 96))
         val archetype = XrTrackSelector.select(template, surface)
 
         val rendered =
@@ -271,7 +271,7 @@ class XrTrackTemplateRendererTest {
                         TemplateText("4.8 km"),
                     ),
             )
-        val surface = AppWidgetSurface.XR.withDimensions(Dimensions(420, 136))
+        val surface = AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 136))
         val archetype = XrTrackSelector.select(template, surface)
 
         val rendered =
@@ -294,7 +294,7 @@ class XrTrackTemplateRendererTest {
                 secondary = TemplateText("min"),
                 hero = Graph(values = floatListOf(20f, 42f)),
             )
-        val surface = AppWidgetSurface.XR.withDimensions(Dimensions(420, 96))
+        val surface = AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 96))
         val archetype = XrTrackSelector.select(template, surface)
 
         val rendered =
@@ -316,7 +316,7 @@ class XrTrackTemplateRendererTest {
                 primary = TemplateText("0"),
                 secondary = TemplateText("steps"),
             )
-        val surface = AppWidgetSurface.XR.withDimensions(Dimensions(420, 96))
+        val surface = AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 96))
         val archetype = XrTrackSelector.select(template, surface)
 
         val rendered =
@@ -337,7 +337,7 @@ class XrTrackTemplateRendererTest {
                 primary = TemplateText("7,922"),
                 secondary = TemplateText("steps"),
             )
-        val surface = AppWidgetSurface.XR.withDimensions(Dimensions(420, 96))
+        val surface = AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 96))
         val archetype = XrTrackSelector.select(template, surface)
 
         val rendered =
@@ -370,7 +370,7 @@ class XrTrackTemplateRendererTest {
                         TemplateText("4.8 km"),
                     ),
             )
-        val expandedSurface = AppWidgetSurface.XR.withDimensions(Dimensions(420, 136))
+        val expandedSurface = AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 136))
         val expandedArchetype = XrTrackSelector.select(expandedTemplate, expandedSurface)
 
         val expandedRendered =
@@ -410,7 +410,7 @@ class XrTrackTemplateRendererTest {
                 primary = TemplateText("7,922"),
                 secondary = TemplateText("steps"),
             )
-        val compactSurface = AppWidgetSurface.XR.withDimensions(Dimensions(420, 96))
+        val compactSurface = AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(420, 96))
         val compactArchetype = XrTrackSelector.select(compactTemplate, compactSurface)
 
         val compactRendered =
