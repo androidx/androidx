@@ -17,6 +17,7 @@
 package androidx.compose.runtime.samples
 
 import androidx.annotation.Sampled
+import androidx.annotation.Unpreviewable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
@@ -28,6 +29,7 @@ import androidx.compose.runtime.remember
 typealias Item = Int
 
 @Suppress("unused")
+@Unpreviewable
 @Sampled
 @Composable
 fun MovableContentColumnRowSample(content: @Composable () -> Unit, vertical: Boolean) {
@@ -41,6 +43,7 @@ fun MovableContentColumnRowSample(content: @Composable () -> Unit, vertical: Boo
 }
 
 @Suppress("unused")
+@Unpreviewable
 @Sampled
 @Composable
 fun MovableContentMultiColumnSample(items: List<Item>) {

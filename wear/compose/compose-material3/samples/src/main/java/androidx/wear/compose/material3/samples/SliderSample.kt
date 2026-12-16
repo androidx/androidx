@@ -19,12 +19,14 @@ package androidx.wear.compose.material3.samples
 import androidx.annotation.Sampled
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.wear.compose.material3.Slider
 import androidx.wear.compose.material3.SliderDefaults
 
+@WearComponentPreview
 @Sampled
 @Composable
 fun SliderSample() {
@@ -38,6 +40,7 @@ fun SliderSample() {
     )
 }
 
+@WearComponentPreview
 @Sampled
 @Composable
 fun ChangedSliderSample() {
@@ -58,6 +61,7 @@ fun ChangedSliderSample() {
     )
 }
 
+@WearComponentPreview
 @Sampled
 @Composable
 fun SliderSegmentedSample() {
@@ -71,6 +75,7 @@ fun SliderSegmentedSample() {
     )
 }
 
+@WearComponentPreview
 @Sampled
 @Composable
 fun SliderWithIntegerSample() {
@@ -83,10 +88,11 @@ fun SliderWithIntegerSample() {
     )
 }
 
+@WearComponentPreview
 @Sampled
 @Composable
 fun SliderShowMinimumSegmentSample() {
-    var value by remember { mutableStateOf(2) }
+    var value by remember { mutableIntStateOf(2) }
     Slider(
         value = value,
         onValueChange = { value = it },

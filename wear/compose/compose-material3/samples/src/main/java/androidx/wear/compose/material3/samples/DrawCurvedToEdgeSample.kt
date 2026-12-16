@@ -37,7 +37,9 @@ import androidx.wear.compose.material3.DrawCurvedToEdgeDefaults
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.drawCurvedToEdge
+import androidx.wear.compose.ui.tooling.preview.WearPreviewSmallRound
 
+@WearPreviewSmallRound
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Sampled
 @Composable
@@ -45,6 +47,7 @@ fun DrawCurvedToEdgeSample() {
     Text("Curved Text", Modifier.drawCurvedToEdge())
 }
 
+@WearPreviewSmallRound
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Sampled
 @Composable
@@ -61,6 +64,7 @@ fun InsetDrawCurvedToEdgeSample() {
     }
 }
 
+@WearPreviewSmallRound
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Sampled
 @Composable
@@ -84,6 +88,7 @@ fun IconsDrawCurvedToEdgeSample() {
     }
 }
 
+@WearPreviewSmallRound
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Sampled
 @Composable

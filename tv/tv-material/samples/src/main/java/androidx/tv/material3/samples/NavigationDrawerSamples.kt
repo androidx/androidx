@@ -39,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.ModalNavigationDrawer
@@ -46,6 +48,7 @@ import androidx.tv.material3.NavigationDrawer
 import androidx.tv.material3.NavigationDrawerItem
 import androidx.tv.material3.Text
 
+@Preview(device = Devices.TV_1080p)
 @Sampled
 @Composable
 fun SampleNavigationDrawer() {
@@ -83,6 +86,7 @@ fun SampleNavigationDrawer() {
     }
 }
 
+@Preview(device = Devices.TV_1080p)
 @Sampled
 @Composable
 fun SampleModalNavigationDrawerWithSolidScrim() {
@@ -130,6 +134,7 @@ fun SampleModalNavigationDrawerWithSolidScrim() {
     }
 }
 
+@Preview(device = Devices.TV_1080p)
 @Sampled
 @Composable
 fun SampleModalNavigationDrawerWithGradientScrim() {

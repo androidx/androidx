@@ -55,7 +55,9 @@ import androidx.wear.compose.material3.RippleThemeConfiguration
 import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.ripple
+import androidx.wear.compose.ui.tooling.preview.WearPreviewSmallRound
 
+@WearComponentPreview
 @Sampled
 @Composable
 fun EnableInsetFocusRingSample() {
@@ -68,6 +70,7 @@ fun EnableInsetFocusRingSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun CustomizeInsetFocusRingSample() {
@@ -113,6 +116,7 @@ fun CustomizeInsetFocusRingSample() {
     }
 }
 
+@WearComponentPreview
 @Sampled
 @Composable
 fun ClickableWithFocusRingShapeSample() {
@@ -139,6 +143,7 @@ fun ClickableWithFocusRingShapeSample() {
     }
 }
 
+@WearComponentPreview
 @Sampled
 @Composable
 fun FocusableWithFocusRingShapeSample() {
@@ -163,6 +168,7 @@ fun FocusableWithFocusRingShapeSample() {
     }
 }
 
+@WearComponentPreview
 @Sampled
 @Composable
 fun BorderedClickableWithFocusRingShapeSample() {
@@ -210,6 +216,7 @@ fun BorderedClickableWithFocusRingShapeSample() {
     }
 }
 
+@WearComponentPreview
 @Sampled
 @Composable
 fun ClickableWithDynamicFocusRingShapeSample() {

@@ -32,6 +32,8 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -44,6 +46,7 @@ import kotlin.time.Duration.Companion.microseconds
 import kotlinx.coroutines.delay
 
 /** Tab row with a Pill indicator */
+@Preview(device = Devices.TV_1080p)
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 @Sampled
@@ -67,6 +70,7 @@ fun PillIndicatorTabRow() {
 }
 
 /** Tab row with an Underlined indicator */
+@Preview(device = Devices.TV_1080p)
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 @Sampled
@@ -103,6 +107,7 @@ fun UnderlinedIndicatorTabRow() {
 }
 
 /** Tab row with delay between tab changes */
+@Preview(device = Devices.TV_1080p)
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 @Sampled
@@ -135,6 +140,7 @@ fun TabRowWithDebounce() {
 }
 
 /** Tab changes onClick instead of onFocus */
+@Preview(device = Devices.TV_1080p)
 @OptIn(ExperimentalTvMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 @Sampled

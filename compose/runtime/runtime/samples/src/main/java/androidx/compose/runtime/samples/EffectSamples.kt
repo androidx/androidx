@@ -17,6 +17,8 @@
 package androidx.compose.runtime.samples
 
 import androidx.annotation.Sampled
+import androidx.annotation.Unpreviewable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.Button
 import androidx.compose.material.Text
@@ -30,6 +32,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.tooling.preview.Preview
 
 @Suppress("unused")
 @Sampled
@@ -45,6 +48,7 @@ fun observeUserSample() {
     }
 }
 
+@Unpreviewable
 @Sampled
 @Composable
 fun TwoInputsKeySample() {
@@ -54,24 +58,31 @@ fun TwoInputsKeySample() {
     }
 }
 
+@Preview
 @Sampled
 @Composable
 fun SimpleStateSample() {
     val count = remember { mutableIntStateOf(0) }
 
-    Text(text = "You clicked ${count.intValue} times")
-    Button(onClick = { count.intValue++ }) { Text("Click me") }
+    Column {
+        Text(text = "You clicked ${count.intValue} times")
+        Button(onClick = { count.intValue++ }) { Text("Click me") }
+    }
 }
 
+@Preview
 @Sampled
 @Composable
 fun DestructuredStateSample() {
     val (count, setCount) = remember { mutableIntStateOf(0) }
 
-    Text(text = "You clicked $count times")
-    Button(onClick = { setCount(count + 1) }) { Text("Click me") }
+    Column {
+        Text(text = "You clicked $count times")
+        Button(onClick = { setCount(count + 1) }) { Text("Click me") }
+    }
 }
 
+@Unpreviewable
 @Sampled
 @Composable
 fun DelegatedReadOnlyStateSample() {
@@ -90,13 +101,16 @@ fun DelegatedReadOnlyStateSample() {
 // TODO: operator assignment for local delegated properties is currently not supported
 // https://github.com/JetBrains/kotlin/blob/11f3c4b03f40460160c1f23b634941a867fd817b/compiler/backend/src/org/jetbrains/kotlin/codegen/StackValue.java#L2268
 @Suppress("ReplaceWithOperatorAssignment")
+@Preview
 @Sampled
 @Composable
 fun DelegatedStateSample() {
     var count by remember { mutableIntStateOf(0) }
 
-    Text(text = "You clicked $count times")
-    Button(onClick = { count = count + 1 }) { Text("Click me") }
+    Column {
+        Text(text = "You clicked $count times")
+        Button(onClick = { count = count + 1 }) { Text("Click me") }
+    }
 }
 
 private class Subscription {
@@ -119,6 +133,7 @@ private class Element(val id: Int)
 private const val parentId = 0
 
 @Suppress("CanBeVal", "unused")
+@Unpreviewable
 @Sampled
 @Composable
 fun DerivedStateSample() {

@@ -32,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
@@ -52,12 +51,13 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TimeText
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
+import androidx.wear.compose.ui.tooling.preview.WearPreviewSmallRound
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Sampled
 @Composable
-@Preview
+@WearPreviewSmallRound
 fun PullToRefreshSample() {
     var itemCount by remember { mutableIntStateOf(10) }
     var isRefreshing by remember { mutableStateOf(false) }
@@ -107,7 +107,7 @@ fun PullToRefreshSample() {
 
 @Sampled
 @Composable
-@Preview
+@WearPreviewSmallRound
 fun PullToRefreshCustomIndicatorSample() {
     var isRefreshing by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()

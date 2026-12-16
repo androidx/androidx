@@ -25,12 +25,14 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TextButton
 import androidx.wear.compose.material3.TextButtonDefaults
 
+@WearComponentPreview
 @Composable
 @Sampled
 fun TextButtonSample() {
     TextButton(onClick = { /* Do something */ }) { Text(text = "ABC") }
 }
 
+@WearComponentPreview
 @Composable
 @Sampled
 fun FilledTextButtonSample() {
@@ -42,6 +44,7 @@ fun FilledTextButtonSample() {
     }
 }
 
+@WearComponentPreview
 @Composable
 @Sampled
 fun FilledVariantTextButtonSample() {
@@ -53,6 +56,7 @@ fun FilledVariantTextButtonSample() {
     }
 }
 
+@WearComponentPreview
 @Composable
 @Sampled
 fun LargeFilledTonalTextButtonSample() {
@@ -65,6 +69,7 @@ fun LargeFilledTonalTextButtonSample() {
     }
 }
 
+@WearComponentPreview
 @Composable
 @Sampled
 fun FilledTonalTextButtonSample() {
@@ -76,6 +81,7 @@ fun FilledTonalTextButtonSample() {
     }
 }
 
+@WearComponentPreview
 @Composable
 @Sampled
 fun OutlinedTextButtonSample() {
@@ -88,9 +94,10 @@ fun OutlinedTextButtonSample() {
     }
 }
 
+@WearComponentPreview
 @Sampled
 @Composable
-fun TextButtonWithOnLongClickSample(onLongClick: () -> Unit) {
+fun TextButtonWithOnLongClickSample(onLongClick: () -> Unit = {}) {
     TextButton(
         onClick = { /* Do something for onClick*/ },
         onLongClick = onLongClick,
@@ -100,6 +107,7 @@ fun TextButtonWithOnLongClickSample(onLongClick: () -> Unit) {
     }
 }
 
+@WearComponentPreview
 @Composable
 @Sampled
 fun TextButtonWithCornerAnimationSample() {

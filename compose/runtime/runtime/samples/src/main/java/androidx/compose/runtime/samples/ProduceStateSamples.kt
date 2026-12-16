@@ -17,6 +17,7 @@
 package androidx.compose.runtime.samples
 
 import androidx.annotation.Sampled
+import androidx.annotation.Unpreviewable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,6 +47,7 @@ private sealed class UiState<out T> {
     class Data<T>(val data: T) : UiState<T>()
 }
 
+@Unpreviewable
 @Sampled
 @Composable
 fun ProduceState(viewModel: ProduceStateSampleViewModel) {
@@ -66,6 +68,7 @@ fun ProduceState(viewModel: ProduceStateSampleViewModel) {
 }
 
 @Suppress("UNUSED_VARIABLE")
+@Unpreviewable
 @Sampled
 @Composable
 fun ProduceStateAwaitDispose(viewModel: ProduceStateSampleViewModel) {

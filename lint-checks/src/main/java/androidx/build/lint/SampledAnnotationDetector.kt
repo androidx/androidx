@@ -18,33 +18,51 @@
 
 package androidx.build.lint
 
+import androidx.build.lint.SampledAnnotationDetector.Companion.COMPOSABLE_ANNOTATION_FQN
 import androidx.build.lint.SampledAnnotationDetector.Companion.EXPECT_ACTUAL_SAMPLE
+import androidx.build.lint.SampledAnnotationDetector.Companion.FORM_FACTOR_PACKAGE_PREFIXES
+import androidx.build.lint.SampledAnnotationDetector.Companion.INVALID_PREVIEW_SAMPLE
 import androidx.build.lint.SampledAnnotationDetector.Companion.INVALID_SAMPLES_LOCATION
+import androidx.build.lint.SampledAnnotationDetector.Companion.MISSING_PREVIEW_DEVICE
+import androidx.build.lint.SampledAnnotationDetector.Companion.MISSING_SAMPLE_PREVIEW
 import androidx.build.lint.SampledAnnotationDetector.Companion.MULTIPLE_FUNCTIONS_FOUND
 import androidx.build.lint.SampledAnnotationDetector.Companion.OBSOLETE_SAMPLED_ANNOTATION
+import androidx.build.lint.SampledAnnotationDetector.Companion.PREVIEW_ANNOTATION_FQN
+import androidx.build.lint.SampledAnnotationDetector.Companion.PREVIEW_CONTAINER_FQN
+import androidx.build.lint.SampledAnnotationDetector.Companion.PREVIEW_PARAMETER_ANNOTATION_FQN
+import androidx.build.lint.SampledAnnotationDetector.Companion.REDUNDANT_UNPREVIEWABLE_SAMPLE
 import androidx.build.lint.SampledAnnotationDetector.Companion.SAMPLED_ANNOTATION
 import androidx.build.lint.SampledAnnotationDetector.Companion.SAMPLED_ANNOTATION_FQN
 import androidx.build.lint.SampledAnnotationDetector.Companion.SAMPLED_FUNCTION_MAP
 import androidx.build.lint.SampledAnnotationDetector.Companion.SAMPLES_DIRECTORY
 import androidx.build.lint.SampledAnnotationDetector.Companion.SAMPLE_KDOC_ANNOTATION
 import androidx.build.lint.SampledAnnotationDetector.Companion.SAMPLE_LINK_MAP
+import androidx.build.lint.SampledAnnotationDetector.Companion.UNPREVIEWABLE_ANNOTATION
+import androidx.build.lint.SampledAnnotationDetector.Companion.UNPREVIEWABLE_ANNOTATION_FQN
 import androidx.build.lint.SampledAnnotationDetector.Companion.UNRESOLVED_SAMPLE_LINK
 import com.android.tools.lint.client.api.UElementHandler
 import com.android.tools.lint.detector.api.Category
+import com.android.tools.lint.detector.api.ConstantEvaluator
 import com.android.tools.lint.detector.api.Context
 import com.android.tools.lint.detector.api.Detector
 import com.android.tools.lint.detector.api.Implementation
 import com.android.tools.lint.detector.api.Incident
 import com.android.tools.lint.detector.api.Issue
 import com.android.tools.lint.detector.api.JavaContext
+import com.android.tools.lint.detector.api.LintFix
 import com.android.tools.lint.detector.api.LintMap
 import com.android.tools.lint.detector.api.Location
 import com.android.tools.lint.detector.api.PartialResult
 import com.android.tools.lint.detector.api.Scope
 import com.android.tools.lint.detector.api.Severity
 import com.android.tools.lint.detector.api.SourceCodeScanner
+import com.intellij.psi.PsiAnnotation
+import com.intellij.psi.PsiArrayInitializerMemberValue
+import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiTypes
 import org.jetbrains.kotlin.kdoc.psi.api.KDoc
 import org.jetbrains.kotlin.kdoc.psi.impl.KDocSection
+import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtFunction
 import org.jetbrains.kotlin.psi.psiUtil.forEachDescendantOfType
@@ -52,6 +70,7 @@ import org.jetbrains.kotlin.psi.psiUtil.hasActualModifier
 import org.jetbrains.kotlin.psi.psiUtil.hasExpectModifier
 import org.jetbrains.uast.UAnnotation
 import org.jetbrains.uast.UFile
+import org.jetbrains.uast.UMethod
 import org.jetbrains.uast.toUElementOfType
 
 /**
@@ -182,6 +201,19 @@ class SampledAnnotationDetector : Detector(), SourceCodeScanner {
         // The name of the @Sampled annotation that samples must be annotated with
         const val SAMPLED_ANNOTATION = "Sampled"
         const val SAMPLED_ANNOTATION_FQN = "androidx.annotation.$SAMPLED_ANNOTATION"
+        const val UNPREVIEWABLE_ANNOTATION = "Unpreviewable"
+        const val UNPREVIEWABLE_ANNOTATION_FQN = "androidx.annotation.$UNPREVIEWABLE_ANNOTATION"
+        const val COMPOSABLE_ANNOTATION_FQN = "androidx.compose.runtime.Composable"
+        const val PREVIEW_PARAMETER_ANNOTATION_FQN =
+            "androidx.compose.ui.tooling.preview.PreviewParameter"
+        const val PREVIEW_ANNOTATION_FQN = "androidx.compose.ui.tooling.preview.Preview"
+        const val PREVIEW_CONTAINER_FQN = "androidx.compose.ui.tooling.preview.Preview.Container"
+        val FORM_FACTOR_PACKAGE_PREFIXES =
+            listOf(
+                "androidx.wear.compose.",
+                "androidx.tv.",
+                "androidx.compose.material3.adaptive.",
+            )
         // The name of the samples directory inside a project
         const val SAMPLES_DIRECTORY = "samples"
 
@@ -254,6 +286,78 @@ class SampledAnnotationDetector : Detector(), SourceCodeScanner {
                 category = Category.CORRECTNESS,
                 priority = 5,
                 severity = Severity.ERROR,
+                implementation =
+                    Implementation(SampledAnnotationDetector::class.java, Scope.JAVA_FILE_SCOPE),
+            )
+
+        val MISSING_SAMPLE_PREVIEW =
+            Issue.create(
+                id = "MissingSamplePreview",
+                briefDescription = "Previewable @Sampled @Composable is missing @Preview",
+                explanation =
+                    "This @Sampled @Composable function can be made previewable, so it should " +
+                        "be annotated with @Preview (or a form-factor preview annotation) — " +
+                        "adding default parameter values or @PreviewParameter if needed — so it " +
+                        "can be rendered and visually verified, or annotated with " +
+                        "@$UNPREVIEWABLE_ANNOTATION if previewing it does not make sense.",
+                category = Category.CORRECTNESS,
+                priority = 5,
+                severity = Severity.ERROR,
+                enabledByDefault = false,
+                implementation =
+                    Implementation(SampledAnnotationDetector::class.java, Scope.JAVA_FILE_SCOPE),
+            )
+
+        val INVALID_PREVIEW_SAMPLE =
+            Issue.create(
+                id = "InvalidPreviewSample",
+                briefDescription = "@Sampled function annotated with @Preview is not previewable",
+                explanation =
+                    "This @Sampled function is annotated with @Preview, but its signature " +
+                        "cannot be invoked as a standalone Compose preview (for example, it is " +
+                        "not @Composable, has a receiver, required non-default parameters, " +
+                        "generic type parameters, or a non-Unit return type). Remove @Preview " +
+                        "or refactor the sample so it can be invoked standalone.",
+                category = Category.CORRECTNESS,
+                priority = 5,
+                severity = Severity.ERROR,
+                enabledByDefault = false,
+                implementation =
+                    Implementation(SampledAnnotationDetector::class.java, Scope.JAVA_FILE_SCOPE),
+            )
+
+        val REDUNDANT_UNPREVIEWABLE_SAMPLE =
+            Issue.create(
+                id = "RedundantUnpreviewableSample",
+                briefDescription =
+                    "Unnecessary or conflicting @$UNPREVIEWABLE_ANNOTATION annotation",
+                explanation =
+                    "@$UNPREVIEWABLE_ANNOTATION should only be used on @Sampled @Composable " +
+                        "functions that are otherwise eligible for @Preview but would not make " +
+                        "sense to preview. Remove @$UNPREVIEWABLE_ANNOTATION if the function is " +
+                        "already annotated with @Preview or cannot be a standalone preview due " +
+                        "to its structural signature (for example, non-@Composable, local, " +
+                        "extension, generic, inline, suspend, or non-Unit return type).",
+                category = Category.CORRECTNESS,
+                priority = 5,
+                severity = Severity.ERROR,
+                enabledByDefault = false,
+                implementation =
+                    Implementation(SampledAnnotationDetector::class.java, Scope.JAVA_FILE_SCOPE),
+            )
+
+        val MISSING_PREVIEW_DEVICE =
+            Issue.create(
+                id = "MissingPreviewDevice",
+                briefDescription = "Form-factor @Preview sample is missing a device parameter",
+                explanation =
+                    "Form-factor-specific @Sampled previews (such as Wear OS, TV, or Adaptive) " +
+                        "should specify an explicit `device` parameter on @Preview or use a " +
+                        "form-factor multipreview annotation (such as @WearPreviewSmallRound).",
+                category = Category.CORRECTNESS,
+                priority = 5,
+                severity = Severity.ERROR,
+                enabledByDefault = false,
                 implementation =
                     Implementation(SampledAnnotationDetector::class.java, Scope.JAVA_FILE_SCOPE),
             )
@@ -362,5 +466,318 @@ private class SampledAnnotationHandler(private val context: JavaContext) {
                     .message("${node.name} cannot be expect/actual @Sampled function")
             context.report(incident)
         }
+
+        checkComposePreviewAnnotations(node, parentFqName, location)
+    }
+
+    private fun checkComposePreviewAnnotations(
+        node: KtFunction,
+        packageName: String,
+        location: Location,
+    ) {
+        if (
+            !context.isEnabled(MISSING_SAMPLE_PREVIEW) &&
+                !context.isEnabled(INVALID_PREVIEW_SAMPLE) &&
+                !context.isEnabled(REDUNDANT_UNPREVIEWABLE_SAMPLE) &&
+                !context.isEnabled(MISSING_PREVIEW_DEVICE)
+        ) {
+            return
+        }
+
+        val annotations =
+            node.annotationEntries.mapNotNull { entry ->
+                entry.toUElementOfType<UAnnotation>()?.let { entry to it }
+            }
+
+        val isComposable = annotations.any { (_, u) ->
+            u.qualifiedName == COMPOSABLE_ANNOTATION_FQN
+        }
+        val unpreviewableEntry = annotations.firstOrNull { (_, u) ->
+            u.qualifiedName == UNPREVIEWABLE_ANNOTATION_FQN
+        }
+        val previewEntries = annotations.mapNotNull { (entry, u) ->
+            inspectPreviewAnnotation(u)?.let { hasExplicitDevice -> entry to hasExplicitDevice }
+        }
+
+        val hasPreview = previewEntries.isNotEmpty()
+
+        val structuralReasons = collectStructuralNonPreviewableReasons(node, isComposable)
+        val paramReasons by
+            lazy(LazyThreadSafetyMode.NONE) { collectParameterNonPreviewableReasons(node) }
+        val requiresPreviewOrUnpreviewable = structuralReasons.isEmpty()
+
+        if (hasPreview) {
+            val allNonPreviewableReasons = structuralReasons + paramReasons
+            val isValidPreviewSignature = allNonPreviewableReasons.isEmpty()
+            if (!isValidPreviewSignature) {
+                val reasonsText = allNonPreviewableReasons.joinToString(", ")
+                val removePreviewFix =
+                    if (previewEntries.size == 1) {
+                        LintFix.create()
+                            .name("Remove @Preview")
+                            .replace()
+                            .range(context.getLocation(previewEntries.single().first))
+                            .with("")
+                            .reformat(true)
+                            .build()
+                    } else {
+                        LintFix.create()
+                            .name("Remove @Preview annotations")
+                            .composite(
+                                *previewEntries
+                                    .map { (entry, _) ->
+                                        LintFix.create()
+                                            .replace()
+                                            .range(context.getLocation(entry))
+                                            .with("")
+                                            .reformat(true)
+                                            .build()
+                                    }
+                                    .toTypedArray()
+                            )
+                    }
+                context.report(
+                    Incident(context)
+                        .issue(INVALID_PREVIEW_SAMPLE)
+                        .location(location)
+                        .message(
+                            "${node.name} is annotated with @Preview, but cannot be invoked as a " +
+                                "standalone preview because it $reasonsText."
+                        )
+                        .fix(removePreviewFix)
+                        .scope(node)
+                )
+            } else if (FORM_FACTOR_PACKAGE_PREFIXES.any { packageName.startsWith(it) }) {
+                previewEntries
+                    .filter { (_, hasExplicitDevice) -> !hasExplicitDevice }
+                    .forEach { (entry, _) ->
+                        context.report(
+                            Incident(context)
+                                .issue(MISSING_PREVIEW_DEVICE)
+                                .location(context.getLocation(entry))
+                                .message(
+                                    "${node.name} is in $packageName and annotated with @Preview, " +
+                                        "but does not specify a device parameter (or use a " +
+                                        "form-factor preview annotation)."
+                                )
+                                .scope(entry)
+                        )
+                    }
+            }
+        }
+
+        if (unpreviewableEntry != null) {
+            val unpreviewableLocation = context.getLocation(unpreviewableEntry.first)
+            val removeUnpreviewableFix =
+                LintFix.create()
+                    .name("Remove @$UNPREVIEWABLE_ANNOTATION")
+                    .replace()
+                    .range(unpreviewableLocation)
+                    .with("")
+                    .reformat(true)
+                    .build()
+            if (hasPreview) {
+                context.report(
+                    Incident(context)
+                        .issue(REDUNDANT_UNPREVIEWABLE_SAMPLE)
+                        .location(unpreviewableLocation)
+                        .message(
+                            "${node.name} is annotated with both @Preview and " +
+                                "@$UNPREVIEWABLE_ANNOTATION."
+                        )
+                        .fix(removeUnpreviewableFix)
+                        .scope(node)
+                )
+            } else if (!requiresPreviewOrUnpreviewable) {
+                val reasonsText = structuralReasons.joinToString(", ")
+                context.report(
+                    Incident(context)
+                        .issue(REDUNDANT_UNPREVIEWABLE_SAMPLE)
+                        .location(unpreviewableLocation)
+                        .message(
+                            "${node.name} is annotated with @$UNPREVIEWABLE_ANNOTATION, which is " +
+                                "unnecessary because it cannot be invoked as a standalone " +
+                                "preview ($reasonsText)."
+                        )
+                        .fix(removeUnpreviewableFix)
+                        .scope(node)
+                )
+            }
+        }
+
+        if (requiresPreviewOrUnpreviewable && !hasPreview && unpreviewableEntry == null) {
+            val addUnpreviewableFix =
+                LintFix.create()
+                    .name("Annotate with @$UNPREVIEWABLE_ANNOTATION")
+                    .annotate(UNPREVIEWABLE_ANNOTATION_FQN, context, node)
+                    .build()
+            val (message, fix) =
+                if (paramReasons.isNotEmpty()) {
+                    "${node.name} is a @Sampled @Composable function, but is missing @Preview " +
+                        "(add default parameter values or @PreviewParameter to make it " +
+                        "previewable, or annotate with @$UNPREVIEWABLE_ANNOTATION if previewing " +
+                        "it does not make sense)." to addUnpreviewableFix
+                } else {
+                    val addPreviewFix =
+                        LintFix.create()
+                            .name("Annotate with @Preview")
+                            .annotate(PREVIEW_ANNOTATION_FQN, context, node)
+                            .build()
+                    "${node.name} looks like a previewable @Sampled @Composable function, but " +
+                        "is missing @Preview (or @$UNPREVIEWABLE_ANNOTATION if previewing it " +
+                        "does not make sense)." to
+                        LintFix.create().alternatives(addPreviewFix, addUnpreviewableFix)
+                }
+            context.report(
+                Incident(context)
+                    .issue(MISSING_SAMPLE_PREVIEW)
+                    .location(location)
+                    .message(message)
+                    .fix(fix)
+                    .scope(node)
+            )
+        }
+    }
+
+    private fun collectStructuralNonPreviewableReasons(
+        node: KtFunction,
+        isComposable: Boolean,
+    ): List<String> {
+        val reasons = mutableListOf<String>()
+        if (!isComposable) {
+            reasons += "is not @Composable"
+        }
+        if (node.isLocal) {
+            reasons += "is a local function"
+        }
+        if (node.receiverTypeReference != null) {
+            reasons += "has a receiver type"
+        }
+        if (node.typeParameters.isNotEmpty()) {
+            reasons += "has generic type parameters"
+        }
+        if (node.hasModifier(KtTokens.INLINE_KEYWORD)) {
+            reasons += "is inline"
+        }
+        if (node.hasModifier(KtTokens.SUSPEND_KEYWORD)) {
+            reasons += "is suspend"
+        }
+
+        val uMethod = node.toUElementOfType<UMethod>()
+        val returnType = uMethod?.returnType
+        val hasNonUnitReturnType =
+            if (returnType != null) {
+                returnType != PsiTypes.voidType() &&
+                    returnType.canonicalText != "kotlin.Unit" &&
+                    returnType.canonicalText != "void"
+            } else {
+                val typeText = node.typeReference?.text?.trim()
+                typeText != null && typeText != "Unit" && typeText != "kotlin.Unit"
+            }
+        if (hasNonUnitReturnType) {
+            reasons += "has a non-Unit return type"
+        }
+        return reasons
+    }
+
+    private fun collectParameterNonPreviewableReasons(node: KtFunction): List<String> {
+        val reasons = mutableListOf<String>()
+        var previewParameterCount = 0
+        var hasRequiredNonDefaultParam = false
+        var hasVarargParam = false
+        for (param in node.valueParameters) {
+            val hasPreviewParam =
+                param.annotationEntries.any {
+                    it.toUElementOfType<UAnnotation>()?.qualifiedName ==
+                        PREVIEW_PARAMETER_ANNOTATION_FQN
+                }
+            if (hasPreviewParam) {
+                previewParameterCount++
+            }
+            if (param.isVarArg) {
+                hasVarargParam = true
+            } else if (!param.hasDefaultValue() && !hasPreviewParam) {
+                hasRequiredNonDefaultParam = true
+            }
+        }
+        if (hasRequiredNonDefaultParam) {
+            reasons += "has required parameters without default values or @PreviewParameter"
+        }
+        if (hasVarargParam) {
+            reasons += "has vararg parameters"
+        }
+        if (previewParameterCount > 1) {
+            reasons += "has more than one @PreviewParameter"
+        }
+        return reasons
+    }
+
+    /**
+     * Returns `null` if [annotation] is not a `@Preview` annotation (directly or via
+     * meta-annotations), `true` if all resolved `@Preview` annotations specify a non-blank `device`
+     * parameter, or `false` otherwise.
+     */
+    private fun inspectPreviewAnnotation(annotation: UAnnotation): Boolean? {
+        val fqn = annotation.qualifiedName ?: return null
+        if (fqn == PREVIEW_ANNOTATION_FQN) {
+            val deviceAttr = annotation.findDeclaredAttributeValue("device")
+            val deviceValue = deviceAttr?.let {
+                ConstantEvaluator.evaluateString(context, it, false)
+            }
+            return !deviceValue.isNullOrBlank()
+        }
+        val annotationClass = annotation.resolve() ?: return null
+        return inspectPreviewMetaAnnotations(annotationClass, mutableSetOf(fqn))
+    }
+
+    /**
+     * Resolves multipreview and form-factor meta-annotations annotated with `@Preview` (such as
+     * `@WearPreviewDevices`, `@WearPreviewSmallRound`, or `@PreviewScreenSizes`).
+     */
+    private fun inspectPreviewMetaAnnotations(
+        annotationClass: PsiClass,
+        visited: MutableSet<String>,
+    ): Boolean? {
+        var foundPreview = false
+        var allHaveDevice = true
+
+        fun inspectPsiAnnotation(psiAnnotation: PsiAnnotation) {
+            val fqn = psiAnnotation.qualifiedName ?: return
+            when {
+                fqn == PREVIEW_ANNOTATION_FQN -> {
+                    foundPreview = true
+                    val deviceAttr = psiAnnotation.findDeclaredAttributeValue("device")
+                    val deviceValue = deviceAttr?.let {
+                        ConstantEvaluator.evaluateString(context, it, false)
+                    }
+                    if (deviceValue.isNullOrBlank()) {
+                        allHaveDevice = false
+                    }
+                }
+                fqn == PREVIEW_CONTAINER_FQN -> {
+                    val value = psiAnnotation.findDeclaredAttributeValue("value")
+                    if (value is PsiArrayInitializerMemberValue) {
+                        value.initializers.filterIsInstance<PsiAnnotation>().forEach {
+                            inspectPsiAnnotation(it)
+                        }
+                    } else if (value is PsiAnnotation) {
+                        inspectPsiAnnotation(value)
+                    }
+                }
+                visited.add(fqn) -> {
+                    val metaClass = psiAnnotation.resolveAnnotationType() ?: return
+                    val nestedHasDevice = inspectPreviewMetaAnnotations(metaClass, visited)
+                    if (nestedHasDevice != null) {
+                        foundPreview = true
+                        if (!nestedHasDevice) {
+                            allHaveDevice = false
+                        }
+                    }
+                }
+            }
+        }
+
+        annotationClass.annotations.forEach { inspectPsiAnnotation(it) }
+        return if (foundPreview) allHaveDevice else null
     }
 }

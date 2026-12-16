@@ -23,24 +23,29 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 
+@Preview(device = Devices.TV_1080p)
 @Sampled
 @Composable
 fun ButtonSample() {
     Button(onClick = {}) { Text("Button") }
 }
 
+@Preview(device = Devices.TV_1080p)
 @Sampled
 @Composable
 fun OutlinedButtonSample() {
     OutlinedButton(onClick = {}) { Text("Outlined Button") }
 }
 
+@Preview(device = Devices.TV_1080p)
 @Sampled
 @Composable
 fun LikeButtonSample() {
