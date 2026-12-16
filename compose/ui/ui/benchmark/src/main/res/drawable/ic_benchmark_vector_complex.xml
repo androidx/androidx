@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 The Android Open Source Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:autoMirrored="true"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <group android:name="layer_bg" android:scaleX="1.0" android:scaleY="1.0" android:translateX="0" android:translateY="0">
+        <path android:fillColor="#FF1E293B" android:pathData="M8,8 h80 v80 h-80 z" />
+        <path android:fillColor="#FF334155" android:fillAlpha="0.85" android:pathData="M12,12 h72 v72 h-72 z" />
+        <path android:fillColor="#FF475569" android:pathData="M16,16 h64 v16 h-64 z" />
+        <path android:fillColor="#FF64748B" android:pathData="M16,36 h28 v20 h-28 z" />
+        <path android:fillColor="#FF64748B" android:pathData="M48,36 h32 v20 h-32 z" />
+        <path android:fillColor="#FF94A3B8" android:pathData="M16,60 h64 v20 h-64 z" />
+        <path android:strokeColor="#FFCBD5E1" android:strokeWidth="1.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M20,24 L76,24" />
+        <path android:strokeColor="#FFCBD5E1" android:strokeWidth="1.5" android:pathData="M20,46 L40,46" />
+    </group>
+    <group android:name="layer_grid_1" android:rotation="0" android:pivotX="48" android:pivotY="48" android:translateX="2" android:translateY="2">
+        <path android:fillColor="#FF3B82F6" android:pathData="M18,18 l6,0 0,6 -6,0 z" />
+        <path android:fillColor="#FF2563EB" android:pathData="M26,18 l6,0 0,6 -6,0 z" />
+        <path android:fillColor="#FF1D4ED8" android:pathData="M34,18 l6,0 0,6 -6,0 z" />
+        <path android:fillColor="#FF1E40AF" android:pathData="M42,18 l6,0 0,6 -6,0 z" />
+        <path android:fillColor="#FF10B981" android:pathData="M50,18 l6,0 0,6 -6,0 z" />
+        <path android:fillColor="#FF059669" android:pathData="M58,18 l6,0 0,6 -6,0 z" />
+        <path android:fillColor="#FF047857" android:pathData="M66,18 l6,0 0,6 -6,0 z" />
+        <path android:fillColor="#FF065F46" android:pathData="M74,18 l6,0 0,6 -6,0 z" />
+    </group>
+    <group android:name="layer_grid_2" android:translateX="0" android:translateY="12">
+        <path android:fillColor="#FFF59E0B" android:fillType="evenOdd" android:pathData="M18,28 l6,0 0,6 -6,0 z" />
+        <path android:fillColor="#FFD97706" android:pathData="M26,28 l6,0 0,6 -6,0 z" />
+        <path android:fillColor="#FFB45309" android:pathData="M34,28 l6,0 0,6 -6,0 z" />
+        <path android:fillColor="#FF92400E" android:pathData="M42,28 l6,0 0,6 -6,0 z" />
+        <path android:fillColor="#FFEF4444" android:pathData="M50,28 l6,0 0,6 -6,0 z" />
+        <path android:fillColor="#FFDC2626" android:pathData="M58,28 l6,0 0,6 -6,0 z" />
+        <path android:fillColor="#FFB91C1C" android:pathData="M66,28 l6,0 0,6 -6,0 z" />
+        <path android:fillColor="#FF991B1B" android:pathData="M74,28 l6,0 0,6 -6,0 z" />
+    </group>
+    <group android:name="layer_curves" android:scaleX="0.95" android:scaleY="0.95" android:pivotX="48" android:pivotY="48">
+        <path android:fillColor="#FF0EA5E9" android:fillAlpha="0.9" android:pathData="M20,64 C28,56 36,72 44,64 C52,56 60,72 68,64 L68,76 L20,76 Z" />
+        <path android:fillColor="#FF0284C7" android:fillAlpha="0.8" android:pathData="M20,68 C28,60 36,76 44,68 C52,60 60,76 68,68 L68,78 L20,78 Z" />
+        <path android:strokeColor="#FF38BDF8" android:strokeWidth="2.0" android:strokeAlpha="0.9" android:pathData="M20,62 C30,52 40,72 50,62 S70,52 76,62" />
+        <path android:strokeColor="#FF7DD3FC" android:strokeWidth="1.25" android:pathData="M20,66 C30,56 40,76 50,66 S70,56 76,66" />
+        <path android:fillColor="#FFF8FAFC" android:pathData="M24,62 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+        <path android:fillColor="#FFF8FAFC" android:pathData="M42,62 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+        <path android:fillColor="#FFF8FAFC" android:pathData="M60,62 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+        <path android:fillColor="#FFF8FAFC" android:pathData="M72,62 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+    </group>
+</vector>
