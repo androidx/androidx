@@ -486,6 +486,57 @@ class TextMeasurerTest {
         subject.measure("A".repeat(100_000), TextStyle.Default)
     }
 
+    @Test
+    fun skipCache_emptyCache_doesNotInsert() {
+        for (cacheSize in intArrayOf(1, 8)) {
+            val textMeasurer = textMeasurer(cacheSize = cacheSize)
+            val uncached = textMeasurer.measure("transient", skipCache = true)
+            val cached = textMeasurer.measure("transient", skipCache = false)
+
+            assertThat(cached.multiParagraph).isNotSameInstanceAs(uncached.multiParagraph)
+        }
+    }
+
+    @Test
+    fun skipCache_singleEntryCache_doesNotInsertOrEvict() {
+        val textMeasurer = textMeasurer(cacheSize = 1)
+        val steady = textMeasurer.measure("steady", skipCache = false)
+        val transient = textMeasurer.measure("transient", skipCache = true)
+
+        assertThat(textMeasurer.measure("steady", skipCache = false).multiParagraph)
+            .isSameInstanceAs(steady.multiParagraph)
+        assertThat(textMeasurer.measure("transient", skipCache = false).multiParagraph)
+            .isNotSameInstanceAs(transient.multiParagraph)
+    }
+
+    @Test
+    fun skipCache_lruCache_doesNotInsertOrEvict() {
+        val textMeasurer = textMeasurer(cacheSize = 2)
+        val first = textMeasurer.measure(AnnotatedString("first"))
+        val second = textMeasurer.measure(AnnotatedString("second"))
+        val transient = textMeasurer.measure(AnnotatedString("transient"), skipCache = true)
+
+        assertThat(textMeasurer.measure(AnnotatedString("first")).multiParagraph)
+            .isSameInstanceAs(first.multiParagraph)
+        assertThat(textMeasurer.measure(AnnotatedString("second")).multiParagraph)
+            .isSameInstanceAs(second.multiParagraph)
+        assertThat(textMeasurer.measure(AnnotatedString("transient")).multiParagraph)
+            .isNotSameInstanceAs(transient.multiParagraph)
+    }
+
+    @Test
+    fun skipCache_doesNotReadOrOverwriteExistingEntry() {
+        for (cacheSize in intArrayOf(1, 8)) {
+            val textMeasurer = textMeasurer(cacheSize = cacheSize)
+            val cached = textMeasurer.measure("Hello")
+            val uncached = textMeasurer.measure("Hello", skipCache = true)
+            val after = textMeasurer.measure("Hello")
+
+            assertThat(uncached.multiParagraph).isNotSameInstanceAs(cached.multiParagraph)
+            assertThat(after.multiParagraph).isSameInstanceAs(cached.multiParagraph)
+        }
+    }
+
     private fun textLayoutInput(
         text: AnnotatedString = AnnotatedString("Hello"),
         style: TextStyle = TextStyle.Default,
