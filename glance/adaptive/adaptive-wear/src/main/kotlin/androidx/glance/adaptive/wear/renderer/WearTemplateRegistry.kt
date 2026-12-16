@@ -60,8 +60,8 @@ internal object WearTemplateRegistry {
     /**
      * Registers a [renderer] override for [widgetName], taking precedence over the built-in default
      * for [templateClass] on [surface], or on every [WearWidgetSurface] when [surface] is `null`.
-     * Apps reach it through `androidx.glance.adaptive.wear.registerRenderer` (currently restricted
-     * to `LIBRARY_GROUP`).
+     * Wear renderer registration is not yet wired to
+     * [androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager].
      *
      * @param widgetName Developer widget identifier matching `GlanceAdaptiveWearWidget.widgetName`.
      */

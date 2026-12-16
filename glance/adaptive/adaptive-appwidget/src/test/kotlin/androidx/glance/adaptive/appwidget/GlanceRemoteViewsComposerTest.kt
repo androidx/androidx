@@ -40,7 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.IntSize
 import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult
 import androidx.glance.adaptive.appwidget.renderer.GlanceAppWidgetProfiles
-import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
+import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderResult
 import androidx.glance.adaptive.appwidget.renderer.remoteComposeRenderer
 import androidx.glance.adaptive.appwidget.renderer.remoteViewsRenderer
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
@@ -668,7 +668,7 @@ class GlanceRemoteViewsComposerTest {
 
         AppWidgetTemplateRegistry.registerDefault(
             TestTemplate::class.java,
-            { _, _ -> RemoteViewsRenderOutput(expectedRemoteViews) },
+            { _, _ -> RemoteViewsRenderResult(expectedRemoteViews) },
         )
         val target = RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, GlanceSurfaceSize(200, 100))
 

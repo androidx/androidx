@@ -22,7 +22,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
 import android.widget.RemoteViews
-import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
+import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderResult
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.slots.Ring
@@ -315,7 +315,7 @@ class WidgetTelemetryHandlerTest {
             widgetName = "custom_widget",
             templateClass = TrackTemplate::class.java,
             renderer = { _, _ ->
-                RemoteViewsRenderOutput(
+                RemoteViewsRenderResult(
                     RemoteViews(context.packageName, android.R.layout.simple_list_item_1)
                 )
             },
@@ -566,7 +566,7 @@ class WidgetTelemetryHandlerTest {
             widgetName = CUSTOM_WIDGET,
             templateClass = TrackTemplate::class.java,
             renderer = { _, _ ->
-                RemoteViewsRenderOutput(
+                RemoteViewsRenderResult(
                     RemoteViews(context.packageName, android.R.layout.simple_list_item_1)
                 )
             },

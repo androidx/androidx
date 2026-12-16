@@ -18,11 +18,7 @@ package androidx.glance.adaptive.appwidget
 
 import android.app.Activity
 import android.content.Context
-import androidx.annotation.RestrictTo
-import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult
-import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager
-import androidx.glance.adaptive.core.renderer.TemplateRenderer
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 
 /**
@@ -229,92 +225,4 @@ public fun GlanceAdaptiveWidgetManager.setConfigurationResult(
         "setConfigurationResult requires a GlanceAdaptiveWidgetManager created for AppWidget hosts"
     }
     delegate.setConfigurationResult(activity = activity, widgetId = widgetId)
-}
-
-/**
- * Registers [renderer] to render [T] templates for [widgetName] on [surface], overriding the
- * default renderer.
- *
- * Registration is process-wide. Registering from [android.app.Application.onCreate] is recommended
- * so it is in place before any widget renders. Calling this again for the same [widgetName], [T],
- * and [surface] replaces the previous renderer, and placed widgets use it on their next update.
- * Does not check whether [widgetName] matches a declared receiver in the manifest.
- *
- * @param T concrete [GlanceAdaptiveTemplate] type matched by exact runtime class
- * @param widgetName non-blank widget identifier matching [GlanceAdaptiveWidgetReceiver.widgetName]
- * @param surface target [AppWidgetSurface]
- * @param renderer renders [T] into [AppWidgetRenderResult]; must handle `GlanceSurfaceSize(0, 0)`
- * @throws IllegalStateException if this manager was not created for AppWidget hosts
- * @throws IllegalArgumentException if [widgetName] is blank or [T] is [GlanceAdaptiveTemplate]
- */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public inline fun <reified T : GlanceAdaptiveTemplate> GlanceAdaptiveWidgetManager.registerRenderer(
-    widgetName: String,
-    surface: AppWidgetSurface,
-    renderer: TemplateRenderer<T, AppWidgetSurface, AppWidgetRenderResult>,
-): Unit = registerRendererForClass(widgetName, surface, T::class.java, renderer)
-
-/** Non-inline implementation of [registerRenderer], taking the erased [templateClass]. */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-@PublishedApi
-internal fun <T : GlanceAdaptiveTemplate> GlanceAdaptiveWidgetManager.registerRendererForClass(
-    widgetName: String,
-    surface: AppWidgetSurface,
-    templateClass: Class<T>,
-    renderer: TemplateRenderer<T, AppWidgetSurface, AppWidgetRenderResult>,
-) {
-    // A local copy, as Kotlin can't smart cast a property declared in another module.
-    val delegate = delegate
-    check(delegate is GlanceAdaptiveAppWidgetDelegate) {
-        "registerRenderer requires a GlanceAdaptiveWidgetManager created for AppWidget hosts"
-    }
-    AppWidgetTemplateRegistry.register(
-        widgetName = widgetName,
-        templateClass = templateClass,
-        renderer = renderer::render,
-        surface = surface,
-    )
-}
-
-/**
- * Removes the custom renderer registered for [widgetName], [T], and [surface], restoring the
- * default renderer on subsequent updates.
- *
- * Applies process-wide. Does nothing if no custom renderer is registered for [widgetName], [T], and
- * [surface]. Does not check whether [widgetName] matches a declared receiver in the manifest.
- *
- * Intended mainly for test cleanup or disabling a custom renderer at runtime; apps that register a
- * renderer in [android.app.Application.onCreate] do not need to unregister it.
- *
- * @param T concrete [GlanceAdaptiveTemplate] type matched by exact runtime class
- * @param widgetName non-blank widget identifier matching [GlanceAdaptiveWidgetReceiver.widgetName]
- * @param surface target [AppWidgetSurface]
- * @throws IllegalStateException if this manager was not created for AppWidget hosts
- * @throws IllegalArgumentException if [widgetName] is blank or [T] is [GlanceAdaptiveTemplate]
- */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public inline fun <reified T : GlanceAdaptiveTemplate> GlanceAdaptiveWidgetManager
-    .unregisterRenderer(
-    widgetName: String,
-    surface: AppWidgetSurface,
-): Unit = unregisterRendererForClass(widgetName, surface, T::class.java)
-
-/** Non-inline implementation of [unregisterRenderer], taking the erased [templateClass]. */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-@PublishedApi
-internal fun <T : GlanceAdaptiveTemplate> GlanceAdaptiveWidgetManager.unregisterRendererForClass(
-    widgetName: String,
-    surface: AppWidgetSurface,
-    templateClass: Class<T>,
-) {
-    // A local copy, as Kotlin can't smart cast a property declared in another module.
-    val delegate = delegate
-    check(delegate is GlanceAdaptiveAppWidgetDelegate) {
-        "unregisterRenderer requires a GlanceAdaptiveWidgetManager created for AppWidget hosts"
-    }
-    AppWidgetTemplateRegistry.unregister(
-        widgetName = widgetName,
-        templateClass = templateClass,
-        surface = surface,
-    )
 }

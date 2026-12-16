@@ -26,10 +26,11 @@ import androidx.glance.adaptive.appwidget.BaseWidgetDelegateTestRule.OtherReceiv
 import androidx.glance.adaptive.appwidget.BaseWidgetDelegateTestRule.TestReceiver
 import androidx.glance.adaptive.appwidget.BaseWidgetDelegateTestRule.TestTemplate
 import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult
-import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
+import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderResult
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsTemplateRenderer
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.GlanceAdaptiveUpdateException
+import androidx.glance.adaptive.core.renderer.TemplateRenderResult
 import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
 import androidx.glance.adaptive.core.selection.SelectedLayoutPlan
@@ -379,6 +380,27 @@ class BaseWidgetDelegatePushUpdateTest {
     }
 
     @Test
+    fun pushUpdate_whenRendererReturnsForeignResult_wrapsIllegalArgumentException() = runTest {
+        rule.setupBoundWidget(453, TestReceiver::class.java.name, widgetId = "widget_a")
+        rule.registerReceiverInManifest(TestReceiver::class.java.name)
+        val foreignResult = object : TemplateRenderResult() {}
+        GlanceAdaptiveWidgetManager(rule.context)
+            .registerRenderer<TestTemplate>(
+                widgetName = "test_widget",
+                surface = AppWidgetSurface.MOBILE_HOME_SCREEN,
+                renderer = { _, _ -> foreignResult },
+            )
+
+        val error = runCatching {
+            rule.delegate().pushUpdate(widgetName = "test_widget", currentData = TestTemplate())
+        }
+            .exceptionOrNull()
+
+        assertThat(error).isInstanceOf(GlanceAdaptiveUpdateException::class.java)
+        assertThat(error!!.cause).isInstanceOf(IllegalArgumentException::class.java)
+    }
+
+    @Test
     fun pushUpdate_whenOnePlacementOfSharedWidgetIdFails_reportsThatWidgetId() = runTest {
         rule.setupBoundWidget(
             461,
@@ -647,7 +669,7 @@ class BaseWidgetDelegatePushUpdateTest {
             widgetName = "test_widget",
             templateClass = TrackTemplate::class.java,
             renderer = { _, _ ->
-                RemoteViewsRenderOutput(
+                RemoteViewsRenderResult(
                     RemoteViews(rule.context.packageName, android.R.layout.simple_list_item_1)
                 )
             },

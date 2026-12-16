@@ -37,7 +37,7 @@ import androidx.glance.adaptive.appwidget.components.list.checkboxListItem
 import androidx.glance.adaptive.appwidget.components.list.compactListItem
 import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatrixRenderer
 import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult
-import androidx.glance.adaptive.appwidget.renderer.RemoteComposeRenderOutput
+import androidx.glance.adaptive.appwidget.renderer.RemoteComposeRenderResult
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.templates.track.TrackMatrixSelector
 import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
@@ -753,8 +753,8 @@ class RemoteComposeMatrixRendererTest {
     ): RenderedDocument {
         val sizedSurface = surface.withDimensions(dimensions)
         val output = renderer.render(DummyTemplate, content, sizedSurface)
-        assertThat(output).isInstanceOf(RemoteComposeRenderOutput::class.java)
-        val rcOutput = output as RemoteComposeRenderOutput
+        assertThat(output).isInstanceOf(RemoteComposeRenderResult::class.java)
+        val rcOutput = output as RemoteComposeRenderResult
         return captureAndRender(
             context = playbackContext,
             widthDp = dimensions.widthDp,

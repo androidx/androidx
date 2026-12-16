@@ -21,7 +21,7 @@
       remote-creation-compose and glimmer-remote declare minSdk 29, above this library's minSdk 24,
       so without this override the manifest merger would fail for this library and for any app with
       minSdk < 29. The override is safe because their classes are only loaded on API 37+, where
-      RemoteComposeRenderOutput captures documents into RemoteViews(DrawInstructions). The other
+      RemoteComposeRenderResult captures documents into RemoteViews(DrawInstructions). The other
       androidx.compose.remote artifacts we depend on declare minSdk 24 and need no override.
       -->
     <uses-sdk tools:overrideLibrary="androidx.compose.remote.creation.compose,androidx.xr.glimmer.remote" />

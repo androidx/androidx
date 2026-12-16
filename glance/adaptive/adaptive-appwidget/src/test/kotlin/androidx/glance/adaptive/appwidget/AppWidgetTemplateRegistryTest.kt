@@ -26,8 +26,8 @@ import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixContent
 import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatrixRenderer
 import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRenderer
-import androidx.glance.adaptive.appwidget.renderer.RemoteComposeRenderOutput
-import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
+import androidx.glance.adaptive.appwidget.renderer.RemoteComposeRenderResult
+import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderResult
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsTemplateRenderer
 import androidx.glance.adaptive.appwidget.renderer.remoteComposeRenderer
 import androidx.glance.adaptive.appwidget.renderer.remoteViewsRenderer
@@ -116,9 +116,9 @@ class AppWidgetTemplateRegistryTest {
                 )
             val expectedOutputClass =
                 if (targetSurface == AppWidgetSurface.XR) {
-                    RemoteComposeRenderOutput::class.java
+                    RemoteComposeRenderResult::class.java
                 } else {
-                    RemoteViewsRenderOutput::class.java
+                    RemoteViewsRenderResult::class.java
                 }
             assertThat(output).isInstanceOf(expectedOutputClass)
         }
@@ -139,7 +139,7 @@ class AppWidgetTemplateRegistryTest {
                     template,
                     targetSurface.withDimensions(GlanceSurfaceSize(200, 100)),
                 )
-            assertThat(output).isInstanceOf(RemoteComposeRenderOutput::class.java)
+            assertThat(output).isInstanceOf(RemoteComposeRenderResult::class.java)
         }
     }
 
@@ -159,7 +159,7 @@ class AppWidgetTemplateRegistryTest {
                     template,
                     targetSurface.withDimensions(GlanceSurfaceSize(200, 100)),
                 )
-            assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
+            assertThat(output).isInstanceOf(RemoteViewsRenderResult::class.java)
         }
         assertThat(
                 AppWidgetTemplateRegistry.hasDroppedSlots(
@@ -197,7 +197,7 @@ class AppWidgetTemplateRegistryTest {
                 surface.withDimensions(GlanceSurfaceSize(200, 100)),
             )
 
-        assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
+        assertThat(output).isInstanceOf(RemoteViewsRenderResult::class.java)
     }
 
     @Test
@@ -220,7 +220,7 @@ class AppWidgetTemplateRegistryTest {
                 surface.withDimensions(GlanceSurfaceSize(200, 100)),
             )
 
-        assertThat(output).isInstanceOf(RemoteComposeRenderOutput::class.java)
+        assertThat(output).isInstanceOf(RemoteComposeRenderResult::class.java)
     }
 
     @Test
@@ -242,7 +242,7 @@ class AppWidgetTemplateRegistryTest {
                 surface.withDimensions(GlanceSurfaceSize(200, 100)),
             )
 
-        assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
+        assertThat(output).isInstanceOf(RemoteViewsRenderResult::class.java)
     }
 
     @Test
@@ -264,7 +264,7 @@ class AppWidgetTemplateRegistryTest {
                 surface.withDimensions(GlanceSurfaceSize(200, 100)),
             )
 
-        assertThat(output).isInstanceOf(RemoteComposeRenderOutput::class.java)
+        assertThat(output).isInstanceOf(RemoteComposeRenderResult::class.java)
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -295,13 +295,13 @@ class AppWidgetTemplateRegistryTest {
                     template,
                     targetSurface.withDimensions(GlanceSurfaceSize(200, 140)),
                 )
-            assertThat(output).isInstanceOf(RemoteComposeRenderOutput::class.java)
+            assertThat(output).isInstanceOf(RemoteComposeRenderResult::class.java)
             val rendered =
                 captureAndRender(
                     context = context,
                     widthDp = 200,
                     heightDp = 140,
-                    content = (output as RemoteComposeRenderOutput).content,
+                    content = (output as RemoteComposeRenderResult).content,
                 )
             assertThat(rendered.captured.bytes).isNotEmpty()
         }
@@ -310,13 +310,13 @@ class AppWidgetTemplateRegistryTest {
                 template,
                 surface.withDimensions(GlanceSurfaceSize(0, 0)),
             )
-        assertThat(unsizedOutput).isInstanceOf(RemoteComposeRenderOutput::class.java)
+        assertThat(unsizedOutput).isInstanceOf(RemoteComposeRenderResult::class.java)
         assertThat(
                 captureAndRender(
                         context = context,
                         widthDp = 56,
                         heightDp = 56,
-                        content = (unsizedOutput as RemoteComposeRenderOutput).content,
+                        content = (unsizedOutput as RemoteComposeRenderResult).content,
                     )
                     .captured
                     .bytes
@@ -350,13 +350,13 @@ class AppWidgetTemplateRegistryTest {
         for (targetSurface in AppWidgetSurface.ALL) {
             val output =
                 AppWidgetTemplateRegistry.render(template, targetSurface.withDimensions(size))
-            assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
+            assertThat(output).isInstanceOf(RemoteViewsRenderResult::class.java)
             val rv = output.toRemoteViews(context, size)
             assertThat(rv.apply(context, FrameLayout(context))).isNotNull()
         }
         val zeroSize = GlanceSurfaceSize(0, 0)
         val unsized = AppWidgetTemplateRegistry.render(template, surface.withDimensions(zeroSize))
-        assertThat(unsized).isInstanceOf(RemoteViewsRenderOutput::class.java)
+        assertThat(unsized).isInstanceOf(RemoteViewsRenderResult::class.java)
         assertThat(unsized.toRemoteViews(context, zeroSize).apply(context, FrameLayout(context)))
             .isNotNull()
     }
@@ -382,7 +382,7 @@ class AppWidgetTemplateRegistryTest {
 
         val size = GlanceSurfaceSize(200, 100)
         val output = AppWidgetTemplateRegistry.render(dummy, surface.withDimensions(size))
-        assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
+        assertThat(output).isInstanceOf(RemoteViewsRenderResult::class.java)
         val _ = output.toRemoteViews(context, size)
 
         assertThat(observedTemplate).isSameInstanceAs(dummy)
@@ -431,7 +431,7 @@ class AppWidgetTemplateRegistryTest {
         val output =
             AppWidgetTemplateRegistry.render(DummyTemplate("Test"), surface.withDimensions(size))
 
-        assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
+        assertThat(output).isInstanceOf(RemoteViewsRenderResult::class.java)
         assertThat(output.toRemoteViews(context, size)).isSameInstanceAs(expectedRemoteViews)
     }
 
@@ -449,8 +449,8 @@ class AppWidgetTemplateRegistryTest {
                 surface.withDimensions(GlanceSurfaceSize(200, 100)),
             )
 
-        assertThat(output).isInstanceOf(RemoteComposeRenderOutput::class.java)
-        val contentOutput = output as RemoteComposeRenderOutput
+        assertThat(output).isInstanceOf(RemoteComposeRenderResult::class.java)
+        val contentOutput = output as RemoteComposeRenderResult
         assertThat(contentOutput.content).isSameInstanceAs(expectedContent)
     }
 
@@ -518,8 +518,8 @@ class AppWidgetTemplateRegistryTest {
                 AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(200, 100)),
             )
 
-        assertThat(homeOutput).isInstanceOf(RemoteComposeRenderOutput::class.java)
-        assertThat(lockOutput).isInstanceOf(RemoteViewsRenderOutput::class.java)
+        assertThat(homeOutput).isInstanceOf(RemoteComposeRenderResult::class.java)
+        assertThat(lockOutput).isInstanceOf(RemoteViewsRenderResult::class.java)
     }
 
     @Test
@@ -569,11 +569,11 @@ class AppWidgetTemplateRegistryTest {
                 widgetName = "custom_widget",
             )
 
-        assertThat(customLockOutput).isInstanceOf(RemoteViewsRenderOutput::class.java)
-        assertThat(customHomeOutput).isInstanceOf(RemoteComposeRenderOutput::class.java)
-        assertThat(defaultWidgetLockOutput).isInstanceOf(RemoteComposeRenderOutput::class.java)
+        assertThat(customLockOutput).isInstanceOf(RemoteViewsRenderResult::class.java)
+        assertThat(customHomeOutput).isInstanceOf(RemoteComposeRenderResult::class.java)
+        assertThat(defaultWidgetLockOutput).isInstanceOf(RemoteComposeRenderResult::class.java)
         assertThat(otherTemplateOnCustomWidgetOutput)
-            .isInstanceOf(RemoteViewsRenderOutput::class.java)
+            .isInstanceOf(RemoteViewsRenderResult::class.java)
     }
 
     @Test

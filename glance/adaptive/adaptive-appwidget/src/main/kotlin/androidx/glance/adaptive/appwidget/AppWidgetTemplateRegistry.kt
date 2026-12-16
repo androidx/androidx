@@ -72,7 +72,8 @@ internal object AppWidgetTemplateRegistry {
     /**
      * Registers a [renderer] override for [widgetName], taking precedence over the built-in default
      * for [templateClass] on [surface], or on every [AppWidgetSurface] when [surface] is `null`.
-     * Apps reach it through [androidx.glance.adaptive.appwidget.registerRenderer].
+     * Apps reach it through
+     * [androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager.registerRenderer].
      *
      * @param widgetName Developer widget identifier matching
      *   [androidx.glance.adaptive.appwidget.GlanceAdaptiveWidgetReceiver.widgetName].

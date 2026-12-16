@@ -27,67 +27,53 @@ class TemplateRendererTest {
 
     private class TestTemplate(val title: String) : GlanceAdaptiveTemplate(templateId = 1)
 
+    private class FakeRenderResult(val value: String) : TemplateRenderResult()
+
     private val testSurface = TestSurface("test_surface", GlanceSurfaceSize(200, 100))
 
     @Test
     fun render_receivesTemplateAndSurface() {
         var observedTemplate: TestTemplate? = null
-        var observedSurface: TestSurface? = null
+        var observedSurface: GlanceSurface? = null
+        val expected = FakeRenderResult("ok")
 
         val renderer =
-            TemplateRenderer<TestTemplate, TestSurface, Unit> { template, surface ->
+            TemplateRenderer<TestTemplate> { template, surface ->
                 observedTemplate = template
                 observedSurface = surface
+                expected
             }
 
         val template = TestTemplate("Morning Run")
-        renderer.render(template, testSurface)
+        val result = renderer.render(template, testSurface)
 
         assertThat(observedTemplate).isSameInstanceAs(template)
         assertThat(observedSurface).isSameInstanceAs(testSurface)
-    }
-
-    /**
-     * The point of the [TemplateRenderer] output parameter: a host substitutes its own content type
-     * without core ever naming it. Here a test substitutes [String]; the Glance AppWidget host
-     * substitutes `@Composable () -> Unit`, a plain host would substitute `RemoteViews`.
-     */
-    @Test
-    fun render_hostChoosesOutputType() {
-        val textRenderer =
-            TemplateRenderer<TestTemplate, TestSurface, String> { template, surface ->
-                "${template.title}@${surface.dimensions.widthDp}"
-            }
-
-        assertThat(textRenderer.render(TestTemplate("Morning Run"), testSurface))
-            .isEqualTo("Morning Run@200")
+        assertThat(result).isSameInstanceAs(expected)
     }
 
     @Test
-    fun render_outputTypeIsCovariant() {
-        val renderer: TemplateRenderer<TestTemplate, TestSurface, String> =
-            TemplateRenderer { template, _ ->
-                template.title
+    fun render_returnsSurfaceRenderResultSubclass() {
+        val renderer =
+            TemplateRenderer<TestTemplate> { template, surface ->
+                FakeRenderResult("${template.title}@${surface.tag}")
             }
 
-        // Compiles only because R is declared `out`.
-        val widened: TemplateRenderer<TestTemplate, TestSurface, CharSequence> = renderer
+        val result = renderer.render(TestTemplate("Morning Run"), testSurface)
 
-        assertThat(widened.render(TestTemplate("Morning Run"), testSurface))
-            .isEqualTo("Morning Run")
+        assertThat((result as FakeRenderResult).value).isEqualTo("Morning Run@test_surface")
     }
 
     @Test
-    fun render_templateAndSurfaceAreContravariant() {
-        val renderer: TemplateRenderer<GlanceAdaptiveTemplate, GlanceSurface, String> =
-            TemplateRenderer { _, surface ->
-                surface.tag
-            }
+    fun render_templateTypeIsContravariant() {
+        val renderer: TemplateRenderer<GlanceAdaptiveTemplate> = TemplateRenderer { _, surface ->
+            FakeRenderResult(surface.tag)
+        }
 
-        // Compiles only because T and S are declared `in`.
-        val narrowed: TemplateRenderer<TestTemplate, TestSurface, String> = renderer
+        // Compiles only because T is declared `in`.
+        val narrowed: TemplateRenderer<TestTemplate> = renderer
 
-        assertThat(narrowed.render(TestTemplate("Morning Run"), testSurface))
-            .isEqualTo("test_surface")
+        val result = narrowed.render(TestTemplate("Morning Run"), testSurface)
+        assertThat((result as FakeRenderResult).value).isEqualTo("test_surface")
     }
 }

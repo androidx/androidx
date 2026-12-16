@@ -21,7 +21,6 @@ import android.os.Build
 import androidx.glance.adaptive.appwidget.GlanceAdaptiveWidgetManager
 import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatrixRenderer
 import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRenderer
-import androidx.glance.adaptive.appwidget.registerRenderer
 import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.templates.list.ListMatrixSelector
@@ -121,7 +120,7 @@ class SamplesApplication : Application() {
 private fun <T : GlanceAdaptiveTemplate, A : SelectedLayoutPlan<T>> pairRenderer(
     selector: ArchetypeSelector<T, AppWidgetSurface, A>,
     renderer: ArchetypeRenderer<T, AppWidgetSurface, A, AppWidgetRenderResult>,
-): TemplateRenderer<T, AppWidgetSurface, AppWidgetRenderResult> {
+): TemplateRenderer<T> {
     val render = templateRenderer(selector, renderer)
-    return TemplateRenderer { template, surface -> render(template, surface) }
+    return TemplateRenderer { template, surface -> render(template, surface as AppWidgetSurface) }
 }

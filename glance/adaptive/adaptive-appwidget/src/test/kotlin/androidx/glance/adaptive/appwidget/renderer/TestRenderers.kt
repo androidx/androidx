@@ -27,7 +27,7 @@ import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 internal fun <T : GlanceAdaptiveTemplate> remoteViewsRenderer(
     render: (context: Context, template: T, surface: AppWidgetSurface) -> RemoteViews
 ): (T, AppWidgetSurface) -> AppWidgetRenderResult = { template, surface ->
-    RemoteViewsRenderOutput { context, _ -> render(context, template, surface) }
+    RemoteViewsRenderResult { context, _ -> render(context, template, surface) }
 }
 
 /**
@@ -37,5 +37,5 @@ internal fun <T : GlanceAdaptiveTemplate> remoteViewsRenderer(
 internal fun <T : GlanceAdaptiveTemplate> remoteComposeRenderer(
     render: (template: T, surface: AppWidgetSurface) -> (@RemoteComposable @Composable () -> Unit)
 ): (T, AppWidgetSurface) -> AppWidgetRenderResult = { template, surface ->
-    RemoteComposeRenderOutput(render(template, surface))
+    RemoteComposeRenderResult(render(template, surface))
 }

@@ -55,11 +55,16 @@ public abstract class GlanceAdaptiveWearWidget : GlanceWearWidget() {
      * registrations (for example, `"workout_tracker"`).
      *
      * It may be read from an instance created with the subclass's no-argument constructor, so it
-     * must return a constant non-blank value and be unique per app. Every
-     * [androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager] operation that takes a
-     * `widgetName` throws [IllegalArgumentException] if no [GlanceAdaptiveWearWidget], or more than
-     * one [GlanceAdaptiveWearWidget], declares it, and [IllegalStateException] if a widget cannot
-     * be instantiated or its [widgetName] cannot be read.
+     * must return a constant non-blank value and be unique per app. Manifest-resolving
+     * [androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager] operations (such as
+     * [androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager.pushUpdate] and
+     * [androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager.getActiveInstances]) throw
+     * [IllegalArgumentException] if no [GlanceAdaptiveWearWidget], or more than one
+     * [GlanceAdaptiveWearWidget], declares it, and [IllegalStateException] if a widget cannot be
+     * instantiated or its [widgetName] cannot be read.
+     * [androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager.registerRenderer] and
+     * [androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager.unregisterRenderer] only reject
+     * blank names and do not inspect the manifest.
      */
     public abstract val widgetName: String
 

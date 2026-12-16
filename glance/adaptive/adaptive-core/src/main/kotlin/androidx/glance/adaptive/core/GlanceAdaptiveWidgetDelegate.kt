@@ -16,7 +16,10 @@
 
 package androidx.glance.adaptive.core
 
+import androidx.annotation.AnyThread
 import androidx.annotation.RestrictTo
+import androidx.glance.adaptive.core.renderer.TemplateRenderer
+import androidx.glance.adaptive.core.selection.GlanceSurface
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 
 /**
@@ -64,4 +67,50 @@ public interface GlanceAdaptiveWidgetDelegate {
      *   returning a partial result.
      */
     public suspend fun getActiveInstances(widgetName: String): List<WidgetInstanceInfo>
+
+    /**
+     * Registers [renderer] for [templateClass] of [widgetName] on [surface], overriding the default
+     * renderer process-wide.
+     *
+     * Calling this again for the same [widgetName], [templateClass], and [surface] replaces the
+     * previous renderer. Returning a [androidx.glance.adaptive.core.renderer.TemplateRenderResult]
+     * subclass not supported by [surface] must fail the render with [IllegalArgumentException]
+     * rather than [ClassCastException].
+     *
+     * @param T concrete template type implementing [GlanceAdaptiveTemplate]
+     * @param widgetName non-blank widget identifier matching the declared widget name
+     * @param surface target [GlanceSurface] supported by this delegate
+     * @param templateClass runtime [Class] of [T]
+     * @param renderer renders [T] into a
+     *   [androidx.glance.adaptive.core.renderer.TemplateRenderResult] supported by [surface]
+     * @throws IllegalArgumentException if [widgetName] is blank, [templateClass] is
+     *   [GlanceAdaptiveTemplate], or [surface] is not supported by this delegate
+     */
+    @AnyThread
+    public fun <T : GlanceAdaptiveTemplate> registerRenderer(
+        widgetName: String,
+        surface: GlanceSurface,
+        templateClass: Class<T>,
+        renderer: TemplateRenderer<T>,
+    )
+
+    /**
+     * Removes the custom renderer registered for [widgetName], [templateClass], and [surface].
+     *
+     * Restores the default renderer on subsequent updates. Does nothing if no custom renderer is
+     * registered for [widgetName], [templateClass], and [surface].
+     *
+     * @param T concrete template type implementing [GlanceAdaptiveTemplate]
+     * @param widgetName non-blank widget identifier matching the declared widget name
+     * @param surface target [GlanceSurface] supported by this delegate
+     * @param templateClass runtime [Class] of [T]
+     * @throws IllegalArgumentException if [widgetName] is blank, [templateClass] is
+     *   [GlanceAdaptiveTemplate], or [surface] is not supported by this delegate
+     */
+    @AnyThread
+    public fun <T : GlanceAdaptiveTemplate> unregisterRenderer(
+        widgetName: String,
+        surface: GlanceSurface,
+        templateClass: Class<T>,
+    )
 }

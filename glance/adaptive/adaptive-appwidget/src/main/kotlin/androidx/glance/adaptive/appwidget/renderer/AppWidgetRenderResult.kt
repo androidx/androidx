@@ -19,6 +19,7 @@ package androidx.glance.adaptive.appwidget.renderer
 import android.content.Context
 import android.widget.RemoteViews
 import androidx.annotation.RestrictTo
+import androidx.glance.adaptive.core.renderer.TemplateRenderResult
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 
@@ -28,7 +29,7 @@ import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
  * Create instances with [fromRemoteViews].
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public abstract class AppWidgetRenderResult internal constructor() {
+public abstract class AppWidgetRenderResult internal constructor() : TemplateRenderResult() {
 
     /**
      * Builds [RemoteViews] for [context] and [size].
@@ -65,6 +66,6 @@ public abstract class AppWidgetRenderResult internal constructor() {
          */
         public fun fromRemoteViews(
             provider: suspend (context: Context, size: GlanceSurfaceSize) -> RemoteViews
-        ): AppWidgetRenderResult = RemoteViewsRenderOutput(provider)
+        ): AppWidgetRenderResult = RemoteViewsRenderResult(provider)
     }
 }
