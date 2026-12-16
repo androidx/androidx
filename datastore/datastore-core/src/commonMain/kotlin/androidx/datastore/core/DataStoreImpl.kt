@@ -83,6 +83,9 @@ internal class DataStoreImpl<T>(
         // readAndInitOrPropagateAndThrowFailure` and `readAndUpdateCache`.
         val token = captureTraceToken(tracer)
         val startState = readState(requireLock = false, token = token)
+        // Extract version before emitAll so the dropWhile lambda does not retain startState
+        // (and its Data<T> value) for the collector's lifetime.
+        val startVersion = startState.version
 
         when (startState) {
             is Data<T> -> emit(startState.value)
@@ -119,7 +122,7 @@ internal class DataStoreImpl<T>(
                     // end the flow if we reach the final value
                     it !is Final
                 }
-                .dropWhile { it is Data && it.version <= startState.version }
+                .dropWhile { it is Data && it.version <= startVersion }
                 .map {
                     when (it) {
                         is ReadException<T> -> throw it.readException

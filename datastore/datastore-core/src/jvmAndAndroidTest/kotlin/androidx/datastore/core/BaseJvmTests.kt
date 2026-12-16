@@ -25,12 +25,19 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.lang.ref.PhantomReference
+import java.lang.ref.ReferenceQueue
+import java.lang.ref.WeakReference
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Test
 
 @InternalCoroutinesApi
@@ -113,6 +120,71 @@ abstract class SingleProcessDataStoreJavaTest :
         testFile.file.setReadable(true)
         assertThat(store.data.first()).isEqualTo(0)
     }
+
+    @Test
+    fun testDataCollectorDoesNotRetainInitialState() = runTest {
+        val dataStore =
+            createDataStore(serializer = ByteWrapperSerializer(), scope = dataStoreScope) {
+                testFile.file
+            }
+        // Populate in a separate frame so the returned ByteWrapper(1) is not retained in a
+        // register of this suspend frame on ART.
+        populateInitialByteWrapper(dataStore, value = 1)
+
+        val firstEmissionRef = CompletableDeferred<WeakReference<ByteWrapper>>()
+        val firstEmissionByte = CompletableDeferred<Byte>()
+        val secondEmissionReceived = CompletableDeferred<Byte>()
+
+        val collectorJob = launch {
+            dataStore.data.collect { value ->
+                if (!firstEmissionRef.isCompleted) {
+                    firstEmissionRef.complete(WeakReference(value))
+                    firstEmissionByte.complete(value.byte)
+                } else {
+                    secondEmissionReceived.complete(value.byte)
+                }
+            }
+        }
+
+        val initialRef = firstEmissionRef.await()
+        assertThat(firstEmissionByte.await()).isEqualTo(1.toByte())
+
+        // Supersede the initial state while the collector remains active.
+        populateInitialByteWrapper(dataStore, value = 2)
+        assertThat(secondEmissionReceived.await()).isEqualTo(2.toByte())
+
+        // Wait for GC while collectorJob is still active; the initial snapshot should be cleared.
+        awaitGarbageCollected(initialRef, timeoutMs = 5_000L)
+
+        assertThat(initialRef.get()).isNull()
+        collectorJob.cancel()
+    }
+
+    private suspend fun populateInitialByteWrapper(dataStore: DataStore<ByteWrapper>, value: Byte) {
+        dataStore.updateData { ByteWrapper(value) }
+    }
+
+    private suspend fun awaitGarbageCollected(ref: WeakReference<*>, timeoutMs: Long) {
+        val deadlineNanos = System.nanoTime() + timeoutMs * 1_000_000L
+        while (System.nanoTime() < deadlineNanos) {
+            // Check in a separate frame so calling .get() does not pin the referent in a local
+            // Dalvik register across GC on ART.
+            if (isWeakRefCleared(ref)) return
+            val queue = ReferenceQueue<Any>()
+            val sentinel = createSentinelPhantomRef(queue)
+            Runtime.getRuntime().gc()
+            Runtime.getRuntime().runFinalization()
+            queue.remove(200L)
+            sentinel.clear()
+            if (isWeakRefCleared(ref)) return
+            withContext(Dispatchers.Default) { delay(50L) }
+        }
+    }
+
+    private fun createSentinelPhantomRef(queue: ReferenceQueue<Any>): PhantomReference<Any> =
+        PhantomReference(Any(), queue)
+
+    private fun isWeakRefCleared(ref: WeakReference<*>): Boolean = ref.get() == null
 
     // Mutable wrapper around a byte
     internal class ByteWrapperSerializer() : Serializer<ByteWrapper> {
