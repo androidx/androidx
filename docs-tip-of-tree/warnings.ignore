@@ -658,14 +658,9 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/pdf/view/annotation/AnnotationToolb
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/pdf/view/annotation/draganddrop/AnnotationToolbarCoordinatorView\.kt:[0-9]+ Missing @param tag for parameter `context` in DFunction AnnotationToolbarCoordinatorView
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/pdf/view/annotation/draganddrop/AnnotationToolbarCoordinatorView\.kt:[0-9]+ Missing @param tag for parameter `attrs` in DFunction AnnotationToolbarCoordinatorView
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/pdf/view/annotation/draganddrop/AnnotationToolbarCoordinatorView\.kt:[0-9]+ Missing @param tag for parameter `defStyleAttr` in DFunction AnnotationToolbarCoordinatorView
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/appstate/dataflow/Reducer\.kt:[0-9]+ Missing @param tag for parameter `key` in DFunction reduce
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/appstate/dataflow/Reducer\.kt:[0-9]+ Missing top\-level documentation in DProperty initialValue
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/appstate/dataflow/Reducer\.kt:[0-9]+ Missing @return tag in DFunction reduce
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/appstate/dataflow/DataflowRegistry\.kt:[0-9]+ Missing @param tag for parameter `coroutineContext` in DFunction DataflowRegistry
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/appstate/dataflow/DataflowRegistry\.kt:[0-9]+ Missing @return tag in DFunction getState
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/appstate/dataflow/DataflowRegistry\.kt:[0-9]+ Missing @param tag for parameter `parent` in DFunction DataflowRegistry
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/appstate/dataflow/DataflowRegistry\.kt:[0-9]+ Missing @param tag for parameter `reducerFactories` in DFunction DataflowRegistry
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/appstate/statestore/StateStore\.kt:[0-9]+ Missing @return tag in DFunction getState
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/appstate/transform/testing/TransformTest\.kt:[0-9]+ Missing @param tag for parameter `duration` in DFunction advanceTimeBy
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/benchmark/junit[0-9]+/BenchmarkRule\.kt:[0-9]+ Missing top\-level documentation in DProperty config
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/benchmark/perfetto/PerfettoConfig\.kt:[0-9]+ Missing top\-level documentation in DProperty bytes
@@ -1416,12 +1411,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/uiautomator/UiDevice\.java:[0-
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/uiautomator/UiDevice\.java:[0-9]+ Missing @param tag for parameter `displayId` in DFunction setOrientationPortrait
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/uiautomator/UiDevice\.java:[0-9]+ Missing @param tag for parameter `displayId` in DFunction setOrientationRight
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/uiautomator/UiDevice\.java:[0-9]+ Missing @param tag for parameter `displayId` in DFunction unfreezeRotation
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/AnimatedContent\.kt:[0-9]+ Missing top\-level documentation in DProperty initialContentExit
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/AnimatedContent\.kt:[0-9]+ Missing @param tag for parameter `targetContentEnter` in DFunction ContentTransform
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/AnimatedContent\.kt:[0-9]+ Missing @param tag for parameter `initialContentExit` in DFunction ContentTransform
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/AnimatedContent\.kt:[0-9]+ Missing @param tag for parameter `targetContentZIndex` in DFunction ContentTransform
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/AnimatedContent\.kt:[0-9]+ Missing @param tag for parameter `sizeTransform` in DFunction ContentTransform
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/AnimatedContent\.kt:[0-9]+ Missing top\-level documentation in DProperty targetContentEnter
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/SharedTransitionScope\.kt:[0-9]+ Missing @param tag for parameter `sharedContentState` in DFunction getClipPath
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/SharedTransitionScope\.kt:[0-9]+ Missing @param tag for parameter `bounds` in DFunction getClipPath
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/SharedTransitionScope\.kt:[0-9]+ Missing @param tag for parameter `layoutDirection` in DFunction getClipPath
@@ -1925,11 +1914,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animat
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/Animation\.kt:[0-9]+ Missing @return tag in DFunction getVelocityFromNanos
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/InfiniteTransition\.kt:[0-9]+ Missing top\-level documentation in DProperty label
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/InfiniteTransition\.kt:[0-9]+ Missing top\-level documentation in DProperty typeConverter
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/Animation\.kt:[0-9]+ Missing top\-level documentation in DProperty initialValue
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/Animation\.kt:[0-9]+ Missing top\-level documentation in DProperty initialVelocityVector
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/Animation\.kt:[0-9]+ Missing @param tag for parameter `animationSpec` in DFunction DecayAnimation
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/Animation\.kt:[0-9]+ Missing @param tag for parameter `initialValue` in DFunction DecayAnimation
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/Animation\.kt:[0-9]+ Missing @param tag for parameter `initialVelocityVector` in DFunction DecayAnimation
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/FloatDecayAnimationSpec\.kt:[0-9]+ Missing @return tag in DFunction getDurationNanos
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/FloatDecayAnimationSpec\.kt:[0-9]+ Missing @return tag in DFunction getTargetValue
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/DecayAnimationSpec\.kt:[0-9]+ Missing @return tag in DFunction vectorize
@@ -1942,8 +1926,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animat
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/AnimationSpec\.kt:[0-9]+ Missing @return tag in DFunction using
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/Easing\.kt:[0-9]+ Missing top\-level documentation in DFunction transform
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/Easing\.kt:[0-9]+ Missing @return tag in DFunction transform
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/AnimationSpec\.kt:[0-9]+ Missing @param tag for parameter `offsetMillis` in DFunction StartOffset
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/AnimationSpec\.kt:[0-9]+ Missing @param tag for parameter `offsetType` in DFunction StartOffset
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/expression/DynamicDataPair\.kt:[0-9]+ Missing @param tag for parameter `value` in DFunction mapTo
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/Animatable\.kt:[0-9]+ Missing @param tag for parameter `initialVelocity` in DFunction animateDecay
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/Animatable\.kt:[0-9]+ Missing @return tag in DFunction Animatable
@@ -1991,7 +1973,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animat
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/AnimationSpec\.kt:[0-9]+ Missing top\-level documentation in DProperty config
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/SuspendAnimation\.kt:[0-9]+ Missing @param tag for parameter `typeConverter` in DFunction animate
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/SuspendAnimation\.kt:[0-9]+ Missing @param tag for parameter `initialValue` in DFunction animate
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/AnimationSpec\.kt:[0-9]+ Missing @param tag for parameter `config` in DFunction KeyframesWithSplineSpec
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/SuspendAnimation\.kt:[0-9]+ Missing @param tag for parameter `targetValue` in DFunction animate
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/SuspendAnimation\.kt:[0-9]+ Missing @param tag for parameter `initialVelocity` in DFunction animate
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/SuspendAnimation\.kt:[0-9]+ Missing @param tag for parameter `animationSpec` in DFunction animate
@@ -2156,8 +2137,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animat
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/Transition\.kt:[0-9]+ Missing @param tag for parameter `targetValueByState` in DFunction animateSize
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/expression/DynamicDataPair\.kt:[0-9]+ Missing @param tag for parameter `value` in DFunction dynamicDataPairOf
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/expression/DynamicDataPair\.kt:[0-9]+ Missing @return tag in DFunction dynamicDataPairOf
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/VectorizedAnimationSpec\.kt:[0-9]+ Missing top\-level documentation in DProperty dampingRatio
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/animation/core/VectorizedAnimationSpec\.kt:[0-9]+ Missing top\-level documentation in DProperty stiffness
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/expression/DynamicBuilders\.java:[0-9]+ Missing @param tag for parameter `byteArray` in DFunction toDynamicDurationByteArray
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/expression/DynamicBuilders\.java:[0-9]+ Missing @return tag in DFunction toDynamicDurationByteArray
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/expression/DynamicBuilders\.java:[0-9]+ Missing @param tag for parameter `offset` in DFunction toDynamicDurationByteArray
@@ -3783,8 +3762,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/founda
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/layout/Size\.kt:[0-9]+ Missing @param tag for parameter `unbounded` in DFunction wrapContentWidth
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/layout/Size\.kt:[0-9]+ Missing @return tag in DFunction wrapContentWidth
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/window/area/WindowAreaPresentationSessionCallback\.kt:[0-9]+ Missing @param tag for parameter `isVisible` in DFunction onContainerVisibilityChanged
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/window/area/WindowAreaCapability\.kt:[0-9]+ Missing top\-level documentation in DFunction getOperation
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/window/area/WindowAreaCapability\.kt:[0-9]+ Missing top\-level documentation in DFunction getStatus
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/window/area/WindowAreaPresentationSessionCallback\.kt:[0-9]+ Missing @param tag for parameter `session` in DFunction onSessionStarted
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/window/area/WindowArea\.kt:[0-9]+ Missing @param tag for parameter `operation` in DFunction getCapability
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/window/area/WindowArea\.kt:[0-9]+ Missing @return tag in DFunction getCapability
@@ -4222,21 +4199,8 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/founda
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/StyleProperty\.kt:[0-9]+ Missing @return tag in DFunction getOrNull
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/StyleResolver\.kt:[0-9]+ Missing @return tag in DFunction resolve
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/StyleState\.kt:[0-9]+ Missing @return tag in DFunction rememberUpdatedStyleState
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/StyleGraphicsLayerModifier\.kt:[0-9]+ Missing @return tag in DFunction graphicsLayer
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/Appearance\.kt:[0-9]+ Missing @return tag in DFunction appearance
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/Placement\.kt:[0-9]+ Missing @return tag in DFunction placement
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/Appearance\.kt:[0-9]+ Missing @param tag for parameter `styleResolver` in DFunction styleAppearance
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/Appearance\.kt:[0-9]+ Missing @return tag in DFunction styleAppearance
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/StylePadding\.kt:[0-9]+ Missing @param tag for parameter `styleResolver` in DFunction styleContentPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/StylePadding\.kt:[0-9]+ Missing @param tag for parameter `styleResolver` in DFunction styleExternalPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/StylePadding\.kt:[0-9]+ Missing @return tag in DFunction styleContentPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/StylePadding\.kt:[0-9]+ Missing @return tag in DFunction styleExternalPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/StylePadding\.kt:[0-9]+ Missing @param tag for parameter `styleResolver` in DFunction styleBorderPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/StylePadding\.kt:[0-9]+ Missing @return tag in DFunction styleBorderPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/Placement\.kt:[0-9]+ Missing @param tag for parameter `styleResolver` in DFunction stylePlacement
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/StyleGraphicsLayerModifier\.kt:[0-9]+ Missing @param tag for parameter `styleResolver` in DFunction styleGraphicsLayer
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/Placement\.kt:[0-9]+ Missing @return tag in DFunction stylePlacement
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/StyleGraphicsLayerModifier\.kt:[0-9]+ Missing @return tag in DFunction styleGraphicsLayer
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/StyleResolverNode\.kt:[0-9]+ Missing @return tag in DFunction styleResolver
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/StyleResolver\.kt:[0-9]+ Missing @param tag for parameter `style` in DFunction rememberStyleResolver
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/style/StyleResolver\.kt:[0-9]+ Missing @param tag for parameter `styleState` in DFunction rememberStyleResolver
@@ -4303,99 +4267,26 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/founda
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/text/selection/SelectionState\.kt:[0-9]+ Missing top\-level documentation in DProperty Saver
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/text/selection/SelectionContainer\.kt:[0-9]+ Missing @param tag for parameter `content` in DFunction DisableSelection
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/text/selection/SelectionState\.kt:[0-9]+ Missing @param tag for parameter `range` in DFunction select
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `backgroundColor` in DFunction contentColorFor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Checkbox\.kt:[0-9]+ Missing @return tag in DFunction colors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Button\.kt:[0-9]+ Missing @return tag in DFunction backgroundColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/BackdropScaffold\.kt:[0-9]+ Missing @return tag in DFunction BackdropScaffoldState
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Button\.kt:[0-9]+ Missing @return tag in DFunction elevation
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Button\.kt:[0-9]+ Missing @return tag in DFunction contentColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `primary` in DFunction darkColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `primaryVariant` in DFunction darkColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `secondary` in DFunction darkColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `secondaryVariant` in DFunction darkColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `background` in DFunction darkColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `surface` in DFunction darkColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `error` in DFunction darkColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `onPrimary` in DFunction darkColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `onSecondary` in DFunction darkColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `onBackground` in DFunction darkColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `onSurface` in DFunction darkColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `onError` in DFunction darkColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @return tag in DFunction darkColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `primary` in DFunction lightColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `primaryVariant` in DFunction lightColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `secondary` in DFunction lightColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `secondaryVariant` in DFunction lightColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `background` in DFunction lightColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `surface` in DFunction lightColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `error` in DFunction lightColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `onPrimary` in DFunction lightColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `onSecondary` in DFunction lightColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `onBackground` in DFunction lightColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `onSurface` in DFunction lightColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `onError` in DFunction lightColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @return tag in DFunction lightColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Ripple\.kt:[0-9]+ Missing @return tag in DFunction ripple
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/BottomSheetScaffold\.kt:[0-9]+ Missing @return tag in DFunction progress
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `primary` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `primaryVariant` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `secondary` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `secondaryVariant` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `background` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `surface` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `error` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `onPrimary` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `onSecondary` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `onBackground` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `onSurface` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `onError` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @param tag for parameter `isLight` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Colors\.kt:[0-9]+ Missing @return tag in DFunction copy
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/BottomSheetScaffold\.kt:[0-9]+ Missing @param tag for parameter `animationSpec` in DFunction Saver
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/BottomSheetScaffold\.kt:[0-9]+ Missing @param tag for parameter `confirmStateChange` in DFunction Saver
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/BottomSheetScaffold\.kt:[0-9]+ Missing @param tag for parameter `density` in DFunction Saver
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/BottomSheetScaffold\.kt:[0-9]+ Missing @return tag in DFunction Saver
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Button\.kt:[0-9]+ Missing @return tag in DFunction buttonColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Button\.kt:[0-9]+ Missing @return tag in DFunction outlinedButtonColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Button\.kt:[0-9]+ Missing @return tag in DFunction textButtonColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/ElevationOverlay\.kt:[0-9]+ Missing @param tag for parameter `color` in DFunction apply
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/ElevationOverlay\.kt:[0-9]+ Missing @param tag for parameter `elevation` in DFunction apply
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/ElevationOverlay\.kt:[0-9]+ Missing @return tag in DFunction apply
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/ExposedDropdownMenu\.kt:[0-9]+ Missing @return tag in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Chip\.kt:[0-9]+ Missing @return tag in DFunction backgroundColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Chip\.kt:[0-9]+ Missing @return tag in DFunction contentColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/BackdropScaffold\.kt:[0-9]+ Missing @return tag in DFunction progress
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/BackdropScaffold\.kt:[0-9]+ Missing @param tag for parameter `animationSpec` in DFunction Saver
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Chip\.kt:[0-9]+ Missing @return tag in DFunction leadingIconContentColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/BackdropScaffold\.kt:[0-9]+ Missing @param tag for parameter `confirmStateChange` in DFunction Saver
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/BackdropScaffold\.kt:[0-9]+ Missing @param tag for parameter `snackbarHostState` in DFunction Saver
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/BackdropScaffold\.kt:[0-9]+ Missing @param tag for parameter `density` in DFunction Saver
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Checkbox\.kt:[0-9]+ Missing @return tag in DFunction borderColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/BackdropScaffold\.kt:[0-9]+ Missing @return tag in DFunction Saver
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Checkbox\.kt:[0-9]+ Missing @return tag in DFunction boxColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/ExposedDropdownMenu\.kt:[0-9]+ Missing @return tag in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Checkbox\.kt:[0-9]+ Missing @return tag in DFunction checkmarkColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/FloatingActionButton\.kt:[0-9]+ Missing @return tag in DFunction elevation
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Drawer\.kt:[0-9]+ Missing @return tag in DFunction progress
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/SwipeToDismiss\.kt:[0-9]+ Missing @return tag in DFunction isDismissed
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/ExposedDropdownMenu\.kt:[0-9]+ Missing @return tag in DFunction exposedDropdownSize
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/RadioButton\.kt:[0-9]+ Missing @return tag in DFunction radioColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/SwipeToDismiss\.kt:[0-9]+ Missing @param tag for parameter `confirmStateChange` in DFunction Saver
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/SwipeToDismiss\.kt:[0-9]+ Missing @return tag in DFunction Saver
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Drawer\.kt:[0-9]+ Missing @param tag for parameter `density` in DFunction Saver
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Drawer\.kt:[0-9]+ Missing @param tag for parameter `confirmStateChange` in DFunction Saver
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Drawer\.kt:[0-9]+ Missing @param tag for parameter `animationSpec` in DFunction Saver
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Drawer\.kt:[0-9]+ Missing @return tag in DFunction Saver
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Chip\.kt:[0-9]+ Missing @return tag in DFunction chipColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Chip\.kt:[0-9]+ Missing @return tag in DFunction filterChipColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Chip\.kt:[0-9]+ Missing @return tag in DFunction outlinedChipColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Chip\.kt:[0-9]+ Missing @return tag in DFunction outlinedFilterChipColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Slider\.kt:[0-9]+ Missing @return tag in DFunction colors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Shapes\.kt:[0-9]+ Missing @param tag for parameter `small` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Shapes\.kt:[0-9]+ Missing @param tag for parameter `medium` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Shapes\.kt:[0-9]+ Missing @param tag for parameter `large` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Shapes\.kt:[0-9]+ Missing @return tag in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Chip\.kt:[0-9]+ Missing @return tag in DFunction leadingIconColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/ModalBottomSheet\.kt:[0-9]+ Missing @return tag in DFunction progress
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/ModalBottomSheet\.kt:[0-9]+ Missing @param tag for parameter `animationSpec` in DFunction Saver
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/ModalBottomSheet\.kt:[0-9]+ Missing @param tag for parameter `confirmValueChange` in DFunction Saver
@@ -4403,83 +4294,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/materi
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/ModalBottomSheet\.kt:[0-9]+ Missing @param tag for parameter `density` in DFunction Saver
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/ModalBottomSheet\.kt:[0-9]+ Missing @return tag in DFunction Saver
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TabRow\.kt:[0-9]+ Missing @return tag in DFunction tabIndicatorOffset
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Slider\.kt:[0-9]+ Missing @return tag in DFunction thumbColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Slider\.kt:[0-9]+ Missing @return tag in DFunction tickColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Slider\.kt:[0-9]+ Missing @return tag in DFunction trackColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Typography\.kt:[0-9]+ Missing @param tag for parameter `h[0-9]+` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Typography\.kt:[0-9]+ Missing @param tag for parameter `subtitle[0-9]+` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Typography\.kt:[0-9]+ Missing @param tag for parameter `body[0-9]+` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Typography\.kt:[0-9]+ Missing @param tag for parameter `button` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Typography\.kt:[0-9]+ Missing @param tag for parameter `caption` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Typography\.kt:[0-9]+ Missing @param tag for parameter `overline` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Typography\.kt:[0-9]+ Missing @return tag in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Ripple\.kt:[0-9]+ Missing @return tag in DFunction rippleAlpha
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Ripple\.kt:[0-9]+ Missing @return tag in DFunction rippleColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Switch\.kt:[0-9]+ Missing @return tag in DFunction colors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Switch\.kt:[0-9]+ Missing @return tag in DFunction thumbColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Switch\.kt:[0-9]+ Missing @return tag in DFunction trackColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @return tag in DFunction indicatorLine
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `textColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `disabledTextColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `backgroundColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `cursorColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `errorCursorColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `focusedBorderColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `unfocusedBorderColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `disabledBorderColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `errorBorderColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `leadingIconColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `disabledLeadingIconColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `errorLeadingIconColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `trailingIconColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `disabledTrailingIconColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `errorTrailingIconColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `focusedLabelColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `unfocusedLabelColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `disabledLabelColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `errorLabelColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `placeholderColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `disabledPlaceholderColor` in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @return tag in DFunction outlinedTextFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `start` in DFunction outlinedTextFieldPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `top` in DFunction outlinedTextFieldPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `end` in DFunction outlinedTextFieldPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `bottom` in DFunction outlinedTextFieldPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @return tag in DFunction outlinedTextFieldPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Text\.kt:[0-9]+ Missing @param tag for parameter `value` in DFunction ProvideTextStyle
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Text\.kt:[0-9]+ Missing @param tag for parameter `content` in DFunction ProvideTextStyle
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `textColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `disabledTextColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `backgroundColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `cursorColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `errorCursorColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `focusedIndicatorColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `unfocusedIndicatorColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `disabledIndicatorColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `errorIndicatorColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `leadingIconColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `disabledLeadingIconColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `errorLeadingIconColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `trailingIconColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `disabledTrailingIconColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `errorTrailingIconColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `focusedLabelColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `unfocusedLabelColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `disabledLabelColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `errorLabelColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `placeholderColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `disabledPlaceholderColor` in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @return tag in DFunction textFieldColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `start` in DFunction textFieldWithLabelPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `end` in DFunction textFieldWithLabelPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `top` in DFunction textFieldWithLabelPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `bottom` in DFunction textFieldWithLabelPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @return tag in DFunction textFieldWithLabelPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `start` in DFunction textFieldWithoutLabelPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `top` in DFunction textFieldWithoutLabelPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `end` in DFunction textFieldWithoutLabelPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @param tag for parameter `bottom` in DFunction textFieldWithoutLabelPadding
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @return tag in DFunction textFieldWithoutLabelPadding
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Drawer\.kt:[0-9]+ Missing @return tag in DFunction rememberBottomDrawerState
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/BackdropScaffold\.kt:[0-9]+ Missing @return tag in DFunction rememberBackdropScaffoldState
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/BottomSheetScaffold\.kt:[0-9]+ Missing @return tag in DFunction rememberBottomSheetScaffoldState
@@ -4488,14 +4302,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/materi
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/SwipeToDismiss\.kt:[0-9]+ Missing @return tag in DFunction rememberDismissState
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/ModalBottomSheet\.kt:[0-9]+ Missing @return tag in DFunction rememberModalBottomSheetState
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/Scaffold\.kt:[0-9]+ Missing @return tag in DFunction rememberScaffoldState
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @return tag in DFunction backgroundColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @return tag in DFunction cursorColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @return tag in DFunction indicatorColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @return tag in DFunction labelColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @return tag in DFunction leadingIconColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @return tag in DFunction placeholderColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @return tag in DFunction textColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/TextFieldDefaults\.kt:[0-9]+ Missing @return tag in DFunction trailingIconColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/navigation/BottomSheetNavigator\.kt:[0-9]+ Missing top\-level documentation in DProperty currentValue
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/navigation/BottomSheetNavigator\.kt:[0-9]+ Missing top\-level documentation in DProperty isVisible
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material/navigation/BottomSheetNavigator\.kt:[0-9]+ Missing @return tag in DFunction rememberBottomSheetNavigator
@@ -8044,7 +7850,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/glance/action/ActionParameters\.kt:
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/glance/action/ActionParameters\.kt:[0-9]+ Missing @return tag in DFunction mutableActionParametersOf
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/glance/adaptive/appwidget/GlanceAdaptiveAppWidgetManager\.kt:[0-9]+ Missing @param tag for parameter `context` in DFunction GlanceAdaptiveWidgetManager
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/glance/adaptive/appwidget/GlanceAdaptiveAppWidgetManager\.kt:[0-9]+ Missing @return tag in DFunction GlanceAdaptiveWidgetManager
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/glance/adaptive/core/WidgetInstanceInfo\.kt:[0-9]+ Missing @param tag for parameter `options` in DFunction WidgetInstanceInfo
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/glance/adaptive/core/WidgetInstanceInfo\.kt:[0-9]+ Missing @param tag for parameter `placementsPerSurface` in DFunction WidgetInstanceInfo
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/glance/adaptive/core/action/GlanceAdaptiveAction\.kt:[0-9]+ Missing @param tag for parameter `parameters` in DFunction LaunchAction
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/glance/adaptive/core/action/GlanceAdaptiveAction\.kt:[0-9]+ Missing @param tag for parameter `parameters` in DFunction CallbackAction
@@ -8279,9 +8084,7 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/Exerc
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/PlannedExerciseBlock\.kt:[0-9]+ Missing top\-level documentation in DProperty description
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/PlannedExerciseBlock\.kt:[0-9]+ Missing top\-level documentation in DProperty repetitions
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/PlannedExerciseBlock\.kt:[0-9]+ Missing top\-level documentation in DProperty steps
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/PlannedExerciseSessionRecord\.kt:[0-9]+ Missing top\-level documentation in DProperty blocks
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/PlannedExerciseSessionRecord\.kt:[0-9]+ Missing top\-level documentation in DProperty hasExplicitTime
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/ExerciseSessionRecord\.kt:[0-9]+ Missing top\-level documentation in DProperty plannedExerciseSessionId
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/SleepSessionRecord\.kt:[0-9]+ Missing top\-level documentation in DProperty stages
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/SleepSessionRecord\.kt:[0-9]+ Missing top\-level documentation in DProperty endTime
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/SleepSessionRecord\.kt:[0-9]+ Missing top\-level documentation in DProperty startTime
@@ -8327,7 +8130,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/com
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/compose/BrushExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `size` in DFunction createWithComposeColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/compose/BrushExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `epsilon` in DFunction createWithComposeColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/compose/BrushExtensions\.android\.kt:[0-9]+ Missing @return tag in DFunction createWithComposeColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/Brush\.kt:[0-9]+ Missing top\-level documentation in DProperty family
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/iosMain/androidx/ink/brush/BrushExtensions\.ios\.kt:[0-9]+ Missing @param tag for parameter `family` in DFunction createWithUiColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/iosMain/androidx/ink/brush/BrushExtensions\.ios\.kt:[0-9]+ Missing @param tag for parameter `color` in DFunction createWithUiColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/iosMain/androidx/ink/brush/BrushExtensions\.ios\.kt:[0-9]+ Missing @param tag for parameter `size` in DFunction createWithUiColor
@@ -9475,8 +9277,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/webgpu/helper/WebGpu\.kt:[0-9]+ Mis
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/webgpu/helper/WebGpu\.kt:[0-9]+ Missing top\-level documentation in DProperty dispatcher
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/webgpu/helper/WebGpu\.kt:[0-9]+ Missing top\-level documentation in DProperty instance
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/webgpu/helper/WebGpu\.kt:[0-9]+ Missing top\-level documentation in DProperty webgpuSurface
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/window/area/WindowAreaCapability\.kt:[0-9]+ Missing top\-level documentation in DProperty operation
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/window/area/WindowAreaCapability\.kt:[0-9]+ Missing top\-level documentation in DProperty status
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/arcore/Face\.kt:[0-9]+ Missing top\-level documentation in DProperty blendShapes
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/arcore/testing/TestSpatialAnnotation\.kt:[0-9]+ Missing top\-level documentation in DProperty alignment
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/arcore/testing/TestSpatialAnnotation\.kt:[0-9]+ Missing top\-level documentation in DProperty id
@@ -12216,7 +12016,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/SolverVariabl
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/SolverVariable\.java:[0-9]+ Missing top\-level documentation in DFunction SolverVariable
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/SolverVariable\.java:[0-9]+ Missing top\-level documentation in DProperty id
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/SolverVariableValues\.java:[0-9]+ Missing top\-level documentation in DProperty mCache
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/SolverVariable\.java:[0-9]+ Missing @param tag for parameter `type` in DFunction SolverVariable
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/SolverVariable\.java:[0-9]+ Missing top\-level documentation in DProperty STRENGTH_EQUALITY
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/ArrayRow\.java:[0-9]+ Missing @param tag for parameter `v` in DFunction add
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/SolverVariable\.java:[0-9]+ Missing top\-level documentation in DProperty STRENGTH_FIXED
@@ -14841,11 +14640,9 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/Const
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/VirtualLayout\.java:[0-9]+ Missing @param tag for parameter `value` in DFunction setPaddingLeft
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidgetContainer\.java:[0-9]+ Missing @return tag in DFunction addChildrenToSolver
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/Guideline\.java:[0-9]+ Missing top\-level documentation in DFunction setGuidePercent
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidgetContainer\.java:[0-9]+ Missing @param tag for parameter `width` in DFunction ConstraintWidgetContainer
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/VirtualLayout\.java:[0-9]+ Missing top\-level documentation in DFunction setPaddingRight
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidgetContainer\.java:[0-9]+ Missing top\-level documentation in DProperty mMetrics
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintAnchor\.java:[0-9]+ Missing top\-level documentation in DFunction resetFinalResolution
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidgetContainer\.java:[0-9]+ Missing @param tag for parameter `height` in DFunction ConstraintWidgetContainer
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/VirtualLayout\.java:[0-9]+ Missing @param tag for parameter `value` in DFunction setPaddingRight
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidgetContainer\.java:[0-9]+ Missing top\-level documentation in DFunction addHorizontalWrapMaxVariable
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/Guideline\.java:[0-9]+ Missing @param tag for parameter `value` in DFunction setGuidePercent
@@ -14959,11 +14756,9 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/Const
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidget\.java:[0-9]+ Missing @param tag for parameter `orientation` in DFunction addChildrenToSolverByDependency
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidget\.java:[0-9]+ Missing @param tag for parameter `orientation` in DFunction setInBarrier
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidget\.java:[0-9]+ Missing @param tag for parameter `addSelf` in DFunction addChildrenToSolverByDependency
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidget\.java:[0-9]+ Missing @param tag for parameter `width` in DFunction ConstraintWidget
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidget\.java:[0-9]+ Missing top\-level documentation in DProperty BOTH
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/Flow\.java:[0-9]+ Missing top\-level documentation in DFunction setVerticalAlign
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidget\.java:[0-9]+ Missing @param tag for parameter `value` in DFunction setInBarrier
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidget\.java:[0-9]+ Missing @param tag for parameter `height` in DFunction ConstraintWidget
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/Flow\.java:[0-9]+ Missing @param tag for parameter `value` in DFunction setVerticalAlign
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidget\.java:[0-9]+ Missing top\-level documentation in DProperty mMinWidth
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidget\.java:[0-9]+ Missing top\-level documentation in DProperty isTerminalWidget
@@ -14976,10 +14771,8 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/Const
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidget\.java:[0-9]+ Missing top\-level documentation in DProperty CHAIN_SPREAD_INSIDE
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidget\.java:[0-9]+ Missing top\-level documentation in DProperty mOffsetX
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/Flow\.java:[0-9]+ Missing top\-level documentation in DFunction setVerticalGap
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidget\.java:[0-9]+ Missing @param tag for parameter `x` in DFunction ConstraintWidget
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidget\.java:[0-9]+ Missing top\-level documentation in DProperty mBottom
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/Flow\.java:[0-9]+ Missing @param tag for parameter `value` in DFunction setVerticalGap
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidget\.java:[0-9]+ Missing @param tag for parameter `y` in DFunction ConstraintWidget
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidget\.java:[0-9]+ Missing top\-level documentation in DProperty mOffsetY
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidget\.java:[0-9]+ Missing top\-level documentation in DProperty DIRECT
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/core/widgets/ConstraintWidget\.java:[0-9]+ Missing top\-level documentation in DProperty mX
@@ -15560,7 +15353,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/motion/widget/Moti
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/motion/widget/OnSwipe\.java:[0-9]+ Missing top\-level documentation in DProperty ON_UP_NEVER_TO_START
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/motion/widget/MotionScene\.java:[0-9]+ Missing top\-level documentation in DFunction validateLayout
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/motion/widget/KeyPosition\.java:[0-9]+ Missing top\-level documentation in DProperty DRAWPATH
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/motion/widget/MotionLayout\.java:[0-9]+ Missing top\-level documentation in DFunction getTransitionState
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/motion/widget/MotionScene\.java:[0-9]+ Missing @param tag for parameter `layout` in DFunction validateLayout
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/motion/widget/ViewTransition\.java:[0-9]+ Missing top\-level documentation in DProperty CONSTRAINT_OVERRIDE
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/motion/widget/MotionLayout\.java:[0-9]+ Missing top\-level documentation in DProperty TOUCH_UP_DECELERATE
@@ -15701,7 +15493,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/utils/widget/Motio
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/utils/widget/MotionLabel\.java:[0-9]+ Missing @param tag for parameter `context` in DFunction MotionLabel
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/utils/widget/ImageFilterView\.java:[0-9]+ Missing @param tag for parameter `defStyleAttr` in DFunction ImageFilterView
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/utils/widget/MotionLabel\.java:[0-9]+ Missing @param tag for parameter `attrs` in DFunction MotionLabel
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/utils/widget/MotionLabel\.java:[0-9]+ Missing top\-level documentation in DFunction getTypeface
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/utils/widget/MotionLabel\.java:[0-9]+ Missing @param tag for parameter `defStyleAttr` in DFunction MotionLabel
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/utils/widget/MotionLabel\.java:[0-9]+ Missing @param tag for parameter `gravity` in DFunction setGravity
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/constraintlayout/widget/ConstraintLayoutStates\.java:[0-9]+ Missing top\-level documentation in DClass ConstraintLayoutStates
@@ -18183,7 +17974,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/Exerc
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/ExercisePerformanceTarget\.kt:[0-9]+ Missing top\-level documentation in DFunction getMaxPower
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/ExercisePerformanceTarget\.kt:[0-9]+ Missing @param tag for parameter `minCadence` in DFunction CadenceTarget
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/ExerciseCompletionGoal\.kt:[0-9]+ Missing top\-level documentation in DFunction getSteps
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/ExerciseSessionRecord\.kt:[0-9]+ Missing top\-level documentation in DFunction getPlannedExerciseSessionId
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/ExerciseSessionRecord\.kt:[0-9]+ Missing top\-level documentation in DProperty EXERCISE_TYPE_BIKING
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/ExercisePerformanceTarget\.kt:[0-9]+ Missing top\-level documentation in DFunction getMinPower
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/ExercisePerformanceTarget\.kt:[0-9]+ Missing @param tag for parameter `maxCadence` in DFunction CadenceTarget
@@ -18296,7 +18086,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/Sexua
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/SexualActivityRecord\.kt:[0-9]+ Missing top\-level documentation in DProperty PROTECTION_USED_UNKNOWN
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/SexualActivityRecord\.kt:[0-9]+ Missing top\-level documentation in DProperty PROTECTION_USED_UNPROTECTED
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/PowerRecord\.kt:[0-9]+ Missing @param tag for parameter `samples` in DFunction PowerRecord
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/PlannedExerciseSessionRecord\.kt:[0-9]+ Missing top\-level documentation in DFunction getBlocks
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/StepsCadenceRecord\.kt:[0-9]+ Missing @param tag for parameter `samples` in DFunction StepsCadenceRecord
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/PlannedExerciseSessionRecord\.kt:[0-9]+ Missing top\-level documentation in DFunction hasExplicitTime
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/SleepSessionRecord\.kt:[0-9]+ Missing @param tag for parameter `stages` in DFunction SleepSessionRecord
@@ -18330,13 +18119,9 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/Speed
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/metadata/Metadata\.kt:[0-9]+ Missing @return tag in DFunction activelyRecorded
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/testing/MetadataTestHelper\.kt:[0-9]+ Missing @return tag in DFunction populatedWithTestValues
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/metadata/Device\.kt:[0-9]+ Missing top\-level documentation in DProperty TYPE_CHEST_STRAP
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/metadata/Device\.kt:[0-9]+ Missing @param tag for parameter `type` in DFunction Device
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/metadata/Metadata\.kt:[0-9]+ Missing @return tag in DFunction activelyRecordedWithId
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/metadata/Device\.kt:[0-9]+ Missing @param tag for parameter `manufacturer` in DFunction Device
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/metadata/Device\.kt:[0-9]+ Missing @param tag for parameter `model` in DFunction Device
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/metadata/Device\.kt:[0-9]+ Missing top\-level documentation in DProperty TYPE_FITNESS_BAND
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/metadata/Metadata\.kt:[0-9]+ Missing @return tag in DFunction autoRecorded
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/metadata/Device\.kt:[0-9]+ Missing @param tag for parameter `displayName` in DFunction Device
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/metadata/Device\.kt:[0-9]+ Missing top\-level documentation in DProperty TYPE_HEAD_MOUNTED
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/metadata/Metadata\.kt:[0-9]+ Missing @return tag in DFunction autoRecordedWithId
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/records/metadata/Device\.kt:[0-9]+ Missing top\-level documentation in DProperty TYPE_PHONE
@@ -18355,9 +18140,7 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/request/ReadR
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/request/ReadRecordsRequest\.kt:[0-9]+ Missing @param tag for parameter `pageSize` in DFunction ReadRecordsRequest
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/request/ReadRecordsRequest\.kt:[0-9]+ Missing @param tag for parameter `pageToken` in DFunction ReadRecordsRequest
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/request/ReadRecordsRequest\.kt:[0-9]+ Missing @return tag in DFunction ReadRecordsRequest
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/request/ReadMedicalResourcesInitialRequest\.kt:[0-9]+ Missing @param tag for parameter `pageSize` in DFunction ReadMedicalResourcesInitialRequest
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/request/ReadRecordsRequest\.kt:[0-9]+ Missing top\-level documentation in DFunction ReadRecordsRequest
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/request/ReadMedicalResourcesPageRequest\.kt:[0-9]+ Missing @param tag for parameter `pageSize` in DFunction ReadMedicalResourcesPageRequest
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/response/ReadRecordResponse\.kt:[0-9]+ Missing top\-level documentation in DFunction getRecord
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/testing/AggregationTestUtils\.kt:[0-9]+ Missing @param tag for parameter `dataOrigins` in DFunction AggregationResult
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/connect/client/testing/AggregationTestUtils\.kt:[0-9]+ Missing @param tag for parameter `metrics` in DFunction AggregationResult
@@ -18450,12 +18233,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/services/client/ExerciseClie
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/services/client/ExerciseClientExtension\.kt:[0-9]+ Missing @return tag in DFunction removeGoalFromActiveExercise
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/services/client/ExerciseClientExtension\.kt:[0-9]+ Missing @return tag in DFunction updateExerciseTypeConfig
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/services/client/data/Availability\.kt:[0-9]+ Missing top\-level documentation in DFunction getId
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/services/client/data/DataType\.kt:[0-9]+ Missing @param tag for parameter `name` in DFunction AggregateDataType
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/services/client/data/DataType\.kt:[0-9]+ Missing @param tag for parameter `name` in DFunction DeltaDataType
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/services/client/data/DataType\.kt:[0-9]+ Missing @param tag for parameter `timeType` in DFunction DeltaDataType
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/services/client/data/DataType\.kt:[0-9]+ Missing @param tag for parameter `valueClass` in DFunction DeltaDataType
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/services/client/data/DataType\.kt:[0-9]+ Missing @param tag for parameter `timeType` in DFunction AggregateDataType
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/services/client/data/DataType\.kt:[0-9]+ Missing @param tag for parameter `valueClass` in DFunction AggregateDataType
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/services/client/data/DataPointContainer\.kt:[0-9]+ Missing @param tag for parameter `dataPointList` in DFunction DataPointContainer
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/services/client/data/ComparisonType\.kt:[0-9]+ Missing top\-level documentation in DFunction getId
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/health/services/client/data/ExerciseStateInfo\.kt:[0-9]+ Missing @param tag for parameter `exerciseState` in DFunction ExerciseStateInfo
@@ -18685,7 +18462,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/Brus
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing @return tag in DFunction transformColorIntArgb
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/InputToolType\.kt:[0-9]+ Missing top\-level documentation in DProperty MOUSE
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/InputToolType\.kt:[0-9]+ Missing top\-level documentation in DProperty STYLUS
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/Brush\.kt:[0-9]+ Missing top\-level documentation in DFunction getFamily
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/InputToolType\.kt:[0-9]+ Missing top\-level documentation in DProperty TOUCH
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/InputToolType\.kt:[0-9]+ Missing top\-level documentation in DProperty UNKNOWN
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing @param tag for parameter `clientTextureId` in DFunction copy
@@ -18725,7 +18501,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/Brus
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/storage/AndroidBrushFamilyExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `input` in DFunction decode
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/storage/AndroidBrushFamilyExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `getClientTextureId` in DFunction decode
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/storage/AndroidBrushFamilyExtensions\.android\.kt:[0-9]+ Missing @return tag in DFunction decode
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing top\-level documentation in DClass TextureLayer
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/storage/AndroidBrushFamilyExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `input` in DFunction decodeMultiple
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/storage/AndroidBrushFamilyExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `getClientTextureId` in DFunction decodeMultiple
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/storage/AndroidBrushFamilyExtensions\.android\.kt:[0-9]+ Missing @return tag in DFunction decodeMultiple
@@ -19052,8 +18827,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/ink/sto
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/storage/AndroidBrushFamilyExtensions\.android\.kt:[0-9]+ Missing top\-level documentation in DObject AndroidBrushFamilySerialization
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/ink/storage/BrushFamilyExtensions\.jvmAndAndroid\.kt:[0-9]+ Missing top\-level documentation in DObject BrushFamilySerialization
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/ink/storage/BrushFamilyExtensions\.jvmAndAndroid\.kt:[0-9]+ Missing @return tag in DFunction decode
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/storage/BrushFamilyExtensions\.kt:[0-9]+ Missing top\-level documentation in DInterface TexturePngBytesLookup
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/storage/BrushFamilyExtensions\.kt:[0-9]+ Missing top\-level documentation in DInterface OnDecodeTexturePngBytes
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/ink/storage/PartitionedMeshExtensions\.jvmAndAndroid\.kt:[0-9]+ Missing top\-level documentation in DObject PartitionedMeshSerialization
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/ink/storage/StrokeInputBatchExtensions\.jvmAndAndroid\.kt:[0-9]+ Missing @param tag for parameter `output` in DFunction encode
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/ink/storage/StrokeInputBatchExtensions\.jvmAndAndroid\.kt:[0-9]+ Missing @param tag for parameter `strokeInputBatch` in DFunction encode
@@ -19104,11 +18877,8 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/St
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/StrokeInputBatch\.kt:[0-9]+ Missing top\-level documentation in DFunction toImmutable
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/InProgressStroke\.kt:[0-9]+ Missing @return tag in DFunction getOutlineCount
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/InProgressStroke\.kt:[0-9]+ Missing @return tag in DFunction getOutlineVertexCount
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/InProgressStroke\.kt:[0-9]+ Missing top\-level documentation in DFunction getRealInputCount
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/InProgressStroke\.kt:[0-9]+ Missing @param tag for parameter `out` in DFunction populateInput
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/InProgressStroke\.kt:[0-9]+ Missing @param tag for parameter `index` in DFunction populateInput
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/StrokeInputBatch\.kt:[0-9]+ Missing top\-level documentation in DFunction clear
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/StrokeInputBatch\.kt:[0-9]+ Missing @param tag for parameter `phase` in DFunction setBasePaintAnimationPhase
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/InProgressStroke\.kt:[0-9]+ Missing @param tag for parameter `out` in DFunction populateInputs
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/InProgressStroke\.kt:[0-9]+ Missing @param tag for parameter `from` in DFunction populateInputs
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/InProgressStroke\.kt:[0-9]+ Missing @param tag for parameter `to` in DFunction populateInputs
