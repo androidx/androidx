@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,7 +61,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.xr.arcore.SpatialAnnotation
 import androidx.xr.arcore.SpatialAnnotationId
 import androidx.xr.arcore.SpatialAnnotationImageFormat
+import androidx.xr.arcore.SpatialAnnotationTrackingFailure
 import androidx.xr.arcore.SpatialAnnotationTrackingOptions
+import androidx.xr.arcore.SpatialAnnotationTrackingPartialFailure
+import androidx.xr.arcore.SpatialAnnotationTrackingRuntimeFailure
+import androidx.xr.arcore.SpatialAnnotationTrackingSuccess
 import androidx.xr.arcore.testapp.common.BackToMainActivityButton
 import androidx.xr.arcore.testapp.common.SessionLifecycleHelper
 import androidx.xr.arcore.testapp.helloar.rendering.SpatialAnnotationRenderer
@@ -122,6 +127,9 @@ class HelloArSpatialAnnotationActivity : ComponentActivity() {
 
     private var lastSnapshot: FrameSnapshot? = null
     var isTrackingStarted by mutableStateOf(false)
+    private var isStartingTracking by mutableStateOf(false)
+    private var statusMessage by mutableStateOf<String?>(null)
+    private var maxAnnotationCount by mutableIntStateOf(0)
     private var activeFrameWidth by
         mutableFloatStateOf(CameraFrameAnalyzer.DEFAULT_FRAME_WIDTH.toFloat())
     private var activeFrameHeight by
@@ -164,6 +172,12 @@ class HelloArSpatialAnnotationActivity : ComponentActivity() {
                         .build(),
                 onSessionAvailable = { s ->
                     session = s
+                    maxAnnotationCount =
+                        try {
+                            SpatialAnnotation.getMaxAnnotationCount(s)
+                        } catch (_: UnsupportedOperationException) {
+                            0
+                        }
                     spatialAnnotationRenderer.startRendering(s, lifecycleScope)
                     setContent {
                         Subspace {
@@ -186,7 +200,7 @@ class HelloArSpatialAnnotationActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (!isTrackingStarted) {
+        if (!isTrackingStarted && !isStartingTracking) {
             bindCameraUseCasesIfPermitted()
         }
     }
@@ -245,6 +259,9 @@ class HelloArSpatialAnnotationActivity : ComponentActivity() {
                 activeFrameWidth = activeFrameWidth,
                 activeFrameHeight = activeFrameHeight,
                 onStartTrackingClick = ::onStartTrackingClicked,
+                isStartingTracking = isStartingTracking,
+                statusMessage = statusMessage,
+                maxAnnotationCount = maxAnnotationCount,
                 modifier = Modifier.padding(innerPadding),
             )
         }
@@ -295,8 +312,11 @@ class HelloArSpatialAnnotationActivity : ComponentActivity() {
 
     private fun onStartTrackingClicked(config: ViewfinderTrackingConfig) {
         val currentSession = session ?: return
+        if (isStartingTracking) return
 
         lifecycleScope.launch {
+            isStartingTracking = true
+            statusMessage = null
             try {
                 try {
                     SpatialAnnotation.stopTrackingAllAnnotations(currentSession)
@@ -374,20 +394,62 @@ class HelloArSpatialAnnotationActivity : ComponentActivity() {
                         .build()
 
                 unbindCameraUseCases()
-                isTrackingStarted = true
 
-                SpatialAnnotation.startTracking(currentSession, trackingOptions)
-                Toast.makeText(
-                        this@HelloArSpatialAnnotationActivity,
-                        "Tracking started!",
-                        Toast.LENGTH_SHORT,
-                    )
-                    .show()
+                when (
+                    val result = SpatialAnnotation.startTracking(currentSession, trackingOptions)
+                ) {
+                    is SpatialAnnotationTrackingSuccess -> {
+                        statusMessage = null
+                        isTrackingStarted = true
+                        Toast.makeText(
+                                this@HelloArSpatialAnnotationActivity,
+                                "Tracking started!",
+                                Toast.LENGTH_SHORT,
+                            )
+                            .show()
+                    }
+                    is SpatialAnnotationTrackingPartialFailure -> {
+                        val failedIds = result.failedIds.joinToString(", ")
+                        statusMessage = null
+                        isTrackingStarted = true
+                        Toast.makeText(
+                                this@HelloArSpatialAnnotationActivity,
+                                "Failed to initialize: $failedIds. Capture a new frame to retry.",
+                                Toast.LENGTH_LONG,
+                            )
+                            .show()
+                    }
+                    is SpatialAnnotationTrackingFailure -> {
+                        statusMessage =
+                            "Initialization failed for all annotations. Tap viewfinder to retry with a fresh frame."
+                        onTrackingStopped()
+                    }
+                    is SpatialAnnotationTrackingRuntimeFailure -> {
+                        statusMessage =
+                            "Runtime rejected or cancelled tracking. Tap to retry later."
+                        onTrackingStopped()
+                    }
+                    else -> {
+                        statusMessage = "Unexpected tracking result. Tap to retry."
+                        onTrackingStopped()
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: IllegalArgumentException) {
+                statusMessage = "Invalid tracking options or capacity limit reached: ${e.message}"
+                onTrackingStopped()
+                Log.e("XR_TESTAPP", "Invalid arguments for startTracking", e)
+            } catch (e: IllegalStateException) {
+                statusMessage = "Tracking unavailable in current session state: ${e.message}"
+                onTrackingStopped()
+                Log.e("XR_TESTAPP", "Invalid state for startTracking", e)
             } catch (e: Exception) {
-                onTrackingStopped("Failed to start tracking: ${e.message}")
+                statusMessage = "Failed to start tracking: ${e.message}"
+                onTrackingStopped()
                 Log.e("XR_TESTAPP", "Exception: ", e)
+            } finally {
+                isStartingTracking = false
             }
         }
     }
