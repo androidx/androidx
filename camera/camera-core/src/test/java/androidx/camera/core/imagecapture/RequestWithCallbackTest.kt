@@ -30,6 +30,12 @@ import androidx.camera.testing.impl.fakes.FakeImageProxy
 import androidx.concurrent.futures.CallbackToFutureAdapter
 import com.google.common.truth.Truth.assertThat
 import com.google.common.util.concurrent.ListenableFuture
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -242,6 +248,262 @@ class RequestWithCallbackTest {
         shadowOf(getMainLooper()).idle()
         // Assert: receive only once in the on disk callback.
         assertThat(startedCount).isEqualTo(1)
+    }
+
+    @Test
+    fun sendOnCaptureStarted_dispatchesToAppExecutor_inMemory() {
+        verifyOnCaptureStartedDispatchesToAppExecutor(FakeTakePictureRequest.Type.IN_MEMORY)
+    }
+
+    @Test
+    fun sendOnCaptureStarted_dispatchesToAppExecutor_onDisk() {
+        verifyOnCaptureStartedDispatchesToAppExecutor(FakeTakePictureRequest.Type.ON_DISK)
+    }
+
+    @Test
+    fun sendOnCaptureStartedTwice_dispatchesOnceToAppExecutor_inMemory() {
+        var startedCount = 0
+        val request = FakeTakePictureRequest(FakeTakePictureRequest.Type.IN_MEMORY)
+        request.setInMemoryCallback(
+            object : OnImageCapturedCallback() {
+                override fun onCaptureStarted() {
+                    startedCount++
+                }
+            }
+        )
+        verifyOnCaptureStartedDeduplicatedOnAppExecutor(request) { startedCount }
+    }
+
+    @Test
+    fun sendOnCaptureStartedTwice_dispatchesOnceToAppExecutor_onDisk() {
+        var startedCount = 0
+        val request = FakeTakePictureRequest(FakeTakePictureRequest.Type.ON_DISK)
+        request.setOnDiskCallback(
+            object : OnImageSavedCallback {
+                override fun onCaptureStarted() {
+                    startedCount++
+                }
+
+                override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {}
+
+                override fun onError(exception: ImageCaptureException) {}
+            }
+        )
+        verifyOnCaptureStartedDeduplicatedOnAppExecutor(request) { startedCount }
+    }
+
+    @Test
+    fun abortRequestThenSendOnCaptureStarted_doesNotDispatch_inMemory() {
+        verifyAbortedRequestSuppressesOnCaptureStarted(FakeTakePictureRequest.Type.IN_MEMORY)
+    }
+
+    @Test
+    fun abortRequestThenSendOnCaptureStarted_doesNotDispatch_onDisk() {
+        verifyAbortedRequestSuppressesOnCaptureStarted(FakeTakePictureRequest.Type.ON_DISK)
+    }
+
+    private fun verifyOnCaptureStartedDispatchesToAppExecutor(type: FakeTakePictureRequest.Type) {
+        // Arrange: use an executor that queues runnables instead of running synchronously on main.
+        val queuedTasks = ArrayDeque<Runnable>()
+        val request =
+            FakeTakePictureRequest(type).apply { executor = Executor { queuedTasks.add(it) } }
+        val callback = RequestWithCallback(request, retryControl)
+
+        // Act.
+        callback.onCaptureStarted()
+
+        // Assert: callback is not invoked synchronously on the main thread.
+        assertThat(request.captureStarted).isFalse()
+        assertThat(queuedTasks).hasSize(1)
+
+        // Act: run the queued task on the app executor.
+        queuedTasks.removeFirst().run()
+
+        // Assert.
+        assertThat(request.captureStarted).isTrue()
+    }
+
+    private fun verifyOnCaptureStartedDeduplicatedOnAppExecutor(
+        request: FakeTakePictureRequest,
+        startedCount: () -> Int,
+    ) {
+        val queuedTasks = ArrayDeque<Runnable>()
+        request.executor = Executor { queuedTasks.add(it) }
+        val callback = RequestWithCallback(request, retryControl)
+
+        // Act.
+        callback.onCaptureStarted()
+        callback.onCaptureStarted()
+
+        // Assert: only one runnable is enqueued and executed.
+        assertThat(startedCount()).isEqualTo(0)
+        assertThat(queuedTasks).hasSize(1)
+        queuedTasks.removeFirst().run()
+        assertThat(startedCount()).isEqualTo(1)
+    }
+
+    private fun verifyAbortedRequestSuppressesOnCaptureStarted(type: FakeTakePictureRequest.Type) {
+        // Arrange.
+        val queuedTasks = ArrayDeque<Runnable>()
+        val request =
+            FakeTakePictureRequest(type).apply { executor = Executor { queuedTasks.add(it) } }
+        val callback = RequestWithCallback(request, retryControl)
+        callback.setCaptureRequestFuture(captureRequestFuture)
+
+        // Act: abort first (queues onError), then send onCaptureStarted.
+        callback.abortAndSendErrorToApp(abortError)
+        assertThat(queuedTasks).hasSize(1)
+        queuedTasks.removeFirst().run()
+        callback.onCaptureStarted()
+
+        // Assert: no onCaptureStarted runnable is queued or delivered.
+        assertThat(queuedTasks).isEmpty()
+        assertThat(request.captureStarted).isFalse()
+        assertThat(request.exceptionReceived).isEqualTo(abortError)
+    }
+
+    @Test
+    fun multiThreadedExecutor_onCaptureStartedCompletesBeforeOnCaptureSuccess() {
+        verifyMultiThreadedCaptureStartedOrdering(
+            type = FakeTakePictureRequest.Type.IN_MEMORY,
+            triggerFallbackFromOnImageCaptured = false,
+        )
+    }
+
+    @Test
+    fun multiThreadedExecutor_onCaptureStartedCompletesBeforeOnImageSaved() {
+        verifyMultiThreadedCaptureStartedOrdering(
+            type = FakeTakePictureRequest.Type.ON_DISK,
+            triggerFallbackFromOnImageCaptured = false,
+        )
+    }
+
+    @Test
+    fun multiThreadedExecutor_onImageCapturedFallback_completesBeforeOnCaptureSuccess() {
+        verifyMultiThreadedCaptureStartedOrdering(
+            type = FakeTakePictureRequest.Type.IN_MEMORY,
+            triggerFallbackFromOnImageCaptured = true,
+        )
+    }
+
+    @Test
+    fun multiThreadedExecutor_onImageCapturedFallback_completesBeforeOnImageSaved() {
+        verifyMultiThreadedCaptureStartedOrdering(
+            type = FakeTakePictureRequest.Type.ON_DISK,
+            triggerFallbackFromOnImageCaptured = true,
+        )
+    }
+
+    private fun verifyMultiThreadedCaptureStartedOrdering(
+        type: FakeTakePictureRequest.Type,
+        triggerFallbackFromOnImageCaptured: Boolean,
+    ) {
+        // Arrange.
+        val executor = Executors.newFixedThreadPool(2)
+        val events = Collections.synchronizedList(mutableListOf<String>())
+        val isStartedRunning = AtomicBoolean(false)
+        val overlapDetected = AtomicBoolean(false)
+        val startedEntered = CountDownLatch(1)
+        val releaseStarted = CountDownLatch(1)
+        val terminalDone = CountDownLatch(1)
+        val request = FakeTakePictureRequest(type).apply { this.executor = executor }
+        val terminalEventName =
+            when (type) {
+                FakeTakePictureRequest.Type.IN_MEMORY -> {
+                    request.setInMemoryCallback(
+                        object : OnImageCapturedCallback() {
+                            override fun onCaptureStarted() {
+                                if (!isStartedRunning.compareAndSet(false, true)) {
+                                    overlapDetected.set(true)
+                                }
+                                events.add("onCaptureStarted")
+                                startedEntered.countDown()
+                                assertThat(releaseStarted.await(5, TimeUnit.SECONDS)).isTrue()
+                                isStartedRunning.set(false)
+                            }
+
+                            override fun onCaptureSuccess(image: ImageProxy) {
+                                if (isStartedRunning.get()) {
+                                    overlapDetected.set(true)
+                                }
+                                events.add("onCaptureSuccess")
+                                terminalDone.countDown()
+                            }
+                        }
+                    )
+                    "onCaptureSuccess"
+                }
+                FakeTakePictureRequest.Type.ON_DISK -> {
+                    request.setOnDiskCallback(
+                        object : OnImageSavedCallback {
+                            override fun onCaptureStarted() {
+                                if (!isStartedRunning.compareAndSet(false, true)) {
+                                    overlapDetected.set(true)
+                                }
+                                events.add("onCaptureStarted")
+                                startedEntered.countDown()
+                                assertThat(releaseStarted.await(5, TimeUnit.SECONDS)).isTrue()
+                                isStartedRunning.set(false)
+                            }
+
+                            override fun onImageSaved(
+                                outputFileResults: ImageCapture.OutputFileResults
+                            ) {
+                                if (isStartedRunning.get()) {
+                                    overlapDetected.set(true)
+                                }
+                                events.add("onImageSaved")
+                                terminalDone.countDown()
+                            }
+
+                            override fun onError(exception: ImageCaptureException) {}
+                        }
+                    )
+                    "onImageSaved"
+                }
+            }
+        val callback = RequestWithCallback(request, retryControl)
+
+        try {
+            // Act: start onCaptureStarted (directly or via onImageCaptured fallback) and block
+            // thread 1.
+            if (triggerFallbackFromOnImageCaptured) {
+                callback.onImageCaptured()
+            } else {
+                callback.onCaptureStarted()
+            }
+            assertThat(startedEntered.await(5, TimeUnit.SECONDS)).isTrue()
+
+            // Immediately submit terminal result while thread 1 is still inside onCaptureStarted.
+            if (!triggerFallbackFromOnImageCaptured) {
+                callback.onImageCaptured()
+            }
+            when (type) {
+                FakeTakePictureRequest.Type.IN_MEMORY -> callback.onFinalResult(imageResult)
+                FakeTakePictureRequest.Type.ON_DISK -> callback.onFinalResult(fileResult)
+            }
+
+            // Drain thread 2 with a probe task: if terminal callback were dispatched immediately to
+            // the 2-thread pool, thread 2 would run it before this probe returns.
+            assertThat(executor.submit<Boolean> { true }.get(5, TimeUnit.SECONDS)).isTrue()
+            assertThat(terminalDone.count).isEqualTo(1)
+            assertThat(events).containsExactly("onCaptureStarted")
+            assertThat(overlapDetected.get()).isFalse()
+
+            // Unblock onCaptureStarted and verify terminal callback runs strictly afterward.
+            releaseStarted.countDown()
+            assertThat(terminalDone.await(5, TimeUnit.SECONDS)).isTrue()
+            assertThat(overlapDetected.get()).isFalse()
+            assertThat(events).containsExactly("onCaptureStarted", terminalEventName).inOrder()
+        } finally {
+            releaseStarted.countDown()
+            executor.shutdown()
+            val terminated = executor.awaitTermination(5, TimeUnit.SECONDS)
+            if (!terminated) {
+                executor.shutdownNow()
+            }
+            assertThat(terminated).isTrue()
+        }
     }
 
     @Test

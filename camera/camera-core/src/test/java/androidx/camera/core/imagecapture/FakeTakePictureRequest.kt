@@ -32,6 +32,7 @@ import java.util.concurrent.Executor
 /** Fake [TakePictureRequest]. */
 class FakeTakePictureRequest() : TakePictureRequest() {
 
+    var executor: Executor = mainThreadExecutor()
     private var imageCapturedCallback: OnImageCapturedCallback? = null
     private var imageSavedCallback: OnImageSavedCallback? = null
     private var fileOptions: ImageCapture.OutputFileOptions? = null
@@ -90,7 +91,7 @@ class FakeTakePictureRequest() : TakePictureRequest() {
     }
 
     override fun getAppExecutor(): Executor {
-        return mainThreadExecutor()
+        return executor
     }
 
     override fun getInMemoryCallback(): OnImageCapturedCallback? {

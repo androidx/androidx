@@ -28,6 +28,7 @@ import android.graphics.Bitmap;
 import android.graphics.Matrix;
 import android.graphics.Rect;
 
+import androidx.annotation.GuardedBy;
 import androidx.annotation.IntRange;
 import androidx.annotation.MainThread;
 import androidx.annotation.VisibleForTesting;
@@ -46,10 +47,13 @@ import com.google.auto.value.AutoValue;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * A {@link ImageCapture#takePicture} request.
@@ -79,6 +83,17 @@ public abstract class TakePictureRequest {
      * It is not thread-safe.
      */
     private final Map<Integer, Boolean> mFormatCaptureStatus = new HashMap<>();
+
+    private final Object mCallbackLock = new Object();
+
+    // Serialize callbacks per request via a FIFO queue so onCaptureStarted() always finishes
+    // before terminal callbacks on multi-threaded executors (e.g. Dispatchers.IO/Default), without
+    // SequentialExecutor's RuntimeException swallowing.
+    @GuardedBy("mCallbackLock")
+    private final Deque<Runnable> mPendingCallbacks = new ArrayDeque<>();
+
+    @GuardedBy("mCallbackLock")
+    private boolean mIsCallbackRunning = false;
 
     /**
      * Gets the callback {@link Executor} provided by the app.
@@ -219,11 +234,55 @@ public abstract class TakePictureRequest {
         return isProcessed;
     }
 
+    private void executeOnAppExecutor(@NonNull Runnable callback) {
+        boolean shouldSchedule = false;
+        synchronized (mCallbackLock) {
+            mPendingCallbacks.add(callback);
+            if (!mIsCallbackRunning) {
+                mIsCallbackRunning = true;
+                shouldSchedule = true;
+            }
+        }
+        if (shouldSchedule) {
+            scheduleNextCallback();
+        }
+    }
+
+    private void scheduleNextCallback() {
+        Runnable next;
+        synchronized (mCallbackLock) {
+            next = mPendingCallbacks.poll();
+            if (next == null) {
+                mIsCallbackRunning = false;
+                return;
+            }
+        }
+        boolean scheduled = false;
+        AtomicBoolean taskStarted = new AtomicBoolean(false);
+        try {
+            getAppExecutor().execute(() -> {
+                taskStarted.set(true);
+                try {
+                    next.run();
+                } finally {
+                    scheduleNextCallback();
+                }
+            });
+            scheduled = true;
+        } finally {
+            if (!scheduled && !taskStarted.get()) {
+                synchronized (mCallbackLock) {
+                    mIsCallbackRunning = false;
+                }
+            }
+        }
+    }
+
     /**
      * Delivers {@link ImageCaptureException} to the app.
      */
     void onError(@NonNull ImageCaptureException imageCaptureException) {
-        getAppExecutor().execute(() -> {
+        executeOnAppExecutor(() -> {
             boolean hasInMemory = getInMemoryCallback() != null;
             boolean hasOnDisk = getOnDiskCallback() != null;
             if (hasInMemory && !hasOnDisk) {
@@ -240,7 +299,7 @@ public abstract class TakePictureRequest {
      * Delivers on-disk capture result to the app.
      */
     void onResult(ImageCapture.@Nullable OutputFileResults outputFileResults) {
-        getAppExecutor().execute(() -> requireNonNull(getOnDiskCallback()).onImageSaved(
+        executeOnAppExecutor(() -> requireNonNull(getOnDiskCallback()).onImageSaved(
                 requireNonNull(outputFileResults)));
     }
 
@@ -248,12 +307,27 @@ public abstract class TakePictureRequest {
      * Delivers in-memory capture result to the app.
      */
     void onResult(@Nullable ImageProxy imageProxy) {
-        getAppExecutor().execute(() -> requireNonNull(getInMemoryCallback()).onCaptureSuccess(
+        executeOnAppExecutor(() -> requireNonNull(getInMemoryCallback()).onCaptureSuccess(
                 requireNonNull(imageProxy)));
     }
 
+    /**
+     * Delivers capture started event to the app.
+     */
+    void onCaptureStarted() {
+        executeOnAppExecutor(() -> {
+            ImageCapture.OnImageSavedCallback onDiskCallback = getOnDiskCallback();
+            ImageCapture.OnImageCapturedCallback inMemoryCallback = getInMemoryCallback();
+            if (onDiskCallback != null) {
+                onDiskCallback.onCaptureStarted();
+            } else if (inMemoryCallback != null) {
+                inMemoryCallback.onCaptureStarted();
+            }
+        });
+    }
+
     void onCaptureProcessProgressed(int progress) {
-        getAppExecutor().execute(() -> {
+        executeOnAppExecutor(() -> {
             if (getOnDiskCallback() != null) {
                 getOnDiskCallback().onCaptureProcessProgressed(progress);
             } else if (getInMemoryCallback() != null) {
@@ -266,7 +340,7 @@ public abstract class TakePictureRequest {
      * Delivers postview bitmap result to the app.
      */
     void onPostviewBitmapAvailable(@NonNull Bitmap bitmap) {
-        getAppExecutor().execute(() -> {
+        executeOnAppExecutor(() -> {
             if (getOnDiskCallback() != null) {
                 getOnDiskCallback().onPostviewBitmapAvailable(bitmap);
             } else if (getInMemoryCallback() != null) {
