@@ -256,15 +256,8 @@ private class ScrollStateScrollInfoProvider(val state: ScrollState) : ScrollInfo
     override val isScrollable: Boolean
         get() = state.maxValue != 0
 
-    // Work around the default implementation of ScrollState not providing a useful
-    // isScrollInProgress
-    private var prevOffset: Int? = null
-    override val isScrollInProgress
-        get() =
-            state.value.let { currentOffset ->
-                (state.isScrollInProgress || (prevOffset != null && prevOffset != currentOffset))
-                    .also { prevOffset = currentOffset }
-            }
+    override val isScrollInProgress: Boolean
+        get() = state.isScrollInProgress
 
     override val anchorItemOffset: Float
         get() = state.value.toFloat()
