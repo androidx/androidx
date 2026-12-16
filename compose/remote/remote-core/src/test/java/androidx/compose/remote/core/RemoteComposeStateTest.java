@@ -20,6 +20,12 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
+import androidx.compose.remote.core.operations.layout.Component;
+import androidx.compose.remote.core.operations.layout.PropertyBundleModifierOperation;
+import androidx.compose.remote.core.operations.layout.RootLayoutComponent;
+import androidx.compose.remote.core.operations.layout.managers.BoxLayout;
+import androidx.compose.remote.core.testing.HeadlessRemoteContext;
+
 import org.junit.Test;
 
 public class RemoteComposeStateTest {
@@ -139,5 +145,55 @@ public class RemoteComposeStateTest {
         state.reset();
         assertThat(state.dataGetId("transient")).isEqualTo(-1);
         assertThat(state.dataGetId("outer")).isEqualTo(-1);
+    }
+
+    @Test
+    public void testGetPropertyValue() {
+        RemoteComposeState state = new RemoteComposeState();
+
+        // 1. mRemoteContext == null -> returns defaultValue
+        assertThat(state.getPropertyValue(10, 2, -1)).isEqualTo(-1);
+
+        // 2. mRemoteContext.getDocument() == null -> returns defaultValue
+        HeadlessRemoteContext context = new HeadlessRemoteContext();
+        state.setContext(context);
+        assertThat(state.getPropertyValue(10, 2, -2)).isEqualTo(-2);
+
+        // 3. Document with two boxes: box 10 has a property bundle, box 20 has none.
+        BoxLayout boxWithBundle = new BoxLayout(null, 10, -1, 0f, 0f, 100f, 50f, 0, 0);
+        PropertyBundleModifierOperation bundle =
+                new PropertyBundleModifierOperation(1, 0, new int[] {2}, new int[] {7});
+        boxWithBundle.mList.add(bundle);
+        boxWithBundle.inflate();
+
+        BoxLayout boxWithoutBundle = new BoxLayout(null, 20, -1, 0f, 0f, 100f, 50f, 0, 0);
+        boxWithoutBundle.inflate();
+
+        RootLayoutComponent root = new RootLayoutComponent(0, 0f, 0f, 100f, 100f, null, 0);
+        root.mList.add(boxWithBundle);
+        root.mList.add(boxWithoutBundle);
+
+        CoreDocument doc =
+                new CoreDocument() {
+                    @Override
+                    public Component getComponent(int id) {
+                        return root.getComponent(id);
+                    }
+                };
+        context.mDocument = doc;
+
+        // Unknown component -> defaultValue
+        assertThat(state.getPropertyValue(999, 2, -3)).isEqualTo(-3);
+
+        // Component without bundle -> defaultValue
+        assertThat(state.getPropertyValue(20, 2, -4)).isEqualTo(-4);
+
+        // Component with bundle: present key returns stored value; missing key returns default
+        assertThat(state.getPropertyValue(10, 2, -5)).isEqualTo(7);
+        assertThat(state.getPropertyValue(10, 99, -5)).isEqualTo(-5);
+
+        // Runtime property mutation is reflected immediately
+        bundle.setValue(context, 2, 1);
+        assertThat(state.getPropertyValue(10, 2, -5)).isEqualTo(1);
     }
 }

@@ -86,4 +86,14 @@ public interface CollectionsAccess {
     default int getIntValue(int listId, int index) {
         return (int) getFloatValue(listId, index);
     }
+
+    /**
+     * Get the property value for a component's property bundle.
+     *
+     * @param componentId the id of the component
+     * @param propertyKey the key of the property to look up
+     * @param defaultValue fallback value if the component, bundle, or property is missing
+     * @return the property value, or {@code defaultValue}
+     */
+    int getPropertyValue(int componentId, int propertyKey, int defaultValue);
 }

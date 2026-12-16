@@ -20,6 +20,7 @@ import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.Limits
 import androidx.compose.remote.core.Operation
 import androidx.compose.remote.core.Operations
+import androidx.compose.remote.core.RcProfiles
 import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.RemoteContext
 import androidx.compose.remote.core.WireBuffer
@@ -33,10 +34,12 @@ import androidx.compose.remote.core.operations.layout.PropertyKeys.FOCUSED
 import androidx.compose.remote.core.operations.layout.PropertyKeys.PROPERTY_PRESSED
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
 import androidx.compose.remote.core.operations.layout.modifiers.ValueIntegerChangeActionOperation
+import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression
 import androidx.compose.remote.core.operations.utilities.StringSerializer
 import androidx.compose.remote.core.serialize.MapSerializer
 import androidx.compose.remote.core.serialize.Serializable
 import androidx.compose.remote.core.serialize.SerializeTags
+import androidx.compose.remote.core.testing.HeadlessRemoteContext
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
@@ -808,6 +811,58 @@ class PropertyBundleListenerOperationTest {
         assertThat(mapSerializer.values["componentId"]).isEqualTo(7)
         assertThat(mapSerializer.values["propertyKeys"]).isEqualTo(listOf(15, 25))
         assertThat(mapSerializer.values["actions"]).isEqualTo(listOf(action))
+    }
+
+    @Test
+    fun `P_DEREF FloatExpression round-trips through CoreDocument and reads updated property`() {
+        val boxId = 123
+        val targetVarId = 50
+        val exprVarId = 51
+        val profileMask = RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL
+        val opsMap = Operations.getOperations(CoreDocument.DOCUMENT_API_LEVEL, profileMask)!!
+        val doc = CoreDocument().apply { mProfileMask = profileMask }
+        val buffer =
+            RemoteComposeBuffer().apply {
+                setVersion(CoreDocument.DOCUMENT_API_LEVEL, profileMask, opsMap.keySet())
+                setVersion(CoreDocument.DOCUMENT_API_LEVEL, profileMask, opsMap)
+                addFloat(targetVarId, 0f)
+                addAnimatedFloat(
+                    exprVarId,
+                    boxId.toFloat(),
+                    PROPERTY_PRESSED.toFloat(),
+                    -1f,
+                    AnimatedFloatExpression.P_DEREF,
+                )
+                addRootStart()
+                addBoxStart(
+                    /* componentId = */ boxId,
+                    /* animationId = */ -1,
+                    /* horizontal = */ 0,
+                    /* vertical = */ 0,
+                )
+                addContentStart()
+                addPropertyBundleListenerOperation(SELF_COMPONENT_ID, intArrayOf(PROPERTY_PRESSED))
+                addValueFloatExpressionChangeActionOperation(targetVarId, exprVarId)
+                addContainerEnd() // listener
+                addContainerEnd() // box content
+                addContainerEnd() // box
+                addContainerEnd() // root
+            }
+
+        doc.initFromBuffer(buffer)
+        val headless = HeadlessRemoteContext()
+        doc.initializeContext(headless)
+
+        // Before PROPERTY_PRESSED is set, P_DEREF falls back to defaultValue (-1f).
+        assertThat(headless.getFloat(exprVarId)).isEqualTo(-1f)
+        assertThat(headless.getFloat(targetVarId)).isEqualTo(0f)
+
+        val bundle = doc.getComponent(boxId)!!.propertyBundle!!
+        bundle.setValue(headless, PROPERTY_PRESSED, 1)
+        assertThat(headless.getFloat(targetVarId)).isEqualTo(1f)
+
+        bundle.setValue(headless, PROPERTY_PRESSED, 0)
+        assertThat(headless.getFloat(targetVarId)).isEqualTo(0f)
     }
 
     private fun box(id: Int) = BoxLayout(null, id, -1, 0f, 0f, 100f, 50f, 0, 0)

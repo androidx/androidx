@@ -254,6 +254,9 @@ public class Rc {
 
         /** A_SUM operator */
         public static final float A_LERP = AnimatedFloatExpression.A_LERP;
+
+        /** Dereference a component property: (componentId, propertyKey, defaultValue) -> value */
+        public static final float P_DEREF = AnimatedFloatExpression.P_DEREF;
     }
 
     /** Used in IntegerExpressions */
