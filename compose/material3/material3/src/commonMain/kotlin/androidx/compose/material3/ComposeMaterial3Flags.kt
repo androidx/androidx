@@ -66,40 +66,6 @@ public object ComposeMaterial3Flags {
     public var isPrecisionPointerComponentSizingEnabled: Boolean = false
 
     /**
-     * This flag affects Material3 components that use
-     * [androidx.compose.foundation.gestures.anchoredDraggable]. Those are: [BottomSheetScaffold],
-     * [ModalBottomSheet], [SwipeToDismissBox] and [WideNavigationRail].
-     *
-     * When this flag is set to true, these components will require their internal offset to be
-     * initialized during measurement before they are placed, throwing an exception if the offset
-     * was not initialized in placement. When this flag is set to false, the component will not
-     * throw an exception and won't place the content while their internal offset is not
-     * initialized. The content will be placed as soon as the offset is initialized.
-     *
-     * This flag can be helpful if you are encountering a crash with an uninitialized offset (such
-     * as https://issuetracker.google.com/issues/477038695) and will be removed when the associated
-     * bugs are fixed.
-     */
-    // TODO: b/485967826
-    @field:Suppress("MutableBareField")
-    @JvmField
-    public var isAnchoredDraggableComponentsStrictOffsetCheckEnabled: Boolean = true
-
-    /**
-     * This flag affects Material3 components that use
-     * [androidx.compose.foundation.gestures.anchoredDraggable]. Those are: [BottomSheetScaffold],
-     * [ModalBottomSheet], [SwipeToDismissBox] and [WideNavigationRail].
-     *
-     * When this flag is set to true, these components will recalculate their anchor points when the
-     * instance of their respective state changes and remeasure. When this flag is set to false, no
-     * additional remeasure is performed when the state instance changes.
-     */
-    // TODO: b/485969385
-    @field:Suppress("MutableBareField")
-    @JvmField
-    public var isAnchoredDraggableComponentsInvalidationFixEnabled: Boolean = true
-
-    /**
      * This flag affects [BottomSheet] and [ModalBottomSheet].
      *
      * When true (default), BottomSheet will always include [SheetValue.PartiallyExpanded] if

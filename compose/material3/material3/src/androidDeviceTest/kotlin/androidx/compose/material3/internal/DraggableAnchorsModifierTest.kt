@@ -23,8 +23,6 @@ import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ComposeMaterial3Flags
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -34,33 +32,15 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import com.google.common.truth.Truth.assertThat
-import org.junit.After
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @MediumTest
 @RunWith(AndroidJUnit4::class)
-@OptIn(ExperimentalMaterial3Api::class)
 class DraggableAnchorsModifierTest {
 
     @get:Rule val rule = createComposeRule()
-
-    private val originalFlagValue =
-        ComposeMaterial3Flags.isAnchoredDraggableComponentsInvalidationFixEnabled
-
-    @Before
-    fun setUp() {
-        // Ensure the flag is enabled for the test
-        ComposeMaterial3Flags.isAnchoredDraggableComponentsInvalidationFixEnabled = true
-    }
-
-    @After
-    fun tearDown() {
-        ComposeMaterial3Flags.isAnchoredDraggableComponentsInvalidationFixEnabled =
-            originalFlagValue
-    }
 
     @Test
     fun draggableAnchors_stateInstanceChanged_recalculatesAnchors() {
@@ -97,7 +77,6 @@ class DraggableAnchorsModifierTest {
 
         // 4. Verify State 2 has initialized anchors
         rule.waitForIdle()
-        // This assertion should fail with the flag off
         assertThat(state2.anchors.size).isGreaterThan(0)
         assertThat(state2.anchors.hasPositionFor(TestValue.B)).isTrue()
     }
