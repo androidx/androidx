@@ -21,7 +21,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
 
-    <!-- Required for PaymentRequest API. -->
+    <!-- Required for PaymentRequest API and the web search demo. -->
     <queries>
         <intent>
             <action android:name="org.chromium.intent.action.PAY"/>
@@ -31,6 +31,9 @@
         </intent>
         <intent>
             <action android:name="org.chromium.intent.action.UPDATE_PAYMENT_DETAILS"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.WEB_SEARCH"/>
         </intent>
     </queries>
 
@@ -215,6 +218,18 @@
         <activity
             android:name=".InsetActivity"
             android:exported="true" />
+        <activity
+            android:name=".WebSearchActivity"
+            android:exported="true" />
+        <!-- Not exported, so only this app's WebView can send web searches here. -->
+        <activity
+            android:name=".WebSearchResultActivity"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.WEB_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <!-- This is important for the ImageDragActivity to work and it shouldn't be removed -->
         <provider
             android:authorities="com.example.androidx.webkit.DropDataProvider"
