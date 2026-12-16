@@ -123,6 +123,89 @@ internal class ValidatorConditionCompiler {
             )
         }
 
+        // Top-level OR: a || b || ...
+        val orParts = splitTopLevel(expr, "||")
+        if (orParts.size > 1) {
+            // Collapse same-field equality chains into whenOneOf / idWhenOneOf
+            val eqPairs = orParts.mapNotNull {
+                parseSimpleEq(stripOuterParens(it.trim()), availableFields, availableBitIndex)
+            }
+            if (eqPairs.size == orParts.size && eqPairs.map { it.first }.distinct().size == 1) {
+                val fieldName = eqPairs.first().first
+                val vals = eqPairs.map { it.second }.distinct().map { hexOrDec(it) }
+                val fn = if (forIdUse) "idWhenOneOf" else "whenOneOf"
+                return CompiledCondition(
+                    code = "$fn(\"$fieldName\", ${vals.joinToString(", ")})",
+                    isNegated = false,
+                    terms =
+                        eqPairs.mapTo(linkedSetOf()) {
+                            CanonicalTerm(fieldName, -1, it.second, isNegated = false)
+                        },
+                )
+            }
+            val compiledParts = orParts.map {
+                compileCondition(it, availableFields, availableBitIndex, forIdUse)
+            }
+            for (part in compiledParts) {
+                check(!part.isNegated) {
+                    "Cannot combine negated condition '${part.code}' with 'or' in '$rawExpr'"
+                }
+            }
+            return CompiledCondition(
+                code = compiledParts.joinToString(" or ") { it.code },
+                isNegated = false,
+                terms = compiledParts.flatMapTo(linkedSetOf()) { it.terms },
+            )
+        }
+
+        // Top-level AND: a && b && ...  =>  De Morgan: !(!a or !b ...)
+        val andParts = flattenTopLevelAnd(expr)
+        if (andParts.size > 1) {
+            // Collapse same-field != chains into !whenOneOf(field, v1, v2, ...)
+            val neqPairs = andParts.mapNotNull {
+                parseSimpleNeq(stripOuterParens(it.trim()), availableFields, availableBitIndex)
+            }
+            if (neqPairs.size == andParts.size && neqPairs.map { it.first }.distinct().size == 1) {
+                val fieldName = neqPairs.first().first
+                val vals = neqPairs.map { it.second }.distinct().map { hexOrDec(it) }
+                val fn = if (forIdUse) "idWhenOneOf" else "whenOneOf"
+                return CompiledCondition(
+                    code = "!$fn(\"$fieldName\", ${vals.joinToString(", ")})",
+                    isNegated = true,
+                    terms =
+                        neqPairs.mapTo(linkedSetOf()) {
+                            CanonicalTerm(fieldName, -1, it.second, isNegated = false)
+                        },
+                )
+            }
+            // Collapse same-field bounded integer ranges (e.g. `type >= 0 && type <= 7`) into
+            // `whenOneOf(field, lo, ..., hi)`.
+            tryCompileBoundedIntRange(
+                    andParts = andParts,
+                    availableFields = availableFields,
+                    availableBitIndex = availableBitIndex,
+                    forIdUse = forIdUse,
+                    rawExpr = rawExpr,
+                )
+                ?.let {
+                    return it
+                }
+            val negatedParts = andParts.map {
+                negateSimpleAtom(it.trim(), availableFields, availableBitIndex, forIdUse)
+            }
+            for (part in negatedParts) {
+                check(!part.isNegated) {
+                    "Cannot combine negated condition '${part.code}' with 'or' while compiling " +
+                        "AND condition '$rawExpr'"
+                }
+            }
+            return CompiledCondition(
+                code = "!(${negatedParts.joinToString(" or ") { it.code }})",
+                isNegated = true,
+                terms = negatedParts.flatMapTo(linkedSetOf()) { it.terms },
+            )
+        }
+
         return compileAtom(expr, availableFields, availableBitIndex, forIdUse)
     }
 
@@ -157,6 +240,84 @@ internal class ValidatorConditionCompiler {
             }
         }
         return depth == 0
+    }
+
+    /** Flips an atom so `&&` lowers via De Morgan without nesting `!` inside `or`. */
+    private fun negateSimpleAtom(
+        raw: String,
+        availableFields: List<SchemaField>,
+        availableBitIndex: Map<String, BitOwner>,
+        forIdUse: Boolean,
+    ): CompiledCondition {
+        val expr = stripOuterParens(raw.trim())
+        // !(inner) negated is inner
+        if (expr.startsWith("!") && isSingleParenGroup(expr.substring(1).trim())) {
+            return compileCondition(
+                expr.substring(1).trim(),
+                availableFields,
+                availableBitIndex,
+                forIdUse,
+            )
+        }
+        if (splitTopLevel(expr, "||").size > 1 || splitTopLevel(expr, "&&").size > 1) {
+            error("Cannot negate compound condition '$raw' inside AND condition")
+        }
+        // Flip == <-> != when possible so Condition doesn't nest negations inside `or`
+        val eqIdx = findTopLevelOp(expr, "==")
+        if (eqIdx >= 0) {
+            val flipped = expr.substring(0, eqIdx) + "!=" + expr.substring(eqIdx + 2)
+            return compileAtom(flipped, availableFields, availableBitIndex, forIdUse)
+        }
+        val neqIdx = findTopLevelOp(expr, "!=")
+        if (neqIdx >= 0) {
+            val flipped = expr.substring(0, neqIdx) + "==" + expr.substring(neqIdx + 2)
+            return compileAtom(flipped, availableFields, availableBitIndex, forIdUse)
+        }
+        // Flip < <-> >= for supported signed threshold comparisons
+        val ltIdx = findTopLevelOp(expr, "<")
+        if (ltIdx >= 0) {
+            val flipped = expr.substring(0, ltIdx) + ">=" + expr.substring(ltIdx + 1)
+            return compileAtom(flipped, availableFields, availableBitIndex, forIdUse)
+        }
+        val geIdx = findTopLevelOp(expr, ">=")
+        if (geIdx >= 0) {
+            val lhs = stripOuterParens(expr.substring(0, geIdx).trim())
+            val rhs = parseIntExpr(expr.substring(geIdx + 2).trim())
+            if (rhs == 0x10000) {
+                return compileAtom("$lhs < $rhs", availableFields, availableBitIndex, forIdUse)
+            }
+            val owner = availableBitIndex[lhs]
+            if (
+                owner != null &&
+                    availableFields.none { it.name == lhs } &&
+                    isEmittedScalarField(owner.parentField) &&
+                    owner.bit.whenBitSet == null &&
+                    isInt32ScalarType(effectiveScalarWireType(owner.parentField)) &&
+                    owner.bit.signed &&
+                    owner.bit.lowBit == 16 &&
+                    owner.bit.bitWidth == 16 &&
+                    rhs == 1
+            ) {
+                val maskedFn = if (forIdUse) "idWhenMasked" else "whenMasked"
+                return CompiledCondition(
+                    code =
+                        "($maskedFn(\"${owner.fieldName}\", 0xFFFF.inv(), 0) or " +
+                            "$maskedFn(\"${owner.fieldName}\", Int.MIN_VALUE, Int.MIN_VALUE))",
+                    isNegated = false,
+                    terms =
+                        setOf(
+                            CanonicalTerm(owner.fieldName, 0xFFFF.inv(), 0, isNegated = false),
+                            CanonicalTerm(
+                                owner.fieldName,
+                                Int.MIN_VALUE,
+                                Int.MIN_VALUE,
+                                isNegated = false,
+                            ),
+                        ),
+                )
+            }
+        }
+        error("Cannot negate non-equality atom '$raw' inside AND condition")
     }
 
     /** Compiles a single comparison atom (plain, bitfield, mask, shift, or signed threshold). */
@@ -502,6 +663,152 @@ internal class ValidatorConditionCompiler {
         }
     }
 
+    /** Matches a plain `field == literal` atom so `||` chains can collapse into `whenOneOf`. */
+    private fun parseSimpleEq(
+        expr: String,
+        availableFields: List<SchemaField>,
+        availableBitIndex: Map<String, BitOwner>,
+    ): Pair<String, Int>? =
+        parseSimpleFieldComparison(expr, "==", availableFields, availableBitIndex)
+
+    /** Matches a plain `field != literal` atom so `&&` chains can collapse into `!whenOneOf`. */
+    private fun parseSimpleNeq(
+        expr: String,
+        availableFields: List<SchemaField>,
+        availableBitIndex: Map<String, BitOwner>,
+    ): Pair<String, Int>? =
+        parseSimpleFieldComparison(expr, "!=", availableFields, availableBitIndex)
+
+    private fun parseSimpleFieldComparison(
+        expr: String,
+        op: String,
+        availableFields: List<SchemaField>,
+        availableBitIndex: Map<String, BitOwner>,
+    ): Pair<String, Int>? {
+        if (splitTopLevel(expr, "&&").size > 1 || splitTopLevel(expr, "||").size > 1) return null
+        val idx = findTopLevelOp(expr, op)
+        if (idx < 0) return null
+        val lhs = expr.substring(0, idx).trim()
+        if (!isIdentifier(lhs)) return null
+        if (lhs in availableBitIndex && availableFields.none { it.name == lhs }) return null
+        val field = availableFields.firstOrNull { it.name == lhs } ?: return null
+        if (!isEmittedScalarField(field)) return null
+        val rhs = expr.substring(idx + op.length).trim()
+        val rhsVal = parseIntExprOrNull(rhs) ?: return null
+        validatePlainFieldComparison(field, rhsVal, expr)
+        return lhs to rhsVal
+    }
+
+    private data class SimpleIntBound(
+        val field: SchemaField,
+        val isLower: Boolean,
+        val inclusiveBound: Long,
+    )
+
+    /** Parses a single-field integer inequality (`>=`, `>`, `<=`, `<`) into an inclusive bound. */
+    private fun parseSimpleIntBound(
+        expr: String,
+        availableFields: List<SchemaField>,
+        availableBitIndex: Map<String, BitOwner>,
+    ): SimpleIntBound? {
+        if (splitTopLevel(expr, "&&").size > 1 || splitTopLevel(expr, "||").size > 1) return null
+        val ops = listOf(">=", "<=", ">", "<")
+        var matchedOp: String? = null
+        var idx = -1
+        for (op in ops) {
+            val found = findTopLevelOp(expr, op)
+            if (found >= 0) {
+                matchedOp = op
+                idx = found
+                break
+            }
+        }
+        val op = matchedOp ?: return null
+        val lhs = expr.substring(0, idx).trim()
+        if (!isIdentifier(lhs)) return null
+        if (lhs in availableBitIndex && availableFields.none { it.name == lhs }) return null
+        val field = availableFields.firstOrNull { it.name == lhs } ?: return null
+        if (!isEmittedScalarField(field)) return null
+        if (effectiveScalarWireType(field) !in BOUNDED_INT_RANGE_SCALAR_TYPES) return null
+        val rhs = expr.substring(idx + op.length).trim()
+        val rhsVal = parseIntExprOrNull(rhs) ?: return null
+        return when (op) {
+            ">=" -> SimpleIntBound(field, isLower = true, inclusiveBound = rhsVal.toLong())
+            ">" -> SimpleIntBound(field, isLower = true, inclusiveBound = rhsVal.toLong() + 1L)
+            "<=" -> SimpleIntBound(field, isLower = false, inclusiveBound = rhsVal.toLong())
+            "<" -> SimpleIntBound(field, isLower = false, inclusiveBound = rhsVal.toLong() - 1L)
+            else -> null
+        }
+    }
+
+    /** Compiles bounded same-field ranges (e.g. `type >= 0 && type <= 7`) into `whenOneOf`. */
+    private fun tryCompileBoundedIntRange(
+        andParts: List<String>,
+        availableFields: List<SchemaField>,
+        availableBitIndex: Map<String, BitOwner>,
+        forIdUse: Boolean,
+        rawExpr: String,
+    ): CompiledCondition? {
+        val bounds = andParts.mapNotNull {
+            parseSimpleIntBound(stripOuterParens(it.trim()), availableFields, availableBitIndex)
+        }
+        if (bounds.size != andParts.size) return null
+        val field = bounds.first().field
+        if (bounds.any { it.field.name != field.name }) return null
+
+        var minBound: Long? = null
+        var maxBound: Long? = null
+        for (b in bounds) {
+            if (b.isLower) {
+                minBound =
+                    if (minBound == null) b.inclusiveBound else maxOf(minBound, b.inclusiveBound)
+            } else {
+                maxBound =
+                    if (maxBound == null) b.inclusiveBound else minOf(maxBound, b.inclusiveBound)
+            }
+        }
+        if (minBound == null || maxBound == null) return null
+
+        check(minBound <= maxBound) {
+            "Empty integer range [$minBound..$maxBound] for field '${field.name}' " +
+                "in condition '$rawExpr'"
+        }
+        val count = maxBound - minBound + 1L
+        check(count <= MAX_RANGE_ENUMERATION_VALUES) {
+            "Integer range [$minBound..$maxBound] for field '${field.name}' exceeds maximum " +
+                "enumerated size $MAX_RANGE_ENUMERATION_VALUES in condition '$rawExpr'"
+        }
+
+        val lo = minBound.toInt()
+        val hi = maxBound.toInt()
+        validatePlainFieldComparison(field, lo, rawExpr)
+        validatePlainFieldComparison(field, hi, rawExpr)
+
+        val values = (lo..hi).toList()
+        val code =
+            if (values.size == 1) {
+                val fn = if (forIdUse) "idWhenOneOf" else "whenEquals"
+                "$fn(\"${field.name}\", ${hexOrDec(values.single())})"
+            } else {
+                val fn = if (forIdUse) "idWhenOneOf" else "whenOneOf"
+                "$fn(\"${field.name}\", ${values.joinToString(", ") { hexOrDec(it) }})"
+            }
+        return CompiledCondition(
+            code = code,
+            isNegated = false,
+            terms =
+                values.mapTo(linkedSetOf()) {
+                    CanonicalTerm(field.name, -1, it, isNegated = false)
+                },
+        )
+    }
+
+    private companion object {
+        private const val MAX_RANGE_ENUMERATION_VALUES: Long = 64L
+        private val BOUNDED_INT_RANGE_SCALAR_TYPES: Set<String> =
+            setOf("boolean", "byte", "short", "int", "color", "int_id")
+    }
+
     private fun parseIntExprOrNull(raw: String): Int? {
         val s = stripOuterParens(raw.trim())
         if (s.isEmpty()) return null
@@ -533,6 +840,43 @@ internal class ValidatorConditionCompiler {
             cur = cur.substring(1, cur.length - 1).trim()
         }
         return cur
+    }
+
+    /** Flattens associative `(a && b) && c` groups so De Morgan and ranges see all conjuncts. */
+    private fun flattenTopLevelAnd(rawExpr: String): List<String> {
+        val expr = stripOuterParens(rawExpr.trim())
+        val parts = splitTopLevel(expr, "&&")
+        if (parts.size == 1) return listOf(expr)
+        return parts.flatMap { part ->
+            val stripped = stripOuterParens(part.trim())
+            if (splitTopLevel(stripped, "||").size > 1) {
+                listOf(stripped)
+            } else {
+                flattenTopLevelAnd(stripped)
+            }
+        }
+    }
+
+    private fun splitTopLevel(s: String, delim: String): List<String> {
+        val parts = mutableListOf<String>()
+        var depth = 0
+        var start = 0
+        var i = 0
+        while (i <= s.length - delim.length) {
+            when (s[i]) {
+                '(' -> depth++
+                ')' -> depth--
+            }
+            if (depth == 0 && s.startsWith(delim, i)) {
+                parts.add(s.substring(start, i))
+                i += delim.length
+                start = i
+                continue
+            }
+            i++
+        }
+        parts.add(s.substring(start))
+        return parts
     }
 
     private fun findTopLevelOp(s: String, op: String): Int {
