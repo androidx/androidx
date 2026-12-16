@@ -132,6 +132,10 @@ class SurfaceEntityImplTest : AndroidXrEntityImplTest() {
     fun setShape_setsShape() {
         assertShapeIsSetCorrectly(SurfaceEntity.Shape.Quad(FloatSize2d(12f, 12f), 1.5f))
         assertThat((surfaceEntity.shape as SurfaceEntity.Shape.Quad).cornerRadius).isEqualTo(1.5f)
+        assertShapeIsSetCorrectly(SurfaceEntity.Shape.CurvedRect(FloatSize2d(12f, 12f), 1.5f, 5.0f))
+        val curvedRect = surfaceEntity.shape as SurfaceEntity.Shape.CurvedRect
+        assertThat(curvedRect.cornerRadius).isEqualTo(1.5f)
+        assertThat(curvedRect.curveRadius).isEqualTo(5.0f)
         assertShapeIsSetCorrectly(SurfaceEntity.Shape.Sphere(11f))
         assertShapeIsSetCorrectly(SurfaceEntity.Shape.Hemisphere(10f))
     }

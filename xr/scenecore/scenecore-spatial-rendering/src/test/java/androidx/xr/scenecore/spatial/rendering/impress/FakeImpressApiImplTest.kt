@@ -414,6 +414,38 @@ class FakeImpressApiImplTest {
     }
 
     @Test
+    fun setStereoSurfaceEntityCanvasShapeCurvedRect_setsCanvasShapeCurvedRect() {
+        val stereoMode = StereoMode.MONO
+        val stereoSurfaceNode =
+            fakeImpressApi.createStereoSurface(
+                stereoMode,
+                MediaBlendingMode.TRANSPARENT,
+                ContentSecurityLevel.NONE,
+                useSuperSampling = false,
+            )
+        fakeImpressApi.setStereoSurfaceEntityCanvasShapeCurvedRect(
+            stereoSurfaceNode,
+            11.0f,
+            12.0f,
+            1.0f,
+            5.0f,
+        )
+        val stereoSurface = fakeImpressApi.getStereoSurfaceEntities()
+        val stereoSurfaceData = stereoSurface[stereoSurfaceNode]
+        assertNotNull(stereoSurfaceData)
+        val canvasShape = stereoSurfaceData.canvasShape
+        assertThat(canvasShape).isEqualTo(CanvasShape.CURVED_RECT)
+        val width = stereoSurfaceData.width
+        assertThat(width).isEqualTo(11.0f)
+        val height = stereoSurfaceData.height
+        assertThat(height).isEqualTo(12.0f)
+        val cornerRadius = stereoSurfaceData.cornerRadius
+        assertThat(cornerRadius).isEqualTo(1.0f)
+        val curveRadius = stereoSurfaceData.curveRadius
+        assertThat(curveRadius).isEqualTo(5.0f)
+    }
+
+    @Test
     fun setStereoSurfaceEntityCanvasShapeSphere_setsCanvasShapeSphere() {
         val stereoMode = StereoMode.MONO
         val stereoSurfaceNode =

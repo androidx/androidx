@@ -23,6 +23,10 @@ import androidx.xr.runtime.math.FloatSize2d
 import java.nio.FloatBuffer
 import java.nio.IntBuffer
 import kotlin.jvm.JvmOverloads
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Interface for a spatialized Entity which manages an Android Surface. Applications can render to
@@ -328,6 +332,41 @@ public interface SurfaceEntity : Entity {
         constructor(public val extents: FloatSize2d, public val cornerRadius: Float = 0.0f) :
             Shape {
             override val dimensions: Dimensions = Dimensions(extents.width, extents.height, 0f)
+        }
+
+        /**
+         * A quadrilateral-shaped canvas with a uniform curve along its horizontal axis.
+         *
+         * This shape is an extension of a planar [Quad], adding a radius to create a concave or
+         * convex surface. The local origin (0,0,0) is located at the center of the quad's surface,
+         * not at its center of curvature. The curvature is always applied along the width (X-axis),
+         * while the height (Y-axis) remains straight.
+         */
+        public class CurvedRect(
+            public val extents: FloatSize2d,
+            public val cornerRadius: Float,
+            public val curveRadius: Float,
+        ) : Shape {
+            override val dimensions: Dimensions
+                get() {
+                    if (extents.width == 0f || curveRadius == 0f) {
+                        return Dimensions(0f, extents.height, 0f)
+                    }
+                    if (curveRadius.isInfinite()) {
+                        return Dimensions(extents.width, extents.height, 0f)
+                    }
+
+                    val radius = abs(curveRadius)
+                    val theta = 0.5f * abs(extents.width) / radius
+                    return Dimensions(
+                        width =
+                            if (theta >= (PI / 2.0).toFloat()) radius * 2f
+                            else 2f * radius * sin(theta),
+                        height = extents.height,
+                        depth =
+                            if (theta >= PI.toFloat()) radius * 2f else radius * (1 - cos(theta)),
+                    )
+                }
         }
 
         /**

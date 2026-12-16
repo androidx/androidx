@@ -288,6 +288,9 @@ package androidx.xr.scenecore {
   @SuppressCompatibility @kotlin.RequiresOptIn(message="This is an experimental API. It may be changed or removed in the future.") @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) public @interface ExperimentalRotatableComponentApi {
   }
 
+  @SuppressCompatibility @kotlin.RequiresOptIn(message="This is an experimental API. It may be changed or removed in the future.") @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) public @interface ExperimentalSurfaceEntityCurvedRectApi {
+  }
+
   @SuppressCompatibility @kotlin.RequiresOptIn(message="This is an experimental API. It may be changed or removed in the future.") @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) public @interface ExperimentalSurfaceEntityPixelDimensionsApi {
   }
 
@@ -1397,6 +1400,18 @@ package androidx.xr.scenecore {
   }
 
   public static interface SurfaceEntity.Shape {
+  }
+
+  @SuppressCompatibility @androidx.xr.scenecore.ExperimentalSurfaceEntityCurvedRectApi public static final class SurfaceEntity.Shape.CurvedRect implements androidx.xr.scenecore.SurfaceEntity.Shape {
+    ctor public SurfaceEntity.Shape.CurvedRect(androidx.xr.runtime.math.FloatSize2d extents, @FloatRange(from=-360.0, to=360.0) float arcDegrees);
+    ctor public SurfaceEntity.Shape.CurvedRect(androidx.xr.runtime.math.FloatSize2d extents, @FloatRange(from=-360.0, to=360.0) float arcDegrees, optional @FloatRange(from=0.0) float cornerRadius);
+    ctor @BytecodeOnly public SurfaceEntity.Shape.CurvedRect(androidx.xr.runtime.math.FloatSize2d!, float, float, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    method @InaccessibleFromKotlin public float getArcDegrees();
+    method @InaccessibleFromKotlin public float getCornerRadius();
+    method @InaccessibleFromKotlin public androidx.xr.runtime.math.FloatSize2d getExtents();
+    property public float arcDegrees;
+    property public float cornerRadius;
+    property public androidx.xr.runtime.math.FloatSize2d extents;
   }
 
   public static final class SurfaceEntity.Shape.Hemisphere implements androidx.xr.scenecore.SurfaceEntity.Shape {

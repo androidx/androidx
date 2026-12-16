@@ -85,6 +85,7 @@ public class FakeImpressApiImpl : ImpressApi {
         public var featherRadiusX: Float = 0f,
         public var featherRadiusY: Float = 0f,
         public var cornerRadius: Float = 0f,
+        public var curveRadius: Float = Float.POSITIVE_INFINITY,
         public var surfaceWidth: Int = 1,
         public var surfaceHeight: Int = 1,
         public var colliderEnabled: Boolean = false,
@@ -102,6 +103,7 @@ public class FakeImpressApiImpl : ImpressApi {
             VR_360_SPHERE,
             VR_180_HEMISPHERE,
             CUSTOM_MESH,
+            CURVED_RECT,
         }
     }
 
@@ -602,6 +604,23 @@ public class FakeImpressApiImpl : ImpressApi {
         data.width = width
         data.height = height
         data.cornerRadius = cornerRadius
+    }
+
+    override fun setStereoSurfaceEntityCanvasShapeCurvedRect(
+        impressNode: ImpressNode,
+        width: Float,
+        height: Float,
+        cornerRadius: Float,
+        curveRadius: Float,
+    ) {
+        val data =
+            stereoSurfaceEntities[impressNode]
+                ?: throw IllegalArgumentException("Couldn't find stereo surface entity!")
+        data.canvasShape = StereoSurfaceEntityData.CanvasShape.CURVED_RECT
+        data.width = width
+        data.height = height
+        data.cornerRadius = cornerRadius
+        data.curveRadius = curveRadius
     }
 
     override fun setStereoSurfaceEntityCanvasShapeSphere(impressNode: ImpressNode, radius: Float) {

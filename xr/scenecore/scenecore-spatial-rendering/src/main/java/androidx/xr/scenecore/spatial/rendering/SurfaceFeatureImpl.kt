@@ -92,6 +92,19 @@ internal class SurfaceFeatureImpl(
                         throw IllegalStateException(e)
                     }
                 }
+                is SurfaceEntity.Shape.CurvedRect -> {
+                    try {
+                        impressApi.setStereoSurfaceEntityCanvasShapeCurvedRect(
+                            entityImpressNode,
+                            value.extents.width,
+                            value.extents.height,
+                            value.cornerRadius,
+                            value.curveRadius,
+                        )
+                    } catch (e: IllegalArgumentException) {
+                        throw IllegalStateException(e)
+                    }
+                }
                 is SurfaceEntity.Shape.Sphere -> {
                     try {
                         impressApi.setStereoSurfaceEntityCanvasShapeSphere(

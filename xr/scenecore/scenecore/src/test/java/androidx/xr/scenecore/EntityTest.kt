@@ -1086,6 +1086,23 @@ class EntityTest {
         assertThat(shape.cornerRadius).isEqualTo(0.5f)
     }
 
+    @OptIn(ExperimentalSurfaceEntityCurvedRectApi::class)
+    @Test
+    fun surfaceEntity_setShapeWithCurvedRect() {
+        val curvedRect =
+            SurfaceEntity.Shape.CurvedRect(
+                FloatSize2d(2.0f, 1.0f),
+                arcDegrees = 180.0f,
+                cornerRadius = 0.2f,
+            )
+        surfaceEntity.shape = curvedRect
+
+        assertThat(surfaceEntity.shape).isEqualTo(curvedRect)
+        assertThat(surfaceEntity.dimensions.width).isWithin(1e-5f).of((4.0 / Math.PI).toFloat())
+        assertThat(surfaceEntity.dimensions.height).isWithin(1e-5f).of(1.0f)
+        assertThat(surfaceEntity.dimensions.depth).isWithin(1e-5f).of((2.0 / Math.PI).toFloat())
+    }
+
     @Test
     fun surfaceEntity_setBlendingMode_roundTrips() {
         assertThat(surfaceEntity.blendingMode).isEqualTo(SurfaceEntity.BlendingMode.TRANSPARENT)

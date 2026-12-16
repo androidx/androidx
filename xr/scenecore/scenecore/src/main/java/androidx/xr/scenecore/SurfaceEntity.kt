@@ -237,6 +237,98 @@ private constructor(
             public val rightEye: TriangleMesh? = null,
             public val drawMode: DrawMode = DrawMode.TRIANGLES,
         ) : Shape {}
+
+        /**
+         * A rectangular canvas with a uniform curve along its horizontal axis.
+         *
+         * This shape is a planar rectangle with an added curve, creating a concave or convex
+         * surface. The local origin (0,0,0) is located at the center of the rectangle's surface,
+         * not at its center of curvature. The curvature is applied along the width (X-axis), while
+         * the height (Y-axis) remains straight.
+         *
+         * A positive [arcDegrees] creates a concave surface (curving inwards to wrap around the
+         * viewer), while a negative value creates a convex surface (curving outwards). A value of
+         * `0.0f` results in a perfectly flat plane, identical to a standard [Quad]. A
+         * [cornerRadius] of `0.0f` results in sharp corners.
+         *
+         * The width of [extents] is preserved as the arc length along the curve (so the radius of
+         * curvature is `extents.width` divided by [arcDegrees] in radians), while
+         * [SurfaceEntity.dimensions] reports the resulting 3D bounding box.
+         *
+         * Frequent changes to the curvature are not recommended as they may cause performance
+         * issues due to mesh regeneration.
+         *
+         * @property extents the unbent width (X-axis) and height (Y-axis) of the surface in the
+         *   local spatial coordinate system, where both dimensions must be finite and non-negative
+         * @property arcDegrees the central angle of the curve in degrees along the width (X-axis),
+         *   in `[-360.0f, 360.0f]`
+         * @property cornerRadius the radius of the rounded corners in the local spatial coordinate
+         *   system, in `[0.0f, min(extents.width, extents.height) / 2]`, defaulting to `0.0f`
+         * @throws IllegalArgumentException if [extents] has a negative or non-finite width or
+         *   height, if [arcDegrees] is outside `[-360.0f, 360.0f]` or non-finite, or if
+         *   [cornerRadius] is outside `[0.0f, min(extents.width, extents.height) / 2]` or
+         *   non-finite
+         */
+        @ExperimentalSurfaceEntityCurvedRectApi
+        public class CurvedRect
+        @JvmOverloads
+        constructor(
+            public val extents: FloatSize2d,
+            @FloatRange(from = -360.0, to = 360.0) public val arcDegrees: Float,
+            @FloatRange(from = 0.0) public val cornerRadius: Float = 0.0f,
+        ) : Shape {
+            init {
+                require(
+                    extents.width.isFinite() &&
+                        extents.height.isFinite() &&
+                        extents.width >= 0.0f &&
+                        extents.height >= 0.0f
+                ) {
+                    "extents must be finite and non-negative, but was " +
+                        "(${extents.width}, ${extents.height})"
+                }
+                require(cornerRadius.isFinite() && cornerRadius >= 0.0f) {
+                    "cornerRadius must be finite and non-negative, but was $cornerRadius"
+                }
+                val maxRadius = minOf(extents.width, extents.height) / 2.0f
+                require(cornerRadius <= maxRadius) {
+                    "cornerRadius ($cornerRadius) must not be greater than half of the smaller " +
+                        "dimension (width or height): $maxRadius"
+                }
+                require(arcDegrees >= -360.0f && arcDegrees <= 360.0f) {
+                    "arcDegrees ($arcDegrees) must be between -360.0f and 360.0f, inclusive"
+                }
+            }
+
+            internal val curveRadius: Float
+                get() =
+                    if (arcDegrees == 0.0f || extents.width == 0.0f) {
+                        Float.POSITIVE_INFINITY
+                    } else {
+                        extents.width / Math.toRadians(arcDegrees.toDouble()).toFloat()
+                    }
+
+            override fun equals(other: Any?): Boolean {
+                if (this === other) return true
+                if (other !is CurvedRect) return false
+                if (extents != other.extents) return false
+                if (arcDegrees != other.arcDegrees) return false
+                if (cornerRadius != other.cornerRadius) return false
+                return true
+            }
+
+            override fun hashCode(): Int {
+                var result = extents.hashCode()
+                result = 31 * result + arcDegrees.hashCode()
+                result = 31 * result + cornerRadius.hashCode()
+                return result
+            }
+
+            override fun toString(): String {
+                return "CurvedRect(extents=$extents, arcDegrees=$arcDegrees, " +
+                    "cornerRadius=$cornerRadius)"
+            }
+        }
     }
 
     /** Represents edge fading effects for a SurfaceEntity. */
@@ -863,6 +955,7 @@ private constructor(
          * @param parent the parent entity, defaulting to [Scene]'s [ActivitySpace]
          * @return a [SurfaceEntity] instance
          */
+        @OptIn(ExperimentalSurfaceEntityCurvedRectApi::class)
         internal fun create(
             session: Session,
             renderingRuntime: RenderingRuntime,
@@ -881,6 +974,12 @@ private constructor(
             val rtShape =
                 when (shape) {
                     is Shape.Quad -> RtSurfaceEntity.Shape.Quad(shape.extents, shape.cornerRadius)
+                    is Shape.CurvedRect ->
+                        RtSurfaceEntity.Shape.CurvedRect(
+                            shape.extents,
+                            shape.cornerRadius,
+                            shape.curveRadius,
+                        )
                     is Shape.Sphere -> RtSurfaceEntity.Shape.Sphere(shape.radius)
                     is Shape.Hemisphere -> RtSurfaceEntity.Shape.Hemisphere(shape.radius)
                     is Shape.CustomMesh ->
@@ -1009,11 +1108,18 @@ private constructor(
      */
     public var shape: Shape = shape
         @MainThread
+        @OptIn(ExperimentalSurfaceEntityCurvedRectApi::class)
         set(value) {
             checkNotDisposed()
             val rtShape =
                 when (value) {
                     is Shape.Quad -> RtSurfaceEntity.Shape.Quad(value.extents, value.cornerRadius)
+                    is Shape.CurvedRect ->
+                        RtSurfaceEntity.Shape.CurvedRect(
+                            value.extents,
+                            value.cornerRadius,
+                            value.curveRadius,
+                        )
                     is Shape.Sphere -> RtSurfaceEntity.Shape.Sphere(value.radius)
                     is Shape.Hemisphere -> RtSurfaceEntity.Shape.Hemisphere(value.radius)
                     is Shape.CustomMesh ->

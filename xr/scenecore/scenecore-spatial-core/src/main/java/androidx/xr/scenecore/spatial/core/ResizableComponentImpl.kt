@@ -374,9 +374,15 @@ internal class ResizableComponentImpl(
         if (entity is PanelEntity) {
             entitySize = entity.size
         } else if (entity is SurfaceEntity) {
-            val shape = entity.shape
-            if (shape is SurfaceEntity.Shape.Quad) {
-                entitySize = shape.dimensions
+            when (val shape = entity.shape) {
+                is SurfaceEntity.Shape.Quad -> {
+                    entitySize = shape.dimensions
+                }
+                is SurfaceEntity.Shape.CurvedRect -> {
+                    // Use the unbent 2D canvas extents rather than the curved 3D bounding box
+                    // (shape.dimensions) for the planar resize affordance.
+                    entitySize = Dimensions(shape.extents.width, shape.extents.height, 0f)
+                }
             }
         }
 
