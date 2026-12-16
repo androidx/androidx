@@ -247,7 +247,7 @@ class ExtensionSessionConfigTest(
         val filter = sessionConfig.cameraFilter as? CameraConfigProviderFilter
         assertThat(filter).isNotNull()
 
-        val cameraInfo = cameraProvider.getCameraInfo(baseCameraSelector)
+        val cameraInfo = cameraProvider.getCameraInfo(baseCameraSelector, sessionConfig)
         assertThat(filter!!.getCameraConfig(cameraInfo)).isInstanceOf(ExtensionsConfig::class.java)
     }
 
