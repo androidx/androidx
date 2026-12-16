@@ -24,7 +24,7 @@ buildscript {
     def playgroundCommonFolder = rootProject.buildFile.parentFile
     ext.supportRootFolder = playgroundCommonFolder.parentFile
 
-    def metalavaBuildId = rootProject.properties["androidx.playground.metalavaBuildId"]
+    def metalavaBuildId = rootProject.findProperty("androidx.playground.metalavaBuildId")
     if (metalavaBuildId == null) {
         throw new GradleException("metalava build id must be defined.")
     }
