@@ -21,6 +21,10 @@ package androidx.xr.arcore
 import androidx.activity.ComponentActivity
 import androidx.kruth.assertThat
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.xr.arcore.runtime.SpatialAnnotationId as RuntimeSpatialAnnotationId
+import androidx.xr.arcore.runtime.SpatialAnnotationTrackingFailure as RuntimeSpatialAnnotationTrackingFailure
+import androidx.xr.arcore.runtime.SpatialAnnotationTrackingRuntimeFailure as RuntimeSpatialAnnotationTrackingRuntimeFailure
+import androidx.xr.arcore.runtime.SpatialAnnotationTrackingSuccess as RuntimeSpatialAnnotationTrackingSuccess
 import androidx.xr.arcore.testing.ArCoreTestRule
 import androidx.xr.arcore.testing.TestSpatialAnnotation
 import androidx.xr.runtime.Config
@@ -741,5 +745,187 @@ class SpatialAnnotationTest {
         activityController.pause().stop().destroy()
 
         assertFailsWith<IllegalStateException> { SpatialAnnotation.getMaxAnnotationCount(session) }
+    }
+
+    @Test
+    fun startTracking_returnsSuccess() =
+        runTest(testDispatcher) {
+            val id = SpatialAnnotationId.fromString("quad-1")
+
+            val result = SpatialAnnotation.startTracking(session, buildOptions(id))
+
+            assertThat(result).isInstanceOf<SpatialAnnotationTrackingSuccess>()
+        }
+
+    @Test
+    fun startTracking_trackingDisabled_throwsIllegalStateException() =
+        runTest(testDispatcher) {
+            session.configure(
+                Config.Builder()
+                    .setSpatialAnnotationTracking(SpatialAnnotationTrackingMode.DISABLED)
+                    .build()
+            )
+            val options = buildOptions(TEST_ANNOTATION_ID)
+
+            assertFailsWith<IllegalStateException> {
+                SpatialAnnotation.startTracking(session, options)
+            }
+        }
+
+    @Test
+    fun startTracking_destroyedSession_throwsIllegalStateException() =
+        runTest(testDispatcher) {
+            val options = buildOptions(TEST_ANNOTATION_ID)
+            activityController.pause().stop().destroy()
+
+            assertFailsWith<IllegalStateException> {
+                SpatialAnnotation.startTracking(session, options)
+            }
+        }
+
+    @Test
+    fun startTracking_exceedsMaxAnnotationCount_throwsIllegalArgumentException() =
+        runTest(testDispatcher) {
+            val maxCount = SpatialAnnotation.getMaxAnnotationCount(session)
+            val ids = (1..maxCount).map { SpatialAnnotationId.fromString("quad-$it") }
+            val extraOptions = buildOptions(SpatialAnnotationId.fromString("quad-extra"))
+            check(
+                SpatialAnnotation.startTracking(session, buildOptions(*ids.toTypedArray()))
+                    is SpatialAnnotationTrackingSuccess
+            )
+
+            assertFailsWith<IllegalArgumentException> {
+                SpatialAnnotation.startTracking(session, extraOptions)
+            }
+        }
+
+    @Test
+    fun startTracking_afterStopTrackingAtCapacity_returnsSuccess() =
+        runTest(testDispatcher) {
+            val maxCount = SpatialAnnotation.getMaxAnnotationCount(session)
+            val ids = (1..maxCount).map { SpatialAnnotationId.fromString("quad-$it") }
+            val extraOptions = buildOptions(SpatialAnnotationId.fromString("quad-extra"))
+            check(
+                SpatialAnnotation.startTracking(session, buildOptions(*ids.toTypedArray()))
+                    is SpatialAnnotationTrackingSuccess
+            )
+            SpatialAnnotation.stopTracking(session, listOf(ids.first()))
+
+            val result = SpatialAnnotation.startTracking(session, extraOptions)
+
+            assertThat(result).isInstanceOf<SpatialAnnotationTrackingSuccess>()
+        }
+
+    @Test
+    fun trackingPartialFailure_emptyFailedIds_throwsIllegalArgumentException() {
+        assertFailsWith<IllegalArgumentException> {
+            SpatialAnnotationTrackingPartialFailure(emptyList())
+        }
+    }
+
+    @Test
+    fun trackingPartialFailure_defensivelyCopiesFailedIds() {
+        val id1 = SpatialAnnotationId.fromString("quad-1")
+        val id2 = SpatialAnnotationId.fromString("quad-2")
+        val mutableIds = mutableListOf(id1, id2)
+
+        val failure = SpatialAnnotationTrackingPartialFailure(mutableIds)
+        mutableIds.clear()
+
+        assertThat(failure.failedIds).containsExactly(id1, id2).inOrder()
+    }
+
+    @Test
+    fun trackingPartialFailure_equalsAndHashCode_dependOnFailedIds() {
+        val id1 = SpatialAnnotationId.fromString("quad-1")
+        val id2 = SpatialAnnotationId.fromString("quad-2")
+        val first = SpatialAnnotationTrackingPartialFailure(listOf(id1, id2))
+        val equal = SpatialAnnotationTrackingPartialFailure(listOf(id1, id2))
+        val different = SpatialAnnotationTrackingPartialFailure(listOf(id1))
+
+        assertThat(first).isEqualTo(equal)
+        assertThat(first.hashCode()).isEqualTo(equal.hashCode())
+        assertThat(first).isNotEqualTo(different)
+    }
+
+    @Test
+    fun trackingPartialFailure_toString_containsClassNameAndFailedIds() {
+        val id1 = SpatialAnnotationId.fromString("quad-1")
+        val failure = SpatialAnnotationTrackingPartialFailure(listOf(id1))
+
+        val result = failure.toString()
+
+        assertThat(result).contains("SpatialAnnotationTrackingPartialFailure")
+        assertThat(result).contains("quad-1")
+    }
+
+    @Test
+    fun toSpatialAnnotationTrackingResult_success_returnsSuccess() {
+        val runtimeResult = RuntimeSpatialAnnotationTrackingSuccess()
+
+        val result = runtimeResult.toSpatialAnnotationTrackingResult(requestedCount = 2)
+
+        assertThat(result).isInstanceOf<SpatialAnnotationTrackingSuccess>()
+    }
+
+    @Test
+    fun toSpatialAnnotationTrackingResult_partialFailure_mapsFailedIds() {
+        val runtimeResult =
+            RuntimeSpatialAnnotationTrackingFailure(
+                listOf(RuntimeSpatialAnnotationId.fromString("quad-2"))
+            )
+
+        val result = runtimeResult.toSpatialAnnotationTrackingResult(requestedCount = 2)
+
+        assertThat(result)
+            .isEqualTo(
+                SpatialAnnotationTrackingPartialFailure(
+                    listOf(SpatialAnnotationId.fromString("quad-2"))
+                )
+            )
+    }
+
+    @Test
+    fun toSpatialAnnotationTrackingResult_allFailed_returnsFailure() {
+        val runtimeResult =
+            RuntimeSpatialAnnotationTrackingFailure(
+                listOf(
+                    RuntimeSpatialAnnotationId.fromString("quad-1"),
+                    RuntimeSpatialAnnotationId.fromString("quad-2"),
+                )
+            )
+
+        val result = runtimeResult.toSpatialAnnotationTrackingResult(requestedCount = 2)
+
+        assertThat(result).isInstanceOf<SpatialAnnotationTrackingFailure>()
+    }
+
+    @Test
+    fun toSpatialAnnotationTrackingResult_runtimeFailure_returnsRuntimeFailure() {
+        val runtimeResult = RuntimeSpatialAnnotationTrackingRuntimeFailure()
+
+        val result = runtimeResult.toSpatialAnnotationTrackingResult(requestedCount = 2)
+
+        assertThat(result).isInstanceOf<SpatialAnnotationTrackingRuntimeFailure>()
+    }
+
+    private fun buildOptions(vararg ids: SpatialAnnotationId): SpatialAnnotationTrackingOptions {
+        val quad =
+            Quad.fromCorners(
+                Vector2(-1f, 1f),
+                Vector2(1f, 1f),
+                Vector2(1f, -1f),
+                Vector2(-1f, -1f),
+            )
+        return SpatialAnnotationTrackingOptions.Builder(
+                ByteBuffer.allocateDirect(400),
+                IntSize2d(10, 10),
+                1000L,
+                SpatialAnnotationQuadAlignment.OBJECT,
+            )
+            .setRowStride(40)
+            .setFormat(SpatialAnnotationImageFormat.RGBA)
+            .setQuads(ids.associateWith { quad })
+            .build()
     }
 }

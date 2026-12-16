@@ -124,21 +124,55 @@ internal constructor(internal val runtimeSpatialAnnotation: RuntimeSpatialAnnota
         /**
          * Starts tracking one or more Spatial Annotations in 3D physical space.
          *
-         * The app will not receive tracking updates for these annotations until this method
-         * completes. It is recommended to call this method before calling [subscribe].
+         * Suspends until every annotation in [options] has finished initializing:
+         * - [SpatialAnnotationTrackingSuccess]: every ID in [options] initialized and appears in
+         *   [subscribe] once [TrackingState.TRACKING].
+         * - [SpatialAnnotationTrackingPartialFailure]: IDs in
+         *   [SpatialAnnotationTrackingPartialFailure.failedIds] failed to start; every other ID in
+         *   [options] initialized and is tracked.
+         * - [SpatialAnnotationTrackingFailure]: all IDs in [options] failed to start; nothing from
+         *   this request is tracked.
+         * - [SpatialAnnotationTrackingRuntimeFailure]: the runtime rejected or cancelled the
+         *   request; nothing from this request is tracked.
          *
-         * @param session the active JXR session
+         * No annotations from the request are exposed in [subscribe] until initialization finishes;
+         * if the coroutine is cancelled before `startTracking` returns, all annotations from this
+         * request (including any that had already initialized while others were still pending) are
+         * stopped so none become tracked.
+         *
+         * If an ID in [options] is already tracked from an earlier request, its existing annotation
+         * is replaced only if the new attempt succeeds; if it fails or the request is cancelled,
+         * the previously tracked annotation remains unchanged. Because the existing annotation
+         * stays tracked until the replacement succeeds, re-tracking an already-tracked ID counts
+         * against [getMaxAnnotationCount] while the new attempt is initializing. Annotations from
+         * other `startTracking` calls that are still initializing also count toward
+         * [getMaxAnnotationCount].
+         *
+         * @param session the active [Session]
          * @param options configuration generated via [SpatialAnnotationTrackingOptions.Builder]
-         * @throws IllegalStateException if tracking cannot be started or is cancelled by the
-         *   runtime
-         * @throws IllegalArgumentException if the provided options are invalid
+         * @return a [SpatialAnnotationTrackingResult] indicating the outcome of the tracking
+         *   request
+         * @throws IllegalArgumentException if [options] are invalid, or if starting tracking would
+         *   exceed [getMaxAnnotationCount] (call [stopTracking] or [stopTrackingAllAnnotations]
+         *   first to free capacity)
+         * @throws IllegalStateException if [SpatialAnnotationTrackingMode] is set to
+         *   [SpatialAnnotationTrackingMode.DISABLED], or if [session] is destroyed before or while
+         *   waiting
+         * @throws UnsupportedOperationException if the current runtime does not support spatial
+         *   annotation tracking
          */
         @JvmStatic
         public suspend fun startTracking(
             session: Session,
             options: SpatialAnnotationTrackingOptions,
-        ) {
-            val extender = getPerceptionStateExtender(session)
+        ): SpatialAnnotationTrackingResult {
+            val perceptionRuntime = session.perceptionRuntime
+            check(
+                perceptionRuntime.config.getSpatialAnnotationTracking() !=
+                    SpatialAnnotationTrackingMode.DISABLED
+            ) {
+                "Config.SpatialAnnotationTrackingMode is set to DISABLED."
+            }
 
             val runtimeFormat =
                 when (options.format) {
@@ -150,15 +184,19 @@ internal constructor(internal val runtimeSpatialAnnotation: RuntimeSpatialAnnota
 
             val runtimeAlignment = options.alignment.toRuntimeAlignment()
 
-            extender.perceptionManager.startSpatialAnnotationTracking(
-                options.imageBuffer,
-                options.imageSize,
-                options.rowStride,
-                runtimeFormat,
-                runtimeAlignment,
-                options.quads.mapKeys { RuntimeSpatialAnnotationId.fromString(it.key.toString()) },
-                options.timestampNanos,
-            )
+            return perceptionRuntime.perceptionManager
+                .startSpatialAnnotationTrackingWithResult(
+                    options.imageBuffer,
+                    options.imageSize,
+                    options.rowStride,
+                    runtimeFormat,
+                    runtimeAlignment,
+                    options.quads.mapKeys {
+                        RuntimeSpatialAnnotationId.fromString(it.key.toString())
+                    },
+                    options.timestampNanos,
+                )
+                .toSpatialAnnotationTrackingResult(requestedCount = options.quads.size)
         }
 
         /**
