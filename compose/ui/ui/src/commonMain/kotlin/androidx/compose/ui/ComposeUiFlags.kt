@@ -173,5 +173,5 @@ public object ComposeUiFlags {
     // TODO: b/596961779 - Clean feature flag
     @field:Suppress("MutableBareField")
     @JvmField
-    public var isRejectFocusDuringDetachEnabled: Boolean = false
+    public var isRejectFocusDuringDetachEnabled: Boolean = true
 }
