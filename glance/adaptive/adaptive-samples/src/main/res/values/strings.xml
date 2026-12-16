@@ -75,4 +75,20 @@
 
     <string name="step_counter_widget_name">Step Counter</string>
     <string name="step_counter_widget_description">Adaptive Track template widget powered by Health Connect steps</string>
+
+    <string name="calendar_list_widget_description">Adaptive List template widget for calendar agenda</string>
+    <string name="calendar_list_widget_name">Calendar Agenda Widget</string>
+    <string name="calendar_list_remoteviews_widget_name">Calendar Agenda Widget (RemoteViews)</string>
+
+    <string name="morning_brief_list_widget_description">Adaptive List template widget for Morning Brief</string>
+    <string name="morning_brief_list_widget_name">Morning Brief Widget</string>
+    <string name="morning_brief_list_remoteviews_widget_name">Morning Brief Widget (RemoteViews)</string>
+
+    <string name="keep_notes_list_widget_description">Adaptive List template widget for Keep notes</string>
+    <string name="keep_notes_list_widget_name">Keep Notes Widget</string>
+    <string name="keep_notes_list_remoteviews_widget_name">Keep Notes Widget (RemoteViews)</string>
+
+    <string name="keep_checklist_list_widget_description">Adaptive List template widget for Keep checklist</string>
+    <string name="keep_checklist_list_widget_name">Keep Checklist Widget</string>
+    <string name="keep_checklist_list_remoteviews_widget_name">Keep Checklist Widget (RemoteViews)</string>
 </resources>

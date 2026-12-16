@@ -23,14 +23,18 @@ import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatr
 import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRenderer
 import androidx.glance.adaptive.appwidget.registerRenderer
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
+import androidx.glance.adaptive.appwidget.templates.list.ListMatrixSelector
 import androidx.glance.adaptive.appwidget.templates.track.TrackMatrixSelector
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
 
 /**
- * Pins [TrackRemoteViewsWidgetReceiver] to [RemoteViewsMatrixRenderer] and
- * [TrackRemoteComposeWidgetReceiver] to [RemoteComposeMatrixRenderer] on API 37+ (`CINNAMON_BUN`)
- * mobile surfaces so both Track sample widgets stay locked to their named backend regardless of the
- * library's default backend selection.
+ * Configures per-widget renderer registrations for the demo app:
+ * - Registers [KeepChecklistListWidgetReceiver] with `.forWidget(...)` on all API levels so live
+ *   checkbox `CallbackAction` taps deliver to [ToggleKeepChecklistItemCallback].
+ * - On API 37+ (`CINNAMON_BUN`) mobile surfaces, pins side-by-side comparison renderers regardless
+ *   of the library's default backend selection: [TrackRemoteViewsWidgetReceiver] and the four
+ *   `*ListRemoteViewsWidgetReceiver` widgets to [RemoteViewsMatrixRenderer], and
+ *   [TrackRemoteComposeWidgetReceiver] to [RemoteComposeMatrixRenderer].
  *
  * Uses library-group APIs not available to external apps.
  */
@@ -38,26 +42,73 @@ import androidx.glance.adaptive.core.renderer.TemplateRenderer
 class SamplesApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return
         val manager = GlanceAdaptiveWidgetManager(this)
-        val remoteViewsRenderer = TemplateRenderer(TrackMatrixSelector, RemoteViewsMatrixRenderer)
-        val remoteComposeRenderer =
+        val surfaces =
+            listOf(AppWidgetSurface.MOBILE_HOME_SCREEN, AppWidgetSurface.MOBILE_LOCK_SCREEN)
+        val isApi37Plus = Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN
+
+        // TODO(b/580007927): Drop KeepChecklistListWidgetReceiver.forWidget registration once the
+        //  default renderer receives widgetName and widgetId automatically.
+        val keepChecklistRenderer =
+            TemplateRenderer(
+                ListMatrixSelector,
+                if (isApi37Plus) {
+                    RemoteComposeMatrixRenderer.forWidget(
+                        KeepChecklistListWidgetReceiver.WIDGET_NAME
+                    )
+                } else {
+                    RemoteViewsMatrixRenderer.forWidget(KeepChecklistListWidgetReceiver.WIDGET_NAME)
+                },
+            )
+        for (surface in surfaces) {
+            manager.registerRenderer(
+                widgetName = KeepChecklistListWidgetReceiver.WIDGET_NAME,
+                surface = surface,
+                renderer = keepChecklistRenderer,
+            )
+        }
+
+        if (!isApi37Plus) return
+
+        val trackRemoteViewsRenderer =
+            TemplateRenderer(TrackMatrixSelector, RemoteViewsMatrixRenderer)
+        val trackRemoteComposeRenderer =
             TemplateRenderer(
                 TrackMatrixSelector,
                 RemoteComposeMatrixRenderer.forWidget(TrackRemoteComposeWidgetReceiver.WIDGET_NAME),
             )
-        for (surface in
-            listOf(AppWidgetSurface.MOBILE_HOME_SCREEN, AppWidgetSurface.MOBILE_LOCK_SCREEN)) {
+        val listRemoteViewsRenderers =
+            listOf(
+                    CalendarListRemoteViewsWidgetReceiver.WIDGET_NAME,
+                    MorningBriefListRemoteViewsWidgetReceiver.WIDGET_NAME,
+                    KeepNotesListRemoteViewsWidgetReceiver.WIDGET_NAME,
+                    KeepChecklistListRemoteViewsWidgetReceiver.WIDGET_NAME,
+                )
+                .map { widgetName ->
+                    widgetName to
+                        TemplateRenderer(
+                            ListMatrixSelector,
+                            RemoteViewsMatrixRenderer.forWidget(widgetName),
+                        )
+                }
+        for (surface in surfaces) {
             manager.registerRenderer(
                 widgetName = TrackRemoteViewsWidgetReceiver.WIDGET_NAME,
                 surface = surface,
-                renderer = remoteViewsRenderer,
+                renderer = trackRemoteViewsRenderer,
             )
             manager.registerRenderer(
                 widgetName = TrackRemoteComposeWidgetReceiver.WIDGET_NAME,
                 surface = surface,
-                renderer = remoteComposeRenderer,
+                renderer = trackRemoteComposeRenderer,
             )
+            for ((widgetName, renderer) in listRemoteViewsRenderers) {
+                manager.registerRenderer(
+                    widgetName = widgetName,
+                    surface = surface,
+                    renderer = renderer,
+                )
+            }
         }
     }
 }
