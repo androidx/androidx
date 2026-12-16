@@ -234,4 +234,12 @@
     <string name="inset_hide">HIDE</string>
     <string name="inset_show">SHOW</string>
     <string name="inset_status_format">%1$d / %2$d px</string>
+
+    <!-- Web Search -->
+    <string name="web_search_activity_title">Web Search Demo</string>
+    <string name="web_search_handled_by_app_label">Send Web search to this app</string>
+    <string name="web_search_handler_enabled_label">Enable this app\'s web search handler</string>
+    <string name="web_search_instructions">Select some text below, then tap Web search.</string>
+    <string name="web_search_result_activity_title">Web Search Result</string>
+    <string name="web_search_query_label">Search query:</string>
 </resources>

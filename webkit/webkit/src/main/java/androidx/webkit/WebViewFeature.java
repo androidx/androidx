@@ -160,6 +160,7 @@ public class WebViewFeature {
             PAGE_GET_CANONICAL_URL,
             SERIALIZE_STATE,
             INSET_EXPERIMENTAL_V1,
+            WEB_SEARCH_HANDLED_BY_APP,
     })
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.PARAMETER, ElementType.METHOD})
@@ -1165,6 +1166,15 @@ public class WebViewFeature {
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @WebViewCompat.ExperimentalInset
     public static final String INSET_EXPERIMENTAL_V1 = "INSET_EXPERIMENTAL_V1";
+
+    /**
+     * Feature for {@link #isFeatureSupported(String)}.
+     * This feature covers
+     * {@link WebSettingsCompat#setWebSearchHandledByApp(WebSettings, boolean)} and
+     * {@link WebSettingsCompat#isWebSearchHandledByApp(WebSettings)}.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public static final String WEB_SEARCH_HANDLED_BY_APP = "WEB_SEARCH_HANDLED_BY_APP";
 
     /**
      * Return whether a feature is supported at run-time. This will check whether a feature is

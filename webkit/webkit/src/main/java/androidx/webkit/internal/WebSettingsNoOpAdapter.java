@@ -363,4 +363,21 @@ public class WebSettingsNoOpAdapter extends WebSettingsAdapter {
     public boolean getDownloadFaviconsEnabled() {
         return true;
     }
+
+    /**
+     * Adapter method for
+     * {@link androidx.webkit.WebSettingsCompat#setWebSearchHandledByApp(WebSettings, boolean)}
+     */
+    @Override
+    public void setWebSearchHandledByApp(boolean enabled) {
+    }
+
+    /**
+     * Adapter method for
+     * {@link androidx.webkit.WebSettingsCompat#isWebSearchHandledByApp(WebSettings)}
+     */
+    @Override
+    public boolean isWebSearchHandledByApp() {
+        return false;
+    }
 }

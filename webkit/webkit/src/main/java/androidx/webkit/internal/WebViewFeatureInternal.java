@@ -1278,6 +1278,16 @@ public class WebViewFeatureInternal {
     public static final ApiFeature.NoFramework INSET_V1 =
             new ApiFeature.NoFramework(WebViewFeature.INSET_EXPERIMENTAL_V1, Features.INSET_V1);
 
+    /**
+     * Feature for {@link WebViewFeature#isFeatureSupported(String)}.
+     * This feature covers
+     * {@link WebSettingsCompat#setWebSearchHandledByApp(WebSettings, boolean)} and
+     * {@link WebSettingsCompat#isWebSearchHandledByApp(WebSettings)}.
+     */
+    public static final ApiFeature.NoFramework WEB_SEARCH_HANDLED_BY_APP =
+            new ApiFeature.NoFramework(WebViewFeature.WEB_SEARCH_HANDLED_BY_APP,
+                    Features.WEB_SEARCH_HANDLED_BY_APP);
+
     // --- Add new feature constants above this line ---
 
     private WebViewFeatureInternal() {
