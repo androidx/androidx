@@ -19,6 +19,7 @@ package androidx.compose.remote.core.operations.layout
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.Operation
 import androidx.compose.remote.core.PaintContext
+import androidx.compose.remote.core.RcPlatformServices
 import androidx.compose.remote.core.RemoteClock
 import androidx.compose.remote.core.RemoteComposeState
 import androidx.compose.remote.core.RemoteContext
@@ -32,11 +33,13 @@ import androidx.compose.remote.core.operations.layout.managers.CollapsibleColumn
 import androidx.compose.remote.core.operations.layout.managers.CollapsiblePriority
 import androidx.compose.remote.core.operations.layout.managers.CollapsibleRowLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
+import androidx.compose.remote.core.operations.layout.managers.CoreText
 import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout
 import androidx.compose.remote.core.operations.layout.managers.FlowLayout
 import androidx.compose.remote.core.operations.layout.managers.LayoutManager
 import androidx.compose.remote.core.operations.layout.managers.RowLayout
 import androidx.compose.remote.core.operations.layout.managers.StateLayout
+import androidx.compose.remote.core.operations.layout.managers.TextStyle
 import androidx.compose.remote.core.operations.layout.managers.policies.CompositionalMeasurePolicy
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasurePool
 import androidx.compose.remote.core.operations.layout.measure.MeasurePass
@@ -54,6 +57,7 @@ import androidx.compose.remote.core.operations.layout.modifiers.ScrollModifierOp
 import androidx.compose.remote.core.operations.layout.modifiers.WidthInModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.WidthModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.ZIndexModifierOperation
+import androidx.compose.remote.core.operations.paint.PaintBundle
 import androidx.compose.remote.core.operations.utilities.easing.GeneralEasing
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
@@ -70,8 +74,8 @@ import org.mockito.kotlin.whenever
  *
  * Every {@link OracleCase} vector is generated directly by compiling and executing
  * `RemoteLayout/IdealSpec.lean` via `LeanCompositionalTestGen.lean` over exact rational (`Rat`)
- * arithmetic into `src/test/resources/lean_compositional_oracles.txt`. The suite verifies 2,450
- * targeted and seeded-generated cases across twenty-two categories (nineteen here, plus
+ * arithmetic into `src/test/resources/lean_compositional_oracles.txt`. The suite verifies 2,550
+ * targeted and seeded-generated cases across twenty-three categories (twenty here, plus
  * `INCREMENTAL_RELAYOUT`, `FRAME_QUIESCENCE`, and `PAINT_VAR_QUIESCENCE` in
  * [CompositionalMeasureIncrementalOracleTest]):
  * 1. Compositional modifier chains (`evalModChain`: 250 vectors).
@@ -4006,6 +4010,656 @@ class CompositionalMeasureLeanOracleTest {
         }
     }
 
+    // -------------------------------------------------------------------------
+    // Category 23: COLLAPSIBLE_AUTOSIZE (100 vectors, b/564054337)
+    // -------------------------------------------------------------------------
+
+    private fun makeLinearAutosizeEnv(multByTextId: Map<Int, Int>): TestEnv {
+        val env = TestEnv()
+        for (id in multByTextId.keys) {
+            val s = "sample_$id"
+            whenever(env.rc.getText(id)).thenReturn(s)
+            whenever(env.pc.getText(id)).thenReturn(s)
+        }
+        var currentFontSize = TextStyle.DEFAULT_FONT_SIZE
+        val stack = ArrayDeque<Float>()
+        whenever(env.pc.savePaint()).thenAnswer {
+            stack.addLast(currentFontSize)
+            Unit
+        }
+        whenever(env.pc.restorePaint()).thenAnswer {
+            if (stack.isNotEmpty()) {
+                currentFontSize = stack.removeLast()
+            }
+            Unit
+        }
+        whenever(env.pc.replacePaint(any())).thenAnswer { inv ->
+            val bundle = inv.getArgument<PaintBundle>(0)
+            val s = bundle.toString()
+            val marker = "TextSize("
+            val idx = s.lastIndexOf(marker)
+            if (idx >= 0) {
+                val end = s.indexOf(')', idx + marker.length)
+                if (end > idx) {
+                    s.substring(idx + marker.length, end).toFloatOrNull()?.let {
+                        currentFontSize = it
+                    }
+                }
+            }
+            Unit
+        }
+        whenever(
+                env.pc.layoutComplexText(
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                )
+            )
+            .thenAnswer { inv ->
+                val textId = inv.getArgument<Int>(0)
+                val maxW = inv.getArgument<Float>(6)
+                val mult = multByTextId[textId] ?: 1
+                val w = kotlin.math.min(maxW, 200f)
+                val h = currentFontSize * mult
+                object : RcPlatformServices.ComputedTextLayout {
+                    override fun getWidth(): Float = w
+
+                    override fun getHeight(): Float = h
+
+                    override fun getVisibleLineCount(): Int = mult
+
+                    override fun isHyphenatedText(): Boolean = false
+                }
+            }
+        return env
+    }
+
+    private fun buildOracleCoreText(
+        id: Int,
+        textId: Int,
+        minFs: Float,
+        maxFs: Float,
+        autosize: Boolean = true,
+        baseFs: Float = minFs,
+        rc: RemoteContext,
+        extraModifiers: List<Operation> = emptyList(),
+    ): CoreText {
+        val ct =
+            CoreText(
+                null,
+                id,
+                -1,
+                0f,
+                0f,
+                0f,
+                0f,
+                textId,
+                0xFF000000.toInt(),
+                -1,
+                baseFs,
+                minFs,
+                maxFs,
+                0,
+                TextStyle.DEFAULT_FONT_WEIGHT,
+                -1,
+                CoreText.TEXT_ALIGN_CENTER,
+                CoreText.OVERFLOW_ELLIPSIS,
+                7,
+                0f,
+                0f,
+                1f,
+                0,
+                0,
+                0,
+                false,
+                false,
+                null,
+                null,
+                autosize,
+                0,
+                -1,
+            )
+        ct.mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+        for (mod in extraModifiers) {
+            ct.mList.add(mod)
+        }
+        ct.inflate()
+        ct.updateVariables(rc)
+        return ct
+    }
+
+    @Test
+    fun leanOracle_collapsibleAutosize_100Vectors() {
+        val cases = section("COLLAPSIBLE_AUTOSIZE", 100)
+        for (tc in cases) {
+            val parts = tc.spec.split("|")
+            val kind = parts[0]
+            val frames = parts[2].split(",").map { it.toFloat() }
+            val expFrames = tc.expected.split(";")
+            assertWithMessage("${tc.name} frame count").that(expFrames.size).isEqualTo(frames.size)
+
+            when (kind) {
+                "ERR" -> {
+                    val cfg = parts[1].split(",").map { it.toInt() }
+                    val titleH = cfg[0]
+                    val btnH = cfg[1]
+                    val spacerH = cfg[2]
+                    val minFs = cfg[3]
+                    val maxFs = cfg[4]
+                    val linesMult = cfg[5]
+                    val env = makeLinearAutosizeEnv(mapOf(1 to linesMult))
+                    val title =
+                        buildBox(
+                            9,
+                            listOf(
+                                WidthModifierOperation(DimensionModifierOperation.Type.FILL),
+                                HeightModifierOperation(
+                                    DimensionModifierOperation.Type.EXACT,
+                                    titleH.toFloat(),
+                                ),
+                            ),
+                        )
+                    val spacer =
+                        buildBox(
+                            15,
+                            listOf(
+                                WidthModifierOperation(DimensionModifierOperation.Type.FILL),
+                                HeightModifierOperation(
+                                    DimensionModifierOperation.Type.EXACT,
+                                    spacerH.toFloat(),
+                                ),
+                            ),
+                        )
+                    val detailsText =
+                        buildOracleCoreText(
+                            17,
+                            1,
+                            minFs.toFloat(),
+                            maxFs.toFloat(),
+                            autosize = true,
+                            rc = env.rc,
+                        )
+                    val detailsCol =
+                        ColumnLayout(
+                                null,
+                                13,
+                                -1,
+                                0f,
+                                0f,
+                                0f,
+                                0f,
+                                ColumnLayout.START,
+                                ColumnLayout.TOP,
+                                0f,
+                            )
+                            .apply {
+                                mList.add(
+                                    WidthModifierOperation(DimensionModifierOperation.Type.FILL)
+                                )
+                                mList.add(
+                                    CollapsiblePriorityModifierOperation(
+                                        CollapsiblePriority.VERTICAL,
+                                        1f,
+                                    )
+                                )
+                                spacer.setParent(this)
+                                detailsText.setParent(this)
+                                mList.add(spacer)
+                                mList.add(detailsText)
+                                inflate()
+                            }
+                    val btn =
+                        buildBox(
+                            19,
+                            listOf(
+                                WidthModifierOperation(DimensionModifierOperation.Type.FILL),
+                                HeightModifierOperation(
+                                    DimensionModifierOperation.Type.EXACT,
+                                    btnH.toFloat(),
+                                ),
+                                CollapsiblePriorityModifierOperation(
+                                    CollapsiblePriority.VERTICAL,
+                                    2f,
+                                ),
+                            ),
+                        )
+                    val root =
+                        CollapsibleColumnLayout(
+                                null,
+                                7,
+                                -1,
+                                0f,
+                                0f,
+                                0f,
+                                0f,
+                                ColumnLayout.START,
+                                ColumnLayout.TOP,
+                                0f,
+                            )
+                            .apply {
+                                mList.add(
+                                    WidthModifierOperation(DimensionModifierOperation.Type.FILL)
+                                )
+                                mList.add(
+                                    HeightModifierOperation(DimensionModifierOperation.Type.FILL)
+                                )
+                                title.setParent(this)
+                                detailsCol.setParent(this)
+                                btn.setParent(this)
+                                mList.add(title)
+                                mList.add(detailsCol)
+                                mList.add(btn)
+                                inflate()
+                            }
+                    for (fi in frames.indices) {
+                        val lim = frames[fi]
+                        val exp = expFrames[fi].split(",")
+                        val mp = MeasurePass()
+                        root.mNeedsMeasure = true
+                        root.measure(env.pc, 400f, 400f, lim, lim, mp)
+                        val ctx = "${tc.name}[f$fi lim=$lim]"
+                        assertWithMessage("$ctx title kept")
+                            .that(!mp.get(title).isGone)
+                            .isEqualTo(exp[0] == "1")
+                        assertWithMessage("$ctx details kept")
+                            .that(!mp.get(detailsCol).isGone)
+                            .isEqualTo(exp[1] == "1")
+                        assertWithMessage("$ctx btn kept")
+                            .that(!mp.get(btn).isGone)
+                            .isEqualTo(exp[2] == "1")
+                        if (exp[1] == "1") {
+                            assertWithMessage("$ctx details.h")
+                                .that(mp.get(detailsCol).h)
+                                .isWithin(TOL)
+                                .of(exp[3].toFloat())
+                            assertWithMessage("$ctx spacer.h preserved")
+                                .that(mp.get(spacer).h)
+                                .isWithin(TOL)
+                                .of(spacerH.toFloat())
+                        }
+                    }
+                }
+                "PAD" -> {
+                    val cfg = parts[1].split(",").map { it.toInt() }
+                    val padV = cfg[0].toFloat()
+                    val colSp = cfg[1].toFloat()
+                    val spacer1H = cfg[2].toFloat()
+                    val spacer2H = cfg[3].toFloat()
+                    val minFs = cfg[4].toFloat()
+                    val maxFs = cfg[5].toFloat()
+                    val linesMult = cfg[6]
+                    val env = makeLinearAutosizeEnv(mapOf(1 to linesMult))
+                    val text =
+                        buildOracleCoreText(21, 1, minFs, maxFs, autosize = true, rc = env.rc)
+                    val spacer1 =
+                        buildBox(
+                            22,
+                            listOf(
+                                WidthModifierOperation(DimensionModifierOperation.Type.FILL),
+                                HeightModifierOperation(
+                                    DimensionModifierOperation.Type.EXACT,
+                                    spacer1H,
+                                ),
+                            ),
+                        )
+                    val spacer2 =
+                        if (spacer2H > 0f) {
+                            buildBox(
+                                23,
+                                listOf(
+                                    WidthModifierOperation(DimensionModifierOperation.Type.FILL),
+                                    HeightModifierOperation(
+                                        DimensionModifierOperation.Type.EXACT,
+                                        spacer2H,
+                                    ),
+                                ),
+                            )
+                        } else {
+                            null
+                        }
+                    val col =
+                        ColumnLayout(
+                                null,
+                                20,
+                                -1,
+                                0f,
+                                0f,
+                                0f,
+                                0f,
+                                ColumnLayout.START,
+                                ColumnLayout.TOP,
+                                colSp,
+                            )
+                            .apply {
+                                mList.add(
+                                    WidthModifierOperation(DimensionModifierOperation.Type.FILL)
+                                )
+                                if (padV > 0f) {
+                                    mList.add(PaddingModifierOperation(0f, padV, 0f, padV))
+                                }
+                                spacer1.setParent(this)
+                                mList.add(spacer1)
+                                if (spacer2 != null) {
+                                    spacer2.setParent(this)
+                                    mList.add(spacer2)
+                                }
+                                text.setParent(this)
+                                mList.add(text)
+                                inflate()
+                            }
+                    val root =
+                        CollapsibleColumnLayout(
+                                null,
+                                10,
+                                -1,
+                                0f,
+                                0f,
+                                0f,
+                                0f,
+                                ColumnLayout.START,
+                                ColumnLayout.TOP,
+                                0f,
+                            )
+                            .apply {
+                                mList.add(
+                                    WidthModifierOperation(DimensionModifierOperation.Type.FILL)
+                                )
+                                mList.add(
+                                    HeightModifierOperation(DimensionModifierOperation.Type.FILL)
+                                )
+                                col.setParent(this)
+                                mList.add(col)
+                                inflate()
+                            }
+                    for (fi in frames.indices) {
+                        val lim = frames[fi]
+                        val exp = expFrames[fi].split(",")
+                        val mp = MeasurePass()
+                        root.mNeedsMeasure = true
+                        root.measure(env.pc, 400f, 400f, lim, lim, mp)
+                        val ctx = "${tc.name}[f$fi lim=$lim]"
+                        assertWithMessage("$ctx col kept")
+                            .that(!mp.get(col).isGone)
+                            .isEqualTo(exp[0] == "1")
+                        if (exp[0] == "1") {
+                            assertWithMessage("$ctx col.h")
+                                .that(mp.get(col).h)
+                                .isWithin(TOL)
+                                .of(exp[1].toFloat())
+                            assertWithMessage("$ctx spacer1.h preserved")
+                                .that(mp.get(spacer1).h)
+                                .isWithin(TOL)
+                                .of(exp[2].toFloat())
+                        }
+                    }
+                }
+                "PRIO" -> {
+                    val cfg = parts[1].split(",").map { it.toInt() }
+                    val rootSp = cfg[0].toFloat()
+                    val headerH = cfg[1].toFloat()
+                    val min1 = cfg[2].toFloat()
+                    val max1 = cfg[3].toFloat()
+                    val mult1 = cfg[4]
+                    val min2 = cfg[5].toFloat()
+                    val max2 = cfg[6].toFloat()
+                    val mult2 = cfg[7]
+                    val env = makeLinearAutosizeEnv(mapOf(1 to mult1, 2 to mult2))
+                    val header =
+                        buildBox(
+                            30,
+                            listOf(
+                                WidthModifierOperation(DimensionModifierOperation.Type.FILL),
+                                HeightModifierOperation(
+                                    DimensionModifierOperation.Type.EXACT,
+                                    headerH,
+                                ),
+                            ),
+                        )
+                    val t1 =
+                        buildOracleCoreText(
+                            31,
+                            1,
+                            min1,
+                            max1,
+                            autosize = true,
+                            rc = env.rc,
+                            extraModifiers =
+                                listOf(
+                                    CollapsiblePriorityModifierOperation(
+                                        CollapsiblePriority.VERTICAL,
+                                        1f,
+                                    )
+                                ),
+                        )
+                    val t2 =
+                        buildOracleCoreText(
+                            32,
+                            2,
+                            min2,
+                            max2,
+                            autosize = true,
+                            rc = env.rc,
+                            extraModifiers =
+                                listOf(
+                                    CollapsiblePriorityModifierOperation(
+                                        CollapsiblePriority.VERTICAL,
+                                        2f,
+                                    )
+                                ),
+                        )
+                    val root =
+                        CollapsibleColumnLayout(
+                                null,
+                                10,
+                                -1,
+                                0f,
+                                0f,
+                                0f,
+                                0f,
+                                ColumnLayout.START,
+                                ColumnLayout.TOP,
+                                rootSp,
+                            )
+                            .apply {
+                                mList.add(
+                                    WidthModifierOperation(DimensionModifierOperation.Type.FILL)
+                                )
+                                mList.add(
+                                    HeightModifierOperation(DimensionModifierOperation.Type.FILL)
+                                )
+                                header.setParent(this)
+                                t1.setParent(this)
+                                t2.setParent(this)
+                                mList.add(header)
+                                mList.add(t1)
+                                mList.add(t2)
+                                inflate()
+                            }
+                    for (fi in frames.indices) {
+                        val lim = frames[fi]
+                        val exp = expFrames[fi].split(",")
+                        val mp = MeasurePass()
+                        root.mNeedsMeasure = true
+                        root.measure(env.pc, 400f, 400f, lim, lim, mp)
+                        val ctx = "${tc.name}[f$fi lim=$lim]"
+                        assertWithMessage("$ctx header kept")
+                            .that(!mp.get(header).isGone)
+                            .isEqualTo(exp[0] == "1")
+                        assertWithMessage("$ctx t1 kept")
+                            .that(!mp.get(t1).isGone)
+                            .isEqualTo(exp[1] == "1")
+                        assertWithMessage("$ctx t2 kept")
+                            .that(!mp.get(t2).isGone)
+                            .isEqualTo(exp[2] == "1")
+                        if (exp[1] == "1") {
+                            assertWithMessage("$ctx t1.h")
+                                .that(mp.get(t1).h)
+                                .isWithin(TOL)
+                                .of(exp[3].toFloat())
+                        }
+                        if (exp[2] == "1") {
+                            assertWithMessage("$ctx t2.h")
+                                .that(mp.get(t2).h)
+                                .isWithin(TOL)
+                                .of(exp[4].toFloat())
+                        }
+                    }
+                }
+                "CTL" -> {
+                    val cfg = parts[1].split(",")
+                    val subKind = cfg[0]
+                    val param = cfg[1].toFloat()
+                    val minFs = cfg[2].toFloat()
+                    val maxFs = cfg[3].toFloat()
+                    val mult = cfg[4].toInt()
+                    val env = makeLinearAutosizeEnv(mapOf(1 to mult))
+                    val item: Component =
+                        when (subKind) {
+                            "BOX" -> {
+                                val t =
+                                    buildOracleCoreText(
+                                        41,
+                                        1,
+                                        minFs,
+                                        maxFs,
+                                        autosize = true,
+                                        rc = env.rc,
+                                    )
+                                BoxLayout(
+                                        null,
+                                        40,
+                                        -1,
+                                        0f,
+                                        0f,
+                                        0f,
+                                        0f,
+                                        BoxLayout.START,
+                                        BoxLayout.TOP,
+                                    )
+                                    .apply {
+                                        mList.add(
+                                            WidthModifierOperation(
+                                                DimensionModifierOperation.Type.FILL
+                                            )
+                                        )
+                                        mList.add(PaddingModifierOperation(0f, param, 0f, param))
+                                        t.setParent(this)
+                                        mList.add(t)
+                                        inflate()
+                                    }
+                            }
+                            "EXACT" -> {
+                                val t =
+                                    buildOracleCoreText(
+                                        41,
+                                        1,
+                                        minFs,
+                                        maxFs,
+                                        autosize = true,
+                                        rc = env.rc,
+                                    )
+                                ColumnLayout(
+                                        null,
+                                        40,
+                                        -1,
+                                        0f,
+                                        0f,
+                                        0f,
+                                        0f,
+                                        ColumnLayout.START,
+                                        ColumnLayout.TOP,
+                                        0f,
+                                    )
+                                    .apply {
+                                        mList.add(
+                                            WidthModifierOperation(
+                                                DimensionModifierOperation.Type.FILL
+                                            )
+                                        )
+                                        mList.add(
+                                            HeightModifierOperation(
+                                                DimensionModifierOperation.Type.EXACT,
+                                                param,
+                                            )
+                                        )
+                                        t.setParent(this)
+                                        mList.add(t)
+                                        inflate()
+                                    }
+                            }
+                            "FIXED" ->
+                                buildOracleCoreText(
+                                    41,
+                                    1,
+                                    minFs,
+                                    maxFs,
+                                    autosize = false,
+                                    baseFs = param,
+                                    rc = env.rc,
+                                )
+                            else -> error("Unknown CTL subKind: $subKind")
+                        }
+                    val root =
+                        CollapsibleColumnLayout(
+                                null,
+                                10,
+                                -1,
+                                0f,
+                                0f,
+                                0f,
+                                0f,
+                                ColumnLayout.START,
+                                ColumnLayout.TOP,
+                                0f,
+                            )
+                            .apply {
+                                mList.add(
+                                    WidthModifierOperation(DimensionModifierOperation.Type.FILL)
+                                )
+                                mList.add(
+                                    HeightModifierOperation(DimensionModifierOperation.Type.FILL)
+                                )
+                                item.setParent(this)
+                                mList.add(item)
+                                inflate()
+                            }
+                    for (fi in frames.indices) {
+                        val lim = frames[fi]
+                        val exp = expFrames[fi].split(",")
+                        val mp = MeasurePass()
+                        root.mNeedsMeasure = true
+                        root.measure(env.pc, 400f, 400f, lim, lim, mp)
+                        val ctx = "${tc.name}[f$fi lim=$lim]"
+                        assertWithMessage("$ctx item kept")
+                            .that(!mp.get(item).isGone)
+                            .isEqualTo(exp[0] == "1")
+                        if (exp[0] == "1") {
+                            assertWithMessage("$ctx item.h")
+                                .that(mp.get(item).h)
+                                .isWithin(TOL)
+                                .of(exp[1].toFloat())
+                        }
+                    }
+                }
+                else -> error("Unknown COLLAPSIBLE_AUTOSIZE kind: $kind")
+            }
+        }
+    }
+
     companion object {
         private const val TOL = 1e-2f
         private const val ORACLE_RESOURCE = "lean_compositional_oracles.txt"
@@ -4059,7 +4713,7 @@ class CompositionalMeasureLeanOracleTest {
                 }
             }
             val total = result.values.sumOf { it.size }
-            check(total == 2450) { "Expected 2450 Lean oracle vectors, loaded $total" }
+            check(total == 2550) { "Expected 2550 Lean oracle vectors, loaded $total" }
             return result
         }
     }

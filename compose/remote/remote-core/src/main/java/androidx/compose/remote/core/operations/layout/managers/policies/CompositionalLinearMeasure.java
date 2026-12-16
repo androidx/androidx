@@ -29,8 +29,11 @@ import androidx.compose.remote.core.operations.layout.LayoutComponent;
 import androidx.compose.remote.core.operations.layout.managers.CollapsibleColumnLayout;
 import androidx.compose.remote.core.operations.layout.managers.CollapsiblePriority;
 import androidx.compose.remote.core.operations.layout.managers.CollapsibleRowLayout;
+import androidx.compose.remote.core.operations.layout.managers.CoreText;
+import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout;
 import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
 import androidx.compose.remote.core.operations.layout.managers.RowLayout;
+import androidx.compose.remote.core.operations.layout.managers.StateLayout;
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasure;
 import androidx.compose.remote.core.operations.layout.measure.MeasurePass;
 import androidx.compose.remote.core.operations.layout.measure.Size;
@@ -298,6 +301,35 @@ public final class CompositionalLinearMeasure {
         return !c.hasComputedLayout()
                 && !c.hasChildWithComputedLayout()
                 && !c.hasMainFillInSubtree(horizontal);
+    }
+
+    /** Returns whether {@code c} is or contains an active (non-GONE) autosize {@link CoreText}. */
+    public static boolean hasAutosizeText(@NonNull Component c, @NonNull RemoteContext rc) {
+        if (Component.Visibility.isGone(c.getMeasureVisibility(rc))) {
+            return false;
+        }
+        if (c instanceof CoreText) {
+            return ((CoreText) c).isAutosize();
+        }
+        if (c instanceof CollapsibleColumnLayout
+                || c instanceof CollapsibleRowLayout
+                || c instanceof FitBoxLayout) {
+            return false;
+        }
+        if (c instanceof StateLayout) {
+            StateLayout sl = (StateLayout) c;
+            return !sl.getChildrenComponents().isEmpty()
+                    && hasAutosizeText(sl.getLayout(sl.currentLayoutIndex), rc);
+        }
+        if (c instanceof LayoutComponent) {
+            ArrayList<Component> children = ((LayoutComponent) c).getChildrenComponents();
+            for (int i = 0; i < children.size(); i++) {
+                if (hasAutosizeText(children.get(i), rc)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static float childMain(@NonNull ComponentMeasure m, boolean horizontal) {
@@ -779,6 +811,31 @@ public final class CompositionalLinearMeasure {
                     continue;
                 }
                 cost = Math.max(0f, childMain(cm, horizontal));
+                if (!unboundedMain
+                        && !horizontal
+                        && used + gap + cost > mainMax
+                        && hasAutosizeText(child, rc)) {
+                    float minCost =
+                            CompositionalMeasurePolicy.computeIntrinsic(
+                                    child, context, false, false, crossMax);
+                    if (used + gap + minCost <= mainMax) {
+                        measureChildOnAxis(
+                                child,
+                                false,
+                                0f,
+                                remainingMain,
+                                0f,
+                                crossMax,
+                                context,
+                                measure,
+                                self);
+                        if (cm.isGone()) {
+                            cm.addVisibilityOverride(Component.Visibility.OVERRIDE_GONE);
+                            continue;
+                        }
+                        cost = Math.max(0f, childMain(cm, false));
+                    }
+                }
             }
             float nextUsed = used + gap + cost;
             if (!unboundedMain && nextUsed > mainMax) {

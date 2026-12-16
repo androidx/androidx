@@ -1025,6 +1025,8 @@ private def genNestedCollapsibleVectors : Gen (List (String × String × String)
     let fmtChild : CollapsibleNode → String
       | .leaf it =>
         s!"L:{it.id},{fmtDec it.size.x},{fmtDec it.size.y},{fmtOptDec it.priority}"
+      | .adaptive n pr =>
+        s!"A:{n.id},{fmtOptDec pr}"
       | .group nid _ _ pr _ _ =>
         let inStr := String.intercalate "/" (innerItems.map fun it => s!"{it.id},{fmtDec it.size.x},{fmtDec it.size.y}")
         s!"N:{nid},{fmtOptDec pr}@{inStr}"
@@ -2354,9 +2356,255 @@ private def genPaintVarQuiescenceVectors : Gen (List (String × String × String
     out := out ++ [(s!"paint_var_{family.toLower}_{idx}", spec, exp)]
   pure out
 
+/-- Exact `CoreText` autosize binary search mirror (`stepSize = 1/2`) for linear height
+    `h(fs) = fs * linesMult` under `maxH` (bounded or unbounded). Matches `CoreText.computeWrapSize`
+    lines 736–775 bit-for-bit on dyadic rationals (`minFs`, `maxFs` integers, `stepSize = 1/2`). -/
+private def simCoreTextAutosizeH (minFs maxFs linesMult : Nat) (maxH : Option Rat) : Rat :=
+  let lo0 : Rat := minFs
+  let hi0 : Rat := maxFs
+  let step : Rat := 1 / 2
+  let mult : Rat := linesMult
+  let fits (fs : Rat) : Bool :=
+    match maxH with
+    | none => true
+    | some mh => decide (fs * mult < mh)
+  let rec loop (fuel : Nat) (lo hi : Rat) : Rat :=
+    match fuel with
+    | 0 => lo
+    | fuel' + 1 =>
+      if hi - lo < step then lo
+      else
+        let mid := (lo + hi) / 2
+        if fits mid then loop fuel' mid hi else loop fuel' lo mid
+  let loFinal := loop 24 lo0 hi0
+  -- floor((loFinal - lo0) / step) * step + lo0
+  let stepsNat : Nat := ((loFinal - lo0) * 2).floor.toNat
+  let cur0 : Rat := lo0 + (stepsNat : Rat) * step
+  let cur : Rat :=
+    if cur0 + step < hi0 && fits (cur0 + step) then cur0 + step else cur0
+  let rawH := cur * mult
+  match maxH with
+  | none => rawH
+  | some mh => min mh rawH
+
+/-- 23. Adaptive / Autosize Subtrees in `CollapsibleColumn` (`COLLAPSIBLE_AUTOSIZE`, 100 vectors,
+        b/564054337):
+        - `ERR` (30 vectors): Exact `ErrorLayout` shape (`title` + `detailsCol(prio=1, spacer +
+          autosize)` + `btn(prio=2)`) across 5 resize frames (`tall`, `medium`, `tight`, `tiny`,
+          `recover`), verifying Range-Widening Monotonicity against a narrower `maxFs` control.
+        - `PAD` (25 vectors): Padded/spaced `Column(padV, colSp) { fixed1; fixed2; autosize }`
+          across 3 budgets (`full`, `adapt`, `collapse`), verifying compositional intrinsic bounds
+          and sequential Compose `Column` measurement.
+        - `PRIO` (25 vectors): Multi-item `CollapsibleColumn(rootSp)` with `header(prio=none)`,
+          `item1(prio=1, autosize)` (listed before `item2`), and `item2(prio=2, autosize)` across
+          4 resize frames (`all_full`, `prio1_adapts`, `prio2_adapts`, `only_header`).
+        - `CTL` (20 vectors): `Box(padding) { autosize }`, `Column(exactH) { autosize }`, and
+          non-autosize `CoreText` overflow-collapse controls. -/
+private def genCollapsibleAutosizeVectors : Gen (List (String × String × String)) := do
+  let mut out : List (String × String × String) := []
+
+  -- Part A (`ERR`, 30 vectors): ErrorLayout multi-frame resize + range-widening monotonicity
+  for idx in List.range 30 do
+    let titleH ← gPick #[80, 100, 140]
+    let btnH ← gPick #[120, 160, 196]
+    let spacerH ← gPick #[20, 28, 36]
+    let minFs ← gPick #[20, 24, 28]
+    let maxFs ← gPick #[80, 96, 112]
+    let linesMult ← gPick #[3, 4, 5]
+    let minTextH : Rat := (minFs * linesMult : Nat)
+    let maxTextH : Rat := simCoreTextAutosizeH minFs maxFs linesMult none
+    let minDetailsH : Rat := (spacerH : Rat) + minTextH
+    let maxDetailsH : Rat := (spacerH : Rat) + maxTextH
+    let fixedNeed : Rat := (titleH : Rat) + (btnH : Rat)
+    let limTall : Rat := fixedNeed + maxDetailsH + 40
+    let limAdapt : Rat := fixedNeed + minDetailsH + ((maxDetailsH - minDetailsH) / 3).floor.toNat
+    let limTight : Rat := fixedNeed + minDetailsH - 12
+    let limTiny : Rat := (titleH : Rat) + 20
+    let frames : List Rat := [limTall, limAdapt, limTight, limTiny, limAdapt]
+    -- Verify Lean AdaptiveNode model & Range-Widening Monotonicity in generator itself!
+    let tItem : CollapsibleNode := .adaptive (.fixed 9 titleH .visible) none
+    let bItem : CollapsibleNode := .adaptive (.fixed 19 btnH .visible) (some 2)
+    let dWide : CollapsibleNode :=
+      .adaptive (.col 13 0 0 none .visible [.fixed 15 spacerH .visible, .autosize 17 minTextH maxTextH .visible]) (some 1)
+    let narrowMaxFs : Nat := minFs + 14
+    let dNarrow : CollapsibleNode :=
+      .adaptive (.col 13 0 0 none .visible
+        [.fixed 15 spacerH .visible, .autosize 17 minTextH (simCoreTextAutosizeH minFs narrowMaxFs linesMult none) .visible])
+        (some 1)
+    let mut frameExps : List String := []
+    for lim in frames do
+      let rWide := collapsibleSelectTree .vertical lim 0 [tItem, dWide, bItem]
+      let rNarrow := collapsibleSelectTree .vertical lim 0 [tItem, dNarrow, bItem]
+      let isKept (r : CollapsibleTreeResult) (nid : Nat) : Bool :=
+        (r.selections.find? fun s => s.id == nid).map (·.kept) == some true
+      let keptT := isKept rWide 9
+      let keptB := isKept rWide 19
+      let keptD := isKept rWide 13
+      if isKept rNarrow 13 && !keptD then
+        panic! s!"COLLAPSIBLE_AUTOSIZE range-widening monotonicity violated on ERR {idx} lim={lim}"
+      let expDetailsH : Rat :=
+        if !keptD then 0
+        else if fixedNeed + maxDetailsH ≤ lim then maxDetailsH
+        else
+          let remForText := lim - fixedNeed - (spacerH : Rat)
+          (spacerH : Rat) + simCoreTextAutosizeH minFs maxFs linesMult (some remForText)
+      frameExps := frameExps ++ [
+        s!"{if keptT then 1 else 0},{if keptD then 1 else 0},{if keptB then 1 else 0},{fmtDec expDetailsH}"]
+    let limStr := String.intercalate "," (frames.map fmtDec)
+    let spec :=
+      s!"ERR|{titleH},{btnH},{spacerH},{minFs},{maxFs},{linesMult}|{limStr}"
+    let exp := String.intercalate ";" frameExps
+    out := out ++ [(s!"coll_auto_err_{idx}", spec, exp)]
+
+  -- Part B (`PAD`, 25 vectors): Padded/spaced Column { spacer1; spacer2; autosize }
+  for idx in List.range 25 do
+    let padV ← gPick #[0, 10, 16]
+    let colSp ← gPick #[0, 8, 12]
+    let spacer1H ← gPick #[20, 28, 36]
+    let spacer2H ← gPick #[0, 16, 24]
+    let minFs ← gPick #[18, 22, 26]
+    let maxFs ← gPick #[70, 90, 110]
+    let linesMult ← gPick #[3, 4]
+    let minTextH : Rat := (minFs * linesMult : Nat)
+    let maxTextH : Rat := simCoreTextAutosizeH minFs maxFs linesMult none
+    let fixedOverhead : Rat :=
+      if spacer2H > 0 then
+        (2 * padV : Rat) + (spacer1H : Rat) + (colSp : Rat) + (spacer2H : Rat) + (colSp : Rat)
+      else
+        (2 * padV : Rat) + (spacer1H : Rat) + (colSp : Rat)
+    let minColH : Rat := fixedOverhead + minTextH
+    let maxColH : Rat := fixedOverhead + maxTextH
+    let limFull : Rat := maxColH + 30
+    let limAdapt : Rat := minColH + 60
+    let limCollapse : Rat := minColH - 10
+    let frames : List Rat := [limFull, limAdapt, limCollapse]
+    let mut frameExps : List String := []
+    for lim in frames do
+      let chs : List AdaptiveNode :=
+        if spacer2H > 0 then
+          [.fixed 22 spacer1H .visible, .fixed 23 spacer2H .visible, .autosize 21 minTextH maxTextH .visible]
+        else
+          [.fixed 22 spacer1H .visible, .autosize 21 minTextH maxTextH .visible]
+      let r := collapsibleSelectTree .vertical lim 0 [.adaptive (.col 20 (2 * padV) colSp none .visible chs) none]
+      let kept := !r.selfHidden
+      let expColH : Rat :=
+        if !kept then 0
+        else if maxColH ≤ lim then maxColH
+        else
+          let remForText := lim - fixedOverhead
+          fixedOverhead + simCoreTextAutosizeH minFs maxFs linesMult (some remForText)
+      frameExps := frameExps ++ [s!"{if kept then 1 else 0},{fmtDec expColH},{spacer1H}"]
+    let spec :=
+      s!"PAD|{padV},{colSp},{spacer1H},{spacer2H},{minFs},{maxFs},{linesMult}|" ++
+      s!"{String.intercalate "," (frames.map fmtDec)}"
+    let exp := String.intercalate ";" frameExps
+    out := out ++ [(s!"coll_auto_pad_{idx}", spec, exp)]
+
+  -- Part C (`PRIO`, 25 vectors): Multi-item priority cascade in CollapsibleColumn(rootSp)
+  for idx in List.range 25 do
+    let rootSp ← gPick #[0, 8, 12]
+    let headerH ← gPick #[50, 70, 90]
+    let min1 ← gPick #[18, 22, 26]
+    let max1 ← gPick #[60, 80]
+    let mult1 ← gPick #[2, 3]
+    let min2 ← gPick #[18, 22, 26]
+    let max2 ← gPick #[60, 80]
+    let mult2 ← gPick #[2, 3]
+    let minH1 : Rat := (min1 * mult1 : Nat)
+    let maxH1 : Rat := simCoreTextAutosizeH min1 max1 mult1 none
+    let minH2 : Rat := (min2 * mult2 : Nat)
+    let maxH2 : Rat := simCoreTextAutosizeH min2 max2 mult2 none
+    let limAllFull : Rat := (headerH : Rat) + (rootSp : Rat) + maxH2 + (rootSp : Rat) + maxH1 + 30
+    let limPrio1Adapts : Rat := (headerH : Rat) + (rootSp : Rat) + maxH2 + (rootSp : Rat) + minH1 + 30
+    let limPrio2Adapts : Rat := (headerH : Rat) + (rootSp : Rat) + minH2 + 30
+    let limOnlyHeader : Rat := (headerH : Rat) + (rootSp : Rat) + minH2 - 10
+    let frames : List Rat := [limAllFull, limPrio1Adapts, limPrio2Adapts, limOnlyHeader]
+    let hItem : CollapsibleNode := .adaptive (.fixed 30 headerH .visible) none
+    let i1Item : CollapsibleNode := .adaptive (.autosize 31 minH1 maxH1 .visible) (some 1)
+    let i2Item : CollapsibleNode := .adaptive (.autosize 32 minH2 maxH2 .visible) (some 2)
+    let mut frameExps : List String := []
+    for lim in frames do
+      let r := collapsibleSelectTree .vertical lim rootSp [hItem, i1Item, i2Item]
+      let isKept (nid : Nat) : Bool :=
+        (r.selections.find? fun s => s.id == nid).map (·.kept) == some true
+      let keptH := isKept 30
+      let kept2 := isKept 32
+      let kept1 := isKept 31
+      let expH2 : Rat :=
+        if !kept2 then 0
+        else if (headerH : Rat) + (rootSp : Rat) + maxH2 ≤ lim then maxH2
+        else simCoreTextAutosizeH min2 max2 mult2 (some (lim - (headerH : Rat) - (rootSp : Rat)))
+      let usedAfter2 : Rat := (headerH : Rat) + (rootSp : Rat) + expH2
+      let expH1 : Rat :=
+        if !kept1 then 0
+        else if usedAfter2 + (rootSp : Rat) + maxH1 ≤ lim then maxH1
+        else simCoreTextAutosizeH min1 max1 mult1 (some (lim - usedAfter2 - (rootSp : Rat)))
+      frameExps := frameExps ++ [
+        s!"{if keptH then 1 else 0},{if kept1 then 1 else 0},{if kept2 then 1 else 0},{fmtDec expH1},{fmtDec expH2}"]
+    let spec :=
+      s!"PRIO|{rootSp},{headerH},{min1},{max1},{mult1},{min2},{max2},{mult2}|" ++
+      s!"{String.intercalate "," (frames.map fmtDec)}"
+    let exp := String.intercalate ";" frameExps
+    out := out ++ [(s!"coll_auto_prio_{idx}", spec, exp)]
+
+  -- Part D (`CTL`, 20 vectors): Box(pad){autosize}, Column(exactH){autosize}, non-autosize CoreText
+  for idx in List.range 20 do
+    let mode := idx % 3
+    let minFs ← gPick #[20, 24]
+    let maxFs ← gPick #[72, 96]
+    let mult ← gPick #[3, 4]
+    let minH : Rat := (minFs * mult : Nat)
+    let maxH : Rat := simCoreTextAutosizeH minFs maxFs mult none
+    if mode == 0 then
+      -- Box(padV) { autosize }
+      let padV ← gPick #[12, 20, 30]
+      let minBox : Rat := (2 * padV : Rat) + minH
+      let maxBox : Rat := (2 * padV : Rat) + maxH
+      let frames : List Rat := [maxBox + 20, minBox + 40, minBox - 10]
+      let mut frameExps : List String := []
+      for lim in frames do
+        let node := AdaptiveNode.box 40 (2 * padV) none .visible [.autosize 41 minH maxH .visible]
+        let r := collapsibleSelectTree .vertical lim 0 [.adaptive node none]
+        let kept := !r.selfHidden
+        let expH : Rat :=
+          if !kept then 0
+          else if maxBox ≤ lim then maxBox
+          else (2 * padV : Rat) + simCoreTextAutosizeH minFs maxFs mult (some (lim - (2 * padV : Rat)))
+        frameExps := frameExps ++ [s!"{if kept then 1 else 0},{fmtDec expH}"]
+      let spec := s!"CTL|BOX,{padV},{minFs},{maxFs},{mult}|{String.intercalate "," (frames.map fmtDec)}"
+      out := out ++ [(s!"coll_auto_ctl_box_{idx}", spec, String.intercalate ";" frameExps)]
+    else if mode == 1 then
+      -- Column(exactH) { autosize }: must still collapse whenever lim < exactH!
+      let exactH ← gPick #[220, 260, 300]
+      let frames : List Rat := [(exactH : Rat) + 30, (exactH : Rat), (exactH : Rat) - 20]
+      let mut frameExps : List String := []
+      for lim in frames do
+        let node := AdaptiveNode.col 40 0 0 (some exactH) .visible [.autosize 41 minH maxH .visible]
+        let r := collapsibleSelectTree .vertical lim 0 [.adaptive node none]
+        let kept := !r.selfHidden
+        let expH : Rat := if kept then (exactH : Rat) else 0
+        frameExps := frameExps ++ [s!"{if kept then 1 else 0},{fmtDec expH}"]
+      let spec := s!"CTL|EXACT,{exactH},{minFs},{maxFs},{mult}|{String.intercalate "," (frames.map fmtDec)}"
+      out := out ++ [(s!"coll_auto_ctl_exact_{idx}", spec, String.intercalate ";" frameExps)]
+    else
+      -- Non-autosize CoreText(baseFs, mult): must still collapse whenever lim < baseFs * mult!
+      let baseFs ← gPick #[48, 60]
+      let fixedH : Rat := (baseFs * mult : Nat)
+      let frames : List Rat := [fixedH + 20, fixedH, fixedH - 20]
+      let mut frameExps : List String := []
+      for lim in frames do
+        let node := AdaptiveNode.fixed 41 fixedH .visible
+        let r := collapsibleSelectTree .vertical lim 0 [.adaptive node none]
+        let kept := !r.selfHidden
+        let expH : Rat := if kept then fixedH else 0
+        frameExps := frameExps ++ [s!"{if kept then 1 else 0},{fmtDec expH}"]
+      let spec := s!"CTL|FIXED,{baseFs},{minFs},{maxFs},{mult}|{String.intercalate "," (frames.map fmtDec)}"
+      out := out ++ [(s!"coll_auto_ctl_fixed_{idx}", spec, String.intercalate ";" frameExps)]
+  pure out
+
 def main : IO Unit := do
   let seed : Rng := ⟨20260606⟩
-  let ((mods, lins, cfbs, anims, hits, dens, nests, boxes, flows, draws, scrolls, states, nColls, mfTrees, cVis, visHier, deepColl, intrs, fpms, incs, fqs, pvs), _) :=
+  let ((mods, lins, cfbs, anims, hits, dens, nests, boxes, flows, draws, scrolls, states, nColls, mfTrees, cVis, visHier, deepColl, intrs, fpms, incs, fqs, pvs, cas), _) :=
     (do
       let m ← genModChainVectors
       let l ← genLinearVectors
@@ -2380,12 +2628,13 @@ def main : IO Unit := do
       let inc ← genIncrementalVectors
       let fq ← genFrameQuiescenceVectors
       let pv ← genPaintVarQuiescenceVectors
-      pure (m, l, c, a, h, d, n, b, f, dr, sc, st, nc, mf, cv, vh, dc, iv, fp, inc, fq, pv)).run seed
+      let ca ← genCollapsibleAutosizeVectors
+      pure (m, l, c, a, h, d, n, b, f, dr, sc, st, nc, mf, cv, vh, dc, iv, fp, inc, fq, pv, ca)).run seed
   let total :=
     mods.length + lins.length + cfbs.length + anims.length + hits.length + dens.length +
     nests.length + boxes.length + flows.length + draws.length + scrolls.length + states.length +
     nColls.length + mfTrees.length + cVis.length + visHier.length + deepColl.length +
-    intrs.length + fpms.length + incs.length + fqs.length + pvs.length
+    intrs.length + fpms.length + incs.length + fqs.length + pvs.length + cas.length
   IO.println s!"// GENERATED BY LeanCompositionalTestGen.lean ({total} IdealSpec vectors)"
   let emit (tag : String) (vs : List (String × String × String)) : IO Unit := do
     IO.println s!"BEGIN {tag} {vs.length}"
@@ -2414,3 +2663,4 @@ def main : IO Unit := do
   emit "INCREMENTAL_RELAYOUT" incs
   emit "FRAME_QUIESCENCE" fqs
   emit "PAINT_VAR_QUIESCENCE" pvs
+  emit "COLLAPSIBLE_AUTOSIZE" cas

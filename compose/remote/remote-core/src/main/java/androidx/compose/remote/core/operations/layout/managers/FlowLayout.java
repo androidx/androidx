@@ -36,6 +36,7 @@ import androidx.compose.remote.core.operations.layout.measure.ComponentMeasure;
 import androidx.compose.remote.core.operations.layout.measure.MeasurePass;
 import androidx.compose.remote.core.operations.layout.measure.Size;
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionInModifierOperation;
+import androidx.compose.remote.core.operations.layout.modifiers.DimensionModifierOperation;
 import androidx.compose.remote.core.operations.layout.utils.DebugLog;
 import androidx.compose.remote.core.serialize.MapSerializer;
 
@@ -444,6 +445,24 @@ public class FlowLayout extends RowLayout {
                         !unboundedH
                                 && (currentTotalHeight + currentRowMaxHeight + componentHeight
                                         > maxHeight);
+                if (exceedsVertical && rowCount < mMaxLines && !hasWeight(c)) {
+                    if (tryAdaptChildForRemainingHeight(
+                            c,
+                            context,
+                            maxWidth,
+                            currentTotalHeight + currentRowMaxHeight,
+                            maxHeight,
+                            measure)) {
+                        if (cm.isGone()) {
+                            continue;
+                        }
+                        componentWidth = cm.getW();
+                        componentHeight = cm.getH();
+                        exceedsVertical =
+                                currentTotalHeight + currentRowMaxHeight + componentHeight
+                                        > maxHeight;
+                    }
+                }
                 if (rowCount >= mMaxLines || exceedsVertical) {
                     overflow = true;
                     cm.addVisibilityOverride(Visibility.OVERRIDE_GONE);
@@ -454,13 +473,25 @@ public class FlowLayout extends RowLayout {
                 rowCount++;
                 currentWidth = 0f;
                 currentRowMaxHeight = 0f;
-            } else if (currentRow.isEmpty()
-                    && (mMaxLines <= 0
-                            || mMaxItemsInEachRow <= 0
-                            || (!unboundedH && currentTotalHeight + componentHeight > maxHeight))) {
-                overflow = true;
-                cm.addVisibilityOverride(Visibility.OVERRIDE_GONE);
-                continue;
+            } else if (currentRow.isEmpty()) {
+                boolean exceedsVertical =
+                        !unboundedH && (currentTotalHeight + componentHeight > maxHeight);
+                if (exceedsVertical && mMaxLines > 0 && mMaxItemsInEachRow > 0 && !hasWeight(c)) {
+                    if (tryAdaptChildForRemainingHeight(
+                            c, context, maxWidth, currentTotalHeight, maxHeight, measure)) {
+                        if (cm.isGone()) {
+                            continue;
+                        }
+                        componentWidth = cm.getW();
+                        componentHeight = cm.getH();
+                        exceedsVertical = currentTotalHeight + componentHeight > maxHeight;
+                    }
+                }
+                if (mMaxLines <= 0 || mMaxItemsInEachRow <= 0 || exceedsVertical) {
+                    overflow = true;
+                    cm.addVisibilityOverride(Visibility.OVERRIDE_GONE);
+                    continue;
+                }
             }
             currentWidth =
                     currentRow.isEmpty() ? componentWidth : currentWidth + gap + componentWidth;
@@ -468,6 +499,26 @@ public class FlowLayout extends RowLayout {
             currentRowMaxHeight = Math.max(currentRowMaxHeight, componentHeight);
         }
         return rowCount;
+    }
+
+    private static boolean tryAdaptChildForRemainingHeight(
+            @NonNull Component c,
+            @NonNull PaintContext context,
+            float maxWidth,
+            float usedHeight,
+            float maxHeight,
+            @NonNull MeasurePass measure) {
+        if (!CompositionalLinearMeasure.hasAutosizeText(c, context.getContext())) {
+            return false;
+        }
+        float minH =
+                CompositionalMeasurePolicy.computeIntrinsic(c, context, false, false, maxWidth);
+        if (usedHeight + minH > maxHeight) {
+            return false;
+        }
+        float remainingH = Math.max(0f, maxHeight - usedHeight);
+        c.measure(context, 0f, maxWidth, 0f, remainingH, measure);
+        return true;
     }
 
     private int measureSegmentedRows(
@@ -514,6 +565,90 @@ public class FlowLayout extends RowLayout {
             outTotal.setHeight(totalH);
         }
         return rowCount;
+    }
+
+    @Override
+    public float computeInnerIntrinsicCompositional(
+            @NonNull PaintContext context,
+            boolean horizontal,
+            boolean isMax,
+            float crossAvailable) {
+        if (horizontal) {
+            return super.computeInnerIntrinsicCompositional(context, true, isMax, crossAvailable);
+        }
+        if (mMaxLines <= 0 || mMaxItemsInEachRow <= 0) {
+            return 0f;
+        }
+        RemoteContext rc = context.getContext();
+        float gap =
+                CompositionalLinearMeasure.effectiveMeasureSpacing(
+                        mHorizontalPositioning, mOutSpacedBy, context);
+        boolean unboundedW = CompositionalMeasurePolicy.isUnbounded(crossAvailable);
+        int rowCount = 1;
+        int rowItemCount = 0;
+        float currentWidth = 0f;
+        float currentRowMaxHeight = 0f;
+        float totalHeight = 0f;
+
+        for (int i = 0; i < mChildrenComponents.size(); i++) {
+            Component c = mChildrenComponents.get(i);
+            if (Visibility.isGone(c.getMeasureVisibility(rc))) {
+                continue;
+            }
+            float childW;
+            if (hasWeight(c)) {
+                float minW =
+                        CompositionalLinearMeasure.computeExplicitMinCost(
+                                (LayoutComponent) c, true, context);
+                float intrW =
+                        CompositionalMeasurePolicy.computeIntrinsic(
+                                c, context, true, false, Float.MAX_VALUE);
+                childW = Math.max(minW, intrW);
+            } else {
+                DimensionModifierOperation widthMod =
+                        c instanceof LayoutComponent
+                                ? ((LayoutComponent) c).getWidthModifier()
+                                : null;
+                if (!unboundedW && widthMod != null && widthMod.isFill()) {
+                    if (widthMod.isDirty() && rc != null) {
+                        widthMod.resolveVariables(rc);
+                        widthMod.markNotDirty();
+                    }
+                    float v = widthMod.getValue();
+                    float frac = v < 1f ? (v > 0f ? v : 0f) : 1f;
+                    childW = crossAvailable * frac;
+                } else {
+                    childW =
+                            CompositionalMeasurePolicy.computeIntrinsic(
+                                    c, context, true, true, Float.MAX_VALUE);
+                }
+            }
+            if (!unboundedW && childW > crossAvailable) {
+                childW = crossAvailable;
+            }
+            float childH =
+                    CompositionalMeasurePolicy.computeIntrinsic(c, context, false, isMax, childW);
+
+            float candidateWidth = rowItemCount == 0 ? childW : currentWidth + gap + childW;
+            boolean needsWrap =
+                    rowItemCount > 0
+                            && ((!unboundedW && candidateWidth > crossAvailable)
+                                    || rowItemCount >= mMaxItemsInEachRow);
+            if (needsWrap) {
+                if (rowCount >= mMaxLines) {
+                    break;
+                }
+                totalHeight += currentRowMaxHeight;
+                rowCount++;
+                rowItemCount = 0;
+                currentWidth = 0f;
+                currentRowMaxHeight = 0f;
+            }
+            currentWidth = rowItemCount == 0 ? childW : currentWidth + gap + childW;
+            rowItemCount++;
+            currentRowMaxHeight = Math.max(currentRowMaxHeight, childH);
+        }
+        return totalHeight + currentRowMaxHeight;
     }
 
     @Override

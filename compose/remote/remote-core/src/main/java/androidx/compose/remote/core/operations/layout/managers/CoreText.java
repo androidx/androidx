@@ -905,6 +905,11 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         }
     }
 
+    /** Returns whether autosizing is enabled on this text component. */
+    public boolean isAutosize() {
+        return mAutosize;
+    }
+
     @Override
     public float computeInnerIntrinsicCompositional(
             @NonNull PaintContext context,
@@ -927,7 +932,15 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         float[] bounds = new float[4];
         context.savePaint();
         mPaint.reset();
-        mPaint.setTextSize(mFontSizeValue);
+        boolean autosizeVertical = mAutosize && !horizontal;
+        float textSize = mFontSizeValue;
+        if (autosizeVertical) {
+            textSize =
+                    isMax
+                            ? (mMaxFontSize <= 0 ? 400f : mMaxFontSize)
+                            : (mMinFontSize <= 0 ? 4f : mMinFontSize);
+        }
+        mPaint.setTextSize(textSize);
         mPaint.setTextStyle(mType == -1 ? 0 : mType, (int) mFontWeightValue, mFontStyle == 1);
         if (mFontAxis != null && mFontAxis.length > 0) {
             float[] values = new float[mFontAxis.length];
@@ -950,7 +963,11 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         }
         float maxW = horizontal ? Float.MAX_VALUE : crossAvailable;
         float maxH = horizontal ? crossAvailable : Float.MAX_VALUE;
-        textLayout(context, maxW, maxH, bounds);
+        if (autosizeVertical) {
+            textLayout(context, maxW, maxH, bounds, true, true);
+        } else {
+            textLayout(context, maxW, maxH, bounds);
+        }
         context.restorePaint();
         mComputedTextLayout = savedLayout;
         mBaseline = savedBaseline;
