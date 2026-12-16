@@ -30,6 +30,7 @@ import kotlinx.coroutines.ExecutorsKt;
 import org.jspecify.annotations.NonNull;
 
 import java.util.concurrent.Executor;
+import java.util.concurrent.ScheduledExecutorService;
 
 /**
  * Default Task Executor for executing common tasks in WorkManager
@@ -46,11 +47,22 @@ public class WorkManagerTaskExecutor implements TaskExecutor {
         // Wrap it with a serial executor so we have ordering guarantees on commands
         // being executed.
         mBackgroundExecutor = new SerialExecutorImpl(backgroundExecutor);
-        mTaskDispatcher = ExecutorsKt.from(mBackgroundExecutor);
+        mTaskDispatcher = createCoroutineDispatcher(mBackgroundExecutor, backgroundExecutor);
         // Wrap it with a *separate* serial executor so we still have ordering guarantees on
         // event hooks, but they do not block commands being executed
-        mEventDispatcher = ExecutorsKt.from(new SerialExecutorImpl(backgroundExecutor));
+        mEventDispatcher = createCoroutineDispatcher(
+                new SerialExecutorImpl(backgroundExecutor), backgroundExecutor);
         mCoroutineScope = CoroutineScopeKt.CoroutineScope(mTaskDispatcher);
+    }
+
+    private static @NonNull CoroutineDispatcher createCoroutineDispatcher(
+            @NonNull SerialExecutor serialExecutor,
+            @NonNull Executor backingExecutor) {
+        if (backingExecutor instanceof ScheduledExecutorService) {
+            return ExecutorsKt.from(new SerialScheduledExecutorService(
+                    serialExecutor, (ScheduledExecutorService) backingExecutor));
+        }
+        return ExecutorsKt.from(serialExecutor);
     }
 
     final Handler mMainThreadHandler = new Handler(Looper.getMainLooper());
