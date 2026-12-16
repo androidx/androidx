@@ -66,6 +66,100 @@ class KotlinValidatorTablesGeneratorTest {
             mutator(keyBit.getObject("enum"))
         }
 
+    private fun findFieldJson(op: MutableJsonObject, name: String): MutableJsonObject {
+        val fields = op.getArray("fields")
+        for (i in 0 until fields.length()) {
+            val f = fields.getObject(i)
+            if (f.getString("name") == name) return f
+        }
+        error("Field '$name' not found on '${op.getString("name")}'")
+    }
+
+    private fun nextFreeOpId(): Int {
+        val bundled = loadBundledSchema()
+        val usedIds =
+            (bundled.operations.map { it.id } + bundled.reservedOpcodes.map { it.id }).toSet()
+        return (0 until 256).first { it !in usedIds }
+    }
+
+    private fun fieldJson(
+        name: String,
+        type: String,
+        lengthType: String? = null,
+        presentIf: String? = null,
+        validation: MutableJsonObject? = null,
+    ): MutableJsonObject =
+        MutableJsonObject().put("name", name).put("type", type).put("description", "").apply {
+            if (lengthType != null) put("lengthType", lengthType)
+            if (presentIf != null) put("presentIf", presentIf)
+            if (validation != null) put("validation", validation)
+        }
+
+    private fun syntheticOpJson(
+        name: String,
+        opCodeName: String,
+        fields: MutableJsonArray = MutableJsonArray(),
+        category: String = "Data Operations",
+    ): MutableJsonObject =
+        MutableJsonObject()
+            .put("id", nextFreeOpId())
+            .put("name", name)
+            .put("opCodeName", opCodeName)
+            .put("category", category)
+            .put("description", "synthetic test op")
+            .put("fields", fields)
+
+    private fun assertOperationTableFailure(
+        vararg expectedMessages: String,
+        mutator: (MutableJsonObject) -> Unit,
+    ) {
+        val mutated = parseMutatedSchema(mutator)
+        val ex =
+            assertThrows(IllegalStateException::class.java) {
+                KotlinValidatorTablesGenerator(mutated).generateOperationTable()
+            }
+        for (expected in expectedMessages) {
+            assertThat(ex.message).contains(expected)
+        }
+    }
+
+    private fun extractOperationBlock(opTable: String, opCodeName: String): String {
+        val pattern =
+            """(?:operation|container)\(\s*OpCodes\.${Regex.escape(opCodeName)},""" +
+                """\s*"[^"]*"\s*\)\s*\{"""
+        val match = Regex(pattern).find(opTable)
+        assertThat(match).isNotNull()
+        val startIdx = match!!.range.first
+        val openBrace = match.range.last
+        var depth = 0
+        var inString = false
+        var escaped = false
+        for (i in openBrace until opTable.length) {
+            val ch = opTable[i]
+            if (inString) {
+                if (escaped) {
+                    escaped = false
+                } else if (ch == '\\') {
+                    escaped = true
+                } else if (ch == '"') {
+                    inString = false
+                }
+                continue
+            }
+            when (ch) {
+                '"' -> inString = true
+                '{' -> depth++
+                '}' -> {
+                    depth--
+                    if (depth == 0) {
+                        return opTable.substring(startIdx, i + 1)
+                    }
+                }
+            }
+        }
+        error("Unterminated operation block for OpCodes.$opCodeName")
+    }
+
     @Test
     fun generateValidatorOpCodes_emitsAllDeclaredAndReservedOpcodesSortedAndInternal() {
         val schema = loadBundledSchema()
@@ -452,5 +546,601 @@ class KotlinValidatorTablesGeneratorTest {
                 KotlinValidatorTablesGenerator.formatValueDomain(SchemaValueDomain())
             }
         assertThat(ex.message).contains("must specify floatBits, a range")
+    }
+
+    @Test
+    fun generateValidatorOperationTable_emitsAllDeclaredOperationsAndKeyPatterns() {
+        val schema = loadBundledSchema()
+        val opTable = KotlinGenerator(schema).generateValidatorOperationTable()
+
+        assertThat(opTable).contains("internal val GENERATED_OPERATIONS: List<OperationSpec>")
+        for (op in schema.operations) {
+            assertThat(opTable).contains("OpCodes.${op.resolvedOpCodeName},")
+        }
+        assertThat(opTable)
+            .contains("operation(OpCodes.CONTAINER_END, \"ContainerEnd\", ContainerRole.END)")
+        assertThat(opTable).contains("NestedContent.PAINT_BUNDLE")
+        assertThat(opTable).contains("NestedContent.SKIPPED_OPERATIONS")
+        assertThat(opTable).contains("NestedContent.PATTERN_BODY")
+        assertThat(opTable).contains("NestedContent.MATRIX_EXPRESSION")
+        assertThat(opTable).contains("LimitKey.BINARY_DATA_BYTES")
+        assertThat(opTable).contains("LimitKey.FONT_AXES")
+        assertThat(opTable).contains("ValueDomain.range(1..5)")
+        assertThat(opTable).contains("minimumLength = ")
+        assertThat(opTable).contains("tooShortNote =")
+        assertThat(opTable).contains("longOrId(")
+        assertThat(opTable).contains("ownId")
+        assertThat(opTable).contains("SIGNED_SHORT_COUNT")
+        assertThat(opTable).doesNotContain("!((")
+    }
+
+    @Test
+    fun generateValidatorOperationTable_skipConsumesSkipLengthPrefix() {
+        val opTable = KotlinGenerator(loadBundledSchema()).generateValidatorOperationTable()
+        val skipSection = extractOperationBlock(opTable, "SKIP")
+        assertThat(skipSection).doesNotContain("\"skipLength\"")
+        assertThat(skipSection).contains("bytes(\"skippedBytes\"")
+    }
+
+    @Test
+    fun generateOperationTable_rejectsUnmappedJavaLimit() {
+        assertOperationTableFailure("Unmapped javaLimit 'Limits.MAX_NONEXISTENT_LIMIT'") { root ->
+            val dataField = findFieldJson(findOpJson(root, "BinaryData"), "data")
+            dataField.put("javaLimit", "Limits.MAX_NONEXISTENT_LIMIT")
+            dataField.remove("validation")
+        }
+    }
+
+    @Test
+    fun generateOperationTable_usesMustBeZeroBitsFallbackAndFloatBitsDomains() {
+        val schema = parseMutatedSchema { root ->
+            val op = findOpJson(root, "AnimationSpec")
+            val easingField = findFieldJson(op, "motionEasingType")
+            easingField.put("mustBeZeroBits", "8..15")
+            easingField.optObject("validation")?.remove("reservedMask")
+            findFieldJson(op, "motionDuration")
+                .put(
+                    "validation",
+                    MutableJsonObject()
+                        .put("domain", MutableJsonObject().put("floatBits", "NUMBERS")),
+                )
+            findFieldJson(op, "visibilityDuration")
+                .put(
+                    "validation",
+                    MutableJsonObject()
+                        .put("domain", MutableJsonObject().put("floatBits", "VARIABLES")),
+                )
+        }
+        val opTable = KotlinValidatorTablesGenerator(schema).generateOperationTable()
+        assertThat(opTable).contains("reservedMask = 0xFF00")
+        assertThat(opTable).contains("ValueDomain.everyNumber()")
+        assertThat(opTable).contains("ValueDomain.everyVariable()")
+    }
+
+    @Test
+    fun generateOperationTable_emitsSyntheticSparseParametersWithIntCountAndKey() {
+        val schema = parseMutatedSchema { root ->
+            val sparseOp =
+                syntheticOpJson(
+                        name = "SyntheticSparseOp",
+                        opCodeName = "SYNTHETIC_SPARSE_OP",
+                        category = "Miscellaneous Operations",
+                    )
+                    .put("sparseCountType", "int")
+                    .put("sparseKeyType", "int")
+                    .put(
+                        "sparseParameters",
+                        MutableJsonArray()
+                            .put(
+                                MutableJsonObject()
+                                    .put("id", 1)
+                                    .put("name", "plainFloat")
+                                    .put("type", "float")
+                            )
+                            .put(
+                                MutableJsonObject()
+                                    .put("id", 3)
+                                    .put("name", "dynFloat")
+                                    .put("type", "float_or_id")
+                            )
+                            .put(
+                                MutableJsonObject()
+                                    .put("id", 5)
+                                    .put("name", "id")
+                                    .put("type", "int")
+                                    .put("role", "idRef")
+                                    .put("idKind", "text")
+                            )
+                            .put(
+                                MutableJsonObject()
+                                    .put("id", 7)
+                                    .put("name", "ignoredRole")
+                                    .put("type", "int")
+                                    .put("role", "idRef")
+                                    .put("idKind", "text")
+                                    .put(
+                                        "validation",
+                                        MutableJsonObject()
+                                            .put("idUse", MutableJsonObject().put("role", "NONE")),
+                                    )
+                            )
+                            .put(
+                                MutableJsonObject()
+                                    .put("id", 9)
+                                    .put("name", "unboundedInts")
+                                    .put("type", "int[]")
+                                    .put("validation", MutableJsonObject().put("limit", "NONE"))
+                            ),
+                    )
+            root.getArray("operations").put(sparseOp)
+        }
+        val sparseSection =
+            extractOperationBlock(
+                KotlinValidatorTablesGenerator(schema).generateOperationTable(),
+                "SYNTHETIC_SPARSE_OP",
+            )
+        assertThat(sparseSection).contains("count = INT_COUNT")
+        assertThat(sparseSection)
+            .contains("int(\"id\", requiredValues = ValueDomain.of(1, 3, 5, 7, 9))")
+        assertThat(sparseSection).contains("name = \"ownId\"")
+        assertThat(sparseSection)
+            .contains("float(\"rawFloatValue\", presentIf = whenEquals(\"id\", 1))")
+        assertThat(sparseSection)
+            .contains("floatOrId(\"floatValue\", presentIf = whenEquals(\"id\", 3))")
+        assertThat(sparseSection).contains("int(\"intValue\", presentIf = whenEquals(\"id\", 7))")
+        assertThat(sparseSection).contains("name = \"unboundedInts\"")
+        assertThat(sparseSection).contains("limit = null")
+        assertThat(sparseSection).contains("count = SHORT_COUNT")
+        assertThat(sparseSection).doesNotContain("LimitKey.NONE")
+    }
+
+    @Test
+    fun generateOperationTable_rejectsUnsupportedSparseKeyTypes() {
+        for (badKeyType in listOf("short", "ushort")) {
+            assertOperationTableFailure("Unsupported sparseKeyType '$badKeyType'") { root ->
+                findOpJson(root, "CoreText").put("sparseKeyType", badKeyType)
+            }
+        }
+    }
+
+    @Test
+    fun generateOperationTable_rejectsDefinesWithMultipleAbsentValues() {
+        assertOperationTableFailure("DEFINES supports at most 1 absent value") { root ->
+            findFieldJson(findOpJson(root, "FloatConstant"), "id")
+                .put(
+                    "validation",
+                    MutableJsonObject()
+                        .put(
+                            "idUse",
+                            MutableJsonObject()
+                                .put("role", "DEFINES")
+                                .put("kind", "FLOAT")
+                                .put("absentValues", MutableJsonArray().put(0).put(-1)),
+                        ),
+                )
+        }
+    }
+
+    @Test
+    fun generateOperationTable_rejectsUnknownFieldInPresentIfChains() {
+        for (expr in
+            listOf(
+                "noSuchField == 1 || noSuchField == 2",
+                "noSuchField != 1 && noSuchField != 2",
+            )) {
+            assertOperationTableFailure("noSuchField") { root ->
+                findFieldJson(findOpJson(root, "FloatConstant"), "value").put("presentIf", expr)
+            }
+        }
+    }
+
+    @Test
+    fun generateOperationTable_rejectsNonScalarFieldInPresentIf() {
+        assertOperationTableFailure("ids") { root ->
+            findOpJson(root, "IdListData")
+                .getArray("fields")
+                .put(fieldJson("trailing", "int", presentIf = "ids == 1"))
+        }
+    }
+
+    @Test
+    fun generateOperationTable_rejectsForwardReferenceInPresentIf() {
+        assertOperationTableFailure("value") { root ->
+            findFieldJson(findOpJson(root, "FloatConstant"), "id").put("presentIf", "value == 1")
+        }
+    }
+
+    @Test
+    fun generateOperationTable_rejectsUnknownFieldInIdUseOnlyIf() {
+        assertOperationTableFailure("noSuchField") { root ->
+            findFieldJson(findOpJson(root, "FloatConstant"), "id")
+                .put(
+                    "validation",
+                    MutableJsonObject()
+                        .put(
+                            "idUse",
+                            MutableJsonObject()
+                                .put("role", "DEFINES")
+                                .put("kind", "FLOAT")
+                                .put("onlyIf", "noSuchField == 1"),
+                        ),
+                )
+        }
+    }
+
+    @Test
+    fun generateOperationTable_rejectsUnknownCountFromField() {
+        assertOperationTableFailure("missingLen") { root ->
+            val idsField = findFieldJson(findOpJson(root, "IdListData"), "ids")
+            idsField.remove("lengthType")
+            idsField.put("countFrom", "missingLen")
+        }
+    }
+
+    @Test
+    fun generateOperationTable_rejectsForwardCountFromField() {
+        assertOperationTableFailure("lateLen") { root ->
+            val op = findOpJson(root, "IdListData")
+            op.getArray("fields").put(fieldJson("lateLen", "int"))
+            val idsField = findFieldJson(op, "ids")
+            idsField.remove("lengthType")
+            idsField.put("countFrom", "lateLen")
+        }
+    }
+
+    @Test
+    fun generateOperationTable_rejectsDuplicateSparseParameterIds() {
+        assertOperationTableFailure("Duplicate sparse parameter IDs") { root ->
+            val params = findOpJson(root, "CoreText").getArray("sparseParameters")
+            params.put(
+                MutableJsonObject()
+                    .put("id", params.getObject(0).getInt("id"))
+                    .put("name", "dupParam")
+                    .put("type", "int")
+            )
+        }
+    }
+
+    @Test
+    fun generateOperationTable_mapsArrayLengthPrefixDefaultsAndTypes() {
+        val schema = parseMutatedSchema { root ->
+            root
+                .getArray("operations")
+                .put(
+                    syntheticOpJson(
+                        name = "SyntheticLengthsOp",
+                        opCodeName = "SYNTHETIC_LENGTHS_OP",
+                        fields =
+                            MutableJsonArray()
+                                .put(fieldJson("defaultArr", "int[]"))
+                                .put(fieldJson("shortArr", "int[]", lengthType = "short"))
+                                .put(fieldJson("ushortArr", "int[]", lengthType = "ushort"))
+                                .put(fieldJson("ubyteArr", "int[]", lengthType = "ubyte")),
+                    )
+                )
+        }
+        val lengthSection =
+            extractOperationBlock(
+                KotlinValidatorTablesGenerator(schema).generateOperationTable(),
+                "SYNTHETIC_LENGTHS_OP",
+            )
+        assertThat(lengthSection)
+            .containsMatch(
+                Regex(
+                    """name = "defaultArr",\s*element = WireType\.INT,""" +
+                        """\s*limit = null,\s*count = SIGNED_SHORT_COUNT"""
+                )
+            )
+        assertThat(lengthSection)
+            .containsMatch(
+                Regex(
+                    """name = "shortArr",\s*element = WireType\.INT,""" +
+                        """\s*limit = null,\s*count = SIGNED_SHORT_COUNT"""
+                )
+            )
+        assertThat(lengthSection)
+            .containsMatch(
+                Regex(
+                    """name = "ushortArr",\s*element = WireType\.INT,""" +
+                        """\s*limit = null,\s*count = SHORT_COUNT"""
+                )
+            )
+        assertThat(lengthSection)
+            .containsMatch(
+                Regex(
+                    """name = "ubyteArr",\s*element = WireType\.INT,""" +
+                        """\s*limit = null,\s*count = CountSource\.Prefix\(WireType\.BYTE\)"""
+                )
+            )
+    }
+
+    @Test
+    fun generateOperationTable_rejectsSignedByteArrayLengthType() {
+        assertOperationTableFailure("Unsupported lengthType 'byte'") { root ->
+            findFieldJson(findOpJson(root, "IdListData"), "ids").put("lengthType", "byte")
+        }
+    }
+
+    @Test
+    fun generateOperationTable_rejectsSignedLengthOnNonShortArrays() {
+        for (badLenType in listOf("int", "ushort")) {
+            assertOperationTableFailure("requires lengthType 'short'") { root ->
+                val idsField = findFieldJson(findOpJson(root, "IdListData"), "ids")
+                idsField.put("lengthType", badLenType)
+                val validation = idsField.optObject("validation") ?: MutableJsonObject()
+                validation.put("signedLength", true)
+                idsField.put("validation", validation)
+            }
+        }
+    }
+
+    @Test
+    fun generateOperationTable_rejectsBytesCountFromOutsideConditionalSkip() {
+        assertOperationTableFailure("countFrom='id'", "unsupported outside conditionalSkip") { root
+            ->
+            findFieldJson(findOpJson(root, "BinaryData"), "data").put("countFrom", "id")
+        }
+    }
+
+    @Test
+    fun generateOperationTable_rejectsBytesNonIntLengthType() {
+        assertOperationTableFailure("lengthType='ushort'") { root ->
+            findFieldJson(findOpJson(root, "BinaryData"), "data").put("lengthType", "ushort")
+        }
+    }
+
+    @Test
+    fun generateOperationTable_rejectsSkipBytesWithWrongOrMissingCountFrom() {
+        assertOperationTableFailure("countFrom='skipLength'") { root ->
+            findFieldJson(findOpJson(root, "Skip"), "skippedBytes").put("countFrom", "value")
+        }
+        assertOperationTableFailure("countFrom='skipLength'") { root ->
+            findFieldJson(findOpJson(root, "Skip"), "skippedBytes").remove("countFrom")
+        }
+    }
+
+    @Test
+    fun generateOperationTable_rejectsSkipWithReorderedSkipLength() {
+        assertOperationTableFailure("must immediately precede") { root ->
+            val fields = findOpJson(root, "Skip").getArray("fields")
+            val valueField = fields.getObject(1)
+            val skipLengthField = fields.getObject(2)
+            fields.put(1, skipLengthField)
+            fields.put(2, valueField)
+        }
+    }
+
+    @Test
+    fun generateOperationTable_rejectsSkipWithNonIntSkipLength() {
+        assertOperationTableFailure("unconditional 4-byte int") { root ->
+            findFieldJson(findOpJson(root, "Skip"), "skipLength").put("type", "short")
+        }
+    }
+
+    @Test
+    fun generateOperationTable_rejectsLongCountFromField() {
+        assertOperationTableFailure("Unsupported long field 'longLen'") { root ->
+            val op = findOpJson(root, "IdListData")
+            val fields = op.getArray("fields")
+            val newFields = MutableJsonArray().put(fieldJson("longLen", "long"))
+            for (i in 0 until fields.length()) {
+                val f = fields.getObject(i)
+                if (f.getString("name") == "ids") {
+                    f.remove("lengthType")
+                    f.put("countFrom", "longLen")
+                }
+                newFields.put(f)
+            }
+            op.put("fields", newFields)
+        }
+    }
+
+    @Test
+    fun generateOperationTable_rejectsSignedBitfieldCountFrom() {
+        assertOperationTableFailure("Signed bitfield 'version'") { root ->
+            findFieldJson(findOpJson(root, "BitmapFontData"), "glyphs").put("countFrom", "version")
+        }
+    }
+
+    @Test
+    fun generateOperationTable_rejectsCountFromCombinedWithSignedLength() {
+        assertOperationTableFailure("cannot combine countFrom") { root ->
+            val glyphs = findFieldJson(findOpJson(root, "BitmapFontData"), "glyphs")
+            val validation = glyphs.optObject("validation") ?: MutableJsonObject()
+            validation.put("signedLength", true)
+            glyphs.put("validation", validation)
+        }
+    }
+
+    @Test
+    fun generateOperationTable_supportsUbyteAndRejectsSignedByteSparseArrayLength() {
+        fun mutateFontAxisLengthType(lengthType: String): (MutableJsonObject) -> Unit = { root ->
+            val params = findOpJson(root, "CoreText").getArray("sparseParameters")
+            for (i in 0 until params.length()) {
+                val sp = params.getObject(i)
+                if (sp.getString("name") == "fontAxis") {
+                    sp.put("lengthType", lengthType)
+                }
+            }
+        }
+
+        val ubyteSchema = parseMutatedSchema(mutateFontAxisLengthType("ubyte"))
+        assertThat(KotlinValidatorTablesGenerator(ubyteSchema).generateOperationTable())
+            .contains("count = CountSource.Prefix(WireType.BYTE)")
+
+        assertOperationTableFailure(
+            "Unsupported lengthType 'byte'",
+            mutator = mutateFontAxisLengthType("byte"),
+        )
+    }
+
+    @Test
+    fun generateOperationTable_inheritsAndCombinesExpandedFieldPresentIf() {
+        val payloadExpanded =
+            MutableJsonArray()
+                .put(MutableJsonObject().put("name", "inheritedField").put("type", "int"))
+                .put(
+                    MutableJsonObject()
+                        .put("name", "combinedField")
+                        .put("type", "int")
+                        .put("presentIf", "subMode == 3")
+                )
+        val negPayloadExpanded =
+            MutableJsonArray()
+                .put(
+                    MutableJsonObject()
+                        .put("name", "stricterNegField")
+                        .put("type", "int")
+                        .put("presentIf", "!(hasPayload == 0) && mode == 4")
+                )
+        val schema = parseMutatedSchema { root ->
+            root
+                .getArray("operations")
+                .put(
+                    syntheticOpJson(
+                        name = "SyntheticExpandedOp",
+                        opCodeName = "SYNTHETIC_EXPANDED_OP",
+                        fields =
+                            MutableJsonArray()
+                                .put(fieldJson("hasPayload", "int"))
+                                .put(fieldJson("mode", "int"))
+                                .put(fieldJson("subMode", "int"))
+                                .put(
+                                    fieldJson(
+                                        name = "payload",
+                                        type = "int",
+                                        presentIf = "hasPayload == 1 && mode == 2",
+                                        validation =
+                                            MutableJsonObject()
+                                                .put("expandedFields", payloadExpanded),
+                                    )
+                                )
+                                .put(
+                                    fieldJson(
+                                        name = "negParentPayload",
+                                        type = "int",
+                                        presentIf = "!(hasPayload == 0)",
+                                        validation =
+                                            MutableJsonObject()
+                                                .put("expandedFields", negPayloadExpanded),
+                                    )
+                                ),
+                    )
+                )
+        }
+        val expandedSection =
+            extractOperationBlock(
+                KotlinValidatorTablesGenerator(schema).generateOperationTable(),
+                "SYNTHETIC_EXPANDED_OP",
+            )
+        assertThat(expandedSection)
+            .containsMatch(
+                Regex(
+                    """int\(\s*"inheritedField",\s*presentIf = """ +
+                        """!\(whenMaskedNot\("hasPayload", -1, 1\) or """ +
+                        """whenMaskedNot\("mode", -1, 2\)\),?\s*\)"""
+                )
+            )
+        assertThat(expandedSection)
+            .containsMatch(
+                Regex(
+                    """int\(\s*"combinedField",\s*presentIf =\s*!\(\s*""" +
+                        """whenMaskedNot\("hasPayload", -1, 1\) or\s*""" +
+                        """whenMaskedNot\("mode", -1, 2\) or\s*""" +
+                        """whenMaskedNot\("subMode", -1, 3\),?\s*\),?\s*\)"""
+                )
+            )
+        assertThat(expandedSection)
+            .containsMatch(
+                Regex(
+                    """int\(\s*"stricterNegField",\s*presentIf = """ +
+                        """!\(whenEquals\("hasPayload", 0\) or """ +
+                        """whenMaskedNot\("mode", -1, 4\)\),?\s*\)"""
+                )
+            )
+    }
+
+    @Test
+    fun generateOperationTable_rejectsNegatedPaintOperationIdAlsoDereferencedBy() {
+        assertOperationTableFailure("Cannot combine negated") { root ->
+            findFieldJson(findOpJson(root, "DrawBitmapScaled"), "imageId")
+                .getObject("validation")
+                .put("paintOperationIdAlsoDereferencedBy", "!(scaleType == 1)")
+        }
+    }
+
+    @Test
+    fun generateOperationTable_rejectsMissingOrMalformedIdEncoding() {
+        assertOperationTableFailure("Missing idEncoding") { root -> root.remove("idEncoding") }
+        assertOperationTableFailure("ptrDereference must be a single-bit mask") { root ->
+            root.getObject("idEncoding").put("ptrDereference", 0x3)
+        }
+        assertOperationTableFailure("valueMask must be a contiguous low-bit mask") { root ->
+            root.getObject("idEncoding").put("valueMask", 0x101)
+        }
+    }
+
+    @Test
+    fun generateOperationTable_derivesPaintOperationIdRangesFromCustomIdEncoding() {
+        val schema = parseMutatedSchema { root ->
+            val enc = root.getObject("idEncoding")
+            enc.put("ptrDereference", 0x20000000)
+            enc.put("valueMask", 0xFFF)
+        }
+        val opTable = KotlinValidatorTablesGenerator(schema).generateOperationTable()
+        assertThat(opTable).contains("0x20000000")
+        assertThat(opTable).contains("bitCount = 12")
+        assertThat(opTable).contains("BitRange(\"dereference\", lowBit = 29, bitCount = 1)")
+    }
+
+    @Test
+    fun generateOperationTable_rejectsInvalidContainerEndAndDuplicateOrOutOfRangeOpcodes() {
+        assertOperationTableFailure("cannot set both isContainer and isContainerEnd") { root ->
+            findOpJson(root, "ContainerEnd").put("isContainer", true)
+        }
+        assertOperationTableFailure("must not have fields or sparse parameters") { root ->
+            findOpJson(root, "ContainerEnd")
+                .put("fields", MutableJsonArray().put(fieldJson("extra", "int")))
+        }
+        assertOperationTableFailure("out-of-range id 256") { root ->
+            findOpJson(root, "Header").put("id", 256)
+        }
+        assertOperationTableFailure("Duplicate opcode id 0") { root ->
+            root.getArray("operations").put(syntheticOpJson("DupZero", "DUP_ZERO").put("id", 0))
+        }
+    }
+
+    @Test
+    fun generateOperationTable_rejectsMalformedConditionalSkipFieldsAndMetadata() {
+        assertOperationTableFailure("lengthField 'missingLen' not found") { root ->
+            findOpJson(root, "Skip").getObject("conditionalSkip").put("lengthField", "missingLen")
+        }
+        assertOperationTableFailure("payloadField 'missingPayload' not found") { root ->
+            findOpJson(root, "Skip")
+                .getObject("conditionalSkip")
+                .put("payloadField", "missingPayload")
+        }
+        assertOperationTableFailure("unconditional 4-byte int field") { root ->
+            findFieldJson(findOpJson(root, "Skip"), "skipLength").put("presentIf", "skipType == 1")
+        }
+        assertOperationTableFailure("unconditional 4-byte int field") { root ->
+            findFieldJson(findOpJson(root, "Skip"), "skipLength")
+                .put("validation", MutableJsonObject().put("paintOperationIdKind", "BITMAP"))
+        }
+        assertOperationTableFailure("cannot carry metadata that would be skipped") { root ->
+            findFieldJson(findOpJson(root, "Skip"), "skipLength")
+                .put(
+                    "validation",
+                    MutableJsonObject().put("domain", MutableJsonObject().put("range", "0..10")),
+                )
+        }
+        assertOperationTableFailure("must be a bytes field") { root ->
+            findFieldJson(findOpJson(root, "Skip"), "skippedBytes").put("type", "int[]")
+        }
+        assertOperationTableFailure("must be a bytes field") { root ->
+            findFieldJson(findOpJson(root, "Skip"), "skippedBytes")
+                .getObject("validation")
+                .put("paintOperationIdKind", "BITMAP")
+        }
     }
 }

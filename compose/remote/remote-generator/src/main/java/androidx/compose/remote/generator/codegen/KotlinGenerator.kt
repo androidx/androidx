@@ -133,6 +133,9 @@ public class KotlinGenerator(private val schema: OperationSchema) {
     public fun generateValidatorHeaderTags(): String =
         KotlinValidatorTablesGenerator(schema).generateHeaderTags()
 
+    public fun generateValidatorOperationTable(): String =
+        KotlinValidatorTablesGenerator(schema).generateOperationTable()
+
     public fun generateWriterNodes(): String {
         val fileBuilder =
             newFileBuilder("RemoteOperationsWriter")
