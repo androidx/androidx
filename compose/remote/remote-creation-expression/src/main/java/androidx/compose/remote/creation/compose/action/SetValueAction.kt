@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.action
 
+import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.state.MutableRemoteFloat
 import androidx.compose.remote.creation.compose.state.MutableRemoteInt
@@ -27,13 +28,15 @@ import androidx.compose.remote.creation.compose.state.RemoteValue
 import androidx.compose.remote.creation.compose.state.arrayForCreationState
 import androidx.compose.remote.creation.compose.state.isLiteral
 import androidx.compose.remote.creation.compose.state.isMutable
+import androidx.compose.remote.document.MaybeVariableFloat
+import androidx.compose.remote.document.NanEncoding
 import androidx.compose.remote.document.RemoteDocumentWriter
 import androidx.compose.remote.document.RemoteFloatId
 import androidx.compose.remote.document.RemoteIntId
 import androidx.compose.remote.document.RemoteStringId
 
 /** Updates a mutable [RemoteValue] when triggered by a remote event. */
-internal data class ValueChangeAction<T>(
+internal data class SetValueAction<T>(
     public val remoteValue: RemoteValue<T>,
     public val updatedValue: RemoteValue<T>,
 ) : RemoteAction(), RemoteActionAccess {
@@ -56,14 +59,51 @@ internal data class ValueChangeAction<T>(
                 val literal = array[0].toInt()
                 ({ writer -> writer.addValueIntegerChangeAction(targetId, literal) })
             } else {
-                val srcId = RemoteIntId(creationState.getId(actualValue))
+                // ValueIntegerExpressionChangeActionOperation evaluates an IntegerExpression ID;
+                // wrap single-variable references (e.g. another MutableRemoteInt or named int) in
+                // a 1-element IntegerExpression so playback can evaluate them.
+                val exprId =
+                    if (
+                        array.size == 1 &&
+                            NanEncoding.isLongId(array[0]) &&
+                            array[0] > NanEncoding.LONG_ID_OFFSET
+                    ) {
+                        creationState.getOrPutIntExpressionId(array) {
+                            creationState.document.addIntegerExpression(*array)
+                        }
+                    } else {
+                        creationState.getId(actualValue)
+                    }
+                val srcId = RemoteIntId(exprId)
                 ({ writer -> writer.addValueIntegerExpressionChangeAction(targetId, srcId) })
             }
         } else if (actualMutable is MutableRemoteFloat) {
             actualValue as RemoteFloat
             val targetId = RemoteFloatId(creationState.getId(actualMutable))
-            val srcId = RemoteFloatId(creationState.getId(actualValue))
-            ({ writer -> writer.addValueFloatExpressionChangeAction(targetId, srcId) })
+            val constant = actualValue.constantValueOrNull
+            if (constant != null) {
+                val literal = MaybeVariableFloat.literal(constant)
+                ({ writer -> writer.addValueFloatChangeAction(targetId, literal) })
+            } else {
+                // ValueFloatExpressionChangeActionOperation evaluates a FloatExpression ID; wrap
+                // single-variable references (e.g. named float, system var, or component dimension)
+                // in a 1-element FloatExpression so playback can evaluate them.
+                val array = actualValue.arrayForCreationState(creationState)
+                val exprId =
+                    if (
+                        array.size == 1 &&
+                            NanEncoding.isNan(array[0]) &&
+                            !AnimatedFloatExpression.isMathOperator(array[0])
+                    ) {
+                        creationState.getOrPutFloatExpressionId(array, animation = null) {
+                            creationState.document.addFloatExpression(*array)
+                        }
+                    } else {
+                        creationState.getId(actualValue)
+                    }
+                val srcId = RemoteFloatId(exprId)
+                ({ writer -> writer.addValueFloatExpressionChangeAction(targetId, srcId) })
+            }
         } else if (actualMutable is MutableRemoteString) {
             actualValue as RemoteString
             val targetId = RemoteStringId(creationState.getId(actualMutable))

@@ -33,7 +33,7 @@ import androidx.compose.remote.core.operations.Utils
 import androidx.compose.remote.core.operations.Utils.asNan
 import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression
 import androidx.compose.remote.creation.compose.action.RemoteAction
-import androidx.compose.remote.creation.compose.action.ValueChangeAction
+import androidx.compose.remote.creation.compose.action.SetValueAction
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.document.MaybeVariableFloat
 import androidx.compose.remote.document.RemoteFloatId
@@ -1429,7 +1429,7 @@ private class MutableRemoteFloatImpl(
         get() = null
 
     override fun setValueAction(updatedValue: RemoteFloat): RemoteAction =
-        ValueChangeAction(this, updatedValue)
+        SetValueAction(this, updatedValue)
 
     override fun adaptToType(candidate: RemoteValue<*>): RemoteValue<*> =
         if (candidate is MutableRemoteFloat) candidate else this

@@ -21,7 +21,7 @@ import androidx.annotation.ColorInt
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.utilities.IntegerExpressionEvaluator
 import androidx.compose.remote.creation.compose.action.RemoteAction
-import androidx.compose.remote.creation.compose.action.ValueChangeAction
+import androidx.compose.remote.creation.compose.action.SetValueAction
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.state.RemoteBoolean.Companion.fromRemoteInt
 import androidx.compose.remote.creation.compose.state.RemoteInt.Companion.createNamedRemoteInt
@@ -803,7 +803,7 @@ private class MutableRemoteBooleanImpl(
     cacheKey: RemoteStateCacheKey,
 ) : BaseRemoteBoolean(cacheKey, isMutable = true), MutableRemoteBoolean {
     override fun setValueAction(updatedValue: RemoteBoolean): RemoteAction =
-        ValueChangeAction(this, updatedValue)
+        SetValueAction(this, updatedValue)
 
     override val asEncodedMutable: MutableRemoteInt
         get() = intValue
