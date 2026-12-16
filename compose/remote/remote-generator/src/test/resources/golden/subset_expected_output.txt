@@ -4114,7 +4114,7 @@ pub enum WireError {
     InvalidHeader(u8),
     InvalidHeaderMagic(i32),
     UnsupportedCompression,
-    UnknownOpCode(u8),
+    UnknownOpCode(u32),
     InvalidUtf8,
     InvalidData,
     LimitExceeded,
@@ -4129,6 +4129,16 @@ impl std::fmt::Display for WireError {
             WireError::InvalidHeaderMagic(m) => write!(f, "Invalid header magic: {:#x}", m),
             WireError::UnsupportedCompression => {
                 write!(f, "Compressed RemoteCompose documents are not supported")
+            }
+            WireError::UnknownOpCode(op) if *op >= 256 => {
+                write!(f, "Unknown extended opcode {:#010x} ", op)?;
+                write!(
+                    f,
+                    "(vendor={:#06x}, local={:#06x}); ",
+                    op >> 16,
+                    op & 0xFFFF,
+                )?;
+                write!(f, "register via ExtensionRegistry::register")
             }
             WireError::UnknownOpCode(b) => write!(f, "Unknown opcode: {}", b),
             WireError::InvalidUtf8 => write!(f, "Invalid UTF-8 sequence"),
@@ -4178,8 +4188,43 @@ impl WireBuffer {
         self.index = 0;
     }
 
+    pub fn truncate(&mut self, len: usize) {
+        self.data.truncate(len);
+        if self.index > self.data.len() {
+            self.index = self.data.len();
+        }
+    }
+
     pub fn start(&mut self, op_code: u8) {
         self.write_u8(op_code);
+    }
+
+    pub fn is_valid_extended_opcode(op_code: u32) -> bool {
+        op_code >= 256
+            && op_code < 0x7FFF_0000
+            && ((op_code >> 16) == 0 || (op_code & 0xFFFF) != 0)
+    }
+    pub fn read_opcode(&mut self) -> Result<u32, WireError> {
+        let first = self.read_u8()?;
+        if first != 0xFF { return Ok(first as u32); }
+        let ext = self.read_u32()?;
+        if !Self::is_valid_extended_opcode(ext) {
+            Err(WireError::UnknownOpCode(ext))
+        } else {
+            Ok(ext)
+        }
+    }
+    pub fn write_opcode(&mut self, op_code: u32) -> Result<(), WireError> {
+        if op_code < 0xFF {
+            self.write_u8(op_code as u8);
+            return Ok(());
+        }
+        if !Self::is_valid_extended_opcode(op_code) {
+            return Err(WireError::UnknownOpCode(op_code));
+        }
+        self.write_u8(0xFF);
+        self.write_u32(op_code);
+        Ok(())
     }
 
     pub fn write_u8(&mut self, val: u8) {
@@ -4384,9 +4429,79 @@ impl WireBuffer {
     }
 }
 
+pub trait ExtensionOperation: std::fmt::Debug + Send + Sync + 'static {
+    fn op_code(&self) -> u32;
+    fn vendor_id(&self) -> u16;
+    fn local_id(&self) -> u16;
+    fn name(&self) -> &'static str;
+    fn clone_box(&self) -> Box<dyn ExtensionOperation>;
+    fn eq_box(&self, other: &dyn ExtensionOperation) -> bool;
+    fn as_any(&self) -> &dyn std::any::Any;
+    fn write_payload(&self, _buf: &mut WireBuffer) -> Result<(), WireError> {
+        Err(WireError::InvalidData)
+    }
+}
+pub struct BoxedExtension(pub Box<dyn ExtensionOperation>);
+impl BoxedExtension {
+    pub fn new<T: ExtensionOperation>(op: T) -> Self { Self(Box::new(op)) }
+    pub fn downcast_ref<T: ExtensionOperation>(&self) -> Option<&T> {
+        self.0.as_any().downcast_ref::<T>()
+    }
+}
+impl std::ops::Deref for BoxedExtension {
+    type Target = dyn ExtensionOperation;
+    fn deref(&self) -> &Self::Target { &*self.0 }
+}
+impl std::fmt::Debug for BoxedExtension {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Debug::fmt(&*self.0, f)
+    }
+}
+impl Clone for BoxedExtension { fn clone(&self) -> Self { Self(self.0.clone_box()) } }
+impl PartialEq for BoxedExtension {
+    fn eq(&self, other: &Self) -> bool { self.0.eq_box(&*other.0) }
+}
+pub trait ExtensionModule: Send + Sync {
+    fn vendor_id(&self) -> u16;
+    fn namespace(&self) -> &'static str;
+    fn version(&self) -> u32;
+    fn read_operation(
+        &self,
+        op_code: u32,
+        buffer: &mut WireBuffer,
+    ) -> Result<Option<BoxedExtension>, WireError>;
+}
+#[derive(Default)]
+pub struct ExtensionRegistry {
+    modules: std::collections::BTreeMap<u16, Box<dyn ExtensionModule>>,
+}
+impl ExtensionRegistry {
+    pub fn new() -> Self { Self::default() }
+    pub fn register<M: ExtensionModule + 'static>(
+        &mut self,
+        module: M,
+    ) -> Result<&mut Self, WireError> {
+        let v = module.vendor_id();
+        if !(0x0001..=0x7FFE).contains(&v) || self.modules.contains_key(&v) {
+            return Err(WireError::InvalidData);
+        }
+        self.modules.insert(v, Box::new(module)); Ok(self)
+    }
+    pub fn read_operation(
+        &self,
+        op_code: u32,
+        buffer: &mut WireBuffer,
+    ) -> Result<Option<BoxedExtension>, WireError> {
+        match self.modules.get(&((op_code >> 16) as u16)) {
+            Some(m) => m.read_operation(op_code, buffer),
+            None => Ok(None),
+        }
+    }
+}
+
 /// Operation wire identifiers for RemoteCompose operations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[repr(u8)]
+#[repr(u32)]
 pub enum OpId {
     /// Document metadata containing version, dimensions, density behavior, and capabilities
     Header = 0,
@@ -4430,9 +4545,14 @@ impl OpId {
         }
     }
 
+    pub fn from_u32(value: u32) -> Option<Self> {
+        if value <= 0xFF { Self::from_u8(value as u8) } else { None }
+    }
+
     pub fn as_u8(&self) -> u8 {
         *self as u8
     }
+    pub fn as_u32(&self) -> u32 { *self as u32 }
 
     pub fn name(&self) -> &'static str {
         match self {
@@ -5157,33 +5277,41 @@ pub enum Operation {
     ContainerEnd(ContainerEnd),
     #[cfg(any(feature = "profile_all", rc_profile_all, any(feature = "profile_androidx", rc_profile_androidx, feature = "profile_widgets", rc_profile_widgets), not(any(feature = "profile_baseline", feature = "profile_widgets", feature = "profile_androidx", feature = "profile_experimental", feature = "profile_deprecated", feature = "profile_oem", rc_profile_baseline, rc_profile_widgets, rc_profile_androidx, rc_profile_experimental, rc_profile_deprecated, rc_profile_oem))))]
     TextStyle(TextStyle),
+    Extension(BoxedExtension),
 }
 
 impl Operation {
-    pub fn op_id(&self) -> OpId {
+    pub fn op_id(&self) -> Option<OpId> {
         match self {
-            Operation::Header(_) => OpId::Header,
-            Operation::DrawCircle(_) => OpId::DrawCircle,
-            Operation::FloatExpression(_) => OpId::FloatExpression,
-            Operation::BitmapData(_) => OpId::BitmapData,
-            Operation::TextData(_) => OpId::TextData,
-            Operation::BitmapFontData(_) => OpId::BitmapFontData,
-            Operation::TimeAttribute(_) => OpId::TimeAttribute,
-            Operation::ConditionalOperations(_) => OpId::ConditionalOperations,
+            Operation::Header(_) => Some(OpId::Header),
+            Operation::DrawCircle(_) => Some(OpId::DrawCircle),
+            Operation::FloatExpression(_) => Some(OpId::FloatExpression),
+            Operation::BitmapData(_) => Some(OpId::BitmapData),
+            Operation::TextData(_) => Some(OpId::TextData),
+            Operation::BitmapFontData(_) => Some(OpId::BitmapFontData),
+            Operation::TimeAttribute(_) => Some(OpId::TimeAttribute),
+            Operation::ConditionalOperations(_) => Some(OpId::ConditionalOperations),
             #[cfg(any(feature = "profile_all", rc_profile_all, any(feature = "profile_androidx", rc_profile_androidx, feature = "profile_widgets", rc_profile_widgets), not(any(feature = "profile_baseline", feature = "profile_widgets", feature = "profile_androidx", feature = "profile_experimental", feature = "profile_deprecated", feature = "profile_oem", rc_profile_baseline, rc_profile_widgets, rc_profile_androidx, rc_profile_experimental, rc_profile_deprecated, rc_profile_oem))))]
-            Operation::BitmapTextMeasure(_) => OpId::BitmapTextMeasure,
-            Operation::ContainerEnd(_) => OpId::ContainerEnd,
+            Operation::BitmapTextMeasure(_) => Some(OpId::BitmapTextMeasure),
+            Operation::ContainerEnd(_) => Some(OpId::ContainerEnd),
             #[cfg(any(feature = "profile_all", rc_profile_all, any(feature = "profile_androidx", rc_profile_androidx, feature = "profile_widgets", rc_profile_widgets), not(any(feature = "profile_baseline", feature = "profile_widgets", feature = "profile_androidx", feature = "profile_experimental", feature = "profile_deprecated", feature = "profile_oem", rc_profile_baseline, rc_profile_widgets, rc_profile_androidx, rc_profile_experimental, rc_profile_deprecated, rc_profile_oem))))]
-            Operation::TextStyle(_) => OpId::TextStyle,
+            Operation::TextStyle(_) => Some(OpId::TextStyle),
+            Operation::Extension(_) => None,
         }
     }
 
-    pub fn op_code(&self) -> u8 {
-        self.op_id().as_u8()
+    pub fn op_code(&self) -> u32 {
+        match self {
+            Operation::Extension(e) => e.op_code(),
+            _ => self.op_id().unwrap().as_u32(),
+        }
     }
 
     pub fn op_name(&self) -> &'static str {
-        self.op_id().name()
+        match self {
+            Operation::Extension(e) => e.name(),
+            _ => self.op_id().unwrap().name(),
+        }
     }
 
     pub fn read(op_id: OpId, buffer: &mut WireBuffer) -> Result<Self, WireError> {
@@ -5202,7 +5330,7 @@ impl Operation {
             #[cfg(any(feature = "profile_all", rc_profile_all, any(feature = "profile_androidx", rc_profile_androidx, feature = "profile_widgets", rc_profile_widgets), not(any(feature = "profile_baseline", feature = "profile_widgets", feature = "profile_androidx", feature = "profile_experimental", feature = "profile_deprecated", feature = "profile_oem", rc_profile_baseline, rc_profile_widgets, rc_profile_androidx, rc_profile_experimental, rc_profile_deprecated, rc_profile_oem))))]
             OpId::TextStyle => Ok(Operation::TextStyle(TextStyle::read(buffer)?)),
             #[allow(unreachable_patterns)]
-            _ => Err(WireError::UnknownOpCode(op_id.as_u8())),
+            _ => Err(WireError::UnknownOpCode(op_id.as_u32())),
         }
     }
 
@@ -5222,6 +5350,22 @@ impl Operation {
             Operation::ContainerEnd(op) => op.write(buffer),
             #[cfg(any(feature = "profile_all", rc_profile_all, any(feature = "profile_androidx", rc_profile_androidx, feature = "profile_widgets", rc_profile_widgets), not(any(feature = "profile_baseline", feature = "profile_widgets", feature = "profile_androidx", feature = "profile_experimental", feature = "profile_deprecated", feature = "profile_oem", rc_profile_baseline, rc_profile_widgets, rc_profile_androidx, rc_profile_experimental, rc_profile_deprecated, rc_profile_oem))))]
             Operation::TextStyle(op) => op.write(buffer),
+            Operation::Extension(e) => {
+                let op_code = e.op_code();
+                if !WireBuffer::is_valid_extended_opcode(op_code) {
+                    return Err(WireError::UnknownOpCode(op_code));
+                }
+                let start = buffer.as_bytes().len();
+                if let Err(err) = buffer.write_opcode(op_code) {
+                    buffer.truncate(start);
+                    return Err(err);
+                }
+                if let Err(err) = e.write_payload(buffer) {
+                    buffer.truncate(start);
+                    return Err(err);
+                }
+                Ok(())
+            }
         }
     }
 }
@@ -5263,7 +5407,13 @@ impl RemoteDocument {
 
     /// Loads and deserializes a [RemoteDocument] from the wire buffer with default limits.
     pub fn load(buffer: &mut WireBuffer) -> Result<Self, WireError> {
-        Self::load_with_limits(buffer, Self::MAX_OPERATION_COUNT)
+        Self::load_with_extensions(buffer, &ExtensionRegistry::new())
+    }
+
+    /// Loads and deserializes a [RemoteDocument] from the wire buffer with default limits
+    /// using the provided extension registry.
+    pub fn load_with_extensions(buffer: &mut WireBuffer, extensions: &ExtensionRegistry) -> Result<Self, WireError> {
+        Self::load_impl(buffer, Self::MAX_OPERATION_COUNT, None, extensions)
     }
 
     /// Loads and deserializes a [RemoteDocument] evaluating conditional skip operations
@@ -5282,6 +5432,22 @@ impl RemoteDocument {
     }
 
     /// Loads and deserializes a [RemoteDocument] evaluating conditional skip operations
+    /// against the target player API level and profile bitmask using the provided extension registry.
+    pub fn load_for_player_with_extensions(
+        buffer: &mut WireBuffer,
+        player_api_level: i32,
+        player_profiles: i32,
+        extensions: &ExtensionRegistry,
+    ) -> Result<Self, WireError> {
+        Self::load_impl(
+            buffer,
+            Self::MAX_OPERATION_COUNT,
+            Some((player_api_level, player_profiles)),
+            extensions,
+        )
+    }
+
+    /// Loads and deserializes a [RemoteDocument] evaluating conditional skip operations
     /// with an explicit maximum operation count.
     pub fn load_for_player_with_limits(
         buffer: &mut WireBuffer,
@@ -5289,7 +5455,29 @@ impl RemoteDocument {
         player_profiles: i32,
         max_operations: usize,
     ) -> Result<Self, WireError> {
-        Self::load_impl(buffer, max_operations, Some((player_api_level, player_profiles)))
+        Self::load_impl(
+            buffer,
+            max_operations,
+            Some((player_api_level, player_profiles)),
+            &ExtensionRegistry::new(),
+        )
+    }
+
+    /// Loads and deserializes a [RemoteDocument] evaluating conditional skip operations
+    /// with an explicit maximum operation count and extension registry.
+    pub fn load_for_player_with_limits_and_extensions(
+        buffer: &mut WireBuffer,
+        player_api_level: i32,
+        player_profiles: i32,
+        max_operations: usize,
+        extensions: &ExtensionRegistry,
+    ) -> Result<Self, WireError> {
+        Self::load_impl(
+            buffer,
+            max_operations,
+            Some((player_api_level, player_profiles)),
+            extensions,
+        )
     }
 
     /// Loads and deserializes a [RemoteDocument] from the wire buffer with an explicit
@@ -5298,13 +5486,24 @@ impl RemoteDocument {
         buffer: &mut WireBuffer,
         max_operations: usize,
     ) -> Result<Self, WireError> {
-        Self::load_impl(buffer, max_operations, None)
+        Self::load_impl(buffer, max_operations, None, &ExtensionRegistry::new())
+    }
+
+    /// Loads and deserializes a [RemoteDocument] from the wire buffer with an explicit
+    /// maximum operation count and extension registry.
+    pub fn load_with_limits_and_extensions(
+        buffer: &mut WireBuffer,
+        max_operations: usize,
+        extensions: &ExtensionRegistry,
+    ) -> Result<Self, WireError> {
+        Self::load_impl(buffer, max_operations, None, extensions)
     }
 
     fn load_impl(
         buffer: &mut WireBuffer,
         max_operations: usize,
         player_ctx: Option<(i32, i32)>,
+        extensions: &ExtensionRegistry,
     ) -> Result<Self, WireError> {
         let _ = player_ctx;
         let mut doc = Self::new();
@@ -5368,14 +5567,21 @@ impl RemoteDocument {
         }
 
         while buffer.available() {
-            let op_byte = buffer.read_u8()?;
-            if op_byte == OpId::Header.as_u8() {
-                return Err(WireError::InvalidHeader(op_byte));
+            let op_code = buffer.read_opcode()?;
+            if op_code == OpId::Header.as_u32() {
+                return Err(WireError::InvalidHeader(op_code as u8));
             }
             if doc.operations.len() >= max_operations {
                 return Err(WireError::LimitExceeded);
             }
-            let op_id = OpId::from_u8(op_byte).ok_or(WireError::UnknownOpCode(op_byte))?;
+            if op_code >= 256 {
+                let ext = extensions
+                    .read_operation(op_code, buffer)?
+                    .ok_or(WireError::UnknownOpCode(op_code))?;
+                doc.operations.push(Operation::Extension(ext));
+                continue;
+            }
+            let op_id = OpId::from_u32(op_code).ok_or(WireError::UnknownOpCode(op_code))?;
             let op = Operation::read(op_id, buffer)?;
             doc.operations.push(op);
         }

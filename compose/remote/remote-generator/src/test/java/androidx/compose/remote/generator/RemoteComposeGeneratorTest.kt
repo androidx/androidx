@@ -580,7 +580,7 @@ class RemoteComposeGeneratorTest {
         assertTrue(fullCode.contains("feature = \"profile_widgets\""))
         assertTrue(fullCode.contains("feature = \"profile_baseline\""))
         assertTrue(fullCode.contains("rc_profile_all"))
-        assertTrue(fullCode.contains("_ => Err(WireError::UnknownOpCode(op_id.as_u8())),"))
+        assertTrue(fullCode.contains("_ => Err(WireError::UnknownOpCode(op_id.as_u32())),"))
         assertTrue(fullCode.contains("buffer.remaining()"))
         assertFalse(fullCode.contains("feature = \"widgets\""))
         assertFalse(fullCode.contains("rc_all_profiles"))
@@ -2594,7 +2594,7 @@ class RemoteComposeGeneratorTest {
 
                     let mut reader = WireBuffer::from_bytes(buf.as_bytes());
                     let res = RemoteDocument::load(&mut reader);
-                    assert_eq!(res, Err(WireError::UnknownOpCode(OpId::TextStyle.as_u8())));
+                    assert_eq!(res, Err(WireError::UnknownOpCode(OpId::TextStyle.as_u32())));
                 }
                 """
                     .trimIndent()
@@ -2649,7 +2649,7 @@ class RemoteComposeGeneratorTest {
 
                     let mut reader = WireBuffer::from_bytes(buf.as_bytes());
                     let res = RemoteDocument::load(&mut reader);
-                    assert_eq!(res, Err(WireError::UnknownOpCode(OpId::FlowLayout.as_u8())));
+                    assert_eq!(res, Err(WireError::UnknownOpCode(OpId::FlowLayout.as_u32())));
                 }
                 """
                     .trimIndent()
@@ -3365,7 +3365,7 @@ class RemoteComposeGeneratorTest {
                     let mut reader = WireBuffer::from_bytes(buf.as_bytes());
                     assert_eq!(
                         RemoteDocument::load(&mut reader),
-                        Err(WireError::UnknownOpCode(OpId::Custom.as_u8()))
+                        Err(WireError::UnknownOpCode(OpId::Custom.as_u32()))
                     );
                 }
                 """

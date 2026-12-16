@@ -21,6 +21,7 @@ import androidx.compose.remote.generator.codegen.CodegenExprUtils
 import androidx.compose.remote.generator.codegen.CppGenerator
 import androidx.compose.remote.generator.codegen.KotlinGenerator
 import androidx.compose.remote.generator.codegen.PythonGenerator
+import androidx.compose.remote.generator.codegen.RustGenerator
 import androidx.kruth.assertThat
 import androidx.kruth.assertWithMessage
 import java.io.File
@@ -823,6 +824,40 @@ class OemExtensionCodegenTest {
             File(dir, "parity.py").writeText(script)
             runChecked(listOf(py, "parity.py", bin.absolutePath), dir, "cpp-py parity")
         }
+    }
+
+    // endregion
+
+    // region Section 5: Rust
+
+    @Test
+    fun rust_structuralContract() {
+        val core = coreSubset("Header", "DrawCircle", "ContainerEnd")
+        val rsCore = RustGenerator(core).generate()
+        val rsExt = RustGenerator(core).generateExtension(acme)
+        val coreSpec =
+            "#[repr(u32)]|OpId|pub fn from_u32(|pub fn as_u32(|UnknownOpCode(u32)|" +
+                "pub trait ExtensionOperation|pub struct BoxedExtension|" +
+                "pub fn truncate(&mut self, len: usize)|" +
+                "pub fn write_opcode(&mut self, op_code: u32) -> Result<(), WireError>|" +
+                "/// using the provided extension registry.\n    pub fn load_with_extensions(|" +
+                "pub fn load_for_player_with_extensions(|pub fn load_with_limits_and_extensions(|" +
+                "pub fn load_for_player_with_limits_and_extensions(|InvalidHeader(op_code as u8)|" +
+                "fn write_payload(&self, _buf: &mut WireBuffer) -> Result<(), WireError> {"
+        hasAll(rsCore, coreSpec)
+        val lines = rsCore.lines()
+        assertThat(lines[lines.indexOfFirst { "pub fn write_opcode(" in it } - 1])
+            .doesNotContain("#[cfg(")
+        val ceBlock = rsCore.substringAfter("impl ContainerEnd {").substringBefore("\n}\n")
+        assertThat(ceBlock.substringAfter("pub fn write(")).doesNotContain("let _ = buffer;")
+        val extSpec =
+            "pub enum AcmeOperation|pub struct AcmeExtensionModule|/ * glob * /|" +
+                "/// Encodes and writes this extension operation and its opcode|" +
+                "/// Encodes and writes this extension operation's payload"
+        hasAll(rsExt, extSpec)
+        assertThat(rsExt).doesNotContain("/* glob */")
+        val opDoc = Regex("""/// Wire protocol opcode identifier\.\r?\n\s*pub const OP_CODE: u32""")
+        assertThat(opDoc.containsMatchIn(rsExt)).isTrue()
     }
 
     // endregion
