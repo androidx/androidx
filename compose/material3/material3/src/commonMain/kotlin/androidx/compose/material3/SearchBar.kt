@@ -65,6 +65,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -143,6 +144,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.structuralEqualityPolicy
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -309,6 +311,7 @@ private fun SearchBarImpl(
             modifier =
                 modifier.onGloballyPositioned {
                     state.collapsedCoords = it
+                    state.collapsedPosition = it.positionInWindow().round()
                     state.collapsedSize = it.size
                 },
             shape = shape,
@@ -1060,7 +1063,8 @@ private fun ExpandedDockedSearchBarImpl(
                     Modifier.fillMaxSize()
                         .drawBehind { drawRect(color = scrimColor, alpha = state.progress) }
                         .clickable(onClick = onDismiss)
-                        .offset { state.collapsedBounds.topLeft }
+                        .absoluteOffset { state.collapsedBounds.topLeft },
+                contentAlignment = AbsoluteAlignment.TopLeft,
             ) {
                 content(focusRequester)
             }
@@ -1376,6 +1380,13 @@ private constructor(
      * coordinate the expansion animation.
      */
     internal var collapsedCoords: LayoutCoordinates? by mutableStateOf(null)
+
+    /**
+     * The window-relative position of the collapsed search bar. Stored separately from
+     * [collapsedCoords] so position changes invalidate snapshot readers even when
+     * [onGloballyPositioned] reuses the same [LayoutCoordinates] instance.
+     */
+    internal var collapsedPosition: IntOffset by mutableStateOf(IntOffset.Zero)
 
     /**
      * The measured size of the collapsed search bar. Stored separately from [collapsedCoords] so
@@ -3817,14 +3828,15 @@ private fun DockedSearchBarLayoutImpl(
 
         Layout(contents = listOf(inputField, content)) { measurables, baseConstraints ->
             val (inputFieldMeasurables, contentMeasurables) = measurables
+            val collapsedCoords = state.collapsedCoords?.takeIf { it.isAttached }
+            val collapsedSize = if (collapsedCoords != null) state.collapsedSize else null
             val constraintMaxHeight =
                 lerp(
-                    state.collapsedBounds.height,
+                    collapsedSize?.height ?: 0,
                     maxHeight.roundToPx(),
                     state.animatable.value.coerceAtLeast(0f),
                 )
-            val collapsedCoords = state.collapsedCoords?.takeIf { it.isAttached }
-            val collapsedWidth = if (collapsedCoords != null) state.collapsedSize.width else -1
+            val collapsedWidth = collapsedSize?.width ?: -1
             val isTightWidth =
                 collapsedWidth >= 0 &&
                     (ComposeMaterial3Flags.isDockedSearchBarMatchCollapsedWidthEnabled ||
@@ -4152,8 +4164,14 @@ private val SearchBarState.collapsedBounds: IntRect
     get() =
         collapsedCoords
             ?.takeIf { it.isAttached }
-            ?.let { IntRect(offset = it.positionInWindow().round(), size = it.size) }
-            ?: IntRect.Zero
+            ?.let {
+                // Subscribe to snapshot position/size updates when onGloballyPositioned reuses the
+                // same LayoutCoordinates instance, while still querying live coordinates for
+                // transforms (e.g. graphicsLayer) that do not trigger onGloballyPositioned.
+                collapsedPosition
+                collapsedSize
+                IntRect(offset = it.positionInWindow().round(), size = it.size)
+            } ?: IntRect.Zero
 
 @Composable
 private fun DetectClickFromInteractionSource(

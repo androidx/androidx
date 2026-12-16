@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.tokens.SearchBarTokens
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -71,6 +72,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.node.Ref
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -2691,6 +2693,127 @@ class SearchBarTest {
         }
 
         rule.onNodeWithTag(expandedSearchBarTag).assertWidthIsEqualTo(320.dp)
+    }
+
+    @Test
+    fun appBarWithSearch_adaptiveWidth_startAligned_rtl_dockedWithGapExpanded_alignsWithCollapsedBar() {
+        rule.setMaterialContent(lightColorScheme()) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                val searchBarState =
+                    rememberSearchBarWithGapState(initialValue = SearchBarValue.Expanded)
+                AppBarWithSearch(
+                    state = searchBarState,
+                    searchBarHorizontalAlignment = Alignment.Start,
+                    searchBarWidth = SearchBarWidth.adaptive(maxWidth = 200.dp),
+                    inputField = {
+                        Box(
+                            modifier =
+                                Modifier.testTag(CollapsedInputFieldTestTag).size(100.dp, 56.dp)
+                        )
+                    },
+                )
+                ExpandedDockedSearchBarWithGap(
+                    state = searchBarState,
+                    inputField = {
+                        Box(
+                            modifier =
+                                Modifier.testTag(ExpandedInputFieldTestTag).size(100.dp, 56.dp)
+                        )
+                    },
+                ) {
+                    Text("Result")
+                }
+            }
+        }
+
+        val collapsedPosition =
+            rule.onNodeWithTag(CollapsedInputFieldTestTag).fetchSemanticsNode().positionOnScreen
+        val expandedPosition =
+            rule
+                .onNodeWithTag(ExpandedInputFieldTestTag, useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .positionOnScreen
+        assertThat(expandedPosition.x).isWithin(1f).of(collapsedPosition.x)
+        assertThat(expandedPosition.y).isWithin(1f).of(collapsedPosition.y)
+    }
+
+    @Test
+    fun appBarWithSearch_dockedWithGapExpanded_collapsedPositionChanges_updatesExpandedPosition() {
+        assertDockedExpandedFollowsCollapsedPositionChange(withGap = true)
+    }
+
+    @Test
+    fun appBarWithSearch_dockedExpanded_collapsedPositionChanges_updatesExpandedPosition() {
+        assertDockedExpandedFollowsCollapsedPositionChange(withGap = false)
+    }
+
+    private fun assertDockedExpandedFollowsCollapsedPositionChange(withGap: Boolean) {
+        var showNavigationIcon by mutableStateOf(true)
+        rule.setMaterialContent(lightColorScheme()) {
+            val searchBarState =
+                if (withGap) {
+                    rememberSearchBarWithGapState(initialValue = SearchBarValue.Expanded)
+                } else {
+                    rememberSearchBarState(initialValue = SearchBarValue.Expanded)
+                }
+            AppBarWithSearch(
+                state = searchBarState,
+                searchBarHorizontalAlignment = Alignment.Start,
+                searchBarWidth = SearchBarWidth.adaptive(maxWidth = 200.dp),
+                navigationIcon = {
+                    if (showNavigationIcon) {
+                        IconButton(onClick = {}) {
+                            Icon(imageVector = Icons.Default.Menu, contentDescription = "Menu")
+                        }
+                    }
+                },
+                inputField = {
+                    Box(modifier = Modifier.testTag(CollapsedInputFieldTestTag).size(100.dp, 56.dp))
+                },
+            )
+            val expandedInputField: @Composable () -> Unit = {
+                Box(modifier = Modifier.testTag(ExpandedInputFieldTestTag).size(100.dp, 56.dp))
+            }
+            if (withGap) {
+                ExpandedDockedSearchBarWithGap(
+                    state = searchBarState,
+                    inputField = expandedInputField,
+                ) {
+                    Text("Result")
+                }
+            } else {
+                ExpandedDockedSearchBar(state = searchBarState, inputField = expandedInputField) {
+                    Text("Result")
+                }
+            }
+        }
+
+        val initialCollapsedNode =
+            rule.onNodeWithTag(CollapsedInputFieldTestTag).fetchSemanticsNode()
+        val initialCollapsedX = initialCollapsedNode.positionOnScreen.x
+        val initialExpandedX =
+            rule
+                .onNodeWithTag(ExpandedInputFieldTestTag, useUnmergedTree = withGap)
+                .fetchSemanticsNode()
+                .positionOnScreen
+                .x
+        assertThat(initialExpandedX).isWithin(1f).of(initialCollapsedX)
+
+        rule.runOnIdle { showNavigationIcon = false }
+        rule.waitForIdle()
+
+        val updatedCollapsedNode =
+            rule.onNodeWithTag(CollapsedInputFieldTestTag).fetchSemanticsNode()
+        val updatedCollapsedX = updatedCollapsedNode.positionOnScreen.x
+        val updatedExpandedX =
+            rule
+                .onNodeWithTag(ExpandedInputFieldTestTag, useUnmergedTree = withGap)
+                .fetchSemanticsNode()
+                .positionOnScreen
+                .x
+        assertThat(updatedCollapsedNode.size.width).isEqualTo(initialCollapsedNode.size.width)
+        assertThat(updatedCollapsedX).isLessThan(initialCollapsedX)
+        assertThat(updatedExpandedX).isWithin(1f).of(updatedCollapsedX)
     }
 
     @Test
