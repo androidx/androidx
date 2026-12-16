@@ -34,6 +34,7 @@ import android.media.ImageReader
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.Surface
 import androidx.annotation.RequiresApi
 import androidx.camera.integration.extensions.utils.Camera2ExtensionsUtil
@@ -48,12 +49,20 @@ import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assume.assumeTrue
 
 @RequiresApi(31)
 object Camera2ExtensionsTestUtil {
+    private const val TAG = "Camera2ExtTestUtil"
     private const val LAB_STRESS_TEST_OPERATION_REPEAT_COUNT = 10
     private const val STRESS_TEST_OPERATION_REPEAT_COUNT = 3
+    private const val CAMERA_CLOSE_TIMEOUT_MS = 5_000L
+    private const val CAPTURE_TIMEOUT_MS = 15_000L
     const val EXTENSION_NOT_FOUND = -1
 
     // Serialize Camera2 extension callbacks onto one thread so CameraCaptureSessionImpl state
@@ -119,6 +128,7 @@ object Camera2ExtensionsTestUtil {
         var imageReader: ImageReader? = null
         var captureSurface: Surface? = null
         var cameraDevice: CameraDevice? = null
+        val cameraClosed = CompletableDeferred<Unit>()
         var extensionSession: CameraExtensionSession? = null
 
         try {
@@ -141,7 +151,7 @@ object Camera2ExtensionsTestUtil {
             imageReader = createCaptureImageReader(extensionsCharacteristics, extensionMode)
             captureSurface = imageReader.surface
 
-            cameraDevice = openCameraDevice(cameraManager, cameraId)
+            cameraDevice = openCameraDevice(cameraManager, cameraId, cameraClosed)
             val outputConfigurationPreview = OutputConfiguration(previewSurface!!)
             val outputConfigurationCapture = OutputConfiguration(captureSurface!!)
             extensionSession =
@@ -194,14 +204,14 @@ object Camera2ExtensionsTestUtil {
             )
 
             if (verifyOutput) {
-                deferredPreviewFrame.await()
+                withTimeout(CAPTURE_TIMEOUT_MS) { deferredPreviewFrame.await() }
                 takePicture(cameraDevice, extensionSession, imageReader).use { image ->
                     assertThat(image).isNotNull()
                 }
             }
         } finally {
-            extensionSession?.close()
-            cameraDevice?.close()
+            runCatching { extensionSession?.close() }
+            cameraDevice?.let { closeCameraDeviceAndAwait(it, cameraClosed) }
             imageReader?.close()
             previewSurface?.release()
             captureSurface?.release()
@@ -246,8 +256,18 @@ object Camera2ExtensionsTestUtil {
         return ImageReader.newInstance(captureSize.width, captureSize.height, ImageFormat.JPEG, 2)
     }
 
-    /** Open the camera device and return the [CameraDevice] instance. */
-    suspend fun openCameraDevice(cameraManager: CameraManager, cameraId: String): CameraDevice {
+    /**
+     * Opens the camera device and returns the [CameraDevice] instance.
+     *
+     * @param closedDeferred if non-null, completed on [CameraDevice.StateCallback.onClosed] (or if
+     *   opening fails before `onOpened`) so callers can await device close after
+     *   [CameraDevice.close].
+     */
+    suspend fun openCameraDevice(
+        cameraManager: CameraManager,
+        cameraId: String,
+        closedDeferred: CompletableDeferred<Unit>? = null,
+    ): CameraDevice {
         val deferred = CompletableDeferred<CameraDevice>()
         cameraManager.openCamera(
             cameraId,
@@ -257,18 +277,44 @@ object Camera2ExtensionsTestUtil {
                     deferred.complete(cameraDevice)
                 }
 
+                override fun onClosed(camera: CameraDevice) {
+                    closedDeferred?.complete(Unit)
+                }
+
                 override fun onDisconnected(cameraDevice: CameraDevice) {
-                    deferred.completeExceptionally(RuntimeException("Camera Disconnected"))
+                    if (deferred.completeExceptionally(RuntimeException("Camera Disconnected"))) {
+                        closedDeferred?.complete(Unit)
+                    }
                 }
 
                 override fun onError(cameraDevice: CameraDevice, error: Int) {
-                    deferred.completeExceptionally(
-                        RuntimeException("Camera onError(error=$cameraDevice)")
-                    )
+                    if (
+                        deferred.completeExceptionally(
+                            RuntimeException("Camera onError(error=$error)")
+                        )
+                    ) {
+                        closedDeferred?.complete(Unit)
+                    }
                 }
             },
         )
         return deferred.await()
+    }
+
+    /**
+     * Closes [device] and awaits [closed] (bounded by [CAMERA_CLOSE_TIMEOUT_MS]) so caller-owned
+     * `ImageReader` and `Surface` instances are not released while the camera is still closing.
+     */
+    suspend fun closeCameraDeviceAndAwait(
+        device: CameraDevice,
+        closed: CompletableDeferred<Unit>,
+    ) {
+        withContext(NonCancellable) {
+            runCatching { device.close() }
+            if (withTimeoutOrNull(CAMERA_CLOSE_TIMEOUT_MS) { closed.await() } == null) {
+                Log.w(TAG, "Timed out waiting for CameraDevice.onClosed(${device.id})")
+            }
+        }
     }
 
     /** Open the [CameraExtensionSession] and return the instance. */
@@ -304,6 +350,7 @@ object Camera2ExtensionsTestUtil {
      * Take a picture with the provided [session] and output the contents to the [imageReader]. The
      * latest image written to the [imageReader] is returned.
      */
+    @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun takePicture(
         cameraDevice: CameraDevice,
         session: CameraExtensionSession,
@@ -311,57 +358,78 @@ object Camera2ExtensionsTestUtil {
     ): Image? {
         val builder = cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE)
         builder.addTarget(imageReader.surface)
-        val deferredCapture = CompletableDeferred<Int>()
-        session.capture(
-            builder.build(),
-            camera2CallbackExecutor,
-            object : CameraExtensionSession.ExtensionCaptureCallback() {
-                override fun onCaptureSequenceCompleted(
-                    session: CameraExtensionSession,
-                    sequenceId: Int,
-                ) {
-                    deferredCapture.complete(sequenceId)
-                }
-
-                override fun onCaptureStarted(
-                    session: CameraExtensionSession,
-                    request: CaptureRequest,
-                    timestamp: Long,
-                ) {}
-
-                override fun onCaptureProcessStarted(
-                    session: CameraExtensionSession,
-                    request: CaptureRequest,
-                ) {}
-
-                override fun onCaptureFailed(
-                    session: CameraExtensionSession,
-                    request: CaptureRequest,
-                ) {
-                    deferredCapture.completeExceptionally(RuntimeException("onCaptureFailed"))
-                }
-
-                override fun onCaptureSequenceAborted(
-                    session: CameraExtensionSession,
-                    sequenceId: Int,
-                ) {
-                    deferredCapture.completeExceptionally(
-                        RuntimeException("onCaptureSequenceAborted")
-                    )
-                }
-            },
-        )
-
-        val deferredImage = CompletableDeferred<Image?>()
+        val deferredImage = CompletableDeferred<Image>()
+        // Register before capture() so fast vendor frames are never missed.
         imageReader.setOnImageAvailableListener(
-            {
-                val image = imageReader.acquireNextImage()
-                deferredImage.complete(image)
+            { reader ->
+                val image =
+                    try {
+                        reader.acquireNextImage()
+                    } catch (e: IllegalStateException) {
+                        // No-op if deferredImage was already settled/cancelled in finally.
+                        deferredImage.completeExceptionally(e)
+                        null
+                    } ?: return@setOnImageAvailableListener
+                // complete() races atomically with cancel() in finally: exactly one side owns
+                // image.
+                if (!deferredImage.complete(image)) {
+                    image.close()
+                }
             },
             Handler(Looper.getMainLooper()),
         )
-        deferredCapture.await()
-        return deferredImage.await()
+        val deferredCapture = CompletableDeferred<Int>()
+        var returned = false
+        try {
+            session.capture(
+                builder.build(),
+                camera2CallbackExecutor,
+                object : CameraExtensionSession.ExtensionCaptureCallback() {
+                    override fun onCaptureSequenceCompleted(
+                        session: CameraExtensionSession,
+                        sequenceId: Int,
+                    ) {
+                        deferredCapture.complete(sequenceId)
+                    }
+
+                    override fun onCaptureStarted(
+                        session: CameraExtensionSession,
+                        request: CaptureRequest,
+                        timestamp: Long,
+                    ) {}
+
+                    override fun onCaptureProcessStarted(
+                        session: CameraExtensionSession,
+                        request: CaptureRequest,
+                    ) {}
+
+                    override fun onCaptureFailed(
+                        session: CameraExtensionSession,
+                        request: CaptureRequest,
+                    ) {
+                        deferredCapture.completeExceptionally(RuntimeException("onCaptureFailed"))
+                    }
+
+                    override fun onCaptureSequenceAborted(
+                        session: CameraExtensionSession,
+                        sequenceId: Int,
+                    ) {
+                        deferredCapture.completeExceptionally(
+                            RuntimeException("onCaptureSequenceAborted")
+                        )
+                    }
+                },
+            )
+            withTimeout(CAPTURE_TIMEOUT_MS) { deferredCapture.await() }
+            return withTimeout(CAPTURE_TIMEOUT_MS) { deferredImage.await() }
+                .also { returned = true }
+        } finally {
+            imageReader.setOnImageAvailableListener(null, null)
+            deferredImage.cancel()
+            if (!returned && deferredImage.isCompleted && !deferredImage.isCancelled) {
+                runCatching { deferredImage.getCompleted().close() }
+            }
+        }
     }
 
     fun findNextSupportedCameraId(
