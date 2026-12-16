@@ -46,7 +46,7 @@ import androidx.camera.integration.view.LowLightBoostTestUtil.ensureNaturalRotat
 import androidx.camera.integration.view.LowLightBoostTestUtil.findActiveActivity
 import androidx.camera.integration.view.LowLightBoostTestUtil.getStatusText
 import androidx.camera.integration.view.LowLightBoostTestUtil.navigateHomeAndWaitStopped
-import androidx.camera.integration.view.LowLightBoostTestUtil.waitForActivityStage
+import androidx.camera.integration.view.LowLightBoostTestUtil.resumeFromBackground
 import androidx.camera.integration.view.LowLightBoostTestUtil.waitForCondition
 import androidx.camera.integration.view.LowLightBoostTestUtil.waitForFrames
 import androidx.camera.integration.view.LowLightBoostTestUtil.waitForLlbEnabledState
@@ -71,7 +71,6 @@ import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
-import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
@@ -1143,14 +1142,16 @@ class LowLightBoostEffectDeviceTest {
             assertWithMessage("Activity did not pause/stop on Home while rotated at 90°")
                 .that(navigateHomeAndWaitStopped(uiDevice, isActivity = true, timeoutMs = 10000L))
                 .isTrue()
-            context.startActivity(
-                Intent(launchIntent).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                }
-            )
-            uiDevice.wait(Until.hasObject(By.pkg(context.packageName).depth(0)), 10000)
             assertWithMessage("Activity did not resume while rotated at 90°")
-                .that(waitForActivityStage(isActivity = true, Stage.RESUMED, timeoutMs = 10000L))
+                .that(
+                    resumeFromBackground(
+                        context = context,
+                        uiDevice = uiDevice,
+                        resumeIntent = launchIntent,
+                        isActivity = true,
+                        timeoutMs = 10000L,
+                    )
+                )
                 .isTrue()
             if (
                 !waitForCondition(timeoutMs = 3000L) {

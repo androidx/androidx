@@ -155,14 +155,16 @@ class LowLightBoostEffectLifecycleTest {
 
         // Foreground the existing Activity instance (ON_START / ON_RESUME) without clearing the
         // task
-        context.startActivity(
-            Intent(intent).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            }
-        )
-        uiDevice.wait(Until.hasObject(By.pkg(context.packageName).depth(0)), 10000)
         assertWithMessage("Activity did not resume after returning from Home")
-            .that(waitForActivityStage(isActivity = true, Stage.RESUMED, timeoutMs = 10000L))
+            .that(
+                LowLightBoostTestUtil.resumeFromBackground(
+                    context = context,
+                    uiDevice = uiDevice,
+                    resumeIntent = intent,
+                    isActivity = true,
+                    timeoutMs = 10000L,
+                )
+            )
             .isTrue()
 
         val countAfterResume = frameCountProvider()
@@ -807,14 +809,16 @@ class LowLightBoostEffectLifecycleTest {
                 )
                 .isTrue()
 
-            context.startActivity(
-                Intent(resumeIntent).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                }
-            )
-            uiDevice.wait(Until.hasObject(By.pkg(context.packageName).depth(0)), 5000)
             assertWithMessage("Not resumed after returning from HOME, cycle $cycle ($binding)")
-                .that(waitForActivityStage(isActivity, Stage.RESUMED, timeoutMs = 10000L))
+                .that(
+                    LowLightBoostTestUtil.resumeFromBackground(
+                        context = context,
+                        uiDevice = uiDevice,
+                        resumeIntent = resumeIntent,
+                        isActivity = isActivity,
+                        timeoutMs = 10000L,
+                    )
+                )
                 .isTrue()
 
             val countBefore =
