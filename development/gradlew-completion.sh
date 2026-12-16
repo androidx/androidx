@@ -983,7 +983,7 @@ _androidx_gradlew_complete_flags() {
     "-Pandroidx.verifyUpToDate"
     "-Pandroidx.useMaxDepVersions"
     "-Pandroidx.displayTestOutput="
-    "-Pandroid.testInstrumentationRunnerArguments.class="
+    "-Pandroid.testInstrumentationRunnerArguments."
   )
 
   # if the current flag being typed in already has an `=`, we don't want to have further
@@ -1190,19 +1190,21 @@ _androidx_gradlew_find_test_file() {
   return 1
 }
 
-# Complete test classes and methods from subproject source sets.
+# Complete test classes, packages, and methods from subproject source sets.
 # Arguments:
 #   $1 (item_prefix): Leading prefix to prepend to each completion candidate.
-#   $2 (item_cur): Current test class or method fragment being typed.
-#   $3 (test_type): "unit" or "instrumented".
-#   $4 (before_cur): Command line before `cur` (used to resolve target projects).
-#   $5 (settings_file): Path to AndroidX's settings.gradle.
+#   $2 (item_cur): Current test package/class/method fragment being typed.
+#   $3 (mode): "class" or "package".
+#   $4 (test_type): "unit" or "instrumented".
+#   $5 (before_cur): Command line before `cur` (used to resolve target projects).
+#   $6 (settings_file): Path to AndroidX's settings.gradle.
 _androidx_gradlew_complete_test_filter() {
   local item_prefix="$1"
   local item_cur="$2"
-  local test_type="$3"
-  local before_cur="$4"
-  local settings_file="$5"
+  local mode="$3"
+  local test_type="$4"
+  local before_cur="$5"
+  local settings_file="$6"
 
   local -a proj_dirs
   proj_dirs=()
@@ -1220,23 +1222,25 @@ _androidx_gradlew_complete_test_filter() {
   done < <(_androidx_gradlew_collect_test_src_roots "$test_type" "${proj_dirs[@]}")
   [[ "${#src_roots[@]}" -eq 0 ]] && return 0
 
-  # Detect method completion after `#` or after `.` when the prefix before `.`
-  # resolves to a unit test class file.
+  # Detect method completion after `#` (AndroidJUnitRunner / --tests) or after `.`
+  # when the prefix before `.` resolves to a unit test class file.
   local target_cls=""
   local method_cur=""
   local method_sep=""
   local test_file=""
-  if [[ "$item_cur" == *"#"* ]]; then
-    target_cls="${item_cur%%#*}"
-    method_cur="${item_cur#*#}"
-    method_sep="#"
-    test_file="$(_androidx_gradlew_find_test_file "$target_cls" 1 "${src_roots[@]}")" || true
-  elif [[ "$test_type" == "unit" && "$item_cur" == *.* ]]; then
-    local cand_cls="${item_cur%.*}"
-    if test_file="$(_androidx_gradlew_find_test_file "$cand_cls" 0 "${src_roots[@]}")"; then
-      target_cls="$cand_cls"
-      method_cur="${item_cur##*.}"
-      method_sep="."
+  if [[ "$mode" == "class" ]]; then
+    if [[ "$item_cur" == *"#"* ]]; then
+      target_cls="${item_cur%%#*}"
+      method_cur="${item_cur#*#}"
+      method_sep="#"
+      test_file="$(_androidx_gradlew_find_test_file "$target_cls" 1 "${src_roots[@]}")" || true
+    elif [[ "$test_type" == "unit" && "$item_cur" == *.* ]]; then
+      local cand_cls="${item_cur%.*}"
+      if test_file="$(_androidx_gradlew_find_test_file "$cand_cls" 0 "${src_roots[@]}")"; then
+        target_cls="$cand_cls"
+        method_cur="${item_cur##*.}"
+        method_sep="."
+      fi
     fi
   fi
 
@@ -1290,6 +1294,7 @@ _androidx_gradlew_complete_test_filter() {
       done
     } | GRADLEC_ITEM_PREFIX="$item_prefix" \
         GRADLEC_ITEM_CUR="$item_cur" \
+        GRADLEC_MODE="$mode" \
         command awk '
       function parent_pkg(pkg_str, parts, count, res, idx) {
         sub(/\.$/, "", pkg_str)
@@ -1319,6 +1324,7 @@ _androidx_gradlew_complete_test_filter() {
           gsub(/\//, ".", pkg)
         }
         fqcn = (pkg != "") ? (pkg "." cls) : cls
+        if (pkg != "") packages[pkg] = 1
         if (cls ~ /Tests?$/) {
           test_classes[fqcn] = 1
           has_test_class = 1
@@ -1329,7 +1335,17 @@ _androidx_gradlew_complete_test_filter() {
       END {
         item_prefix = ENVIRON["GRADLEC_ITEM_PREFIX"]
         item_cur = ENVIRON["GRADLEC_ITEM_CUR"]
+        mode = ENVIRON["GRADLEC_MODE"]
         cur_len = length(item_cur)
+
+        if (mode == "package") {
+          for (pkg in packages) {
+            if (cur_len == 0 || substr(pkg, 1, cur_len) == item_cur) {
+              print item_prefix pkg
+            }
+          }
+          exit
+        }
 
         if (has_test_class) {
           for (fqcn in test_classes) active[fqcn] = 1
@@ -1384,6 +1400,77 @@ _androidx_gradlew_complete_test_filter() {
   )
 }
 
+# Complete -Pandroid.testInstrumentationRunnerArguments.* keys and values.
+# Arguments:
+#   $1 (prop_prefix): "-P" for inline -P..., or "" for space-separated -P ...
+#   $2 (prop_cur): Property text after prop_prefix.
+#   $3 (before_cur): Command line before `cur`.
+#   $4 (settings_file): Path to AndroidX's settings.gradle.
+_androidx_gradlew_complete_runner_arg() {
+  local prop_prefix="$1"
+  local prop_cur="$2"
+  local before_cur="$3"
+  local settings_file="$4"
+  local runner_base="android.testInstrumentationRunnerArguments."
+
+  if [[ "$prop_cur" != "${runner_base}"* ]]; then
+    if [[ "$runner_base" == "$prop_cur"* ]]; then
+      COMPREPLY+=("${prop_prefix}${runner_base}")
+    fi
+    return 0
+  fi
+
+  local after_base="${prop_cur#"$runner_base"}"
+  if [[ "$after_base" != *=* ]]; then
+    local runner_key
+    for runner_key in class notClass package notPackage size annotation \
+        notAnnotation numShards shardIndex debug log tests_regex updateGoldens; do
+      if [[ "$runner_key" == "$after_base"* ]]; then
+        COMPREPLY+=("${prop_prefix}${runner_base}${runner_key}=")
+      fi
+    done
+    return 0
+  fi
+
+  local runner_key="${after_base%%=*}"
+  local val_cur="${after_base#*=}"
+  local full_key_prefix="${prop_prefix}${runner_base}${runner_key}="
+
+  case "$runner_key" in
+    size)
+      # shellcheck disable=SC2034
+      _androidx_gradlew_nospace=0
+      local size_opt
+      for size_opt in small medium large; do
+        [[ "$size_opt" == "$val_cur"* ]] && COMPREPLY+=("${full_key_prefix}${size_opt}")
+      done
+      ;;
+    debug|log|updateGoldens)
+      # shellcheck disable=SC2034
+      _androidx_gradlew_nospace=0
+      local bool_opt
+      for bool_opt in true false; do
+        [[ "$bool_opt" == "$val_cur"* ]] && COMPREPLY+=("${full_key_prefix}${bool_opt}")
+      done
+      ;;
+    class|notClass|package|notPackage)
+      local list_prefix=""
+      local item_cur="$val_cur"
+      if [[ "$val_cur" == *,* ]]; then
+        list_prefix="${val_cur%,*},"
+        item_cur="${val_cur##*,}"
+      fi
+      local filter_mode="class"
+      if [[ "$runner_key" == "package" || "$runner_key" == "notPackage" ]]; then
+        filter_mode="package"
+      fi
+      _androidx_gradlew_complete_test_filter \
+        "${full_key_prefix}${list_prefix}" "$item_cur" "$filter_mode" \
+        "instrumented" "$before_cur" "$settings_file"
+      ;;
+  esac
+}
+
 # Shared completion dispatcher for Bash and Zsh.
 # Arguments:
 #   $1 (line): Command line prefix up to the cursor position.
@@ -1417,15 +1504,27 @@ _androidx_gradlew_complete_core() {
       ;;
   esac
 
+  if [[ "$cur" == -Pandroid.testInstrumentationRunnerArguments.* ]]; then
+    # shellcheck disable=SC2034
+    _androidx_gradlew_nospace=1
+    _androidx_gradlew_complete_runner_arg "-P" "${cur#-P}" "$before_cur" "$settings_file"
+    return 0
+  elif [[ "$prev" == "-P" && "$cur" != -* ]]; then
+    # shellcheck disable=SC2034
+    _androidx_gradlew_nospace=1
+    _androidx_gradlew_complete_runner_arg "" "$cur" "$before_cur" "$settings_file"
+    return 0
+  fi
+
   if [[ "$cur" == --tests=* ]]; then
     # shellcheck disable=SC2034
     _androidx_gradlew_nospace=1
-    _androidx_gradlew_complete_test_filter "--tests=" "${cur#--tests=}" "unit" "$before_cur" "$settings_file"
+    _androidx_gradlew_complete_test_filter "--tests=" "${cur#--tests=}" "class" "unit" "$before_cur" "$settings_file"
     return 0
   elif [[ "$prev" == "--tests" && "$cur" != -* ]]; then
     # shellcheck disable=SC2034
     _androidx_gradlew_nospace=1
-    _androidx_gradlew_complete_test_filter "" "$cur" "unit" "$before_cur" "$settings_file"
+    _androidx_gradlew_complete_test_filter "" "$cur" "class" "unit" "$before_cur" "$settings_file"
     return 0
   fi
 
@@ -1541,8 +1640,8 @@ _androidx_gradlew_complete() {
   if type compopt >/dev/null 2>&1; then
     if [[ "$_androidx_gradlew_nospace" -eq 0 && "${#COMPREPLY[@]}" -eq 1 ]]; then
       case "${COMPREPLY[0]}" in
-        *=)
-          # Keep cursor adjacent to `=` so the user can type the option value.
+        *=|*.)
+          # Keep cursor adjacent to `=` or `.` so the user can continue typing.
           compopt -o nospace 2>/dev/null || true
           ;;
         *)
@@ -1617,7 +1716,7 @@ _androidx_gradlew_zsh_complete() {
   local item
   for item in "${COMPREPLY[@]}"; do
     case "$item" in
-      *=)
+      *=|*.)
         no_space_items+=("$item")
         ;;
       *)
