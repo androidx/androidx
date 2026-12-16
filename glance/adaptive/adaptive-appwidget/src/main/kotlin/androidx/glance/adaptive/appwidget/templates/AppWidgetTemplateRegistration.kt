@@ -25,8 +25,8 @@ import androidx.glance.adaptive.appwidget.selection.AppWidgetSelectionResult
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.renderer.ArchetypeRenderer
 import androidx.glance.adaptive.core.renderer.DefaultRendererRegistration
-import androidx.glance.adaptive.core.renderer.TemplateRenderer
 import androidx.glance.adaptive.core.renderer.defaultRenderer
+import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 
@@ -86,7 +86,7 @@ internal inline fun <reified T : GlanceAdaptiveTemplate> matrixTemplateRegistrat
     val archetypeRenderer =
         selectBackendRenderer(remoteViews = remoteViews, remoteCompose = remoteCompose)
     return AppWidgetTemplateRegistration(
-        renderer = defaultRenderer(TemplateRenderer(selector, archetypeRenderer)),
+        renderer = defaultRenderer(templateRenderer(selector, archetypeRenderer)),
         selector = defaultRenderer(selector::select),
     )
 }

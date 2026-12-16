@@ -47,17 +47,17 @@ class ArchetypeRendererTest {
 
     @Test
     fun templateRenderer_drawsTheArchetypeTheSelectorPicks() {
-        val renderer = TemplateRenderer(selector, archetypeRenderer)
+        val renderer = templateRenderer(selector, archetypeRenderer)
 
         assertThat(
-                renderer.render(
+                renderer(
                     TestTemplate("Morning Run"),
                     TestSurface("test_surface", GlanceSurfaceSize(200, 100)),
                 )
             )
             .isEqualTo("Morning Run@200/WIDE")
         assertThat(
-                renderer.render(
+                renderer(
                     TestTemplate("Morning Run"),
                     TestSurface("test_surface", GlanceSurfaceSize(120, 100)),
                 )
@@ -73,12 +73,15 @@ class ArchetypeRendererTest {
                 selections++
                 selector.select(template, surface)
             }
-        val renderer = TemplateRenderer(countingSelector, archetypeRenderer)
+        val renderer = templateRenderer(countingSelector, archetypeRenderer)
 
-        renderer.render(
-            TestTemplate("Morning Run"),
-            TestSurface("test_surface", GlanceSurfaceSize(200, 100)),
-        )
+        assertThat(
+                renderer(
+                    TestTemplate("Morning Run"),
+                    TestSurface("test_surface", GlanceSurfaceSize(200, 100)),
+                )
+            )
+            .isEqualTo("Morning Run@200/WIDE")
 
         assertThat(selections).isEqualTo(1)
     }
@@ -105,7 +108,7 @@ class ArchetypeRendererTest {
         val template = TestTemplate("Morning Run")
         val surface = TestSurface("test_surface", GlanceSurfaceSize(120, 100))
 
-        TemplateRenderer(recordingSelector, recordingRenderer).render(template, surface)
+        templateRenderer(recordingSelector, recordingRenderer)(template, surface)
 
         assertThat(observedArchetype).isNotNull()
         assertThat(observedArchetype).isSameInstanceAs(selectedArchetype)

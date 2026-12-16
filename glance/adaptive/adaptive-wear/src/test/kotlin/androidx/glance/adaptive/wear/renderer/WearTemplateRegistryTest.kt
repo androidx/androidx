@@ -18,7 +18,7 @@ package androidx.glance.adaptive.wear.renderer
 
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.runtime.Composable
-import androidx.glance.adaptive.core.renderer.TemplateRenderer
+import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
@@ -112,7 +112,7 @@ class WearTemplateRegistryTest {
 
         WearTemplateRegistry.registerDefault(
             DummyTemplate::class.java,
-            TemplateRenderer(
+            templateRenderer(
                 noArchetype,
                 WearRemoteComposeTemplateRenderer { template, _, placedSurface ->
                     observedTemplate = template
@@ -141,7 +141,7 @@ class WearTemplateRegistryTest {
         var observedArchetype: DummyArchetype? = null
         WearTemplateRegistry.registerDefault(
             DummyTemplate::class.java,
-            TemplateRenderer(
+            templateRenderer(
                 ArchetypeSelector { _, placedSurface ->
                     if (placedSurface.dimensions.widthDp >= 160) DummyArchetype.LARGE_CARD
                     else DummyArchetype.SMALL_PILL
@@ -168,14 +168,14 @@ class WearTemplateRegistryTest {
 
         WearTemplateRegistry.registerDefault(
             DummyTemplate::class.java,
-            TemplateRenderer { _, _ ->
+            { _, _ ->
                 firstCalls++
                 WearWidgetRenderOutput {}
             },
         )
         WearTemplateRegistry.registerDefault(
             DummyTemplate::class.java,
-            TemplateRenderer { _, _ ->
+            { _, _ ->
                 secondCalls++
                 WearWidgetRenderOutput {}
             },
@@ -205,11 +205,11 @@ class WearTemplateRegistryTest {
 
         WearTemplateRegistry.registerDefault(
             DummyTemplate::class.java,
-            TemplateRenderer { _, _ -> WearWidgetRenderOutput(content = defaultContent) },
+            { _, _ -> WearWidgetRenderOutput(content = defaultContent) },
         )
         WearTemplateRegistry.registerDefault(
             DummyTemplate::class.java,
-            TemplateRenderer { _, _ -> WearWidgetRenderOutput(content = smallContent) },
+            { _, _ -> WearWidgetRenderOutput(content = smallContent) },
             surface = WearWidgetSurface.SMALL,
         )
 
@@ -236,17 +236,16 @@ class WearTemplateRegistryTest {
 
         WearTemplateRegistry.registerDefault(
             DummyTemplate::class.java,
-            TemplateRenderer { _, _ -> WearWidgetRenderOutput(content = defaultContent) },
+            { _, _ -> WearWidgetRenderOutput(content = defaultContent) },
         )
         WearTemplateRegistry.registerDefault(
             OtherTemplate::class.java,
-            TemplateRenderer { _, _ -> WearWidgetRenderOutput(content = otherContent) },
+            { _, _ -> WearWidgetRenderOutput(content = otherContent) },
         )
         WearTemplateRegistry.register(
             widgetName = "custom_widget",
             templateClass = DummyTemplate::class.java,
-            renderer =
-                TemplateRenderer { _, _ -> WearWidgetRenderOutput(content = overrideContent) },
+            renderer = { _, _ -> WearWidgetRenderOutput(content = overrideContent) },
             surface = WearWidgetSurface.LARGE,
         )
 

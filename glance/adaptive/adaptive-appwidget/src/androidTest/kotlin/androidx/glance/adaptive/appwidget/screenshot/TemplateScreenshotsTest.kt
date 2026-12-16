@@ -27,7 +27,6 @@ import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatr
 import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderOutput
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
-import androidx.glance.adaptive.core.renderer.TemplateRenderer
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.slots.Badge
 import androidx.glance.adaptive.core.slots.Ring
@@ -51,10 +50,8 @@ class TemplateScreenshotsTest {
     @Test
     fun renderTemplate_drawsExactlyTheContainer() {
         var drawnFor: AppWidgetSurface? = null
-        val renderer =
-            TemplateRenderer<GlanceAdaptiveTemplate, AppWidgetSurface, AppWidgetRenderOutput> {
-                _,
-                surface ->
+        val renderer: (GlanceAdaptiveTemplate, AppWidgetSurface) -> AppWidgetRenderOutput =
+            { _, surface ->
                 drawnFor = surface
                 RemoteViewsRenderOutput { context ->
                     RemoteViews(context.packageName, android.R.layout.simple_list_item_1)
@@ -145,10 +142,8 @@ class TemplateScreenshotsTest {
     @Test
     fun renderTemplate_explicitDimensionsAndBackground_drawsExactContainer() {
         var drawnFor: AppWidgetSurface? = null
-        val renderer =
-            TemplateRenderer<GlanceAdaptiveTemplate, AppWidgetSurface, AppWidgetRenderOutput> {
-                tpl,
-                surface ->
+        val renderer: (GlanceAdaptiveTemplate, AppWidgetSurface) -> AppWidgetRenderOutput =
+            { tpl, surface ->
                 drawnFor = surface
                 RemoteComposeMatrixRenderer.render(tpl, MatrixCardContent(), surface)
             }
@@ -210,10 +205,9 @@ class TemplateScreenshotsTest {
 
     private fun matrixCardRenderer(
         content: () -> MatrixCardContent
-    ): TemplateRenderer<GlanceAdaptiveTemplate, AppWidgetSurface, AppWidgetRenderOutput> =
-        TemplateRenderer { tpl, surface ->
-            RemoteComposeMatrixRenderer.render(tpl, content(), surface)
-        }
+    ): (GlanceAdaptiveTemplate, AppWidgetSurface) -> AppWidgetRenderOutput = { tpl, surface ->
+        RemoteComposeMatrixRenderer.render(tpl, content(), surface)
+    }
 
     private fun Bitmap.containsColor(color: Int): Boolean {
         val pixels = IntArray(width * height)

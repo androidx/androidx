@@ -19,8 +19,8 @@ package androidx.glance.adaptive.wear.renderer
 import androidx.annotation.VisibleForTesting
 import androidx.glance.adaptive.core.renderer.DefaultRendererRegistration
 import androidx.glance.adaptive.core.renderer.TemplateRegistry
-import androidx.glance.adaptive.core.renderer.TemplateRenderer
 import androidx.glance.adaptive.core.renderer.defaultRenderer
+import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import androidx.glance.adaptive.wear.selection.WearWidgetSurface
 import androidx.glance.adaptive.wear.templates.track.WearTrackSizeSelector
@@ -29,7 +29,7 @@ import androidx.glance.adaptive.wear.templates.track.WearTrackTemplateRenderer
 /** The [TemplateRegistry] of Wear OS widget surfaces, holding the library's built-in templates. */
 internal object WearTemplateRegistry {
     private val defaultTrackRenderer =
-        TemplateRenderer(WearTrackSizeSelector, WearTrackTemplateRenderer)
+        templateRenderer(WearTrackSizeSelector, WearTrackTemplateRenderer)
 
     @VisibleForTesting
     internal val builtInTemplates:
@@ -51,7 +51,7 @@ internal object WearTemplateRegistry {
     @VisibleForTesting
     fun <T : GlanceAdaptiveTemplate> registerDefault(
         templateClass: Class<T>,
-        renderer: TemplateRenderer<T, WearWidgetSurface, WearWidgetRenderOutput>,
+        renderer: (T, WearWidgetSurface) -> WearWidgetRenderOutput,
         surface: WearWidgetSurface? = null,
     ) {
         registry.registerDefault(templateClass, renderer, surface)
@@ -68,7 +68,7 @@ internal object WearTemplateRegistry {
     fun <T : GlanceAdaptiveTemplate> register(
         widgetName: String,
         templateClass: Class<T>,
-        renderer: TemplateRenderer<T, WearWidgetSurface, WearWidgetRenderOutput>,
+        renderer: (T, WearWidgetSurface) -> WearWidgetRenderOutput,
         surface: WearWidgetSurface? = null,
     ) {
         registry.registerOverride(widgetName, templateClass, renderer, surface)

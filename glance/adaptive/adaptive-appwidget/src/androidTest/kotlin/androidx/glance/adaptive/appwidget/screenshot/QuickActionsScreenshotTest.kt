@@ -26,7 +26,6 @@ import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.templates.quickactions.QuickActionsMatrixSelector
 import androidx.glance.adaptive.appwidget.test.R
 import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
-import androidx.glance.adaptive.core.renderer.TemplateRenderer
 import androidx.glance.adaptive.core.slots.IconGrid
 import androidx.glance.adaptive.core.slots.IconTile
 import androidx.glance.adaptive.core.slots.TemplateText
@@ -79,8 +78,7 @@ class QuickActionsScreenshotTest(private val case: Case) {
         internal val golden: String,
         internal val template: GlanceAdaptiveTemplate,
         internal val size: TierSize,
-        internal val renderer:
-            TemplateRenderer<GlanceAdaptiveTemplate, AppWidgetSurface, AppWidgetRenderOutput> =
+        internal val renderer: (GlanceAdaptiveTemplate, AppWidgetSurface) -> AppWidgetRenderOutput =
             QuickActionsRenderer,
         internal val surface: AppWidgetSurface? = null,
         internal val nightMode: Boolean = false,
@@ -96,8 +94,9 @@ class QuickActionsScreenshotTest(private val case: Case) {
          * Draws a Quick Actions template as the library would: the Quick Actions selector, then the
          * matrix.
          */
-        private val QuickActionsRenderer =
-            TemplateRenderer { template: GlanceAdaptiveTemplate, surface: AppWidgetSurface ->
+        private val QuickActionsRenderer:
+            (GlanceAdaptiveTemplate, AppWidgetSurface) -> AppWidgetRenderOutput =
+            { template, surface ->
                 val quickActions = template as QuickActionsTemplate
                 RemoteViewsMatrixRenderer.render(
                     quickActions,
@@ -222,10 +221,9 @@ class QuickActionsScreenshotTest(private val case: Case) {
          * screen is always H0, where the Quick Actions selector draws only its Mini layouts, so
          * this draws the matrix directly.
          */
-        private val RedactedTiles =
-            TemplateRenderer<GlanceAdaptiveTemplate, AppWidgetSurface, AppWidgetRenderOutput> {
-                template,
-                surface ->
+        private val RedactedTiles:
+            (GlanceAdaptiveTemplate, AppWidgetSurface) -> AppWidgetRenderOutput =
+            { template, surface ->
                 val tiles =
                     listOf("Mom", "Dad", "Alex", "Sam").map { name ->
                         IconTile(

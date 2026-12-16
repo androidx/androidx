@@ -21,7 +21,7 @@ import androidx.collection.intListOf
 import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRenderer
 import androidx.glance.adaptive.appwidget.templates.track.TrackMatrixSelector
 import androidx.glance.adaptive.appwidget.test.R as TestR
-import androidx.glance.adaptive.core.renderer.TemplateRenderer
+import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.slots.Badge
 import androidx.glance.adaptive.core.slots.ChartLabel
 import androidx.glance.adaptive.core.slots.Graph
@@ -82,7 +82,7 @@ class TrackScreenshotTest(private val case: Case) {
 
     companion object {
         /** Draws Track as the library does by default for every AppWidget surface. */
-        private val TrackRenderer = TemplateRenderer(TrackMatrixSelector, RemoteViewsMatrixRenderer)
+        private val TrackRenderer = templateRenderer(TrackMatrixSelector, RemoteViewsMatrixRenderer)
 
         /** Daily steps: a ring, the step count, a week of steps and supporting values. */
         private val Steps =

@@ -27,13 +27,12 @@ import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
  *
  * Used by the library's built-in templates. The archetype is resolved by an [ArchetypeSelector] and
  * handed in, not recomputed here: the selector decides *what* to show, the renderer only decides
- * *how* to draw it. Pair the two with `TemplateRenderer(selector, renderer)` to get a single
- * [TemplateRenderer].
+ * *how* to draw it. Pair the two with [templateRenderer] to get a single renderer function.
  *
  * @param T The template type implementing [GlanceAdaptiveTemplate].
  * @param S The surface type implementing [GlanceSurface].
  * @param A The archetype type produced by the paired [ArchetypeSelector].
- * @param R The host content type produced by [render].
+ * @param R The output type produced by [render].
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun interface ArchetypeRenderer<
@@ -44,28 +43,28 @@ public fun interface ArchetypeRenderer<
 > {
 
     /**
-     * Produces host content for [template], laid out as [archetype], on [surface].
+     * Produces output for [template], laid out as [archetype], on [surface].
      *
      * @param template Declarative template data payload.
      * @param archetype Layout archetype resolved for [template] on [surface].
      * @param surface Target placement: the host surface, carrying its container size as
      *   [GlanceSurface.dimensions].
-     * @return Host content of type [R].
+     * @return Output of type [R].
      */
     public fun render(template: T, archetype: A, surface: S): R
 }
 
 /**
- * Pairs [selector] with [renderer] into a [TemplateRenderer] that runs the selector once per render
- * and draws the archetype it picks.
+ * Pairs [selector] with [renderer] into a function that runs the selector once per render and draws
+ * the archetype it picks.
  *
  * @param selector Resolves the layout archetype.
  * @param renderer Draws the archetype chosen by [selector].
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public fun <T : GlanceAdaptiveTemplate, S : GlanceSurface, A : Any, R> TemplateRenderer(
+public fun <T : GlanceAdaptiveTemplate, S : GlanceSurface, A : Any, R> templateRenderer(
     selector: ArchetypeSelector<T, S, A>,
     renderer: ArchetypeRenderer<T, S, A, R>,
-): TemplateRenderer<T, S, R> = TemplateRenderer { template, surface ->
+): (T, S) -> R = { template, surface ->
     renderer.render(template, selector.select(template, surface), surface)
 }

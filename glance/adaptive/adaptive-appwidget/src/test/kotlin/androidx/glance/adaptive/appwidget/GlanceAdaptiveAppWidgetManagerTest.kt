@@ -374,7 +374,7 @@ class GlanceAdaptiveAppWidgetManagerTest {
         val customViews = RemoteViews(context.packageName, android.R.layout.simple_list_item_2)
         AppWidgetTemplateRegistry.registerDefault(
             TestTemplate::class.java,
-            TemplateRenderer { _, _ -> RemoteViewsRenderOutput(defaultViews) },
+            { _, _ -> RemoteViewsRenderOutput(defaultViews) },
         )
         val manager = GlanceAdaptiveWidgetManager(FakeAppWidgetDelegate())
         val customRenderer =

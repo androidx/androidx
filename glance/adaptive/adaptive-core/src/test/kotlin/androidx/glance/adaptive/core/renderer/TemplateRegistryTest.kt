@@ -57,7 +57,7 @@ class TemplateRegistryTest {
         }
 
     private fun renderer(label: String) =
-        TemplateRenderer(
+        templateRenderer(
             widthSelector,
             ArchetypeRenderer<TestTemplate, TestSurface, String, String> {
                 template,
@@ -158,12 +158,12 @@ class TemplateRegistryTest {
         registry.registerDefault(TestTemplate::class.java, renderer("default"))
         registry.registerDefault(
             BuiltInTemplate::class.java,
-            TemplateRenderer { template, _ -> "overwrittenDefault:${template.value}" },
+            { template, _ -> "overwrittenDefault:${template.value}" },
         )
         registry.registerOverride(
             "custom",
             BuiltInTemplate::class.java,
-            TemplateRenderer { template, _ -> "override:${template.value}" },
+            { template, _ -> "override:${template.value}" },
         )
 
         registry.resetForTesting()
@@ -223,7 +223,7 @@ class TemplateRegistryTest {
             assertThrows(IllegalArgumentException::class.java) {
                 registry.registerDefault(
                     GlanceAdaptiveTemplate::class.java,
-                    TemplateRenderer { _, _ -> "base" },
+                    { _, _ -> "base" },
                 )
             }
 
@@ -237,7 +237,7 @@ class TemplateRegistryTest {
                 registry.registerOverride(
                     "custom",
                     GlanceAdaptiveTemplate::class.java,
-                    TemplateRenderer { _, _ -> "base" },
+                    { _, _ -> "base" },
                 )
             }
 
@@ -253,13 +253,13 @@ class TemplateRegistryTest {
         val r8Registry = TemplateRegistry(listOf(home, lock), listOf(registration))
         r8Registry.registerDefault(
             AbstractTestTemplate::class.java,
-            TemplateRenderer { _, _ -> "r8-default" },
+            { _, _ -> "r8-default" },
             home,
         )
         r8Registry.registerOverride(
             "custom",
             AbstractTestTemplate::class.java,
-            TemplateRenderer { _, _ -> "r8-override" },
+            { _, _ -> "r8-override" },
             lock,
         )
 
