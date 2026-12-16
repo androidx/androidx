@@ -41,7 +41,6 @@ dependencies {
     testImplementation(libs.kotlinCoroutinesTest)
     testImplementation(libs.testRunner)
     testImplementation(libs.testCore)
-    testImplementation(libs.testExtJunit)
 }
 
 

@@ -7,20 +7,6 @@
         "identifier": "androidx.test:rules"
       },
       "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test:rules"
-      },
-      "fromConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "com.google.truth:truth"
-      },
-      "fromConfiguration": "androidTestImplementation"
     }
   ]
 }

@@ -1,12 +1,4 @@
 {
   "projectPath": ":navigation:navigation-dynamic-features-runtime",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "com.linkedin.dexmaker:dexmaker-mockito"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

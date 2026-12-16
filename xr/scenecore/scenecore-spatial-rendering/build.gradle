@@ -48,7 +48,6 @@ dependencies {
     testImplementation(project(":xr:runtime:runtime-testing"))
     testImplementation(project(":xr:scenecore:scenecore-testing"))
     testImplementation( "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
-    testImplementation(libs.mockitoKotlin)
 
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.testExtJunit)

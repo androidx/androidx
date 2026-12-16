@@ -1,12 +1,4 @@
 {
   "projectPath": ":fragment:fragment-testing",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "com.linkedin.dexmaker:dexmaker-mockito"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

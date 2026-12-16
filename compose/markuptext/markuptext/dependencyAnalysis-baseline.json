@@ -1,12 +1,4 @@
 {
   "projectPath": ":compose:markuptext:markuptext",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":kruth:kruth"
-      },
-      "fromConfiguration": "testImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

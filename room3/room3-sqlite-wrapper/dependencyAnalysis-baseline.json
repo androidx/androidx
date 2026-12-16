@@ -7,13 +7,6 @@
         "identifier": "androidx.test.ext:junit"
       },
       "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":room3:room3-runtime"
-      },
-      "fromConfiguration": "androidTestImplementation"
     }
   ]
 }

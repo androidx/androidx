@@ -38,13 +38,6 @@
     },
     {
       "coordinates": {
-        "type": "module",
-        "identifier": "org.mockito:mockito-android"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
         "type": "project",
         "identifier": ":xr:arcore:arcore-openxr"
       },

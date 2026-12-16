@@ -35,12 +35,10 @@ dependencies {
 
     testImplementation(libs.testCore)
     testImplementation(libs.testExtJunit)
-    testImplementation(libs.testRules)
     testImplementation(libs.testRunner)
     testImplementation(libs.truth)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinCoroutinesTest)
-    testImplementation(libs.kotlinTest)
     testImplementation(libs.kotlinReflect)
 
 }

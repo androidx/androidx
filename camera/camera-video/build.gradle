@@ -49,7 +49,6 @@ dependencies {
     testImplementation(libs.mockitoCore4)
     testImplementation("androidx.core:core-ktx:1.1.0")
     testImplementation(project(":camera:camera-testing"))
-    testImplementation(libs.guavaAndroid)
 
     androidTestImplementation(project(":camera:camera-camera2"))
     androidTestImplementation(libs.testExtJunit)
@@ -72,7 +71,6 @@ dependencies {
     }
     androidTestAnnotationProcessor(libs.autoValue)
     androidTestImplementation("androidx.lifecycle:lifecycle-common:2.3.1")
-    androidTestImplementation(libs.guavaAndroid)
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.kotlinCoroutinesCore)
     androidTestImplementation(libs.testMonitor)

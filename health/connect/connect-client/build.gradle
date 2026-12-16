@@ -49,7 +49,6 @@ dependencies {
     testImplementation(libs.mockitoCore4)
     testImplementation(libs.testExtJunit)
     testImplementation(libs.kotlinTest)
-    testImplementation(libs.espressoCore)
     testImplementation(libs.espressoIntents)
     testImplementation(libs.kotlinReflect)
     testImplementation(libs.guavaTestlib)

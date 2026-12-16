@@ -44,7 +44,6 @@ dependencies {
     androidTestImplementation(libs.testRunner)
     androidTestImplementation(libs.kotlinCoroutinesTest)
     androidTestImplementation(project(":kruth:kruth"))
-    androidTestImplementation(project(":room3:room3-runtime"))
     kspAndroidTest(project(":room3:room3-compiler"))
     androidTestImplementation(project(":sqlite:sqlite-bundled"))
 }

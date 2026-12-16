@@ -1,12 +1,4 @@
 {
   "projectPath": ":draganddrop:draganddrop",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "com.linkedin.dexmaker:dexmaker-mockito"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

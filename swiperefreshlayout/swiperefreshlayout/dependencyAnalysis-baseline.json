@@ -7,20 +7,6 @@
         "identifier": "androidx.test.espresso:espresso-contrib"
       },
       "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "com.google.android.apps.common.testing.accessibility.framework:accessibility-test-framework"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "com.linkedin.dexmaker:dexmaker-mockito"
-      },
-      "fromConfiguration": "androidTestImplementation"
     }
   ]
 }

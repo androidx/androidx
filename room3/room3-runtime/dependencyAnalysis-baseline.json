@@ -11,42 +11,7 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.arch.core:core-testing"
-      },
-      "fromConfiguration": "androidHostTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
         "identifier": "androidx.test.espresso:espresso-core"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test:runner"
-      },
-      "fromConfiguration": "androidHostTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "com.linkedin.dexmaker:dexmaker-mockito"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "net.bytebuddy:byte-buddy"
-      },
-      "fromConfiguration": "androidHostTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.mockito:mockito-core"
       },
       "fromConfiguration": "androidDeviceTestImplementation"
     },

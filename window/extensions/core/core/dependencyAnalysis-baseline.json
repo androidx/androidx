@@ -7,13 +7,6 @@
         "identifier": "androidx.annotation:annotation"
       },
       "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.jetbrains.kotlin:kotlin-test"
-      },
-      "fromConfiguration": "testImplementation"
     }
   ]
 }

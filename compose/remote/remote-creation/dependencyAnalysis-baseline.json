@@ -38,13 +38,6 @@
     },
     {
       "coordinates": {
-        "type": "module",
-        "identifier": "org.mockito:mockito-core"
-      },
-      "fromConfiguration": "jvmTestImplementation"
-    },
-    {
-      "coordinates": {
         "type": "project",
         "identifier": ":compose:remote:remote-core-testutils"
       },

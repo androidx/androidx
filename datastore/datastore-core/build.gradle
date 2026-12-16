@@ -127,7 +127,6 @@ androidXMultiplatform {
             dependencies {
                 implementation(libs.junit)
                 implementation(libs.kotlinTest)
-                implementation(project(":kruth:kruth"))
 
                 // Workaround bug in 1.8.0, was supposed be fixed in RC2/final, but apparently not.
                 implementation(libs.kotlinTestJunit)
@@ -140,8 +139,6 @@ androidXMultiplatform {
         androidHostTest {
             dependsOn(androidUnitAndInstrumentedTest)
             dependencies {
-                implementation(libs.protobufLite)
-                implementation(libs.testRules)
                 implementation(libs.testRunner)
                 implementation(libs.testExtJunit)
             }

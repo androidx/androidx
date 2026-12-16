@@ -1,12 +1,4 @@
 {
   "projectPath": ":recyclerview:recyclerview",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "com.linkedin.dexmaker:dexmaker-mockito"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

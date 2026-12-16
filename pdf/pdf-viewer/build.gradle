@@ -37,7 +37,6 @@ dependencies {
     implementation("com.google.android.material:material:1.13.0")
     implementation("com.google.errorprone:error_prone_annotations:2.30.0")
 
-    testImplementation(project(":pdf:pdf-viewer-fragment"))
     testImplementation(libs.junit)
     testImplementation(libs.testCore)
     testImplementation(libs.testCoreKtx)
@@ -45,15 +44,12 @@ dependencies {
     testImplementation(libs.mockitoCore4)
     testImplementation(libs.mockitoKotlin4)
     testImplementation(libs.truth)
-    testImplementation(libs.testExtTruth)
     testImplementation(libs.testExtJunitKtx)
-    testImplementation("androidx.fragment:fragment-testing:1.7.1")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
 
     androidTestImplementation(libs.testExtJunit)
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.testCore)
-    androidTestImplementation(libs.testRules)
     androidTestImplementation(libs.testRunner)
     androidTestImplementation(libs.mockitoCore)
     androidTestImplementation(libs.dexmakerMockito)

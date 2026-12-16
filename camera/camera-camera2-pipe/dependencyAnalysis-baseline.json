@@ -1,12 +1,4 @@
 {
   "projectPath": ":camera:camera-camera2-pipe",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.jetbrains.kotlin:kotlin-test"
-      },
-      "fromConfiguration": "testImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

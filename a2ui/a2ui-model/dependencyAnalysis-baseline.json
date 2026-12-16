@@ -7,20 +7,6 @@
         "identifier": "androidx.core:core-i18n"
       },
       "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.mockito.kotlin:mockito-kotlin"
-      },
-      "fromConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.mockito:mockito-core"
-      },
-      "fromConfiguration": "testImplementation"
     }
   ]
 }

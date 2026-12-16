@@ -1,12 +1,4 @@
 {
   "projectPath": ":camera:viewfinder:viewfinder-core",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test:rules"
-      },
-      "fromConfiguration": "testImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

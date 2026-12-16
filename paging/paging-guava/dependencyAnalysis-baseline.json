@@ -1,12 +1,4 @@
 {
   "projectPath": ":paging:paging-guava",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":internal-testutils-common"
-      },
-      "fromConfiguration": "testImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

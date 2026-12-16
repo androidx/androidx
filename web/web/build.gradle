@@ -37,7 +37,6 @@ dependencies {
     implementation(libs.kotlinCoroutinesCore)
 
     testImplementation(libs.junit)
-    testImplementation(libs.kotlinTest)
     testImplementation(libs.truth)
     testImplementation(libs.byteBuddy)
 

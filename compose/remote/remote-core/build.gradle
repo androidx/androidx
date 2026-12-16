@@ -33,7 +33,6 @@ dependencies {
     testImplementation(project(":compose:remote:remote-core-testutils"))
     testImplementation(project(":compose:remote:remote-generator"))
     testImplementation("org.json:json:20231013")
-    testImplementation("org.yaml:snakeyaml:2.4")
     testImplementation("org.jetbrains.kotlin:kotlin-stdlib")
     testImplementation project(":kruth:kruth")
 }

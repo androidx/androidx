@@ -1,19 +1,4 @@
 {
   "projectPath": ":paging:paging-common",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test:runner"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.mockito:mockito-android"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

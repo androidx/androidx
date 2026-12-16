@@ -1,12 +1,4 @@
 {
   "projectPath": ":compose:remote:remote-core",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.yaml:snakeyaml"
-      },
-      "fromConfiguration": "testImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

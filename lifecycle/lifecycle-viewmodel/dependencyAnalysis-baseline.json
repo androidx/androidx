@@ -7,13 +7,6 @@
         "identifier": "androidx.core:core-ktx"
       },
       "fromConfiguration": "androidDeviceTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test:core"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
     }
   ]
 }

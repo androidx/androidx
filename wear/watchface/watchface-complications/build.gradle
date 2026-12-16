@@ -34,7 +34,6 @@ dependencies {
     implementation("androidx.core:core:1.1.0")
     testImplementation(libs.testCore)
     testImplementation(libs.testRunner)
-    testImplementation(libs.testRules)
     testImplementation(libs.mockitoCore4)
     testImplementation(libs.truth)
     testImplementation(libs.junit)

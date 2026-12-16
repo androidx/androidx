@@ -25,20 +25,6 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.test:rules"
-      },
-      "fromConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "com.linkedin.dexmaker:dexmaker-mockito"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
         "identifier": "org.mockito:mockito-core"
       },
       "fromConfiguration": "androidTestImplementation"

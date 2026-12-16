@@ -18,13 +18,6 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.test:rules"
-      },
-      "fromConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
         "identifier": "com.google.android.gms:play-services-basement"
       },
       "fromConfiguration": "implementation"

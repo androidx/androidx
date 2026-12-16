@@ -226,6 +226,29 @@ internal fun Project.configureDependencyAnalysisPlugin() {
         handler.onRedundantPlugins { it.severity("ignore") }
         handler.onModuleStructure { it.severity("ignore") }
         handler.onDuplicateClassWarnings { it.severity("ignore") }
+
+        handler.onUnusedDependencies { issue ->
+            // Mockito needs these at runtime: mock makers, ByteBuddy and opentest4j.
+            issue.exclude(
+                "com.linkedin.dexmaker:dexmaker-mockito",
+                "org.mockito:mockito-android",
+                "net.bytebuddy:byte-buddy",
+                "org.opentest4j:opentest4j",
+            )
+            // Provides AndroidJUnitRunner, the instrumentation runner every device test uses.
+            issue.exclude("androidx.test:runner")
+            // Provides Dispatchers.Main through ServiceLoader.
+            issue.exclude("org.jetbrains.kotlinx:kotlinx-coroutines-android")
+            // Run from their manifest entries, so no code references them.
+            issue.exclude(
+                "androidx.compose.ui:ui-test-manifest",
+                "androidx.profileinstaller:profileinstaller",
+            )
+            // Has no classes. Installs LeakCanary through its own dependencies.
+            issue.exclude("com.squareup.leakcanary:leakcanary-android")
+            // Pinned by the espressoContrib bundle to keep hamcrest compatible with espresso-core.
+            issue.excludeRegex(".*:accessibility-test-framework")
+        }
     }
 
     // Enable CI check for published libraries

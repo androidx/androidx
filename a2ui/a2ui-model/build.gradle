@@ -38,8 +38,6 @@ dependencies {
     testImplementation(libs.kotlinCoroutinesTest)
     testImplementation(libs.truth)
     testImplementation(libs.guavaTestlib)
-    testImplementation(libs.mockitoCore)
-    testImplementation(libs.mockitoKotlin)
     testImplementation(libs.gson)
 }
 android {

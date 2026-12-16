@@ -45,8 +45,6 @@ dependencies {
     androidTestImplementation(libs.testRunner)
     androidTestImplementation(libs.kotlinTestJunit)
     androidTestImplementation(libs.kotlinCoroutinesTest)
-    androidTestImplementation(libs.kotlinCoroutinesGuava)
-    androidTestImplementation(libs.guavaAndroid)
     androidTestImplementation("androidx.arch.core:core-testing:2.2.0")
     androidTestImplementation(project(":internal-testutils-common"))
     kspAndroidTest(project(":room3:room3-compiler"))

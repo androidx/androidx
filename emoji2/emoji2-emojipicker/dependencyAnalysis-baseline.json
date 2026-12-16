@@ -10,13 +10,6 @@
     },
     {
       "coordinates": {
-        "type": "module",
-        "identifier": "com.google.android.apps.common.testing.accessibility.framework:accessibility-test-framework"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
         "type": "project",
         "identifier": ":internal-testutils-runtime"
       },

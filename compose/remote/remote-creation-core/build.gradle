@@ -29,7 +29,6 @@ dependencies {
     compileOnly("org.json:json:20231013")
     testImplementation(libs.junit)
     testImplementation(libs.truth)
-    testImplementation(project(":compose:remote:remote-core"))
     testImplementation("org.jetbrains.kotlin:kotlin-stdlib")
     testImplementation("org.json:json:20231013")
 }

@@ -1,12 +1,4 @@
 {
   "projectPath": ":health:connect:connect-client",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test.espresso:espresso-core"
-      },
-      "fromConfiguration": "testImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

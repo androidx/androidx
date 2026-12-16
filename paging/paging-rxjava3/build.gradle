@@ -35,7 +35,6 @@ dependencies {
     api(libs.rxjava3)
     implementation(libs.kotlinCoroutinesRx3)
 
-    testImplementation(project(":internal-testutils-common"))
     testImplementation(project(":internal-testutils-paging"))
     testImplementation(project(":internal-testutils-ktx"))
     testImplementation(libs.junit)

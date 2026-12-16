@@ -3,20 +3,6 @@
   "dependencyAdvice": [
     {
       "coordinates": {
-        "type": "module",
-        "identifier": "com.google.guava:guava"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.jetbrains.kotlinx:kotlinx-coroutines-guava"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
         "type": "project",
         "identifier": ":room3:room3-guava"
       },

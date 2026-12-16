@@ -59,7 +59,6 @@ androidXMultiplatform {
         androidDeviceTest.dependencies {
             implementation("androidx.lifecycle:lifecycle-runtime:2.10.0")
             implementation(libs.testExtJunit)
-            implementation(libs.testCore)
             implementation(libs.testRunner)
             implementation(libs.testRules)
             implementation(libs.truth)

@@ -14,13 +14,6 @@
         "identifier": "androidx.lifecycle:lifecycle-viewmodel"
       },
       "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "com.linkedin.dexmaker:dexmaker-mockito"
-      },
-      "fromConfiguration": "androidTestImplementation"
     }
   ]
 }

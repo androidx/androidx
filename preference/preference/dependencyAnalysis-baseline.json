@@ -7,13 +7,6 @@
         "identifier": "androidx.lifecycle:lifecycle-runtime"
       },
       "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "com.linkedin.dexmaker:dexmaker-mockito"
-      },
-      "fromConfiguration": "androidTestImplementation"
     }
   ]
 }

@@ -25,20 +25,6 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "com.google.android.apps.common.testing.accessibility.framework:accessibility-test-framework"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.mockito.kotlin:mockito-kotlin"
-      },
-      "fromConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
         "identifier": "org.mockito:mockito-core"
       },
       "fromConfiguration": "testImplementation"

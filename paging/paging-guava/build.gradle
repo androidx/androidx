@@ -33,7 +33,6 @@ dependencies {
     api(libs.guavaAndroid) // upgrading to newer version of guava due to CVE-2023-2976
     implementation(libs.kotlinCoroutinesGuava)
 
-    testImplementation(project(":internal-testutils-common"))
     testImplementation(project(":internal-testutils-paging"))
     testImplementation(libs.junit)
     testImplementation(libs.kotlinTest)

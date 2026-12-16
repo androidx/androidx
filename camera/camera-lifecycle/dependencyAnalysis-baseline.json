@@ -4,13 +4,6 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.annotation:annotation-experimental"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
         "identifier": "androidx.test.ext:junit"
       },
       "fromConfiguration": "androidTestImplementation"
@@ -19,20 +12,6 @@
       "coordinates": {
         "type": "module",
         "identifier": "androidx.test:rules"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.jetbrains.kotlinx:atomicfu"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.jetbrains.kotlinx:kotlinx-coroutines-android"
       },
       "fromConfiguration": "androidTestImplementation"
     }

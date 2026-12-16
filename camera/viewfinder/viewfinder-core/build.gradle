@@ -38,7 +38,6 @@ dependencies {
 
     testImplementation(libs.testRunner)
     testImplementation(libs.truth)
-    testImplementation(libs.testRules)
     testImplementation(libs.testCore)
     testImplementation(libs.junit)
 }

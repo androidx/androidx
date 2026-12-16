@@ -17,13 +17,6 @@
     },
     {
       "coordinates": {
-        "type": "module",
-        "identifier": "com.linkedin.dexmaker:dexmaker-mockito"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    },
-    {
-      "coordinates": {
         "type": "project",
         "identifier": ":internal-testutils-navigation"
       },

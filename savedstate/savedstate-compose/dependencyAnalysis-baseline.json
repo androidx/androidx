@@ -11,20 +11,6 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.compose.ui:ui-test-manifest"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.compose.ui:ui-test"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
         "identifier": "androidx.core:core-ktx"
       },
       "fromConfiguration": "androidMainImplementation"
@@ -33,13 +19,6 @@
       "coordinates": {
         "type": "module",
         "identifier": "androidx.test.espresso:espresso-core"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test:core"
       },
       "fromConfiguration": "androidDeviceTestImplementation"
     },

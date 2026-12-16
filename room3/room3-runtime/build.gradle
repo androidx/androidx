@@ -130,7 +130,6 @@ androidXMultiplatform {
         }
         androidHostTest {
             dependencies {
-                implementation("androidx.arch.core:core-testing:2.2.0")
                 implementation(libs.junit)
                 implementation(libs.byteBuddy)
                 implementation(libs.mockitoCore4)
@@ -146,7 +145,6 @@ androidXMultiplatform {
                 implementation(libs.testCore)
                 implementation(libs.testRunner)
                 implementation(libs.espressoCore)
-                implementation(libs.mockitoCore)
                 implementation(libs.dexmakerMockito)
                 implementation(project(":internal-testutils-truth")) // for assertThrows
                 implementation(project(":kruth:kruth"))

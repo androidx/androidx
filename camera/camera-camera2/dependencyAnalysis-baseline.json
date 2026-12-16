@@ -10,20 +10,6 @@
     },
     {
       "coordinates": {
-        "type": "module",
-        "identifier": "net.bytebuddy:byte-buddy"
-      },
-      "fromConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.jetbrains.kotlinx:kotlinx-coroutines-android"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
         "type": "project",
         "identifier": ":internal-testutils-truth"
       },

@@ -7,20 +7,6 @@
         "identifier": "androidx.test.ext:truth"
       },
       "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.mockito.kotlin:mockito-kotlin"
-      },
-      "fromConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.mockito:mockito-android"
-      },
-      "fromConfiguration": "androidTestImplementation"
     }
   ]
 }

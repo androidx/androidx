@@ -54,7 +54,6 @@ dependencies {
     testImplementation(libs.testExtJunit)
     testImplementation(libs.testCore)
     testImplementation(libs.testRunner)
-    testImplementation(libs.testRules)
 }
 
 android {

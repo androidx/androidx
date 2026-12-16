@@ -28,13 +28,6 @@
         "identifier": "com.google.truth:truth"
       },
       "fromConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.jetbrains.kotlin:kotlin-test"
-      },
-      "fromConfiguration": "testImplementation"
     }
   ]
 }

@@ -29,8 +29,6 @@ plugins {
 
 dependencies {
     implementation("androidx.annotation:annotation:1.8.1")
-
-    testImplementation(libs.kotlinTest)
 }
 
 android {

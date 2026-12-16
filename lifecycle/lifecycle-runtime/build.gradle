@@ -82,7 +82,6 @@ androidXMultiplatform {
             implementation(libs.junit)
             implementation(libs.truth)
             implementation(libs.testExtJunit)
-            implementation(libs.testCore)
             implementation(libs.testRunner)
             implementation(libs.kotlinCoroutinesTest)
         }
