@@ -1512,6 +1512,56 @@ public class WebSettingsCompat {
         return getAdapter(settings).getDownloadFaviconsEnabled();
     }
 
+    /**
+     * Sets whether the "Web search" item in the WebView's text selection menu sends the search
+     * to this app only.
+     * <p>
+     * By default, the item sends an {@link android.content.Intent#ACTION_WEB_SEARCH} intent to
+     * whichever app on the device handles web searches. When enabled, the intent is limited to
+     * this app's package, and the item is only shown if one of this app's activities handles
+     * {@link android.content.Intent#ACTION_WEB_SEARCH}. The selected text is in the
+     * {@link android.app.SearchManager#QUERY} extra.
+     * <p>
+     * The default value is {@code false}.
+     *
+     * @param settings The WebSettings object to update
+     * @param enabled Whether this app handles web searches from the text selection menu
+     *
+     * @throws UnsupportedOperationException if the
+     *     {@link WebViewFeature#WEB_SEARCH_HANDLED_BY_APP} feature is not supported.
+     *     This should be checked before use with {@link WebViewFeature#isFeatureSupported}.
+     */
+    @RequiresFeature(name = WebViewFeature.WEB_SEARCH_HANDLED_BY_APP,
+            enforcement = "androidx.webkit.WebViewFeature#isFeatureSupported")
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public static void setWebSearchHandledByApp(@NonNull WebSettings settings, boolean enabled) {
+        final ApiFeature.NoFramework feature = WebViewFeatureInternal.WEB_SEARCH_HANDLED_BY_APP;
+        if (!feature.isSupportedByWebView()) {
+            throw WebViewFeatureInternal.getUnsupportedOperationException();
+        }
+        getAdapter(settings).setWebSearchHandledByApp(enabled);
+    }
+
+    /**
+     * Returns whether the "Web search" item in the WebView's text selection menu sends the
+     * search to this app only.
+     *
+     * @throws UnsupportedOperationException if the
+     *     {@link WebViewFeature#WEB_SEARCH_HANDLED_BY_APP} feature is not supported.
+     *     This should be checked before use with {@link WebViewFeature#isFeatureSupported}.
+     * @see #setWebSearchHandledByApp(WebSettings, boolean)
+     */
+    @RequiresFeature(name = WebViewFeature.WEB_SEARCH_HANDLED_BY_APP,
+            enforcement = "androidx.webkit.WebViewFeature#isFeatureSupported")
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public static boolean isWebSearchHandledByApp(@NonNull WebSettings settings) {
+        final ApiFeature.NoFramework feature = WebViewFeatureInternal.WEB_SEARCH_HANDLED_BY_APP;
+        if (!feature.isSupportedByWebView()) {
+            throw WebViewFeatureInternal.getUnsupportedOperationException();
+        }
+        return getAdapter(settings).isWebSearchHandledByApp();
+    }
+
 
     private static WebSettingsAdapter getAdapter(WebSettings settings) {
         try {

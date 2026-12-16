@@ -449,6 +449,19 @@ public class WebSettingsCompatTest {
         Assert.assertNull(iconClient.waitForNextIcon());
     }
 
+    @Test
+    public void testWebSearchHandledByApp() {
+        WebkitUtils.checkFeature(WebViewFeature.WEB_SEARCH_HANDLED_BY_APP);
+        WebSettings settings = mWebViewOnUiThread.getSettings();
+        Assert.assertFalse(WebSettingsCompat.isWebSearchHandledByApp(settings));
+
+        WebSettingsCompat.setWebSearchHandledByApp(settings, true);
+        Assert.assertTrue(WebSettingsCompat.isWebSearchHandledByApp(settings));
+
+        WebSettingsCompat.setWebSearchHandledByApp(settings, false);
+        Assert.assertFalse(WebSettingsCompat.isWebSearchHandledByApp(settings));
+    }
+
     private void setCookieInterceptWebViewClient(String interceptUrl,
             BlockingQueue<Map<String, String>> interceptInfo) {
         mWebViewOnUiThread.setWebViewClient(

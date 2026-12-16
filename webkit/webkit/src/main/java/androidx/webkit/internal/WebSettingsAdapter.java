@@ -363,4 +363,20 @@ public class WebSettingsAdapter {
     public boolean getDownloadFaviconsEnabled() {
         return mBoundaryInterface.getDownloadFaviconsEnabled();
     }
+
+    /**
+     * Adapter method for
+     * {@link androidx.webkit.WebSettingsCompat#setWebSearchHandledByApp(WebSettings, boolean)}
+     */
+    public void setWebSearchHandledByApp(boolean enabled) {
+        mBoundaryInterface.setWebSearchHandledByApp(enabled);
+    }
+
+    /**
+     * Adapter method for
+     * {@link androidx.webkit.WebSettingsCompat#isWebSearchHandledByApp(WebSettings)}
+     */
+    public boolean isWebSearchHandledByApp() {
+        return mBoundaryInterface.isWebSearchHandledByApp();
+    }
 }
