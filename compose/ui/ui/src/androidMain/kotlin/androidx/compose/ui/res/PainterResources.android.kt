@@ -88,16 +88,22 @@ private fun loadVectorResource(
 ): ImageVector {
     val imageVectorCache = LocalImageVectorCache.current
     val key = ImageVectorCache.Key(theme, id)
-    var imageVectorEntry = imageVectorCache[key]
-    if (imageVectorEntry == null) {
+    var imageVector = imageVectorCache[key]
+    if (imageVector == null) {
         @Suppress("ResourceType") val parser = res.getXml(id)
         if (parser.seekToStartTag().name != "vector") {
             throw IllegalArgumentException(errorMessage)
         }
-        imageVectorEntry = loadVectorResourceInner(theme, res, parser, changingConfigurations)
-        imageVectorCache[key] = imageVectorEntry
+        imageVector =
+            loadVectorResourceIntoCache(
+                res,
+                parser,
+                changingConfigurations,
+                imageVectorCache,
+                key,
+            )
     }
-    return imageVectorEntry.imageVector
+    return imageVector
 }
 
 /**
