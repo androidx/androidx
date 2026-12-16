@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,10 +39,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.zIndex
 
 /**
@@ -83,24 +78,10 @@ public fun ModalNavigationDrawer(
     scrimBrush: Brush = SolidColor(LocalColorScheme.current.scrim.copy(alpha = 0.5f)),
     content: @Composable () -> Unit,
 ) {
-    val localDensity = LocalDensity.current
-    val closedDrawerWidth: MutableState<Dp?> = remember { mutableStateOf(null) }
-    val internalDrawerModifier =
-        Modifier.zIndex(Float.MAX_VALUE).onSizeChanged {
-            if (closedDrawerWidth.value == null && drawerState.currentValue == DrawerValue.Closed) {
-                with(localDensity) { closedDrawerWidth.value = it.width.toDp() }
-            }
-        }
-
     Box(modifier = modifier) {
         DrawerSheet(
-            modifier = internalDrawerModifier.align(Alignment.CenterStart),
+            modifier = Modifier.zIndex(Float.MAX_VALUE).align(Alignment.CenterStart),
             drawerState = drawerState,
-            sizeAnimationFinishedListener = { _, targetSize ->
-                if (drawerState.currentValue == DrawerValue.Closed) {
-                    with(localDensity) { closedDrawerWidth.value = targetSize.width.toDp() }
-                }
-            },
             content = drawerContent,
         )
 
@@ -205,7 +186,6 @@ public fun rememberDrawerState(initialValue: DrawerValue): DrawerState {
 private fun DrawerSheet(
     modifier: Modifier = Modifier,
     drawerState: DrawerState = remember { DrawerState() },
-    sizeAnimationFinishedListener: ((initialValue: IntSize, targetValue: IntSize) -> Unit)? = null,
     content: @Composable NavigationDrawerScope.(DrawerValue) -> Unit,
 ) {
     // indicates that the drawer has been set to its initial state and has grabbed focus if
@@ -223,7 +203,7 @@ private fun DrawerSheet(
 
     val internalModifier =
         Modifier.focusRequester(focusRequester)
-            .animateContentSize(finishedListener = sizeAnimationFinishedListener)
+            .animateContentSize()
             .fillMaxHeight()
             // adding passed-in modifier here to ensure animateContentSize is called before other
             // size based modifiers.
