@@ -21,6 +21,7 @@ import android.hardware.camera2.CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LE
 import android.hardware.camera2.CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_FULL
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.TotalCaptureResult
+import android.os.Build
 import android.os.Looper
 import android.util.Size
 import androidx.camera.camera2.pipe.CameraGraph
@@ -39,6 +40,7 @@ import androidx.camera.camera2.pipe.media.ImageReaderImageSource
 import androidx.camera.camera2.pipe.media.OutputImage
 import androidx.camera.camera2.pipe.testing.FakeCameraDeviceWrapper
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceListener
+import androidx.camera.camera2.pipe.testing.FakeCaptureSessionWrapper
 import androidx.camera.camera2.pipe.testing.FakeImage
 import androidx.camera.camera2.pipe.testing.FakeImageReader
 import androidx.camera.camera2.pipe.testing.FakeImageWriter
@@ -48,6 +50,9 @@ import androidx.camera.camera2.pipe.testing.FakeSurfaces
 import androidx.camera.camera2.pipe.testing.FakeThreads
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
 import androidx.camera.camera2.pipe.testing.RobolectricCameras
+import androidx.camera.common.CameraId
+import androidx.camera.common.Metadata
+import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -59,9 +64,16 @@ import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
 import org.robolectric.annotation.internal.DoNotInstrument
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.util.ReflectionHelpers
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricCameraPipeTestRunner::class)
@@ -133,8 +145,47 @@ internal class Camera2CaptureSequenceProcessorTest {
     private val fakeCameraDevice = FakeCameraDeviceWrapper(testCamera)
     private val fakeCaptureSessionWrapper = fakeCameraDevice.createFakeCaptureSession(null)
 
+    private val physicalCameraId5 = CameraId("5")
+    private val physicalCameraId6 = CameraId("6")
+    private val physicalStream5Config =
+        CameraStream.Config.create(
+            Size(1024, 768),
+            StreamFormat.RAW_PRIVATE,
+            camera = physicalCameraId5,
+        )
+    private val physicalStream6Config =
+        CameraStream.Config.create(
+            Size(1024, 768),
+            StreamFormat.RAW_PRIVATE,
+            camera = physicalCameraId6,
+        )
+    private val multiCameraGraphConfig =
+        CameraGraph.Config(
+            camera = testCamera.cameraId,
+            streams = listOf(stream1Config, physicalStream5Config, physicalStream6Config),
+        )
+    private val multiCameraStreamGraph =
+        StreamGraphImpl(
+            testCamera.metadata,
+            multiCameraGraphConfig,
+            mock(),
+            mock(),
+            MemoryEstimator.create(),
+        )
+    private val logicalStream = multiCameraStreamGraph[stream1Config]!!
+    private val physicalStream5 = multiCameraStreamGraph[physicalStream5Config]!!
+    private val physicalStream6 = multiCameraStreamGraph[physicalStream6Config]!!
+    private val physicalSurface5 =
+        fakeSurfaces.createFakeSurface(physicalStream5Config.outputs.first().size)
+    private val physicalSurface6 =
+        fakeSurfaces.createFakeSurface(physicalStream6Config.outputs.first().size)
+    private val testMetadataKey = Metadata.Key.create("test.physical.key", String::class.java)
+    private val testMetadataKey2 =
+        Metadata.Key.create("test.physical.key2", Int::class.javaObjectType)
+
     @After
     fun teardown() {
+        TestShadowCaptureRequestBuilder.reset()
         mainLooper.idle()
         RobolectricCameras.clear()
         fakeSurfaces.close()
@@ -890,6 +941,949 @@ internal class Camera2CaptureSequenceProcessorTest {
         } finally {
             releaseQueueLatch.countDown()
             executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun buildWithoutPhysicalParameters_usesSingleArgCreateCaptureRequest() = runTest {
+        val processor = createMultiCameraProcessor(FakeThreads.fromTestScope(this))
+
+        val sequence =
+            processor.build(
+                isRepeating = false,
+                requests = listOf(Request(listOf(logicalStream.id, physicalStream5.id))),
+                defaultParameters = emptyMap<Any, Any?>(),
+                defaultPhysicalParameters = emptyMap(),
+                graphParameters = emptyMap<Any, Any?>(),
+                graphPhysicalParameters = emptyMap(),
+                requiredParameters = emptyMap<Any, Any?>(),
+                requiredPhysicalParameters = emptyMap(),
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+
+        assertThat(sequence).isNotNull()
+        assertThat(fakeCameraDevice.lastPhysicalCameraIds).isEmpty()
+        assertThat(sequence!!.captureMetadataList[0].physicalParameters).isEmpty()
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.P])
+    fun buildWithPhysicalParameters_mergesFourLayersWithPrecedenceAnd3AGuard() = runTest {
+        val processor = createMultiCameraProcessor(FakeThreads.fromTestScope(this))
+
+        val sequence =
+            processor.build(
+                isRepeating = false,
+                requests =
+                    listOf(
+                        Request(
+                            streams = listOf(logicalStream.id, physicalStream5.id),
+                            physicalParameters =
+                                mapOf(
+                                    physicalCameraId5 to
+                                        mapOf(
+                                            CaptureRequest.EDGE_MODE to
+                                                CaptureRequest.EDGE_MODE_HIGH_QUALITY,
+                                            CaptureRequest.NOISE_REDUCTION_MODE to
+                                                CaptureRequest.NOISE_REDUCTION_MODE_FAST,
+                                            testMetadataKey to "request-value",
+                                        )
+                                ),
+                        )
+                    ),
+                defaultParameters = emptyMap<Any, Any?>(),
+                defaultPhysicalParameters =
+                    mapOf(
+                        physicalCameraId5 to
+                            mapOf(
+                                CaptureRequest.COLOR_CORRECTION_MODE to
+                                    CaptureRequest.COLOR_CORRECTION_MODE_FAST,
+                                CaptureRequest.EDGE_MODE to CaptureRequest.EDGE_MODE_OFF,
+                                CaptureRequest.CONTROL_AE_MODE to CaptureRequest.CONTROL_AE_MODE_ON,
+                                testMetadataKey to "default-value",
+                                testMetadataKey2 to 1,
+                            )
+                    ),
+                graphParameters = emptyMap<Any, Any?>(),
+                graphPhysicalParameters =
+                    mapOf(
+                        physicalCameraId5 to
+                            mapOf(
+                                CaptureRequest.COLOR_CORRECTION_MODE to
+                                    CaptureRequest.COLOR_CORRECTION_MODE_HIGH_QUALITY,
+                                CaptureRequest.EDGE_MODE to CaptureRequest.EDGE_MODE_FAST,
+                                testMetadataKey2 to 2,
+                            )
+                    ),
+                requiredParameters = emptyMap<Any, Any?>(),
+                requiredPhysicalParameters =
+                    mapOf(
+                        physicalCameraId5 to
+                            mapOf(
+                                CaptureRequest.NOISE_REDUCTION_MODE to
+                                    CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY,
+                                // Should NOT overwrite CONTROL_AE_MODE set in defaultPhysical.
+                                CaptureRequest.CONTROL_AE_MODE to
+                                    CaptureRequest.CONTROL_AE_MODE_ON_ALWAYS_FLASH,
+                                // Should apply CONTROL_AWB_MODE since not set in lower layers.
+                                CaptureRequest.CONTROL_AWB_MODE to
+                                    CaptureRequest.CONTROL_AWB_MODE_DAYLIGHT,
+                                testMetadataKey2 to 3,
+                            )
+                    ),
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+
+        assertThat(sequence).isNotNull()
+        assertThat(fakeCameraDevice.lastPhysicalCameraIds).containsExactly(physicalCameraId5)
+
+        val requestMetadata = sequence!!.captureMetadataList[0]
+        // graph overrides default
+        assertThat(requestMetadata[physicalCameraId5, CaptureRequest.COLOR_CORRECTION_MODE])
+            .isEqualTo(CaptureRequest.COLOR_CORRECTION_MODE_HIGH_QUALITY)
+        // request overrides default and graph
+        assertThat(requestMetadata[physicalCameraId5, CaptureRequest.EDGE_MODE])
+            .isEqualTo(CaptureRequest.EDGE_MODE_HIGH_QUALITY)
+        // required overrides request for non-3A keys
+        assertThat(requestMetadata[physicalCameraId5, CaptureRequest.NOISE_REDUCTION_MODE])
+            .isEqualTo(CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY)
+        // REQUEST_3A_KEYS guard protects lower-layer 3A key
+        assertThat(requestMetadata[physicalCameraId5, CaptureRequest.CONTROL_AE_MODE])
+            .isEqualTo(CaptureRequest.CONTROL_AE_MODE_ON)
+        // required applies 3A key when not set in lower layers
+        assertThat(requestMetadata[physicalCameraId5, CaptureRequest.CONTROL_AWB_MODE])
+            .isEqualTo(CaptureRequest.CONTROL_AWB_MODE_DAYLIGHT)
+        // Metadata.Key entries follow same precedence
+        assertThat(requestMetadata[physicalCameraId5, testMetadataKey]).isEqualTo("request-value")
+        assertThat(requestMetadata[physicalCameraId5, testMetadataKey2]).isEqualTo(3)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.P])
+    fun buildWithPhysicalParameters_logicalAndPhysicalCoexistOnSameKey() = runTest {
+        val processor = createMultiCameraProcessor(FakeThreads.fromTestScope(this))
+
+        val sequence =
+            processor.build(
+                isRepeating = false,
+                requests =
+                    listOf(
+                        Request(
+                            streams = listOf(logicalStream.id, physicalStream5.id),
+                            parameters =
+                                mapOf(
+                                    CaptureRequest.NOISE_REDUCTION_MODE to
+                                        CaptureRequest.NOISE_REDUCTION_MODE_FAST
+                                ),
+                            physicalParameters =
+                                mapOf(
+                                    physicalCameraId5 to
+                                        mapOf(
+                                            CaptureRequest.NOISE_REDUCTION_MODE to
+                                                CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY
+                                        )
+                                ),
+                        )
+                    ),
+                defaultParameters = emptyMap<Any, Any?>(),
+                defaultPhysicalParameters = emptyMap(),
+                graphParameters = emptyMap<Any, Any?>(),
+                graphPhysicalParameters = emptyMap(),
+                requiredParameters = emptyMap<Any, Any?>(),
+                requiredPhysicalParameters = emptyMap(),
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+
+        assertThat(sequence).isNotNull()
+        assertThat(fakeCameraDevice.lastPhysicalCameraIds).containsExactly(physicalCameraId5)
+        val requestMetadata = sequence!!.captureMetadataList[0]
+        assertThat(requestMetadata[CaptureRequest.NOISE_REDUCTION_MODE])
+            .isEqualTo(CaptureRequest.NOISE_REDUCTION_MODE_FAST)
+        assertThat(requestMetadata[physicalCameraId5, CaptureRequest.NOISE_REDUCTION_MODE])
+            .isEqualTo(CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.P])
+    fun buildWithPhysicalParameters_skipsUntargetedGraphPhysicalCameras() = runTest {
+        val processor = createMultiCameraProcessor(FakeThreads.fromTestScope(this))
+
+        val sequence =
+            processor.build(
+                isRepeating = false,
+                requests =
+                    listOf(
+                        Request(streams = listOf(logicalStream.id, physicalStream5.id)),
+                        Request(streams = listOf(logicalStream.id)),
+                    ),
+                defaultParameters = emptyMap<Any, Any?>(),
+                defaultPhysicalParameters =
+                    mapOf(
+                        physicalCameraId5 to
+                            mapOf(
+                                CaptureRequest.NOISE_REDUCTION_MODE to
+                                    CaptureRequest.NOISE_REDUCTION_MODE_FAST
+                            ),
+                        physicalCameraId6 to
+                            mapOf(
+                                CaptureRequest.NOISE_REDUCTION_MODE to
+                                    CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY
+                            ),
+                    ),
+                graphParameters = emptyMap<Any, Any?>(),
+                graphPhysicalParameters =
+                    mapOf(physicalCameraId6 to mapOf(testMetadataKey to "cam6-graph")),
+                requiredParameters = emptyMap<Any, Any?>(),
+                requiredPhysicalParameters =
+                    mapOf(
+                        physicalCameraId6 to
+                            mapOf(CaptureRequest.EDGE_MODE to CaptureRequest.EDGE_MODE_FAST)
+                    ),
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+
+        assertThat(sequence).isNotNull()
+        // First request targets logicalStream + physicalStream5 only.
+        val firstMetadata = sequence!!.captureMetadataList[0]
+        assertThat(firstMetadata.physicalParameters.keys).containsExactly(physicalCameraId5)
+        assertThat(firstMetadata[physicalCameraId5, CaptureRequest.NOISE_REDUCTION_MODE])
+            .isEqualTo(CaptureRequest.NOISE_REDUCTION_MODE_FAST)
+        assertThat(firstMetadata[physicalCameraId6, CaptureRequest.NOISE_REDUCTION_MODE]).isNull()
+
+        // Second request targets logicalStream only -> no physical cameras applied.
+        val secondMetadata = sequence.captureMetadataList[1]
+        assertThat(secondMetadata.physicalParameters).isEmpty()
+        assertThat(fakeCameraDevice.lastPhysicalCameraIds).isEmpty()
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.P])
+    fun buildWithPhysicalParameters_rejectsUntargetedExplicitRequestPhysicalCamera() = runTest {
+        val processor = createMultiCameraProcessor(FakeThreads.fromTestScope(this))
+
+        assertThrows<IllegalArgumentException> {
+            processor.build(
+                isRepeating = false,
+                requests =
+                    listOf(
+                        Request(
+                            streams = listOf(logicalStream.id, physicalStream5.id),
+                            physicalParameters =
+                                mapOf(
+                                    physicalCameraId6 to
+                                        mapOf(
+                                            CaptureRequest.NOISE_REDUCTION_MODE to
+                                                CaptureRequest.NOISE_REDUCTION_MODE_FAST
+                                        )
+                                ),
+                        )
+                    ),
+                defaultParameters = emptyMap<Any, Any?>(),
+                defaultPhysicalParameters = emptyMap(),
+                graphParameters = emptyMap<Any, Any?>(),
+                graphPhysicalParameters = emptyMap(),
+                requiredParameters = emptyMap<Any, Any?>(),
+                requiredPhysicalParameters = emptyMap(),
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+        }
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.P])
+    fun buildWithPhysicalParameters_rejectsLogicalCameraId() = runTest {
+        val processor = createMultiCameraProcessor(FakeThreads.fromTestScope(this))
+        val invalidMap =
+            mapOf(
+                testCamera.cameraId to
+                    mapOf<Any, Any?>(
+                        CaptureRequest.NOISE_REDUCTION_MODE to
+                            CaptureRequest.NOISE_REDUCTION_MODE_FAST
+                    )
+            )
+
+        assertThrows<IllegalArgumentException> {
+            processor.build(
+                isRepeating = false,
+                requests = listOf(Request(listOf(logicalStream.id, physicalStream5.id))),
+                defaultParameters = emptyMap<Any, Any?>(),
+                defaultPhysicalParameters = invalidMap,
+                graphParameters = emptyMap<Any, Any?>(),
+                graphPhysicalParameters = emptyMap(),
+                requiredParameters = emptyMap<Any, Any?>(),
+                requiredPhysicalParameters = emptyMap(),
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+        }
+
+        assertThrows<IllegalArgumentException> {
+            processor.build(
+                isRepeating = false,
+                requests = listOf(Request(listOf(logicalStream.id, physicalStream5.id))),
+                defaultParameters = emptyMap<Any, Any?>(),
+                defaultPhysicalParameters = emptyMap(),
+                graphParameters = emptyMap<Any, Any?>(),
+                graphPhysicalParameters = invalidMap,
+                requiredParameters = emptyMap<Any, Any?>(),
+                requiredPhysicalParameters = emptyMap(),
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+        }
+
+        assertThrows<IllegalArgumentException> {
+            processor.build(
+                isRepeating = false,
+                requests = listOf(Request(listOf(logicalStream.id, physicalStream5.id))),
+                defaultParameters = emptyMap<Any, Any?>(),
+                defaultPhysicalParameters = emptyMap(),
+                graphParameters = emptyMap<Any, Any?>(),
+                graphPhysicalParameters = emptyMap(),
+                requiredParameters = emptyMap<Any, Any?>(),
+                requiredPhysicalParameters = invalidMap,
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+        }
+
+        assertThrows<IllegalArgumentException> {
+            processor.build(
+                isRepeating = false,
+                requests =
+                    listOf(
+                        Request(
+                            streams = listOf(logicalStream.id, physicalStream5.id),
+                            physicalParameters = invalidMap,
+                        )
+                    ),
+                defaultParameters = emptyMap<Any, Any?>(),
+                defaultPhysicalParameters = emptyMap(),
+                graphParameters = emptyMap<Any, Any?>(),
+                graphPhysicalParameters = emptyMap(),
+                requiredParameters = emptyMap<Any, Any?>(),
+                requiredPhysicalParameters = emptyMap(),
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+        }
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.P])
+    fun buildWithPhysicalParameters_rejectsUnconfiguredPhysicalCameraId() = runTest {
+        val processor = createMultiCameraProcessor(FakeThreads.fromTestScope(this))
+        val unconfiguredCamera = CameraId("99")
+        val invalidMap =
+            mapOf(
+                unconfiguredCamera to
+                    mapOf<Any, Any?>(
+                        CaptureRequest.NOISE_REDUCTION_MODE to
+                            CaptureRequest.NOISE_REDUCTION_MODE_FAST
+                    )
+            )
+
+        assertThrows<IllegalArgumentException> {
+            processor.build(
+                isRepeating = false,
+                requests = listOf(Request(listOf(logicalStream.id, physicalStream5.id))),
+                defaultParameters = emptyMap<Any, Any?>(),
+                defaultPhysicalParameters = invalidMap,
+                graphParameters = emptyMap<Any, Any?>(),
+                graphPhysicalParameters = emptyMap(),
+                requiredParameters = emptyMap<Any, Any?>(),
+                requiredPhysicalParameters = emptyMap(),
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+        }
+
+        assertThrows<IllegalArgumentException> {
+            processor.build(
+                isRepeating = false,
+                requests =
+                    listOf(
+                        Request(
+                            streams = listOf(logicalStream.id, physicalStream5.id),
+                            physicalParameters = invalidMap,
+                        )
+                    ),
+                defaultParameters = emptyMap<Any, Any?>(),
+                defaultPhysicalParameters = emptyMap(),
+                graphParameters = emptyMap<Any, Any?>(),
+                graphPhysicalParameters = emptyMap(),
+                requiredParameters = emptyMap<Any, Any?>(),
+                requiredPhysicalParameters = emptyMap(),
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+        }
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.P])
+    fun buildWithPhysicalParameters_rejectsUnsupportedInnerKeyType() = runTest {
+        val processor = createMultiCameraProcessor(FakeThreads.fromTestScope(this))
+        val invalidKeyMap = mapOf(physicalCameraId5 to mapOf<Any, Any?>("invalid_key" to 123))
+
+        assertThrows<IllegalArgumentException> {
+            processor.build(
+                isRepeating = false,
+                requests = listOf(Request(listOf(logicalStream.id, physicalStream5.id))),
+                defaultParameters = emptyMap<Any, Any?>(),
+                defaultPhysicalParameters = invalidKeyMap,
+                graphParameters = emptyMap<Any, Any?>(),
+                graphPhysicalParameters = emptyMap(),
+                requiredParameters = emptyMap<Any, Any?>(),
+                requiredPhysicalParameters = emptyMap(),
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+        }
+
+        assertThrows<IllegalArgumentException> {
+            processor.build(
+                isRepeating = false,
+                requests =
+                    listOf(
+                        Request(
+                            streams = listOf(logicalStream.id, physicalStream5.id),
+                            physicalParameters = invalidKeyMap,
+                        )
+                    ),
+                defaultParameters = emptyMap<Any, Any?>(),
+                defaultPhysicalParameters = emptyMap(),
+                graphParameters = emptyMap<Any, Any?>(),
+                graphPhysicalParameters = emptyMap(),
+                requiredParameters = emptyMap<Any, Any?>(),
+                requiredPhysicalParameters = emptyMap(),
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+        }
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.P])
+    fun buildWithPhysicalParameters_metadataOnlyDoesNotUseMultiCameraBuilder() = runTest {
+        val processor = createMultiCameraProcessor(FakeThreads.fromTestScope(this))
+
+        val sequence =
+            processor.build(
+                isRepeating = false,
+                requests =
+                    listOf(
+                        Request(
+                            streams = listOf(logicalStream.id, physicalStream5.id),
+                            physicalParameters =
+                                mapOf(physicalCameraId5 to mapOf(testMetadataKey to "meta-only")),
+                        )
+                    ),
+                defaultParameters = emptyMap<Any, Any?>(),
+                defaultPhysicalParameters = emptyMap(),
+                graphParameters = emptyMap<Any, Any?>(),
+                graphPhysicalParameters = emptyMap(),
+                requiredParameters = emptyMap<Any, Any?>(),
+                requiredPhysicalParameters = emptyMap(),
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+
+        assertThat(sequence).isNotNull()
+        assertThat(fakeCameraDevice.lastPhysicalCameraIds).isEmpty()
+        val requestMetadata = sequence!!.captureMetadataList[0]
+        assertThat(requestMetadata[physicalCameraId5, testMetadataKey]).isEqualTo("meta-only")
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.P])
+    fun buildWithPhysicalParameters_explicitNullClearsLowerPrecedenceAndProtects3A() = runTest {
+        val processor = createMultiCameraProcessor(FakeThreads.fromTestScope(this))
+
+        val sequence =
+            processor.build(
+                isRepeating = false,
+                requests =
+                    listOf(
+                        Request(
+                            streams = listOf(logicalStream.id, physicalStream5.id),
+                            physicalParameters =
+                                mapOf(
+                                    physicalCameraId5 to
+                                        mapOf(
+                                            CaptureRequest.NOISE_REDUCTION_MODE to null,
+                                            CaptureRequest.CONTROL_AE_MODE to null,
+                                        )
+                                ),
+                        )
+                    ),
+                defaultParameters = emptyMap<Any, Any?>(),
+                defaultPhysicalParameters =
+                    mapOf(
+                        physicalCameraId5 to
+                            mapOf(
+                                CaptureRequest.NOISE_REDUCTION_MODE to
+                                    CaptureRequest.NOISE_REDUCTION_MODE_FAST,
+                                CaptureRequest.CONTROL_AE_MODE to CaptureRequest.CONTROL_AE_MODE_ON,
+                            )
+                    ),
+                graphParameters = emptyMap<Any, Any?>(),
+                graphPhysicalParameters = emptyMap(),
+                requiredParameters = emptyMap<Any, Any?>(),
+                requiredPhysicalParameters =
+                    mapOf(
+                        physicalCameraId5 to
+                            mapOf(
+                                CaptureRequest.CONTROL_AE_MODE to
+                                    CaptureRequest.CONTROL_AE_MODE_ON_ALWAYS_FLASH
+                            )
+                    ),
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+
+        assertThat(sequence).isNotNull()
+        assertThat(fakeCameraDevice.lastPhysicalCameraIds).containsExactly(physicalCameraId5)
+        val requestMetadata = sequence!!.captureMetadataList[0]
+        assertThat(requestMetadata.physicalParameters[physicalCameraId5])
+            .containsKey(CaptureRequest.NOISE_REDUCTION_MODE)
+        assertThat(requestMetadata[physicalCameraId5, CaptureRequest.NOISE_REDUCTION_MODE]).isNull()
+        assertThat(requestMetadata.physicalParameters[physicalCameraId5])
+            .containsKey(CaptureRequest.CONTROL_AE_MODE)
+        assertThat(requestMetadata[physicalCameraId5, CaptureRequest.CONTROL_AE_MODE]).isNull()
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.P])
+    fun buildWithPhysicalParameters_reprocessingRequest_ignoresCaptureKeysAndKeepsMetadata() =
+        runTest {
+            val fakeImageWriter = FakeImageWriter()
+            val processor =
+                createMultiCameraProcessor(
+                    FakeThreads.fromTestScope(this),
+                    imageWriter = fakeImageWriter,
+                )
+            val inputImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, timestamp = 4_000L)
+            val inputFrameInfo =
+                AndroidFrameInfo(
+                    mock<TotalCaptureResult>(),
+                    testCamera.cameraId,
+                    FakeRequestMetadata(),
+                )
+            val reprocessingRequest =
+                Request(
+                    streams = listOf(logicalStream.id, physicalStream5.id),
+                    physicalParameters =
+                        mapOf(
+                            physicalCameraId5 to
+                                mapOf(
+                                    CaptureRequest.NOISE_REDUCTION_MODE to
+                                        CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY,
+                                    testMetadataKey to "reprocess-meta",
+                                )
+                        ),
+                    inputRequest = InputRequest(inputImage, inputFrameInfo),
+                )
+
+            val sequence =
+                processor.build(
+                    isRepeating = false,
+                    requests = listOf(reprocessingRequest),
+                    defaultParameters = emptyMap<Any, Any?>(),
+                    defaultPhysicalParameters = emptyMap(),
+                    graphParameters = emptyMap<Any, Any?>(),
+                    graphPhysicalParameters = emptyMap(),
+                    requiredParameters = emptyMap<Any, Any?>(),
+                    requiredPhysicalParameters = emptyMap(),
+                    sequenceListener = FakeCaptureSequenceListener(),
+                    listeners = emptyList(),
+                )
+
+            assertThat(sequence).isNotNull()
+            assertThat(fakeCameraDevice.lastPhysicalCameraIds).isEmpty()
+            val requestMetadata = sequence!!.captureMetadataList[0]
+            assertThat(requestMetadata[physicalCameraId5, CaptureRequest.NOISE_REDUCTION_MODE])
+                .isNull()
+            assertThat(requestMetadata[physicalCameraId5, testMetadataKey])
+                .isEqualTo("reprocess-meta")
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.O_MR1])
+    fun buildWithPhysicalParameters_preApi28_ignoresCaptureKeysAndKeepsMetadata() = runTest {
+        val processor = createMultiCameraProcessor(FakeThreads.fromTestScope(this))
+
+        val sequence =
+            processor.build(
+                isRepeating = false,
+                requests =
+                    listOf(
+                        Request(
+                            streams = listOf(logicalStream.id, physicalStream5.id),
+                            physicalParameters =
+                                mapOf(
+                                    physicalCameraId5 to
+                                        mapOf(
+                                            CaptureRequest.NOISE_REDUCTION_MODE to
+                                                CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY,
+                                            testMetadataKey to "pre-p-meta",
+                                        )
+                                ),
+                        )
+                    ),
+                defaultParameters = emptyMap<Any, Any?>(),
+                defaultPhysicalParameters = emptyMap(),
+                graphParameters = emptyMap<Any, Any?>(),
+                graphPhysicalParameters = emptyMap(),
+                requiredParameters = emptyMap<Any, Any?>(),
+                requiredPhysicalParameters = emptyMap(),
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+
+        assertThat(sequence).isNotNull()
+        assertThat(fakeCameraDevice.lastPhysicalCameraIds).isEmpty()
+        val requestMetadata = sequence!!.captureMetadataList[0]
+        assertThat(requestMetadata[physicalCameraId5, CaptureRequest.NOISE_REDUCTION_MODE]).isNull()
+        assertThat(requestMetadata[physicalCameraId5, testMetadataKey]).isEqualTo("pre-p-meta")
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.P], shadows = [TestShadowCaptureRequestBuilder::class])
+    fun buildWithPhysicalParameters_writesLogicalBeforePhysicalAndSkipsMetadataKeys() = runTest {
+        TestShadowCaptureRequestBuilder.reset()
+        val mockDevice: CameraDeviceWrapper = mock()
+        whenever(mockDevice.cameraId).thenReturn(testCamera.cameraId)
+        val realBuilder = fakeCameraDevice.fakeCamera.cameraDevice.createCaptureRequest(1)
+        whenever(mockDevice.createCaptureRequest(RequestTemplate(1), setOf(physicalCameraId5)))
+            .thenReturn(realBuilder)
+        val mockSession = FakeCaptureSessionWrapper(mockDevice)
+        val processor =
+            createMultiCameraProcessor(FakeThreads.fromTestScope(this), session = mockSession)
+
+        val sequence =
+            processor.build(
+                isRepeating = false,
+                requests =
+                    listOf(
+                        Request(
+                            streams = listOf(logicalStream.id, physicalStream5.id),
+                            parameters =
+                                mapOf(
+                                    CaptureRequest.NOISE_REDUCTION_MODE to
+                                        CaptureRequest.NOISE_REDUCTION_MODE_FAST
+                                ),
+                            physicalParameters =
+                                mapOf(
+                                    physicalCameraId5 to
+                                        mapOf(
+                                            CaptureRequest.NOISE_REDUCTION_MODE to
+                                                CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY,
+                                            CaptureRequest.COLOR_CORRECTION_MODE to null,
+                                            testMetadataKey to "meta-value",
+                                        )
+                                ),
+                        )
+                    ),
+                defaultParameters = emptyMap<Any, Any?>(),
+                defaultPhysicalParameters = emptyMap(),
+                graphParameters = emptyMap<Any, Any?>(),
+                graphPhysicalParameters = emptyMap(),
+                requiredParameters = emptyMap<Any, Any?>(),
+                requiredPhysicalParameters = emptyMap(),
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+
+        assertThat(sequence).isNotNull()
+        verify(mockDevice).createCaptureRequest(RequestTemplate(1), setOf(physicalCameraId5))
+        assertThat(TestShadowCaptureRequestBuilder.recordedCalls)
+            .containsExactly(
+                TestShadowCaptureRequestBuilder.RecordedCall.Logical(
+                    CaptureRequest.NOISE_REDUCTION_MODE,
+                    CaptureRequest.NOISE_REDUCTION_MODE_FAST,
+                ),
+                TestShadowCaptureRequestBuilder.RecordedCall.Physical(
+                    CaptureRequest.NOISE_REDUCTION_MODE,
+                    CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY,
+                    "5",
+                ),
+                TestShadowCaptureRequestBuilder.RecordedCall.Physical(
+                    CaptureRequest.COLOR_CORRECTION_MODE,
+                    null,
+                    "5",
+                ),
+            )
+            .inOrder()
+
+        val requestMetadata = sequence!!.captureMetadataList[0]
+        assertThat(requestMetadata.physicalParameters[physicalCameraId5])
+            .containsEntry(testMetadataKey, "meta-value")
+        assertThat(requestMetadata[physicalCameraId5, testMetadataKey]).isEqualTo("meta-value")
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.P], shadows = [TestShadowCaptureRequestBuilder::class])
+    fun buildWithPhysicalParameters_catchesIllegalArgumentExceptionFromSetPhysicalCameraKey() =
+        runTest {
+            TestShadowCaptureRequestBuilder.reset()
+            TestShadowCaptureRequestBuilder.keyToThrow = CaptureRequest.EDGE_MODE
+            val mockDevice: CameraDeviceWrapper = mock()
+            whenever(mockDevice.cameraId).thenReturn(testCamera.cameraId)
+            val realBuilder = fakeCameraDevice.fakeCamera.cameraDevice.createCaptureRequest(1)
+            whenever(mockDevice.createCaptureRequest(RequestTemplate(1), setOf(physicalCameraId5)))
+                .thenReturn(realBuilder)
+            val mockSession = FakeCaptureSessionWrapper(mockDevice)
+            val processor =
+                createMultiCameraProcessor(FakeThreads.fromTestScope(this), session = mockSession)
+
+            val sequence =
+                processor.build(
+                    isRepeating = false,
+                    requests =
+                        listOf(
+                            Request(
+                                streams = listOf(logicalStream.id, physicalStream5.id),
+                                physicalParameters =
+                                    mapOf(
+                                        physicalCameraId5 to
+                                            mapOf(
+                                                CaptureRequest.EDGE_MODE to
+                                                    CaptureRequest.EDGE_MODE_FAST,
+                                                CaptureRequest.NOISE_REDUCTION_MODE to
+                                                    CaptureRequest
+                                                        .NOISE_REDUCTION_MODE_HIGH_QUALITY,
+                                            )
+                                    ),
+                            )
+                        ),
+                    defaultParameters = emptyMap<Any, Any?>(),
+                    defaultPhysicalParameters = emptyMap(),
+                    graphParameters = emptyMap<Any, Any?>(),
+                    graphPhysicalParameters = emptyMap(),
+                    requiredParameters = emptyMap<Any, Any?>(),
+                    requiredPhysicalParameters = emptyMap(),
+                    sequenceListener = FakeCaptureSequenceListener(),
+                    listeners = emptyList(),
+                )
+
+            assertThat(sequence).isNotNull()
+            assertThat(sequence!!.captureMetadataList).hasSize(1)
+            assertThat(TestShadowCaptureRequestBuilder.recordedCalls)
+                .containsExactly(
+                    TestShadowCaptureRequestBuilder.RecordedCall.Physical(
+                        CaptureRequest.EDGE_MODE,
+                        CaptureRequest.EDGE_MODE_FAST,
+                        "5",
+                    ),
+                    TestShadowCaptureRequestBuilder.RecordedCall.Physical(
+                        CaptureRequest.NOISE_REDUCTION_MODE,
+                        CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY,
+                        "5",
+                    ),
+                )
+                .inOrder()
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.P])
+    fun buildWithPhysicalParameters_rejectsEmptyInnerMapForUnconfiguredPhysicalCameraId() =
+        runTest {
+            val processor = createMultiCameraProcessor(FakeThreads.fromTestScope(this))
+            val unconfiguredEmptyMap = mapOf(CameraId("99") to emptyMap<Any, Any?>())
+
+            assertThrows<IllegalArgumentException> {
+                processor.build(
+                    isRepeating = false,
+                    requests = listOf(Request(listOf(logicalStream.id, physicalStream5.id))),
+                    defaultParameters = emptyMap<Any, Any?>(),
+                    defaultPhysicalParameters = unconfiguredEmptyMap,
+                    graphParameters = emptyMap<Any, Any?>(),
+                    graphPhysicalParameters = emptyMap(),
+                    requiredParameters = emptyMap<Any, Any?>(),
+                    requiredPhysicalParameters = emptyMap(),
+                    sequenceListener = FakeCaptureSequenceListener(),
+                    listeners = emptyList(),
+                )
+            }
+
+            assertThrows<IllegalArgumentException> {
+                processor.build(
+                    isRepeating = false,
+                    requests = listOf(Request(listOf(logicalStream.id, physicalStream5.id))),
+                    defaultParameters = emptyMap<Any, Any?>(),
+                    defaultPhysicalParameters = emptyMap(),
+                    graphParameters = emptyMap<Any, Any?>(),
+                    graphPhysicalParameters = unconfiguredEmptyMap,
+                    requiredParameters = emptyMap<Any, Any?>(),
+                    requiredPhysicalParameters = emptyMap(),
+                    sequenceListener = FakeCaptureSequenceListener(),
+                    listeners = emptyList(),
+                )
+            }
+
+            assertThrows<IllegalArgumentException> {
+                processor.build(
+                    isRepeating = false,
+                    requests = listOf(Request(listOf(logicalStream.id, physicalStream5.id))),
+                    defaultParameters = emptyMap<Any, Any?>(),
+                    defaultPhysicalParameters = emptyMap(),
+                    graphParameters = emptyMap<Any, Any?>(),
+                    graphPhysicalParameters = emptyMap(),
+                    requiredParameters = emptyMap<Any, Any?>(),
+                    requiredPhysicalParameters = unconfiguredEmptyMap,
+                    sequenceListener = FakeCaptureSequenceListener(),
+                    listeners = emptyList(),
+                )
+            }
+
+            assertThrows<IllegalArgumentException> {
+                processor.build(
+                    isRepeating = false,
+                    requests =
+                        listOf(
+                            Request(
+                                streams = listOf(logicalStream.id, physicalStream5.id),
+                                physicalParameters = unconfiguredEmptyMap,
+                            )
+                        ),
+                    defaultParameters = emptyMap<Any, Any?>(),
+                    defaultPhysicalParameters = emptyMap(),
+                    graphParameters = emptyMap<Any, Any?>(),
+                    graphPhysicalParameters = emptyMap(),
+                    requiredParameters = emptyMap<Any, Any?>(),
+                    requiredPhysicalParameters = emptyMap(),
+                    sequenceListener = FakeCaptureSequenceListener(),
+                    listeners = emptyList(),
+                )
+            }
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.P])
+    fun buildWithPhysicalParameters_whenCreateCaptureRequestReturnsNull_returnsNull() = runTest {
+        val mockDevice: CameraDeviceWrapper = mock()
+        whenever(mockDevice.cameraId).thenReturn(testCamera.cameraId)
+        whenever(mockDevice.createCaptureRequest(RequestTemplate(1), setOf(physicalCameraId5)))
+            .thenReturn(null)
+        val mockSession = FakeCaptureSessionWrapper(mockDevice)
+        val processor =
+            createMultiCameraProcessor(FakeThreads.fromTestScope(this), session = mockSession)
+
+        val sequence =
+            processor.build(
+                isRepeating = false,
+                requests =
+                    listOf(
+                        Request(
+                            streams = listOf(logicalStream.id, physicalStream5.id),
+                            physicalParameters =
+                                mapOf(
+                                    physicalCameraId5 to
+                                        mapOf(
+                                            CaptureRequest.NOISE_REDUCTION_MODE to
+                                                CaptureRequest.NOISE_REDUCTION_MODE_FAST
+                                        )
+                                ),
+                        )
+                    ),
+                defaultParameters = emptyMap<Any, Any?>(),
+                defaultPhysicalParameters = emptyMap(),
+                graphParameters = emptyMap<Any, Any?>(),
+                graphPhysicalParameters = emptyMap(),
+                requiredParameters = emptyMap<Any, Any?>(),
+                requiredPhysicalParameters = emptyMap(),
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+
+        assertThat(sequence).isNull()
+        verify(mockDevice).createCaptureRequest(RequestTemplate(1), setOf(physicalCameraId5))
+    }
+
+    private fun createMultiCameraProcessor(
+        threads: androidx.camera.camera2.pipe.core.Threads,
+        imageWriter: FakeImageWriter? = null,
+        session: FakeCaptureSessionWrapper = fakeCaptureSessionWrapper,
+    ): Camera2CaptureSequenceProcessor =
+        Camera2CaptureSequenceProcessor(
+            session,
+            threads,
+            RequestTemplate(1),
+            mapOf(
+                logicalStream.id to surface1,
+                physicalStream5.id to physicalSurface5,
+                physicalStream6.id to physicalSurface6,
+            ),
+            mapOf(
+                logicalStream.outputs.single().id to surface1,
+                physicalStream5.outputs.single().id to physicalSurface5,
+                physicalStream6.outputs.single().id to physicalSurface6,
+            ),
+            multiCameraStreamGraph,
+            StrictMode(true),
+            imageWriter = imageWriter,
+        )
+}
+
+@Implements(CaptureRequest.Builder::class)
+class TestShadowCaptureRequestBuilder {
+    @RealObject private lateinit var realBuilder: CaptureRequest.Builder
+
+    @Implementation
+    protected fun <T> set(key: CaptureRequest.Key<T>, value: T?) {
+        recordedCalls.add(RecordedCall.Logical(key, value))
+        Shadow.directlyOn<Any?, CaptureRequest.Builder>(
+            realBuilder,
+            CaptureRequest.Builder::class.java,
+            "set",
+            ReflectionHelpers.ClassParameter.from(CaptureRequest.Key::class.java, key),
+            ReflectionHelpers.ClassParameter.from(Any::class.java, value),
+        )
+    }
+
+    @Implementation(minSdk = Build.VERSION_CODES.P)
+    protected fun <T> setPhysicalCameraKey(
+        key: CaptureRequest.Key<T>,
+        value: T?,
+        physicalCameraId: String,
+    ): CaptureRequest.Builder {
+        recordedCalls.add(RecordedCall.Physical(key, value, physicalCameraId))
+        if (key == keyToThrow) {
+            throw IllegalArgumentException("Unsupported physical key")
+        }
+        return Shadow.directlyOn(
+            realBuilder,
+            CaptureRequest.Builder::class.java,
+            "setPhysicalCameraKey",
+            ReflectionHelpers.ClassParameter.from(CaptureRequest.Key::class.java, key),
+            ReflectionHelpers.ClassParameter.from(Any::class.java, value),
+            ReflectionHelpers.ClassParameter.from(String::class.java, physicalCameraId),
+        )
+    }
+
+    sealed interface RecordedCall {
+        data class Logical(val key: CaptureRequest.Key<*>, val value: Any?) : RecordedCall
+
+        data class Physical(
+            val key: CaptureRequest.Key<*>,
+            val value: Any?,
+            val physicalCameraId: String,
+        ) : RecordedCall
+    }
+
+    companion object {
+        val recordedCalls: MutableList<RecordedCall> = mutableListOf()
+        var keyToThrow: CaptureRequest.Key<*>? = null
+
+        fun reset() {
+            recordedCalls.clear()
+            keyToThrow = null
         }
     }
 }

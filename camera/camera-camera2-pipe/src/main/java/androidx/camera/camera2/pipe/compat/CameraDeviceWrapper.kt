@@ -53,6 +53,12 @@ internal interface CameraDeviceWrapper : UnsafeWrapper, AudioRestrictionControll
     /** @see CameraDevice.createCaptureRequest */
     fun createCaptureRequest(template: RequestTemplate): CaptureRequest.Builder?
 
+    /** @see CameraDevice.createCaptureRequest */
+    fun createCaptureRequest(
+        template: RequestTemplate,
+        physicalCameraIds: Set<CameraId>,
+    ): CaptureRequest.Builder? = createCaptureRequest(template)
+
     /** @see CameraDevice.createReprocessCaptureRequest */
     fun createReprocessCaptureRequest(inputResult: TotalCaptureResult): CaptureRequest.Builder?
 
@@ -475,6 +481,29 @@ internal class AndroidCameraDevice(
             cameraDevice.createCaptureRequest(template.value)
         }
 
+    override fun createCaptureRequest(
+        template: RequestTemplate,
+        physicalCameraIds: Set<CameraId>,
+    ): CaptureRequest.Builder? {
+        if (physicalCameraIds.isEmpty()) {
+            return createCaptureRequest(template)
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            Log.warn {
+                "Physical camera capture requests require API 28+. Ignoring physical camera IDs " +
+                    "$physicalCameraIds on API ${Build.VERSION.SDK_INT}."
+            }
+            return createCaptureRequest(template)
+        }
+        return instrumentAndCatch("createCaptureRequest") {
+            Api28Compat.createCaptureRequest(
+                cameraDevice,
+                template.value,
+                physicalCameraIds.mapTo(mutableSetOf()) { it.value },
+            )
+        }
+    }
+
     override fun createReprocessCaptureRequest(
         inputResult: TotalCaptureResult
     ): CaptureRequest.Builder? =
@@ -675,6 +704,19 @@ internal class VirtualAndroidCameraDevice(internal val androidCameraDevice: Andr
                 null
             } else {
                 androidCameraDevice.createCaptureRequest(template)
+            }
+        }
+
+    override fun createCaptureRequest(
+        template: RequestTemplate,
+        physicalCameraIds: Set<CameraId>,
+    ) =
+        synchronized(lock) {
+            if (disconnected) {
+                Log.warn { "createCaptureRequest failed: Virtual device disconnected" }
+                null
+            } else {
+                androidCameraDevice.createCaptureRequest(template, physicalCameraIds)
             }
         }
 
