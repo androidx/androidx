@@ -17,8 +17,12 @@
 package androidx.web.testapp
 
 import android.os.Bundle
+import android.view.View
+import android.webkit.WebChromeClient
+import android.webkit.WebChromeClient.CustomViewCallback
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,11 +38,13 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.web.WebContent
 import androidx.web.WebFeature
 import androidx.web.compose.WebSurface
@@ -73,6 +79,14 @@ fun AppContent() {
     val urlInputState = rememberTextFieldState(INITIAL_URL)
     var pendingUrl by retain { mutableStateOf<String?>(null) }
     var showWebView by rememberSaveable { mutableStateOf(true) }
+    var fullscreen by remember { mutableStateOf<Pair<View, CustomViewCallback>?>(null) }
+
+    val shownFullscreen = fullscreen
+    if (shownFullscreen != null) {
+        BackHandler { shownFullscreen.second.onCustomViewHidden() }
+        AndroidView(factory = { shownFullscreen.first }, modifier = Modifier.fillMaxSize())
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -109,6 +123,19 @@ fun AppContent() {
                     WebViewBridge(context).apply {
                         settings.javaScriptEnabled = true
                         webViewClient = WebViewClient()
+                        webChromeClient =
+                            object : WebChromeClient() {
+                                override fun onShowCustomView(
+                                    view: View,
+                                    callback: CustomViewCallback,
+                                ) {
+                                    fullscreen = view to callback
+                                }
+
+                                override fun onHideCustomView() {
+                                    fullscreen = null
+                                }
+                            }
                     }
                 },
                 bridgeUpdate = { bridge ->

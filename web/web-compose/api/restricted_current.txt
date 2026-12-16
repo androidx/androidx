@@ -165,8 +165,6 @@ package androidx.web.compose {
     method @Deprecated @RequiresApi(29) public void setVerticalScrollbarThumbDrawable(android.graphics.drawable.Drawable? drawable);
     method @Deprecated @RequiresApi(29) public void setVerticalScrollbarTrackDrawable(android.graphics.drawable.Drawable? drawable);
     method @Deprecated public void setVisibility(int visibility);
-    method @Deprecated public void setWebChromeClient(android.webkit.WebChromeClient? client);
-    method public void setWebChromeClient(androidx.web.compose.WebChromeClientBridge? client);
     method @Deprecated @RequiresApi(30) public void setWindowInsetsAnimationCallback(android.view.WindowInsetsAnimation.Callback? callback);
     method @Deprecated public void setX(float x);
     method @Deprecated public void setY(float y);

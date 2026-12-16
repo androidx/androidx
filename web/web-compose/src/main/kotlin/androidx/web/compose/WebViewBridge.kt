@@ -35,7 +35,6 @@ import android.view.ViewOutlineProvider
 import android.view.ViewPropertyAnimator
 import android.view.WindowInsetsAnimation
 import android.view.animation.Animation
-import android.webkit.WebChromeClient
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.Modifier
 import androidx.web.WebContent
@@ -62,22 +61,6 @@ public open class WebViewBridge : WebContentView {
         // WebSurface reads this to decide whether the page takes part in nested scrolling, see
         // setNestedScrollingEnabled. Views have it off unless they turn it on, and WebView doesn't.
         super.setNestedScrollingEnabled(true)
-    }
-
-    /**
-     * Sets the [WebChromeClientBridge] that will receive notifications and requests from this
-     * [WebViewBridge].
-     */
-    public open fun setWebChromeClient(client: WebChromeClientBridge?) {
-        super.setWebChromeClient(client)
-    }
-
-    @Deprecated(
-        message = "Use WebChromeClientBridge instead of WebChromeClient with WebViewBridge.",
-        level = DeprecationLevel.WARNING,
-    )
-    override fun setWebChromeClient(client: WebChromeClient?) {
-        super.setWebChromeClient(client)
     }
 
     // =========================================================================================

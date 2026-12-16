@@ -2319,7 +2319,6 @@ class WebSurfaceTest {
     }
 
     @Test
-    @Suppress("DEPRECATION") // setWebChromeClient
     fun testPageGoesFullscreenInCustomViewAndBack() {
         var customView by mutableStateOf<Pair<View, CustomViewCallback>?>(null)
         lateinit var bridge: WebViewBridge
@@ -2332,7 +2331,7 @@ class WebSurfaceTest {
                     bridgeFactory = { context ->
                         WebViewBridge(context).apply {
                             bridge = this
-                            setWebChromeClient(
+                            webChromeClient =
                                 object : WebChromeClient() {
                                     override fun onShowCustomView(
                                         view: View,
@@ -2345,7 +2344,6 @@ class WebSurfaceTest {
                                         customView = null
                                     }
                                 }
-                            )
                         }
                     },
                 )
