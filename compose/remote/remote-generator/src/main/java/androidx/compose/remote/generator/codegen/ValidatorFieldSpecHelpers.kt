@@ -22,6 +22,8 @@ import androidx.compose.remote.generator.SchemaExpandedField
 import androidx.compose.remote.generator.SchemaField
 import androidx.compose.remote.generator.SchemaFieldValidation
 import androidx.compose.remote.generator.SchemaIdUse
+import androidx.compose.remote.generator.SchemaOperation
+import androidx.compose.remote.generator.SchemaSparseParam
 import androidx.compose.remote.generator.SchemaValidatorBitRange
 import androidx.compose.remote.generator.VALID_ID_ENCODINGS
 import androidx.compose.remote.generator.VALID_ID_KINDS
@@ -36,8 +38,8 @@ import com.squareup.kotlinpoet.CodeBlock
 
 /**
  * Formats field-level validator specification fragments (bit ranges, ID uses, limits, counts,
- * nested content, expanded conditional fields, and paint-operation IDs) for
- * [KotlinValidatorTablesGenerator].
+ * nested content, expanded conditional fields, paint-operation IDs, and sparse parameter blocks)
+ * for [KotlinValidatorTablesGenerator].
  */
 internal class ValidatorFieldSpecHelpers(
     private val schema: OperationSchema,
@@ -223,6 +225,219 @@ internal class ValidatorFieldSpecHelpers(
         body.addStatement("),")
         body.unindent()
         body.addStatement(")")
+    }
+
+    /**
+     * Emits `structs("parameters")` grouping sparse tagged params by key, ID, scalar, and array.
+     */
+    fun emitSparseParameters(
+        body: CodeBlock.Builder,
+        op: SchemaOperation,
+        params: List<SchemaSparseParam>,
+    ) {
+        val countExpr =
+            resolvePrefixCountExpr(
+                lengthType = op.sparseCountType ?: "ushort",
+                context = "sparseCountType on operation '${op.name}'",
+            )
+        check(params.isNotEmpty()) {
+            "Sparse parameters on operation '${op.name}' must not be empty"
+        }
+        val keyFn =
+            when (op.sparseKeyType) {
+                null,
+                "ubyte" -> "byte"
+                "int" -> "int"
+                else ->
+                    error(
+                        "Unsupported sparseKeyType '${op.sparseKeyType}' on operation '${op.name}': " +
+                            "FieldListBuilder only supports requiredValues on unsigned byte (ubyte) and int keys"
+                    )
+            }
+        val ids = params.map { it.id }.sorted()
+        check(ids.distinct().size == ids.size) {
+            "Duplicate sparse parameter IDs on operation '${op.name}': $ids"
+        }
+        if (keyFn == "byte") {
+            check(ids.first() in 0..0xFF && ids.last() in 0..0xFF) {
+                "Unsigned byte sparse parameter IDs on operation '${op.name}' must be in 0..255, " +
+                    "found $ids"
+            }
+        }
+        val domainExpr =
+            if (
+                ids.size > 1 && ids.last().toLong() - ids.first().toLong() + 1L == ids.size.toLong()
+            ) {
+                "ValueDomain.range(${ids.first()}..${ids.last()})"
+            } else {
+                "ValueDomain.of(${ids.joinToString(", ")})"
+            }
+
+        body.beginControlFlow("structs(%S, limit = null, count = %L)", "parameters", countExpr)
+        body.addStatement("%L(%S, requiredValues = %L)", keyFn, "id", domainExpr)
+
+        val plainIntIds = mutableListOf<Int>()
+        val plainFloatOrIdIds = mutableListOf<Int>()
+        val plainFloatIds = mutableListOf<Int>()
+        val plainBoolIds = mutableListOf<Int>()
+        val idParams = mutableListOf<SchemaSparseParam>()
+        val arrayParams = mutableListOf<SchemaSparseParam>()
+
+        for (sp in params.sortedBy { it.id }) {
+            val spVal = sp.validation
+            val explicitNone = spVal?.idUse?.role == "NONE"
+            val hasExplicitIdUse = spVal?.idUse != null && !explicitNone
+            val hasId = !explicitNone && !sp.ignored && (spVal?.idUse != null || sp.role != null)
+            when {
+                sp.type.endsWith("[]") -> {
+                    check(!hasExplicitIdUse && !hasId && spVal?.readerIdCall == null) {
+                        "Sparse array param '${sp.name}' on '${op.name}' does not support " +
+                            "ID role, idUse, or readerIdCall"
+                    }
+                    arrayParams.add(sp)
+                }
+                sp.ignored && hasExplicitIdUse ->
+                    error(
+                        "Ignored sparse param '${sp.name}' on '${op.name}' cannot specify " +
+                            "non-NONE validation.idUse"
+                    )
+                hasId -> {
+                    check(sp.type == "int" || sp.type == "color" || sp.type == "int_id") {
+                        "Sparse ID param '${sp.name}' on '${op.name}' has unsupported wire type " +
+                            "'${sp.type}' (expected int/color/int_id)"
+                    }
+                    check(spVal?.limit == null || spVal.limit == "NONE") {
+                        "Sparse scalar param '${sp.name}' on '${op.name}' does not support " +
+                            "limit '${spVal?.limit}'"
+                    }
+                    idParams.add(sp)
+                }
+                sp.type == "int" ||
+                    sp.type == "color" ||
+                    sp.type == "int_id" ||
+                    sp.type == "float_or_id" ||
+                    sp.type == "float" ||
+                    sp.type == "boolean" -> {
+                    check(spVal?.limit == null || spVal.limit == "NONE") {
+                        "Sparse scalar param '${sp.name}' on '${op.name}' does not support " +
+                            "limit '${spVal?.limit}'"
+                    }
+                    check(spVal?.readerIdCall == null || spVal.readerIdCall == "NONE") {
+                        "Plain sparse scalar param '${sp.name}' on '${op.name}' does not support " +
+                            "readerIdCall '${spVal?.readerIdCall}'"
+                    }
+                    when (sp.type) {
+                        "int",
+                        "color",
+                        "int_id" -> plainIntIds.add(sp.id)
+                        "float_or_id" ->
+                            if (sp.ignored) plainFloatIds.add(sp.id)
+                            else plainFloatOrIdIds.add(sp.id)
+                        "float" -> plainFloatIds.add(sp.id)
+                        "boolean" -> plainBoolIds.add(sp.id)
+                    }
+                }
+                else ->
+                    error(
+                        "Unsupported sparse param type '${sp.type}' on '${sp.name}' in " +
+                            "operation '${op.name}'"
+                    )
+            }
+        }
+
+        val seenFieldNames = hashSetOf("id")
+        fun recordFieldName(fieldName: String) {
+            check(seenFieldNames.add(fieldName)) {
+                "Duplicate generated sparse parameter field name '$fieldName' on operation " +
+                    "'${op.name}'"
+            }
+        }
+
+        for (sp in idParams) {
+            val spVal = sp.validation
+            val idUse =
+                formatSchemaIdUse(
+                    override = spVal?.idUse,
+                    defaultRole = sp.role,
+                    defaultKind = sp.idKind,
+                    allFields = emptyList(),
+                    bitIndex = emptyMap(),
+                )
+            val reader = spVal?.readerIdCall ?: "NONE"
+            check(reader in VALID_READER_ID_CALLS) {
+                "Unknown ReaderIdCall '$reader' on sparse param '${sp.name}' in " +
+                    "operation '${op.name}'"
+            }
+            val fieldName = if (sp.name == "id") "ownId" else sp.name
+            recordFieldName(fieldName)
+            body.addStatement(
+                "int(name = %S, id = %L, presentIf = whenEquals(%S, %L), reader = ReaderIdCall.%L)",
+                fieldName,
+                idUse,
+                "id",
+                sp.id,
+                reader,
+            )
+        }
+        if (plainIntIds.isNotEmpty()) {
+            recordFieldName("intValue")
+            val cond = formatIdMatch("id", plainIntIds)
+            body.addStatement("int(%S, presentIf = %L)", "intValue", cond)
+        }
+        if (plainFloatOrIdIds.isNotEmpty()) {
+            recordFieldName("floatValue")
+            val cond = formatIdMatch("id", plainFloatOrIdIds)
+            body.addStatement("floatOrId(%S, presentIf = %L)", "floatValue", cond)
+        }
+        if (plainFloatIds.isNotEmpty()) {
+            val cond = formatIdMatch("id", plainFloatIds)
+            val floatFieldName =
+                if (plainFloatOrIdIds.isNotEmpty()) "rawFloatValue" else "floatValue"
+            recordFieldName(floatFieldName)
+            body.addStatement("float(%S, presentIf = %L)", floatFieldName, cond)
+        }
+        if (plainBoolIds.isNotEmpty()) {
+            recordFieldName("booleanValue")
+            val cond = formatIdMatch("id", plainBoolIds)
+            body.addStatement("boolean(%S, presentIf = %L)", "booleanValue", cond)
+        }
+        for (sp in arrayParams) {
+            val elemType =
+                when (sp.type) {
+                    "int[]" -> "WireType.INT"
+                    "float_or_id[]" -> if (sp.ignored) "WireType.FLOAT" else "WireType.FLOAT_OR_ID"
+                    "short[]" -> "WireType.SHORT"
+                    else ->
+                        error(
+                            "Unsupported sparse array param type '${sp.type}' on '${sp.name}' " +
+                                "in operation '${op.name}'"
+                        )
+                }
+            val limit =
+                when (val rawLimit = sp.validation?.limit) {
+                    null,
+                    "NONE" -> "null"
+                    else -> "LimitKey.$rawLimit"
+                }
+            val count =
+                resolvePrefixCountExpr(
+                    lengthType = sp.lengthType ?: "ushort",
+                    context = "sparse parameter '${sp.name}' on operation '${op.name}'",
+                )
+            val fieldName = if (sp.name == "id") "ownId" else sp.name
+            recordFieldName(fieldName)
+            body.addStatement(
+                "array(name = %S, element = %L, limit = %L, count = %L, " +
+                    "presentIf = whenEquals(%S, %L))",
+                fieldName,
+                elemType,
+                limit,
+                count,
+                "id",
+                sp.id,
+            )
+        }
+        body.endControlFlow()
     }
 
     private fun CodeBlock.Builder.addFieldCall(
@@ -439,6 +654,10 @@ internal class ValidatorFieldSpecHelpers(
             .compileCondition(combined, priorScalarFields, priorBitIndex, forIdUse = false)
             .code
     }
+
+    private fun formatIdMatch(fieldName: String, ids: List<Int>): String =
+        if (ids.size == 1) "whenEquals(\"$fieldName\", ${ids.first()})"
+        else "whenOneOf(\"$fieldName\", ${ids.joinToString(", ")})"
 
     private fun formatValidatorBitRange(
         br: SchemaValidatorBitRange,

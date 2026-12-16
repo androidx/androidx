@@ -89,6 +89,26 @@ class ValidatorFieldSpecHelpersTest {
             validation = validation,
         )
 
+    private fun sparseOp(
+        name: String = "SyntheticSparse",
+        sparseCountType: String? = null,
+        sparseKeyType: String? = null,
+    ): SchemaOperation =
+        SchemaOperation(
+            id = 200,
+            name = name,
+            category = "Data",
+            description = "",
+            addedVersion = 7,
+            isContainer = false,
+            isContainerEnd = false,
+            closedBy = null,
+            fields = emptyList(),
+            extensions = null,
+            sparseCountType = sparseCountType,
+            sparseKeyType = sparseKeyType,
+        )
+
     private fun priorCountFields(): List<SchemaField> =
         listOf(
             field(
@@ -148,6 +168,15 @@ class ValidatorFieldSpecHelpersTest {
                 allScalarFields = allFields,
                 allBitIndex = emptyMap(),
             )
+        return body.build().toString()
+    }
+
+    private fun emitSparse(
+        params: List<SchemaSparseParam>,
+        op: SchemaOperation = sparseOp(),
+    ): String {
+        val body = CodeBlock.builder()
+        helpers().emitSparseParameters(body = body, op = op, params = params)
         return body.build().toString()
     }
 
@@ -970,6 +999,413 @@ class ValidatorFieldSpecHelpersTest {
                 }
             assertThat(ex.message).contains("must not overlap")
         }
+    }
+
+    @Test
+    fun emitSparseParameters_emitsNonContiguousIdsAndIntCountKey() {
+        val emitted =
+            emitSparse(
+                op = sparseOp(sparseCountType = "int", sparseKeyType = "int"),
+                params =
+                    listOf(
+                        SchemaSparseParam(id = 1, name = "plainFloat", type = "float"),
+                        SchemaSparseParam(id = 3, name = "dynFloat", type = "float_or_id"),
+                        SchemaSparseParam(id = 4, name = "flag", type = "boolean"),
+                        SchemaSparseParam(
+                            id = 5,
+                            name = "id",
+                            type = "int",
+                            role = "idRef",
+                            idKind = "text",
+                        ),
+                        SchemaSparseParam(
+                            id = 7,
+                            name = "ignoredRole",
+                            type = "int",
+                            role = "idRef",
+                            idKind = "text",
+                            validation =
+                                SchemaSparseParamValidation(idUse = SchemaIdUse(role = "NONE")),
+                        ),
+                        SchemaSparseParam(
+                            id = 9,
+                            name = "axes",
+                            type = "int[]",
+                            lengthType = "ubyte",
+                            validation = SchemaSparseParamValidation(limit = "NONE"),
+                        ),
+                    ),
+            )
+        assertThat(emitted).contains("structs(\"parameters\", limit = null, count = INT_COUNT) {")
+        assertThat(emitted)
+            .contains("int(\"id\", requiredValues = ValueDomain.of(1, 3, 4, 5, 7, 9))")
+        assertThat(emitted)
+            .contains(
+                "int(name = \"ownId\", id = references(kind = IdKind.TEXT), " +
+                    "presentIf = whenEquals(\"id\", 5), reader = ReaderIdCall.NONE)"
+            )
+        assertThat(emitted).contains("int(\"intValue\", presentIf = whenEquals(\"id\", 7))")
+        assertThat(emitted).contains("floatOrId(\"floatValue\", presentIf = whenEquals(\"id\", 3))")
+        assertThat(emitted).contains("float(\"rawFloatValue\", presentIf = whenEquals(\"id\", 1))")
+        assertThat(emitted).contains("boolean(\"booleanValue\", presentIf = whenEquals(\"id\", 4))")
+        assertThat(emitted)
+            .contains(
+                "array(name = \"axes\", element = WireType.INT, limit = null, " +
+                    "count = CountSource.Prefix(WireType.BYTE), presentIf = whenEquals(\"id\", 9))"
+            )
+    }
+
+    @Test
+    fun emitSparseParameters_emitsContiguousRangeAndArrayLimits() {
+        val emitted =
+            emitSparse(
+                params =
+                    listOf(
+                        SchemaSparseParam(id = 0, name = "a", type = "int"),
+                        SchemaSparseParam(
+                            id = 1,
+                            name = "ignoredId",
+                            type = "int",
+                            role = "idRef",
+                            idKind = "text",
+                            ignored = true,
+                        ),
+                        SchemaSparseParam(id = 2, name = "onlyFloat", type = "float"),
+                        SchemaSparseParam(
+                            id = 3,
+                            name = "fontAxis",
+                            type = "float_or_id[]",
+                            validation = SchemaSparseParamValidation(limit = "FONT_AXES"),
+                        ),
+                        SchemaSparseParam(id = 4, name = "shortVals", type = "short[]"),
+                    )
+            )
+        assertThat(emitted).contains("byte(\"id\", requiredValues = ValueDomain.range(0..4))")
+        assertThat(emitted).contains("int(\"intValue\", presentIf = whenOneOf(\"id\", 0, 1))")
+        assertThat(emitted).contains("float(\"floatValue\", presentIf = whenEquals(\"id\", 2))")
+        assertThat(emitted)
+            .contains(
+                "array(name = \"fontAxis\", element = WireType.FLOAT_OR_ID, " +
+                    "limit = LimitKey.FONT_AXES, count = SHORT_COUNT, " +
+                    "presentIf = whenEquals(\"id\", 3))"
+            )
+        assertThat(emitted)
+            .contains(
+                "array(name = \"shortVals\", element = WireType.SHORT, limit = null, " +
+                    "count = SHORT_COUNT, presentIf = whenEquals(\"id\", 4))"
+            )
+    }
+
+    @Test
+    fun emitSparseParameters_rejectsInvalidKeyTypeAndDuplicateIds() {
+        assertThrows(IllegalStateException::class.java) {
+            emitSparse(
+                op = sparseOp(sparseKeyType = "short"),
+                params = listOf(SchemaSparseParam(id = 0, name = "a", type = "int")),
+            )
+        }
+        assertThrows(IllegalStateException::class.java) {
+            emitSparse(
+                params =
+                    listOf(
+                        SchemaSparseParam(id = 0, name = "a", type = "int"),
+                        SchemaSparseParam(id = 0, name = "b", type = "int"),
+                    )
+            )
+        }
+    }
+
+    @Test
+    fun emitSparseParameters_rejectsInvalidSparseParamTypesAndIdRole() {
+        assertThrows(IllegalStateException::class.java) {
+            emitSparse(
+                params =
+                    listOf(
+                        SchemaSparseParam(
+                            id = 0,
+                            name = "badRef",
+                            type = "float",
+                            role = "idRef",
+                            idKind = "float",
+                        )
+                    )
+            )
+        }
+        assertThrows(IllegalStateException::class.java) {
+            emitSparse(
+                params = listOf(SchemaSparseParam(id = 0, name = "badScalar", type = "string"))
+            )
+        }
+        assertThrows(IllegalStateException::class.java) {
+            emitSparse(
+                params = listOf(SchemaSparseParam(id = 0, name = "badArray", type = "float[]"))
+            )
+        }
+    }
+
+    @Test
+    fun emitSparseParameters_renamesArrayNamedIdWhenRoleSuppressed() {
+        val emitted =
+            emitSparse(
+                params =
+                    listOf(
+                        SchemaSparseParam(
+                            id = 1,
+                            name = "id",
+                            type = "int[]",
+                            role = "idRef",
+                            idKind = "text",
+                            validation =
+                                SchemaSparseParamValidation(idUse = SchemaIdUse(role = "NONE")),
+                        )
+                    )
+            )
+        assertThat(emitted)
+            .contains(
+                "array(name = \"ownId\", element = WireType.INT, limit = null, " +
+                    "count = SHORT_COUNT, presentIf = whenEquals(\"id\", 1))"
+            )
+    }
+
+    @Test
+    fun emitSparseParameters_rejectsArrayWithIdOrReaderMetadata() {
+        val badParams =
+            listOf(
+                SchemaSparseParam(
+                    id = 1,
+                    name = "refs",
+                    type = "int[]",
+                    role = "idRef",
+                    idKind = "int",
+                ),
+                SchemaSparseParam(
+                    id = 1,
+                    name = "refs",
+                    type = "int[]",
+                    validation =
+                        SchemaSparseParamValidation(
+                            idUse = SchemaIdUse(role = "REFERENCES", kind = "TEXT")
+                        ),
+                ),
+                SchemaSparseParam(
+                    id = 1,
+                    name = "refs",
+                    type = "int[]",
+                    validation = SchemaSparseParamValidation(readerIdCall = "READ_ID"),
+                ),
+            )
+        for (badParam in badParams) {
+            val ex =
+                assertThrows(IllegalStateException::class.java) {
+                    emitSparse(params = listOf(badParam))
+                }
+            assertThat(ex.message).contains("does not support ID role, idUse, or readerIdCall")
+        }
+    }
+
+    @Test
+    fun emitSparseParameters_routesIgnoredFloatOrIdAsPlainFloat() {
+        val emitted =
+            emitSparse(
+                params =
+                    listOf(
+                        SchemaSparseParam(id = 1, name = "active", type = "float_or_id"),
+                        SchemaSparseParam(
+                            id = 2,
+                            name = "legacy",
+                            type = "float_or_id",
+                            ignored = true,
+                        ),
+                        SchemaSparseParam(
+                            id = 3,
+                            name = "legacyArr",
+                            type = "float_or_id[]",
+                            ignored = true,
+                        ),
+                    )
+            )
+        assertThat(emitted).contains("floatOrId(\"floatValue\", presentIf = whenEquals(\"id\", 1))")
+        assertThat(emitted).contains("float(\"rawFloatValue\", presentIf = whenEquals(\"id\", 2))")
+        assertThat(emitted)
+            .contains(
+                "array(name = \"legacyArr\", element = WireType.FLOAT, limit = null, " +
+                    "count = SHORT_COUNT, presentIf = whenEquals(\"id\", 3))"
+            )
+    }
+
+    @Test
+    fun emitSparseParameters_rejectsExplicitIdUseOnIgnoredParams() {
+        val ignoredArray =
+            SchemaSparseParam(
+                id = 1,
+                name = "refs",
+                type = "int[]",
+                ignored = true,
+                validation =
+                    SchemaSparseParamValidation(
+                        idUse = SchemaIdUse(role = "REFERENCES", kind = "TEXT")
+                    ),
+            )
+        val arrayEx =
+            assertThrows(IllegalStateException::class.java) {
+                emitSparse(params = listOf(ignoredArray))
+            }
+        assertThat(arrayEx.message).contains("does not support ID role, idUse, or readerIdCall")
+
+        val ignoredScalar =
+            SchemaSparseParam(
+                id = 2,
+                name = "legacyRef",
+                type = "int",
+                ignored = true,
+                validation =
+                    SchemaSparseParamValidation(
+                        idUse = SchemaIdUse(role = "REFERENCES", kind = "TEXT")
+                    ),
+            )
+        val scalarEx =
+            assertThrows(IllegalStateException::class.java) {
+                emitSparse(params = listOf(ignoredScalar))
+            }
+        assertThat(scalarEx.message).contains("cannot specify non-NONE validation.idUse")
+    }
+
+    @Test
+    fun emitSparseParameters_rejectsCollidingGeneratedFieldNames() {
+        val ownIdCollision =
+            assertThrows(IllegalStateException::class.java) {
+                emitSparse(
+                    params =
+                        listOf(
+                            SchemaSparseParam(id = 1, name = "id", type = "int", role = "idDef"),
+                            SchemaSparseParam(id = 2, name = "ownId", type = "int", role = "idRef"),
+                        )
+                )
+            }
+        assertThat(ownIdCollision.message)
+            .contains("Duplicate generated sparse parameter field name 'ownId'")
+
+        val groupCollision =
+            assertThrows(IllegalStateException::class.java) {
+                emitSparse(
+                    params =
+                        listOf(
+                            SchemaSparseParam(
+                                id = 1,
+                                name = "intValue",
+                                type = "int",
+                                role = "idRef",
+                            ),
+                            SchemaSparseParam(id = 2, name = "plain", type = "int"),
+                        )
+                )
+            }
+        assertThat(groupCollision.message)
+            .contains("Duplicate generated sparse parameter field name 'intValue'")
+
+        val dupArrayCollision =
+            assertThrows(IllegalStateException::class.java) {
+                emitSparse(
+                    params =
+                        listOf(
+                            SchemaSparseParam(id = 1, name = "items", type = "int[]"),
+                            SchemaSparseParam(id = 2, name = "items", type = "short[]"),
+                        )
+                )
+            }
+        assertThat(dupArrayCollision.message)
+            .contains("Duplicate generated sparse parameter field name 'items'")
+    }
+
+    @Test
+    fun emitSparseParameters_rejectsEmptySignedByteAndOutOfRangeByteKeys() {
+        val emptyEx =
+            assertThrows(IllegalStateException::class.java) { emitSparse(params = emptyList()) }
+        assertThat(emptyEx.message).contains("must not be empty")
+
+        val signedByteEx =
+            assertThrows(IllegalStateException::class.java) {
+                emitSparse(
+                    params = listOf(SchemaSparseParam(id = 1, name = "a", type = "int")),
+                    op = sparseOp(sparseKeyType = "byte"),
+                )
+            }
+        assertThat(signedByteEx.message).contains("Unsupported sparseKeyType 'byte'")
+
+        for (badId in listOf(-1, 256)) {
+            val boundsEx =
+                assertThrows(IllegalStateException::class.java) {
+                    emitSparse(
+                        params = listOf(SchemaSparseParam(id = badId, name = "a", type = "int"))
+                    )
+                }
+            assertThat(boundsEx.message).contains("must be in 0..255")
+        }
+    }
+
+    @Test
+    fun emitSparseParameters_usesValueDomainOfForSingleElementAndWideIntKeys() {
+        val single =
+            emitSparse(params = listOf(SchemaSparseParam(id = 5, name = "a", type = "int")))
+        assertThat(single).contains("byte(\"id\", requiredValues = ValueDomain.of(5))")
+
+        val wideInt =
+            emitSparse(
+                params =
+                    listOf(
+                        SchemaSparseParam(id = Int.MIN_VALUE, name = "lo", type = "int"),
+                        SchemaSparseParam(id = Int.MAX_VALUE, name = "hi", type = "int"),
+                    ),
+                op = sparseOp(sparseKeyType = "int"),
+            )
+        assertThat(wideInt)
+            .contains(
+                "int(\"id\", requiredValues = ValueDomain.of(${Int.MIN_VALUE}, ${Int.MAX_VALUE}))"
+            )
+    }
+
+    @Test
+    fun emitSparseParameters_rejectsUnsupportedLimitAndReaderIdCallOnScalars() {
+        val idWithLimit =
+            SchemaSparseParam(
+                id = 1,
+                name = "ref",
+                type = "int",
+                role = "idRef",
+                idKind = "text",
+                validation = SchemaSparseParamValidation(limit = "STRING_BYTES"),
+            )
+        val idLimitEx =
+            assertThrows(IllegalStateException::class.java) {
+                emitSparse(params = listOf(idWithLimit))
+            }
+        assertThat(idLimitEx.message).contains("does not support limit")
+
+        val plainWithLimit =
+            SchemaSparseParam(
+                id = 2,
+                name = "count",
+                type = "int",
+                validation = SchemaSparseParamValidation(limit = "STRING_BYTES"),
+            )
+        val plainLimitEx =
+            assertThrows(IllegalStateException::class.java) {
+                emitSparse(params = listOf(plainWithLimit))
+            }
+        assertThat(plainLimitEx.message).contains("does not support limit")
+
+        val plainWithReader =
+            SchemaSparseParam(
+                id = 3,
+                name = "count",
+                type = "int",
+                validation = SchemaSparseParamValidation(readerIdCall = "READ_ID"),
+            )
+        val plainReaderEx =
+            assertThrows(IllegalStateException::class.java) {
+                emitSparse(params = listOf(plainWithReader))
+            }
+        assertThat(plainReaderEx.message).contains("does not support readerIdCall")
     }
 
     @Test
