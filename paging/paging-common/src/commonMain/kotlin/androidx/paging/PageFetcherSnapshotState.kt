@@ -44,7 +44,7 @@ import kotlinx.coroutines.sync.withLock
 internal class PageFetcherSnapshotState<Key : Any, Value : Any>
 private constructor(private val config: PagingConfig) {
     /** Raw loaded data (pre-transform) */
-    private val _pages = mutableListOf<Page<Key, Value>>()
+    private val _pages = ArrayDeque<Page<Key, Value>>()
 
     internal val pages: List<Page<Key, Value>> = _pages
 
@@ -238,7 +238,7 @@ private constructor(private val config: PagingConfig) {
                 // Skip this insert if it is the result of a cancelled job due to page drop
                 if (loadId != prependGenerationId) return false
 
-                _pages.add(0, page)
+                _pages.addFirst(page)
                 pageKeys[page.hashCode()] = loadKey
                 initialPageIndex++
                 placeholdersBefore =
@@ -286,7 +286,7 @@ private constructor(private val config: PagingConfig) {
         when (event.loadType) {
             PREPEND -> {
                 repeat(event.pageCount) {
-                    val removed = _pages.removeAt(0)
+                    val removed = _pages.removeFirst()
                     pageKeys.remove(removed.hashCode())
                 }
                 initialPageIndex -= event.pageCount
@@ -298,7 +298,7 @@ private constructor(private val config: PagingConfig) {
             }
             APPEND -> {
                 repeat(event.pageCount) {
-                    val removed = _pages.removeAt(pages.size - 1)
+                    val removed = _pages.removeLast()
                     pageKeys.remove(removed.hashCode())
                 }
 
