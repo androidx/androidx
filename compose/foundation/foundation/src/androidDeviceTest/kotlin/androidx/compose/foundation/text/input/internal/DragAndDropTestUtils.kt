@@ -17,6 +17,7 @@
 package androidx.compose.foundation.text.input.internal
 
 import android.content.ClipData
+import android.content.ClipDescription
 import android.net.Uri
 import android.os.Build
 import android.os.Parcel
@@ -108,6 +109,7 @@ internal object DragAndDropTestUtils {
         clipData: ClipData?,
         position: Offset = Offset.Zero,
         displayId: Int = Display.DEFAULT_DISPLAY,
+        clipDescription: ClipDescription? = clipData?.description,
     ): DragEvent = withParcel { parcel ->
         // mAction
         parcel.writeInt(action)
@@ -144,11 +146,14 @@ internal object DragAndDropTestUtils {
         if (clipData != null) {
             parcel.writeInt(1) // 0 = no clip data, 1 = clip data present
             clipData.writeToParcel(parcel, 0)
-            // mClipDescription
-            parcel.writeInt(1) // 0 = no description, 1 = description present
-            clipData.description.writeToParcel(parcel, 0)
         } else {
             parcel.writeInt(0) // ClipData
+        }
+        // mClipDescription
+        if (clipDescription != null) {
+            parcel.writeInt(1) // 0 = no description, 1 = description present
+            clipDescription.writeToParcel(parcel, 0)
+        } else {
             parcel.writeInt(0) // ClipDescription
         }
         // mDragSurface

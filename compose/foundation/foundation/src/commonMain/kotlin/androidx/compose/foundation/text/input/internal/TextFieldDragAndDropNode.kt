@@ -28,7 +28,7 @@ import androidx.compose.ui.platform.ClipMetadata
 @ExperimentalFoundationApi
 internal expect fun textFieldDragAndDropNode(
     hintMediaTypes: () -> Set<MediaType>,
-    onDrop: (clipEntry: ClipEntry, clipMetadata: ClipMetadata) -> Boolean,
+    onDrop: (clipEntry: ClipEntry?, clipMetadata: ClipMetadata?) -> Boolean,
     dragAndDropRequestPermission: (DragAndDropEvent) -> Unit,
     onStarted: ((event: DragAndDropEvent) -> Unit)? = null,
     onEntered: ((event: DragAndDropEvent) -> Unit)? = null,
