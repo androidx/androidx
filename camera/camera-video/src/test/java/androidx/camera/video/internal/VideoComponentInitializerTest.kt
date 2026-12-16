@@ -19,15 +19,27 @@ package androidx.camera.video.internal
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface
+import android.media.MediaFormat.MIMETYPE_VIDEO_AVC
+import android.media.MediaFormat.MIMETYPE_VIDEO_HEVC
+import android.media.MediaFormat.createVideoFormat
 import androidx.camera.core.impl.CameraXComponentInitializer
 import androidx.camera.core.impl.MetadataHolderService
+import androidx.camera.core.impl.utils.executor.CameraXExecutors
+import androidx.camera.video.internal.utils.CodecUtil
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.Executor
+import java.util.concurrent.RejectedExecutionException
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.internal.DoNotInstrument
+import org.robolectric.shadows.MediaCodecInfoBuilder
+import org.robolectric.shadows.ShadowMediaCodecList
 
 @RunWith(RobolectricTestRunner::class)
 @DoNotInstrument
@@ -35,6 +47,16 @@ import org.robolectric.annotation.internal.DoNotInstrument
 class VideoComponentInitializerTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    @Before
+    fun setUp() {
+        resetCodecState()
+    }
+
+    @After
+    fun tearDown() {
+        resetCodecState()
+    }
 
     @Test
     fun manifest_registersVideoComponentInitializer() {
@@ -56,5 +78,53 @@ class VideoComponentInitializerTest {
             Class.forName(VideoComponentInitializer::class.java.name).getConstructor().newInstance()
 
         assertThat(initializer).isInstanceOf(CameraXComponentInitializer::class.java)
+    }
+
+    @Test
+    fun onCameraXInitialized_preloadsEncoderInfos() {
+        // Arrange.
+        addVideoEncoder(MIMETYPE_VIDEO_AVC, "FakeAvcEncoder")
+        val initializer = VideoComponentInitializer(CameraXExecutors.directExecutor())
+
+        // Act.
+        initializer.onCameraXInitialized(
+            CameraXComponentInitializer.InitializationInfo(context, cameraInfos = emptyList())
+        )
+        // Codecs added after the preload are not seen, which shows the preload filled the cache.
+        addVideoEncoder(MIMETYPE_VIDEO_HEVC, "FakeHevcEncoder")
+
+        // Assert.
+        assertThat(CodecUtil.getVideoEncoderMimeTypes()).containsExactly(MIMETYPE_VIDEO_AVC)
+    }
+
+    @Test
+    fun onCameraXInitialized_rejectedExecution_doesNotThrow() {
+        val rejectingExecutor = Executor { throw RejectedExecutionException() }
+        val initializer = VideoComponentInitializer(rejectingExecutor)
+
+        initializer.onCameraXInitialized(
+            CameraXComponentInitializer.InitializationInfo(context, cameraInfos = emptyList())
+        )
+    }
+
+    private fun resetCodecState() {
+        CodecUtil.reset()
+        ShadowMediaCodecList.reset()
+    }
+
+    private fun addVideoEncoder(mimeType: String, name: String) {
+        val capabilities =
+            MediaCodecInfoBuilder.CodecCapabilitiesBuilder.newBuilder()
+                .setMediaFormat(createVideoFormat(mimeType, 1920, 1080))
+                .setIsEncoder(true)
+                .setColorFormats(intArrayOf(COLOR_FormatSurface))
+                .build()
+        ShadowMediaCodecList.addCodec(
+            MediaCodecInfoBuilder.newBuilder()
+                .setName(name)
+                .setIsEncoder(true)
+                .setCapabilities(capabilities)
+                .build()
+        )
     }
 }

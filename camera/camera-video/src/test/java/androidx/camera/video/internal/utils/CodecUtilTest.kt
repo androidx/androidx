@@ -159,6 +159,23 @@ class CodecUtilTest {
 
     @Config(minSdk = 29)
     @Test
+    fun findCodecAndGetCodecInfo_usesPreloadedEncoderList() {
+        // Arrange.
+        addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_AVC, name = "AvcEncoder")
+        CodecUtil.preloadEncoderInfos()
+        // Codecs added after the preload are not seen, which shows the lookup uses the cache.
+        addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_HEVC, name = "HevcEncoder")
+
+        // Act & Assert.
+        assertThat(CodecUtil.findCodecAndGetCodecInfo(MIMETYPE_VIDEO_AVC).name)
+            .isEqualTo("AvcEncoder")
+        assertThrows(InvalidConfigException::class.java) {
+            CodecUtil.findCodecAndGetCodecInfo(MIMETYPE_VIDEO_HEVC)
+        }
+    }
+
+    @Config(minSdk = 29)
+    @Test
     fun createEncoder_createsEncoderReportedByFindCodecAndGetCodecInfo() {
         // Arrange.
         addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_AVC, name = "FirstAvcEncoder")
@@ -258,6 +275,24 @@ class CodecUtilTest {
         assertThrows(InvalidConfigException::class.java) {
             CodecUtil.findCodecAndGetCodecInfo(MIMETYPE_VIDEO_AVC)
         }
+    }
+
+    @Config(minSdk = 29)
+    @Test
+    fun preloadEncoderInfos_cachesEncoderMimeTypes() {
+        // Arrange.
+        addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_AVC, name = "FakeAvcEncoder")
+        addAudioCodecInfo(mimeType = MIMETYPE_AUDIO_AAC, name = "FakeAacEncoder")
+
+        // Act.
+        CodecUtil.preloadEncoderInfos()
+        // Codecs added after the preload are not seen, which shows the preload filled the cache.
+        addVideoCodecInfo(mimeType = MIMETYPE_VIDEO_HEVC, name = "FakeHevcEncoder")
+        addAudioCodecInfo(mimeType = MIMETYPE_AUDIO_OPUS, name = "FakeOpusEncoder")
+
+        // Assert.
+        assertThat(CodecUtil.getVideoEncoderMimeTypes()).containsExactly(MIMETYPE_VIDEO_AVC)
+        assertThat(CodecUtil.getAudioEncoderMimeTypes()).containsExactly(MIMETYPE_AUDIO_AAC)
     }
 
     @Config(minSdk = 29)
