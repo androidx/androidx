@@ -18,10 +18,12 @@
 package androidx.camera.camera2.impl
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraCharacteristics.REQUEST_AVAILABLE_DYNAMIC_RANGE_PROFILES
+import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraDevice.TEMPLATE_MANUAL
 import android.hardware.camera2.CameraDevice.TEMPLATE_PREVIEW
 import android.hardware.camera2.CameraDevice.TEMPLATE_RECORD
@@ -72,16 +74,22 @@ import androidx.camera.camera2.interop.Camera2CameraControl
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.camera2.interop.camera2Interop
 import androidx.camera.camera2.interop.setCamera2CaptureRequestConfigurator
+import androidx.camera.camera2.pipe.CameraBackendId
+import androidx.camera.camera2.pipe.CameraDevices
+import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.CameraGraph.OperatingMode.Companion.EXTENSION
 import androidx.camera.camera2.pipe.CameraGraph.OperatingMode.Companion.HIGH_SPEED
 import androidx.camera.camera2.pipe.CameraGraph.OperatingMode.Companion.NORMAL
+import androidx.camera.camera2.pipe.CameraInterop
 import androidx.camera.camera2.pipe.CameraPipe
+import androidx.camera.camera2.pipe.GraphState
 import androidx.camera.camera2.pipe.OutputStream.DynamicRangeProfile
 import androidx.camera.camera2.pipe.Request
 import androidx.camera.camera2.pipe.RequestMetadata
 import androidx.camera.camera2.pipe.RequestTemplate
 import androidx.camera.camera2.pipe.StreamId
 import androidx.camera.camera2.pipe.compat.CameraPipeKeys
+import androidx.camera.camera2.pipe.testing.FakeCameraDevices
 import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
 import androidx.camera.camera2.pipe.testing.FakeRequestMetadata
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
@@ -91,11 +99,13 @@ import androidx.camera.camera2.testing.FakeCameraInfoAdapterCreator
 import androidx.camera.camera2.testing.FakeCameraProperties
 import androidx.camera.camera2.testing.FakeCapturePipeline
 import androidx.camera.camera2.testing.FakeUseCaseCameraComponentBuilder
+import androidx.camera.camera2.testing.FakeUseCaseCameraRequestControl
 import androidx.camera.camera2.testing.FakeUseCaseSurfaceManager
 import androidx.camera.camera2.testing.TestShadowWindowManager
 import androidx.camera.common.CameraFrameNumber
 import androidx.camera.common.CameraId
 import androidx.camera.core.CameraEffect
+import androidx.camera.core.CameraState
 import androidx.camera.core.CameraXConfig
 import androidx.camera.core.CompositionSettings
 import androidx.camera.core.DynamicRange
@@ -141,6 +151,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -149,6 +160,7 @@ import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.`when`
 import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowCameraCharacteristics
@@ -1268,6 +1280,10 @@ class UseCaseManagerTest {
         cameraXConfig: CameraXConfig? = null,
         zslControl: ZslControl = ZslControlNoOpImpl(),
         fakeCamera: FakeCamera = FakeCamera(),
+        context: Context = ApplicationProvider.getApplicationContext(),
+        cameraStateAdapter: CameraStateAdapter =
+            CameraStateAdapter(CameraSessionLifecycleAdapter()),
+        cameraInteropStateCallbackRepository: CameraInteropStateCallbackRepository? = null,
     ): UseCaseManager {
         val cameraId = CameraId("0")
 
@@ -1306,6 +1322,7 @@ class UseCaseManagerTest {
                 templateParamsOverride = templateParamsOverride,
                 cameraMetadata = fakeCameraMetadata,
                 cameraXConfig = cameraXConfig,
+                cameraInteropStateCallbackRepository = cameraInteropStateCallbackRepository,
             )
         val builderProvider: Provider<UseCaseCameraComponent.Builder> =
             useCaseCameraComponentBuilderProvider
@@ -1322,12 +1339,12 @@ class UseCaseManagerTest {
                         FakeCamera2CameraControlCompat(),
                         ComboRequestListener(),
                     ),
-                cameraStateAdapter = CameraStateAdapter(CameraSessionLifecycleAdapter()),
+                cameraStateAdapter = cameraStateAdapter,
                 cameraInternal = { fakeCamera },
                 useCaseThreads = { useCaseThreads },
                 cameraInfoInternal = { fakeCamera.cameraInfoInternal },
                 encoderProfilesProvider = FakeEncoderProfilesProvider.Builder().build(),
-                context = ApplicationProvider.getApplicationContext(),
+                context = context,
                 cameraProperties = cameraProperties,
                 displayInfoManager =
                     DisplayInfoManager.getInstance(ApplicationProvider.getApplicationContext()),
@@ -1533,11 +1550,13 @@ class UseCaseManagerTest {
                         val delegateCamera = delegateComponent.getUseCaseCamera()
                         val customCamera =
                             object : UseCaseCamera by delegateCamera {
-                                override fun close(): kotlinx.coroutines.Job =
+                                override fun close(
+                                    disconnectCameraDevice: Boolean
+                                ): kotlinx.coroutines.Job =
                                     if (isFirstCamera) {
                                         firstCameraCloseJob
                                     } else {
-                                        delegateCamera.close()
+                                        delegateCamera.close(disconnectCameraDevice)
                                     }
                             }
                         return object : UseCaseCameraComponent by delegateComponent {
@@ -3364,5 +3383,358 @@ class UseCaseManagerTest {
         val normalCamera = createdBuilders.last().fakeUseCaseCamera
         useCaseManager.setExtensionStrength(CameraExtensionMode.BOKEH, 50)
         assertThat(normalCamera.extensionStrengthCalls).isEmpty()
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun virtualDevice_detachLastUseCase_disconnectsAfterStateClosedAndGraphClose() = runTest {
+        val fixture = createDisconnectTestFixture()
+        val preview = createPreview()
+
+        fixture.useCaseManager.attach(listOf(preview))
+        fixture.useCaseManager.activate(preview)
+        testScheduler.advanceUntilIdle()
+        fixture.cameraStateAdapter.onGraphStateUpdated(
+            fixture.createdGraphs.single(),
+            GraphState.GraphStateStarted,
+        )
+        fixture.cameraStateAdapter.addCameraStateListener(CameraXExecutors.directExecutor()) {
+            fixture.events.add("cameraState:${it.type}")
+        }
+        fixture.events.clear()
+
+        fixture.useCaseManager.deactivate(preview)
+        fixture.useCaseManager.detach(listOf(preview))
+        testScheduler.advanceUntilIdle()
+
+        assertThat(fixture.events)
+            .containsExactly(
+                "cameraState:${CameraState.Type.CLOSING}",
+                "cameraState:${CameraState.Type.CLOSED}",
+                "graph.close",
+                "cameraDevices.disconnect:0",
+            )
+            .inOrder()
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun virtualDevice_closeUseCaseManager_disconnectsCameraDevice() = runTest {
+        val fixture = createDisconnectTestFixture()
+
+        fixture.useCaseManager.attach(listOf(createPreview()))
+        testScheduler.advanceUntilIdle()
+
+        val closeJob = launch { fixture.useCaseManager.close() }
+        testScheduler.advanceUntilIdle()
+        closeJob.join()
+
+        assertThat(fixture.disconnectedCameraIds).containsExactly(CameraId("0"))
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun virtualDevice_partialRebind_doesNotDisconnectUntilFullUnbind() = runTest {
+        val fixture = createDisconnectTestFixture()
+        val preview = createPreview()
+        val imageCapture = createImageCapture()
+
+        fixture.useCaseManager.attach(listOf(preview))
+        testScheduler.advanceUntilIdle()
+
+        // Partial re-bind (add, then detach one of two) keeps the camera device open.
+        fixture.useCaseManager.attach(listOf(imageCapture))
+        testScheduler.advanceUntilIdle()
+        fixture.useCaseManager.detach(listOf(imageCapture))
+        testScheduler.advanceUntilIdle()
+        assertThat(fixture.disconnectedCameraIds).isEmpty()
+
+        // Detaching the final UseCase disconnects the virtual camera device.
+        fixture.useCaseManager.detach(listOf(preview))
+        testScheduler.advanceUntilIdle()
+        assertThat(fixture.disconnectedCameraIds).containsExactly(CameraId("0"))
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun virtualDevice_rapidPartialRebindThenDetachAll_disconnectsWhenGraphUninitialized() =
+        runTest {
+            val fixture = createDisconnectTestFixture()
+            val preview = createPreview()
+            val imageCapture = createImageCapture()
+
+            fixture.useCaseManager.attach(listOf(preview))
+            testScheduler.advanceUntilIdle()
+            assertThat(fixture.createdGraphs).hasSize(1)
+            fixture.events.clear()
+
+            // Partial re-bind then immediate full unbind before the second start() initializes
+            // _graph.
+            fixture.useCaseManager.attach(listOf(imageCapture))
+            fixture.useCaseManager.detach(listOf(preview, imageCapture))
+            testScheduler.advanceUntilIdle()
+
+            assertThat(fixture.createdGraphs).hasSize(1)
+            assertThat(fixture.events)
+                .containsExactly("graph.close", "cameraDevices.disconnect:0")
+                .inOrder()
+        }
+
+    @Test
+    fun defaultDevice_fullUnbindAndClose_doesNotDisconnectCameraDevice() = runTest {
+        val fixture = createDisconnectTestFixture(isVirtualDevice = false)
+        val preview = createPreview()
+
+        fixture.useCaseManager.attach(listOf(preview))
+        testScheduler.advanceUntilIdle()
+        fixture.useCaseManager.detach(listOf(preview))
+        testScheduler.advanceUntilIdle()
+        assertThat(fixture.disconnectedCameraIds).isEmpty()
+
+        fixture.useCaseManager.attach(listOf(preview))
+        testScheduler.advanceUntilIdle()
+        val closeJob = launch { fixture.useCaseManager.close() }
+        testScheduler.advanceUntilIdle()
+        closeJob.join()
+
+        assertThat(fixture.disconnectedCameraIds).isEmpty()
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun virtualDevice_fullUnbind_propagatesDeviceClosedToInteropRepository() = runTest {
+        val repository = CameraInteropStateCallbackRepository()
+        val fixture = createDisconnectTestFixture(repository = repository)
+        var gen1ClosedCount = 0
+        var gen2ClosedCount = 0
+        fun useCaseWithOnClosed(onClosed: () -> Unit): UseCase =
+            FakeUseCase().apply {
+                updateSessionConfigForTesting(
+                    SessionConfig.Builder()
+                        .setTemplateType(TEMPLATE_PREVIEW)
+                        .addDeviceStateCallback(
+                            object : CameraDevice.StateCallback() {
+                                override fun onOpened(camera: CameraDevice) {}
+
+                                override fun onClosed(camera: CameraDevice) = onClosed()
+
+                                override fun onDisconnected(camera: CameraDevice) {}
+
+                                override fun onError(camera: CameraDevice, error: Int) {}
+                            }
+                        )
+                        .build()
+                )
+                useCaseList.add(this)
+            }
+        val useCase1 = useCaseWithOnClosed { gen1ClosedCount++ }
+        val useCase2 = useCaseWithOnClosed { gen2ClosedCount++ }
+        val device1 = mock(CameraDevice::class.java).also { `when`(it.id).thenReturn("0") }
+
+        fixture.useCaseManager.attach(listOf(useCase1))
+        testScheduler.advanceUntilIdle()
+        repository.deviceStateCallback.onOpened(device1)
+
+        // Full unbind on a virtual device must propagate deviceClosed = true so the next bind
+        // passes reuseOpenDevices = false to CameraInteropStateCallbackRepository.
+        fixture.useCaseManager.detach(listOf(useCase1))
+        testScheduler.advanceUntilIdle()
+
+        fixture.useCaseManager.attach(listOf(useCase2))
+        testScheduler.advanceUntilIdle()
+        repository.sessionStateCallback.onConfigured(
+            CameraId("0"),
+            CameraInterop.CameraCaptureSessionId(2),
+        )
+        repository.deviceStateCallback.onClosed(device1)
+
+        assertThat(gen1ClosedCount).isEqualTo(1)
+        assertThat(gen2ClosedCount).isEqualTo(0)
+
+        fixture.useCaseManager.detach(listOf(useCase2))
+        testScheduler.advanceUntilIdle()
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun virtualDevice_rebindFromClosedListenerWhileStopAsyncPending_disconnectsBeforeGraphStart() =
+        runTest {
+            val fixture = createDisconnectTestFixture()
+            val preview1 = createPreview()
+            val preview2 = createPreview()
+
+            fixture.useCaseManager.attach(listOf(preview1))
+            fixture.useCaseManager.activate(preview1)
+            ShadowLooper.idleMainLooper()
+            testScheduler.advanceUntilIdle()
+            val surface = preview1.sessionConfig.surfaces.single().surface.get()
+            fixture.createdSurfaceManagers.single().onSurfaceActive(surface)
+
+            fixture.cameraStateAdapter.onGraphStateUpdated(
+                fixture.createdGraphs.single(),
+                GraphState.GraphStateStarted,
+            )
+            var rebound = false
+            fixture.cameraStateAdapter.addCameraStateListener(CameraXExecutors.directExecutor()) {
+                state ->
+                fixture.events.add("cameraState:${state.type}")
+                if (state.type == CameraState.Type.CLOSED && !rebound) {
+                    rebound = true
+                    fixture.useCaseManager.attach(listOf(preview2))
+                    fixture.useCaseManager.activate(preview2)
+                }
+            }
+            fixture.events.clear()
+
+            try {
+                fixture.useCaseManager.deactivate(preview1)
+                fixture.useCaseManager.detach(listOf(preview1))
+                ShadowLooper.idleMainLooper()
+                testScheduler.advanceUntilIdle()
+
+                assertThat(fixture.events)
+                    .containsExactly(
+                        "cameraState:${CameraState.Type.CLOSING}",
+                        "cameraState:${CameraState.Type.CLOSED}",
+                        "graph.close",
+                        "cameraDevices.disconnect:0",
+                        "graph.start",
+                    )
+                    .inOrder()
+            } finally {
+                fixture.createdSurfaceManagers.first().onSurfaceInactive(surface)
+                fixture.useCaseManager.deactivate(preview2)
+                fixture.useCaseManager.detach(listOf(preview2))
+                testScheduler.advanceUntilIdle()
+            }
+        }
+
+    private class DisconnectTestFixture(
+        val useCaseManager: UseCaseManager,
+        val cameraStateAdapter: CameraStateAdapter,
+        val events: MutableList<String>,
+        val disconnectedCameraIds: MutableList<CameraId>,
+        val createdGraphs: MutableList<CameraGraph>,
+        val createdSurfaceManagers: MutableList<UseCaseSurfaceManager>,
+    )
+
+    private fun TestScope.createDisconnectTestFixture(
+        isVirtualDevice: Boolean = true,
+        repository: CameraInteropStateCallbackRepository? = null,
+    ): DisconnectTestFixture {
+        initializeUseCaseThreads(this)
+        val cameraId = CameraId("0")
+        val events = mutableListOf<String>()
+        val disconnectedCameraIds = mutableListOf<CameraId>()
+        val createdGraphs = mutableListOf<CameraGraph>()
+        val createdSurfaceManagers = mutableListOf<UseCaseSurfaceManager>()
+        val cameraStateAdapter = CameraStateAdapter(CameraSessionLifecycleAdapter())
+        val backendId = CameraBackendId("fake-backend")
+        val delegateDevices =
+            FakeCameraDevices(
+                defaultCameraBackendId = backendId,
+                concurrentCameraBackendIds = emptySet(),
+                cameraMetadataMap =
+                    mapOf(
+                        backendId to
+                            listOf(
+                                FakeCameraMetadata.fromTemplate(
+                                    template = HighEndDeviceTemplate,
+                                    cameraId = cameraId,
+                                )
+                            )
+                    ),
+            )
+        val recordingDevices =
+            object : CameraDevices by delegateDevices {
+                override fun disconnect(cameraId: CameraId) = disconnect(cameraId, null)
+
+                override fun disconnect(cameraId: CameraId, cameraBackendId: CameraBackendId?) {
+                    disconnectedCameraIds.add(cameraId)
+                    events.add("cameraDevices.disconnect:${cameraId.value}")
+                    delegateDevices.disconnect(cameraId, cameraBackendId)
+                }
+            }
+        val builderProvider =
+            Provider<UseCaseCameraComponent.Builder> {
+                object : UseCaseCameraComponent.Builder {
+                    private lateinit var config: UseCaseCameraConfig
+
+                    override fun config(config: UseCaseCameraConfig) = apply {
+                        this.config = config
+                    }
+
+                    override fun build(): UseCaseCameraComponent {
+                        val builtConfig = config
+                        val context =
+                            UseCaseCameraContext(
+                                cameraGraphProvider = {
+                                    // Trigger CameraGraphConfigProvider.create() as in production.
+                                    builtConfig.cameraGraphConfig
+                                    object : CameraGraph by FakeCameraGraph() {
+                                            override fun start() {
+                                                events.add("graph.start")
+                                            }
+
+                                            override fun close() {
+                                                events.add("graph.close")
+                                            }
+                                        }
+                                        .also(createdGraphs::add)
+                                },
+                                cameraStateAdapter = cameraStateAdapter,
+                                graphStateToCameraStateAdapter =
+                                    GraphStateToCameraStateAdapter(cameraStateAdapter),
+                                streamConfigMapProvider = { emptyMap() },
+                                defaultSurfaceToStreamMap = emptyMap(),
+                            )
+                        val useCaseCamera =
+                            UseCaseCameraImpl(
+                                useCaseCameraContext = context,
+                                threads = useCaseThreads,
+                                requestControl = FakeUseCaseCameraRequestControl(),
+                                useCaseSurfaceManagerProvider = {
+                                    FakeUseCaseSurfaceManager(useCaseThreads)
+                                        .also(createdSurfaceManagers::add)
+                                },
+                                sessionConfigAdapterProvider = {
+                                    builtConfig.provideSessionConfigAdapter()
+                                },
+                                capturePipelineProvider = { FakeCapturePipeline() },
+                                cameraDevices = recordingDevices,
+                                cameraConfig = CameraConfig(cameraId),
+                            )
+                        return object : UseCaseCameraComponent {
+                            override fun getUseCaseCamera(): UseCaseCamera = useCaseCamera
+
+                            override fun getUseCaseCameraContext(): UseCaseCameraContext = context
+                        }
+                    }
+                }
+            }
+        val appContext = ApplicationProvider.getApplicationContext<Context>()
+        val context =
+            if (isVirtualDevice) {
+                object : ContextWrapper(appContext) {
+                    override fun getDeviceId(): Int = 2
+                }
+            } else {
+                appContext
+            }
+        val useCaseManager =
+            createUseCaseManager(
+                useCaseCameraComponentBuilderProvider = builderProvider,
+                context = context,
+                cameraStateAdapter = cameraStateAdapter,
+                cameraInteropStateCallbackRepository = repository,
+            )
+        return DisconnectTestFixture(
+            useCaseManager = useCaseManager,
+            cameraStateAdapter = cameraStateAdapter,
+            events = events,
+            disconnectedCameraIds = disconnectedCameraIds,
+            createdGraphs = createdGraphs,
+            createdSurfaceManagers = createdSurfaceManagers,
+        )
     }
 }

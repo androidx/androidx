@@ -19,7 +19,15 @@ package androidx.camera.camera2.impl
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraDevice
 import androidx.camera.camera2.adapter.RobolectricCameraPipeTestRunner
+import androidx.camera.camera2.adapter.ZslControlNoOpImpl
+import androidx.camera.camera2.compat.StreamConfigurationMapCompat
+import androidx.camera.camera2.compat.quirk.CameraQuirks
+import androidx.camera.camera2.compat.workaround.NoOpTemplateParamsOverride
+import androidx.camera.camera2.config.CameraConfig
+import androidx.camera.camera2.pipe.CameraGraph.OperatingMode
 import androidx.camera.camera2.pipe.CameraInterop
+import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
+import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
 import androidx.camera.common.CameraId
 import androidx.camera.core.impl.SessionConfig
 import com.google.common.truth.Truth.assertThat
@@ -872,5 +880,87 @@ class CameraInteropStateCallbackRepositoryTest {
 
         repository.sessionStateCallback.onClosed(camera0, session1)
         assertThat(gen1SessionClosedCount).isEqualTo(1)
+    }
+
+    @Test
+    fun cameraGraphConfigProvider_onUseCasesEmptyWithDeviceClosed_doesNotReuseOpenDevice() {
+        val repository = CameraInteropStateCallbackRepository()
+        val camera0 = CameraId("0")
+        val cameraMetadata =
+            FakeCameraMetadata.fromTemplate(
+                template = HighEndDeviceTemplate,
+                cameraId = camera0,
+            )
+        val cameraQuirks =
+            CameraQuirks(cameraMetadata, StreamConfigurationMapCompat(null, cameraMetadata))
+        val configProvider =
+            CameraGraphConfigProvider(
+                callbackMap = CameraCallbackMap(),
+                requestListener = ComboRequestListener(),
+                cameraConfig = CameraConfig(camera0),
+                cameraQuirks = cameraQuirks,
+                zslControl = ZslControlNoOpImpl(),
+                templateParamsOverride = NoOpTemplateParamsOverride,
+                cameraMetadata = cameraMetadata,
+                cameraInteropStateCallbackRepository = repository,
+            )
+
+        var gen1ClosedCount = 0
+        var gen2ClosedCount = 0
+        val gen1DeviceCallback =
+            object : CameraDevice.StateCallback() {
+                override fun onOpened(camera: CameraDevice) {}
+
+                override fun onClosed(camera: CameraDevice) {
+                    gen1ClosedCount++
+                }
+
+                override fun onDisconnected(camera: CameraDevice) {}
+
+                override fun onError(camera: CameraDevice, error: Int) {}
+            }
+        val gen2DeviceCallback =
+            object : CameraDevice.StateCallback() {
+                override fun onOpened(camera: CameraDevice) {}
+
+                override fun onClosed(camera: CameraDevice) {
+                    gen2ClosedCount++
+                }
+
+                override fun onDisconnected(camera: CameraDevice) {}
+
+                override fun onError(camera: CameraDevice, error: Int) {}
+            }
+        val config1 =
+            SessionConfig.Builder().apply { addDeviceStateCallback(gen1DeviceCallback) }.build()
+        val config2 =
+            SessionConfig.Builder().apply { addDeviceStateCallback(gen2DeviceCallback) }.build()
+        val device1 = mockCameraDevice("0")
+        val session2 = CameraInterop.CameraCaptureSessionId(2)
+
+        configProvider.onUseCasesAttached()
+        configProvider.create(
+            operatingMode = OperatingMode.NORMAL,
+            sessionConfig = config1,
+            setOutputType = false,
+        )
+        repository.deviceStateCallback.onOpened(device1)
+
+        // Full unbind with deviceClosed = true (e.g., virtual device immediate disconnect).
+        configProvider.onUseCasesEmpty(deviceClosed = true)
+
+        // Next bind must pass reuseOpenDevices = false so the closing device1 keeps gen1's
+        // callback even if session2 configures before device1's onClosed arrives.
+        configProvider.onUseCasesAttached()
+        configProvider.create(
+            operatingMode = OperatingMode.NORMAL,
+            sessionConfig = config2,
+            setOutputType = false,
+        )
+        repository.sessionStateCallback.onConfigured(camera0, session2)
+        repository.deviceStateCallback.onClosed(device1)
+
+        assertThat(gen1ClosedCount).isEqualTo(1)
+        assertThat(gen2ClosedCount).isEqualTo(0)
     }
 }

@@ -114,9 +114,12 @@ constructor(
         synchronized(lock) { hasAttachedUseCases = true }
     }
 
-    public fun onUseCasesEmpty() {
+    public fun onUseCasesEmpty(deviceClosed: Boolean) {
         synchronized(lock) {
             hasAttachedUseCases = false
+            if (deviceClosed) {
+                closedDeviceOnLastGraphClose = true
+            }
             cameraInteropStateCallbackRepository?.clearWhenClosed(cameraConfig.cameraId)
         }
     }

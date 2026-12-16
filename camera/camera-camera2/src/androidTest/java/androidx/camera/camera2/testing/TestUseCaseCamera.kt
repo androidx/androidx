@@ -195,9 +195,12 @@ class TestUseCaseCamera(
         throw UnsupportedOperationException("Not yet implemented.")
     }
 
-    override fun close(): Job {
+    override fun close(disconnectCameraDevice: Boolean): Job {
         return threads.confineLaunch {
             useCaseCameraContext.closeGraph()
+            if (disconnectCameraDevice) {
+                cameraPipe.cameras().disconnect(cameraConfig.cameraId)
+            }
             useCaseSurfaceManager.stopAsync().await()
         }
     }

@@ -22,8 +22,10 @@ import android.os.Build
 import android.util.Pair
 import androidx.annotation.IntRange
 import androidx.camera.camera2.adapter.SessionConfigAdapter
+import androidx.camera.camera2.config.CameraConfig
 import androidx.camera.camera2.config.UseCaseCameraContext
 import androidx.camera.camera2.config.UseCaseCameraScope
+import androidx.camera.camera2.pipe.CameraDevices
 import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.StreamId
 import androidx.camera.core.ImageCapture
@@ -73,7 +75,12 @@ public interface UseCaseCamera {
     public fun setExtensionStrength(@IntRange(from = 0, to = 100) strength: Int) {}
 
     // Lifecycle
-    public fun close(): Job
+    /**
+     * Closes this [UseCaseCamera]. When [disconnectCameraDevice] is true, the underlying camera
+     * device is disconnected right after the graph closes instead of being kept open for reuse
+     * (used on full unbind or close for virtual devices).
+     */
+    public fun close(disconnectCameraDevice: Boolean = false): Job
 }
 
 /** API for interacting with a [CameraGraph] that has been configured with a set of [UseCase]'s */
@@ -89,6 +96,8 @@ constructor(
     private val useCaseSurfaceManagerProvider: Provider<UseCaseSurfaceManager>,
     private val sessionConfigAdapterProvider: Provider<SessionConfigAdapter>,
     private val capturePipelineProvider: Provider<CapturePipeline>,
+    private val cameraDevices: CameraDevices,
+    private val cameraConfig: CameraConfig,
 ) : UseCaseCamera {
     private class RealtimeLatencyTarget(
         val stillCaptureStreamId: StreamId,
@@ -218,7 +227,7 @@ constructor(
         }
     }
 
-    override fun close(): Job {
+    override fun close(disconnectCameraDevice: Boolean): Job {
         return if (closed.compareAndSet(expect = false, update = true)) {
             realtimeLatencyTarget = null
             useCaseCameraContext.onClose()
@@ -226,6 +235,12 @@ constructor(
             threads.confineLaunch {
                 Camera2Logger.debug { "Closing $this" }
                 useCaseCameraContext.closeGraph()
+                if (disconnectCameraDevice) {
+                    // Disconnect after closeGraph() so the controller is already CLOSING before
+                    // RequestCloseById, and before the first suspension point so sequentialScope
+                    // FIFO keeps it ahead of any rebind's RequestOpen.
+                    cameraDevices.disconnect(cameraConfig.cameraId)
+                }
                 useCaseSurfaceManager.stopAsync().await()
             }
         } else {
