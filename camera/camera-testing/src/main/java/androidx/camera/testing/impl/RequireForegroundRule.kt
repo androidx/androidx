@@ -29,6 +29,7 @@ import android.os.RemoteException
 import android.util.Log
 import android.view.Display
 import android.view.Surface
+import androidx.annotation.GuardedBy
 import androidx.camera.core.Logger
 import androidx.camera.testing.impl.activity.ForegroundTestActivity
 import androidx.test.platform.app.InstrumentationRegistry
@@ -40,11 +41,8 @@ import androidx.test.uiautomator.UiDevice
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
-import java.util.concurrent.Future
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicLong
-import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
@@ -242,41 +240,30 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
                         } catch (_: Throwable) {
                             null
                         }
-                    val midTestOccupier = AtomicReference<String?>(null)
-                    val resumeGeneration = AtomicLong(0)
-                    val pendingForegroundCheck = AtomicReference<Future<*>?>(null)
                     val foregroundCheckExecutor =
                         Executors.newSingleThreadScheduledExecutor { runnable ->
                             Thread(runnable, "RequireForegroundRule-Monitor").apply {
                                 isDaemon = true
                             }
                         }
-                    val lifecycleMonitor = ActivityLifecycleMonitorRegistry.getInstance()
-                    val lifecycleCallback = ActivityLifecycleCallback { activity, stage ->
-                        onActivityLifecycleChanged(
-                            stage = stage,
-                            isFinishing = activity.isFinishing,
-                            isChangingConfigurations = activity.isChangingConfigurations,
-                            midTestOccupier = midTestOccupier,
-                            resumeGeneration = resumeGeneration,
-                            pendingCheck = pendingForegroundCheck,
-                            scheduleDelayedCheck = { task ->
+                    val foregroundMonitor =
+                        MidTestForegroundMonitor(
+                            scheduleDelayedCheck = { delayMs, task ->
                                 try {
-                                    // Query rootInActiveWindow off the main thread after a brief
-                                    // settle window so:
+                                    // Query rootInActiveWindow off the main thread after bounded
+                                    // settle delays so:
                                     // 1. UiAutomation accessibility IPC never blocks or
                                     //    self-deadlocks the Main Looper during activity pause/stop
                                     //    transitions, and
                                     // 2. ActivityTaskManagerService has transferred window focus to
-                                    //    the incoming window (including PAUSED-only dialogs).
+                                    //    the incoming window (including slow cold-starting
+                                    //    dialogs).
                                     foregroundCheckExecutor.schedule(
                                         task,
-                                        FOREGROUND_CHECK_DELAY_MS,
+                                        delayMs,
                                         TimeUnit.MILLISECONDS,
                                     )
-                                } catch (_: RejectedExecutionException) {
-                                    null
-                                }
+                                } catch (_: RejectedExecutionException) {}
                             },
                             activePackageProvider = {
                                 try {
@@ -290,6 +277,14 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
                             testPackage = testPackage,
                             targetPackage = targetPackage,
                             launcherPackage = launcherPackage,
+                        )
+                    val lifecycleMonitor = ActivityLifecycleMonitorRegistry.getInstance()
+                    val lifecycleCallback = ActivityLifecycleCallback { activity, stage ->
+                        foregroundMonitor.onActivityLifecycleChanged(
+                            activityClassName = activity.javaClass.name,
+                            stage = stage,
+                            isFinishing = activity.isFinishing,
+                            isChangingConfigurations = activity.isChangingConfigurations,
                         )
                     }
                     lifecycleMonitor.addLifecycleCallback(lifecycleCallback)
@@ -306,14 +301,15 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
                                     instrumentation = instrumentation,
                                     device = device,
                                     launcherPackage = launcherPackage,
-                                    recordedOccupierPackage = midTestOccupier.get(),
+                                    recordedOccupierPackage =
+                                        foregroundMonitor.recordedOccupierPackage(),
                                 )
                             } catch (mappingError: Throwable) {
                                 t.also { it.addSuppressed(mappingError) }
                             }
                     } finally {
                         lifecycleMonitor.removeLifecycleCallback(lifecycleCallback)
-                        pendingForegroundCheck.getAndSet(null)?.cancel(false)
+                        foregroundMonitor.close()
                         foregroundCheckExecutor.shutdownNow()
                         try {
                             backToHome(instrumentation)
@@ -362,6 +358,119 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
             }
         }
 
+    /**
+     * Tracks mid-test foreground theft across test Activity lifecycle transitions while ignoring
+     * internal AndroidX Test [androidx.test.core.app.InstrumentationActivityInvoker] helper
+     * Activities (such as `EmptyActivity` launched by `ActivityScenario.close()` during failure
+     * teardown) and probing with bounded follow-up delays so slow cold-starting foreign
+     * Activities/dialogs are still detected.
+     */
+    internal class MidTestForegroundMonitor(
+        private val scheduleDelayedCheck: (Long, Runnable) -> Unit,
+        private val activePackageProvider: () -> String?,
+        private val testPackage: String,
+        private val targetPackage: String,
+        private val launcherPackage: String?,
+    ) {
+        private val lock = Any()
+        @GuardedBy("lock") private var epoch: Long = 0
+        @GuardedBy("lock") private var probeActive: Boolean = false
+        @GuardedBy("lock") private var midTestOccupier: String? = null
+        @GuardedBy("lock") private var closed: Boolean = false
+
+        fun recordedOccupierPackage(): String? = synchronized(lock) { midTestOccupier }
+
+        fun close() {
+            synchronized(lock) {
+                closed = true
+                epoch++
+                probeActive = false
+            }
+        }
+
+        fun onActivityLifecycleChanged(
+            activityClassName: String,
+            stage: Stage,
+            isFinishing: Boolean,
+            isChangingConfigurations: Boolean,
+        ) {
+            if (isInstrumentationInvokerActivity(activityClassName)) {
+                return
+            }
+            if (stage == Stage.RESUMED) {
+                synchronized(lock) {
+                    if (closed) return
+                    epoch++
+                    probeActive = false
+                    midTestOccupier = null
+                }
+                return
+            }
+            if (
+                (stage == Stage.PAUSED || stage == Stage.STOPPED) &&
+                    !isFinishing &&
+                    !isChangingConfigurations
+            ) {
+                val generationAtPause =
+                    synchronized(lock) {
+                        if (closed || midTestOccupier != null || probeActive) return
+                        probeActive = true
+                        epoch
+                    }
+                scheduleProbeStep(stepIndex = 0, generationAtPause = generationAtPause)
+            }
+        }
+
+        private fun scheduleProbeStep(stepIndex: Int, generationAtPause: Long) {
+            if (stepIndex >= FOREGROUND_CHECK_STEP_DELAYS_MS.size) {
+                synchronized(lock) {
+                    if (epoch == generationAtPause) {
+                        probeActive = false
+                    }
+                }
+                return
+            }
+            val shouldSchedule =
+                synchronized(lock) {
+                    !closed && epoch == generationAtPause && midTestOccupier == null
+                }
+            if (!shouldSchedule) {
+                return
+            }
+            val checkTask = Runnable {
+                val stillValid =
+                    synchronized(lock) {
+                        !closed && epoch == generationAtPause && midTestOccupier == null
+                    }
+                if (!stillValid) {
+                    return@Runnable
+                }
+                val activePkg = activePackageProvider()
+                if (
+                    isForeignForegroundPackage(
+                        currentPackage = activePkg,
+                        testPackage = testPackage,
+                        targetPackage = targetPackage,
+                        launcherPackage = launcherPackage,
+                    )
+                ) {
+                    synchronized(lock) {
+                        if (!closed && epoch == generationAtPause && midTestOccupier == null) {
+                            midTestOccupier = activePkg
+                            probeActive = false
+                        }
+                    }
+                    return@Runnable
+                }
+                scheduleProbeStep(
+                    stepIndex = stepIndex + 1,
+                    generationAtPause = generationAtPause,
+                )
+            }
+            scheduleDelayedCheck(FOREGROUND_CHECK_STEP_DELAYS_MS[stepIndex], checkTask)
+        }
+    }
+
     public companion object {
         private const val TAG = "RequireForegroundRule"
         private const val MH_TAG = "MH"
@@ -371,7 +480,10 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
         private const val FOREGROUND_ACTIVITY_DESTROY_TIMEOUT_MS: Long = 5000
         private const val ROTATION_SETTLE_TIMEOUT_MS: Long = 10000
         private const val TEARDOWN_STOP_TIMEOUT_MS: Long = 3000
-        private const val FOREGROUND_CHECK_DELAY_MS: Long = 200
+        // Incremental delays between bounded mid-test foreground probes after PAUSED/STOPPED
+        // (200ms, 1000ms, 3000ms, 5000ms cumulative) so both fast overlays and slow cold-starting
+        // foreign Activities/dialogs (e.g. GMS consent or bugreport flows taking 1-4s) are caught.
+        private val FOREGROUND_CHECK_STEP_DELAYS_MS: List<Long> = listOf(200L, 800L, 2000L, 2000L)
         private const val DISMISS_LOCK_SCREEN_CODE = 82
         private val VISIBLE_ACTIVITY_STAGES: Set<Stage> =
             setOf(Stage.STARTED, Stage.RESUMED, Stage.PAUSED, Stage.RESTARTED)
@@ -382,10 +494,20 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
         private const val ADB_SHELL_DISABLE_MICROPHONE_SENSOR_PRIVACY_API31_AND_ABOVE =
             "cmd sensor_privacy disable 0 microphone"
         private const val ADB_SHELL_FORCE_STOP_HEYTAP_MARKET = "am force-stop com.heytap.market"
+        private const val ADB_SHELL_FORCE_STOP_MIUI_GLOBAL_PACKAGE_INSTALLER =
+            "am force-stop com.miui.global.packageinstaller"
         private const val XIAOMI_OP_BACKGROUND_START_ACTIVITY = 10021
+        private const val INSTRUMENTATION_ACTIVITY_INVOKER_PREFIX =
+            "androidx.test.core.app.InstrumentationActivityInvoker$"
         private val SAFE_PACKAGE_NAME_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$")
         private val SYSTEM_ALLOWED_FOREGROUND_PACKAGES =
-            setOf("android", "com.android.systemui", "com.android.settings")
+            setOf(
+                "android",
+                "com.android.systemui",
+                "com.android.settings",
+                "com.android.packageinstaller",
+                "com.google.android.packageinstaller",
+            )
         private val NEVER_FORCE_STOP_PACKAGES =
             setOf("com.google.android.gms", "com.google.android.gsf", "com.android.vending")
 
@@ -857,7 +979,8 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
             } catch (_: IOException) {}
 
             // MIUI/HyperOS custom op OP_BACKGROUND_START_ACTIVITY (10021): allow background
-            // activity starts.
+            // activity starts. Also force-stop MIUI's global post-install scanner in lab runs so
+            // unsolicited GlobalPackageInstallerActivity popups do not steal foreground focus.
             if (isXiaomiDevice()) {
                 for (pkg in
                     setOf(
@@ -867,6 +990,13 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
                     try {
                         device.executeShellCommand(
                             "appops set $pkg $XIAOMI_OP_BACKGROUND_START_ACTIVITY allow"
+                        )
+                    } catch (_: IOException) {}
+                }
+                if (Log.isLoggable(MH_TAG, Log.DEBUG)) {
+                    try {
+                        device.executeShellCommand(
+                            ADB_SHELL_FORCE_STOP_MIUI_GLOBAL_PACKAGE_INSTALLER
                         )
                     } catch (_: IOException) {}
                 }
@@ -939,57 +1069,8 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
             throw IllegalStateException("Failed to get UiDevice after retries", lastException)
         }
 
-        internal fun onActivityLifecycleChanged(
-            stage: Stage,
-            isFinishing: Boolean,
-            isChangingConfigurations: Boolean,
-            midTestOccupier: AtomicReference<String?>,
-            resumeGeneration: AtomicLong,
-            pendingCheck: AtomicReference<Future<*>?>,
-            scheduleDelayedCheck: (Runnable) -> Future<*>?,
-            activePackageProvider: () -> String?,
-            testPackage: String,
-            targetPackage: String,
-            launcherPackage: String?,
-        ) {
-            if (stage == Stage.RESUMED) {
-                resumeGeneration.incrementAndGet()
-                pendingCheck.getAndSet(null)?.cancel(false)
-                midTestOccupier.set(null)
-                return
-            }
-            if (
-                (stage == Stage.PAUSED || stage == Stage.STOPPED) &&
-                    !isFinishing &&
-                    !isChangingConfigurations &&
-                    midTestOccupier.get() == null
-            ) {
-                val generationAtPause = resumeGeneration.get()
-                val checkTask = Runnable {
-                    if (
-                        resumeGeneration.get() != generationAtPause || midTestOccupier.get() != null
-                    ) {
-                        return@Runnable
-                    }
-                    val activePkg = activePackageProvider()
-                    if (
-                        resumeGeneration.get() == generationAtPause &&
-                            isForeignForegroundPackage(
-                                currentPackage = activePkg,
-                                testPackage = testPackage,
-                                targetPackage = targetPackage,
-                                launcherPackage = launcherPackage,
-                            )
-                    ) {
-                        midTestOccupier.compareAndSet(null, activePkg)
-                        if (resumeGeneration.get() != generationAtPause) {
-                            midTestOccupier.compareAndSet(activePkg, null)
-                        }
-                    }
-                }
-                pendingCheck.getAndSet(scheduleDelayedCheck(checkTask))?.cancel(false)
-            }
-        }
+        internal fun isInstrumentationInvokerActivity(activityClassName: String): Boolean =
+            activityClassName.startsWith(INSTRUMENTATION_ACTIVITY_INVOKER_PREFIX)
 
         private fun handlePotentialForegroundTheft(
             testError: Throwable,
@@ -1102,8 +1183,7 @@ public class RequireForegroundRule(private val preTestCheck: suspend () -> Unit)
                 currentPackage.contains("launcher", ignoreCase = true) ||
                     currentPackage.endsWith(".home", ignoreCase = true) ||
                     currentPackage.contains(".home.", ignoreCase = true) ||
-                    currentPackage.contains("permissioncontroller", ignoreCase = true) ||
-                    currentPackage.contains("packageinstaller", ignoreCase = true)
+                    currentPackage.contains("permissioncontroller", ignoreCase = true)
             ) {
                 return false
             }
