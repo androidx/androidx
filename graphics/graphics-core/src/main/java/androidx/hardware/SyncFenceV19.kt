@@ -73,6 +73,12 @@ internal class SyncFenceV19(private var fd: Int) : AutoCloseable, SyncFenceImpl 
     }
 
     /**
+     * Returns a new [SyncFenceV19] backed by a duplicated file descriptor, or an invalid fence if
+     * this fence has already been closed or is invalid.
+     */
+    internal fun duplicate(): SyncFenceV19 = SyncFenceV19(dupeFileDescriptor())
+
+    /**
      * Waits for a SyncFence to signal for up to the [timeoutNanos] duration. An invalid SyncFence,
      * that is if [isValid] is `false`, is treated equivalently to a SyncFence that has already
      * signaled. That is, wait() will immediately return `true`.

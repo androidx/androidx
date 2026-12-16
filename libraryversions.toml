@@ -155,7 +155,7 @@ GLANCE_ADAPTIVE = "1.0.0-alpha07"
 
 GLANCE_WEAR = "1.0.0-alpha25"
 
-GRAPHICS_CORE = "1.1.0-beta01"
+GRAPHICS_CORE = "1.1.0-beta02"
 
 GRAPHICS_PATH = "1.1.0-rc01"
 

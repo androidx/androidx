@@ -28,6 +28,7 @@ import android.view.SurfaceControl
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.annotation.RequiresApi
+import androidx.hardware.SyncFenceV19
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -153,6 +154,44 @@ class SurfaceControlWrapperTest {
             assertTrue(listener.mCallbackTime > 0)
         } finally {
             // ensure activity is destroyed after any failures
+            scenario.moveToState(Lifecycle.State.DESTROYED)
+            assertTrue(destroyLatch.await(3000, TimeUnit.MILLISECONDS))
+        }
+    }
+
+    @Test
+    fun testSurfaceTransactionOnCompleteCallback_statsBindings() {
+        assertEquals(-1L, JniBindings.nGetLatchTime(0L))
+        assertEquals(-1, JniBindings.nGetPresentFenceFd(0L))
+
+        val callbackLatch = CountDownLatch(1)
+        var latchTime = Long.MIN_VALUE
+        var presentFenceFd = Int.MIN_VALUE
+        val scenario = ActivityScenario.launch(SurfaceControlWrapperTestActivity::class.java)
+        val destroyLatch = CountDownLatch(1)
+        try {
+            scenario.onActivity {
+                it.setDestroyCallback { destroyLatch.countDown() }
+                SurfaceControlWrapper.Transaction()
+                    .addTransactionCompletedListener(
+                        object : SurfaceControlCompat.TransactionCompletedListener {
+                            override fun onTransactionCompleted(transactionStats: Long) {
+                                latchTime = JniBindings.nGetLatchTime(transactionStats)
+                                presentFenceFd = JniBindings.nGetPresentFenceFd(transactionStats)
+                                if (presentFenceFd >= 0) {
+                                    SyncFenceV19(presentFenceFd).close()
+                                }
+                                callbackLatch.countDown()
+                            }
+                        }
+                    )
+                    .commit()
+            }
+
+            assertTrue(callbackLatch.await(3, TimeUnit.SECONDS))
+            assertTrue(latchTime != Long.MIN_VALUE)
+            assertTrue(presentFenceFd >= -1)
+        } finally {
             scenario.moveToState(Lifecycle.State.DESTROYED)
             assertTrue(destroyLatch.await(3000, TimeUnit.MILLISECONDS))
         }
