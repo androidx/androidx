@@ -125,6 +125,26 @@ private class AndroidContentType(val androidAutofillHints: Set<String>) : Conten
         val combinedValues = androidAutofillHints + other.androidAutofillHints
         return AndroidContentType(combinedValues)
     }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is AndroidContentType) return false
+        if (androidAutofillHints.size != other.androidAutofillHints.size) return false
+        val thisIterator = androidAutofillHints.iterator()
+        val otherIterator = other.androidAutofillHints.iterator()
+        while (thisIterator.hasNext()) {
+            if (thisIterator.next() != otherIterator.next()) return false
+        }
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = 1
+        for (hint in androidAutofillHints) {
+            result = 31 * result + hint.hashCode()
+        }
+        return result
+    }
 }
 
 /**

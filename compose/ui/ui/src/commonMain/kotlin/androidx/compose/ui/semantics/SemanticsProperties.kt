@@ -259,7 +259,10 @@ public object SemanticsProperties {
 
     /** @see SemanticsPropertyReceiver.inputText */
     public val InputText: SemanticsPropertyKey<AnnotatedString> =
-        AccessibilityKey<AnnotatedString>(name = "InputText")
+        SemanticsPropertyKey<AnnotatedString>(
+            name = "InputText",
+            isImportantForAccessibility = false,
+        )
 
     /** @see SemanticsPropertyReceiver.editableText */
     public val EditableText: SemanticsPropertyKey<AnnotatedString> =
@@ -371,11 +374,17 @@ public object SemanticsActions {
     )
     public val OnAutofillText:
         SemanticsPropertyKey<AccessibilityAction<(AnnotatedString) -> Boolean>> =
-        ActionPropertyKey<(AnnotatedString) -> Boolean>("OnAutofillText")
+        ActionPropertyKey<(AnnotatedString) -> Boolean>(
+            name = "OnAutofillText",
+            isImportantForAccessibility = false,
+        )
 
     /** @see SemanticsPropertyReceiver.onFillData */
     public val OnFillData: SemanticsPropertyKey<AccessibilityAction<(FillableData) -> Boolean>> =
-        ActionPropertyKey<(FillableData) -> Boolean>("OnFillData")
+        ActionPropertyKey<(FillableData) -> Boolean>(
+            name = "OnFillData",
+            isImportantForAccessibility = false,
+        )
 
     /** @see SemanticsPropertyReceiver.setProgress */
     public val SetProgress:
@@ -633,9 +642,13 @@ public class AccessibilityAction<T : Function<Boolean>>(
 
 @Suppress("NOTHING_TO_INLINE")
 // inline to break static initialization cycle issue
-private inline fun <T : Function<Boolean>> ActionPropertyKey(name: String) =
-    AccessibilityKey<AccessibilityAction<T>>(
+private inline fun <T : Function<Boolean>> ActionPropertyKey(
+    name: String,
+    isImportantForAccessibility: Boolean = true,
+) =
+    SemanticsPropertyKey<AccessibilityAction<T>>(
         name = name,
+        isImportantForAccessibility = isImportantForAccessibility,
         mergePolicy = { parentValue, childValue ->
             AccessibilityAction(
                 parentValue?.label ?: childValue.label,

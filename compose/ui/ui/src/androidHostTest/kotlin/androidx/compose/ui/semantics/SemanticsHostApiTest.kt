@@ -24,6 +24,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.AndroidComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentDataType
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.autofill.FillableData
+import androidx.compose.ui.autofill.createFromText
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.MutableRect
@@ -51,6 +55,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -413,6 +418,16 @@ class SemanticsHostApiTest {
                     this[SemanticsProperties.LinkTestMarker] = Unit
                 }
             )
+            Box(
+                Modifier.testTag("autofillAndInputText").semantics {
+                    inputText = AnnotatedString("raw")
+                    onFillData { true }
+                    @Suppress("DEPRECATION") onAutofillText { true }
+                    contentType = ContentType.Username
+                    contentDataType = ContentDataType.Text
+                    fillableData = checkNotNull(FillableData.createFromText("raw"))
+                }
+            )
         }
 
         rule.runOnIdle {
@@ -426,6 +441,7 @@ class SemanticsHostApiTest {
             assertThat(node("hidden").isImportantForAccessibility).isFalse()
             assertThat(node("tagOnly").isImportantForAccessibility).isFalse()
             assertThat(node("link").isImportantForAccessibility).isFalse()
+            assertThat(node("autofillAndInputText").isImportantForAccessibility).isFalse()
         }
     }
 

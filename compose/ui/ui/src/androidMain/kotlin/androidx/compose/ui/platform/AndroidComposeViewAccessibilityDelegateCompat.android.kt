@@ -100,6 +100,7 @@ import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsProperties.IsSensitiveData
 import androidx.compose.ui.semantics.SemanticsPropertiesAndroid
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyProvider
 import androidx.compose.ui.semantics.UnmergedConfigComparator
 import androidx.compose.ui.semantics.forEachUncoveredSemanticsNode
@@ -3177,8 +3178,8 @@ internal class AndroidComposeViewAccessibilityDelegateCompat(
                     // TODO(b/151840490) send the correct events for certain properties, like view
                     //  selected.
                     else -> {
-                        propertyChanged =
-                            propertyChanged ||
+                        if (!propertyChanged && !isIgnoredForAccessibilityContentChange(key)) {
+                            propertyChanged =
                                 if (value is AccessibilityAction<*>) {
                                     !value.accessibilityEquals(
                                         oldNode.unmergedConfig.getOrNull(key)
@@ -3186,6 +3187,7 @@ internal class AndroidComposeViewAccessibilityDelegateCompat(
                                 } else {
                                     true
                                 }
+                        }
                     }
                 }
             }
@@ -4108,11 +4110,25 @@ private fun getInfoIsCheckable(node: SemanticsNode): Boolean {
 // shorter and more readable.
 private fun SemanticsNode.enabled() = (!config.contains(SemanticsProperties.Disabled))
 
+private fun isIgnoredForAccessibilityContentChange(key: SemanticsPropertyKey<*>): Boolean =
+    // Properties not exposed via AccessibilityNodeInfo (used by autofill, content capture, or
+    // tests); text and toggle accessibility events are handled via EditableText and
+    // ToggleableState.
+    key == SemanticsProperties.FillableData ||
+        key == SemanticsProperties.InputText ||
+        key == SemanticsProperties.ContentType ||
+        key == SemanticsProperties.ContentDataType ||
+        key == SemanticsActions.OnFillData ||
+        @Suppress("DEPRECATION") (key == SemanticsActions.OnAutofillText) ||
+        (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            key == SemanticsPropertiesAndroid.CredentialRequest)
+
 private fun SemanticsNode.propertiesDeleted(oldConfig: SemanticsConfiguration): Boolean {
     val currentProps = _unmergedConfig.props
     return oldConfig.props.any { key, _ ->
         key != SemanticsProperties.TextSubstitution &&
             key != SemanticsProperties.IsShowingTextSubstitution &&
+            !isIgnoredForAccessibilityContentChange(key) &&
             !currentProps.containsKey(key)
     }
 }
