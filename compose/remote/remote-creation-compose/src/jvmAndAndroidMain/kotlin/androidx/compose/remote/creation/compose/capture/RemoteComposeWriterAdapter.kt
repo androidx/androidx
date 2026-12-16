@@ -1254,6 +1254,35 @@ public class RemoteComposeWriterAdapter(public val delegate: RemoteComposeWriter
         delegate.endCustom()
     }
 
+    override fun startTextInputLayout(
+        textId: RemoteStringId,
+        keyboardType: Int,
+        imeAction: Int,
+        inputFlags: Int,
+        maxLength: Int,
+        filter: Int,
+        hintId: RemoteStringId?,
+        contentType: Int,
+        componentId: Int,
+        modifiers: () -> Unit,
+    ) {
+        delegate.startTextInputLayout(
+            buildRecordingModifier(componentId, modifiers = modifiers),
+            textId.id,
+            keyboardType,
+            imeAction,
+            inputFlags,
+            maxLength,
+            filter,
+            hintId?.id ?: 0,
+            contentType,
+        )
+    }
+
+    override fun endTextInputLayout() {
+        delegate.endTextInputLayout()
+    }
+
     // ---- 10. Actions ----
 
     override fun addHostAction(actionId: Int) {
