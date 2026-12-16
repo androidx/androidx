@@ -44,6 +44,7 @@ import androidx.camera.camera2.pipe.internal.FrameCaptureQueue
 import androidx.camera.camera2.pipe.internal.FrameDistributor
 import androidx.camera.camera2.pipe.internal.FrameGraphResourceTrimmer
 import androidx.camera.common.CameraFrameNumber
+import androidx.camera.common.CameraId
 import java.lang.Class
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -170,8 +171,9 @@ constructor(
         streamIds: Set<StreamId>,
         parameters: Map<Any, Any?>,
         capacity: Int,
+        physicalParameters: Map<CameraId, Map<Any, Any?>>,
     ): FrameBuffer {
-        return frameGraphBuffers.attach(streamIds, parameters, capacity)
+        return frameGraphBuffers.attach(streamIds, parameters, physicalParameters, capacity)
     }
 
     override fun drain(streamId: StreamId) {

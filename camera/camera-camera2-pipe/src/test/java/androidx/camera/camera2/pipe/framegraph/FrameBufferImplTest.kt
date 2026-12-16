@@ -26,6 +26,7 @@ import androidx.camera.camera2.pipe.Frame
 import androidx.camera.camera2.pipe.FrameBuffers.tryPeekAll
 import androidx.camera.camera2.pipe.FrameBuffers.tryPeekFirst
 import androidx.camera.camera2.pipe.FrameBuffers.tryPeekLast
+import androidx.camera.camera2.pipe.FrameGraph
 import androidx.camera.camera2.pipe.FrameReference
 import androidx.camera.camera2.pipe.OutputId
 import androidx.camera.camera2.pipe.OutputStatus
@@ -83,7 +84,12 @@ class FrameBufferImplTest {
         CameraGraph.Config(camera = metadata.camera, streams = listOf(stream1Config, stream2Config))
     private val simulator = CameraGraphSimulator.create(testScope, context, metadata, graphConfig)
     private val frameGraphBuffers =
-        FrameGraphBuffers(simulator, testScope, NoOpFrameGraphResourceTrimmer)
+        FrameGraphBuffers(
+            simulator,
+            testScope,
+            NoOpFrameGraphResourceTrimmer,
+            FrameGraph.Config(graphConfig),
+        )
     private val stream1Id: StreamId = StreamId(1)
     private val stream2Id: StreamId = StreamId(2)
     private val defaultStreams = setOf(stream1Id, stream2Id)
@@ -97,9 +103,10 @@ class FrameBufferImplTest {
     private fun createFrameBuffer(
         streams: Set<StreamId> = defaultStreams,
         parameters: Map<Any, Any?> = defaultParameters,
+        physicalParameters: Map<CameraId, Map<Any, Any?>> = emptyMap(),
         capacity: Int = defaultCapacity,
     ): FrameBufferImpl {
-        return FrameBufferImpl(frameGraphBuffers, streams, parameters, capacity)
+        return FrameBufferImpl(frameGraphBuffers, streams, parameters, physicalParameters, capacity)
     }
 
     @Before
@@ -113,6 +120,7 @@ class FrameBufferImplTest {
         parameters: Map<CaptureRequest.Key<*>, Any?> = emptyMap(),
         extras: Map<Metadata.Key<*>, Any?> = emptyMap(),
         repeating: Boolean = false,
+        physicalParameters: Map<CameraId, Map<Any, Any?>> = emptyMap(),
     ): Frame {
         val frameNumber = CameraFrameNumber(frameNumberValue)
         val frameTimestamp = CameraTimestamp(101L)
@@ -147,6 +155,7 @@ class FrameBufferImplTest {
                                 streams = streams.toList(),
                                 parameters = parameters,
                                 extras = extras,
+                                physicalParameters = physicalParameters,
                             ),
                         streamToSurfaces = streamToSurfaces,
                         repeating = repeating,
@@ -1848,6 +1857,251 @@ class FrameBufferImplTest {
             frame.close()
         }
 
+    @Test
+    fun initialization_physicalParametersDefaultsEmptyAndCanBeSet() {
+        assertThat(frameBuffer.physicalParameters).isEmpty()
+
+        val physicalParams = mapOf(PHYSICAL_CAMERA_5 to mapOf<Any, Any?>(CAPTURE_REQUEST_KEY to 1))
+        val physicalBuffer = createFrameBuffer(physicalParameters = physicalParams)
+
+        assertThat(physicalBuffer.physicalParameters).isEqualTo(physicalParams)
+        physicalBuffer.close()
+    }
+
+    @Test
+    fun onFrameStarted_requestWithMatchingPhysicalParameters_addsFrame() = testScope.runTest {
+        val buffer =
+            createFrameBuffer(
+                parameters = emptyMap(),
+                physicalParameters =
+                    mapOf(
+                        PHYSICAL_CAMERA_5 to mapOf(CAPTURE_REQUEST_KEY to 1, METADATA_KEY to "cam5")
+                    ),
+            )
+
+        val frame =
+            createTestFrame(
+                1,
+                physicalParameters =
+                    mapOf(
+                        PHYSICAL_CAMERA_5 to
+                            mapOf(
+                                CAPTURE_REQUEST_KEY to 1,
+                                METADATA_KEY to "cam5",
+                                OTHER_CAPTURE_REQUEST_KEY to 99,
+                            )
+                    ),
+            )
+        buffer.onFrameStarted(frame)
+        advanceUntilIdle()
+
+        assertThat(buffer.size.value).isEqualTo(1)
+        assertThat(buffer.peekFirstReference()!!.frameNumber).isEqualTo(frame.frameNumber)
+        buffer.close()
+        frame.close()
+    }
+
+    @Test
+    fun onFrameStarted_requestWithDifferentPhysicalParameterValue_ignoresFrameAndDoesNotEvict() =
+        testScope.runTest {
+            val buffer =
+                createFrameBuffer(
+                    parameters = emptyMap(),
+                    physicalParameters =
+                        mapOf(PHYSICAL_CAMERA_5 to mapOf(CAPTURE_REQUEST_KEY to 1)),
+                    capacity = 1,
+                )
+            val matchingFrame =
+                createTestFrame(
+                    1,
+                    physicalParameters =
+                        mapOf(PHYSICAL_CAMERA_5 to mapOf(CAPTURE_REQUEST_KEY to 1)),
+                )
+            buffer.onFrameStarted(matchingFrame)
+            advanceUntilIdle()
+
+            val mismatchedFrame =
+                createTestFrame(
+                    2,
+                    physicalParameters =
+                        mapOf(PHYSICAL_CAMERA_5 to mapOf(CAPTURE_REQUEST_KEY to 2)),
+                )
+            buffer.onFrameStarted(mismatchedFrame)
+            advanceUntilIdle()
+
+            assertThat(buffer.size.value).isEqualTo(1)
+            assertThat(buffer.peekFirstReference()!!.frameNumber)
+                .isEqualTo(matchingFrame.frameNumber)
+            buffer.close()
+            matchingFrame.close()
+            mismatchedFrame.close()
+        }
+
+    @Test
+    fun onFrameStarted_requestMissingPhysicalCamera_ignoresFrame() = testScope.runTest {
+        val buffer =
+            createFrameBuffer(
+                parameters = emptyMap(),
+                physicalParameters = mapOf(PHYSICAL_CAMERA_5 to mapOf(CAPTURE_REQUEST_KEY to 1)),
+            )
+
+        val frame =
+            createTestFrame(
+                1,
+                physicalParameters = mapOf(PHYSICAL_CAMERA_6 to mapOf(CAPTURE_REQUEST_KEY to 1)),
+            )
+        buffer.onFrameStarted(frame)
+        advanceUntilIdle()
+
+        assertThat(buffer.size.value).isEqualTo(0)
+        buffer.close()
+        frame.close()
+    }
+
+    @Test
+    fun onFrameStarted_bufferWithExplicitNullPhysicalParameter_distinguishesMissingKeyFromNull() =
+        testScope.runTest {
+            val buffer =
+                createFrameBuffer(
+                    parameters = emptyMap(),
+                    physicalParameters =
+                        mapOf(PHYSICAL_CAMERA_5 to mapOf(CAPTURE_REQUEST_KEY to null)),
+                )
+
+            val missingKeyFrame =
+                createTestFrame(
+                    1,
+                    physicalParameters =
+                        mapOf(PHYSICAL_CAMERA_5 to mapOf(OTHER_CAPTURE_REQUEST_KEY to 3)),
+                )
+            buffer.onFrameStarted(missingKeyFrame)
+
+            val nonNullValueFrame =
+                createTestFrame(
+                    2,
+                    physicalParameters =
+                        mapOf(PHYSICAL_CAMERA_5 to mapOf(CAPTURE_REQUEST_KEY to 1)),
+                )
+            buffer.onFrameStarted(nonNullValueFrame)
+
+            val explicitNullFrame =
+                createTestFrame(
+                    3,
+                    physicalParameters =
+                        mapOf(PHYSICAL_CAMERA_5 to mapOf(CAPTURE_REQUEST_KEY to null)),
+                )
+            buffer.onFrameStarted(explicitNullFrame)
+            advanceUntilIdle()
+
+            assertThat(buffer.size.value).isEqualTo(1)
+            assertThat(buffer.peekFirstReference()!!.frameNumber)
+                .isEqualTo(explicitNullFrame.frameNumber)
+            buffer.close()
+            missingKeyFrame.close()
+            nonNullValueFrame.close()
+            explicitNullFrame.close()
+        }
+
+    @Test
+    fun onFrameStarted_requestWithEqualArrayPhysicalParameter_usesDeepEquals() = testScope.runTest {
+        val buffer =
+            createFrameBuffer(
+                parameters = emptyMap(),
+                physicalParameters =
+                    mapOf(
+                        PHYSICAL_CAMERA_5 to mapOf(ARRAY_CAPTURE_REQUEST_KEY to intArrayOf(1, 2))
+                    ),
+            )
+
+        val mismatchedFrame =
+            createTestFrame(
+                1,
+                physicalParameters =
+                    mapOf(
+                        PHYSICAL_CAMERA_5 to mapOf(ARRAY_CAPTURE_REQUEST_KEY to intArrayOf(1, 3))
+                    ),
+            )
+        buffer.onFrameStarted(mismatchedFrame)
+
+        val matchingFrame =
+            createTestFrame(
+                2,
+                physicalParameters =
+                    mapOf(
+                        PHYSICAL_CAMERA_5 to mapOf(ARRAY_CAPTURE_REQUEST_KEY to intArrayOf(1, 2))
+                    ),
+            )
+        buffer.onFrameStarted(matchingFrame)
+        advanceUntilIdle()
+
+        assertThat(buffer.size.value).isEqualTo(1)
+        assertThat(buffer.peekFirstReference()!!.frameNumber).isEqualTo(matchingFrame.frameNumber)
+        buffer.close()
+        mismatchedFrame.close()
+        matchingFrame.close()
+    }
+
+    @Test
+    fun onFrameStarted_bufferWithEmptyPhysicalParameters_matchesFramesWithOrWithoutPhysicalParams() =
+        testScope.runTest {
+            val buffer = createFrameBuffer(parameters = emptyMap(), physicalParameters = emptyMap())
+
+            val plainFrame = createTestFrame(1)
+            val physicalFrame =
+                createTestFrame(
+                    2,
+                    physicalParameters =
+                        mapOf(PHYSICAL_CAMERA_5 to mapOf(CAPTURE_REQUEST_KEY to 1)),
+                )
+            buffer.onFrameStarted(plainFrame)
+            buffer.onFrameStarted(physicalFrame)
+            advanceUntilIdle()
+
+            assertThat(buffer.size.value).isEqualTo(2)
+            buffer.close()
+            plainFrame.close()
+            physicalFrame.close()
+        }
+
+    @Test
+    fun onFrameStarted_logicalAndPhysicalParameters_bothMustMatch() = testScope.runTest {
+        val buffer =
+            createFrameBuffer(
+                parameters = mapOf(CAPTURE_REQUEST_KEY to 1),
+                physicalParameters = mapOf(PHYSICAL_CAMERA_5 to mapOf(CAPTURE_REQUEST_KEY to 2)),
+            )
+
+        val logicalMismatchFrame =
+            createTestFrame(
+                1,
+                parameters = mapOf(CAPTURE_REQUEST_KEY to 9),
+                physicalParameters = mapOf(PHYSICAL_CAMERA_5 to mapOf(CAPTURE_REQUEST_KEY to 2)),
+            )
+        val physicalMismatchFrame =
+            createTestFrame(
+                2,
+                parameters = mapOf(CAPTURE_REQUEST_KEY to 1),
+                physicalParameters = mapOf(PHYSICAL_CAMERA_5 to mapOf(CAPTURE_REQUEST_KEY to 9)),
+            )
+        val matchingFrame =
+            createTestFrame(
+                3,
+                parameters = mapOf(CAPTURE_REQUEST_KEY to 1),
+                physicalParameters = mapOf(PHYSICAL_CAMERA_5 to mapOf(CAPTURE_REQUEST_KEY to 2)),
+            )
+        buffer.onFrameStarted(logicalMismatchFrame)
+        buffer.onFrameStarted(physicalMismatchFrame)
+        buffer.onFrameStarted(matchingFrame)
+        advanceUntilIdle()
+
+        assertThat(buffer.size.value).isEqualTo(1)
+        assertThat(buffer.peekFirstReference()!!.frameNumber).isEqualTo(matchingFrame.frameNumber)
+        buffer.close()
+        logicalMismatchFrame.close()
+        physicalMismatchFrame.close()
+        matchingFrame.close()
+    }
+
     @After
     fun cleanup() {
         fakeSurfaces.close()
@@ -1869,5 +2123,7 @@ class FrameBufferImplTest {
         val OTHER_CAPTURE_REQUEST_KEY: CaptureRequest.Key<Int> = CaptureRequest.SENSOR_SENSITIVITY
         val ARRAY_CAPTURE_REQUEST_KEY: CaptureRequest.Key<IntArray> =
             CaptureRequest.SENSOR_TEST_PATTERN_DATA
+        val PHYSICAL_CAMERA_5 = CameraId("5")
+        val PHYSICAL_CAMERA_6 = CameraId("6")
     }
 }

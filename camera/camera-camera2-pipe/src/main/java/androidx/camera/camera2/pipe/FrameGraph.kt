@@ -18,6 +18,7 @@ package androidx.camera.camera2.pipe
 
 import android.hardware.camera2.CaptureRequest
 import androidx.annotation.RestrictTo
+import androidx.camera.common.CameraId
 import androidx.camera.common.Metadata
 import androidx.camera.common.UnsafeWrapper
 
@@ -73,14 +74,30 @@ public interface FrameGraph : CameraGraphBase<FrameGraph.Session>, CameraControl
      * Returns a buffer with [capacity] that will accumulate and cycle Frames that are produced by
      * the FrameGraph that have the attached [streamIds] and [parameters] until closed.
      *
-     * A frame is only added to the buffer if its [Request] matches [parameters]: for each key in
-     * [parameters], the request must carry the key ([Request.parameters] for a
-     * [CaptureRequest.Key], [Request.extras] for a [Metadata.Key]) with a value equal to the buffer
-     * value. Only the [Request] values are compared, not values that
-     * [CameraGraph.Config.defaultParameters] or [CameraGraph.Config.requiredParameters] may
-     * override. A buffer whose key or value is not in the running repeating request (for example,
-     * right after a buffer with another value was closed) receives repeating frames once the new
-     * repeating request is running.
+     * A frame is only added to the buffer if its [Request] matches [parameters] and
+     * [physicalParameters]: for each key in [parameters], the request must carry the key
+     * ([Request.parameters] for a [CaptureRequest.Key], [Request.extras] for a [Metadata.Key]) with
+     * a value equal to the buffer value. For each `(cameraId, key, value)` in [physicalParameters],
+     * `request.physicalParameters[cameraId]` must carry `key` with a value equal to `value`. Only
+     * the [Request] values are compared, not values that [CameraGraph.Config.defaultParameters],
+     * [CameraGraph.Config.defaultPhysicalParameters], [CameraGraph.Config.requiredParameters], or
+     * [CameraGraph.Config.requiredPhysicalParameters] may override. A buffer whose key or value is
+     * not in the running repeating request (for example, right after a buffer with another value
+     * was closed) receives repeating frames once the new repeating request is running.
+     *
+     * ### Per-physical-camera parameters
+     * [physicalParameters] specifies per-physical-camera settings keyed by configured physical
+     * [CameraId], where each inner map accepts [CaptureRequest.Key] and [Metadata.Key] entries.
+     * Physical parameters live in a separate namespace from logical [parameters], so the same key
+     * may carry different values on the logical camera and on a physical camera without conflict.
+     * When building the repeating [Request], physical parameters are included only for physical
+     * cameras targeted by the merged repeating streams.
+     *
+     * Throws [IllegalArgumentException] if any [CameraId] in [physicalParameters] is the logical
+     * camera ID or is not a configured physical camera on the [CameraGraph] (even if its inner map
+     * is empty), or if any inner key is neither a [CaptureRequest.Key] nor a [Metadata.Key]. Throws
+     * [IllegalStateException] if two attached buffers specify conflicting values for the same
+     * logical key or the same `(CameraId, key)` pair.
      *
      * ### Filtering frames with tags
      * A [Metadata.Key] in [parameters] whose value type is a [TagBundle] (e.g.
@@ -131,6 +148,7 @@ public interface FrameGraph : CameraGraphBase<FrameGraph.Session>, CameraControl
         streamIds: Set<StreamId> = emptySet(),
         parameters: Map<Any, Any?> = emptyMap(),
         capacity: Int = DEFAULT_FRAME_BUFFER_CAPACITY,
+        physicalParameters: Map<CameraId, Map<Any, Any?>> = emptyMap(),
     ): FrameBuffer
 
     /**
@@ -190,6 +208,7 @@ public interface FrameGraph : CameraGraphBase<FrameGraph.Session>, CameraControl
             streamId: StreamId,
             parameters: Map<Any, Any?> = emptyMap(),
             capacity: Int = DEFAULT_FRAME_BUFFER_CAPACITY,
-        ): FrameBuffer = captureWith(setOf(streamId), parameters, capacity)
+            physicalParameters: Map<CameraId, Map<Any, Any?>> = emptyMap(),
+        ): FrameBuffer = captureWith(setOf(streamId), parameters, capacity, physicalParameters)
     }
 }
