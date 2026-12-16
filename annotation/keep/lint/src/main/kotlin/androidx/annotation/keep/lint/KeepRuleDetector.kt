@@ -77,6 +77,7 @@ import org.jetbrains.uast.USimpleNameReferenceExpression
 import org.jetbrains.uast.UVariable
 import org.jetbrains.uast.UastBinaryExpressionWithTypeKind
 import org.jetbrains.uast.UastBinaryOperator
+import org.jetbrains.uast.UastCallKind
 import org.jetbrains.uast.UastFacade
 import org.jetbrains.uast.evaluateString
 import org.jetbrains.uast.getParentOfType
@@ -128,6 +129,17 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
         const val USES_REFLECTION_TO_ACCESS_FIELD_FQN =
             "$PKG_PREFIX$USES_REFLECTION_TO_ACCESS_FIELD_NAME"
         const val USES_REFLECTION_TO_CONSTRUCT_FQN = "$PKG_PREFIX$USES_REFLECTION_TO_CONSTRUCT_NAME"
+
+        /**
+         * All reflection keep annotation FQNs recognized by [KeepRuleDetector]. Add incoming
+         * KeepAnno 1.0 annotations here once finalized.
+         */
+        internal val REFLECTION_ANNOTATION_FQNS =
+            setOf(
+                USES_REFLECTION_TO_CONSTRUCT_FQN,
+                USES_REFLECTION_TO_ACCESS_METHOD_FQN,
+                USES_REFLECTION_TO_ACCESS_FIELD_FQN,
+            )
 
         const val LOAD_CLASS = "loadClass"
         const val FOR_NAME = "forName"
@@ -321,6 +333,51 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
                     } else {
                         return false
                     }
+                }
+            }
+
+            // Expand `Class<?>[]` / `Array<Class<*>>` literals or constant fields passed directly
+            // (e.g. Java `getConstructor(CONSTRUCTOR_SIGNATURE)` or helper forwarding a signature
+            // array).
+            val unwrappedArg = argument.skipParenthesizedExprDown()
+            val argType = unwrappedArg.getExpressionType()
+            if (
+                argType is PsiArrayType &&
+                    argType.componentType.canonicalText.substringBefore('<') == "java.lang.Class"
+            ) {
+                var arrayExpr: UExpression? = unwrappedArg
+                var hops = 0
+                while (arrayExpr is UReferenceExpression && hops < 3) {
+                    hops++
+                    val resolved = arrayExpr.resolve()
+                    arrayExpr =
+                        when (resolved) {
+                            is PsiField ->
+                                UastFacade.getInitializerBody(resolved)?.skipParenthesizedExprDown()
+                            is PsiVariable ->
+                                UastLintUtils.findLastAssignment(resolved, arrayExpr)
+                                    ?.skipParenthesizedExprDown()
+                            is PsiMethod -> {
+                                val ktProp = resolved.navigationElement as? KtProperty
+                                (ktProp?.initializer?.toUElement() as? UExpression)
+                                    ?.skipParenthesizedExprDown()
+                            }
+                            else -> null
+                        }
+                }
+                if (
+                    arrayExpr is UCallExpression &&
+                        (arrayExpr.kind == UastCallKind.NEW_ARRAY_WITH_INITIALIZER ||
+                            arrayExpr.kind == UastCallKind.NESTED_ARRAY_INITIALIZER ||
+                            arrayExpr.methodName == "arrayOf" ||
+                            arrayExpr.methodName == "emptyArray")
+                ) {
+                    for (elem in arrayExpr.valueArguments) {
+                        if (!addParameterType(context, elem, list, isKotlin)) {
+                            return false
+                        }
+                    }
+                    return true
                 }
             }
 
@@ -949,71 +1006,13 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
             return context.evaluator.findClass(keepTarget.fullName) != null
         }
 
-        private fun createErrorMessage(
-            className: String?,
-            memberName: String?,
-            isFieldLookup: Boolean,
-            reflectionUsage: Reflection,
-            invocationNode: UElement,
-        ): String {
-            val sb = StringBuilder()
-            sb.append("This ")
-            if (invocationNode.getParentOfType<UMethod>() != null) {
-                sb.append("method")
-            } else {
-                sb.append("code")
-            }
-            sb.append(" ")
-            if (isFieldLookup) {
-                sb.append("references")
-            } else {
-                sb.append("calls")
-            }
-            val hasValidClassName =
-                !className.isNullOrEmpty() && className != "null" && className != "?"
-            if (hasValidClassName || memberName != null) {
-                sb.append(" `")
-
-                if (hasValidClassName) {
-                    sb.append(className)
-                    if (memberName != null) {
-                        sb.append('.')
-                    }
-                }
-                if (memberName != null) {
-                    sb.append(memberName)
-                }
-                sb.append("`")
-                if (!isFieldLookup && memberName != null) {
-                    sb.append("()")
-                }
-            } else {
-                sb.append(" code")
-            }
-            sb.append(
-                " reflectively, so it should be annotated with `@${reflectionUsage.simpleName}(...)`"
-            )
-
-            val message = sb.toString()
-            return message
-        }
-
         private fun createReferencedMemberFix(
             context: JavaContext,
             isKotlin: Boolean,
             targetMethod: UAnnotated,
             keepTarget: Reflection,
         ): LintFix? {
-            if (keepTarget.memberName == null) {
-                return null
-            }
-            // For wildcard member references ("*"), only offer a fix if the target class is known
-            // and the target is a method. If the class is unknown, a fix with both an unknown class
-            // (TODO) and a wildcard member is unhelpful.
-            if (
-                keepTarget.memberName == "*" &&
-                    (!keepTarget.isClassKnown || targetMethod !is UMethod)
-            ) {
+            if (!keepTarget.canCreateFix(targetMethod)) {
                 return null
             }
 
@@ -1043,14 +1042,44 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
         FIELD,
     }
 
+    /**
+     * Polymorphic model of a reflective access or keep annotation.
+     *
+     * Diagnostic formatting ([createErrorMessage]), quickfix eligibility ([canCreateFix]), and
+     * asymmetric coverage checks ([contains]) live on [Reflection] so incoming KeepAnno 1.0
+     * families (`AnnotatedMemberReflection`, `ReadAnnotationReflection`, `ReadClassNameReflection`)
+     * can express cross-family satisfaction cleanly without assuming every reflection is a named
+     * member lookup.
+     */
     private sealed class Reflection(var className: String = "", var classNameIsConstant: Boolean) {
         abstract val memberName: String?
 
         abstract val simpleName: String
         abstract val fullName: String
 
+        protected open val actionVerb: String
+            get() = "calls"
+
+        protected open val includeCallParentheses: Boolean
+            get() = true
+
         val isClassKnown: Boolean
             get() = className.isNotEmpty() && className != "null" && className != "?"
+
+        /**
+         * Whether a quickfix annotation can be generated for this reflection target on
+         * [targetElement].
+         */
+        open fun canCreateFix(targetElement: UAnnotated): Boolean {
+            val member = memberName ?: return false
+            // For wildcard member references ("*"), only offer a fix if the target class is known
+            // and the target is a method. If the class is unknown, a fix with both an unknown class
+            // (TODO) and a wildcard member is unhelpful.
+            if (member == "*" && (!isClassKnown || targetElement !is UMethod)) {
+                return false
+            }
+            return true
+        }
 
         /**
          * Whether this fix can be applied automatically without user interaction. Returns false if
@@ -1058,11 +1087,57 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
          */
         open fun canAutoFix(): Boolean = isClassKnown
 
+        protected open fun formatTargetDescription(fallbackClassName: String?): String? {
+            val effectiveClassName = className.ifEmpty { fallbackClassName }
+            val hasValidClassName =
+                !effectiveClassName.isNullOrEmpty() &&
+                    effectiveClassName != "null" &&
+                    effectiveClassName != "?"
+            val member = memberName
+            if (!hasValidClassName && member == null) {
+                return null
+            }
+            return buildString {
+                append('`')
+                if (hasValidClassName) {
+                    append(effectiveClassName)
+                    if (member != null) {
+                        append('.')
+                    }
+                }
+                if (member != null) {
+                    append(member)
+                }
+                append('`')
+                if (includeCallParentheses && member != null) {
+                    append("()")
+                }
+            }
+        }
+
+        fun createErrorMessage(
+            invocationNode: UElement,
+            fallbackClassName: String? = null,
+        ): String {
+            val scope = if (invocationNode.getParentOfType<UMethod>() != null) "method" else "code"
+            val target = formatTargetDescription(fallbackClassName)
+            val verb = if (target != null) actionVerb else "calls"
+            val targetText = target ?: "code"
+            return "This $scope $verb $targetText reflectively, so it should be annotated with `@$simpleName(...)`"
+        }
+
         abstract fun generateAttributes(
             isKotlin: Boolean,
             fullyQualified: Boolean,
         ): List<Pair<String, String>>
 
+        /**
+         * Returns `true` if an existing keep annotation represented by `this` satisfies the
+         * reflective usage represented by [other]. Intentionally asymmetric so broader/stronger
+         * annotations (e.g. `@UsesReflectionToAccessAnnotatedMethod`) can satisfy narrower reads
+         * while weaker `allowshrinking` annotations (e.g. `@UsesReflectionToReadAnnotation`) never
+         * satisfy member-discovery scans.
+         */
         abstract fun contains(other: Reflection): Boolean
 
         protected fun getClassAttribute(isKotlin: Boolean): Pair<String, String> {
@@ -1135,6 +1210,9 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
     ) : Reflection(className, classNameIsConstant) {
         override val simpleName: String = USES_REFLECTION_TO_ACCESS_FIELD_NAME
         override val fullName: String = USES_REFLECTION_TO_ACCESS_FIELD_FQN
+
+        override val actionVerb: String = "references"
+        override val includeCallParentheses: Boolean = false
 
         override val memberName: String?
             get() = fieldName.ifEmpty { null }
@@ -1747,7 +1825,7 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
                 return
             }
 
-            val message = createErrorMessage(className, null, false, reflection, node)
+            val message = reflection.createErrorMessage(node, fallbackClassName = className)
             val fix = createReferencedMemberFix(context, isKotlin, annotationTarget, reflection)
             context.report(ISSUE, node, context.getNameLocation(node), message, fix)
             return
@@ -1954,39 +2032,21 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
                     )
                 }
                 GET_DECLARED_CONSTRUCTORS,
-                GET_CONSTRUCTORS -> {
-                    reflections.add(
-                        createMethodReflection(
-                            context,
-                            isKotlin,
-                            node,
-                            classConstant,
-                            className ?: "",
-                            CONSTRUCTOR_NAME,
-                            null,
-                        )
-                    )
-                }
+                GET_CONSTRUCTORS,
                 GET_DECLARED_METHODS,
-                GET_METHODS -> {
-                    reflections.add(
-                        createMethodReflection(
-                            context,
-                            isKotlin,
-                            node,
-                            classConstant,
-                            className ?: "",
-                            "*",
-                            emptyList(),
-                        )
-                    )
-                }
+                GET_METHODS,
                 GET_DECLARED_FIELDS,
                 GET_FIELDS -> {
-                    // We looked up ALL methods but failed to figure out filtering on it.
-                    // Maybe warn, but without fix
-                    reflections.add(
-                        createFieldReflection(node, classConstant, className ?: "", "*")
+                    reflections.addAll(
+                        analyzeBulkMemberScan(
+                            context = context,
+                            node = node,
+                            methodName = name,
+                            annotationTarget = annotationTarget,
+                            isKotlin = isKotlin,
+                            classConstant = classConstant,
+                            className = className,
+                        )
                     )
                 }
             }
@@ -2024,12 +2084,9 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
 
             val effectiveClassName = reflection.className.ifEmpty { className }
             val message =
-                createErrorMessage(
-                    effectiveClassName,
-                    memberName,
-                    isFieldLookup,
-                    reflection,
+                reflection.createErrorMessage(
                     invocationNode,
+                    fallbackClassName = effectiveClassName,
                 )
             val fix =
                 if (effectiveClassName != null || memberName != null) {
@@ -2044,6 +2101,58 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
                 message,
                 fix,
             )
+        }
+    }
+
+    /**
+     * Analyzes bulk reflection scans (`getDeclaredMethods`/`getMethods`,
+     * `getDeclaredFields`/`getFields`, `getDeclaredConstructors`/`getConstructors`).
+     *
+     * Separated from exact-name lookup so annotation-filtered scans (e.g.
+     * `isAnnotationPresent(Anno::class.java)` / `getAnnotation(Anno::class.java)` on scanned
+     * members or on the scanned `Class`) can be routed to KeepAnno 1.0
+     * `@UsesReflectionTo*Annotated*` targets when available on the classpath
+     * (`keepClassAvailable`), falling back to wildcard member reflection otherwise.
+     */
+    private fun analyzeBulkMemberScan(
+        context: JavaContext,
+        node: UCallExpression,
+        methodName: String,
+        @Suppress("UNUSED_PARAMETER") annotationTarget: UAnnotated,
+        isKotlin: Boolean,
+        classConstant: Boolean,
+        className: String?,
+    ): List<Reflection> {
+        return when (methodName) {
+            GET_DECLARED_CONSTRUCTORS,
+            GET_CONSTRUCTORS ->
+                listOf(
+                    createMethodReflection(
+                        context,
+                        isKotlin,
+                        node,
+                        classConstant,
+                        className ?: "",
+                        CONSTRUCTOR_NAME,
+                        null,
+                    )
+                )
+            GET_DECLARED_METHODS,
+            GET_METHODS ->
+                listOf(
+                    createMethodReflection(
+                        context,
+                        isKotlin,
+                        node,
+                        classConstant,
+                        className ?: "",
+                        "*",
+                        emptyList(),
+                    )
+                )
+            GET_DECLARED_FIELDS,
+            GET_FIELDS -> listOf(createFieldReflection(node, classConstant, className ?: "", "*"))
+            else -> emptyList()
         }
     }
 
@@ -2208,7 +2317,7 @@ class KeepRuleDetector : Detector(), SourceCodeScanner {
             return
         }
 
-        val message = createErrorMessage(null, null, false, reflection, reference)
+        val message = reflection.createErrorMessage(reference)
         val fix = createReferencedMemberFix(context, isKotlin, annotationTarget, reflection)
 
         context.report(ISSUE, reference, context.getNameLocation(reference), message, fix)
