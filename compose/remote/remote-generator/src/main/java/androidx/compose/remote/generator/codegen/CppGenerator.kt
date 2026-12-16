@@ -21,6 +21,7 @@ import androidx.compose.remote.generator.DerivedExpr
 import androidx.compose.remote.generator.OperationSchema
 import androidx.compose.remote.generator.SchemaBitField
 import androidx.compose.remote.generator.SchemaConditionalSkip
+import androidx.compose.remote.generator.SchemaExtensionModule
 import androidx.compose.remote.generator.SchemaField
 import androidx.compose.remote.generator.SchemaOperation
 import androidx.compose.remote.generator.SchemaSparseParam
@@ -58,6 +59,7 @@ internal class CppGenerator(private val schema: OperationSchema) {
             #include <memory>
             #include <optional>
             #include <stdexcept>
+            #include <unordered_map>
             #include "WireBuffer.h"
 
             // Profile compilation configuration:
@@ -110,9 +112,9 @@ internal class CppGenerator(private val schema: OperationSchema) {
         line("/**")
         line(" * Wire protocol opcodes for RemoteCompose operations.")
         line(" */")
-        block("enum class OpCode : uint8_t", close = "};") {
+        block("enum class OpCode : uint32_t", close = "};") {
             for (op in schema.operations) {
-                val desc = op.description.replace("\n", " ").trim()
+                val desc = cleanDoc(op.description)
                 if (desc.isNotEmpty()) {
                     line("/// $desc")
                 }
@@ -137,6 +139,69 @@ internal class CppGenerator(private val schema: OperationSchema) {
             line("virtual void write(WireBuffer& buffer) const = 0;")
             rawLine("#endif")
         }
+        line()
+        line(
+            """
+            class ExtensionOperation : public Operation {
+            public:
+                uint32_t getVendorId() const { return static_cast<uint32_t>(getOpCode()) >> 16; }
+                uint32_t getLocalId() const { return static_cast<uint32_t>(getOpCode()) & 0xFFFFu; }
+                virtual const char* getExtensionNamespace() const = 0;
+            #if defined(RC_ENABLE_WRITER) && RC_ENABLE_WRITER
+                virtual void writePayload(WireBuffer& buffer) const = 0;
+                void write(WireBuffer& buffer) const override {
+                    uint32_t opCode = static_cast<uint32_t>(getOpCode());
+                    if (!WireBuffer::isValidExtendedOpCode(opCode)) {
+                        throw std::runtime_error(
+                            "Invalid extended opcode: " + std::to_string(opCode)
+                        );
+                    }
+                    buffer.writeOpCode(opCode);
+                    writePayload(buffer);
+                }
+            #endif
+            };
+            class ExtensionModule {
+            public:
+                virtual ~ExtensionModule() = default;
+                virtual uint32_t getVendorId() const = 0;
+                virtual const char* getNamespace() const = 0;
+                virtual int32_t getVersion() const = 0;
+                virtual std::shared_ptr<ExtensionOperation> readOperation(
+                    uint32_t opCode, WireBuffer& buffer) const = 0;
+            };
+            class ExtensionRegistry {
+            public:
+                void registerModule(std::shared_ptr<ExtensionModule> module) {
+                    if (!module) throw std::runtime_error("ExtensionModule must not be null");
+                    uint32_t vid = module->getVendorId();
+                    if (vid < 0x0001u || vid > 0x7FFEu) {
+                        throw std::runtime_error(
+                            "Invalid extension vendorId: " + std::to_string(vid)
+                        );
+                    }
+                    if (!mModules.emplace(vid, std::move(module)).second) {
+                        throw std::runtime_error(
+                            "Duplicate extension vendorId: " + std::to_string(vid)
+                        );
+                    }
+                }
+                bool hasVendor(uint32_t vendorId) const {
+                    return mModules.find(vendorId) != mModules.end();
+                }
+                std::shared_ptr<ExtensionOperation> readOperation(
+                    uint32_t opCode, WireBuffer& buffer) const {
+                    auto it = mModules.find(opCode >> 16);
+                    return it != mModules.end()
+                        ? it->second->readOperation(opCode, buffer)
+                        : nullptr;
+                }
+            private:
+                std::unordered_map<uint32_t, std::shared_ptr<ExtensionModule>> mModules;
+            };
+            """
+                .trimIndent()
+        )
         line()
 
         val multiLang = MultiLangProtocolGenerator(schema)
@@ -172,7 +237,8 @@ internal class CppGenerator(private val schema: OperationSchema) {
             line("static std::shared_ptr<RemoteDocument> load(")
             indent {
                 line("WireBuffer& buffer,")
-                line("size_t maxOperations = kDefaultMaxOperations);")
+                line("size_t maxOperations = kDefaultMaxOperations,")
+                line("const ExtensionRegistry* extensions = nullptr);")
             }
             line("/**")
             line(" * Deserializes a RemoteDocument evaluating conditional skip operations")
@@ -183,7 +249,8 @@ internal class CppGenerator(private val schema: OperationSchema) {
                 line("WireBuffer& buffer,")
                 line("int32_t playerApiLevel,")
                 line("int32_t playerProfiles = 0,")
-                line("size_t maxOperations = kDefaultMaxOperations);")
+                line("size_t maxOperations = kDefaultMaxOperations,")
+                line("const ExtensionRegistry* extensions = nullptr);")
             }
             rawLine("#if $WRITER_GUARD")
             line("/** Serializes this document into the provided buffer. */")
@@ -203,6 +270,7 @@ internal class CppGenerator(private val schema: OperationSchema) {
     fun generateSource(): String = buildCode {
         line("// Generated by RemoteCompose Schema Codegen. DO NOT EDIT.")
         rawLine("#include \"RemoteComposeOps.h\"")
+        rawLine("#include <cstdio>")
         line()
         line("namespace androidx::compose::remote {")
         line()
@@ -263,7 +331,8 @@ internal class CppGenerator(private val schema: OperationSchema) {
             line("size_t maxOperations,")
             line("bool evaluateSkip,")
             line("int32_t playerApiLevel,")
-            line("int32_t playerProfiles")
+            line("int32_t playerProfiles,")
+            line("const ExtensionRegistry* extensions")
         }
         w.block(")") {
             line("auto doc = std::make_shared<RemoteDocument>();")
@@ -361,8 +430,8 @@ internal class CppGenerator(private val schema: OperationSchema) {
             }
             line()
             block("while (buffer.available())") {
-                line("uint8_t opByte = buffer.readByte();")
-                block("if (opByte == static_cast<uint8_t>(OpCode::Header))") {
+                line("uint32_t opCode = buffer.readOpCode();")
+                block("if (opCode == static_cast<uint32_t>(OpCode::Header))") {
                     line("throw std::runtime_error(\"Unexpected Header opcode in document body\");")
                 }
                 block("if (doc->operations.size() >= maxOperations)") {
@@ -371,6 +440,45 @@ internal class CppGenerator(private val schema: OperationSchema) {
                         line("\"Document exceeds maximum allowed operation count\");")
                     }
                 }
+                line(
+                    """
+                    if (opCode >= 256u) {
+                        auto ext = extensions ? extensions->readOperation(opCode, buffer) : nullptr;
+                        if (!ext) {
+                            uint32_t vid = opCode >> 16;
+                            uint32_t lid = opCode & 0xFFFFu;
+                            char msg[192];
+                            if (extensions != nullptr && extensions->hasVendor(vid)) {
+                                std::snprintf(
+                                    msg,
+                                    sizeof(msg),
+                                    "Unknown localId %u for registered extension vendor 0x%04X "
+                                    "(opcode 0x%X)",
+                                    static_cast<unsigned>(lid),
+                                    static_cast<unsigned>(vid),
+                                    static_cast<unsigned>(opCode)
+                                );
+                            } else {
+                                std::snprintf(
+                                    msg,
+                                    sizeof(msg),
+                                    "Unregistered extension opcode 0x%X "
+                                    "(vendorId=0x%04X, localId=%u); register via "
+                                    "ExtensionRegistry::registerModule(...)",
+                                    static_cast<unsigned>(opCode),
+                                    static_cast<unsigned>(vid),
+                                    static_cast<unsigned>(lid)
+                                );
+                            }
+                            throw std::runtime_error(msg);
+                        }
+                        doc->operations.push_back(std::move(ext));
+                        continue;
+                    }
+                    uint8_t opByte = static_cast<uint8_t>(opCode);
+                    """
+                        .trimIndent()
+                )
                 for (csOp in schema.operations.filter { it.conditionalSkip != null }) {
                     val guard = getProfileGuard(csOp)
                     if (guard != null) {
@@ -408,10 +516,11 @@ internal class CppGenerator(private val schema: OperationSchema) {
         w.line("std::shared_ptr<RemoteDocument> RemoteDocument::load(")
         w.indent {
             line("WireBuffer& buffer,")
-            line("size_t maxOperations")
+            line("size_t maxOperations,")
+            line("const ExtensionRegistry* extensions")
         }
         w.block(")") {
-            line("return loadDocumentImpl(buffer, maxOperations, false, 0, 0);")
+            line("return loadDocumentImpl(buffer, maxOperations, false, 0, 0, extensions);")
         }
         w.line()
         w.line("std::shared_ptr<RemoteDocument> RemoteDocument::loadForPlayer(")
@@ -419,11 +528,13 @@ internal class CppGenerator(private val schema: OperationSchema) {
             line("WireBuffer& buffer,")
             line("int32_t playerApiLevel,")
             line("int32_t playerProfiles,")
-            line("size_t maxOperations")
+            line("size_t maxOperations,")
+            line("const ExtensionRegistry* extensions")
         }
         w.block(")") {
             line(
-                "return loadDocumentImpl(buffer, maxOperations, true, playerApiLevel, playerProfiles);"
+                "return loadDocumentImpl(buffer, maxOperations, true, " +
+                    "playerApiLevel, playerProfiles, extensions);"
             )
         }
         w.line()
@@ -438,9 +549,7 @@ internal class CppGenerator(private val schema: OperationSchema) {
             line("buffer.writeLong(capabilities);")
             line()
             block("for (const auto& op : operations)") {
-                block("if (op)") {
-                    line("op->write(buffer);")
-                }
+                block("if (op)") { line("op->write(buffer);") }
             }
         }
         w.rawLine("#endif")
@@ -488,7 +597,7 @@ internal class CppGenerator(private val schema: OperationSchema) {
         multiLang: MultiLangProtocolGenerator,
     ) {
         val props = structDef.astProperties
-        val desc = structDef.description.replace("\n", " ").trim()
+        val desc = cleanDoc(structDef.description)
         if (desc.isNotEmpty()) {
             w.line("/** $desc */")
         }
@@ -511,13 +620,14 @@ internal class CppGenerator(private val schema: OperationSchema) {
         w: CodeWriter,
         op: SchemaOperation,
         multiLang: MultiLangProtocolGenerator,
+        extensionBase: String? = null,
     ) {
-        val guard = getProfileGuard(op)
+        val guard = if (extensionBase != null) null else getProfileGuard(op)
         if (guard != null) {
             w.rawLine("#if $guard")
         }
         val props = op.astProperties
-        val desc = op.description.replace("\n", " ").trim()
+        val desc = cleanDoc(op.description)
         val hasZeroCopyViews = props.any { it.type == "string" || it.type == "bytes" }
         if (desc.isNotEmpty() || hasZeroCopyViews) {
             w.line("/**")
@@ -531,9 +641,12 @@ internal class CppGenerator(private val schema: OperationSchema) {
             }
             w.line(" */")
         }
-        w.block("class ${op.name} : public Operation", close = "};") {
+        w.block("class ${op.name} : public ${extensionBase ?: "Operation"}", close = "};") {
             rawLine("public:")
-            line("static constexpr OpCode OP_CODE = OpCode::${op.name};")
+            val opId =
+                if (extensionBase != null) "static_cast<OpCode>(${hexU32(op.id)})"
+                else "OpCode::${op.name}"
+            line("static constexpr OpCode OP_CODE = $opId;")
             multiLang.emitCppOpEnumConstants(this, op.fields)
             line()
             emitCppMemberFields(this, props)
@@ -557,7 +670,8 @@ internal class CppGenerator(private val schema: OperationSchema) {
                 )
             }
             rawLine("#if $WRITER_GUARD")
-            line("void write(WireBuffer& buffer) const override;")
+            val writeMethod = if (extensionBase != null) "writePayload" else "write"
+            line("void $writeMethod(WireBuffer& buffer) const override;")
             rawLine("#endif")
         }
         if (guard != null) {
@@ -569,7 +683,7 @@ internal class CppGenerator(private val schema: OperationSchema) {
         for (prop in props) {
             val cppType = mapToCppType(prop.type, prop.isNullable)
             val fieldName = sanitizeIdentifier(prop.name)
-            val fieldDesc = prop.description.replace("\n", " ").trim()
+            val fieldDesc = cleanDoc(prop.description)
             if (fieldDesc.isNotEmpty()) {
                 w.line("/// $fieldDesc")
             }
@@ -651,8 +765,8 @@ internal class CppGenerator(private val schema: OperationSchema) {
         w.rawLine("#endif // RC_ENABLE_WRITER")
     }
 
-    private fun emitClassImplementation(w: CodeWriter, op: SchemaOperation) {
-        val guard = getProfileGuard(op)
+    private fun emitClassImplementation(w: CodeWriter, op: SchemaOperation, ext: Boolean = false) {
+        val guard = if (ext) null else getProfileGuard(op)
         if (guard != null) {
             w.rawLine("#if $guard")
         }
@@ -708,8 +822,10 @@ internal class CppGenerator(private val schema: OperationSchema) {
             w.line()
         }
         w.rawLine("#if $WRITER_GUARD")
-        w.block("void ${op.name}::write(WireBuffer& buffer) const") {
-            line("buffer.writeByte(static_cast<uint8_t>(OP_CODE));")
+        w.block(
+            "void ${op.name}::${if (ext) "writePayload" else "write"}(WireBuffer& buffer) const"
+        ) {
+            if (!ext) line("buffer.writeByte(static_cast<uint8_t>(OP_CODE));")
             emitCppWriteFields(
                 this,
                 op.fields,
@@ -718,6 +834,7 @@ internal class CppGenerator(private val schema: OperationSchema) {
                 op.sparseCountType,
                 op.sparseKeyType,
                 op.conditionalSkip,
+                bufferUsed = !ext,
             )
         }
         w.rawLine("#endif // RC_ENABLE_WRITER")
@@ -734,6 +851,7 @@ internal class CppGenerator(private val schema: OperationSchema) {
         sparseKeyType: String? = null,
         conditionalSkip: SchemaConditionalSkip? = null,
     ) {
+        if (fields.isEmpty() && sparseParameters.isNullOrEmpty()) return w.line("(void)buffer;")
         for (field in fields) {
             if (conditionalSkip != null && field.name == conditionalSkip.payloadField) {
                 val condVar = sanitizeIdentifier(conditionalSkip.conditionField)
@@ -1036,7 +1154,12 @@ internal class CppGenerator(private val schema: OperationSchema) {
         sparseCountType: String? = null,
         sparseKeyType: String? = null,
         conditionalSkip: SchemaConditionalSkip? = null,
+        bufferUsed: Boolean = false,
     ) {
+        if (fields.isEmpty() && sparseParameters.isNullOrEmpty()) {
+            if (!bufferUsed) w.line("(void)buffer;")
+            return
+        }
         val propByName = props.associateBy { it.name }
 
         for (field in fields) {
@@ -1201,6 +1324,98 @@ internal class CppGenerator(private val schema: OperationSchema) {
     private fun sanitizeIdentifier(name: String): String =
         CodegenExprUtils.cleanSchemaIdentifier(name)
 
+    private fun cleanDoc(s: String): String = CodegenExprUtils.escapeLineComment(s)
+
+    private fun hexU32(v: Int): String = "0x" + v.toUInt().toString(16).uppercase() + "u"
+
+    fun generateExtensionHeader(
+        module: SchemaExtensionModule,
+        coreHeader: String = "RemoteComposeOps.h",
+    ): String = buildCode {
+        val scoped = CppGenerator(module.asScopedSchema(schema))
+        val multiLang = MultiLangProtocolGenerator(scoped.schema)
+        val cppNs = module.namespace.replace(".", "::")
+        val prefix = module.prefix
+        val guard = "${module.namespace}_${prefix}_H".uppercase().replace('.', '_')
+        val base = "${prefix}Operation"
+        line(
+            """
+            // Generated by RemoteCompose Schema Codegen. DO NOT EDIT.
+            #ifndef $guard
+            #define $guard
+            #include "$coreHeader"
+            namespace $cppNs {
+            """
+                .trimIndent()
+        )
+        listOf("BufferView", "OpCode", "WireBuffer").forEach {
+            line("using ::androidx::compose::remote::$it;")
+        }
+        line(
+            """
+            inline constexpr uint32_t k${prefix}VendorId = ${hexU32(module.vendorId)};
+            inline constexpr int32_t k${prefix}Version = ${module.version};
+            inline constexpr const char* k${prefix}Namespace = "${module.namespace}";
+            class $base : public ::androidx::compose::remote::ExtensionOperation {
+            public:
+                const char* getExtensionNamespace() const override { return k${prefix}Namespace; }
+            };
+            """
+                .trimIndent()
+        )
+        module.structs.values.forEach { scoped.emitStructDeclaration(this, it, multiLang) }
+        module.operations.forEach { scoped.emitClassDeclaration(this, it, multiLang, base) }
+        line(
+            "std::shared_ptr<::androidx::compose::remote::ExtensionModule> " +
+                "create${prefix}ExtensionModule();"
+        )
+        line("} // namespace $cppNs")
+        rawLine("#endif // $guard")
+    }
+
+    fun generateExtensionSource(
+        module: SchemaExtensionModule,
+        headerName: String = "${module.prefix}Operations.h",
+    ): String = buildCode {
+        val scoped = CppGenerator(module.asScopedSchema(schema))
+        val cppNs = module.namespace.replace(".", "::")
+        val prefix = module.prefix
+        val mod = "${prefix}ExtensionModule"
+        rawLine("// Generated by RemoteCompose Schema Codegen. DO NOT EDIT.")
+        rawLine("#include \"$headerName\"")
+        line("namespace $cppNs {")
+        module.structs.values.forEach { scoped.emitStructImplementation(this, it) }
+        module.operations.forEach { scoped.emitClassImplementation(this, it, true) }
+        val cases =
+            module.operations.joinToString(" ") {
+                "case ${hexU32(it.id)}: op = std::make_shared<${it.name}>(); break;"
+            }
+        line(
+            """
+            namespace {
+            class $mod final : public ::androidx::compose::remote::ExtensionModule {
+            public:
+                uint32_t getVendorId() const override { return k${prefix}VendorId; }
+                const char* getNamespace() const override { return k${prefix}Namespace; }
+                int32_t getVersion() const override { return k${prefix}Version; }
+                std::shared_ptr<::androidx::compose::remote::ExtensionOperation> readOperation(
+                    uint32_t opCode, WireBuffer& buffer) const override {
+                    std::shared_ptr<${prefix}Operation> op;
+                    switch (opCode) { $cases default: return nullptr; }
+                    op->read(buffer);
+                    return op;
+                }
+            };
+            } // namespace
+            std::shared_ptr<::androidx::compose::remote::ExtensionModule> create$mod() {
+                return std::make_shared<$mod>();
+            }
+            } // namespace $cppNs
+            """
+                .trimIndent()
+        )
+    }
+
     fun generateWireBufferHeader(): String = buildCode {
         line(
             """
@@ -1281,6 +1496,13 @@ internal class CppGenerator(private val schema: OperationSchema) {
 
                 void writeByte(uint8_t value);
                 uint8_t readByte();
+
+                static constexpr bool isValidExtendedOpCode(uint32_t op) noexcept {
+                    return op >= 256u && op < 0x7FFF0000u &&
+                        ((op >> 16) == 0u || (op & 0xFFFFu) != 0u);
+                }
+                uint32_t readOpCode();
+                void writeOpCode(uint32_t opCode);
 
                 void writeShort(int16_t value);
                 int16_t readShort();
@@ -1480,6 +1702,26 @@ internal class CppGenerator(private val schema: OperationSchema) {
                     throw std::runtime_error("WireBuffer underflow reading byte");
                 }
                 return getData()[mIndex++];
+            }
+
+            uint32_t WireBuffer::readOpCode() {
+                uint8_t first = readByte();
+                if (first != 0xFFu) return static_cast<uint32_t>(first);
+                if (remaining() < 4) {
+                    throw std::runtime_error("WireBuffer underflow reading extended opcode");
+                }
+                uint32_t op = static_cast<uint32_t>(readInt());
+                if (!isValidExtendedOpCode(op)) {
+                    throw std::runtime_error("Invalid extended opcode: " + std::to_string(op));
+                }
+                return op;
+            }
+            void WireBuffer::writeOpCode(uint32_t opCode) {
+                if (opCode < 0xFFu) { writeByte(static_cast<uint8_t>(opCode)); return; }
+                if (!isValidExtendedOpCode(opCode)) {
+                    throw std::runtime_error("Invalid extended opcode: " + std::to_string(opCode));
+                }
+                writeByte(0xFFu); writeInt(static_cast<int32_t>(opCode));
             }
 
             void WireBuffer::writeShort(int16_t value) {

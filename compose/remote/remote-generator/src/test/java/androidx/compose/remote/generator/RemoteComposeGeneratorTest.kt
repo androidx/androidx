@@ -891,7 +891,7 @@ class RemoteComposeGeneratorTest {
         val generator = CppGenerator(schema)
 
         val header = generator.generateHeader()
-        assertTrue(header.contains("enum class OpCode : uint8_t {"))
+        assertTrue(header.contains("enum class OpCode : uint32_t {"))
         assertTrue(header.contains("DrawCircle = 46,"))
         assertTrue(header.contains("BoxLayout = 202,"))
         assertTrue(header.contains("class DrawCircle : public Operation {"))

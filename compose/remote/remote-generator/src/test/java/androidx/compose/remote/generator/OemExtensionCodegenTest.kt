@@ -17,6 +17,8 @@
 package androidx.compose.remote.generator
 
 import androidx.compose.remote.generator.RemoteSerializationCodeGenerator as Gen
+import androidx.compose.remote.generator.codegen.CodegenExprUtils
+import androidx.compose.remote.generator.codegen.CppGenerator
 import androidx.compose.remote.generator.codegen.KotlinGenerator
 import androidx.kruth.assertThat
 import androidx.kruth.assertWithMessage
@@ -26,6 +28,7 @@ import java.net.URLClassLoader
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit.SECONDS
 import kotlin.test.assertFailsWith
+import org.junit.Assume.assumeNotNull
 import org.junit.Test
 
 class OemExtensionCodegenTest {
@@ -75,6 +78,40 @@ class OemExtensionCodegenTest {
         check(p.waitFor(60, SECONDS) && p.exitValue() == 0) { "$label failed:\n$out" }
         return out
     }
+
+    private fun findOnPath(tool: String): String? = runCatching {
+        val p = ProcessBuilder("which", tool).start()
+        val out = p.inputStream.bufferedReader().readText().trim()
+        if (p.waitFor(5, SECONDS) && p.exitValue() == 0 && out.isNotEmpty()) out else null
+    }
+        .getOrNull()
+
+    private fun canCompileCpp(cc: File): Boolean = runCatching {
+        val src = Files.createTempFile("p", ".cpp").toFile()
+        val out = Files.createTempFile("p", ".out").toFile()
+        try {
+            src.writeText("#include <cstdint>\nint main(){return 0;}\n")
+            val cmd = listOf(cc.path, "-std=c++17", src.path, "-o", out.path)
+            val p = ProcessBuilder(cmd).redirectErrorStream(true).start()
+            p.waitFor(10, SECONDS) && p.exitValue() == 0 && out.canExecute()
+        } finally {
+            src.delete()
+            out.delete()
+        }
+    }
+        .getOrDefault(false)
+
+    private fun findCppCompiler(): String? {
+        val ndk =
+            "prebuilts/fullsdk-linux/ndk-bundle/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++"
+        val pathCcs = listOfNotNull(findOnPath("clang++"), findOnPath("g++")).map(::File)
+        val ndkCcs =
+            listOf("../../../../..", "../../../..", "../../..", "../..").map { File("$it/$ndk") }
+        return (pathCcs + ndkCcs).firstOrNull { it.canExecute() && canCompileCpp(it) }?.absolutePath
+    }
+
+    private fun hasAll(text: String, spec: String) =
+        spec.split('|').forEach { assertThat(text).contains(it) }
 
     private companion object {
         val ACME_JSON =
@@ -512,6 +549,157 @@ class OemExtensionCodegenTest {
                 }
             }
         }
+
+    // endregion
+
+    // region Section 3: C++17
+
+    private fun buildAndRunCppSample(dir: File, cxx: String, outBin: File) {
+        val cpp = CppGenerator(coreSubset("Header", "DrawCircle", "ContainerEnd"))
+        val extH = cpp.generateExtensionHeader(acme)
+        hasAll(extH, "kAcmeVendorId|kAcmeVersion|kAcmeNamespace|/ * glob * /")
+        assertThat(extH).doesNotContain(" kVendorId ")
+        assertThat(extH).doesNotContain("/* glob */")
+        val cppFiles =
+            mapOf(
+                "WireBuffer.h" to cpp.generateWireBufferHeader(),
+                "WireBuffer.cpp" to cpp.generateWireBufferSource(),
+                "RemoteComposeOps.h" to cpp.generateHeader(),
+                "RemoteComposeOps.cpp" to cpp.generateSource(),
+                "AcmeOperations.h" to extH,
+                "AcmeOperations.cpp" to cpp.generateExtensionSource(acme),
+                "main.cpp" to
+                    """
+                    #include <cassert>
+                    #include <fstream>
+                    #include <string>
+                    #include <vector>
+                    #include "AcmeOperations.h"
+                    using namespace androidx::compose::remote;
+                    using namespace com::acme::remote;
+                    struct BadOp final : ExtensionOperation {
+                        OpCode getOpCode() const override { return static_cast<OpCode>(1u); }
+                        const char* getExtensionNamespace() const override {
+                            return kAcmeNamespace;
+                        }
+                        void read(WireBuffer& b) override { (void)b; }
+                        void writePayload(WireBuffer& b) const override { (void)b; }
+                    };
+                    int main(int argc, char** argv) {
+                        assert(
+                            argc == 2 && kAcmeVendorId == 0x1234u && kAcmeVersion == 1 &&
+                            std::string(kAcmeNamespace) == "com.acme.remote");
+                        std::vector<uint8_t> rawBlob = {1, 2, 3};
+                        RemoteDocument doc; doc.width = 100; doc.height = 200;
+                        auto c = std::make_shared<DrawCircle>();
+                        c->centerX = 1.f; c->centerY = 2.f; c->radius = 3.f;
+                        auto r = std::make_shared<AcmeRich>();
+                        r->id = 10; r->target = 20; r->compId = 30; r->mutId = 40;
+                        r->s = -3; r->b = 7; r->l = 99;
+                        r->f = 1.5f; r->flag = true; r->label = "hi";
+                        r->blob = BufferView(rawBlob.data(), rawBlob.size());
+                        r->valOrId = 2.5f; r->tint = 0x11223344u; r->pt = AcmePoint{1.f, 2.f};
+                        r->ints = {4, 5}; r->shorts = {6};
+                        r->floats = {7.5f}; r->varFloats = {8.5f};
+                        r->n = 2; r->counted = {8, 9}; r->pts = {AcmePoint{3.f, 4.f}};
+                        auto b = std::make_shared<AcmeBegin>(); b->tag = 5;
+                        doc.operations = {
+                            c, std::make_shared<AcmePing>(), r, b, std::make_shared<AcmeEnd>()};
+                        WireBuffer out; doc.save(out);
+                        std::ofstream(argv[1], std::ios::binary)
+                            .write(
+                                reinterpret_cast<const char*>(out.getData()),
+                                static_cast<std::streamsize>(out.getSize()));
+                        ExtensionRegistry reg; reg.registerModule(createAcmeExtensionModule());
+                        WireBuffer in1(out.getData(), out.getSize());
+                        auto loaded = RemoteDocument::load(
+                            in1, RemoteDocument::kDefaultMaxOperations, &reg);
+                        assert(
+                            loaded->operations.size() == 5 &&
+                            loaded->operations[2]->getOpCode() ==
+                                static_cast<OpCode>(0x12340002u));
+                        auto* lr = static_cast<AcmeRich*>(loaded->operations[2].get());
+                        assert(
+                            lr->getVendorId() == 0x1234u && lr->label == "hi" &&
+                            lr->counted == r->counted);
+                        bool unreg = false;
+                        try {
+                            WireBuffer in2(out.getData(), out.getSize());
+                            RemoteDocument::load(in2);
+                        } catch (const std::runtime_error& ex) {
+                            unreg =
+                                std::string(ex.what())
+                                    .find("register via ExtensionRegistry::registerModule") !=
+                                std::string::npos;
+                        }
+                        assert(unreg);
+                        RemoteDocument hdr; WireBuffer unk;
+                        hdr.save(unk); unk.writeOpCode(0x12340099u);
+                        bool unkLocal = false;
+                        try {
+                            WireBuffer in3(unk.getData(), unk.getSize());
+                            RemoteDocument::load(in3, RemoteDocument::kDefaultMaxOperations, &reg);
+                        } catch (const std::runtime_error& ex) {
+                            std::string m(ex.what());
+                            unkLocal =
+                                m.find("Unknown localId") != std::string::npos &&
+                                m.find("register via ExtensionRegistry::registerModule") ==
+                                    std::string::npos;
+                        }
+                        assert(unkLocal);
+                        bool badWrite = false;
+                        try {
+                            WireBuffer tmp; BadOp().write(tmp);
+                        } catch (const std::runtime_error&) {
+                            badWrite = true;
+                        }
+                        assert(badWrite);
+                        for (auto bad : std::vector<std::vector<uint8_t>>{
+                                 {0xFF, 1},
+                                 {0xFF, 0, 0, 0, 0xFF},
+                                 {0xFF, 0x7F, 0xFF, 0, 0},
+                                 {0xFF, 0x12, 0x34, 0, 0},
+                             }) {
+                            bool t = false;
+                            try {
+                                WireBuffer wb(bad);
+                                (void)wb.readOpCode();
+                            } catch (const std::runtime_error&) {
+                                t = true;
+                            }
+                            assert(t);
+                        }
+                    }
+                    """
+                        .trimIndent(),
+            )
+        cppFiles.forEach { (n, c) -> File(dir, n).writeText(c) }
+        val flags = listOf(cxx, "-std=c++17", "-fno-rtti", "-Wall", "-Wextra", "-Werror")
+        val srcs = listOf("WireBuffer.cpp", "RemoteComposeOps.cpp", "AcmeOperations.cpp")
+        runChecked(flags + srcs + listOf("main.cpp", "-o", "app"), dir, "cpp full")
+        val ro = File(dir, "ro").apply { mkdirs() }
+        val roFlags = flags + listOf("-DRC_ENABLE_WRITER=0", "-I..", "-c")
+        srcs.forEach { s -> runChecked(roFlags + listOf("../$s", "-o", "$s.o"), ro, "cpp ro $s") }
+        runChecked(listOf(File(dir, "app").absolutePath, outBin.absolutePath), dir, "cpp run")
+    }
+
+    @Test
+    fun cpp_compileNoRttiAndRoundTrip() {
+        val chunkMod =
+            JsonSchemaParser.parseExtension(
+                extJson(
+                    structs =
+                        """{"Chunk":{"fields":[""" +
+                            """{"name":"len","type":"int"},""" +
+                            """{"name":"data","type":"bytes","countFrom":"len"}]}}"""
+                ),
+                base,
+            )
+        assertThat(CodegenExprUtils.minWireElementBytes("Chunk", chunkMod.asScopedSchema(base)))
+            .isEqualTo(4)
+        val cxx = findCppCompiler().also { assumeNotNull("C++ compiler not found", it) }!!
+        withTempDir("oem-cpp") { dir -> buildAndRunCppSample(dir, cxx, File(dir, "doc.bin")) }
+    }
 
     // endregion
 }

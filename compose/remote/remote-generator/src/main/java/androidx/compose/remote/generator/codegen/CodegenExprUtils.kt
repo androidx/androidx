@@ -37,6 +37,12 @@ internal object CodegenExprUtils {
 
     fun escapeBlockComment(s: String): String = s.replace("/*", "/ *").replace("*/", "* /")
 
+    fun escapeLineComment(s: String): String =
+        escapeBlockComment(s.replace(Regex("[\\r\\n\\u2028\\u2029]+"), " ")).trim().let {
+            // GCC/Clang/C++23 ignore trailing spaces before backslash line splicing (-Wcomment).
+            if (it.endsWith("\\")) "$it." else it
+        }
+
     /**
      * Minimum number of wire bytes required to encode a single element of [elemType]. When [schema]
      * is provided, recursively computes the exact minimum wire size of struct elements from their
@@ -78,6 +84,8 @@ internal object CodegenExprUtils {
                                         else -> 2
                                     }
                                 }
+                            } else if (field.type == "bytes" && field.countFrom != null) {
+                                0
                             } else {
                                 minWireElementBytes(field.type, schema, nextVisited)
                             }
