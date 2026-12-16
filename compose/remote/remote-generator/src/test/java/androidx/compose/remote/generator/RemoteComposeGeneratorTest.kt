@@ -835,7 +835,7 @@ class RemoteComposeGeneratorTest {
         assertTrue(code.contains("if (slice.length !== len)"))
         assertTrue(code.contains("> buffer.remaining())"))
         assertTrue(
-            code.contains("throw new Error(\"Unknown opcode in RemoteDocument: \" + opByte);")
+            code.contains("throw new Error(\"Unknown opcode in RemoteDocument: \" + opCode);")
         )
     }
 

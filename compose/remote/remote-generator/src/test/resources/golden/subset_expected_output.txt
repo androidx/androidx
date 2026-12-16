@@ -5641,8 +5641,52 @@ export enum OpCode {
  * Base interface for all RemoteCompose operations.
  */
 export interface Operation {
-  readonly opCode: OpCode;
+  readonly opCode: number;
   write(buffer: WireBuffer): void;
+}
+
+export interface ExtensionOperation extends Operation {
+  readonly opCode: number; readonly vendorId: number; readonly localId: number;
+  readonly extensionNamespace: string; readonly opName: string;
+  writePayload(buffer: WireBuffer): void;
+}
+export interface ExtensionModule {
+  readonly vendorId: number; readonly namespace: string; readonly version: number;
+  readOperation(opCode: number, buffer: WireBuffer): ExtensionOperation | null;
+}
+export class ExtensionRegistry {
+  static readonly EMPTY = new ExtensionRegistry();
+  private readonly modules = new Map<number, ExtensionModule>();
+  static of(...modules: ExtensionModule[]): ExtensionRegistry {
+    const reg = new ExtensionRegistry();
+    for (const m of modules) reg.register(m);
+    return reg;
+  }
+  register(module: ExtensionModule): this {
+    if (this === ExtensionRegistry.EMPTY) {
+      throw new Error("Cannot mutate ExtensionRegistry.EMPTY");
+    }
+    if (
+      !Number.isInteger(module.vendorId) ||
+      module.vendorId < 0x0001 ||
+      module.vendorId > 0x7FFE
+    ) {
+      throw new Error("Invalid extension vendorId: " + module.vendorId);
+    }
+    if (this.modules.has(module.vendorId)) {
+      throw new Error(
+        "Duplicate extension vendorId: 0x" + module.vendorId.toString(16)
+      );
+    }
+    this.modules.set(module.vendorId, module); return this;
+  }
+  hasVendor(vendorId: number): boolean {
+    return this.modules.has(vendorId);
+  }
+  readOperation(opCode: number, buffer: WireBuffer): ExtensionOperation | null {
+    const mod = this.modules.get(opCode >>> 16);
+    return mod ? mod.readOperation(opCode, buffer) : null;
+  }
 }
 
 export class WireBuffer {
@@ -5707,6 +5751,32 @@ export class WireBuffer {
   readByte(): number {
     this.checkRemaining(1, "byte");
     return this.view.getUint8(this.index++);
+  }
+
+  static isValidExtendedOpCode(op: number): boolean {
+    const u = op >>> 0;
+    return (
+      Number.isInteger(op) &&
+      u === op &&
+      u >= 256 &&
+      u < 0x7FFF0000 &&
+      ((u >>> 16) === 0 || (u & 0xFFFF) !== 0)
+    );
+  }
+  readOpCode(): number {
+    const first = this.readByte(); if (first !== 0xFF) return first;
+    const ext = this.readInt() >>> 0;
+    if (!WireBuffer.isValidExtendedOpCode(ext)) {
+      throw new Error("Invalid extended opcode: 0x" + ext.toString(16));
+    }
+    return ext;
+  }
+  writeOpCode(op: number): void {
+    if (Number.isInteger(op) && op >= 0 && op < 0xFF) { this.writeByte(op); return; }
+    if (!WireBuffer.isValidExtendedOpCode(op)) {
+      throw new Error("Invalid opcode: " + op);
+    }
+    this.writeByte(0xFF); this.writeInt(op | 0);
   }
 
   writeShort(val: number): void {
@@ -6581,8 +6651,9 @@ export class RemoteDocument {
   static load(
     bytes: Uint8Array,
     maxOperations: number = RemoteDocument.MAX_OPERATION_COUNT,
+    extensions: ExtensionRegistry = ExtensionRegistry.EMPTY,
   ): RemoteDocument {
-    return RemoteDocument.loadImpl(bytes, maxOperations, false, 0, 0);
+    return RemoteDocument.loadImpl(bytes, maxOperations, false, 0, 0, extensions);
   }
 
   /**
@@ -6594,6 +6665,7 @@ export class RemoteDocument {
     playerApiLevel: number,
     playerProfiles: number = 0,
     maxOperations: number = RemoteDocument.MAX_OPERATION_COUNT,
+    extensions: ExtensionRegistry = ExtensionRegistry.EMPTY,
   ): RemoteDocument {
     return RemoteDocument.loadImpl(
       bytes,
@@ -6601,6 +6673,7 @@ export class RemoteDocument {
       true,
       playerApiLevel,
       playerProfiles,
+      extensions,
     );
   }
 
@@ -6610,6 +6683,7 @@ export class RemoteDocument {
     evaluateSkip: boolean,
     playerApiLevel: number,
     playerProfiles: number,
+    extensions: ExtensionRegistry,
   ): RemoteDocument {
     const buffer = WireBuffer.fromBytes(bytes);
     const doc = new RemoteDocument();
@@ -6675,16 +6749,27 @@ export class RemoteDocument {
     }
 
     while (buffer.available()) {
-      const opByte = buffer.readByte();
-      if (opByte === OpCode.Header) {
+      const opCode = buffer.readOpCode();
+      if (opCode === OpCode.Header) {
         throw new Error("Unexpected Header opcode in document body");
       }
       if (doc.operations.length >= maxOperations) {
         throw new Error("Document exceeds maximum allowed operation count: " + maxOperations);
       }
-      const op = createOperation(opByte as OpCode);
+      if (opCode >= 256) {
+        const ext = extensions.readOperation(opCode, buffer);
+        if (!ext) {
+          const vendorId = opCode >>> 16;
+          const localId = opCode & 0xFFFF;
+          const hint = extensions.hasVendor(vendorId) ? "unknown localId for registered vendor" : "vendor not registered; register via ExtensionRegistry.of(...)";
+          throw new Error("Unknown extended opcode 0x" + opCode.toString(16) + " (vendorId=0x" + vendorId.toString(16) + ", localId=0x" + localId.toString(16) + "): " + hint);
+        }
+        doc.operations.push(ext);
+        continue;
+      }
+      const op = createOperation(opCode as OpCode);
       if (!op) {
-        throw new Error("Unknown opcode in RemoteDocument: " + opByte);
+        throw new Error("Unknown opcode in RemoteDocument: " + opCode);
       }
       if (evaluateSkip && typeof (op as any).readFieldsForPlayer === "function") {
         (op as any).readFieldsForPlayer(buffer, playerApiLevel, playerProfiles);
@@ -6708,6 +6793,9 @@ export class RemoteDocument {
     buffer.writeLong(this.capabilities);
 
     for (const op of this.operations) {
+      if ("writePayload" in op && typeof op.writePayload === "function" && !WireBuffer.isValidExtendedOpCode(op.opCode)) {
+        throw new Error("Invalid extended opcode: " + op.opCode);
+      }
       op.write(buffer);
     }
     return buffer.getBytes();

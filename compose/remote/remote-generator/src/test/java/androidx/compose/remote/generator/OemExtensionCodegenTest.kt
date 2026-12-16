@@ -23,6 +23,7 @@ import androidx.compose.remote.generator.codegen.KotlinGenerator
 import androidx.compose.remote.generator.codegen.PythonGenerator
 import androidx.compose.remote.generator.codegen.RustGenerator
 import androidx.compose.remote.generator.codegen.SwiftGenerator
+import androidx.compose.remote.generator.codegen.TypeScriptGenerator
 import androidx.kruth.assertThat
 import androidx.kruth.assertWithMessage
 import java.io.File
@@ -895,6 +896,56 @@ class OemExtensionCodegenTest {
                 "/// Serializes this extension operation's payload without its opcode."
         hasAll(swExt, extSpec)
         assertThat(swExt).doesNotContain("/* glob */")
+    }
+
+    // endregion
+
+    // region Section 7: TypeScript
+
+    @Test
+    fun typescript_structuralContract() {
+        val core = coreSubset("Header", "DrawCircle", "ContainerEnd")
+        val tsCore = TypeScriptGenerator(core).generate()
+        val tsExt = TypeScriptGenerator(core).generateExtension(acme)
+        val coreSpec =
+            "export class ExtensionRegistry|>>> 16|hasVendor(vendorId: number): boolean|" +
+                "unknown localId for registered vendor|" +
+                "vendor not registered; register via ExtensionRegistry.of(...)"
+        hasAll(tsCore, coreSpec)
+        val extSpec =
+            "bigint = 0n|import type|import { WireBuffer }|" +
+                "if (!WireBuffer.isValidExtendedOpCode(this.opCode))|" +
+                "/** Serializes this extension operation and its opcode to the wire buffer. */|" +
+                "/** Serializes this extension operation's payload without its opcode. */|" +
+                "export type AcmeOperation|export const AcmeExtensionModule|/ * glob * /"
+        hasAll(tsExt, extSpec)
+        assertThat(tsExt).doesNotContain("bigint = 0,")
+        assertThat(tsExt).doesNotContain("bigint = 0)")
+        assertThat(tsExt).doesNotContain("/* glob */")
+    }
+
+    @Test
+    fun typescript_strictCompileIfAvailable() {
+        val tsc = findOnPath("tsc").also { assumeNotNull("tsc not found on PATH", it) }!!
+        val core = coreSubset("Header", "DrawCircle", "ContainerEnd")
+        withTempDir("oem-ts") { dir ->
+            File(dir, "remoteComposeOperations.ts").writeText(TypeScriptGenerator(core).generate())
+            File(dir, "acmeOperations.ts")
+                .writeText(TypeScriptGenerator(core).generateExtension(acme))
+            val cmd =
+                listOf(
+                    tsc,
+                    "--noEmit",
+                    "--strict",
+                    "--verbatimModuleSyntax",
+                    "--target",
+                    "ES2022",
+                    "--module",
+                    "ESNext",
+                    "acmeOperations.ts",
+                )
+            runChecked(cmd, dir, "tsc")
+        }
     }
 
     // endregion
