@@ -400,7 +400,7 @@ public fun DropdownMenuItem(
 ) {
     DropdownMenuItemContent(
         text = text,
-        selected = false,
+        selected = null,
         onClick = onClick,
         modifier = modifier.semantics { role = Role.Button },
         supportingText = supportingText,
@@ -1912,7 +1912,7 @@ internal fun DropdownMenuPopupContent(
 
 @Composable
 internal fun DropdownMenuItemContent(
-    selected: Boolean,
+    selected: Boolean?,
     onClick: () -> Unit,
     text: @Composable () -> Unit,
     modifier: Modifier,
@@ -1988,7 +1988,7 @@ internal fun DropdownMenuItemContent(
 
 @Composable
 private fun DropdownMenuItemContent(
-    selected: Boolean,
+    selected: Boolean?,
     onClick: () -> Unit,
     text: @Composable () -> Unit,
     modifier: Modifier,
@@ -2008,6 +2008,7 @@ private fun DropdownMenuItemContent(
 ) {
     @Suppress("NAME_SHADOWING")
     val interactionSource = interactionSource ?: remember { MutableInteractionSource() }
+    val isSelected = selected == true
 
     // TODO Load the motionScheme tokens from the component tokens file
     val expandAndShrinkSpec = MotionSchemeKeyTokens.FastSpatial.value<IntSize>()
@@ -2017,7 +2018,7 @@ private fun DropdownMenuItemContent(
 
     val animatedContainerColor by
         animateColorAsState(targetValue = containerColor, animationSpec = colorAnimationSpec)
-    val itemShape = shapeByInteraction(shapes, selected, morphSpec)
+    val itemShape = shapeByInteraction(shapes, isSelected, morphSpec)
 
     val hasLeadingIcon = leadingIcon != null || selectedLeadingIcon != null
     val hasTrailingContent = trailingContent != null
@@ -2032,24 +2033,17 @@ private fun DropdownMenuItemContent(
             horizontalArrangement
         }
 
-    Surface(
-        selected = selected,
-        onClick = onClick,
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(
-                    if (supportingText != null) {
-                        DropdownMenuSelectableItemWithSupportTexPadding
-                    } else {
-                        DropdownMenuSelectableItemPadding
-                    }
-                ),
-        enabled = enabled,
-        shape = itemShape,
-        color = animatedContainerColor,
-        interactionSource = interactionSource,
-    ) {
+    val surfaceModifier =
+        modifier
+            .fillMaxWidth()
+            .padding(
+                if (supportingText != null) {
+                    DropdownMenuSelectableItemWithSupportTexPadding
+                } else {
+                    DropdownMenuSelectableItemPadding
+                }
+            )
+    val content: @Composable () -> Unit = {
         // TODO replace with token
         ProvideTextStyle(MaterialTheme.typography.labelLarge) {
             Row(
@@ -2069,7 +2063,7 @@ private fun DropdownMenuItemContent(
                             if (selectedLeadingIcon != null) {
                                 if (leadingIcon == null) {
                                     androidx.compose.animation.AnimatedVisibility(
-                                        visible = selected,
+                                        visible = isSelected,
                                         enter =
                                             expandHorizontally(
                                                 animationSpec = expandAndShrinkSpec
@@ -2081,7 +2075,7 @@ private fun DropdownMenuItemContent(
                                     ) {
                                         WrappedLeadingIcon { selectedLeadingIcon() }
                                     }
-                                } else if (selected) {
+                                } else if (isSelected) {
                                     WrappedLeadingIcon { selectedLeadingIcon() }
                                 } else {
                                     WrappedLeadingIcon { leadingIcon() }
@@ -2129,6 +2123,29 @@ private fun DropdownMenuItemContent(
                 }
             }
         }
+    }
+
+    if (selected != null) {
+        Surface(
+            selected = selected,
+            onClick = onClick,
+            modifier = surfaceModifier,
+            enabled = enabled,
+            shape = itemShape,
+            color = animatedContainerColor,
+            interactionSource = interactionSource,
+            content = content,
+        )
+    } else {
+        Surface(
+            onClick = onClick,
+            modifier = surfaceModifier,
+            enabled = enabled,
+            shape = itemShape,
+            color = animatedContainerColor,
+            interactionSource = interactionSource,
+            content = content,
+        )
     }
 }
 
