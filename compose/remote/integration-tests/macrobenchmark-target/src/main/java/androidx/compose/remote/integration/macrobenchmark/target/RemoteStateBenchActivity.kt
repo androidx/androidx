@@ -174,7 +174,7 @@ class RemoteStateBenchActivity : ComponentActivity() {
                 if (benchMode == "s2a") {
                     BenchDocuments.getOrCapture(
                         context = context,
-                        name = "state_layout_4state",
+                        name = "state_bench_s2a_4state",
                         globalScope = useGlobalScope,
                     ) {
                         val stateIndex = remember {
@@ -208,7 +208,8 @@ class RemoteStateBenchActivity : ComponentActivity() {
                                 RemoteBox(
                                     contentAlignment = RemoteAlignment.Center,
                                     modifier =
-                                        RemoteModifier.fillMaxSize()
+                                        RemoteModifier.fillMaxWidth()
+                                            .height(200.rdp)
                                             .background(bg.rc)
                                             .padding(16.rdp),
                                 ) {
