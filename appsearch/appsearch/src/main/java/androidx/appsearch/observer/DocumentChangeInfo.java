@@ -46,7 +46,7 @@ import java.util.Set;
  *       the change happens. Notifications are only sent for documents whose schema type matches
  *       an observer's schema filters (as determined by {@link ObserverSpec#getFilterSchemas}).
  *   <li>Through the offline observer API, as part of a {@link DocumentChangeRecord} returned by
- *       {@link androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync}. This
+ *       {@link androidx.appsearch.app.GlobalSearchSession#getDocumentChangesAsync}. This
  *       allows callers to retrieve changes that happened while they were not running, without
  *       registering an observer. In this case, {@link DocumentChangeRecord#getChanges} returns
  *       the {@link DocumentChangeInfo}, and
