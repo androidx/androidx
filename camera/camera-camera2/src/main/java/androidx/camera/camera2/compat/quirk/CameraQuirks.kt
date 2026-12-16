@@ -121,7 +121,7 @@ constructor(
         if (
             quirkSettings.shouldEnableQuirk(
                 FinalizeSessionOnCloseQuirk::class.java,
-                FinalizeSessionOnCloseQuirk.isEnabled(),
+                FinalizeSessionOnCloseQuirk.isEnabled(cameraMetadata),
             )
         ) {
             quirks.add(FinalizeSessionOnCloseQuirk())

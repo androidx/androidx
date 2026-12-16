@@ -18,39 +18,32 @@ package androidx.camera.camera2.compat.quirk
 
 import android.annotation.SuppressLint
 import android.os.Build
-import androidx.camera.camera2.pipe.CameraGraph.Flags.FinalizeSessionOnCloseBehavior
+import androidx.camera.camera2.pipe.CameraMetadata
+import androidx.camera.camera2.pipe.CameraMetadata.Companion.isHardwareLevelLegacy
 import androidx.camera.core.impl.Quirk
-import java.util.Locale
 
 /**
- * A quirk that finalizes [androidx.camera.camera2.pipe.compat.CaptureSessionState] when the
- * CameraGraph is stopped or closed.
+ * A quirk that finalizes [androidx.camera.camera2.pipe.compat.CaptureSessionState] immediately when
+ * the CameraGraph is stopped or closed on non-LEGACY OPPO, OnePlus and Realme "CPH" devices.
  *
  * QuirkSummary
- * - Bug Id: 277310425
- * - Description: When CameraX sets up its video recorder, it waits for the previous Surfaces to be
- *   released before setting them in the new CameraGraph. However, CameraPipe would also wait for
- *   the Surfaces to be set before it creates a new capture session and finalize the previous
- *   session, and therefore not releasing the Surfaces. This essentially creates a deadlock, and
- *   this quirk would enable a behavior in CameraPipe such that the current session gets finalized
- *   either immediately or on a timeout after the CameraGraph is stopped or closed.
- * - Device(s): All devices.
+ * - Bug Id: 277310425, 583056401
+ * - Description: During shutdown on CPH devices, the app can experience ANRs if the previous
+ *   capture session is not finalized promptly to release Surfaces. This quirk is not applied to
+ *   LEGACY Camera2 devices (such as CPH1803), since finalizing immediately releases output Surfaces
+ *   while CameraDeviceGLThread is still rendering frames before the LEGACY device-close sequence
+ *   (b/130759707) completes, causing EINVAL (-22) errors. CameraGraphConfigProvider additionally
+ *   keeps CameraPipe's default (OFF) ordering on LEGACY hardware even if this quirk is forced.
+ * - Device(s): OPPO, OnePlus and Realme devices with Build.MODEL starting with "cph" on non-LEGACY
+ *   Camera2 hardware levels.
  */
 @SuppressLint("CameraXQuirksClassDetector")
 public class FinalizeSessionOnCloseQuirk : Quirk {
     public companion object {
-        public fun isEnabled(): Boolean = true
-
-        public fun getBehavior(): FinalizeSessionOnCloseBehavior =
-            if (Build.MODEL.lowercase(Locale.getDefault()).startsWith("cph")) {
-                // During shutdown, the test app often experiences ANR which prevents us from
-                // eventually closing the camera device and releasing the Surfaces. As a workaround,
-                // we leverage CloseCaptureSessionOnDisconnectQuirk to close the capture session,
-                // before we use this workaround to finalize the capture session, and thereby
-                // releasing the Surfaces.
-                FinalizeSessionOnCloseBehavior.IMMEDIATE
-            } else {
-                FinalizeSessionOnCloseBehavior.OFF
-            }
+        @JvmStatic
+        public fun isEnabled(cameraMetadata: CameraMetadata): Boolean =
+            !cameraMetadata.isHardwareLevelLegacy &&
+                (Device.isOppoDevice() || Device.isOnePlusDevice() || Device.isRealmeDevice()) &&
+                Build.MODEL.startsWith("cph", ignoreCase = true)
     }
 }
