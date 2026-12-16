@@ -116,9 +116,9 @@ public final class CarNotificationManager {
     /**
      * Posts a notification.
      *
-     * <p>Callers are expected to extend the notification with CarAppExtender to ensure the
+     * <p>Callers are expected to extend the notification with {@link CarAppExtender} to ensure the
      * notification will show up on all car environments. This method will extend the
-     * notification if it is not already extended for the car using a CarAppExtender.
+     * notification if it is not already extended for the car using a {@link CarAppExtender}.
      *
      * @throws NullPointerException if {@code notification} is {@code null}
      *
@@ -131,9 +131,9 @@ public final class CarNotificationManager {
     /**
      * Post a notification to be shown in the status bar, stream, etc.
      *
-     * <p>Callers are expected to extend the notification with CarAppExtender to ensure the
+     * <p>Callers are expected to extend the notification with {@link CarAppExtender} to ensure the
      * notification will show up on all car environments. This method will extend the
-     * notification if it is not already extended for the car using a CarAppExtender.
+     * notification if it is not already extended for the car using a {@link CarAppExtender}.
      *
      * @param tag          the string identifier for a notification. Can be {@code null}.
      * @param id           the ID of the notification. The pair (tag, id) must be unique within

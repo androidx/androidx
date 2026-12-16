@@ -54,7 +54,7 @@ public final class FanSpeedLevelProfile {
                 builder.mCarZoneSetsToFanSpeedLevelRanges);
     }
 
-    /** A builder for FanSpeedLevelProfile. */
+    /** A builder for {@link FanSpeedLevelProfile}. */
     @SuppressWarnings("EmptyBuilder")
     public static final class Builder {
         Map<Set<CarZone>, Pair<Integer, Integer>> mCarZoneSetsToFanSpeedLevelRanges;
@@ -76,7 +76,7 @@ public final class FanSpeedLevelProfile {
                     carZoneSetsToFanSpeedLevelRanges);
         }
 
-        /** Create a FanSpeedLevelProfile. */
+        /** Create a {@link FanSpeedLevelProfile}. */
         public @NonNull FanSpeedLevelProfile build() {
             return new FanSpeedLevelProfile(this);
         }

@@ -76,7 +76,7 @@ import java.util.List;
 import java.util.concurrent.Executor;
 
 /**
- * The CarContext class is a {@link ContextWrapper} subclass accessible to your {@link
+ * The {@link CarContext} class is a {@link ContextWrapper} subclass accessible to your {@link
  * CarAppService} and {@link Screen} instances, which provides access to car services such as the
  * {@link ScreenManager} for managing the screen stack, the {@link AppManager} for general
  * app-related functionality such as accessing a surface for drawing your navigation app's map, and
@@ -84,8 +84,8 @@ import java.util.concurrent.Executor;
  * metadata and other navigation-related events with the host. See Access the navigation templates
  * for a comprehensive list of library functionality available to navigation apps.
  *
- * <p>Whenever you use a CarContext to load resources, the following configuration elements come
- * from the car screen's configuration, and not the phone:
+ * <p>Whenever you use a {@link CarContext} to load resources, the following configuration elements
+ * come from the car screen's configuration, and not the phone:
  *
  * <ul>
  *   <li>Screen width.
@@ -151,8 +151,8 @@ public class CarContext extends ContextWrapper {
     public static final String MEDIA_PLAYBACK_SERVICE = "media_playback";
 
     /**
-     * Key for including a IStartCarApp in the notification {@link Intent}, for starting the app
-     * if it has not been opened yet.
+     * Key for including a {@code IStartCarApp} in the notification {@link Intent}, for starting
+     * the app if it has not been opened yet.
      */
     public static final String EXTRA_START_CAR_APP_BINDER_KEY = "androidx.car.app.extra"
             + ".START_CAR_APP_BINDER_KEY";

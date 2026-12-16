@@ -103,15 +103,15 @@ public final class EnergyProfile {
     @EvConnectorType
     public static final int EVCONNECTOR_TYPE_TESLA_SUPERCHARGER = 8;
 
-    /** GBT_AC Fast Charging Standard */
+    /** {@code GBT_AC} Fast Charging Standard */
     @EvConnectorType
     public static final int EVCONNECTOR_TYPE_GBT = 9;
 
-    /** GBT_DC Fast Charging Standard */
+    /** {@code GBT_DC} Fast Charging Standard */
     @EvConnectorType
     public static final int EVCONNECTOR_TYPE_GBT_DC = 10;
 
-    /** IEC_TYPE_3_AC connector */
+    /** {@code IEC_TYPE_3_AC} connector */
     @EvConnectorType
     public static final int EVCONNECTOR_TYPE_SCAME = 11;
 

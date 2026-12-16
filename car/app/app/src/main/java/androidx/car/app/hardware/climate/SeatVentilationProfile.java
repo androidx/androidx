@@ -54,7 +54,7 @@ public final class SeatVentilationProfile {
                 builder.mCarZoneSetsToSeatVentilationValues);
     }
 
-    /** A builder for SeatVentilationProfile. */
+    /** A builder for {@link SeatVentilationProfile}. */
     @SuppressWarnings("EmptyBuilder")
     public static final class Builder {
         Map<Set<CarZone>, Pair<Integer, Integer>> mCarZoneSetsToSeatVentilationValues;
@@ -78,7 +78,7 @@ public final class SeatVentilationProfile {
                     carZoneSetsToSeatVentilationValues);
         }
 
-        /** Create a SeatVentilationProfile. */
+        /** Create a {@link SeatVentilationProfile}. */
         public @NonNull SeatVentilationProfile build() {
             return new SeatVentilationProfile(this);
         }

@@ -45,13 +45,13 @@ public final class CarClimateFeature {
     private final @NonNull List<CarZone> mCarZones;
 
     /**
-     * Returns a list of CarZones.
+     * Returns a list of {@link CarZone}s.
      *
      * <p>If the application is interested in all zones, the return value will only contains a
-     * CarZone#CAR_ZONE_GLOBAL. Otherwise, the return values will contain every individual
+     * {@link CarZone#CAR_ZONE_GLOBAL}. Otherwise, the return values will contain every individual
      * seats the application requested for.
      * <p>For example, the application requested information for the second row seats. The list
-     * will contain three individual CarZones. They are the left side seat of the second
+     * will contain three individual {@link CarZone}s. They are the left side seat of the second
      * row, the center seat of the second row and the right side seat of the second row.
      */
     public @NonNull List<CarZone> getCarZones() {
@@ -61,7 +61,7 @@ public final class CarClimateFeature {
     /**
      * Returns an integer flag of the feature.
      *
-     * <p> The feature flag must be one of ClimateProfileRequest.ClimateProfileFeatures.
+     * <p>The feature flag must be one of {@code ClimateProfileRequest.ClimateProfileFeature}.
      */
     @ClimateProfileRequest.ClimateProfileFeature
     public int getFeature() {
@@ -95,7 +95,7 @@ public final class CarClimateFeature {
         mFeature = builder.mFeature;
     }
 
-    /** A builder for CarClimateFeature. */
+    /** A builder for {@link CarClimateFeature}. */
     public static final class Builder {
         final int mFeature;
         List<CarZone> mCarZones;
@@ -103,8 +103,8 @@ public final class CarClimateFeature {
         /**
          * Creates an instance of builder.
          *
-         * @param feature one of integer flags in ClimateStateFeature or
-         *                ClimateProfileFeatures
+         * @param feature one of the integer flags in
+         *                {@code ClimateProfileRequest.ClimateProfileFeature}
          */
         public Builder(@ClimateProfileRequest.ClimateProfileFeature int feature) {
             mFeature = feature;
@@ -112,19 +112,19 @@ public final class CarClimateFeature {
         }
 
         /**
-         * Adds CarZones into the CarClimateFeature.
+         * Adds {@link CarZone}s into the {@link CarClimateFeature}.
          *
          * <p>If carZones are not set in the feature, the Builder will create the feature
          * with all available zones.
          *
-         * @param carZones CarZones for this CarClimateFeature
+         * @param carZones {@link CarZone}s for this {@link CarClimateFeature}
          */
         public @NonNull Builder addCarZones(CarZone @NonNull ... carZones) {
             mCarZones.addAll(Arrays.asList(carZones));
             return this;
         }
 
-        /** Create a CarClimateFeature. */
+        /** Create a {@link CarClimateFeature}. */
         public @NonNull CarClimateFeature build() {
             return new CarClimateFeature(this);
         }

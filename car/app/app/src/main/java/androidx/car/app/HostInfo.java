@@ -38,7 +38,8 @@ public final class HostInfo {
     private final int mUid;
 
     /**
-     * Constructs an instance of the HostInfo from the required package name, UID and API level.
+     * Constructs an instance of the {@link HostInfo} from the required package name, UID and API
+     * level.
      */
     public HostInfo(@NonNull String packageName, int uid) {
         mPackageName = requireNonNull(packageName);

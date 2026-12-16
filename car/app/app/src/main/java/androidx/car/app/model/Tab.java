@@ -30,8 +30,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * Represents a tab with a title and an image. {@link Tab} instances are used by TabTemplate to
- * display tab headers.
+ * Represents a tab with a title and an image. {@link Tab} instances are used by {@link TabTemplate}
+ * to display tab headers.
  */
 @CarProtocol
 @RequiresCarApi(6)

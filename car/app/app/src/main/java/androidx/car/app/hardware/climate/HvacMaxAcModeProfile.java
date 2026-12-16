@@ -44,7 +44,7 @@ public final class HvacMaxAcModeProfile {
         mSupportedCarZoneSets = builder.mSupportedCarZoneSets;
     }
 
-    /** A builder for HvacMaxAcModeProfile. */
+    /** A builder for {@link HvacMaxAcModeProfile}. */
     @SuppressWarnings("EmptyBuilder")
     public static final class Builder {
         final List<Set<CarZone>> mSupportedCarZoneSets;
@@ -59,7 +59,7 @@ public final class HvacMaxAcModeProfile {
             mSupportedCarZoneSets = supportedCarZoneSets;
         }
 
-        /** Create a HvacMaxAcModeProfile. */
+        /** Create a {@link HvacMaxAcModeProfile}. */
         public @NonNull HvacMaxAcModeProfile build() {
             return new HvacMaxAcModeProfile(this);
         }

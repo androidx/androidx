@@ -61,9 +61,10 @@ import java.util.List;
  *
  *   <li>Call {@link NotificationCompat.Builder#extend} to apply the extensions to a notification.
  *
- *   <li>Post the notification to the notification system with the {@code
- *       CarNotificationManager.notify(...)} methods. Do not use the {@code
- *       NotificationManager.notify(...)}, nor the NotificationManagerCompat.notify(...)}  methods.
+ *   <li>Post the notification to the notification system with the
+ *       {@code CarNotificationManager.notify(...)} methods. Do not use the
+ *       {@code NotificationManager.notify(...)}, nor the
+ *       {@code NotificationManagerCompat.notify(...)} methods.
  * </ol>
  *
  * <pre class="prettyprint">
@@ -526,8 +527,8 @@ public final class CarAppExtender implements NotificationCompat.Extender {
          * <p>A notification may offer up to 2 actions. The system may not display some actions
          * in the compact notification UI (e.g. heads-up-notifications).
          *
-         * <p>If actions are added to a CarAppExtender, any actions directly added the notification
-         * being extended, for example via
+         * <p>If actions are added to a {@link CarAppExtender}, any actions directly added the
+         * notification being extended, for example via
          * {@link NotificationCompat.Builder#addAction(int, CharSequence, PendingIntent)}, are
          * ignored when the notification is shown in a car. Effectively, these actions override the
          * notification's actions in the car environment. For example:
@@ -572,10 +573,10 @@ public final class CarAppExtender implements NotificationCompat.Extender {
          * <p>A notification may offer up to 2 actions. The system may not display some actions
          * in the compact notification UI (e.g. heads-up-notifications).
          *
-         * <p>If actions are added to a CarAppExtender, any actions directly added the notification
-         * being extended, for example via
-         * {@link NotificationCompat.Builder#addAction(NotificationCompat.Action)}, are
-         * ignored when the notification is shown in a car. Effectively, these actions override the
+         * <p>If actions are added to a {@link CarAppExtender}, any actions directly added the
+         * notification being extended, for example via
+         * {@link NotificationCompat.Builder#addAction(NotificationCompat.Action)}, are ignored
+         * when the notification is shown in a car. Effectively, these actions override the
          * notification's actions in the car environment. For example:
          *
          * <pre>

@@ -44,7 +44,7 @@ public final class CarZoneMappingInfoProfile {
         mSupportedCarZoneSets = builder.mSupportedCarZoneSets;
     }
 
-    /** A builder for CarZoneMappingInfoProfile. */
+    /** A builder for {@link CarZoneMappingInfoProfile}. */
     @SuppressWarnings("EmptyBuilder")
     public static final class Builder {
         final List<Set<CarZone>> mSupportedCarZoneSets;
@@ -59,7 +59,7 @@ public final class CarZoneMappingInfoProfile {
             mSupportedCarZoneSets = supportedCarZoneSets;
         }
 
-        /** Create a CarZoneMappingInfoProfile. */
+        /** Create a {@link CarZoneMappingInfoProfile}. */
         public @NonNull CarZoneMappingInfoProfile build() {
             return new CarZoneMappingInfoProfile(this);
         }

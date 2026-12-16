@@ -49,12 +49,12 @@ public class ExteriorDimensions {
 
     private final @NonNull CarValue<Integer[]> mExteriorDimensions;
 
-    /** Creates a default ExteriorDimensions instance that report "unknown" as the value. */
+    /** Creates a default {@link ExteriorDimensions} instance that report "unknown" as the value. */
     public ExteriorDimensions() {
         mExteriorDimensions = CarValue.UNKNOWN_INTEGER_ARRAY;
     }
 
-    /** Creates an ExteriorDimensions instance with the given car value. */
+    /** Creates an {@link ExteriorDimensions} instance with the given car value. */
     public ExteriorDimensions(@NonNull CarValue<Integer[]> exteriorDimensions) {
         mExteriorDimensions = exteriorDimensions;
     }

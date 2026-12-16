@@ -36,7 +36,7 @@ public final class MediaBrowserExtras {
     }
 
     /**
-     * {@link Bundle} key used in the rootHints bundle passed to
+     * {@link Bundle} key used in the {@code rootHints} bundle passed to
      * {@link androidx.media.MediaBrowserServiceCompat#onGetRoot(String, int, Bundle)}
      * to indicate the version of the caller. Note that this should only be used for analytics and
      * is different than {@link #KEY_ROOT_HINT_MEDIA_SESSION_API}.
@@ -47,7 +47,7 @@ public final class MediaBrowserExtras {
             "androidx.car.app.mediaextensions.KEY_ROOT_HINT_MEDIA_HOST_VERSION";
 
     /**
-     * {@link Bundle} key used in the rootHints bundle passed to
+     * {@link Bundle} key used in the {@code rootHints} bundle passed to
      * {@link androidx.media.MediaBrowserServiceCompat#onGetRoot(String, int, Bundle)} to indicate
      * which version of the media api is used by the caller
      *
@@ -57,7 +57,7 @@ public final class MediaBrowserExtras {
             "androidx.car.app.mediaextensions.KEY_ROOT_HINT_MEDIA_SESSION_API";
 
     /**
-     * {@link Bundle} key used in the rootHints bundle passed to
+     * {@link Bundle} key used in the {@code rootHints} bundle passed to
      * {@link androidx.media.MediaBrowserServiceCompat#onGetRoot(String, int, Bundle)} to indicate
      * the maximum number of queue items reachable under driving restrictions. This sublist is
      * centered around the currently playing item.

@@ -41,7 +41,7 @@ import java.lang.annotation.Retention;
 import java.lang.reflect.Constructor;
 
 /**
- * The CarAudioRecord class manages access car microphone audio.
+ * The {@link CarAudioRecord} class manages access car microphone audio.
  *
  * <p>This is done by reading the data via calls to {@link #read(byte[], int, int)}.
  *

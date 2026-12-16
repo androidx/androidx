@@ -45,15 +45,15 @@ public final class ClimateStateRequest<T> {
     private final T mRequestedValue;
 
     /**
-     * Returns a feature flag in @ClimateProfileRequest.ClimateProfileFeature which is included in
-     * this request.
+     * Returns a feature flag in {@code ClimateProfileRequest.ClimateProfileFeature} which is
+     * included in this request.
      */
     @ClimateProfileRequest.ClimateProfileFeature
     public int getRequestedFeature() {
         return mFeature;
     }
 
-    /** Returns a list of CarZones which are included in this request. */
+    /** Returns a list of {@link CarZone}s which are included in this request. */
     public @NonNull List<CarZone> getCarZones() {
         return mCarZones;
     }
@@ -115,7 +115,7 @@ public final class ClimateStateRequest<T> {
          * Creates an instance of {@link Builder}.
          *
          * @param requestedFeature  one of integer flags in
-         *                           ClimateProfileRequest.ClimateProfileFeature
+         *                          {@code ClimateProfileRequest.ClimateProfileFeature}
          * @param requestedValue    the requested value for the feature
          */
         public Builder(@ClimateProfileRequest.ClimateProfileFeature int requestedFeature,
@@ -125,11 +125,11 @@ public final class ClimateStateRequest<T> {
         }
 
         /**
-         * Adds CarZone into {@link ClimateStateRequest}.
+         * Adds {@link CarZone} into {@link ClimateStateRequest}.
          *
-         * <p>Without calling this method, the request will contain CarZone#CAR_ZONE_GLOBAL.
+         * <p>Without calling this method, the request will contain {@link CarZone#CAR_ZONE_GLOBAL}.
          *
-         * @param carZone   the CarZone which the set operation will be applied
+         * @param carZone   the {@link CarZone} which the set operation will be applied
          */
         public @NonNull Builder<T> addCarZones(@NonNull CarZone carZone) {
             mCarZones.add(carZone);

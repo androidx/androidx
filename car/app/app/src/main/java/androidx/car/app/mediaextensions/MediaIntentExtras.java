@@ -44,7 +44,8 @@ public class MediaIntentExtras {
 
     /**
      * {@link android.os.Bundle} key used as a string extra field with {@link #ACTION_MEDIA_TEMPLATE_V2} to
-     * specify the MediaBrowserService that user wants to start the media on.
+     * specify the {@link android.service.media.MediaBrowserService} that user wants to start the
+     * media on.
      * <p>TYPE: String.
      * The value of this extra is the same as the
      * <a href="https://developer.android.com/reference/android/car/media/CarMediaIntents#EXTRA_MEDIA_COMPONENT">EXTRA_MEDIA_COMPONENT</a>
@@ -57,7 +58,7 @@ public class MediaIntentExtras {
     /**
      * {@link android.os.Bundle} key used as a string extra field with {@link #ACTION_MEDIA_TEMPLATE_V2} to
      * specify the media item that should be displayed in the browse view. Must match the ids used
-     * in the MediaBrowserServiceCompat api.
+     * in the {@link androidx.media.MediaBrowserServiceCompat} api.
      * <p>TYPE: String.
      */
     public static final String EXTRA_KEY_MEDIA_ID =
@@ -65,8 +66,9 @@ public class MediaIntentExtras {
 
     /**
      * {@link android.os.Bundle} key used as a string extra field with {@link #ACTION_MEDIA_TEMPLATE_V2} to
-     * specify the search query to send either to the current MediaBrowserService or the one
-     * specified with {@link #EXTRA_KEY_MEDIA_COMPONENT}.
+     * specify the search query to send either to the current
+     * {@link android.service.media.MediaBrowserService} or the one specified with
+     * {@link #EXTRA_KEY_MEDIA_COMPONENT}.
      * <p>TYPE: String.
      * The value of this extra is the same as the
      * <a href="https://developer.android.com/reference/android/car/media/CarMediaIntents#EXTRA_SEARCH_QUERY">EXTRA_SEARCH_QUERY</a>

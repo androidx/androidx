@@ -251,12 +251,12 @@ public final class ClimateProfileRequest {
         }
     }
 
-    /** Returns a list of CarClimateFeatures which are included in this request. */
+    /** Returns a list of {@link CarClimateFeature}s which are included in this request. */
     public @NonNull List<CarClimateFeature> getClimateProfileFeatures() {
         return mRequestFeatures;
     }
 
-    /** Returns a set of all possible CarClimateFeatures. */
+    /** Returns a set of all possible {@code ClimateProfileFeature} flags. */
     public @NonNull Set<Integer>  getAllClimateProfiles() {
         return ALL_FEATURES;
     }
@@ -306,7 +306,7 @@ public final class ClimateProfileRequest {
         }
 
         /**
-         * Adds all CarClimateFeatures in the request by enabling all profiles.
+         * Adds all {@link CarClimateFeature}s in the request by enabling all profiles.
          */
         public @NonNull Builder setAllClimateProfiles() {
             mAllProfiles = true;
@@ -314,12 +314,12 @@ public final class ClimateProfileRequest {
         }
 
         /**
-         * Adds the given CarClimateFeatures in the request.
+         * Adds the given {@link CarClimateFeature}s in the request.
          *
-         * @param features CarClimateFeatures indicates the features
+         * @param features {@link CarClimateFeature}s indicates the features
          *                 the application is interested in
          * @throws IllegalArgumentException if the feature flag is not one of
-         *                                  ClimateProfileFeatures
+         *                                  {@code ClimateProfileFeature}
          */
         public @NonNull Builder addClimateProfileFeatures(
                 CarClimateFeature @NonNull ... features) {

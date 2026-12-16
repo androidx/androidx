@@ -61,11 +61,11 @@ public final class CarFeatures {
     // Create an open api surface to support future system features that may need to be
     // backported without needing to create a new api
     /**
-     * Checks whether the system enables a given CarFeature.
+     * Checks whether the system enables a given {@code CarFeature}.
      *
-     * @param context The context with which to query for the CarFeature.
-     * @param feature The CarFeature to query for.
-     * @return  Whether the system enables a given CarFeature.
+     * @param context The context with which to query for the {@code CarFeature}.
+     * @param feature The {@code CarFeature} to query for.
+     * @return  Whether the system enables a given {@code CarFeature}.
      */
     public static boolean isFeatureEnabled(@NonNull Context context,
             @CarFeature @NonNull String feature) {

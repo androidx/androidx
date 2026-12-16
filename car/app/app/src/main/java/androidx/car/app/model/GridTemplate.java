@@ -507,9 +507,10 @@ public final class GridTemplate implements Template {
          * Sets the item image shape for this template.
          *
          * <p>Grid item images will all be cropped to the specified shape. If set to
-         * ITEM_IMAGE_SHAPE_UNSET, the images will be rendered as-is without changing the shape.
+         * {@link #ITEM_IMAGE_SHAPE_UNSET}, the images will be rendered as-is without changing the
+         * shape.
          *
-         * <p>If not set, default to ITEM_IMAGE_SHAPE_UNSET.
+         * <p>If not set, default to {@link #ITEM_IMAGE_SHAPE_UNSET}.
          */
         @RequiresCarApi(8)
         public @NonNull Builder setItemImageShape(@ItemImageShape int itemImageShape) {

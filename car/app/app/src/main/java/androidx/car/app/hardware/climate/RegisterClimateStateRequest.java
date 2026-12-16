@@ -80,7 +80,7 @@ public final class RegisterClimateStateRequest {
     @ClimateProfileRequest.ClimateProfileFeature
     private final List<CarClimateFeature> mRequestFeatures;
 
-    /** Returns a list of CarClimateFeatures which are included in this request. */
+    /** Returns a list of {@link CarClimateFeature}s which are included in this request. */
     @ClimateProfileRequest.ClimateProfileFeature
     public @NonNull List<CarClimateFeature> getClimateRegisterFeatures() {
         return mRequestFeatures;
@@ -144,12 +144,12 @@ public final class RegisterClimateStateRequest {
         }
 
         /**
-         * Adds CarClimateFeatures in ClimateProfileRequest.ClimateProfileFeature.
+         * Adds {@link CarClimateFeature}s in {@code ClimateProfileRequest.ClimateProfileFeature}.
          *
          * @param features                  indicate which features the application is
          *                                  interested in
          * @throws IllegalArgumentException if the feature flag is not one of
-         *                                  ClimateProfileFeature
+         *                                  {@code ClimateProfileRequest.ClimateProfileFeature}
          */
         public @NonNull Builder addClimateRegisterFeatures(
                 CarClimateFeature @NonNull ... features) {

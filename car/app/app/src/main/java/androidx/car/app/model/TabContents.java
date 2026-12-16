@@ -37,9 +37,9 @@ import java.util.Objects;
 @KeepFields
 public class TabContents implements Content {
     /**
-     * Content ID for TabContents
+     * Content ID for {@link TabContents}
      *
-     * <p>This Content ID will be used to refresh the displayed template in the TabContents.
+     * <p>This Content ID will be used to refresh the displayed template in the {@link TabContents}.
      */
     public static final String CONTENT_ID = "TAB_CONTENTS_CONTENT_ID";
 

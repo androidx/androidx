@@ -29,7 +29,7 @@ import com.google.common.collect.ImmutableSet;
 
 import org.jspecify.annotations.NonNull;
 
-/** CarZone to areaId converter for Seat */
+/** {@link CarZone} to {@code areaId} converter for Seat */
 @ExperimentalCarApi
 public class SeatCarZoneAreaIdConverter implements CarZoneAreaIdConverter {
 

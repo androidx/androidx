@@ -80,7 +80,7 @@ import java.util.Map;
  * <p>To reliably get location for your car app, we recommended that you use a <a
  * href="https://developer.android.com/guide/components/services?#Types-of-services">foreground
  * service</a>. If you have a service other than your {@link CarAppService} that accesses
- * location, run the service and your `CarAppService` in the same process. Also note that
+ * location, run the service and your {@link CarAppService} in the same process. Also note that
  * accessing location may become unreliable when the phone is in the battery saver mode.
  */
 public abstract class CarAppService extends Service {
@@ -320,8 +320,9 @@ public abstract class CarAppService extends Service {
      *
      * <p>This method is invoked once per app-supported physical display with a unique
      * {@link SessionInfo} identifying the type of display. Support for displays is declared within
-     * the AndroidManifest.xml. This method can also be invoked if the previous instance has been
-     * destroyed (ie. due to memory pressure) and the system has not yet destroyed this service.
+     * the {@code AndroidManifest.xml}. This method can also be invoked if the previous instance
+     * has been destroyed (ie. due to memory pressure) and the system has not yet destroyed this
+     * service.
      *
      * <p>This method is called by the system and should not be called directly.
      *

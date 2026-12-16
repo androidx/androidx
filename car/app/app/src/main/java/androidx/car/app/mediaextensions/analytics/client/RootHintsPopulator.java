@@ -33,7 +33,7 @@ import org.jspecify.annotations.NonNull;
  * returned in {@link MediaBrowserServiceCompat#onGetRoot(String, int, Bundle)}.
  *
  * <p>
- * RootExtras can be updated after
+ * Root extras can be updated after
  * {@link MediaBrowserServiceCompat#onGetRoot(String, int, Bundle)} with a call to
  * {@link MediaSessionCompat#setExtras(Bundle)}.
  *
