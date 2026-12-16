@@ -22,9 +22,12 @@ import android.net.Uri
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEqualTo
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
+import androidx.xr.compose.platform.LocalSpatialConfiguration
 import androidx.xr.compose.spatial.Subspace
 import androidx.xr.compose.subspace.SpatialGltfModel
 import androidx.xr.compose.subspace.SpatialGltfModelSource
@@ -32,17 +35,28 @@ import androidx.xr.compose.subspace.SpatialGltfModelState
 import androidx.xr.compose.subspace.SpatialGltfModelStatus
 import androidx.xr.compose.subspace.SpatialPanel
 import androidx.xr.compose.subspace.SubspaceComposable
+import androidx.xr.compose.subspace.layout.SubspaceModifier
+import androidx.xr.compose.subspace.layout.height
+import androidx.xr.compose.subspace.layout.offset
+import androidx.xr.compose.subspace.layout.width
 import androidx.xr.compose.subspace.rememberSpatialGltfModelState
+import androidx.xr.compose.subspace.semantics.testTag
+import androidx.xr.compose.testing.assertHeightIsEqualTo
+import androidx.xr.compose.testing.assertWidthIsEqualTo
+import androidx.xr.compose.testing.onSubspaceNodeWithTag
 import androidx.xr.runtime.RequiresSpatialApi
 import androidx.xr.runtime.SpatialApiVersions
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.AlphaMode
 import androidx.xr.scenecore.KhronosPbrMaterial
+import androidx.xr.scenecore.SpatialCapability
+import androidx.xr.scenecore.scene
 import androidx.xr.testutils.XrDeviceTest
 import com.google.common.truth.Truth.assertThat
 import java.nio.file.Path
 import java.nio.file.Paths
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,6 +84,11 @@ import org.junit.runner.RunWith
 class SpatialGltfModelTest {
     @get:Rule val composeTestRule = createXrComposeRule()
 
+    @Before
+    fun setUp() {
+        composeTestRule.requestFullSpace()
+    }
+
     /**
      * Helper function that sets up a [Subspace] composable with a [SpatialGltfModel] and waits
      * until the model transitions to a terminal state ([SpatialGltfModelStatus.Loaded] or
@@ -82,13 +101,22 @@ class SpatialGltfModelTest {
         var state: SpatialGltfModelState? = null
 
         composeTestRule.setContent {
+            assertThat(LocalSpatialConfiguration.current.hasXrSpatialFeature).isTrue()
             Subspace {
                 val rememberedState = rememberSpatialGltfModelState(source = source)
                 state = rememberedState
                 if (childContent != null) {
-                    SpatialGltfModel(state = rememberedState) { childContent() }
+                    SpatialGltfModel(
+                        state = rememberedState,
+                        modifier = SubspaceModifier.testTag(TAG_GLTF_MODEL),
+                    ) {
+                        childContent()
+                    }
                 } else {
-                    SpatialGltfModel(state = rememberedState)
+                    SpatialGltfModel(
+                        state = rememberedState,
+                        modifier = SubspaceModifier.testTag(TAG_GLTF_MODEL),
+                    )
                 }
             }
         }
@@ -100,6 +128,12 @@ class SpatialGltfModelTest {
                     currentState.status is SpatialGltfModelStatus.Failed)
         }
 
+        assertThat(composeTestRule.sessionRule.session.scene.spatialCapabilities)
+            .containsAtLeast(
+                SpatialCapability.SPATIAL_UI,
+                SpatialCapability.SPATIAL_3D_CONTENT,
+            )
+
         return checkNotNull(state)
     }
 
@@ -110,6 +144,7 @@ class SpatialGltfModelTest {
     fun spatialGltfModel_fromPath_loadsSuccessfully() {
         val state = setGltfModelContentAndWait()
         assertThat(state.status).isEqualTo(SpatialGltfModelStatus.Loaded)
+        composeTestRule.onSubspaceNodeWithTag(TAG_GLTF_MODEL).assertExists()
     }
 
     /** Verifies that a binary glTF (.glb) model loads successfully from a [Uri]. */
@@ -120,6 +155,7 @@ class SpatialGltfModelTest {
                 source = SpatialGltfModelSource.fromUri(Uri.parse("models/xyzArrows.glb"))
             )
         assertThat(state.status).isEqualTo(SpatialGltfModelStatus.Loaded)
+        composeTestRule.onSubspaceNodeWithTag(TAG_GLTF_MODEL).assertExists()
     }
 
     /** Verifies that loading from a non-existent [Uri] transitions gracefully to Failed. */
@@ -202,6 +238,7 @@ class SpatialGltfModelTest {
     fun spatialGltfModel_materialOverrideCanBeAppliedAndCleared() {
         val state = setGltfModelContentAndWait()
         assertThat(state.status).isEqualTo(SpatialGltfModelStatus.Loaded)
+        composeTestRule.onSubspaceNodeWithTag(TAG_GLTF_MODEL).assertExists()
         val dragonNode = checkNotNull(state.nodes?.firstOrNull { it.name == "Dragon" })
 
         composeTestRule.sessionRule.onMainThread {
@@ -224,15 +261,45 @@ class SpatialGltfModelTest {
     fun spatialGltfModel_rendersChildSpatialContent() {
         val state =
             setGltfModelContentAndWait(
-                childContent = { SpatialPanel { Text("Child Spatial Panel") } }
+                childContent = {
+                    SpatialPanel(
+                        modifier =
+                            SubspaceModifier.width(200.dp)
+                                .height(120.dp)
+                                .offset(x = 50.dp, y = (-40).dp, z = 30.dp)
+                                .testTag(TAG_CHILD_PANEL)
+                    ) {
+                        Text("Child Spatial Panel")
+                    }
+                }
             )
 
         assertThat(state.status).isEqualTo(SpatialGltfModelStatus.Loaded)
         composeTestRule.onNodeWithText("Child Spatial Panel").assertIsDisplayed()
+        val modelNode =
+            composeTestRule
+                .onSubspaceNodeWithTag(TAG_GLTF_MODEL)
+                .assertExists()
+                .fetchSemanticsNode()
+        val childNode =
+            composeTestRule
+                .onSubspaceNodeWithTag(TAG_CHILD_PANEL)
+                .assertExists()
+                .assertWidthIsEqualTo(200.dp, tolerance = 1.dp)
+                .assertHeightIsEqualTo(120.dp, tolerance = 1.dp)
+                .fetchSemanticsNode()
+        with(childNode.density) {
+            val relativeOffset = childNode.poseInRoot.translation - modelNode.poseInRoot.translation
+            relativeOffset.x.toDp().assertIsEqualTo(50.dp, "child x offset", 1.dp)
+            relativeOffset.y.toDp().assertIsEqualTo((-40).dp, "child y offset", 1.dp)
+            relativeOffset.z.toDp().assertIsEqualTo(30.dp, "child z offset", 1.dp)
+        }
     }
 
     private companion object {
         val DEFAULT_MODEL_PATH: Path = Paths.get("models", "Dragon_Evolved.gltf")
         const val TIMEOUT_MILLIS: Long = 5_000L
+        const val TAG_GLTF_MODEL = "spatialGltfModel"
+        const val TAG_CHILD_PANEL = "childSpatialPanel"
     }
 }
