@@ -1,5 +1,3 @@
-import com.google.devtools.ksp.gradle.KspAATask
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import com.android.build.api.variant.HasAndroidTest
 import com.google.common.io.Files
 
@@ -156,15 +154,3 @@ ksp {
     arg("appfunctions:generateMetadataFromSchema", "true")
 }
 
-
-// TODO(b/456071824): Remove this workaround
-// Setting `ext["kotlin.incremental"] = "false"` is required in addition to `configureEach` because
-// AGP's built-in Kotlin registers `KotlinCompile` tasks during variant creation and configures
-// `task.incremental` from `kotlin.incremental` after `configureEach` actions run.
-ext["kotlin.incremental"] = "false"
-tasks.withType(KotlinCompile).configureEach {
-    incremental = false
-}
-tasks.withType(KspAATask).configureEach {
-    it.kspConfig.incremental.set(false)
-}
