@@ -47,19 +47,16 @@ import kotlin.math.roundToInt
  * @property content The `@RemoteComposable @Composable` UI definition to capture.
  */
 internal class RemoteComposeRenderOutput(val content: @RemoteComposable @Composable () -> Unit) :
-    AppWidgetRenderOutput {
+    AppWidgetRenderResult() {
 
-    override suspend fun toRemoteViews(
-        context: Context,
-        dimensions: GlanceSurfaceSize,
-    ): RemoteViews {
+    override suspend fun toRemoteViews(context: Context, size: GlanceSurfaceSize): RemoteViews {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
             throw IllegalStateException(
                 "RemoteCompose app widget rendering requires API 37 (CINNAMON_BUN) or higher, " +
                     "but current SDK is ${Build.VERSION.SDK_INT}."
             )
         }
-        return Api37Impl.composeRemoteCompose(context, dimensions, content)
+        return Api37Impl.composeRemoteCompose(context, size, content)
     }
 
     @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
@@ -144,7 +141,7 @@ public fun interface RemoteComposeTemplateRenderer<
     in T : GlanceAdaptiveTemplate,
     in S : GlanceSurface,
     in A : Any,
-> : ArchetypeRenderer<T, S, A, AppWidgetRenderOutput> {
+> : ArchetypeRenderer<T, S, A, AppWidgetRenderResult> {
 
     /**
      * Produces the [@RemoteComposable][RemoteComposable] `@Composable` content representation of
@@ -163,6 +160,6 @@ public fun interface RemoteComposeTemplateRenderer<
         surface: S,
     ): @RemoteComposable @Composable () -> Unit
 
-    override fun render(template: T, archetype: A, surface: S): AppWidgetRenderOutput =
+    override fun render(template: T, archetype: A, surface: S): AppWidgetRenderResult =
         RemoteComposeRenderOutput(renderRemoteCompose(template, archetype, surface))
 }

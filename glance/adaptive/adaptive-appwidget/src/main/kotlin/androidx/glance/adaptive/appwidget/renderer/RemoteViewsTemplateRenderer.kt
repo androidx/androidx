@@ -30,26 +30,25 @@ import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
  *
  * Building a [RemoteViews] needs a [Context] (for its package name and resources), but a renderer
  * doesn't receive one. The output therefore carries a [provider] that the composer invokes with the
- * application [Context] once it is ready to deliver the widget. Use the secondary constructor when
- * the [RemoteViews] has already been built.
+ * application [Context] and target [GlanceSurfaceSize] once it is ready to deliver the widget. Use
+ * the secondary constructor when the [RemoteViews] has already been built.
  *
- * @property provider Factory invoked with the application [Context] to construct the [RemoteViews]
- *   for the target widget placement.
+ * @param provider Factory invoked with the application [Context] and target [GlanceSurfaceSize] to
+ *   construct the [RemoteViews] for the target widget placement.
  */
-internal class RemoteViewsRenderOutput(val provider: (Context) -> RemoteViews) :
-    AppWidgetRenderOutput {
+internal class RemoteViewsRenderOutput(
+    private val provider: suspend (Context, GlanceSurfaceSize) -> RemoteViews
+) : AppWidgetRenderResult() {
 
     /**
      * Creates a [RemoteViewsRenderOutput] that always returns the pre-built [remoteViews].
      *
      * @param remoteViews The [RemoteViews] to deliver to the host.
      */
-    constructor(remoteViews: RemoteViews) : this({ remoteViews })
+    constructor(remoteViews: RemoteViews) : this({ _, _ -> remoteViews })
 
-    override suspend fun toRemoteViews(
-        context: Context,
-        dimensions: GlanceSurfaceSize,
-    ): RemoteViews = provider(context)
+    override suspend fun toRemoteViews(context: Context, size: GlanceSurfaceSize): RemoteViews =
+        provider(context, size)
 }
 
 /**
@@ -67,7 +66,7 @@ public fun interface RemoteViewsTemplateRenderer<
     in T : GlanceAdaptiveTemplate,
     in S : GlanceSurface,
     in A : Any,
-> : ArchetypeRenderer<T, S, A, AppWidgetRenderOutput> {
+> : ArchetypeRenderer<T, S, A, AppWidgetRenderResult> {
 
     /**
      * Builds the [RemoteViews] representation of [template] for [archetype] on [surface] using
@@ -87,8 +86,8 @@ public fun interface RemoteViewsTemplateRenderer<
         surface: S,
     ): RemoteViews
 
-    override fun render(template: T, archetype: A, surface: S): AppWidgetRenderOutput =
-        RemoteViewsRenderOutput { context ->
+    override fun render(template: T, archetype: A, surface: S): AppWidgetRenderResult =
+        RemoteViewsRenderOutput { context, _ ->
             renderRemoteViews(context, template, archetype, surface)
         }
 }

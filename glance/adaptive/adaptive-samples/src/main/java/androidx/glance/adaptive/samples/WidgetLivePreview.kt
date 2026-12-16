@@ -158,7 +158,7 @@ private sealed interface PreviewRenderState {
  * [TrackMatrixSelector], [QuickActionsMatrixSelector], [ListMatrixSelector],
  * [RemoteViewsMatrixRenderer], [RemoteComposeMatrixRenderer], [AppWidgetSurface.withDimensions],
  * [GlanceSurfaceSize], [MatrixContent], and
- * [androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderOutput.toRemoteViews] are restricted
+ * [androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult.toRemoteViews] are restricted
  * to the library group, so this is not a pattern external apps can copy: the sample uses them only
  * to preview templates and compare renderers side by side inside the demo app.
  */

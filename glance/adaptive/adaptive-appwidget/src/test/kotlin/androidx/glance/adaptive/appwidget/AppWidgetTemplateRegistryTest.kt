@@ -342,38 +342,29 @@ class AppWidgetTemplateRegistryTest {
 
     @Test
     @Config(sdk = [30, 36])
-    fun defaultTemplates_listTemplateBelowApi37_fallsBackToRemoteViews() {
+    fun defaultTemplates_listTemplateBelowApi37_fallsBackToRemoteViews() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val template = listTemplate {
             title { text("Today") }
             items { item("Weekly sync") { subtitle("10:00") } }
         }
+        val size = GlanceSurfaceSize(200, 140)
         for (targetSurface in AppWidgetSurface.ALL) {
             val output =
-                AppWidgetTemplateRegistry.render(
-                    template,
-                    targetSurface.withDimensions(GlanceSurfaceSize(200, 140)),
-                )
+                AppWidgetTemplateRegistry.render(template, targetSurface.withDimensions(size))
             assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
-            val rv = (output as RemoteViewsRenderOutput).provider(context)
+            val rv = output.toRemoteViews(context, size)
             assertThat(rv.apply(context, FrameLayout(context))).isNotNull()
         }
-        val unsized =
-            AppWidgetTemplateRegistry.render(
-                template,
-                surface.withDimensions(GlanceSurfaceSize(0, 0)),
-            )
+        val zeroSize = GlanceSurfaceSize(0, 0)
+        val unsized = AppWidgetTemplateRegistry.render(template, surface.withDimensions(zeroSize))
         assertThat(unsized).isInstanceOf(RemoteViewsRenderOutput::class.java)
-        assertThat(
-                (unsized as RemoteViewsRenderOutput)
-                    .provider(context)
-                    .apply(context, FrameLayout(context))
-            )
+        assertThat(unsized.toRemoteViews(context, zeroSize).apply(context, FrameLayout(context)))
             .isNotNull()
     }
 
     @Test
-    fun register_and_render_invokesRegisteredRenderer() {
+    fun register_and_render_invokesRegisteredRenderer() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         var observedTemplate: DummyTemplate? = null
         var observedSurface: AppWidgetSurface? = null
@@ -394,22 +385,19 @@ class AppWidgetTemplateRegistryTest {
 
         val dummy = DummyTemplate("Test")
 
-        val output =
-            AppWidgetTemplateRegistry.render(
-                dummy,
-                surface.withDimensions(GlanceSurfaceSize(200, 100)),
-            )
+        val size = GlanceSurfaceSize(200, 100)
+        val output = AppWidgetTemplateRegistry.render(dummy, surface.withDimensions(size))
         assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
-        val _ = (output as RemoteViewsRenderOutput).provider(context)
+        val _ = output.toRemoteViews(context, size)
 
         assertThat(observedTemplate).isSameInstanceAs(dummy)
         assertThat(observedSurface).isEqualTo(surface)
-        assertThat(observedSurface?.dimensions).isEqualTo(GlanceSurfaceSize(200, 100))
+        assertThat(observedSurface?.dimensions).isEqualTo(size)
         assertThat(rendered).isTrue()
     }
 
     @Test
-    fun render_passesSelectedArchetypeToRenderer() {
+    fun render_passesSelectedArchetypeToRenderer() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         var observedArchetype: DummyArchetype? = null
         AppWidgetTemplateRegistry.registerDefault(
@@ -426,18 +414,16 @@ class AppWidgetTemplateRegistryTest {
             ),
         )
 
+        val size = GlanceSurfaceSize(300, 100)
         val output =
-            AppWidgetTemplateRegistry.render(
-                DummyTemplate("Test"),
-                surface.withDimensions(GlanceSurfaceSize(300, 100)),
-            )
-        val _ = (output as RemoteViewsRenderOutput).provider(context)
+            AppWidgetTemplateRegistry.render(DummyTemplate("Test"), surface.withDimensions(size))
+        val _ = output.toRemoteViews(context, size)
 
         assertThat(observedArchetype).isEqualTo(DummyArchetype.ROW)
     }
 
     @Test
-    fun render_remoteViewsRenderer_returnsRemoteViewsOutput() {
+    fun render_remoteViewsRenderer_returnsRemoteViewsOutput() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val expectedRemoteViews =
             RemoteViews(context.packageName, android.R.layout.simple_list_item_1)
@@ -446,15 +432,12 @@ class AppWidgetTemplateRegistryTest {
             remoteViewsRenderer { _, _, _ -> expectedRemoteViews },
         )
 
+        val size = GlanceSurfaceSize(200, 100)
         val output =
-            AppWidgetTemplateRegistry.render(
-                DummyTemplate("Test"),
-                surface.withDimensions(GlanceSurfaceSize(200, 100)),
-            )
+            AppWidgetTemplateRegistry.render(DummyTemplate("Test"), surface.withDimensions(size))
 
         assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
-        val rvOutput = output as RemoteViewsRenderOutput
-        assertThat(rvOutput.provider(context)).isSameInstanceAs(expectedRemoteViews)
+        assertThat(output.toRemoteViews(context, size)).isSameInstanceAs(expectedRemoteViews)
     }
 
     @Test
@@ -477,7 +460,7 @@ class AppWidgetTemplateRegistryTest {
     }
 
     @Test
-    fun register_replacesPreviousRenderer() {
+    fun register_replacesPreviousRenderer() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         var firstCalls = 0
         var secondCalls = 0
@@ -497,12 +480,10 @@ class AppWidgetTemplateRegistryTest {
             },
         )
 
+        val size = GlanceSurfaceSize(200, 100)
         val output =
-            AppWidgetTemplateRegistry.render(
-                DummyTemplate("Test"),
-                surface.withDimensions(GlanceSurfaceSize(200, 100)),
-            )
-        val _ = (output as RemoteViewsRenderOutput).provider(context)
+            AppWidgetTemplateRegistry.render(DummyTemplate("Test"), surface.withDimensions(size))
+        val _ = output.toRemoteViews(context, size)
 
         assertThat(firstCalls).isEqualTo(0)
         assertThat(secondCalls).isEqualTo(1)

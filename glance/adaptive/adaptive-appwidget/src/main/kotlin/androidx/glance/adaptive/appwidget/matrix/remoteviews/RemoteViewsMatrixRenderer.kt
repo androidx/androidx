@@ -53,7 +53,7 @@ import androidx.glance.adaptive.appwidget.matrix.MatrixDefaults
 import androidx.glance.adaptive.appwidget.matrix.ResolvedMatrixBulb
 import androidx.glance.adaptive.appwidget.matrix.ResolvedMatrixCard
 import androidx.glance.adaptive.appwidget.matrix.resolve
-import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderOutput
+import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsTemplateRenderer
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
@@ -119,7 +119,7 @@ public object RemoteViewsMatrixRenderer :
         GlanceAdaptiveTemplate,
         AppWidgetSurface,
         MatrixContent,
-        AppWidgetRenderOutput,
+        AppWidgetRenderResult,
     > = RemoteViewsTemplateRenderer { context, _, archetype, surface ->
         renderMatrix(archetype, surface, RemoteViewsActions(context, widgetName))
     }

@@ -177,7 +177,7 @@ internal class GlanceRemoteViewsComposer(
 
     /**
      * Renders [data] for [target], dispatching the resulting
-     * [androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderOutput] into a platform
+     * [androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult] into a platform
      * [RemoteViews].
      *
      * On API 31+, a home screen [target] with [RenderTarget.sizes] is rendered once per size into a

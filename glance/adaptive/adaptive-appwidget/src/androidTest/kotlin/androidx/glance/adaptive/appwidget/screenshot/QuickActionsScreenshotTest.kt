@@ -21,7 +21,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.ui.unit.dp
 import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
 import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRenderer
-import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderOutput
+import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.templates.quickactions.QuickActionsMatrixSelector
 import androidx.glance.adaptive.appwidget.test.R
@@ -78,7 +78,7 @@ class QuickActionsScreenshotTest(private val case: Case) {
         internal val golden: String,
         internal val template: GlanceAdaptiveTemplate,
         internal val size: TierSize,
-        internal val renderer: (GlanceAdaptiveTemplate, AppWidgetSurface) -> AppWidgetRenderOutput =
+        internal val renderer: (GlanceAdaptiveTemplate, AppWidgetSurface) -> AppWidgetRenderResult =
             QuickActionsRenderer,
         internal val surface: AppWidgetSurface? = null,
         internal val nightMode: Boolean = false,
@@ -95,7 +95,7 @@ class QuickActionsScreenshotTest(private val case: Case) {
          * matrix.
          */
         private val QuickActionsRenderer:
-            (GlanceAdaptiveTemplate, AppWidgetSurface) -> AppWidgetRenderOutput =
+            (GlanceAdaptiveTemplate, AppWidgetSurface) -> AppWidgetRenderResult =
             { template, surface ->
                 val quickActions = template as QuickActionsTemplate
                 RemoteViewsMatrixRenderer.render(
@@ -222,7 +222,7 @@ class QuickActionsScreenshotTest(private val case: Case) {
          * this draws the matrix directly.
          */
         private val RedactedTiles:
-            (GlanceAdaptiveTemplate, AppWidgetSurface) -> AppWidgetRenderOutput =
+            (GlanceAdaptiveTemplate, AppWidgetSurface) -> AppWidgetRenderResult =
             { template, surface ->
                 val tiles =
                     listOf("Mom", "Dad", "Alex", "Sam").map { name ->

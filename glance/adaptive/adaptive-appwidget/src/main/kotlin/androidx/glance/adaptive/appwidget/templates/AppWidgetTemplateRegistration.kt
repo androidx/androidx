@@ -18,7 +18,7 @@ package androidx.glance.adaptive.appwidget.templates
 
 import android.os.Build
 import androidx.glance.adaptive.appwidget.matrix.MatrixContent
-import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderOutput
+import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult
 import androidx.glance.adaptive.appwidget.renderer.RemoteComposeTemplateRenderer
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsTemplateRenderer
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSelectionResult
@@ -37,12 +37,12 @@ import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 private const val REMOTE_COMPOSE_MIN_SDK = Build.VERSION_CODES.CINNAMON_BUN
 
 /**
- * Bundles the built-in default [AppWidgetRenderOutput] renderer and [AppWidgetSelectionResult]
+ * Bundles the built-in default [AppWidgetRenderResult] renderer and [AppWidgetSelectionResult]
  * selector registrations for a [GlanceAdaptiveTemplate] of type [T] so both registries in
  * [androidx.glance.adaptive.appwidget.AppWidgetTemplateRegistry] stay in sync by construction.
  */
 internal class AppWidgetTemplateRegistration<T : GlanceAdaptiveTemplate>(
-    val renderer: DefaultRendererRegistration<T, AppWidgetSurface, AppWidgetRenderOutput>,
+    val renderer: DefaultRendererRegistration<T, AppWidgetSurface, AppWidgetRenderResult>,
     val selector: DefaultRendererRegistration<T, AppWidgetSurface, AppWidgetSelectionResult>,
 )
 
@@ -60,7 +60,7 @@ internal class AppWidgetTemplateRegistration<T : GlanceAdaptiveTemplate>(
 internal fun <T : GlanceAdaptiveTemplate, A : Any> selectBackendRenderer(
     remoteViews: RemoteViewsTemplateRenderer<T, AppWidgetSurface, A>? = null,
     remoteCompose: RemoteComposeTemplateRenderer<T, AppWidgetSurface, A>? = null,
-): ArchetypeRenderer<T, AppWidgetSurface, A, AppWidgetRenderOutput> {
+): ArchetypeRenderer<T, AppWidgetSurface, A, AppWidgetRenderResult> {
     val selected =
         if (Build.VERSION.SDK_INT >= REMOTE_COMPOSE_MIN_SDK) {
             remoteCompose ?: remoteViews
