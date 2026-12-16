@@ -22,7 +22,7 @@
   `collapsibleSelect`, `collapsibleSelectTree`, `fitBoxSelect`, `zOrderHitTest`, `Length.toPx`,
   `chainEffectiveVis`, `Track`, `PresenceTrack`, `IdealComponent`, `StateLayoutDriver`,
   `bounceEasing`, `overshootEasing`, `applyLayoutTree`, `paintVisibleIds`, `tickTree`,
-  `ITree.partialPass`, `VTree.paintFrame`, `GTree.paintFrameG`) using
+  `ITree.partialPass`, `GTree.paintFrameG`) using
   exact rational (`Rat`) arithmetic and emits 2,450 cross-player oracle vectors to stdout
   (redirected into `src/test/resources/lean_compositional_oracles.txt` for JVM and
   cross-player verification).
@@ -1974,15 +1974,15 @@ private def genIncrementalVectors : Gen (List (String × String × String)) := d
       String.intercalate "/" frameExps)]
   pure out
 
-/-! ### 21. `FRAME_QUIESCENCE`: frame-loop visibility & idle-frame quiescence (`RemoteLayout.Incremental.VTree`)
+/-! ### 21. `FRAME_QUIESCENCE`: frame-loop visibility & idle-frame quiescence (`RemoteLayout.Quiescence.GTree`)
 
 100 multi-frame documents across four topologies (`CR`: `CollapsibleRowLayout`, `CC`:
 `CollapsibleColumnLayout`, `FB`: `FitBoxLayout`, `GA`: `Column` → `Box(visVar)` →
 `CollapsibleRow` matching the `stocks.rc` `470x284` shape). Every node with an attached
 `ComponentVisibilityOperation` (including `VISIBLE` children!) is re-evaluated on every frame
-through `VTree.paintFrame VTree.setVisFixed VTree.layoutVis`. On every frame the generator asserts
-both MV=5 and MV≤4-poisoned 1-frame quiescence (`repaintNext == false`, `relayoutCount` unchanged
-on subsequent idle frames) and emits the expected per-node effective visibilities. -/
+through unified `GTree.paintFrameGWith`. On every frame the generator asserts both MV=5 and
+MV≤4-poisoned 1-frame quiescence (`repaintNext == false`, `relayoutCount` unchanged on subsequent
+idle frames) and emits the expected per-node effective visibilities. -/
 
 private structure FQNodeSpec where
   id : Nat
@@ -1997,6 +1997,9 @@ private def fqStoreFromList (assigns : List (Nat × Visibility)) : VStore := fun
   | some (_, v) => v
   | none => .visible
 
+private def mkFqNode (id : Nat) (kind : GKind) (visVar : Option Nat) (kids : List GTree) : GTree :=
+  .node id kind visVar true ⟨.visible, none⟩ ⟨.visible, none⟩ ⟨.visible, none⟩ none none false kids
+
 private def genFrameQuiescenceVectors : Gen (List (String × String × String)) := do
   let mut out : List (String × String × String) := []
   let visPool : Array Visibility := #[.visible, .visible, .invisible, .gone]
@@ -2004,6 +2007,7 @@ private def genFrameQuiescenceVectors : Gen (List (String × String × String)) 
   let fitSizes : Array Nat := #[40, 70, 100, 140, 180]
   let crLimits : Array Nat := #[40, 80, 110, 150, 220]
   let fbLimits : Array Nat := #[30, 60, 100, 150, 220]
+  let zeroVal : ValStore := fun _ => 0
 
   for idx in List.range 100 do
     let family : String :=
@@ -2015,7 +2019,7 @@ private def genFrameQuiescenceVectors : Gen (List (String × String × String)) 
     let lim0 ← gPick limitsPool
     let mut specs : List FQNodeSpec := []
     let mut varIds : List Nat := []
-    let mut initTree : VTree := default
+    let mut initTree : GTree := default
     let mut resizeTargetId : Nat := 10
 
     if family == "GA" then
@@ -2023,7 +2027,7 @@ private def genFrameQuiescenceVectors : Gen (List (String × String × String)) 
       let hasCrVis := (idx % 2) == 0
       let crVis : Option Nat := if hasCrVis then some 11 else none
       let nKids ← gPick #[2, 3]
-      let mut kids : List VTree := []
+      let mut kids : List GTree := []
       let mut childSpecs : List FQNodeSpec := []
       let mut nextVar := 12
       for k in List.range nKids do
@@ -2032,14 +2036,12 @@ private def genFrameQuiescenceVectors : Gen (List (String × String × String)) 
         let vid := nextVar
         nextVar := nextVar + 1
         varIds := varIds ++ [vid]
-        kids := kids ++ [.node cid .box sz (some vid) ⟨.visible, none⟩ ⟨.visible, none⟩ []]
+        kids := kids ++ [mkFqNode cid (.box sz) (some vid) []]
         childSpecs := childSpecs ++ [⟨cid, 3, "B", sz, some vid⟩]
       varIds := (if hasCrVis then [10, 11] else [10]) ++ varIds
-      let crNode : VTree :=
-        .node 3 (.collapsibleRow lim0) lim0 crVis ⟨.visible, none⟩ ⟨.visible, none⟩ kids
-      let boxNode : VTree :=
-        .node 2 .box 240 (some 10) ⟨.visible, none⟩ ⟨.visible, none⟩ [crNode]
-      initTree := .node 1 .column 240 none ⟨.visible, none⟩ ⟨.visible, none⟩ [boxNode]
+      let crNode : GTree := mkFqNode 3 (.collapsibleRow lim0) crVis kids
+      let boxNode : GTree := mkFqNode 2 (.box 240) (some 10) [crNode]
+      initTree := mkFqNode 1 (.column 240) none [boxNode]
       specs := [⟨1, 0, "C", 240, none⟩, ⟨2, 1, "B", 240, some 10⟩, ⟨3, 2, "CR", lim0, crVis⟩] ++
         childSpecs
       resizeTargetId := 3
@@ -2050,28 +2052,28 @@ private def genFrameQuiescenceVectors : Gen (List (String × String × String)) 
       if hasSelfVis then varIds := [10]
       let nKids ← gPick #[2, 3, 4]
       let szPool := if family == "FB" then fitSizes else childSizes
-      let mut kids : List VTree := []
+      let mut kids : List GTree := []
       let mut childSpecs : List FQNodeSpec := []
       for k in List.range nKids do
         let sz ← gPick szPool
         let cid := 11 + k
         let vid := 11 + k
         varIds := varIds ++ [vid]
-        kids := kids ++ [.node cid .box sz (some vid) ⟨.visible, none⟩ ⟨.visible, none⟩ []]
+        kids := kids ++ [mkFqNode cid (.box sz) (some vid) []]
         childSpecs := childSpecs ++ [⟨cid, 10, "B", sz, some vid⟩]
-      let kKind : VKind := if family == "FB" then .fitBox lim0 else .collapsibleRow lim0
-      initTree := .node 10 kKind lim0 selfVis ⟨.visible, none⟩ ⟨.visible, none⟩ kids
+      let kKind : GKind := if family == "FB" then .fitBox lim0 else .collapsibleRow lim0
+      initTree := mkFqNode 10 kKind selfVis kids
       specs := [⟨10, 0, family, lim0, selfVis⟩] ++ childSpecs
       resizeTargetId := 10
 
     let nFrames ← gPick #[2, 3]
-    let mut st : VTree.FrameState :=
+    let mut st : GTree.GFrameState :=
       { tree := initTree
         rootNeedsMeasure := true
         needsRepaintFlag := true
         repaintNext := false
         relayoutCount := 0 }
-    let mut stMv4 : VTree.FrameState := st
+    let mut stMv4 : GTree.GFrameState := st
     let mut curLim := lim0
     let mut frameSpecs : List String := []
     let mut frameExps : List String := []
@@ -2093,28 +2095,30 @@ private def genFrameQuiescenceVectors : Gen (List (String × String × String)) 
       let σ := fqStoreFromList assigns
       if fi > 0 && newLim != curLim then
         st := { st with
-          tree := VTree.setLimit resizeTargetId newLim st.tree
+          tree := GTree.setLimit resizeTargetId newLim st.tree
           rootNeedsMeasure := true
           needsRepaintFlag := true }
         stMv4 := { stMv4 with
-          tree := VTree.setLimit resizeTargetId newLim stMv4.tree
+          tree := GTree.setLimit resizeTargetId newLim stMv4.tree
           rootNeedsMeasure := true
           needsRepaintFlag := true }
         curLim := newLim
       -- Frame step + 2 idle follow-up frames to assert quiescence in the generator itself.
-      let st1 := VTree.paintFrame VTree.setVisFixed VTree.layoutVis σ st
-      let st2 := VTree.paintFrame VTree.setVisFixed VTree.layoutVis σ st1
-      let st3 := VTree.paintFrame VTree.setVisFixed VTree.layoutVis σ st2
+      let st1 := GTree.paintFrameG GTree.storeWriteFixed GTree.invFixed σ zeroVal st
+      let st2 := GTree.paintFrameG GTree.storeWriteFixed GTree.invFixed σ zeroVal st1
+      let st3 := GTree.paintFrameG GTree.storeWriteFixed GTree.invFixed σ zeroVal st2
       if st2.repaintNext || st3.repaintNext || st2.relayoutCount != st1.relayoutCount ||
           st3.relayoutCount != st1.relayoutCount then
         panic! s!"FRAME_QUIESCENCE MV=5 failed to quiesce on vector {idx} frame {fi}"
-      let eff2 := VTree.effectiveVisList .visible st2.tree
-      let eff3 := VTree.effectiveVisList .visible st3.tree
+      let eff2 := GTree.effectiveVisList .visible st2.tree
+      let eff3 := GTree.effectiveVisList .visible st3.tree
       if eff2 != eff3 then
         panic! s!"FRAME_QUIESCENCE MV=5 effective vis drifted on vector {idx} frame {fi}"
       -- Also verify MV≤4 poisoned layout quiesces.
-      let m1 := VTree.paintFrame VTree.setVisFixed VTree.layoutVisLegacyPoisoned σ stMv4
-      let m2 := VTree.paintFrame VTree.setVisFixed VTree.layoutVisLegacyPoisoned σ m1
+      let m1 := GTree.paintFrameGWith setVisFixed GTree.layoutGLegacyPoisoned
+        GTree.storeWriteFixed GTree.invFixed σ zeroVal stMv4
+      let m2 := GTree.paintFrameGWith setVisFixed GTree.layoutGLegacyPoisoned
+        GTree.storeWriteFixed GTree.invFixed σ zeroVal m1
       if m2.repaintNext || m2.relayoutCount != m1.relayoutCount then
         panic! s!"FRAME_QUIESCENCE MV<=4 failed to quiesce on vector {idx} frame {fi}"
       st := st2

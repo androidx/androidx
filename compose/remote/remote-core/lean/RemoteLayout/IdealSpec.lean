@@ -31,10 +31,12 @@
     - `RemoteLayout.Animation`  — `EasingFn` (`bounceEasing`, `overshootEasing`), `Track`,
                                   `PresenceTrack`, `IdealComponent`, `StateLayoutDriver`, `IdealTree`
     - `RemoteLayout.Incremental` — dynamic partial relayout protocol (`mNeedsMeasure`, cache
-                                  guard, dirty-boundary queue, escalation), producer ordering,
-                                  frame-loop visibility quiescence (`VTree.paintFrame`), and
-                                  post-layout paint-phase `VariableSupport` / stably-`GONE`
-                                  invalidation quiescence (`GTree.paintFrameG`)
+                                  guard, dirty-boundary queue, escalation) and producer ordering
+    - `RemoteLayout.Quiescence`  — unified frame-loop visibility & paint-phase `VariableSupport`
+                                  quiescence (`GTree.paintFrameG`, MV=5 + MV≤4, stably-`GONE`
+                                  isolation, b/596730091 & b/597263636)
+    - `RemoteLayout.Regressions` — concrete regression refutations & liveness witnesses across
+                                  b/594293995, b/594295306, b/596730091, b/597263636, b/564054337
 -/
 import RemoteLayout.Arith
 import RemoteLayout.Types
@@ -43,3 +45,5 @@ import RemoteLayout.Linear
 import RemoteLayout.Containers
 import RemoteLayout.Animation
 import RemoteLayout.Incremental
+import RemoteLayout.Quiescence
+import RemoteLayout.Regressions
