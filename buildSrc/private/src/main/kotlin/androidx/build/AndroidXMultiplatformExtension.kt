@@ -27,6 +27,8 @@ import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import com.android.build.gradle.api.KotlinMultiplatformAndroidPlugin
 import groovy.lang.Closure
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import org.gradle.api.Action
 import org.gradle.api.GradleException
@@ -59,6 +61,7 @@ import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnLockMismatchReport
 import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin
 import org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootEnvSpec
 import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeHostTest
 import org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenEnvSpec
 import org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenPlugin
 import org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsEnvSpec
@@ -584,7 +587,10 @@ abstract class AndroidXMultiplatformExtension(val project: Project) {
     fun linuxX64(block: Action<KotlinNativeTarget>? = null): KotlinNativeTarget? {
         supportedPlatforms.add(PlatformIdentifier.LINUX_X_64)
         return if (project.enableLinux()) {
-            kotlinExtension.linuxX64 { block?.execute(this) }
+            kotlinExtension.linuxX64 {
+                block?.execute(this)
+                project.waitUntilLinuxX64TestBinaryCanStart()
+            }
         } else {
             null
         }
@@ -838,6 +844,46 @@ private fun Project.configureKotlinJsTests() {
         task.nodeJsArgs.addAll(listOf("--trace-warnings", "--trace-uncaught", "--trace-sigint"))
     }
 }
+
+/**
+ * Starts the `linuxX64` test binary once before the test runs, retrying while Linux reports "Text
+ * file busy".
+ *
+ * A test binary restored from the build cache can stay open for writing, for a few milliseconds, in
+ * a process that Gradle started during the restore. Linux refuses to run the binary until that
+ * process lets go (b/594328918). After one successful start it cannot become busy again.
+ *
+ * Stops after [TEXT_FILE_BUSY_TIMEOUT_SECONDS] seconds. The test then fails with the same error.
+ */
+private fun Project.waitUntilLinuxX64TestBinaryCanStart() {
+    // Remove when https://youtrack.jetbrains.com/issue/KT-91929 is resolved
+    tasks
+        .withType(KotlinNativeHostTest::class.java)
+        .named { it == "linuxX64Test" }
+        .configureEach { task ->
+            task.doFirst {
+                val probe =
+                    ProcessBuilder(task.executable.path, "--ktest_list_tests")
+                        .redirectErrorStream(true)
+                        .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                val deadline =
+                    System.nanoTime() + TimeUnit.SECONDS.toNanos(TEXT_FILE_BUSY_TIMEOUT_SECONDS)
+                do {
+                    try {
+                        probe.start().waitFor()
+                        return@doFirst
+                    } catch (e: IOException) {
+                        if (!TEXT_FILE_BUSY.containsMatchIn(e.message.orEmpty())) return@doFirst
+                    }
+                } while (System.nanoTime() < deadline)
+            }
+        }
+}
+
+private const val TEXT_FILE_BUSY_TIMEOUT_SECONDS = 10L
+
+/** Matches error 26 (ETXTBSY), which the JDK prints as "error=26" or "error: 26". */
+private val TEXT_FILE_BUSY = Regex("""error[=:] ?26\b""")
 
 fun Project.validatePublishedMultiplatformHasDefault() {
     val extension = project.extensions.getByType(AndroidXMultiplatformExtension::class.java)
