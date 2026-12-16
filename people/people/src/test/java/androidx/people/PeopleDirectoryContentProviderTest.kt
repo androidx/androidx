@@ -16,6 +16,7 @@
 
 package androidx.people
 
+import android.content.Context
 import android.content.pm.ProviderInfo
 import android.database.Cursor
 import android.net.Uri
@@ -27,6 +28,7 @@ import androidx.people.PeopleDirectoryContentProvider.DirectoryGroupQuery
 import androidx.people.PeopleDirectoryContentProvider.DirectoryGroupResult
 import androidx.people.PeopleDirectoryContentProvider.DirectoryPersonQuery
 import androidx.people.PeopleDirectoryContentProvider.DirectoryPersonResult
+import androidx.people.internal.PeopleProviderCallerVerifier
 import androidx.people.internal.directoryGroupQuery
 import androidx.people.internal.directoryPersonQuery
 import androidx.people.internal.platform.PeopleContractCompat
@@ -34,16 +36,20 @@ import androidx.people.internal.platform.groupCriteriaByPackage
 import androidx.people.internal.platform.personCriteriaByPackage
 import androidx.people.internal.platform.toGroupQueryArgs
 import androidx.people.internal.platform.toPersonQueryArgs
+import androidx.people.internal.playServicesCallerVerifier
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowBinder
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Config.TARGET_SDK])
@@ -62,6 +68,76 @@ class PeopleDirectoryContentProviderTest {
             RuntimeEnvironment.getApplication(),
             ProviderInfo().apply { authority = "com.example.app.people" },
         )
+        // Queries come from the platform People Provider unless a test says otherwise.
+        shadowOf(RuntimeEnvironment.getApplication())
+            .grantPermissions(
+                PEOPLE_PROVIDER_PID,
+                PEOPLE_PROVIDER_UID,
+                "android.permission.BIND_DIRECTORY_SEARCH",
+            )
+        callFrom(PEOPLE_PROVIDER_PID, PEOPLE_PROVIDER_UID)
+    }
+
+    @After
+    fun tearDown() {
+        ShadowBinder.reset()
+        playServicesCallerVerifier = null
+    }
+
+    @Test
+    fun query_fromAnotherApp_throwsSecurityException() {
+        callFrom(OTHER_PID, OTHER_UID)
+        val personQuery = personQuery(packageName()) { addPhones(PHONE.number) }
+        val groupQuery = groupQuery(packageName()) { addLookupKeys("g1") }
+
+        assertThrows(SecurityException::class.java) {
+            directory.query(PERSONS_URI, null, queryArgsFor(personQuery), null)
+        }
+        assertThrows(SecurityException::class.java) {
+            directory.query(GROUPS_URI, null, queryArgsFor(groupQuery), null)
+        }
+        assertThat(directory.lastPersonQuery).isNull()
+        assertThat(directory.lastGroupQuery).isNull()
+    }
+
+    @Test
+    fun query_fromItsOwnProcess_throwsSecurityException() {
+        // Without a binder call, the caller is this app, which does not hold the permission.
+        ShadowBinder.reset()
+        val query = personQuery(packageName()) { addPhones(PHONE.number) }
+
+        assertThrows(SecurityException::class.java) {
+            directory.query(PERSONS_URI, null, queryArgsFor(query), null)
+        }
+    }
+
+    @Test
+    fun query_fromAPeopleProviderRecognizedByPlayServices_isAnswered() {
+        playServicesCallerVerifier =
+            object : PeopleProviderCallerVerifier {
+                override fun isPeopleProvider(context: Context, uid: Int) = uid == GMS_UID
+            }
+        val query = personQuery(packageName()) { addPhones(PHONE.number) }
+
+        callFrom(GMS_PID, GMS_UID)
+        directory.query(PERSONS_URI, null, queryArgsFor(query), null)!!.use {
+            assertThat(it.count).isEqualTo(1)
+        }
+        callFrom(OTHER_PID, OTHER_UID)
+        assertThrows(SecurityException::class.java) {
+            directory.query(PERSONS_URI, null, queryArgsFor(query), null)
+        }
+    }
+
+    @Test
+    fun query_fromGooglePlayServicesWithoutPlayServicesArtifact_throwsSecurityException() {
+        // people-play-services is not on this module's classpath.
+        callFrom(GMS_PID, GMS_UID)
+        val query = personQuery(packageName()) { addPhones(PHONE.number) }
+
+        assertThrows(SecurityException::class.java) {
+            directory.query(PERSONS_URI, null, queryArgsFor(query), null)
+        }
     }
 
     @Test
@@ -734,6 +810,11 @@ class PeopleDirectoryContentProviderTest {
 
     private fun packageName(): String = RuntimeEnvironment.getApplication().packageName
 
+    private fun callFrom(pid: Int, uid: Int) {
+        ShadowBinder.setCallingPid(pid)
+        ShadowBinder.setCallingUid(uid)
+    }
+
     private fun Cursor.string(column: String): String? = getString(getColumnIndexOrThrow(column))
 
     private fun Cursor.int(column: String): Int = getInt(getColumnIndexOrThrow(column))
@@ -756,6 +837,12 @@ class PeopleDirectoryContentProviderTest {
         val GROUPS_URI: Uri = Uri.parse("content://com.example.app.people/groups")
 
         const val PKG = "com.example.app"
+        const val PEOPLE_PROVIDER_PID = 30_000
+        const val PEOPLE_PROVIDER_UID = 20_000
+        const val GMS_PID = 30_001
+        const val GMS_UID = 20_001
+        const val OTHER_PID = 30_002
+        const val OTHER_UID = 20_002
 
         val PHONE = Criterion.Phone("+15551234567")
         val EMAIL = Criterion.Email("a@example.com")

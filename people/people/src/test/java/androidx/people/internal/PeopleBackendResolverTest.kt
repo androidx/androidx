@@ -182,29 +182,37 @@ class PeopleBackendResolverTest {
     }
 
     @Test
-    fun loadPeopleBackendFactory_withAFactory_returnsANewInstance() {
-        val factory = loadPeopleBackendFactory(TestFactory::class.java.name)
+    fun loadByName_withAFactory_returnsANewInstance() {
+        val factory = loadByName(TestFactory::class.java.name, PeopleBackendFactory::class.java)
 
         assertThat(factory).isInstanceOf(TestFactory::class.java)
     }
 
     @Test
-    fun loadPeopleBackendFactory_withoutTheClass_returnsNull() {
-        val factory = loadPeopleBackendFactory("androidx.people.playservices.DoesNotExist")
+    fun loadByName_withoutTheClass_returnsNull() {
+        val factory =
+            loadByName(
+                "androidx.people.playservices.DoesNotExist",
+                PeopleBackendFactory::class.java,
+            )
 
         assertThat(factory).isNull()
     }
 
     @Test
-    fun loadPeopleBackendFactory_withoutANoArgumentConstructor_returnsNull() {
-        val factory = loadPeopleBackendFactory(FactoryWithoutNoArgumentConstructor::class.java.name)
+    fun loadByName_withoutANoArgumentConstructor_returnsNull() {
+        val factory =
+            loadByName(
+                FactoryWithoutNoArgumentConstructor::class.java.name,
+                PeopleBackendFactory::class.java,
+            )
 
         assertThat(factory).isNull()
     }
 
     @Test
-    fun loadPeopleBackendFactory_withAClassThatIsNotAFactory_returnsNull() {
-        val factory = loadPeopleBackendFactory(NotAFactory::class.java.name)
+    fun loadByName_withAClassThatIsNotAFactory_returnsNull() {
+        val factory = loadByName(NotAFactory::class.java.name, PeopleBackendFactory::class.java)
 
         assertThat(factory).isNull()
     }

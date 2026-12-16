@@ -20,9 +20,11 @@ import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
 import android.content.UriMatcher
+import android.content.pm.PackageManager
 import android.content.pm.ProviderInfo
 import android.database.Cursor
 import android.net.Uri
+import android.os.Binder
 import android.os.Bundle
 import android.os.CancellationSignal
 import androidx.annotation.CallSuper
@@ -33,6 +35,7 @@ import androidx.people.internal.platform.PeopleContractCompat
 import androidx.people.internal.platform.groupCriteriaFor
 import androidx.people.internal.platform.personCriteriaFor
 import androidx.people.internal.platform.toCursor
+import androidx.people.internal.playServicesCallerVerifier
 
 /**
  * Base [ContentProvider] that a People Directory application extends to publish its people and
@@ -73,6 +76,13 @@ import androidx.people.internal.platform.toCursor
  * [notifyPersonsChanged], [notifyGroupsChanged], or [requestRefresh] whenever the published data
  * changes, so that the internal database is invalidated and clients observing the data are
  * notified.
+ *
+ * Only the People Provider may query this provider, so subclasses do not need to check callers:
+ * [query] throws [SecurityException] for any caller other than the platform People Provider, which
+ * holds `android.permission.BIND_DIRECTORY_SEARCH`, and Google Play services when
+ * `androidx.people:people-play-services` is part of the application. Do not declare
+ * `android:readPermission` on the provider, since Google Play services does not hold that
+ * permission.
  */
 public abstract class PeopleDirectoryContentProvider : ContentProvider() {
 
@@ -112,6 +122,7 @@ public abstract class PeopleDirectoryContentProvider : ContentProvider() {
      * Sub-queries without a package are addressed to this application, since a People Directory
      * only receives queries for itself.
      *
+     * @throws SecurityException if the caller is not the People Provider.
      * @throws IllegalArgumentException if [queryArgs] contain no criteria addressed to this
      *   application.
      */
@@ -121,8 +132,11 @@ public abstract class PeopleDirectoryContentProvider : ContentProvider() {
         queryArgs: Bundle?,
         cancellationSignal: CancellationSignal?,
     ): Cursor? {
-        val directoryPackage =
-            requireNotNull(context) { "The provider is not attached" }.packageName
+        val context = requireNotNull(context) { "The provider is not attached" }
+        if (!isPeopleProvider(context, Binder.getCallingUid())) {
+            throw SecurityException("Only the People Provider may query a People Directory")
+        }
+        val directoryPackage = context.packageName
         return when (uriMatcher.match(uri)) {
             MATCH_PERSONS -> {
                 // Answer only the sub-query addressed to this application.
@@ -158,6 +172,19 @@ public abstract class PeopleDirectoryContentProvider : ContentProvider() {
             "Selection-based queries are not supported by PeopleDirectoryContentProvider. " +
                 "Use query(Uri, Array<String>?, Bundle?, CancellationSignal?) instead."
         )
+    }
+
+    /**
+     * Whether [uid] is the platform People Provider, or Google Play services when
+     * `androidx.people:people-play-services` is part of the application.
+     */
+    private fun isPeopleProvider(context: Context, uid: Int): Boolean {
+        // The platform People Provider runs in ContactsProvider, which holds this permission. It is
+        // signature|privileged and defined by the platform on every supported API level, so only
+        // platform-signed or privileged system apps hold it, and no app can grant it to itself.
+        return context.checkPermission(BIND_DIRECTORY_SEARCH, Binder.getCallingPid(), uid) ==
+            PackageManager.PERMISSION_GRANTED ||
+            playServicesCallerVerifier?.isPeopleProvider(context, uid) == true
     }
 
     /**
@@ -516,5 +543,6 @@ public abstract class PeopleDirectoryContentProvider : ContentProvider() {
 
         private const val MATCH_PERSONS = 1
         private const val MATCH_GROUPS = 2
+        private const val BIND_DIRECTORY_SEARCH = "android.permission.BIND_DIRECTORY_SEARCH"
     }
 }

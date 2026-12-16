@@ -16,6 +16,9 @@
   -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <queries>
+        <!-- Allows UidVerifier to inspect Google Play services' signing certificates on
+             Android 11+ when verifying callers of PeopleDirectoryContentProvider. -->
+        <package android:name="com.google.android.gms" />
         <!-- The service that the Google Play services People Provider clients bind to. Declared
              here because com.google.android.gms:play-services-people does not declare it. -->
         <intent>
