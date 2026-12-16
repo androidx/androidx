@@ -32,7 +32,7 @@ internal class KspAnnotation(val env: KspProcessingEnv, val ksAnnotation: KSAnno
         get() = ksAnnotation.shortName.asString()
 
     override val qualifiedName: String
-        get() = ksType.declaration.qualifiedName?.asString() ?: ""
+        get() = ksType.declaration.replaceTypeAliases().qualifiedName?.asString() ?: ""
 
     override val type: XType by lazy { env.wrap(ksType, allowPrimitives = true) }
 
