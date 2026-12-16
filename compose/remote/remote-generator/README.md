@@ -262,7 +262,7 @@ The generated C++ class provides convenient inline accessors:
 ---
 
 ## Public Generator API (`RemoteSerializationCodeGenerator`)
-External build tools and host tasks can invoke `RemoteSerializationCodeGenerator.generate(language, outputDirectory)` directly from Java or Kotlin:
+External build tools and host tasks can invoke `RemoteSerializationCodeGenerator.generate(language, outputDirectory)` directly from Java or Kotlin, with an optional third `schemaJson` argument to supply a custom core or OEM extension schema instead of the bundled core schema:
 
 ```java
 RemoteSerializationCodeGenerator.generate(RemoteSerializationCodeGenerator.LANGUAGE_CPP, outputDir);
@@ -274,6 +274,7 @@ Supported target constants:
 - `RemoteSerializationCodeGenerator.LANGUAGE_PYTHON`: emits `remote_compose.py`.
 - `RemoteSerializationCodeGenerator.LANGUAGE_SWIFT`: emits `RemoteComposeOperations.swift`.
 - `RemoteSerializationCodeGenerator.LANGUAGE_TYPESCRIPT`: emits `remoteComposeOperations.ts`.
+- `RemoteSerializationCodeGenerator.LANGUAGE_KOTLIN`: emits `<Prefix>Operations.kt` for OEM extension schemas only (throws `IllegalArgumentException` for core schemas; see [OEM Extensions](#oem-extensions)).
 
 ### Command-Line Interface
 `RemoteSerializationCodeGenerator` also provides a `main(String[] args)` entry point for build systems and scripts:
@@ -285,7 +286,7 @@ java -cp <remote-generator-classpath> \
   --output-dir=build/generated/cpp
 ```
 
-Supported `--language` values: `cpp`, `rust`, `python`, `swift`, `typescript`.
+Supported `--language` values: `cpp`, `rust`, `python`, `swift`, `typescript`, plus `kotlin` when `--extension-schema` is specified (see [OEM Extensions](#oem-extensions)).
 
 ---
 
@@ -401,6 +402,74 @@ remote_compose_cc_library(
 
 ### Multi-Language Example Workspace
 A standalone Bzlmod example workspace exercising C++, Python, Rust, Swift, and TypeScript consumers is available under [`examples/`](examples/README.md).
+
+---
+
+## OEM Extensions
+OEM extension schemas define vendor-scoped operations using an unframed single-escape wire format: byte `0xFF` followed by a 4-byte big-endian `fullOpCode = (vendorId << 16) | localId`, with `vendorId` in `0x0001..0x7FFE` (int or `0x`-prefixed 1–4 hex digits) and strictly ascending `localId` in `0x0001..0xFFFF`.
+
+```json
+{
+  "vendorId": "0x0042",
+  "namespace": "com.acme.remote",
+  "prefix": "Acme",
+  "version": 1,
+  "operations": [{"localId": 1, "name": "DrawGlow", "isDrawOperation": true, "fields": [{"name": "radius", "type": "float"}]}]
+}
+```
+- **Top-level keys**: `vendorId`, `namespace`, `prefix`, `version`, optional `minApiLevel` (`1..targetApiLevel`), `structs`, and `operations` (unknown keys are rejected).
+- **v1 types**: scalars (`int`, `short`, `byte`, `long`, `float`, `boolean`, `string`, `bytes`, `float_or_id`, `int_id`, `color`), arrays (`int[]`, `short[]`, `float[]`, `float_or_id[]`), and non-cyclic PascalCase local structs under `structs` (`T` or `T[]`).
+- **Operation flags**: `isDrawOperation`, `isContainer`, `isContainerEnd`, `closedBy`.
+- **Allowed v1 field keys**: `name`, `type`, `description`, `defaultValue`, `countFrom`, `role`, `idKind`, `mutated`, `minValue`, `minLength`, `maxLength` (all other field keys are rejected). `role` must be `idDef` or `idRef` on `int`, `int_id`, or `int[]`; `countFrom` is supported on arrays and `bytes`, and must reference an earlier `int` or `int_id` field.
+
+### Generating Extension Bindings
+Outputs for `<Prefix>` (`<snake>` = snake_case, `<camel>` = lowerCamelCase): C++ `<Prefix>Operations.{h,cpp}`, Rust `<snake>_operations.rs`, Python `<snake>_operations.py`, Swift `<Prefix>Operations.swift`, TypeScript `<camel>Operations.ts`, Kotlin `<Prefix>Operations.kt`.
+- **API** (auto-detects extension vs. core; supports `LANGUAGE_CPP`..`LANGUAGE_KOTLIN`, with `LANGUAGE_KOTLIN` supported for extension schemas only):
+  `RemoteSerializationCodeGenerator.generate(RemoteSerializationCodeGenerator.LANGUAGE_KOTLIN, outDir, schemaJson)`
+- **CLI** (`--language=kotlin` is extension-only; `--package` applies only to Kotlin extensions; `--core-import` applies only to non-Kotlin extensions; `--validate-only` validates the extension schema or bundled core schema when omitted, exits 0/1 without writing files, and cannot be combined with `--language`, `--output-dir`, `--package`, or `--core-import`):
+  ```bash
+  java -cp <remote-generator-classpath> androidx.compose.remote.generator.RemoteSerializationCodeGenerator \
+    --language=kotlin --output-dir=build/generated/ext --extension-schema=acme.json --package=com.acme.remote
+  java -cp <remote-generator-classpath> androidx.compose.remote.generator.RemoteSerializationCodeGenerator \
+    --validate-only --extension-schema=acme.json
+  ```
+- **Bazel** (`bazel/defs.bzl`; `prefix` must match the schema's `prefix`; optional `package_name`, `core_import`, `out_dir`, `generator`):
+  ```starlark
+  load("@androidx_remote_compose_generator//:bazel/defs.bzl", "remote_compose_extension_codegen")
+  remote_compose_extension_codegen(name = "acme_cpp", extension_schema = "acme.json", prefix = "Acme", language = "cpp")
+  ```
+
+### Registering & Loading Extensions
+```kotlin
+// Kotlin
+val reg = RemoteExtensionRegistry.of(AcmeExtensionModule)
+val node = OperationNode.readNext(buffer, extensions = reg)
+```
+```cpp
+// C++ (using namespace androidx::compose::remote;)
+ExtensionRegistry reg; reg.registerModule(com::acme::remote::createAcmeExtensionModule());
+auto doc = RemoteDocument::load(buffer, RemoteDocument::kDefaultMaxOperations, &reg);
+```
+```python
+# Python
+reg = ExtensionRegistry.of(AcmeExtensionModule)
+doc = RemoteDocument.load(data, extensions=reg)
+```
+```rust
+// Rust
+let mut reg = ExtensionRegistry::new(); reg.register(AcmeExtensionModule)?;
+let doc = RemoteDocument::load_with_extensions(&mut buffer, &reg)?;
+```
+```swift
+// Swift
+var reg = ExtensionRegistry(); try reg.register(AcmeExtensionModule())
+let doc = try WireDocument.load(from: bytes, extensions: reg)
+```
+```ts
+// TypeScript
+const reg = ExtensionRegistry.of(AcmeExtensionModule);
+const doc = RemoteDocument.load(bytes, RemoteDocument.MAX_OPERATION_COUNT, reg);
+```
 
 ---
 

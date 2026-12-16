@@ -34,6 +34,7 @@ class FakeFile:
     def __init__(self, path):
         self.path = path
         self.dirname = os.path.dirname(path)
+        self.basename = os.path.basename(path)
 
 
 class FakeArgs:
@@ -773,12 +774,138 @@ def test_examples_workspace(project_dir, defs):
                     assert os.path.isfile(src_path), f"Missing example source file: {src_path}"
 
 
+def collect_extension_outputs(defs, prefix, work_dir="/tmp/rc_ext_outputs"):
+    rule_obj = defs["remote_compose_extension_codegen"]
+    schema_file = FakeFile(os.path.join(work_dir, f"{prefix}.json"))
+    outputs = {}
+    for lang in ("cpp", "rust", "python", "swift", "typescript", "kotlin"):
+        actions = FakeActions(os.path.join(work_dir, f"ext_{prefix}_{lang}"), "my/pkg")
+        ctx = FakeNamespace(
+            label=FakeLabelObj(f"ext_{prefix}_{lang}"),
+            attr=FakeNamespace(
+                language=lang,
+                prefix=prefix,
+                out_dir="",
+                package_name="",
+                core_import="",
+            ),
+            file=FakeNamespace(extension_schema=schema_file),
+            executable=FakeNamespace(generator="FAKE_GEN_EXE"),
+            actions=actions,
+        )
+        default_info, _ = rule_obj.implementation(ctx)
+        outputs[lang] = [f.basename for f in default_info.files]
+    return outputs
+
+
+def test_extension_codegen(defs, work_dir):
+    snake = defs["_to_snake_case"]
+    for raw, exp in (
+        ("LGDisplay", "lg_display"),
+        ("ACMEFoo", "acme_foo"),
+        ("XRKit", "xr_kit"),
+        ("Acme", "acme"),
+        ("MyExt2", "my_ext2"),
+        ("MyExt2Bar", "my_ext2_bar"),
+    ):
+        assert snake(raw) == exp, (raw, snake(raw), exp)
+    rule_obj = defs["remote_compose_extension_codegen"]
+    assert rule_obj.attrs["extension_schema"][1]["allow_single_file"] == [".json"]
+    assert rule_obj.attrs["extension_schema"][1]["mandatory"] is True
+    assert set(rule_obj.attrs["language"][1]["values"]) == {
+        "cpp",
+        "rust",
+        "python",
+        "swift",
+        "typescript",
+        "kotlin",
+    }
+    expected_by_prefix = {
+        "LGDisplay": {
+            "cpp": ["LGDisplayOperations.h", "LGDisplayOperations.cpp"],
+            "rust": ["lg_display_operations.rs"],
+            "python": ["lg_display_operations.py"],
+            "swift": ["LGDisplayOperations.swift"],
+            "typescript": ["lgDisplayOperations.ts"],
+            "kotlin": ["LGDisplayOperations.kt"],
+        },
+        "ACMEFoo": {
+            "cpp": ["ACMEFooOperations.h", "ACMEFooOperations.cpp"],
+            "rust": ["acme_foo_operations.rs"],
+            "python": ["acme_foo_operations.py"],
+            "swift": ["ACMEFooOperations.swift"],
+            "typescript": ["acmeFooOperations.ts"],
+            "kotlin": ["ACMEFooOperations.kt"],
+        },
+        "XRKit": {
+            "cpp": ["XRKitOperations.h", "XRKitOperations.cpp"],
+            "rust": ["xr_kit_operations.rs"],
+            "python": ["xr_kit_operations.py"],
+            "swift": ["XRKitOperations.swift"],
+            "typescript": ["xrKitOperations.ts"],
+            "kotlin": ["XRKitOperations.kt"],
+        },
+    }
+    for prefix, expected in expected_by_prefix.items():
+        actual = collect_extension_outputs(defs, prefix, work_dir)
+        assert actual == expected, (prefix, actual, expected)
+        for lang, names in actual.items():
+            print(f"EXT_OUTPUTS:{prefix}:{lang}=" + ",".join(names))
+
+    schema_file = FakeFile(os.path.join(work_dir, "lg_display.json"))
+    for lang, names in expected_by_prefix["LGDisplay"].items():
+        pkg, imp = (
+            ("com.lg.ext", "")
+            if lang == "kotlin"
+            else (("", "core_ref") if lang == "cpp" else ("", ""))
+        )
+        actions = FakeActions(os.path.join(work_dir, f"ext_{lang}"), "my/pkg")
+        ctx = FakeNamespace(
+            label=FakeLabelObj(f"ext_{lang}"),
+            attr=FakeNamespace(
+                language=lang,
+                prefix="LGDisplay",
+                out_dir="",
+                package_name=pkg,
+                core_import=imp,
+            ),
+            file=FakeNamespace(extension_schema=schema_file),
+            executable=FakeNamespace(generator="FAKE_GEN_EXE"),
+            actions=actions,
+        )
+        default_info, group_info = rule_obj.implementation(ctx)
+        assert [f.basename for f in default_info.files] == names
+        assert set(group_info.fields.keys()) == (
+            {"headers", "sources"} if lang == "cpp" else {"sources"}
+        )
+        run_call = actions.runs[0]
+        assert run_call["inputs"] == [schema_file]
+        out_dir = os.path.join(work_dir, f"ext_{lang}", "my/pkg", f"ext_{lang}")
+        want = (
+            ["--language", lang, "--output-dir", out_dir, "--extension-schema", schema_file.path]
+            + (["--package", pkg] if pkg else [])
+            + (["--core-import", imp] if imp else [])
+        )
+        assert run_call["arguments"][0].values == want
+
+
 def main():
+    if len(sys.argv) >= 3 and sys.argv[1] == "--extension-outputs":
+        defs = _load_bzl(os.path.join(sys.argv[2], "bazel", "defs.bzl"), load_table={})
+        prefixes = sys.argv[3:] or ["LGDisplay", "ACMEFoo", "XRKit"]
+        for prefix in prefixes:
+            for lang, names in collect_extension_outputs(defs, prefix).items():
+                print(f"EXT_OUTPUTS:{prefix}:{lang}=" + ",".join(names))
+        return
     if len(sys.argv) != 5:
-        raise SystemExit(f"Usage: {sys.argv[0]} <project_dir> <java_bin> <classpath> <work_dir>")
+        raise SystemExit(
+            f"Usage: {sys.argv[0]} <project_dir> <java_bin> <classpath> <work_dir>\n"
+            f"       {sys.argv[0]} --extension-outputs <project_dir> [prefix ...]"
+        )
     project_dir, java_bin, classpath, work_dir = sys.argv[1:5]
     check_syntax(project_dir)
     defs = test_defs_and_real_cli_execution(project_dir, java_bin, classpath, work_dir)
+    test_extension_codegen(defs, work_dir)
     test_language_macros(project_dir, defs)
     test_build_bazel_in_root_and_subpackage_modes(project_dir, defs)
     test_examples_workspace(project_dir, defs)

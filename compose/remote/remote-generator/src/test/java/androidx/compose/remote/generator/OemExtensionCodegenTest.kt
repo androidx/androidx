@@ -26,9 +26,12 @@ import androidx.compose.remote.generator.codegen.SwiftGenerator
 import androidx.compose.remote.generator.codegen.TypeScriptGenerator
 import androidx.kruth.assertThat
 import androidx.kruth.assertWithMessage
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.PrintStream
 import java.lang.reflect.InvocationTargetException
 import java.net.URLClassLoader
+import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit.SECONDS
 import kotlin.test.assertFailsWith
@@ -116,6 +119,22 @@ class OemExtensionCodegenTest {
 
     private fun hasAll(text: String, spec: String) =
         spec.split('|').forEach { assertThat(text).contains(it) }
+
+    private fun invokeCli(vararg args: String): Triple<Int, String, String> {
+        val out = ByteArrayOutputStream()
+        val err = ByteArrayOutputStream()
+        val oPs = PrintStream(out, true, UTF_8.name())
+        val ePs = PrintStream(err, true, UTF_8.name())
+        return Triple(
+            Gen.runCli(arrayOf(*args), oPs, ePs),
+            out.toString(UTF_8.name()),
+            err.toString(UTF_8.name()),
+        )
+    }
+
+    private fun projectDir(): File =
+        listOf(File("."), File("compose/remote/remote-generator"), File("../remote-generator"))
+            .first { File(it, "bazel/defs.bzl").isFile }
 
     private companion object {
         val ACME_JSON =
@@ -945,6 +964,105 @@ class OemExtensionCodegenTest {
                     "acmeOperations.ts",
                 )
             runChecked(cmd, dir, "tsc")
+        }
+    }
+
+    // endregion
+
+    // region Section 8: API, CLI & Bazel sync
+
+    @Test
+    fun apiAndCli_generateValidateAndRejectMisplacedFlags() =
+        withTempDir("oem-cli") { dir ->
+            val expected =
+                mapOf(
+                    Gen.LANGUAGE_CPP to setOf("AcmeOperations.h", "AcmeOperations.cpp"),
+                    Gen.LANGUAGE_RUST to setOf("acme_operations.rs"),
+                    Gen.LANGUAGE_PYTHON to setOf("acme_operations.py"),
+                    Gen.LANGUAGE_SWIFT to setOf("AcmeOperations.swift"),
+                    Gen.LANGUAGE_TYPESCRIPT to setOf("acmeOperations.ts"),
+                    Gen.LANGUAGE_KOTLIN to setOf("AcmeOperations.kt"),
+                )
+            for ((lang, files) in expected) {
+                val out = File(dir, "l-$lang").toPath()
+                Gen.generate(lang, out, ACME_JSON)
+                assertThat(out.toFile().list()?.toSet()).isEqualTo(files)
+            }
+            val coreOut = File(dir, "core-py").toPath()
+            Gen.generate(Gen.LANGUAGE_PYTHON, coreOut, bundledCoreText)
+            assertThat(coreOut.toFile().list()?.toSet()).containsExactly("remote_compose.py")
+            assertFailsWith<IllegalArgumentException> {
+                Gen.generate(Gen.LANGUAGE_KOTLIN, File(dir, "kt2").toPath())
+            }
+            assertFailsWith<IllegalArgumentException> {
+                Gen.generate(Gen.LANGUAGE_KOTLIN, File(dir, "kt3").toPath(), bundledCoreText)
+            }
+            assertFailsWith<IllegalArgumentException> {
+                Gen.generate(Gen.LANGUAGE_PYTHON, File(dir, "bad").toPath(), extJson("0"))
+            }
+
+            val sp = File(dir, "acme.json").apply { writeText(ACME_JSON) }.absolutePath
+            val e = "--extension-schema=$sp"
+            val lk = "--language=kotlin"
+            val lp = "--language=python"
+            fun cliOk(vararg args: String) {
+                val (rc, _, err) = invokeCli(*args)
+                assertWithMessage(err).that(rc).isEqualTo(0)
+            }
+            cliOk("--validate-only", e)
+            val kt = File(dir, "cli-kt")
+            cliOk(lk, "--output-dir=$kt", e, "--package=com.custom")
+            assertThat(File(kt, "AcmeOperations.kt").readText()).contains("package com.custom")
+            val ts = File(dir, "cli-ts")
+            cliOk("--language=typescript", "--output-dir=$ts", e, "--core-import=@acme/core")
+            assertThat(File(ts, "acmeOperations.ts").readText()).contains("""from "@acme/core"""")
+
+            val bad = File(dir, "bad.json").apply { writeText(extJson("0")) }.absolutePath
+            val o = "--output-dir=${File(dir, "rej").absolutePath}"
+            val badCli =
+                listOf(
+                    arrayOf("--validate-only", "--extension-schema=$bad"),
+                    arrayOf(lk, o),
+                    arrayOf(lp, o, "--package=com.x"),
+                    arrayOf(lp, o, "--core-import=foo"),
+                    arrayOf(lp, o, e, "--package=com.x"),
+                    arrayOf(lk, o, e, "--core-import=foo"),
+                    arrayOf("--validate-only", lp),
+                )
+            for (args in badCli) {
+                val (rc, _, err) = invokeCli(*args)
+                assertWithMessage(args.joinToString(" ")).that(rc).isNotEqualTo(0)
+                assertWithMessage(args.joinToString(" ")).that(err).isNotEmpty()
+            }
+        }
+
+    @Test
+    fun bazelDefs_extensionOutputFileNamesMatchGenerator() {
+        val py = findOnPath("python3").also { assumeNotNull("python3 not found", it) }!!
+        val root = projectDir()
+        withTempDir("oem-bzl") { dir ->
+            val h = File(dir, "starlark_test_harness.py")
+            val rel = "bazel/starlark_test_harness.py"
+            (javaClass.getResourceAsStream("/$rel")
+                    ?: File(root, "src/test/resources/$rel").inputStream())
+                .use { Files.copy(it, h.toPath()) }
+            val prefixes = listOf("LGDisplay", "ACMEFoo", "XRKit")
+            val cmd =
+                listOf(py, h.absolutePath, "--extension-outputs", root.absolutePath) + prefixes
+            val out = runChecked(cmd, label = "starlark --extension-outputs")
+            val langIds = Gen.LANGUAGE_NAMES + ("kotlin" to Gen.LANGUAGE_KOTLIN)
+            val seen = mutableSetOf<Pair<String, String>>()
+            for (line in out.lines()) {
+                if (!line.startsWith("EXT_OUTPUTS:")) continue
+                val (meta, raw) = line.removePrefix("EXT_OUTPUTS:").split('=', limit = 2)
+                val (prefix, lang) = meta.split(':', limit = 2)
+                seen += prefix to lang
+                val id = checkNotNull(langIds[lang]) { "Unknown lang: $lang" }
+                assertWithMessage("$prefix:$lang")
+                    .that(raw.split(','))
+                    .isEqualTo(Gen.extensionOutputFileNames(id, prefix))
+            }
+            assertThat(seen).hasSize(prefixes.size * langIds.size)
         }
     }
 
