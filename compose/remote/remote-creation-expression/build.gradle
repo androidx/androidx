@@ -112,4 +112,5 @@ androidx {
     type = SoftwareType.PUBLISHED_LIBRARY_ONLY_USED_BY_KOTLIN_CONSUMERS
     inceptionYear = "2026"
     description = "Provides expressions and state capabilities for RemoteCompose"
+    samples(project(":compose:remote:remote-creation-compose-samples"))
 }

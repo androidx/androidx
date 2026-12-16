@@ -30,7 +30,6 @@ import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.operations.layout.Container
 import androidx.compose.remote.core.operations.layout.modifiers.ComponentModifiers
 import androidx.compose.remote.core.operations.layout.modifiers.GraphicsLayerModifierOperation
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
@@ -242,7 +241,7 @@ class RcPlayerGraphicsLayerTest {
                     modifier =
                         RemoteModifier.size(20.rdp)
                             .semantics { contentDescription = "movePivot".rs }
-                            .clickable(onClick = valueChangeAction(origin, 1f.rf))
+                            .clickable(onClick = origin.setValueAction(1f.rf))
                 )
             }
         }
@@ -299,7 +298,7 @@ class RcPlayerGraphicsLayerTest {
                     modifier =
                         RemoteModifier.size(20.rdp)
                             .semantics { contentDescription = "scaleButton".rs }
-                            .clickable(onClick = valueChangeAction(scaleVar, 3f.rf))
+                            .clickable(onClick = scaleVar.setValueAction(3f.rf))
                 )
             }
         }

@@ -18,7 +18,6 @@ package androidx.compose.remote.player.compose.embedded
 
 import android.content.Context
 import androidx.compose.remote.core.operations.layout.Component
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
@@ -100,10 +99,9 @@ class RcPlayerInteractionScreenshotTest {
                     modifier =
                         RemoteModifier.semantics { contentDescription = "ColorToggle".rs }
                             .combinedClickable(
-                                onClick =
-                                    valueChangeAction(showBlue, Component.Visibility.VISIBLE.ri),
+                                onClick = showBlue.setValueAction(Component.Visibility.VISIBLE.ri),
                                 onLongClick =
-                                    valueChangeAction(showGreen, Component.Visibility.VISIBLE.ri),
+                                    showGreen.setValueAction(Component.Visibility.VISIBLE.ri),
                             )
                 ) {
                     LabeledBox("Not clicked", Color.Red, Color.White)

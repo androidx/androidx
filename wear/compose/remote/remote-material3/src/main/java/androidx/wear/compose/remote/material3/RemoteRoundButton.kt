@@ -17,7 +17,6 @@
 package androidx.wear.compose.remote.material3
 
 import androidx.compose.remote.creation.compose.action.RemoteAction
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.RemoteDensity
 import androidx.compose.remote.creation.compose.capture.currentProfileSupportsPathClip
 import androidx.compose.remote.creation.compose.capture.currentProfileSupportsTouchModifiers
@@ -179,9 +178,9 @@ private fun animatePressedShape(
                 bottomStart = LerpCornerSize(shape.bottomStart, pressedShape.bottomStart, progress),
             ),
         modifier =
-            RemoteModifier.onTouchDown(valueChangeAction(pressed, 1f.rf))
-                .onTouchUp(valueChangeAction(pressed, 0f.rf))
-                .onTouchCancel(valueChangeAction(pressed, 0f.rf)),
+            RemoteModifier.onTouchDown(pressed.setValueAction(1f.rf))
+                .onTouchUp(pressed.setValueAction(0f.rf))
+                .onTouchCancel(pressed.setValueAction(0f.rf)),
     )
 }
 

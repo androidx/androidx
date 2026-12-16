@@ -823,7 +823,7 @@ internal object FloatMathPeepholes {
     // endregion
 
     private fun preferNonMutable(a: RemoteFloat, b: RemoteFloat): RemoteFloat =
-        if (a is MutableRemoteValue<*> && b !is MutableRemoteValue<*>) b else a
+        if (a.isMutable && !b.isMutable) b else a
 
     private fun unwrapNeg(expr: RemoteFloat): RemoteFloat? =
         if (expr is UnaryRemoteFloatOp && expr.op == RemoteFloatOperationKey.UnaryMinus) {

@@ -53,7 +53,6 @@ import androidx.compose.remote.creation.actions.HostAction
 import androidx.compose.remote.creation.compose.action.combinedAction
 import androidx.compose.remote.creation.compose.action.hostAction
 import androidx.compose.remote.creation.compose.action.lambdaAction
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.RemoteDensity
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.layout.RemoteAllStatesLayout
@@ -212,7 +211,7 @@ class RcPlayerInteractivityTest {
                             .background(Color(0xFF3F51B5).rc)
                             .clickable(
                                 onClick =
-                                    valueChangeAction(visibilityState, Component.Visibility.GONE.ri)
+                                    visibilityState.setValueAction(Component.Visibility.GONE.ri)
                             )
                 )
 
@@ -267,7 +266,7 @@ class RcPlayerInteractivityTest {
                             .background(Color(0xFF3F51B5).rc)
                             .clickable(
                                 onClick =
-                                    valueChangeAction(visibilityState, Component.Visibility.GONE.ri)
+                                    visibilityState.setValueAction(Component.Visibility.GONE.ri)
                             )
                 )
 
@@ -308,7 +307,7 @@ class RcPlayerInteractivityTest {
                         RemoteModifier.size(100.rdp, 40.rdp)
                             .background(Color(0xFF3F51B5).rc)
                             .clickable(
-                                onClick = valueChangeAction(visibilityState, visibilityState - 1.ri)
+                                onClick = visibilityState.setValueAction(visibilityState - 1.ri)
                             )
                 )
 
@@ -354,7 +353,7 @@ class RcPlayerInteractivityTest {
                     modifier =
                         RemoteModifier.size(100.rdp, 40.rdp)
                             .background(Color(0xFF3F51B5).rc)
-                            .clickable(onClick = valueChangeAction(n, 7.ri))
+                            .clickable(onClick = n.setValueAction(7.ri))
                 )
                 RemoteText(label)
             }
@@ -390,7 +389,7 @@ class RcPlayerInteractivityTest {
                     modifier =
                         RemoteModifier.size(100.rdp, 40.rdp)
                             .background(Color(0xFF3F51B5).rc)
-                            .clickable(onClick = valueChangeAction(n, 3.ri))
+                            .clickable(onClick = n.setValueAction(3.ri))
                 )
                 RemoteText(label)
             }
@@ -1103,20 +1102,17 @@ class RcPlayerInteractivityTest {
                                             contentDescription = "P${pageIndex}_Opt_Correct".rs
                                         }
                                         .clickable(
-                                            valueChangeAction(
-                                                choices[pageIndex],
-                                                answers[pageIndex].ri,
-                                            )
+                                            choices[pageIndex].setValueAction(answers[pageIndex].ri)
                                         )
                             )
                             val nextAction =
                                 if (pageIndex < 2) {
                                     combinedAction(
-                                        valueChangeAction(currentPage, (pageIndex + 1).ri),
-                                        valueChangeAction(choices[pageIndex + 1], (-1).ri),
+                                        currentPage.setValueAction((pageIndex + 1).ri),
+                                        choices[pageIndex + 1].setValueAction((-1).ri),
                                     )
                                 } else {
-                                    valueChangeAction(currentPage, (pageIndex + 1).ri)
+                                    currentPage.setValueAction((pageIndex + 1).ri)
                                 }
                             RemoteBox(
                                 modifier =
@@ -1130,8 +1126,8 @@ class RcPlayerInteractivityTest {
                     } else {
                         val retakeAction =
                             combinedAction(
-                                valueChangeAction(currentPage, 0.ri),
-                                *choices.map { valueChangeAction(it, (-1).ri) }.toTypedArray(),
+                                currentPage.setValueAction(0.ri),
+                                *choices.map { it.setValueAction((-1).ri) }.toTypedArray(),
                             )
                         RemoteBox(modifier = RemoteModifier.size(200.rdp)) {
                             RemoteBox(
@@ -1983,17 +1979,17 @@ class RcPlayerInteractivityTest {
                             .combinedClickable(
                                 onClick =
                                     combinedAction(
-                                        valueChangeAction(state, 10.ri),
+                                        state.setValueAction(10.ri),
                                         hostAction("single".rs, 10.ri),
                                     ),
                                 onDoubleClick =
                                     combinedAction(
-                                        valueChangeAction(state, 20.ri),
+                                        state.setValueAction(20.ri),
                                         hostAction("double".rs, 20.ri),
                                     ),
                                 onLongClick =
                                     combinedAction(
-                                        valueChangeAction(state, 30.ri),
+                                        state.setValueAction(30.ri),
                                         hostAction("long".rs, 30.ri),
                                     ),
                             )
@@ -3237,7 +3233,7 @@ class RcPlayerInteractivityTest {
                         .height(150.rdp)
                         // Touch down resizes the box, which recomposes its modifiers mid-gesture.
                         .onTouchDown(hostAction("down".rs, 1.ri))
-                        .onTouchDown(valueChangeAction(boxWidth, 160f.rf))
+                        .onTouchDown(boxWidth.setValueAction(160f.rf))
                         .onTouchUp(hostAction("up".rs, 1.ri))
                         .onTouchCancel(hostAction("cancel".rs, 1.ri))
             )

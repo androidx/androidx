@@ -17,7 +17,6 @@
 package androidx.wear.compose.remote.material3.samples
 
 import androidx.annotation.Sampled
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.state.MutableRemoteFloat
 import androidx.compose.remote.creation.compose.state.MutableRemoteInt
@@ -41,8 +40,8 @@ fun RemoteSliderSample(modifier: RemoteModifier = RemoteModifier) {
     RemoteSlider(
         value = value,
         steps = 4,
-        decreaseAction = valueChangeAction(value, max(value - 1f.rf, 0f.rf)),
-        increaseAction = valueChangeAction(value, min(value + 1f.rf, 5f.rf)),
+        decreaseAction = value.setValueAction(max(value - 1f.rf, 0f.rf)),
+        increaseAction = value.setValueAction(min(value + 1f.rf, 5f.rf)),
         modifier = modifier,
     )
 }
@@ -56,10 +55,8 @@ fun RemoteSliderIntegerSample(modifier: RemoteModifier = RemoteModifier) {
     RemoteSlider(
         value = value,
         steps = 4,
-        decreaseAction =
-            valueChangeAction(value, value.isGreaterThan(0.ri).select(value - 1.ri, 0.ri)),
-        increaseAction =
-            valueChangeAction(value, value.isLessThan(5.ri).select(value + 1.ri, 5.ri)),
+        decreaseAction = value.setValueAction(value.isGreaterThan(0.ri).select(value - 1.ri, 0.ri)),
+        increaseAction = value.setValueAction(value.isLessThan(5.ri).select(value + 1.ri, 5.ri)),
         modifier = modifier,
     )
 }

@@ -17,7 +17,6 @@
 package androidx.compose.remote.creation.compose.layout
 
 import androidx.compose.remote.creation.compose.SCREENSHOT_GOLDEN_DIRECTORY
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.border
@@ -75,12 +74,11 @@ class StateLayoutTest {
                         color = RemoteColor.Black,
                         modifier =
                             RemoteModifier.clickable(
-                                valueChangeAction(
-                                    currentState,
+                                currentState.setValueAction(
                                     RemoteEnum(
                                         if (state == LayoutState.First) LayoutState.Second
                                         else LayoutState.First
-                                    ),
+                                    )
                                 )
                             ),
                     )

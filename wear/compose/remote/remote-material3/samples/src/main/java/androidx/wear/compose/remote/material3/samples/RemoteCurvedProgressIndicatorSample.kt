@@ -17,7 +17,6 @@
 package androidx.wear.compose.remote.material3.samples
 
 import androidx.annotation.Sampled
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.clickable
@@ -65,7 +64,7 @@ public fun RemoteCurvedProgressIndicatorAnimatedSample(
             targetValue = progress,
             animationSpec = remoteTween(durationMillis = 250),
         )
-    val toggleAction = valueChangeAction(progress, (progress + 0.25f.rf) % 1f.rf)
+    val toggleAction = progress.setValueAction((progress + 0.25f.rf) % 1f.rf)
 
     RemoteCurvedProgressIndicator(
         progress = animatedProgress,
@@ -86,7 +85,7 @@ public fun RemoteIntroOutroCurvedProgressIndicatorSample(
     val progress = remember { MutableRemoteFloat(0.5f) }
     val nextProgress =
         progress.isGreaterThanOrEqualTo(1f.rf).select(ifTrue = 0f.rf, ifFalse = progress + 0.5f.rf)
-    val stepAction = valueChangeAction(progress, nextProgress)
+    val stepAction = progress.setValueAction(nextProgress)
 
     RemoteIntroOutroCurvedProgressIndicator(
         progress = progress,

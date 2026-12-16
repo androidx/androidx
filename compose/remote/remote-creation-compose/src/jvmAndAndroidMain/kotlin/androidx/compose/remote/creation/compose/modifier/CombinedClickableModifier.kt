@@ -37,8 +37,10 @@ public fun RemoteModifier.combinedClickable(
 
                 fun RemoteAction?.getActions(): List<RemoteAction> =
                     when (this) {
+                        null,
+                        RemoteAction.None -> emptyList()
                         is CombinedAction -> actions.toList()
-                        else -> listOfNotNull(this)
+                        else -> listOf(this)
                     }
 
                 val onClickActions = onClick.getActions()

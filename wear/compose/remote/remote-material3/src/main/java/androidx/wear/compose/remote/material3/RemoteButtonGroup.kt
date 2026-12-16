@@ -16,7 +16,6 @@
 
 package androidx.wear.compose.remote.material3
 
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.RemoteDensity
 import androidx.compose.remote.creation.compose.capture.currentProfileSupportsTouchModifiers
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
@@ -279,9 +278,9 @@ private class RemoteButtonGroupScopeImpl(
             )
         val resultModifier =
             modifierWithWidth
-                .onTouchDown(valueChangeAction(pressed, 1f.rf))
-                .onTouchUp(valueChangeAction(pressed, 0f.rf))
-                .onTouchCancel(valueChangeAction(pressed, 0f.rf))
+                .onTouchDown(pressed.setValueAction(1f.rf))
+                .onTouchUp(pressed.setValueAction(0f.rf))
+                .onTouchCancel(pressed.setValueAction(0f.rf))
         itemsByModifier[resultModifier] = item
         return resultModifier
     }

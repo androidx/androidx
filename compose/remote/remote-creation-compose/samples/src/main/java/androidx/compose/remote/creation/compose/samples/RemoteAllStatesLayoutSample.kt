@@ -17,7 +17,6 @@
 package androidx.compose.remote.creation.compose.samples
 
 import androidx.annotation.Sampled
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteAllStatesLayout
 import androidx.compose.remote.creation.compose.layout.RemoteText
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
@@ -46,7 +45,7 @@ fun RemoteAllStatesLayoutBooleanSample() {
     val state = remember { MutableRemoteBoolean(true) }
     RemoteAllStatesLayout(
         currentState = state,
-        modifier = RemoteModifier.clickable(valueChangeAction(state, !state)).padding(8.rdp),
+        modifier = RemoteModifier.clickable(state.setValueAction(!state)).padding(8.rdp),
     ) { isTrue ->
         if (isTrue) {
             RemoteText("True State (tap to toggle)".rs, color = Color.Green.rc)
@@ -68,22 +67,19 @@ fun RemoteAllStatesLayoutIntSample() {
                 RemoteText(
                     "State 0 (tap to advance)".rs,
                     color = Color.Red.rc,
-                    modifier =
-                        RemoteModifier.clickable(valueChangeAction(state, 1.ri)).padding(8.rdp),
+                    modifier = RemoteModifier.clickable(state.setValueAction(1.ri)).padding(8.rdp),
                 )
             1 ->
                 RemoteText(
                     "State 1 (tap to advance)".rs,
                     color = Color.Green.rc,
-                    modifier =
-                        RemoteModifier.clickable(valueChangeAction(state, 2.ri)).padding(8.rdp),
+                    modifier = RemoteModifier.clickable(state.setValueAction(2.ri)).padding(8.rdp),
                 )
             2 ->
                 RemoteText(
                     "State 2 (tap to reset)".rs,
                     color = Color.Blue.rc,
-                    modifier =
-                        RemoteModifier.clickable(valueChangeAction(state, 0.ri)).padding(8.rdp),
+                    modifier = RemoteModifier.clickable(state.setValueAction(0.ri)).padding(8.rdp),
                 )
         }
     }
@@ -109,7 +105,7 @@ fun RemoteAllStatesLayoutEnumSample() {
                     color = Color.Gray.rc,
                     modifier =
                         RemoteModifier.clickable(
-                                valueChangeAction(state, RemoteEnum(SampleState.Success))
+                                state.setValueAction(RemoteEnum(SampleState.Success))
                             )
                             .padding(8.rdp),
                 )
@@ -119,7 +115,7 @@ fun RemoteAllStatesLayoutEnumSample() {
                     color = Color.Green.rc,
                     modifier =
                         RemoteModifier.clickable(
-                                valueChangeAction(state, RemoteEnum(SampleState.Error))
+                                state.setValueAction(RemoteEnum(SampleState.Error))
                             )
                             .padding(8.rdp),
                 )
@@ -129,7 +125,7 @@ fun RemoteAllStatesLayoutEnumSample() {
                     color = Color.Red.rc,
                     modifier =
                         RemoteModifier.clickable(
-                                valueChangeAction(state, RemoteEnum(SampleState.Loading))
+                                state.setValueAction(RemoteEnum(SampleState.Loading))
                             )
                             .padding(8.rdp),
                 )
@@ -175,7 +171,7 @@ fun RemoteAllStatesLayoutReducedDomainSample() {
                     color = Color.Gray.rc,
                     modifier =
                         RemoteModifier.clickable(
-                                valueChangeAction(status, RemoteEnum(DownloadStatus.Completed))
+                                status.setValueAction(RemoteEnum(DownloadStatus.Completed))
                             )
                             .padding(8.rdp),
                 )
@@ -185,7 +181,7 @@ fun RemoteAllStatesLayoutReducedDomainSample() {
                     color = Color.Green.rc,
                     modifier =
                         RemoteModifier.clickable(
-                                valueChangeAction(status, RemoteEnum(DownloadStatus.FailedNetwork))
+                                status.setValueAction(RemoteEnum(DownloadStatus.FailedNetwork))
                             )
                             .padding(8.rdp),
                 )
@@ -195,7 +191,7 @@ fun RemoteAllStatesLayoutReducedDomainSample() {
                     color = Color.Red.rc,
                     modifier =
                         RemoteModifier.clickable(
-                                valueChangeAction(status, RemoteEnum(DownloadStatus.Queued))
+                                status.setValueAction(RemoteEnum(DownloadStatus.Queued))
                             )
                             .padding(8.rdp),
                 )

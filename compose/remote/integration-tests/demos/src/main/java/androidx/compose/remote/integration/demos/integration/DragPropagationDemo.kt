@@ -34,7 +34,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.creation.compose.action.hostAction
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteArrangement
 import androidx.compose.remote.creation.compose.layout.RemoteBox
@@ -162,10 +161,7 @@ fun DragPropagationDemo(onDocument: (CoreDocument) -> Unit = {}) {
                                 RemoteModifier.background(Color(0xFFC8E6C9).rc)
                                     .padding(horizontal = 12.rdp, vertical = 8.rdp)
                                     .clickable(
-                                        valueChangeAction(
-                                            valueChangeClicks,
-                                            valueChangeClicks + 1.ri,
-                                        )
+                                        valueChangeClicks.setValueAction(valueChangeClicks + 1.ri)
                                     ),
                             contentAlignment = RemoteAlignment.Center,
                         ) {
@@ -197,7 +193,7 @@ fun DragPropagationDemo(onDocument: (CoreDocument) -> Unit = {}) {
                                     .padding(horizontal = 12.rdp, vertical = 8.rdp)
                                     .onTouchDown(hostAction("host_touch_down_action".rs))
                                     .onTouchUp(
-                                        valueChangeAction(touchValueClicks, touchValueClicks + 1.ri)
+                                        touchValueClicks.setValueAction(touchValueClicks + 1.ri)
                                     ),
                             contentAlignment = RemoteAlignment.Center,
                         ) {

@@ -48,16 +48,6 @@ class RemoteImageBitmapTest {
     }
 
     @Test
-    fun mutableRemoteBitmap_smokeTest() {
-        val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
-        val imageBitmap = bitmap.asImageBitmap()
-        val mutableBitmap = MutableRemoteImageBitmap(imageBitmap)
-        val constantValue = mutableBitmap.constantValueOrNull
-
-        assertThat(constantValue).isEqualTo(imageBitmap)
-    }
-
-    @Test
     fun remoteBitmap_urlStaticFactory() {
         val url = "https://example.com/image.png"
         val bitmap = RemoteImageBitmap(url)

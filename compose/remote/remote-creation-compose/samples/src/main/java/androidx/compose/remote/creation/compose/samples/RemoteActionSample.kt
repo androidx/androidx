@@ -22,7 +22,6 @@ import androidx.annotation.Sampled
 import androidx.compose.remote.creation.compose.action.combinedAction
 import androidx.compose.remote.creation.compose.action.hostAction
 import androidx.compose.remote.creation.compose.action.rememberPendingIntentAction
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteText
@@ -47,7 +46,7 @@ import androidx.compose.ui.tooling.preview.PreviewWrapper
 @Preview
 @PreviewWrapper(RemoteComponentPreviewWrapper::class)
 @Composable
-fun ClickableValueChangeSample() {
+fun SetValueActionSample() {
     val isToggled = remember { MutableRemoteBoolean(false) }
     val backgroundColor = isToggled.select(Color(0xFF1E88E5).rc, Color.DarkGray.rc)
     val label = isToggled.select("Active (tap to toggle)".rs, "Inactive (tap to toggle)".rs)
@@ -56,7 +55,7 @@ fun ClickableValueChangeSample() {
         modifier =
             RemoteModifier.clip(RemoteRoundedCornerShape(12.rdp))
                 .background(backgroundColor)
-                .clickable(valueChangeAction(isToggled, !isToggled))
+                .clickable(isToggled.setValueAction(!isToggled))
                 .padding(16.rdp),
         contentAlignment = RemoteAlignment.Center,
     ) {
@@ -95,7 +94,7 @@ fun CombinedActionSample() {
                 .background(isBookmarked.select(Color(0xFF2E7D32).rc, Color.DarkGray.rc))
                 .clickable(
                     combinedAction(
-                        valueChangeAction(isBookmarked, nextState),
+                        isBookmarked.setValueAction(nextState),
                         hostAction(name = "bookmark_changed".rs, value = nextState),
                     )
                 )

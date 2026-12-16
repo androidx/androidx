@@ -30,7 +30,6 @@ import android.widget.TextView
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.remote.core.RcProfiles
 import androidx.compose.remote.creation.compose.action.hostAction
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.capture.rememberRemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.toRemoteProfile
@@ -149,7 +148,7 @@ private fun GesturePropagationViewDemoContent(applyVerticalScroll: Boolean) {
                 modifier =
                     RemoteModifier.size(80.rdp)
                         .background(RemoteColor(Color.Green))
-                        .clickable(valueChangeAction(clickCount, clickCount + 1.ri)),
+                        .clickable(clickCount.setValueAction(clickCount + 1.ri)),
                 contentAlignment = RemoteAlignment.Center,
             ) {
                 RemoteText("ValueChange.".rs, color = Color.Black.rc)
@@ -177,10 +176,10 @@ private fun GesturePropagationViewDemoContent(applyVerticalScroll: Boolean) {
                     RemoteModifier.size(80.rdp)
                         .background(RemoteColor(Color.Green))
                         .combinedClickable(
-                            onClick = valueChangeAction(clickCount, clickCount + 1.ri),
+                            onClick = clickCount.setValueAction(clickCount + 1.ri),
                             onDoubleClick =
-                                valueChangeAction(doubleClickCount, doubleClickCount + 1.ri),
-                            onLongClick = valueChangeAction(longClickCount, longClickCount + 1.ri),
+                                doubleClickCount.setValueAction(doubleClickCount + 1.ri),
+                            onLongClick = longClickCount.setValueAction(longClickCount + 1.ri),
                         ),
                 contentAlignment = RemoteAlignment.Center,
             ) {

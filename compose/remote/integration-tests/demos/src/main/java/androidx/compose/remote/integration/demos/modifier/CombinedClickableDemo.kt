@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.RcProfiles
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
@@ -81,9 +80,9 @@ private fun CombinedClickableDemoContent() {
     val clickCounter = remember { MutableRemoteInt(0) }
     val doubleClickCounter = remember { MutableRemoteInt(0) }
     val longClickCounter = remember { MutableRemoteInt(0) }
-    val onClickAction = valueChangeAction(clickCounter, clickCounter + 1.ri)
-    val onLongClickAction = valueChangeAction(longClickCounter, longClickCounter + 1.ri)
-    val onDoubleClickAction = valueChangeAction(doubleClickCounter, doubleClickCounter + 1.ri)
+    val onClickAction = clickCounter.setValueAction(clickCounter + 1.ri)
+    val onLongClickAction = longClickCounter.setValueAction(longClickCounter + 1.ri)
+    val onDoubleClickAction = doubleClickCounter.setValueAction(doubleClickCounter + 1.ri)
 
     RemoteColumn(modifier = RemoteModifier.fillMaxSize()) {
         RemoteText("Single: ".rs + clickCounter.toRemoteString(), color = Color.Black.rc)

@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.remote.creation.compose.action.RemoteAction
 import androidx.compose.remote.creation.compose.action.hostAction
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.heightDp
 import androidx.compose.remote.creation.compose.capture.widthDp
@@ -550,7 +549,7 @@ class RemoteToggleButtonUnitTest {
             val checked = remember { MutableRemoteBoolean(false) }
             RemoteIconToggleButton(
                 checked = checked,
-                onCheckedChange = valueChangeAction(checked, !checked),
+                onCheckedChange = checked.setValueAction(!checked),
                 colors =
                     RemoteIconToggleButtonDefaults.colors(
                         checkedContainerColor = Color.Blue.rc,
@@ -583,7 +582,7 @@ class RemoteToggleButtonUnitTest {
             val checked = remember { MutableRemoteBoolean(false) }
             RemoteTextToggleButton(
                 checked = checked,
-                onCheckedChange = valueChangeAction(checked, !checked),
+                onCheckedChange = checked.setValueAction(!checked),
                 colors =
                     RemoteTextToggleButtonDefaults.colors(
                         checkedContainerColor = Color.Blue.rc,

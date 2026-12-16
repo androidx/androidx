@@ -17,7 +17,6 @@
 package androidx.wear.compose.remote.material3.samples
 
 import androidx.annotation.Sampled
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.state.MutableRemoteBoolean
 import androidx.compose.remote.creation.compose.state.rs
@@ -38,9 +37,9 @@ fun RemoteSplitSwitchButtonSample(modifier: RemoteModifier = RemoteModifier) {
 
     RemoteSplitSwitchButton(
         checked = checked,
-        onCheckedChange = valueChangeAction(checked, !checked),
+        onCheckedChange = checked.setValueAction(!checked),
         toggleContentDescription = "Split Switch".rs,
-        onContainerClick = valueChangeAction(checked, !checked),
+        onContainerClick = checked.setValueAction(!checked),
         modifier = modifier,
         label = { RemoteText("Split Switch".rs) },
     )

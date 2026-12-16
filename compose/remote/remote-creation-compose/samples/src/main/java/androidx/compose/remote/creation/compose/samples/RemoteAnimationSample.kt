@@ -17,7 +17,6 @@
 package androidx.compose.remote.creation.compose.samples
 
 import androidx.annotation.Sampled
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteText
@@ -63,7 +62,7 @@ fun AnimateRemoteFloatSample() {
                 .alpha(animatedAlpha)
                 .clip(RemoteRoundedCornerShape(16.rdp))
                 .background(Color(0xFF1E88E5).rc)
-                .clickable(valueChangeAction(isDimmed, !isDimmed)),
+                .clickable(isDimmed.setValueAction(!isDimmed)),
         contentAlignment = RemoteAlignment.Center,
     ) {
         RemoteText(text = "Tap to Fade".rs, color = Color.White.rc)
@@ -87,7 +86,7 @@ fun AnimateRemoteDpSample() {
             RemoteModifier.size(animatedSize)
                 .clip(RemoteRoundedCornerShape(20.rdp))
                 .background(Color(0xFF2E7D32).rc)
-                .clickable(valueChangeAction(isExpanded, !isExpanded)),
+                .clickable(isExpanded.setValueAction(!isExpanded)),
         contentAlignment = RemoteAlignment.Center,
     ) {
         RemoteText(text = "Tap to Resize".rs, color = Color.White.rc)

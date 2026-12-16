@@ -18,7 +18,6 @@
 
 package androidx.wear.compose.remote.material3.previews
 
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteAllStatesLayout
 import androidx.compose.remote.creation.compose.layout.RemoteArrangement
@@ -262,7 +261,7 @@ private fun RcStateLayoutSharedElementPreview(
                 modifier =
                     RemoteModifier.clip(RemoteRoundedCornerShape(12.rdp))
                         .background(Color(0xFF1E1E2C).rc)
-                        .clickable(onClick = valueChangeAction(isExpanded, !isExpanded))
+                        .clickable(onClick = isExpanded.setValueAction(!isExpanded))
                         .padding(12.rdp)
             ) {
                 RemoteAllStatesLayout(currentState = isExpanded) { expanded ->

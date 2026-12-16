@@ -20,9 +20,13 @@ import androidx.compose.remote.creation.CreationDisplayInfo
 import androidx.compose.remote.creation.RemoteComposeWriter
 import androidx.compose.remote.creation.actions.Action as CoreAction
 import androidx.compose.remote.creation.compose.capture.NoRemoteCompose
+import androidx.compose.remote.creation.compose.modifier.RemoteModifier
+import androidx.compose.remote.creation.compose.modifier.clickable
+import androidx.compose.remote.creation.compose.modifier.combinedClickable
 import androidx.compose.remote.creation.compose.state.RemoteStateScope
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import com.google.common.truth.Truth.assertThat
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -36,21 +40,21 @@ class CombinedActionTest {
         val recordedWrites = mutableListOf<String>()
 
         val action1 =
-            object : InternalRemoteAction {
+            object : InternalRemoteAction() {
                 override fun RemoteStateScope.toRemoteAction(): CoreAction = CoreAction {
                     recordedWrites.add("action1")
                 }
             }
 
         val action2 =
-            object : InternalRemoteAction {
+            object : InternalRemoteAction() {
                 override fun RemoteStateScope.toRemoteAction(): CoreAction = CoreAction {
                     recordedWrites.add("action2")
                 }
             }
 
         val combinedAction = CombinedAction(action1, action2)
-        val remoteAction = with(combinedAction) { testStateScope.toRemoteAction() }
+        val remoteAction = testStateScope.toCreationAction(combinedAction)
 
         // Use a real writer
         val writer =
@@ -68,7 +72,7 @@ class CombinedActionTest {
 
     @Test
     fun none_writesWithoutActions() {
-        val remoteAction = with(RemoteAction.None) { testStateScope.toRemoteAction() }
+        val remoteAction = testStateScope.toCreationAction(RemoteAction.None)
         val writer =
             RemoteComposeWriter(
                 CreationDisplayInfo(100, 100, 160),
@@ -77,8 +81,25 @@ class CombinedActionTest {
                 null,
             )
 
+        val sizeBefore = writer.buffer.buffer.size()
         remoteAction.write(writer)
 
+        assertThat(writer.buffer.buffer.size()).isEqualTo(sizeBefore)
         assertThat(RemoteAction.None).isSameInstanceAs(RemoteAction.None)
+    }
+
+    @Test
+    fun toCreationAction_unsupportedRemoteAction_throws() {
+        val unsupported = object : RemoteAction() {}
+        assertThrows(IllegalArgumentException::class.java) {
+            testStateScope.toCreationAction(unsupported)
+        }
+    }
+
+    @Test
+    fun clickableAndCombinedClickable_withNone_omitsClickableModifier() {
+        assertThat(RemoteModifier.clickable(RemoteAction.None)).isEqualTo(RemoteModifier)
+        assertThat(RemoteModifier.combinedClickable(onClick = RemoteAction.None))
+            .isEqualTo(RemoteModifier)
     }
 }

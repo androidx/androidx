@@ -19,6 +19,7 @@ package androidx.compose.remote.creation.compose.modifier
 import androidx.compose.remote.core.operations.layout.MultiClickModifier
 import androidx.compose.remote.creation.compose.action.CombinedAction
 import androidx.compose.remote.creation.compose.action.RemoteAction
+import androidx.compose.remote.creation.compose.action.toCreationAction
 import androidx.compose.remote.creation.compose.state.RemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteStateScope
 import androidx.compose.remote.creation.compose.state.rb
@@ -33,7 +34,7 @@ internal data class ClickableModifier(
 ) : RemoteModifier.Element {
     override fun RemoteStateScope.toRecordingModifierElement(): RecordingModifier.Element {
         return ClickActionModifier(
-            actions.fastMap { action -> with(action) { toRemoteAction() } },
+            actions.fastMap { action -> toCreationAction(action) },
             clickType,
         )
     }
@@ -47,7 +48,7 @@ internal data class ClickableModifier(
  *
  * Example of toggling remote state when an element is clicked:
  *
- * @sample androidx.compose.remote.creation.compose.samples.ClickableValueChangeSample
+ * @sample androidx.compose.remote.creation.compose.samples.SetValueActionSample
  * @param onClick The [RemoteAction]s to execute when the user clicks on the element.
  * @param enabled Controls the enabled state. When `false`, [onClick], and this modifier will appear
  *   disabled for accessibility services. Non-constant values currently default to `true`.
@@ -66,6 +67,7 @@ public fun RemoteModifier.clickable(
             if (enabled.constantValueOrNull == null || enabled.constantValue) {
                 val actions =
                     when (onClick) {
+                        RemoteAction.None -> emptyList()
                         is CombinedAction -> onClick.actions.toList()
                         else -> listOfNotNull(onClick)
                     }

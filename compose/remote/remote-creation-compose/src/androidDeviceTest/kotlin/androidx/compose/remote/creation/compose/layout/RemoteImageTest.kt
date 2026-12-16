@@ -24,7 +24,6 @@ import androidx.compose.remote.creation.compose.SCREENSHOT_GOLDEN_DIRECTORY
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.size
-import androidx.compose.remote.creation.compose.state.MutableRemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.RemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.createNamedRemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.rdp
@@ -262,7 +261,7 @@ class RemoteImageTest {
             bitmapLoader = bitmapLoader,
         ) {
             val backgroundImage = createImage(size, size).asImageBitmap()
-            val bitmap = remember { MutableRemoteImageBitmap(backgroundImage) }
+            val bitmap = remember { RemoteImageBitmap(backgroundImage) }
             RemoteImage(
                 bitmap = bitmap,
                 contentDescription = "background".rs,

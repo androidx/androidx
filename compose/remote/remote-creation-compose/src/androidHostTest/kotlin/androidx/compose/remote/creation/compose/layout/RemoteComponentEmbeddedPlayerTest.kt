@@ -34,6 +34,7 @@ import androidx.compose.remote.creation.compose.action.InternalRemoteAction
 import androidx.compose.remote.creation.compose.action.RemoteAction
 import androidx.compose.remote.creation.compose.action.combinedAction
 import androidx.compose.remote.creation.compose.action.hostAction
+import androidx.compose.remote.creation.compose.action.toCreationAction
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.RemoteWriterEvents
 import androidx.compose.remote.creation.compose.capture.captureRemoteDocument
@@ -453,15 +454,16 @@ class RemoteComponentEmbeddedPlayerTest {
         val recordedPx = mutableMapOf<String, Float>()
 
         fun eagerRecordOwnSizeAction(): RemoteAction =
-            object : InternalRemoteAction {
+            object : InternalRemoteAction() {
                 override fun RemoteStateScope.toRemoteAction(): CreationAction {
                     // Invoked synchronously inside ClickableModifier.toRecordingModifierElement().
                     val comp = remoteComponent()
-                    return combinedAction(
+                    return toCreationAction(
+                        combinedAction(
                             hostAction("w".rs, comp.width),
                             hostAction("h".rs, comp.height),
                         )
-                        .run { toRemoteAction() }
+                    )
                 }
             }
 
@@ -546,14 +548,15 @@ class RemoteComponentEmbeddedPlayerTest {
             // ClickableModifier unwrapping the top-level CombinedAction.
             combinedAction(
                 combinedAction(
-                    object : InternalRemoteAction {
+                    object : InternalRemoteAction() {
                         override fun RemoteStateScope.toRemoteAction(): CreationAction {
                             val comp = remoteComponent()
-                            return combinedAction(
+                            return toCreationAction(
+                                combinedAction(
                                     hostAction("w".rs, comp.width),
                                     hostAction("h".rs, comp.height),
                                 )
-                                .run { toRemoteAction() }
+                            )
                         }
                     }
                 )
@@ -669,9 +672,10 @@ class RemoteComponentEmbeddedPlayerTest {
                     modifier =
                         RemoteModifier.size(24.rdp, 24.rdp)
                             .clickable(
-                                object : InternalRemoteAction {
+                                object : InternalRemoteAction() {
                                     override fun RemoteStateScope.toRemoteAction(): CreationAction =
-                                        combinedAction(
+                                        toCreationAction(
+                                            combinedAction(
                                                 hostAction(
                                                     "boxW".rs,
                                                     checkNotNull(capturedBoxWidth),
@@ -685,7 +689,7 @@ class RemoteComponentEmbeddedPlayerTest {
                                                     checkNotNull(capturedCanvasHeight),
                                                 ),
                                             )
-                                            .run { toRemoteAction() }
+                                        )
                                 }
                             )
                             .semantics { contentDescription = "ProbeDrawValues".rs }

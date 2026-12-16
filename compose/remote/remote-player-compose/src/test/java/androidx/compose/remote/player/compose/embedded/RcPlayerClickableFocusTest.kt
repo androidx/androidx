@@ -32,7 +32,6 @@ import androidx.compose.remote.core.operations.layout.Component
 import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.compose.action.combinedAction
 import androidx.compose.remote.creation.compose.action.hostAction
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
@@ -270,7 +269,7 @@ class RcPlayerClickableFocusTest {
                             .background(box2Color)
                             .clickable(
                                 combinedAction(
-                                    valueChangeAction(clicked2, 1.rf),
+                                    clicked2.setValueAction(1.rf),
                                     hostAction("btn2".rs),
                                 )
                             )

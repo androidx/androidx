@@ -23,7 +23,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.remote.core.RcProfiles
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.capture.toRemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
@@ -67,9 +66,9 @@ import androidx.wear.compose.remote.integration.demos.bookends.player.WearMateri
 @Composable
 fun BookendsDemoContent() {
     val clicks = remember { MutableRemoteInt(0) }
-    val increment = valueChangeAction(clicks, clicks + 1.ri)
+    val increment = clicks.setValueAction(clicks + 1.ri)
     val checked = remember { MutableRemoteBoolean(false) }
-    val toggle = valueChangeAction(checked, !checked)
+    val toggle = checked.setValueAction(!checked)
     val icon = remember { RemoteImageBitmap(bookendsIconBitmap()) }
 
     RemoteAppScaffold {

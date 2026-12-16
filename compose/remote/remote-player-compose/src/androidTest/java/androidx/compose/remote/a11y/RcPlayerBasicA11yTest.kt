@@ -16,7 +16,6 @@
 
 package androidx.compose.remote.a11y
 
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteArrangement
 import androidx.compose.remote.creation.compose.layout.RemoteBox
@@ -109,7 +108,7 @@ class RcPlayerBasicA11yTest {
             RemoteBox(
                 modifier =
                     RemoteModifier.fillMaxSize()
-                        .clickable(valueChangeAction(text, "Updated".rs), role = RemoteRole.Button)
+                        .clickable(text.setValueAction("Updated".rs), role = RemoteRole.Button)
                         .background(Color.White.rc),
                 contentAlignment = RemoteAlignment.Center,
             ) {
@@ -136,7 +135,7 @@ class RcPlayerBasicA11yTest {
                 modifier =
                     RemoteModifier.fillMaxSize()
                         .clickable(
-                            valueChangeAction(remoteInt, remoteInt + 1.ri),
+                            remoteInt.setValueAction(remoteInt + 1.ri),
                             role = RemoteRole.Button,
                         )
                         .background(Color.White.rc),

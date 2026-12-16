@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.remote.creation.compose.action.combinedAction
 import androidx.compose.remote.creation.compose.action.hostAction
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteArrangement
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
@@ -137,12 +136,12 @@ private fun PlayerStateSurfacesDemo() {
                         modifier =
                             RemoteModifier.onTouchDown(
                                     combinedAction(
-                                        valueChangeAction(focusedIndex, index.ri),
-                                        valueChangeAction(pressed, true.rb),
+                                        focusedIndex.setValueAction(index.ri),
+                                        pressed.setValueAction(true.rb),
                                     )
                                 )
-                                .onTouchUp(valueChangeAction(pressed, false.rb))
-                                .onTouchCancel(valueChangeAction(pressed, false.rb))
+                                .onTouchUp(pressed.setValueAction(false.rb))
+                                .onTouchCancel(pressed.setValueAction(false.rb))
                                 .surface(
                                     pressed = pressed,
                                     focused = focusedIndex.isEqualTo(index.ri),
@@ -210,14 +209,14 @@ private fun HostActionSurfaceDemo() {
                 ListItem(
                     text = "Click me",
                     modifier =
-                        RemoteModifier.onTouchDown(valueChangeAction(pressed, true.rb))
+                        RemoteModifier.onTouchDown(pressed.setValueAction(true.rb))
                             .onTouchUp(
                                 combinedAction(
-                                    valueChangeAction(pressed, false.rb),
+                                    pressed.setValueAction(false.rb),
                                     hostAction("onSurfaceClick".rs),
                                 )
                             )
-                            .onTouchCancel(valueChangeAction(pressed, false.rb))
+                            .onTouchCancel(pressed.setValueAction(false.rb))
                             .surface(pressed = pressed, focused = true.rb),
                 )
             }

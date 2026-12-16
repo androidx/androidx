@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.remote.creation.compose.action.combinedAction
 import androidx.compose.remote.creation.compose.action.hostAction
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteBox
@@ -98,7 +97,7 @@ class RcPlayerClickModifierTest {
                         RemoteModifier.fillMaxWidth()
                             .height(30.rdp)
                             .semantics { contentDescription = "increment".rs }
-                            .clickable(valueChangeAction(count, count + 1.ri))
+                            .clickable(count.setValueAction(count + 1.ri))
                 )
                 RemoteBox(
                     modifier =
@@ -180,7 +179,7 @@ class RcPlayerClickModifierTest {
                         RemoteModifier.fillMaxWidth()
                             .height(25.rdp)
                             .semantics { contentDescription = "increment".rs }
-                            .clickable(valueChangeAction(count, count + 1.ri))
+                            .clickable(count.setValueAction(count + 1.ri))
                 )
                 RemoteBox(
                     modifier =
@@ -189,8 +188,8 @@ class RcPlayerClickModifierTest {
                             .semantics { contentDescription = "save".rs }
                             .clickable(
                                 combinedAction(
-                                    valueChangeAction(savedInt, derivedInt),
-                                    valueChangeAction(savedFloat, derivedFloat),
+                                    savedInt.setValueAction(derivedInt),
+                                    savedFloat.setValueAction(derivedFloat),
                                 )
                             )
                 )
@@ -259,7 +258,7 @@ class RcPlayerClickModifierTest {
                             RemoteModifier.fillMaxWidth()
                                 .height(40.rdp)
                                 .semantics { contentDescription = "increment".rs }
-                                .clickable(valueChangeAction(count, count + 1.ri))
+                                .clickable(count.setValueAction(count + 1.ri))
                     )
                     RemoteBox(
                         modifier =

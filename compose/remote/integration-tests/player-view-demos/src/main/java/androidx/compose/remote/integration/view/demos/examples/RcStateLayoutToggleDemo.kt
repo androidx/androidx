@@ -18,7 +18,6 @@
 
 package androidx.compose.remote.integration.view.demos.examples
 
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteAllStatesLayout
 import androidx.compose.remote.creation.compose.layout.RemoteArrangement
@@ -111,7 +110,7 @@ fun StateLayoutToggleDemo() {
                     .height(48.rdp)
                     .clip(RemoteRoundedCornerShape(12.rdp))
                     .background(Color.DarkGray.rc)
-                    .clickable(valueChangeAction(isEndState, !isEndState)),
+                    .clickable(isEndState.setValueAction(!isEndState)),
             contentAlignment = RemoteAlignment.Center,
         ) {
             RemoteText("Toggle State".rs, color = Color.White.rc, fontSize = 18.rsp)

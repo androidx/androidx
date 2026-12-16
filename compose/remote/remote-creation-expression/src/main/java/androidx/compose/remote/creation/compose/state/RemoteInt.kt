@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.state
 
+import androidx.annotation.CheckResult
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.TextFromFloat.GROUPING_BY3
 import androidx.compose.remote.core.operations.TextFromFloat.PAD_AFTER_NONE
@@ -23,6 +24,8 @@ import androidx.compose.remote.core.operations.TextFromFloat.PAD_PRE_NONE
 import androidx.compose.remote.core.operations.TextFromFloat.SEPARATOR_COMMA_PERIOD
 import androidx.compose.remote.core.operations.Utils
 import androidx.compose.remote.core.operations.utilities.IntegerExpressionEvaluator
+import androidx.compose.remote.creation.compose.action.RemoteAction
+import androidx.compose.remote.creation.compose.action.ValueChangeAction
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.annotation.RememberInComposition
@@ -498,8 +501,10 @@ internal fun unaryOp(
     directEval: (Int) -> Int,
 ): RemoteInt = IntPeepholeOptimizer.simplifyUnaryOp(op, a, directEval)
 
-internal abstract class BaseRemoteInt(cacheKey: RemoteStateCacheKey) :
-    BaseRemoteValue<Int>(cacheKey), RemoteInt {
+internal abstract class BaseRemoteInt(
+    cacheKey: RemoteStateCacheKey,
+    isMutable: Boolean = false,
+) : BaseRemoteValue<Int>(cacheKey, isMutable), RemoteInt {
     override val equalityType: KClass<*>
         get() = RemoteInt::class
 
@@ -770,14 +775,27 @@ public fun clamp(min: RemoteInt, max: RemoteInt, value: RemoteInt): RemoteInt =
         }
 
 /**
- * A mutable implementation of [RemoteInt].
+ * A mutable implementation of [RemoteInt] whose value can be updated at runtime (for example, via
+ * [setValueAction]).
  *
  * Two [MutableRemoteInt] instances are `==` only if they reference the same underlying mutable
  * variable; separately created instances (e.g., via `MutableRemoteInt(initialValue)`) represent
  * distinct mutable variables and are never `==`.
  */
 @Stable
-public sealed interface MutableRemoteInt : RemoteInt, MutableRemoteValue<Int> {
+public sealed interface MutableRemoteInt : RemoteInt {
+    /**
+     * Creates a [RemoteAction] that updates this [MutableRemoteInt] to [updatedValue] when
+     * executed.
+     *
+     * The returned [RemoteAction] must be attached to an event handler to take effect.
+     *
+     * @sample androidx.compose.remote.creation.compose.samples.SetValueActionSample
+     * @param updatedValue The new [RemoteInt] value to assign when the action runs.
+     * @return A [RemoteAction] representing the value change.
+     */
+    @CheckResult @Stable public fun setValueAction(updatedValue: RemoteInt): RemoteAction
+
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public companion object {
         /**
@@ -788,7 +806,6 @@ public sealed interface MutableRemoteInt : RemoteInt, MutableRemoteValue<Int> {
          */
         internal fun createMutableForId(id: Long): MutableRemoteInt =
             MutableRemoteIntImpl(
-                constantValueOrNull = null,
                 cacheKey = RemoteStateIdKey(id.toInt()),
                 idProvider = { _ -> id },
             )
@@ -796,17 +813,16 @@ public sealed interface MutableRemoteInt : RemoteInt, MutableRemoteValue<Int> {
 }
 
 private class MutableRemoteIntImpl(
-    override val constantValueOrNull: Int? = null,
     cacheKey: RemoteStateCacheKey,
     private val idProvider: (creationState: RemoteComposeCreationState) -> Long,
-) : BaseRemoteInt(cacheKey), MutableRemoteInt {
-    constructor(
-        id: Long
-    ) : this(
-        constantValueOrNull = null,
-        cacheKey = RemoteStateIdKey(id.toInt()),
-        idProvider = { _ -> id },
-    )
+) : BaseRemoteInt(cacheKey, isMutable = true), MutableRemoteInt {
+    override val constantValueOrNull: Int?
+        get() = null
+
+    override fun setValueAction(updatedValue: RemoteInt): RemoteAction =
+        ValueChangeAction(this, updatedValue)
+
+    constructor(id: Long) : this(cacheKey = RemoteStateIdKey(id.toInt()), idProvider = { _ -> id })
 
     override val arrayProvider: (creationState: RemoteComposeCreationState) -> LongArray =
         { creationState ->
@@ -866,7 +882,6 @@ public fun RemoteInt(value: Int): RemoteInt =
 @RememberInComposition
 public fun MutableRemoteInt(initialValue: Int): MutableRemoteInt =
     MutableRemoteIntImpl(
-        constantValueOrNull = null,
         cacheKey = RemoteStateInstanceKey(),
         idProvider = { creationState ->
             creationState.document.addMutableInt(initialValue).toLongEncodedId()

@@ -16,7 +16,6 @@
 
 package androidx.compose.remote.testing
 
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
@@ -59,7 +58,7 @@ class RemoteComposeUiTestScreenshotTest {
             RemoteBox(
                 modifier =
                     RemoteModifier.fillMaxSize()
-                        .clickable(valueChangeAction(text, "Updated".rs))
+                        .clickable(text.setValueAction("Updated".rs))
                         .background(Color.White.rc),
                 contentAlignment = RemoteAlignment.Center,
             ) {

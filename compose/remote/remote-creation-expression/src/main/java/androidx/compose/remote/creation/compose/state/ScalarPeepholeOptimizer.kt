@@ -869,7 +869,7 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
         // Do not collapse mixed mutable and read-only aliases (or expressions wrapping them)
         // sharing a raw state ID: their `isResultWholeNumber` semantics differ.
         if (
-            (leftBase is MutableRemoteValue<*>) != (rightBase is MutableRemoteValue<*>) ||
+            leftBase.isMutableRemoteValue() != rightBase.isMutableRemoteValue() ||
                 leftKey.isResultWholeNumber != rightKey.isResultWholeNumber
         ) {
             return null
@@ -1007,8 +1007,10 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
         return acc
     }
 
+    private fun Any?.isMutableRemoteValue(): Boolean = (this as? RemoteValue<*>)?.isMutable == true
+
     private fun preferNonMutable(a: E, b: E): E =
-        if (a is MutableRemoteValue<*> && b !is MutableRemoteValue<*>) b else a
+        if (a.isMutableRemoteValue() && !b.isMutableRemoteValue()) b else a
 
     /**
      * Distributes [op] with [constant] into the constant branches of [sel], collapsing equal

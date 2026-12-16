@@ -17,6 +17,7 @@
 package androidx.compose.remote.creation.compose.modifier
 
 import androidx.compose.remote.creation.compose.action.RemoteAction
+import androidx.compose.remote.creation.compose.action.toCreationAction
 import androidx.compose.remote.creation.compose.state.RemoteStateScope
 import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.remote.creation.modifiers.TouchActionModifier
@@ -27,7 +28,7 @@ internal data class TouchCancelActionModifier(public val action: RemoteAction) :
     override fun RemoteStateScope.toRecordingModifierElement(): RecordingModifier.Element {
         return TouchActionModifier(
             TouchActionModifier.CANCEL,
-            with(action) { listOf(toRemoteAction()) },
+            listOf(toCreationAction(action)),
         )
     }
 }

@@ -478,15 +478,6 @@ class RemoteStateAstHelpersTest {
         val otherMutableFloat = MutableRemoteFloat(2f)
         assertThat(mutableFloat.adaptToType(otherMutableFloat)).isSameInstanceAs(otherMutableFloat)
 
-        // RemoteLong matches across different concrete implementations (RemoteLongImpl vs
-        // MutableRemoteLongImpl), while MutableRemoteLong rejects immutable RemoteLong
-        val immutableLong = RemoteLong(1L)
-        val mutableLong = MutableRemoteLong(2L)
-        assertThat(immutableLong.adaptToType(mutableLong)).isSameInstanceAs(mutableLong)
-        assertThat(mutableLong.adaptToType(immutableLong)).isSameInstanceAs(mutableLong)
-        val otherMutableLong = MutableRemoteLong(3L)
-        assertThat(mutableLong.adaptToType(otherMutableLong)).isSameInstanceAs(otherMutableLong)
-
         // RemoteEnum matches same enumEntries, rejects different enum types, and adapts valid
         // RemoteInt ordinals while rejecting out-of-range constant ordinals
         val enumA = RemoteEnum(SampleEnum.A)

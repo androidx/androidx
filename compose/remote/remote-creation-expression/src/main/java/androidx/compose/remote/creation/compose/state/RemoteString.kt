@@ -16,10 +16,13 @@
 
 package androidx.compose.remote.creation.compose.state
 
+import androidx.annotation.CheckResult
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.TextTransform
 import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression
 import androidx.compose.remote.core.operations.utilities.IntegerExpressionEvaluator
+import androidx.compose.remote.creation.compose.action.RemoteAction
+import androidx.compose.remote.creation.compose.action.ValueChangeAction
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.document.RemoteIntId
 import androidx.compose.remote.document.RemoteStringId
@@ -315,7 +318,8 @@ private abstract class BaseRemoteString(
     override val constantValueOrNull: String?,
     cacheKey: RemoteStateCacheKey,
     val lazyRemoteString: LazyRemoteString,
-) : BaseRemoteValue<String>(cacheKey), RemoteString {
+    isMutable: Boolean = false,
+) : BaseRemoteValue<String>(cacheKey, isMutable), RemoteString {
     override val equalityType: KClass<*>
         get() = RemoteString::class
 
@@ -1035,13 +1039,26 @@ internal fun mergeSets(a: Set<String>?, b: Set<String>?): Set<String>? {
 }
 
 /**
- * An implementation of [RemoteString] that holds its value in a [MutableRemoteValue<String>].
+ * A mutable implementation of [RemoteString] whose value can be updated at runtime (for example,
+ * via [setValueAction]).
  *
  * Distinct [MutableRemoteString] instances represent separate mutable variables and compare by
  * identity with `==`.
  */
 @Stable
-public sealed interface MutableRemoteString : RemoteString, MutableRemoteValue<String> {
+public sealed interface MutableRemoteString : RemoteString {
+    /**
+     * Creates a [RemoteAction] that updates this [MutableRemoteString] to [updatedValue] when
+     * executed.
+     *
+     * The returned [RemoteAction] must be attached to an event handler to take effect.
+     *
+     * @sample androidx.compose.remote.creation.compose.samples.SetValueActionSample
+     * @param updatedValue The new [RemoteString] value to assign when the action runs.
+     * @return A [RemoteAction] representing the value change.
+     */
+    @CheckResult @Stable public fun setValueAction(updatedValue: RemoteString): RemoteAction
+
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public companion object {
         /**
@@ -1055,15 +1072,16 @@ public sealed interface MutableRemoteString : RemoteString, MutableRemoteValue<S
 }
 
 private class MutableRemoteStringImpl(
-    constantValueOrNull: String?,
     cacheKey: RemoteStateCacheKey,
     lazyRemoteString: LazyRemoteString,
-) : BaseRemoteString(constantValueOrNull, cacheKey, lazyRemoteString), MutableRemoteString {
+) : BaseRemoteString(null, cacheKey, lazyRemoteString, isMutable = true), MutableRemoteString {
+    override fun setValueAction(updatedValue: RemoteString): RemoteAction =
+        ValueChangeAction(this, updatedValue)
+
     /** Create a MutableRemoteString from an existing id. */
     constructor(
         id: Int
     ) : this(
-        constantValueOrNull = null,
         cacheKey = RemoteStateIdKey(id),
         lazyRemoteString =
             object : LazyRemoteString {
@@ -1109,7 +1127,6 @@ public fun RemoteString(value: String): RemoteString =
 @RememberInComposition
 public fun MutableRemoteString(initialValue: String): MutableRemoteString =
     MutableRemoteStringImpl(
-        constantValueOrNull = null,
         cacheKey = RemoteStateInstanceKey(),
         lazyRemoteString =
             object : LazyRemoteString {

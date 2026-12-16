@@ -21,7 +21,6 @@ package androidx.compose.remote.player.compose.embedded
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteAllStatesLayout
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
@@ -86,7 +85,7 @@ class RcPlayerStateLayoutTransitionTest {
                     modifier =
                         RemoteModifier.semantics { contentDescription = "toggle".rs }
                             .size(20.rdp)
-                            .clickable(onClick = valueChangeAction(checked, !checked))
+                            .clickable(onClick = checked.setValueAction(!checked))
                 )
                 RemoteAllStatesLayout(currentState = checked) { state -> branch(state) }
             }

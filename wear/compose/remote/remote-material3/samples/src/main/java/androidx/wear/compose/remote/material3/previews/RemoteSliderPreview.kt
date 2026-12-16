@@ -16,7 +16,6 @@
 
 package androidx.wear.compose.remote.material3.previews
 
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
@@ -48,8 +47,8 @@ public fun RemoteSliderDefault() {
     RemoteSlider(
         value = value,
         steps = 4,
-        decreaseAction = valueChangeAction(value, max(value - 1f.rf, 0f.rf)),
-        increaseAction = valueChangeAction(value, min(value + 1f.rf, 5f.rf)),
+        decreaseAction = value.setValueAction(max(value - 1f.rf, 0f.rf)),
+        increaseAction = value.setValueAction(min(value + 1f.rf, 5f.rf)),
     )
 }
 
@@ -79,8 +78,8 @@ public fun RemoteSliderNotSegmented() {
         value = value,
         steps = 4,
         segmented = false,
-        decreaseAction = valueChangeAction(value, max(value - 1f.rf, 0f.rf)),
-        increaseAction = valueChangeAction(value, min(value + 1f.rf, 5f.rf)),
+        decreaseAction = value.setValueAction(max(value - 1f.rf, 0f.rf)),
+        increaseAction = value.setValueAction(min(value + 1f.rf, 5f.rf)),
     )
 }
 
@@ -102,8 +101,8 @@ public fun RemoteSliderCustomColors() {
                 selectedBarColor = RemoteColor(Color(0xFFFF6F61)),
                 containerColor = RemoteColor(Color.DarkGray),
             ),
-        decreaseAction = valueChangeAction(value, max(value - 1f.rf, 0f.rf)),
-        increaseAction = valueChangeAction(value, min(value + 1f.rf, 5f.rf)),
+        decreaseAction = value.setValueAction(max(value - 1f.rf, 0f.rf)),
+        increaseAction = value.setValueAction(min(value + 1f.rf, 5f.rf)),
     )
 }
 
@@ -120,8 +119,8 @@ public fun RemoteSliderMaxValue() {
     RemoteSlider(
         value = value,
         steps = 4,
-        decreaseAction = valueChangeAction(value, max(value - 1f.rf, 0f.rf)),
-        increaseAction = valueChangeAction(value, min(value + 1f.rf, 5f.rf)),
+        decreaseAction = value.setValueAction(max(value - 1f.rf, 0f.rf)),
+        increaseAction = value.setValueAction(min(value + 1f.rf, 5f.rf)),
     )
 }
 

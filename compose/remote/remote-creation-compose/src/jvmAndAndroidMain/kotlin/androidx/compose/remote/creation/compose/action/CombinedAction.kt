@@ -33,10 +33,10 @@ import androidx.compose.runtime.Stable
 @Stable
 public fun combinedAction(vararg actions: RemoteAction): RemoteAction = CombinedAction(*actions)
 
-internal class CombinedAction(public vararg val actions: RemoteAction) : RemoteAction {
+internal class CombinedAction(public vararg val actions: RemoteAction) : InternalRemoteAction() {
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public override fun RemoteStateScope.toRemoteAction(): CreationAction {
-        val creationActions = Array(actions.size) { with(actions[it]) { toRemoteAction() } }
+        val creationActions = Array(actions.size) { toCreationAction(actions[it]) }
         return CreationAction { writer ->
             for (action in creationActions) {
                 action.write(writer)

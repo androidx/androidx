@@ -1251,8 +1251,8 @@ public val RemoteValue<*>.valueKind: RemoteValueKind
  * Adapts [candidate] to match this value's concrete [RemoteValue] type, or returns `this`.
  *
  * Converts between [RemoteFloat], [RemoteInt], [RemoteBoolean], [RemoteDp], and [RemoteEnum] when
- * compatible, validates matching [RemoteEnum.enumEntries] for enums, and preserves public
- * [MutableRemoteValue] subtypes without downcasting to immutable supertypes.
+ * compatible, validates matching [RemoteEnum.enumEntries] for enums, and preserves public mutable
+ * [RemoteValue] subtypes without downcasting to immutable supertypes.
  *
  * @param candidate replacement value to adapt
  * @return type-compatible [RemoteValue], or `this` if adaptation is not possible

@@ -32,6 +32,7 @@ import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.actions.Action as CreationAction
 import androidx.compose.remote.creation.compose.action.InternalRemoteAction
 import androidx.compose.remote.creation.compose.action.hostAction
+import androidx.compose.remote.creation.compose.action.toCreationAction
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCaptureState
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.createTestCreationState
@@ -191,16 +192,14 @@ class RemoteComponentTest {
                             RemoteModifier.size(86.rdp, 52.rdp)
                                 .clip(RemoteRoundedCornerShape(percent = 50))
                                 .clickable(
-                                    object : InternalRemoteAction {
+                                    object : InternalRemoteAction() {
                                         override fun RemoteStateScope.toRemoteAction():
                                             CreationAction {
                                             val comp = remoteComponent()
                                             modifierWidthNan = creationState.getFloatId(comp.width)
                                             modifierHeightNan =
                                                 creationState.getFloatId(comp.height)
-                                            return hostAction("w".rs, comp.width).run {
-                                                toRemoteAction()
-                                            }
+                                            return toCreationAction(hostAction("w".rs, comp.width))
                                         }
                                     }
                                 )
@@ -253,14 +252,14 @@ class RemoteComponentTest {
                         modifier =
                             RemoteModifier.size(86.rdp, 52.rdp)
                                 .clickable(
-                                    object : InternalRemoteAction {
+                                    object : InternalRemoteAction() {
                                         override fun RemoteStateScope.toRemoteAction():
                                             CreationAction {
                                             actionComp1 = remoteComponent()
                                             actionComp2 = remoteComponent()
-                                            return hostAction("w".rs, actionComp1.width).run {
-                                                toRemoteAction()
-                                            }
+                                            return toCreationAction(
+                                                hostAction("w".rs, actionComp1.width)
+                                            )
                                         }
                                     }
                                 )

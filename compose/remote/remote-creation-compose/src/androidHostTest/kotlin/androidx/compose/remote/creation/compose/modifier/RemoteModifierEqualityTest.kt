@@ -18,7 +18,6 @@ package androidx.compose.remote.creation.compose.modifier
 
 import androidx.compose.remote.creation.compose.action.combinedAction
 import androidx.compose.remote.creation.compose.action.hostAction
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemotePaddingValues
 import androidx.compose.remote.creation.compose.painter.RemoteColorPainter
 import androidx.compose.remote.creation.compose.shaders.RemoteBrush
@@ -144,11 +143,11 @@ class RemoteModifierEqualityTest {
         val state = MutableRemoteInt(0)
         assertStructurallyEqual(
             RemoteModifier.clickable(
-                onClick = valueChangeAction(state, 1.ri),
+                onClick = state.setValueAction(1.ri),
                 role = RemoteRole.Button,
             ),
             RemoteModifier.clickable(
-                onClick = valueChangeAction(state, 1.ri),
+                onClick = state.setValueAction(1.ri),
                 role = RemoteRole.Button,
             ),
         )

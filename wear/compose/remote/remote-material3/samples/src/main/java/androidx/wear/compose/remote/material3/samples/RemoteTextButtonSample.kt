@@ -18,7 +18,6 @@ package androidx.wear.compose.remote.material3.samples
 
 import androidx.annotation.Sampled
 import androidx.compose.remote.creation.compose.action.hostAction
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.state.MutableRemoteInt
@@ -44,7 +43,7 @@ fun RemoteTextButtonSimpleSample(modifier: RemoteModifier = RemoteModifier) {
     val text = "+".rs + tapCount.toRemoteString()
 
     RemoteTextButton(
-        onClick = valueChangeAction(tapCount, tapCount + 1.ri),
+        onClick = tapCount.setValueAction(tapCount + 1.ri),
         modifier = modifier,
         colors =
             RemoteTextButtonDefaults.textButtonColors(
@@ -68,7 +67,7 @@ fun RemoteFilledTonalTextButtonSample(modifier: RemoteModifier = RemoteModifier)
     val text = "+".rs + tapCount.toRemoteString()
 
     RemoteTextButton(
-        onClick = valueChangeAction(tapCount, tapCount + 1.ri),
+        onClick = tapCount.setValueAction(tapCount + 1.ri),
         modifier = modifier,
         colors = RemoteTextButtonDefaults.filledTonalTextButtonColors(),
     ) {

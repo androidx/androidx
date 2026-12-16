@@ -682,7 +682,7 @@ class DomainPeepholesTest {
         assertThat(l1 * RemoteLong(1L)).isSameInstanceAs(l1)
         assertThat((l1 * RemoteLong(0L)).constantValueOrNull).isEqualTo(0L)
 
-        val mutableLong = MutableRemoteLong(10L)
+        val mutableLong = RemoteLong.fromLowHigh(MutableRemoteInt(10), RemoteInt(0))
         val step1 = mutableLong + RemoteLong(5L)
         val step2 = step1 + RemoteLong(3L)
         assertThat(step1).isNotEqualTo(RemoteLong(15L))

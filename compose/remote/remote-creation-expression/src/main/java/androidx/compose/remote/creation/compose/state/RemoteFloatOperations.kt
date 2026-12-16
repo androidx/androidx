@@ -589,7 +589,7 @@ public fun interpolateRemoteFloat(
             wrapSafe &&
             specSafe
     ) {
-        return if (initialValue is MutableRemoteValue<*> && targetValue !is MutableRemoteValue<*>) {
+        return if (initialValue.isMutable && !targetValue.isMutable) {
             targetValue
         } else {
             initialValue

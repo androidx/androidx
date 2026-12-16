@@ -28,7 +28,7 @@ import androidx.compose.runtime.Stable
 internal data class ScrollByAction(
     public val scrollState: RemoteScrollState,
     public val value: RemoteFloat,
-) : RemoteAction {
+) : InternalRemoteAction() {
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     override fun RemoteStateScope.toRemoteAction(): CreationAction =
         with(this as InternalRemoteStateScope) {
@@ -41,7 +41,7 @@ internal data class ScrollByAction(
 internal data class ScrollToAction(
     public val scrollState: RemoteScrollState,
     public val value: RemoteFloat,
-) : RemoteAction {
+) : InternalRemoteAction() {
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     override fun RemoteStateScope.toRemoteAction(): CreationAction =
         with(this as InternalRemoteStateScope) {

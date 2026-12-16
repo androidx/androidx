@@ -33,7 +33,6 @@ import androidx.compose.remote.creation.compose.action.RemoteAction
 import androidx.compose.remote.creation.compose.action.combinedAction
 import androidx.compose.remote.creation.compose.action.hostAction
 import androidx.compose.remote.creation.compose.action.rememberPendingIntentAction
-import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
@@ -131,7 +130,7 @@ public fun HostActionsDemo() {
             DemoRow(
                 "Id 43 + metadata",
                 combinedAction(
-                    valueChangeAction(taps, taps + 1.ri),
+                    taps.setValueAction(taps + 1.ri),
                     hostAction(
                         id = 43,
                         metadata = "screen=home&taps=".rs + taps.toRemoteString(),

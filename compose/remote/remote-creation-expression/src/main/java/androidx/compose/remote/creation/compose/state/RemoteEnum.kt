@@ -16,7 +16,10 @@
 
 package androidx.compose.remote.creation.compose.state
 
+import androidx.annotation.CheckResult
 import androidx.annotation.RestrictTo
+import androidx.compose.remote.creation.compose.action.RemoteAction
+import androidx.compose.remote.creation.compose.action.ValueChangeAction
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.state.RemoteInt.Companion.createNamedRemoteInt
 import androidx.compose.remote.document.NanEncoding
@@ -132,7 +135,8 @@ internal val <T : Enum<T>> RemoteEnum<T>.intValue: RemoteInt
 private abstract class BaseRemoteEnum<T : Enum<T>>(
     override val enumEntries: EnumEntries<T>,
     cacheKey: RemoteStateCacheKey,
-) : BaseRemoteValue<T>(cacheKey), RemoteEnum<T> {
+    isMutable: Boolean = false,
+) : BaseRemoteValue<T>(cacheKey, isMutable), RemoteEnum<T> {
     override val equalityType: KClass<*>
         get() = RemoteEnum::class
 
@@ -202,7 +206,7 @@ private abstract class BaseRemoteEnum<T : Enum<T>>(
         ) {
             for (i in mapped.indices) {
                 val candidate = mapped[i]
-                if (candidate !is MutableRemoteValue<*>) {
+                if (!candidate.isMutable) {
                     return candidate
                 }
             }
@@ -356,9 +360,21 @@ public inline fun <reified T : Enum<T>> RemoteEnum(value: T): RemoteEnum<T> =
  * @param T The enum type.
  */
 @Stable
-public sealed interface MutableRemoteEnum<T : Enum<T>> : RemoteEnum<T>, MutableRemoteValue<T> {
+public sealed interface MutableRemoteEnum<T : Enum<T>> : RemoteEnum<T> {
     /** The underlying [MutableRemoteInt] storing the enum ordinal. */
     public val remoteInt: MutableRemoteInt
+
+    /**
+     * Creates a [RemoteAction] that updates this [MutableRemoteEnum] to [updatedValue] when
+     * executed.
+     *
+     * The returned [RemoteAction] must be attached to an event handler to take effect.
+     *
+     * @sample androidx.compose.remote.creation.compose.samples.SetValueActionSample
+     * @param updatedValue The new [RemoteEnum] value to assign when the action runs.
+     * @return A [RemoteAction] representing the value change.
+     */
+    @CheckResult @Stable public fun setValueAction(updatedValue: RemoteEnum<T>): RemoteAction
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public companion object {
@@ -382,8 +398,12 @@ private class MutableRemoteEnumImpl<T : Enum<T>>(
     BaseRemoteEnum<T>(
         enumEntries,
         RemoteOperationCacheKey.create(EnumOperationKey.RemoteEnum, remoteInt),
+        isMutable = true,
     ),
     MutableRemoteEnum<T> {
+    override fun setValueAction(updatedValue: RemoteEnum<T>): RemoteAction =
+        ValueChangeAction(this, updatedValue)
+
     override val intValue: RemoteInt
         get() = remoteInt
 
