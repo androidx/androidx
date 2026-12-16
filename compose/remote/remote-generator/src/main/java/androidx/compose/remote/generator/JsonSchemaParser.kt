@@ -69,6 +69,48 @@ public object JsonSchemaParser {
         if (missing.isNotEmpty()) return missing.map { "Missing required top-level property: $it" }
         return SchemaValidator(root).validate()
     }
+
+    /**
+     * Checks whether [jsonText] declares an OEM extension schema.
+     *
+     * @param jsonText raw JSON schema text
+     * @return `true` if [jsonText] is a JSON object declaring `vendorId`
+     */
+    public fun isExtensionSchema(jsonText: String): Boolean =
+        try {
+            val root = Json.parseToJsonElement(jsonText)
+            root is JsonObject && "vendorId" in root
+        } catch (_: SerializationException) {
+            false
+        }
+
+    /**
+     * Validates an OEM extension schema against [baseSchema].
+     *
+     * @param jsonText raw extension schema JSON
+     * @param baseSchema core schema checked for collisions and container ends
+     * @return list of validation error messages, empty when valid
+     */
+    public fun validateExtension(jsonText: String, baseSchema: OperationSchema): List<String> =
+        parseAndValidateExtension(jsonText, baseSchema).second
+
+    /**
+     * Parses and validates an OEM extension schema against [baseSchema].
+     *
+     * @param jsonText raw extension schema JSON
+     * @param baseSchema core schema checked for collisions and container ends
+     * @return parsed [SchemaExtensionModule]
+     */
+    public fun parseExtension(
+        jsonText: String,
+        baseSchema: OperationSchema,
+    ): SchemaExtensionModule {
+        val (module, errors) = parseAndValidateExtension(jsonText, baseSchema)
+        require(errors.isEmpty() && module != null) {
+            "Invalid extension schema:\n${errors.joinToString("\n")}"
+        }
+        return module
+    }
 }
 
 /**
@@ -148,6 +190,176 @@ private class SchemaValidator(private val root: JsonObject) {
         checkReservedOpcodes()
         checkHeaderTagSections()
         return errors
+    }
+
+    fun validateExtension(base: OperationSchema): Pair<SchemaExtensionModule?, List<String>> {
+        fun scanFields(owner: String, el: JsonElement?) {
+            val fields = (el as? JsonObject)?.get("fields") as? JsonArray ?: return
+            fields.forEachIndexed { i, item ->
+                val obj = item as? JsonObject ?: return@forEachIndexed
+                val fieldName =
+                    (obj["name"] as? JsonPrimitive)
+                        ?.takeIf { it.isString && it.content.isNotBlank() }
+                        ?.content ?: "fields[$i]"
+                for (k in obj.keys) {
+                    if (k !in EXT_FIELD_KEYS) {
+                        errors.add(
+                            "$owner field '$fieldName': '$k' is not supported in v1 " +
+                                "extension schemas"
+                        )
+                    }
+                }
+            }
+        }
+        (root["operations"] as? JsonArray)?.forEachIndexed { i, e ->
+            val name =
+                ((e as? JsonObject)?.get("name") as? JsonPrimitive)
+                    ?.takeIf { it.isString && it.content.isNotBlank() }
+                    ?.content
+            scanFields(name?.let { "Operation $it" } ?: "operations[$i]", e)
+        }
+        (root["structs"] as? JsonObject)?.forEach { (k, v) -> scanFields("Struct $k", v) }
+        val dto = decode(ExtensionSchemaDto.serializer(), root, "Ext") ?: return null to errors
+        val vid =
+            (dto.vendorId as? JsonPrimitive)?.let { p ->
+                if (p.isString) VENDOR_HEX.matchEntire(p.content)?.groupValues?.get(1)?.toInt(16)
+                else readInteger(p, 32, false)?.toInt()
+            }
+        val vidRange = SchemaExtensionModule.MIN_VENDOR_ID..SchemaExtensionModule.MAX_VENDOR_ID
+        ensure(vid != null && vid in vidRange) { "vendorId must be int or 1..4-digit hex 1..7FFE" }
+        val ns = dto.namespace
+        ensure(EXT_NS.matches(ns) && !ns.startsWith("androidx.compose.remote")) {
+            "Invalid or reserved namespace '$ns'"
+        }
+        ensure(PASCAL_CASE.matches(dto.prefix) && dto.prefix !in RESERVED_PREFIXES) {
+            "Invalid or reserved prefix '${dto.prefix}'"
+        }
+        ensure(dto.version >= 1) { "version must be >= 1 (got ${dto.version})" }
+        dto.minApiLevel?.let {
+            ensure(it in 1..base.targetApiLevel) {
+                "minApiLevel must be in 1..${base.targetApiLevel} (got $it)"
+            }
+        }
+        ensure(dto.operations.isNotEmpty()) { "Extension schema must declare >= 1 operation" }
+        val localStructs = dto.structs.keys
+        val core = base.operationsByName.keys + base.structs.keys
+        val gen = listOf("Operation", "OperationNode", "ExtensionModule").map { "${dto.prefix}$it" }
+        val opBlocked = core + base.reservedOpcodes.map { it.name } + localStructs + gen
+        val structBlocked =
+            core +
+                base.reservedOpcodes.map { it.name } +
+                dto.operations.map { it.name } +
+                base.operations.map { "${it.name}Node" } +
+                dto.operations.map { "${it.name}Node" } +
+                gen
+        fun checkExtFields(owner: String, fields: List<FieldDto>) {
+            val seenTypes = mutableMapOf<String, String>()
+            for (f in fields) {
+                val fo = "$owner field '${f.name}'"
+                val valid = IDENTIFIER.matches(f.name)
+                ensure(valid) { "$fo has invalid identifier name" }
+                ensure(f.name !in EXT_RESERVED_FIELDS) { "$fo uses reserved extension field name" }
+                ensure(!valid || f.name !in seenTypes) { "$owner has duplicate field '${f.name}'" }
+                val baseType = f.type.removeSuffix("[]")
+                val okType =
+                    if (f.type.endsWith("[]")) f.type in EXT_ARRAYS || baseType in localStructs
+                    else f.type in EXT_SCALARS || f.type in localStructs
+                ensure(okType) { "$fo has unsupported type '${f.type}'" }
+                checkOneOf(fo, "role", f.role, EXT_ROLES)
+                ensure(f.role == null || f.type in EXT_ROLE_TYPES) {
+                    "$fo role '${f.role}' is only supported on int, int_id, or int[] " +
+                        "(got '${f.type}')"
+                }
+                if (f.countFrom != null) {
+                    ensure(f.type.endsWith("[]") || f.type == "bytes") {
+                        "$fo countFrom is only supported on array or bytes fields"
+                    }
+                    val targetType = seenTypes[f.countFrom]
+                    ensure(targetType != null) {
+                        "$fo countFrom '${f.countFrom}' must reference an earlier field"
+                    }
+                    if (targetType != null) {
+                        ensure(targetType in EXT_COUNT_TYPES) {
+                            "$fo countFrom '${f.countFrom}' must reference an int or int_id " +
+                                "field (got '$targetType')"
+                        }
+                    }
+                }
+                if (valid) seenTypes.putIfAbsent(f.name, f.type)
+            }
+            checkFields(owner, fields, EXT_SCALARS + localStructs + fields.map { it.type })
+        }
+        for ((name, struct) in dto.structs) {
+            ensure(PASCAL_CASE.matches(name)) { "Struct '$name' must be PascalCase" }
+            ensure(name !in structBlocked) { "Struct '$name' collides with existing op or struct" }
+            checkExtFields("Struct $name", struct.fields)
+        }
+        val state = mutableMapOf<String, Int>()
+        val structOrder = mutableListOf<String>()
+        fun visit(name: String) {
+            state[name] = 1
+            for (f in dto.structs.getValue(name).fields) {
+                val t = f.type.removeSuffix("[]").takeIf { it in localStructs } ?: continue
+                if (state[t] == 1) errors.add("Cyclic struct reference: '$name' -> '$t'")
+                else if (state[t] == null) visit(t)
+            }
+            state[name] = 2
+            structOrder.add(name)
+        }
+        localStructs.forEach { if (state[it] == null) visit(it) }
+        val ends =
+            (base.operations
+                    .filter { it.isContainerEnd || it.name == "ContainerEnd" }
+                    .map { it.name } +
+                    dto.operations.filter { it.isContainerEnd && !it.isContainer }.map { it.name })
+                .toSet()
+        val seenOps = mutableSetOf<String>()
+        var prevId = 0
+        for (op in dto.operations) {
+            val owner = "Operation ${op.name}"
+            if (op.localId in 1..0xFFFF) {
+                ensure(op.localId > prevId) { "$owner localId ${op.localId} must be > $prevId" }
+                prevId = op.localId
+            } else errors.add("$owner localId ${op.localId} must be in 1..0xFFFF")
+            ensure(PASCAL_CASE.matches(op.name)) { "$owner name must be PascalCase" }
+            ensure(seenOps.add(op.name)) { "Duplicate operation name '${op.name}'" }
+            ensure(op.name !in opBlocked) { "$owner collides with a reserved or existing name" }
+            ensure(!(op.isContainer && op.isContainerEnd)) {
+                "$owner cannot be both isContainer and isContainerEnd"
+            }
+            ensure(!op.isContainer || op.closedBy != null) {
+                "Container operation ${op.name} must specify closedBy"
+            }
+            op.closedBy?.let {
+                ensure(op.isContainer && it in ends) { "$owner bad closedBy '$it'" }
+            }
+            checkExtFields(owner, op.fields)
+        }
+        if (errors.isNotEmpty() || vid == null) return null to errors
+        val added = dto.minApiLevel ?: base.targetApiLevel
+        val ops =
+            dto.operations.map { op ->
+                SchemaOperation(
+                    id = (vid shl 16) or op.localId,
+                    name = op.name,
+                    category = op.category,
+                    description = op.description,
+                    addedVersion = added,
+                    isContainer = op.isContainer,
+                    isContainerEnd = op.isContainerEnd,
+                    closedBy = op.closedBy,
+                    fields = op.fields.map { it.toSchemaField() },
+                    extensions = null,
+                    profiles = listOf("oem"),
+                    isDrawOperation = op.isDrawOperation,
+                    vendorId = vid,
+                    localId = op.localId,
+                    extensionNamespace = ns,
+                )
+            }
+        val structs = structOrder.associateWith { dto.structs.getValue(it).toSchemaStruct(it) }
+        val mod = SchemaExtensionModule(vid, ns, dto.prefix, dto.version, structs, ops)
+        return mod to emptyList()
     }
 
     /** Records [message] as a validation error unless [condition] holds. */
@@ -1693,4 +1905,80 @@ private data class FieldDto(
             isMutated = isMutated,
             validation = validation?.toSchemaFieldValidation(),
         )
+}
+
+private val VENDOR_HEX = Regex("0[xX]([0-9a-fA-F]{1,4})")
+private val EXT_NS = Regex("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+")
+private val PASCAL_CASE = Regex("[A-Z][A-Za-z0-9]*")
+private val IDENTIFIER = Regex("[a-zA-Z_][a-zA-Z0-9_]*")
+private val RESERVED_PREFIXES =
+    setOf("RemoteCompose", "Remote", "Generated", "Extension", "Core", "Wire")
+private val EXT_SCALARS =
+    "int short byte long float boolean string bytes float_or_id int_id color".split(' ').toSet()
+private val EXT_ARRAYS = setOf("int[]", "short[]", "float[]", "float_or_id[]")
+private val EXT_ROLES = setOf("idDef", "idRef")
+private val EXT_ROLE_TYPES = setOf("int", "int_id", "int[]")
+private val EXT_COUNT_TYPES = setOf("int", "int_id")
+private val EXT_RESERVED_FIELDS =
+    setOf(
+        "opCode",
+        "opcode",
+        "vendorId",
+        "localId",
+        "extensionNamespace",
+        "opName",
+        "operationName",
+        "op_code",
+    )
+private val EXT_FIELD_KEYS =
+    setOf(
+        "name",
+        "type",
+        "description",
+        "defaultValue",
+        "countFrom",
+        "role",
+        "idKind",
+        "mutated",
+        "minValue",
+        "minLength",
+        "maxLength",
+    )
+
+@Serializable
+private data class ExtensionSchemaDto(
+    val vendorId: JsonElement,
+    val namespace: String,
+    val prefix: String,
+    val version: StrictInt = 1,
+    val minApiLevel: StrictInt? = null,
+    val structs: Map<String, StructDto> = emptyMap(),
+    val operations: List<ExtensionOperationDto>,
+)
+
+@Serializable
+private data class ExtensionOperationDto(
+    val localId: StrictInt,
+    val name: String,
+    val category: String = "",
+    val description: String = "",
+    val isDrawOperation: StrictBoolean = false,
+    val isContainer: StrictBoolean = false,
+    val isContainerEnd: StrictBoolean = false,
+    val closedBy: String? = null,
+    val fields: List<FieldDto> = emptyList(),
+)
+
+private fun parseAndValidateExtension(
+    jsonText: String,
+    baseSchema: OperationSchema,
+): Pair<SchemaExtensionModule?, List<String>> {
+    val root =
+        try {
+            readStrictJson(jsonText)
+        } catch (e: SerializationException) {
+            return null to listOf("Invalid JSON: ${e.message}")
+        }
+    if (root !is JsonObject) return null to listOf("Extension schema root must be a JSON object")
+    return SchemaValidator(root).validateExtension(baseSchema)
 }
