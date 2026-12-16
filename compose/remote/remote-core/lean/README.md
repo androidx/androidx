@@ -9,7 +9,7 @@ relayout boundaries).
 
 All library modules compile offline with zero `sorry`, zero `partial def`, zero
 `native_decide`, zero warnings, and standard Lean 4 axioms only (`propext`,
-`Classical.choice`, `Quot.sound`), totaling **197 public machine-checked theorems**:
+`Classical.choice`, `Quot.sound`), totaling **210 public machine-checked theorems**:
 
 - `RemoteLayout/Arith.lean`: Exact rational (`Rat`) clamping, non-negativity, division,
   and linear interpolation (`ratLerp`) lemmas.
@@ -30,14 +30,21 @@ All library modules compile offline with zero `sorry`, zero `partial def`, zero
   weights, `alignBy` baseline alignment, `computeLinearIntrinsic`, and proven `Row ↔ Column`
   transpose duality, `GONE` transparency, unbounded-scroll weight-zero guard, `alignBy`
   equal-baseline law, and dynamic relayout boundary soundness.
-- `RemoteLayout/Containers.lean`: `stableSortBy`, arbitrary-depth same-axis
-  `Collapsible` (`collapsibleSelectTree` + `collapsibleSelect`, proven budget-sound,
-  `INVISIBLE`-preserving, and overflow self-hiding), `FitBox` (`fitBoxSelect`, proven
-  empty/no-fit self-hiding and selection soundness), `BoxLayout` (`measureBox`, 9-way
-  alignment + fractional `fillMax*`), `FlowLayout` (`measureFlow`, per-row `alignBy`
-  baseline preservation via `placeFlowRow`, `maxItemsInEachRow` and `maxLines` bounds),
-  `StateLayout` (`selectStateIndex` bounds safety), and `zOrderPaintOrder` /
-  `zOrderHitTest` (proven soundness and last-painted-first-hit).
+- `RemoteLayout/Containers.lean`: `stableSortBy`, unified arbitrary-depth axis-polymorphic
+  `Collapsible` (`CollapsibleNode` covering fixed/weighted leaves, nested same-axis groups, and
+  adaptive vertical `AdaptiveNode` autosize subtrees from b/564054337 via
+  `collapsibleSelectTree` / `collapsibleSelectTreeWith` — proven budget-sound,
+  `INVISIBLE`-preserving, overflow self-hiding, non-adaptive zero-regression, sequential Compose
+  `Column`/`Box` bounds, `[fixed, autosize]` and padded `Box` non-squish bounds, multi-item
+  adapt-before-collapse liveness, true-overflow collapse, `autosize(h, h) ≡ fixed(h)` continuity,
+  range-widening monotonicity, explicit `exactH` non-squish, and formal `ErrorLayout` 32dp-vs-12dp
+  pre-fix refutation),
+  `FitBox` (`fitBoxSelect`, proven empty/no-fit self-hiding and selection soundness),
+  `BoxLayout` (`measureBox`, 9-way alignment + fractional `fillMax*`), `FlowLayout`
+  (`measureFlow`, per-row `alignBy` baseline preservation via `placeFlowRow`,
+  `maxItemsInEachRow` and `maxLines` bounds), `StateLayout` (`selectStateIndex` bounds
+  safety), and `zOrderPaintOrder` / `zOrderHitTest` (proven soundness and
+  last-painted-first-hit).
 - `RemoteLayout/Animation.lean`: Exact rational `BounceCurve` (with 3 knot-continuity
   theorems) and `CubicEasing(CUBIC_OVERSHOOT)`, stateless `Track`, `C^0`-continuous
   `PresenceTrack` (with frozen-delay `AFTER` sequencing, `computeSequenceDelay` /
@@ -88,10 +95,10 @@ All library modules compile offline with zero `sorry`, zero `partial def`, zero
   `buggyStoreWrite_collapsibleRow_overrideGone_coreText_loops`).
 - `RemoteLayout/IdealSpec.lean`: Umbrella module re-exporting all 7 submodules under
   `RemoteLayout.IdealSpec`.
-- `LeanCompositionalTestGen.lean`: Deterministic generator producing **2,450** exact
+- `LeanCompositionalTestGen.lean`: Deterministic generator producing **2,550** exact
   rational oracle vectors (`../src/test/resources/lean_compositional_oracles.txt`) consumed
   by `CompositionalMeasureLeanOracleTest.kt`, `CompositionalMeasureIncrementalOracleTest.kt`,
-  and `CompositionalMeasureWireAndBoundaryTest.kt` across **22 categories**:
+  and `CompositionalMeasureWireAndBoundaryTest.kt` across **23 categories**:
   1. `MOD_CHAIN` (250)
   2. `LINEAR` (250)
   3. `COLLAPSIBLE_FITBOX` (150)
@@ -130,6 +137,11 @@ All library modules compile offline with zero `sorry`, zero `partial def`, zero
       `CompositionalMeasureIncrementalOracleTest.kt` under both MV=5 (checking exact effective
       visibilities, measured `CoreText` widths, and `needsRepaint() == -1`) and MV=4 (checking
       `needsRepaint() == -1`).
+  23. `COLLAPSIBLE_AUTOSIZE` (100) — adaptive autosize `CoreText` subtrees inside
+      `CollapsibleColumn` (`ErrorLayout` multi-frame resize + range-widening monotonicity,
+      padded/spaced `Column { fixed; autosize }`, multi-item priority cascade with `spacedBy`,
+      and `Box(padding)` / `Column(exactH)` / non-autosize overflow-collapse controls,
+      b/564054337). Consumed by `CompositionalMeasureLeanOracleTest.kt`.
 
 ## Building & Running
 

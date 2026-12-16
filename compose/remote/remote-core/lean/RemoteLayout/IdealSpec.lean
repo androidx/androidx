@@ -26,7 +26,8 @@
                                   `evalModChainWithIntrinsic`, `evalIntrinsicChain`
     - `RemoteLayout.Linear`     — `Align`, `Arrange`, `measureLinear`, `computeLinearIntrinsic`,
                                   `alignBy`, and linear relayout-boundary soundness
-    - `RemoteLayout.Containers` — `Collapsible`, `FitBox`, `Box`, `Flow`, `State`, `zOrderHitTest`
+    - `RemoteLayout.Containers` — `Collapsible` (including adaptive/autosize subtrees,
+                                  b/564054337), `FitBox`, `Box`, `Flow`, `State`, `zOrderHitTest`
     - `RemoteLayout.Animation`  — `EasingFn` (`bounceEasing`, `overshootEasing`), `Track`,
                                   `PresenceTrack`, `IdealComponent`, `StateLayoutDriver`, `IdealTree`
     - `RemoteLayout.Incremental` — dynamic partial relayout protocol (`mNeedsMeasure`, cache

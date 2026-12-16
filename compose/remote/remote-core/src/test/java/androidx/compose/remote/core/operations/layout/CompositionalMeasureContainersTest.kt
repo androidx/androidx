@@ -19,6 +19,7 @@ package androidx.compose.remote.core.operations.layout
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.Operation
 import androidx.compose.remote.core.PaintContext
+import androidx.compose.remote.core.RcPlatformServices
 import androidx.compose.remote.core.RemoteClock
 import androidx.compose.remote.core.RemoteContext
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
@@ -26,10 +27,13 @@ import androidx.compose.remote.core.operations.layout.managers.CollapsibleColumn
 import androidx.compose.remote.core.operations.layout.managers.CollapsiblePriority
 import androidx.compose.remote.core.operations.layout.managers.CollapsibleRowLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
+import androidx.compose.remote.core.operations.layout.managers.CoreText
 import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout
 import androidx.compose.remote.core.operations.layout.managers.FlowLayout
 import androidx.compose.remote.core.operations.layout.managers.LayoutManager
 import androidx.compose.remote.core.operations.layout.managers.RowLayout
+import androidx.compose.remote.core.operations.layout.managers.TextStyle
+import androidx.compose.remote.core.operations.layout.managers.policies.CompositionalMeasurePolicy
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasurePool
 import androidx.compose.remote.core.operations.layout.measure.MeasurePass
 import androidx.compose.remote.core.operations.layout.modifiers.AlignByModifierOperation
@@ -42,10 +46,16 @@ import androidx.compose.remote.core.operations.layout.modifiers.PaddingModifierO
 import androidx.compose.remote.core.operations.layout.modifiers.ScrollModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.WidthInModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.WidthModifierOperation
+import androidx.compose.remote.core.operations.paint.PaintBundle
 import com.google.common.truth.Truth.assertThat
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
@@ -1022,4 +1032,750 @@ class CompositionalMeasureContainersTest {
         assertThat(mp.get(current).h).isWithin(0.01f).of(6 * 15f + 20f)
         assertThat(leafMeasures).isEqualTo(1)
     }
+
+    private fun makeAutosizeTextContexts(
+        texts: Map<Int, String>
+    ): Triple<CoreDocument, RemoteContext, PaintContext> {
+        val (doc, rc, pc) = makeContexts()
+        for ((id, str) in texts) {
+            whenever(rc.getText(id)).thenReturn(str)
+            whenever(pc.getText(id)).thenReturn(str)
+        }
+        var currentFontSize = TextStyle.DEFAULT_FONT_SIZE
+        val fontSizeStack = ArrayDeque<Float>()
+        whenever(pc.savePaint()).thenAnswer {
+            fontSizeStack.addLast(currentFontSize)
+            Unit
+        }
+        whenever(pc.restorePaint()).thenAnswer {
+            if (fontSizeStack.isNotEmpty()) {
+                currentFontSize = fontSizeStack.removeLast()
+            }
+            Unit
+        }
+        whenever(pc.replacePaint(any())).thenAnswer { inv ->
+            val bundle = inv.getArgument<PaintBundle>(0)
+            // Extract the latest text size from serialized PaintBundle ("TextSize(X)")
+            val s = bundle.toString()
+            val marker = "TextSize("
+            val idx = s.lastIndexOf(marker)
+            if (idx >= 0) {
+                val end = s.indexOf(')', idx + marker.length)
+                if (end > idx) {
+                    s.substring(idx + marker.length, end).toFloatOrNull()?.let {
+                        currentFontSize = it
+                    }
+                }
+            }
+            Unit
+        }
+        whenever(
+                pc.layoutComplexText(
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                )
+            )
+            .thenAnswer { inv ->
+                val textId = inv.getArgument<Int>(0)
+                val maxLines = inv.getArgument<Int>(5)
+                val maxW = inv.getArgument<Float>(6)
+                val maxH = inv.getArgument<Float>(7)
+                val str = texts[textId] ?: ""
+                val fs = currentFontSize
+                val charW = max(1f, fs * 0.55f)
+                val lineH = fs * 1.25f
+                val charsPerLine =
+                    if (maxW >= Float.MAX_VALUE * 0.5f) {
+                        max(1, str.length)
+                    } else {
+                        max(1, floor(maxW / charW).toInt())
+                    }
+                val neededLines = max(1, ceil(str.length.toDouble() / charsPerLine).toInt())
+                val lines = min(max(1, maxLines), neededLines)
+                val width =
+                    if (lines == 1) min(maxW, str.length * charW)
+                    else min(maxW, charsPerLine * charW)
+                val height = lines * lineH
+                val visibleLines =
+                    if (height > maxH && maxH > 0f) {
+                        max(0, floor(maxH / lineH).toInt())
+                    } else {
+                        lines
+                    }
+                object : RcPlatformServices.ComputedTextLayout {
+                    override fun getWidth(): Float = width
+
+                    override fun getHeight(): Float = height
+
+                    override fun getVisibleLineCount(): Int = visibleLines
+
+                    override fun isHyphenatedText(): Boolean = false
+                }
+            }
+        return Triple(doc, rc, pc)
+    }
+
+    private fun buildAutosizeCoreText(
+        id: Int,
+        textId: Int,
+        minFontSize: Float,
+        maxFontSize: Float,
+        maxLines: Int = 7,
+        autosize: Boolean = true,
+        baseFontSize: Float = minFontSize,
+        overflow: Int = CoreText.OVERFLOW_ELLIPSIS,
+        mods: List<ModifierOperation> =
+            listOf(WidthModifierOperation(DimensionModifierOperation.Type.FILL)),
+    ): CoreText {
+        val text =
+            CoreText(
+                null,
+                id,
+                -1,
+                0f,
+                0f,
+                0f,
+                0f,
+                textId,
+                0xFF000000.toInt(),
+                -1,
+                baseFontSize,
+                minFontSize,
+                maxFontSize,
+                0,
+                TextStyle.DEFAULT_FONT_WEIGHT,
+                -1,
+                CoreText.TEXT_ALIGN_CENTER,
+                overflow,
+                maxLines,
+                0f,
+                0f,
+                1f,
+                0,
+                0,
+                0,
+                false,
+                false,
+                null,
+                null,
+                autosize,
+                0,
+                -1,
+            )
+        for (m in mods) {
+            text.mList.add(m as Operation)
+        }
+        text.inflate()
+        return text
+    }
+
+    private fun readMeasureFontSize(text: CoreText): Float {
+        val f = CoreText::class.java.getDeclaredField("mMeasureFontSize")
+        f.isAccessible = true
+        return f.getFloat(text)
+    }
+
+    @Test
+    fun collapsibleColumn_autosizeCoreTextInColumn_adaptsBeforeCollapsing_b564054337() {
+        val titleId = 48
+        val detailsId = 56
+        val texts =
+            mapOf(
+                titleId to "Clarification needed",
+                detailsId to
+                    "When is your flight to Haleiwa? To be best able to help you, I need to know the date of your flight.",
+            )
+
+        fun buildErrorLayout(detailsMaxFontSize: Float): QuadLayout {
+            val (_, rc, pc) = makeAutosizeTextContexts(texts)
+            val titleText =
+                buildAutosizeCoreText(
+                    id = 11,
+                    textId = titleId,
+                    minFontSize = 49f,
+                    maxFontSize = 56f,
+                    maxLines = 2,
+                )
+            titleText.updateVariables(rc)
+            val titleBox =
+                BoxLayout(null, 9, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP).apply {
+                    mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                    titleText.setParent(this)
+                    mList.add(titleText)
+                    inflate()
+                }
+
+            val detailsSpacer =
+                buildBox(
+                    15,
+                    listOf(
+                        WidthModifierOperation(DimensionModifierOperation.Type.FILL),
+                        HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 28f),
+                    ),
+                )
+            val detailsText =
+                buildAutosizeCoreText(
+                    id = 17,
+                    textId = detailsId,
+                    minFontSize = 28f,
+                    maxFontSize = detailsMaxFontSize,
+                    maxLines = 7,
+                )
+            detailsText.updateVariables(rc)
+            val detailsCol =
+                ColumnLayout(null, 13, -1, 0f, 0f, 0f, 0f, ColumnLayout.START, ColumnLayout.TOP, 0f)
+                    .apply {
+                        mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                        mList.add(
+                            CollapsiblePriorityModifierOperation(
+                                CollapsiblePriority.VERTICAL,
+                                1f,
+                            )
+                        )
+                        detailsSpacer.setParent(this)
+                        detailsText.setParent(this)
+                        mList.add(detailsSpacer)
+                        mList.add(detailsText)
+                        inflate()
+                    }
+
+            val buttonSpacer =
+                buildBox(
+                    21,
+                    listOf(
+                        WidthModifierOperation(DimensionModifierOperation.Type.FILL),
+                        HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 28f),
+                    ),
+                )
+            val buttonBox =
+                buildBox(
+                    23,
+                    listOf(
+                        WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 182f),
+                        HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 168f),
+                    ),
+                )
+            val buttonCol =
+                ColumnLayout(null, 19, -1, 0f, 0f, 0f, 0f, ColumnLayout.START, ColumnLayout.TOP, 0f)
+                    .apply {
+                        mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                        mList.add(
+                            CollapsiblePriorityModifierOperation(
+                                CollapsiblePriority.VERTICAL,
+                                2f,
+                            )
+                        )
+                        buttonSpacer.setParent(this)
+                        buttonBox.setParent(this)
+                        mList.add(buttonSpacer)
+                        mList.add(buttonBox)
+                        inflate()
+                    }
+
+            val root =
+                CollapsibleColumnLayout(
+                        null,
+                        7,
+                        -1,
+                        0f,
+                        0f,
+                        0f,
+                        0f,
+                        ColumnLayout.START,
+                        ColumnLayout.TOP,
+                        0f,
+                    )
+                    .apply {
+                        mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                        mList.add(HeightModifierOperation(DimensionModifierOperation.Type.FILL))
+                        titleBox.setParent(this)
+                        detailsCol.setParent(this)
+                        buttonCol.setParent(this)
+                        mList.add(titleBox)
+                        mList.add(detailsCol)
+                        mList.add(buttonCol)
+                        inflate()
+                    }
+            return QuadLayout(rc, pc, root, titleBox, detailsCol, detailsText, buttonCol)
+        }
+
+        val layout32 = buildErrorLayout(detailsMaxFontSize = 112f)
+        val layout12 = buildErrorLayout(detailsMaxFontSize = 42f)
+
+        // 1. 2x2 / 3x2 sizes: details at 12dp fits natively; widening maxFontSize to 32dp MUST
+        // adapt down into [28f, 112f) instead of collapsing!
+        for ((w, h) in listOf(516f to 640f, 816f to 540f, 516f to 540f)) {
+            val mp12 = MeasurePass()
+            layout12.root.mNeedsMeasure = true
+            layout12.root.measure(layout12.pc, w, w, h, h, mp12)
+            assertThat(mp12.get(layout12.detailsCol).isGone).isFalse()
+
+            val mp32 = MeasurePass()
+            layout32.root.mNeedsMeasure = true
+            layout32.root.measure(layout32.pc, w, w, h, h, mp32)
+            assertThat(mp32.get(layout32.titleBox).isGone).isFalse()
+            assertThat(mp32.get(layout32.buttonCol).isGone).isFalse()
+            assertThat(mp32.get(layout32.detailsCol).isGone).isFalse()
+            assertThat(mp32.get(layout32.buttonCol).h).isWithin(0.01f).of(196f)
+            val totalUsed =
+                mp32.get(layout32.titleBox).h +
+                    mp32.get(layout32.detailsCol).h +
+                    mp32.get(layout32.buttonCol).h
+            assertThat(totalUsed).isAtMost(h + 0.01f)
+            val adaptedFont = readMeasureFontSize(layout32.detailsText)
+            assertThat(adaptedFont).isAtLeast(28f)
+            assertThat(adaptedFont).isLessThan(112f)
+        }
+
+        // 2. Tight height (490 < 140 + 196 + 28 + 140 = 504) where even minFontSize (28px) +
+        // 28px spacer overflows remaining space: details MUST collapse while title + button stay
+        // visible at full height.
+        val mpTight = MeasurePass()
+        layout32.root.mNeedsMeasure = true
+        layout32.root.measure(layout32.pc, 516f, 516f, 490f, 490f, mpTight)
+        assertThat(mpTight.get(layout32.titleBox).isGone).isFalse()
+        assertThat(mpTight.get(layout32.buttonCol).isGone).isFalse()
+        assertThat(mpTight.get(layout32.buttonCol).h).isWithin(0.01f).of(196f)
+        assertThat(mpTight.get(layout32.detailsCol).isGone).isTrue()
+
+        // 3. 2x1 height: only title fits; both button and details collapse.
+        val mpTiny = MeasurePass()
+        layout32.root.mNeedsMeasure = true
+        layout32.root.measure(layout32.pc, 516f, 516f, 180f, 180f, mpTiny)
+        assertThat(mpTiny.get(layout32.titleBox).isGone).isFalse()
+        assertThat(mpTiny.get(layout32.buttonCol).isGone).isTrue()
+        assertThat(mpTiny.get(layout32.detailsCol).isGone).isTrue()
+
+        // 4. Recovery after full collapse: resizing back up from 2x1 -> 3x2 restores both button
+        // and adapted details cleanly (no sticky OVERRIDE_GONE or stale constraint cache).
+        val mpRecover = MeasurePass()
+        layout32.root.mNeedsMeasure = true
+        layout32.root.measure(layout32.pc, 816f, 816f, 540f, 540f, mpRecover)
+        assertThat(mpRecover.get(layout32.titleBox).isGone).isFalse()
+        assertThat(mpRecover.get(layout32.buttonCol).isGone).isFalse()
+        assertThat(mpRecover.get(layout32.detailsCol).isGone).isFalse()
+        assertThat(readMeasureFontSize(layout32.detailsText)).isAtLeast(28f)
+    }
+
+    @Test
+    fun collapsibleColumn_autosizeEdgeCases_paddingPriorityFixedAndNonAutosize() {
+        val textId = 1
+        val longText =
+            "When is your flight to Haleiwa? To be best able to help you, I need to know the date of your flight."
+        val (_, rc, pc) = makeAutosizeTextContexts(mapOf(textId to longText))
+
+        // Case A: Padded/spaced Column { leadingSpacer(40f); CoreText(autosize) } honors padding,
+        // spacedBy, and sequential Compose measurement (spacer keeps 40f, text shrinks to fit).
+        val textAfter = buildAutosizeCoreText(101, textId, minFontSize = 20f, maxFontSize = 100f)
+        textAfter.updateVariables(rc)
+        val leadingSpacer =
+            buildBox(
+                102,
+                listOf(
+                    WidthModifierOperation(DimensionModifierOperation.Type.FILL),
+                    HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 40f),
+                ),
+            )
+        val colSpacedPadded =
+            ColumnLayout(null, 100, -1, 0f, 0f, 0f, 0f, ColumnLayout.START, ColumnLayout.TOP, 10f)
+                .apply {
+                    mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                    mList.add(PaddingModifierOperation(0f, 15f, 0f, 15f))
+                    leadingSpacer.setParent(this)
+                    textAfter.setParent(this)
+                    mList.add(leadingSpacer)
+                    mList.add(textAfter)
+                    inflate()
+                }
+        val rootA =
+            CollapsibleColumnLayout(
+                    null,
+                    99,
+                    -1,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    ColumnLayout.START,
+                    ColumnLayout.TOP,
+                    0f,
+                )
+                .apply {
+                    mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                    mList.add(HeightModifierOperation(DimensionModifierOperation.Type.FILL))
+                    colSpacedPadded.setParent(this)
+                    mList.add(colSpacedPadded)
+                    inflate()
+                }
+        // Min = 30 (pad) + 40 (spacer) + 10 (spacedBy) + 75 (text at 20px) = 155px.
+        val mpA = MeasurePass()
+        rootA.measure(pc, 500f, 500f, 220f, 220f, mpA)
+        assertThat(mpA.get(colSpacedPadded).isGone).isFalse()
+        assertThat(mpA.get(leadingSpacer).h).isWithin(0.01f).of(40f)
+        assertThat(mpA.get(colSpacedPadded).h).isAtMost(220.01f)
+        assertThat(readMeasureFontSize(textAfter)).isAtLeast(20f)
+        assertThat(readMeasureFontSize(textAfter)).isLessThan(100f)
+        val mpASmall = MeasurePass()
+        rootA.mNeedsMeasure = true
+        rootA.measure(pc, 500f, 500f, 150f, 150f, mpASmall)
+        assertThat(mpASmall.get(colSpacedPadded).isGone).isTrue()
+
+        // Case B: Non-autosize CoreText that overflows MUST still collapse (never clamped to fit!).
+        val nonAutosize =
+            buildAutosizeCoreText(
+                201,
+                textId,
+                minFontSize = 20f,
+                maxFontSize = 100f,
+                autosize = false,
+                baseFontSize = 60f,
+            )
+        nonAutosize.updateVariables(rc)
+        val header =
+            buildBox(
+                200,
+                listOf(
+                    WidthModifierOperation(DimensionModifierOperation.Type.FILL),
+                    HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 50f),
+                ),
+            )
+        val rootB =
+            CollapsibleColumnLayout(
+                    null,
+                    199,
+                    -1,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    ColumnLayout.START,
+                    ColumnLayout.TOP,
+                    0f,
+                )
+                .apply {
+                    mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                    mList.add(HeightModifierOperation(DimensionModifierOperation.Type.FILL))
+                    header.setParent(this)
+                    nonAutosize.setParent(this)
+                    mList.add(header)
+                    mList.add(nonAutosize)
+                    inflate()
+                }
+        val mpB = MeasurePass()
+        rootB.measure(pc, 500f, 500f, 200f, 200f, mpB)
+        assertThat(mpB.get(header).isGone).isFalse()
+        assertThat(mpB.get(nonAutosize).isGone).isTrue()
+
+        // Case C: Column with explicit EXACT height wrapping autosize CoreText MUST still collapse
+        // when remaining budget < exact height.
+        val textInExact = buildAutosizeCoreText(301, textId, minFontSize = 20f, maxFontSize = 100f)
+        textInExact.updateVariables(rc)
+        val exactCol =
+            ColumnLayout(null, 300, -1, 0f, 0f, 0f, 0f, ColumnLayout.START, ColumnLayout.TOP, 0f)
+                .apply {
+                    mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                    mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 300f))
+                    textInExact.setParent(this)
+                    mList.add(textInExact)
+                    inflate()
+                }
+        val rootC =
+            CollapsibleColumnLayout(
+                    null,
+                    299,
+                    -1,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    ColumnLayout.START,
+                    ColumnLayout.TOP,
+                    0f,
+                )
+                .apply {
+                    mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                    mList.add(HeightModifierOperation(DimensionModifierOperation.Type.FILL))
+                    exactCol.setParent(this)
+                    mList.add(exactCol)
+                    inflate()
+                }
+        val mpC = MeasurePass()
+        rootC.measure(pc, 500f, 500f, 220f, 220f, mpC)
+        assertThat(mpC.get(exactCol).isGone).isTrue()
+
+        // Case D: Two priority-ordered autosize items in CollapsibleColumn(spacedBy = 10f).
+        val tLow =
+            buildAutosizeCoreText(
+                401,
+                textId,
+                minFontSize = 20f,
+                maxFontSize = 100f,
+                mods =
+                    listOf(
+                        WidthModifierOperation(DimensionModifierOperation.Type.FILL),
+                        CollapsiblePriorityModifierOperation(CollapsiblePriority.VERTICAL, 1f),
+                    ),
+            )
+        val tHigh =
+            buildAutosizeCoreText(
+                402,
+                textId,
+                minFontSize = 20f,
+                maxFontSize = 100f,
+                mods =
+                    listOf(
+                        WidthModifierOperation(DimensionModifierOperation.Type.FILL),
+                        CollapsiblePriorityModifierOperation(CollapsiblePriority.VERTICAL, 2f),
+                    ),
+            )
+        tLow.updateVariables(rc)
+        tHigh.updateVariables(rc)
+        val rootD =
+            CollapsibleColumnLayout(
+                    null,
+                    399,
+                    -1,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    ColumnLayout.START,
+                    ColumnLayout.TOP,
+                    10f,
+                )
+                .apply {
+                    mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                    mList.add(HeightModifierOperation(DimensionModifierOperation.Type.FILL))
+                    tLow.setParent(this)
+                    tHigh.setParent(this)
+                    mList.add(tLow)
+                    mList.add(tHigh)
+                    inflate()
+                }
+        // At 20px font on 500px width: 3 lines -> 75px min each.
+        // Budget 160px: tHigh (prio 2) adapts to <= 160px, tLow (prio 1) collapses cleanly.
+        val mpD = MeasurePass()
+        rootD.measure(pc, 500f, 500f, 160f, 160f, mpD)
+        assertThat(mpD.get(tHigh).isGone).isFalse()
+        assertThat(mpD.get(tHigh).h).isAtMost(160.01f)
+        assertThat(mpD.get(tHigh).h).isAtLeast(74.9f)
+        assertThat(readMeasureFontSize(tHigh)).isAtLeast(20f)
+        assertThat(mpD.get(tLow).isGone).isTrue()
+
+        // Budget 60px < 75px min -> both collapse cleanly!
+        val mpDSmall = MeasurePass()
+        rootD.mNeedsMeasure = true
+        rootD.measure(pc, 500f, 500f, 60f, 60f, mpDSmall)
+        assertThat(mpDSmall.get(tHigh).isGone).isTrue()
+        assertThat(mpDSmall.get(tLow).isGone).isTrue()
+
+        // Case E: Box with vertical padding wrapping autosize CoreText honors padding!
+        val tPad = buildAutosizeCoreText(501, textId, minFontSize = 20f, maxFontSize = 100f)
+        tPad.updateVariables(rc)
+        val paddedBox =
+            BoxLayout(null, 500, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP).apply {
+                mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                mList.add(PaddingModifierOperation(0f, 30f, 0f, 30f))
+                tPad.setParent(this)
+                mList.add(tPad)
+                inflate()
+            }
+        val rootE =
+            CollapsibleColumnLayout(
+                    null,
+                    499,
+                    -1,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    ColumnLayout.START,
+                    ColumnLayout.TOP,
+                    0f,
+                )
+                .apply {
+                    mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                    mList.add(HeightModifierOperation(DimensionModifierOperation.Type.FILL))
+                    paddedBox.setParent(this)
+                    mList.add(paddedBox)
+                    inflate()
+                }
+        // Min = 60 (padding) + 75 (text at 20px) = 135px.
+        val mpEFits = MeasurePass()
+        rootE.measure(pc, 500f, 500f, 160f, 160f, mpEFits)
+        assertThat(mpEFits.get(paddedBox).isGone).isFalse()
+        assertThat(mpEFits.get(paddedBox).h).isAtMost(160.01f)
+        assertThat(mpEFits.get(paddedBox).h).isAtLeast(134.9f)
+
+        val mpECollapse = MeasurePass()
+        rootE.mNeedsMeasure = true
+        rootE.measure(pc, 500f, 500f, 120f, 120f, mpECollapse)
+        assertThat(mpECollapse.get(paddedBox).isGone).isTrue()
+    }
+
+    @Test
+    fun flowLayout_verticalIntrinsics_andAutosizeInCollapsibleColumn() {
+        val textId = 1
+        val longText =
+            "When is your flight to Haleiwa? To be best able to help you, I need to know the date of your flight."
+        val (_, rc, pc) = makeAutosizeTextContexts(mapOf(textId to longText))
+
+        // 1. Multi-row FlowLayout vertical intrinsic sums wrapped row heights (and respects
+        // maxLines / maxItemsInEachRow).
+        val chips =
+            (1..4).map { idx ->
+                buildBox(
+                    600 + idx,
+                    listOf(
+                        WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 150f),
+                        HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 40f),
+                    ),
+                )
+            }
+        val flow =
+            FlowLayout(
+                    null,
+                    600,
+                    -1,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    FlowLayout.START,
+                    FlowLayout.TOP,
+                    10f,
+                    Int.MAX_VALUE,
+                    Int.MAX_VALUE,
+                )
+                .apply {
+                    mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                    for (chip in chips) {
+                        chip.setParent(this)
+                        mList.add(chip)
+                    }
+                    inflate()
+                }
+        // Width 350px fits 2 chips per row (150 + 10 + 150 = 310 <= 350) -> 2 rows * 40px = 80px.
+        assertThat(CompositionalMeasurePolicy.computeIntrinsic(flow, pc, false, false, 350f))
+            .isWithin(0.01f)
+            .of(80f)
+        // Width 700px fits all 4 chips on 1 row -> 40px.
+        assertThat(CompositionalMeasurePolicy.computeIntrinsic(flow, pc, false, false, 700f))
+            .isWithin(0.01f)
+            .of(40f)
+        // Width 200px fits 1 chip per row -> 4 rows * 40px = 160px.
+        assertThat(CompositionalMeasurePolicy.computeIntrinsic(flow, pc, false, false, 200f))
+            .isWithin(0.01f)
+            .of(160f)
+
+        // 2. FlowLayout wrapping a chip row + full-width autosize CoreText inside
+        // CollapsibleColumn:
+        // min height = 40px (chip row) + 75px (text at 20px on 500px width) = 115px.
+        val leadChip =
+            buildBox(
+                701,
+                listOf(
+                    WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 120f),
+                    HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 40f),
+                ),
+            )
+        val flowText = buildAutosizeCoreText(702, textId, minFontSize = 20f, maxFontSize = 100f)
+        flowText.updateVariables(rc)
+        val flowWithAutosize =
+            FlowLayout(
+                    null,
+                    700,
+                    -1,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    FlowLayout.START,
+                    FlowLayout.TOP,
+                    10f,
+                    Int.MAX_VALUE,
+                    Int.MAX_VALUE,
+                )
+                .apply {
+                    mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                    leadChip.setParent(this)
+                    flowText.setParent(this)
+                    mList.add(leadChip)
+                    mList.add(flowText)
+                    inflate()
+                }
+        assertThat(
+                CompositionalMeasurePolicy.computeIntrinsic(
+                    flowWithAutosize,
+                    pc,
+                    false,
+                    false,
+                    500f,
+                )
+            )
+            .isWithin(0.01f)
+            .of(115f)
+
+        val root =
+            CollapsibleColumnLayout(
+                    null,
+                    699,
+                    -1,
+                    0f,
+                    0f,
+                    0f,
+                    0f,
+                    ColumnLayout.START,
+                    ColumnLayout.TOP,
+                    0f,
+                )
+                .apply {
+                    mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                    mList.add(HeightModifierOperation(DimensionModifierOperation.Type.FILL))
+                    flowWithAutosize.setParent(this)
+                    mList.add(flowWithAutosize)
+                    inflate()
+                }
+        // Budget 180px >= 115px min -> adapts and keeps FlowLayout visible with both rows!
+        val mpFits = MeasurePass()
+        root.measure(pc, 500f, 500f, 180f, 180f, mpFits)
+        assertThat(mpFits.get(flowWithAutosize).isGone).isFalse()
+        assertThat(mpFits.get(leadChip).isGone).isFalse()
+        assertThat(mpFits.get(flowText).isGone).isFalse()
+        assertThat(mpFits.get(flowWithAutosize).h).isAtMost(180.01f)
+        assertThat(readMeasureFontSize(flowText)).isAtLeast(20f)
+        assertThat(readMeasureFontSize(flowText)).isLessThan(100f)
+
+        // Budget 100px < 115px min -> collapses the whole FlowLayout cleanly instead of dropping
+        // the text row!
+        val mpCollapse = MeasurePass()
+        root.mNeedsMeasure = true
+        root.measure(pc, 500f, 500f, 100f, 100f, mpCollapse)
+        assertThat(mpCollapse.get(flowWithAutosize).isGone).isTrue()
+    }
+
+    private data class QuadLayout(
+        val rc: RemoteContext,
+        val pc: PaintContext,
+        val root: CollapsibleColumnLayout,
+        val titleBox: BoxLayout,
+        val detailsCol: ColumnLayout,
+        val detailsText: CoreText,
+        val buttonCol: ColumnLayout,
+    )
 }
