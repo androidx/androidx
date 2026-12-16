@@ -16,6 +16,7 @@
 
 package androidx.benchmark.junit4
 
+import android.annotation.SuppressLint
 import androidx.annotation.CallSuper
 import androidx.benchmark.Arguments
 import androidx.benchmark.IsolationActivity
@@ -82,7 +83,16 @@ public open class AndroidBenchmarkRunner : AndroidJUnitRunner() {
         runOnMainSync { isResumed = IsolationActivity.resumed }
         // dryRunMode doesn't care about isolation or sustained perf mode, so skip launch cost
         if (!isResumed && !Arguments.dryRunMode) {
-            IsolationActivity.launchSingleton()
+            // When a test's activity finishes, the system brings IsolationActivity back a few
+            // milliseconds later. If we launch it during that time, launchSingleton can wait 45
+            // seconds for an activity that never gets created. Wait briefly and check again.
+            // This is a temporary fix. The proper fix is to track IsolationActivity's lifecycle
+            // correctly. See b/584232144.
+            @SuppressLint("BanThreadSleep") Thread.sleep(20)
+            runOnMainSync { isResumed = IsolationActivity.resumed }
+            if (!isResumed) {
+                IsolationActivity.launchSingleton()
+            }
         }
     }
 
