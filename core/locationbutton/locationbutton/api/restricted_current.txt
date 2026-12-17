@@ -56,7 +56,7 @@ package androidx.core.locationbutton {
   }
 
   public final class LocationButtonCompat {
-    method @RequiresApi(android.os.Build.VERSION_CODES.CINNAMON_BUN) public static void setLocationButtonProvider(androidx.core.locationbutton.LocationButton, android.app.permissionui.LocationButtonProvider? provider);
+    method @RequiresApi(android.os.Build.VERSION_CODES.CINNAMON_BUN) public static void setLocationButtonProvider(receiver androidx.core.locationbutton.LocationButton, android.app.permissionui.LocationButtonProvider? provider);
   }
 
   public fun interface OnErrorListener {

@@ -11,8 +11,8 @@ package androidx.activity {
   }
 
   public final class ActivityViewModelLazyKt {
-    method @KotlinOnly @MainThread public static inline <reified T extends androidx.lifecycle.ViewModel> kotlin.Lazy<T> viewModels(androidx.activity.ComponentActivity, String key, optional kotlin.jvm.functions.Function0<androidx.lifecycle.viewmodel.CreationExtras>? extrasProducer, optional kotlin.jvm.functions.Function0<androidx.lifecycle.ViewModelProvider.Factory>? factoryProducer);
-    method @KotlinOnly @MainThread public static inline <reified VM extends androidx.lifecycle.ViewModel> kotlin.Lazy<VM> viewModels(androidx.activity.ComponentActivity, optional kotlin.jvm.functions.Function0<androidx.lifecycle.viewmodel.CreationExtras>? extrasProducer, optional kotlin.jvm.functions.Function0<androidx.lifecycle.ViewModelProvider.Factory>? factoryProducer);
+    method @KotlinOnly @MainThread public static inline <reified T extends androidx.lifecycle.ViewModel> kotlin.Lazy<T> viewModels(receiver androidx.activity.ComponentActivity, String key, optional kotlin.jvm.functions.Function0<androidx.lifecycle.viewmodel.CreationExtras>? extrasProducer, optional kotlin.jvm.functions.Function0<androidx.lifecycle.ViewModelProvider.Factory>? factoryProducer);
+    method @KotlinOnly @MainThread public static inline <reified VM extends androidx.lifecycle.ViewModel> kotlin.Lazy<VM> viewModels(receiver androidx.activity.ComponentActivity, optional kotlin.jvm.functions.Function0<androidx.lifecycle.viewmodel.CreationExtras>? extrasProducer, optional kotlin.jvm.functions.Function0<androidx.lifecycle.ViewModelProvider.Factory>? factoryProducer);
   }
 
   public final class BackEventCompat {
@@ -123,11 +123,11 @@ package androidx.activity {
   }
 
   public final class EdgeToEdge {
-    method @InaccessibleFromKotlin @Deprecated public static void enable(androidx.activity.ComponentActivity);
-    method @InaccessibleFromKotlin @Deprecated public static void enable(androidx.activity.ComponentActivity, optional androidx.activity.SystemBarStyle statusBarStyle);
-    method @InaccessibleFromKotlin @Deprecated public static void enable(androidx.activity.ComponentActivity, optional androidx.activity.SystemBarStyle statusBarStyle, optional androidx.activity.SystemBarStyle navigationBarStyle);
+    method @InaccessibleFromKotlin @Deprecated public static void enable(receiver androidx.activity.ComponentActivity);
+    method @InaccessibleFromKotlin @Deprecated public static void enable(receiver androidx.activity.ComponentActivity, optional androidx.activity.SystemBarStyle statusBarStyle);
+    method @InaccessibleFromKotlin @Deprecated public static void enable(receiver androidx.activity.ComponentActivity, optional androidx.activity.SystemBarStyle statusBarStyle, optional androidx.activity.SystemBarStyle navigationBarStyle);
     method @BytecodeOnly @Deprecated public static void enable$default(androidx.activity.ComponentActivity!, androidx.activity.SystemBarStyle!, androidx.activity.SystemBarStyle!, int, Object!);
-    method @KotlinOnly @Deprecated public static void enableEdgeToEdge(androidx.activity.ComponentActivity, optional androidx.activity.SystemBarStyle statusBarStyle, optional androidx.activity.SystemBarStyle navigationBarStyle);
+    method @KotlinOnly @Deprecated public static void enableEdgeToEdge(receiver androidx.activity.ComponentActivity, optional androidx.activity.SystemBarStyle statusBarStyle, optional androidx.activity.SystemBarStyle navigationBarStyle);
   }
 
   @SuppressCompatibility @kotlin.RequiresOptIn(message="This API is experimental and may change or be removed in the future.") @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) public @interface ExperimentalActivityApi {
@@ -144,7 +144,7 @@ package androidx.activity {
   }
 
   public final class FullyDrawnReporterKt {
-    method public static suspend inline Object? reportWhenComplete(androidx.activity.FullyDrawnReporter, kotlin.jvm.functions.Function1<? super kotlin.coroutines.Continuation<? super kotlin.Unit>,? extends java.lang.Object?> reporter, kotlin.coroutines.Continuation<? super kotlin.Unit>);
+    method public static suspend inline Object? reportWhenComplete(receiver androidx.activity.FullyDrawnReporter, kotlin.jvm.functions.Function1<? super kotlin.coroutines.Continuation<? super kotlin.Unit>,? extends java.lang.Object?> reporter, kotlin.coroutines.Continuation<? super kotlin.Unit>);
   }
 
   public interface FullyDrawnReporterOwner {
@@ -188,7 +188,7 @@ package androidx.activity {
   }
 
   public final class OnBackPressedDispatcherKt {
-    method public static androidx.activity.OnBackPressedCallback addCallback(androidx.activity.OnBackPressedDispatcher, optional androidx.lifecycle.LifecycleOwner? owner, optional boolean enabled, kotlin.jvm.functions.Function1<? super androidx.activity.OnBackPressedCallback,kotlin.Unit> onBackPressed);
+    method public static androidx.activity.OnBackPressedCallback addCallback(receiver androidx.activity.OnBackPressedDispatcher, optional androidx.lifecycle.LifecycleOwner? owner, optional boolean enabled, kotlin.jvm.functions.Function1<? super androidx.activity.OnBackPressedCallback,kotlin.Unit> onBackPressed);
     method @BytecodeOnly public static androidx.activity.OnBackPressedCallback! addCallback$default(androidx.activity.OnBackPressedDispatcher!, androidx.lifecycle.LifecycleOwner!, boolean, kotlin.jvm.functions.Function1!, int, Object!);
   }
 
@@ -203,7 +203,7 @@ package androidx.activity {
   }
 
   public final class PipHintTrackerKt {
-    method @RequiresApi(android.os.Build.VERSION_CODES.O) public static suspend Object? trackPipAnimationHintView(android.app.Activity, android.view.View view, kotlin.coroutines.Continuation<? super kotlin.Unit>);
+    method @RequiresApi(android.os.Build.VERSION_CODES.O) public static suspend Object? trackPipAnimationHintView(receiver android.app.Activity, android.view.View view, kotlin.coroutines.Continuation<? super kotlin.Unit>);
   }
 
   @Deprecated public final class SystemBarStyle {
@@ -223,17 +223,17 @@ package androidx.activity {
   }
 
   public final class ViewTreeFullyDrawnReporterOwner {
-    method @KotlinOnly public static androidx.activity.FullyDrawnReporterOwner? findViewTreeFullyDrawnReporterOwner(android.view.View);
-    method @InaccessibleFromKotlin public static androidx.activity.FullyDrawnReporterOwner? get(android.view.View);
-    method @InaccessibleFromKotlin public static void set(android.view.View, androidx.activity.FullyDrawnReporterOwner fullyDrawnReporterOwner);
-    method @KotlinOnly public static void setViewTreeFullyDrawnReporterOwner(android.view.View, androidx.activity.FullyDrawnReporterOwner fullyDrawnReporterOwner);
+    method @KotlinOnly public static androidx.activity.FullyDrawnReporterOwner? findViewTreeFullyDrawnReporterOwner(receiver android.view.View);
+    method @InaccessibleFromKotlin public static androidx.activity.FullyDrawnReporterOwner? get(receiver android.view.View);
+    method @InaccessibleFromKotlin public static void set(receiver android.view.View, androidx.activity.FullyDrawnReporterOwner fullyDrawnReporterOwner);
+    method @KotlinOnly public static void setViewTreeFullyDrawnReporterOwner(receiver android.view.View, androidx.activity.FullyDrawnReporterOwner fullyDrawnReporterOwner);
   }
 
   public final class ViewTreeOnBackPressedDispatcherOwner {
-    method @KotlinOnly public static androidx.activity.OnBackPressedDispatcherOwner? findViewTreeOnBackPressedDispatcherOwner(android.view.View);
-    method @InaccessibleFromKotlin public static androidx.activity.OnBackPressedDispatcherOwner? get(android.view.View);
-    method @InaccessibleFromKotlin public static void set(android.view.View, androidx.activity.OnBackPressedDispatcherOwner onBackPressedDispatcherOwner);
-    method @KotlinOnly public static void setViewTreeOnBackPressedDispatcherOwner(android.view.View, androidx.activity.OnBackPressedDispatcherOwner onBackPressedDispatcherOwner);
+    method @KotlinOnly public static androidx.activity.OnBackPressedDispatcherOwner? findViewTreeOnBackPressedDispatcherOwner(receiver android.view.View);
+    method @InaccessibleFromKotlin public static androidx.activity.OnBackPressedDispatcherOwner? get(receiver android.view.View);
+    method @InaccessibleFromKotlin public static void set(receiver android.view.View, androidx.activity.OnBackPressedDispatcherOwner onBackPressedDispatcherOwner);
+    method @KotlinOnly public static void setViewTreeOnBackPressedDispatcherOwner(receiver android.view.View, androidx.activity.OnBackPressedDispatcherOwner onBackPressedDispatcherOwner);
   }
 
 }
@@ -256,7 +256,7 @@ package androidx.activity.contextaware {
   }
 
   public final class ContextAwareKt {
-    method public static suspend inline <R> Object? withContextAvailable(androidx.activity.contextaware.ContextAware, kotlin.jvm.functions.Function1<android.content.Context,R> onContextAvailable, kotlin.coroutines.Continuation<R>);
+    method public static suspend inline <R> Object? withContextAvailable(receiver androidx.activity.contextaware.ContextAware, kotlin.jvm.functions.Function1<android.content.Context,R> onContextAvailable, kotlin.coroutines.Continuation<R>);
   }
 
   public fun interface OnContextAvailableListener {
@@ -295,13 +295,13 @@ package androidx.activity.result {
   }
 
   public final class ActivityResultCallerKt {
-    method public static <I, O> androidx.activity.result.ActivityResultLauncher<kotlin.Unit> registerForActivityResult(androidx.activity.result.ActivityResultCaller, androidx.activity.result.contract.ActivityResultContract<I,O> contract, I input, androidx.activity.result.ActivityResultRegistry registry, kotlin.jvm.functions.Function1<O,kotlin.Unit> callback);
-    method public static <I, O> androidx.activity.result.ActivityResultLauncher<kotlin.Unit> registerForActivityResult(androidx.activity.result.ActivityResultCaller, androidx.activity.result.contract.ActivityResultContract<I,O> contract, I input, kotlin.jvm.functions.Function1<O,kotlin.Unit> callback);
+    method public static <I, O> androidx.activity.result.ActivityResultLauncher<kotlin.Unit> registerForActivityResult(receiver androidx.activity.result.ActivityResultCaller, androidx.activity.result.contract.ActivityResultContract<I,O> contract, I input, androidx.activity.result.ActivityResultRegistry registry, kotlin.jvm.functions.Function1<O,kotlin.Unit> callback);
+    method public static <I, O> androidx.activity.result.ActivityResultLauncher<kotlin.Unit> registerForActivityResult(receiver androidx.activity.result.ActivityResultCaller, androidx.activity.result.contract.ActivityResultContract<I,O> contract, I input, kotlin.jvm.functions.Function1<O,kotlin.Unit> callback);
   }
 
   public final class ActivityResultKt {
-    method public static operator int component1(androidx.activity.result.ActivityResult);
-    method public static operator android.content.Intent? component2(androidx.activity.result.ActivityResult);
+    method public static operator int component1(receiver androidx.activity.result.ActivityResult);
+    method public static operator android.content.Intent? component2(receiver androidx.activity.result.ActivityResult);
   }
 
   public abstract class ActivityResultLauncher<I> {
@@ -314,10 +314,10 @@ package androidx.activity.result {
   }
 
   public final class ActivityResultLauncherKt {
-    method public static void launch(androidx.activity.result.ActivityResultLauncher<java.lang.Void?>, optional androidx.core.app.ActivityOptionsCompat? options);
-    method @KotlinOnly public static void launch(androidx.activity.result.ActivityResultLauncher<kotlin.Unit>, optional androidx.core.app.ActivityOptionsCompat? options);
+    method public static void launch(receiver androidx.activity.result.ActivityResultLauncher<java.lang.Void?>, optional androidx.core.app.ActivityOptionsCompat? options);
+    method @KotlinOnly public static void launch(receiver androidx.activity.result.ActivityResultLauncher<kotlin.Unit>, optional androidx.core.app.ActivityOptionsCompat? options);
     method @BytecodeOnly public static void launch$default(androidx.activity.result.ActivityResultLauncher!, androidx.core.app.ActivityOptionsCompat!, int, Object!);
-    method @InaccessibleFromKotlin public static void launchUnit(androidx.activity.result.ActivityResultLauncher<kotlin.Unit>, optional androidx.core.app.ActivityOptionsCompat? options);
+    method @InaccessibleFromKotlin public static void launchUnit(receiver androidx.activity.result.ActivityResultLauncher<kotlin.Unit>, optional androidx.core.app.ActivityOptionsCompat? options);
     method @BytecodeOnly public static void launchUnit$default(androidx.activity.result.ActivityResultLauncher!, androidx.core.app.ActivityOptionsCompat!, int, Object!);
   }
 

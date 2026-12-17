@@ -64,4 +64,5 @@ androidx {
     inceptionYear = "2026"
     description = "Testing APIs for catalogs built with the Jetpack Compose A2UI renderer"
     samples(project(":a2ui:compose:compose-ui-testing:compose-ui-testing-samples"))
+    metalavaIncludeReceiverKeyword = true
 }

@@ -100,6 +100,7 @@ androidx {
     deviceTests {
         enableAlsoRunningOnPhysicalDevices = true
     }
+    metalavaIncludeReceiverKeyword = true
 }
 
 tasks.withType(KotlinCompile).configureEach { task ->

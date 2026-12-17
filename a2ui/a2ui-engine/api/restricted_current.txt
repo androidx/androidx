@@ -3,7 +3,7 @@
 package androidx.a2ui.engine.catalog {
 
   public final class A2uiCoreCatalogDefinitionAdapterKt {
-    method public static androidx.a2ui.model.protocol.A2uiInlineCatalog toInlineCatalog(androidx.a2ui.model.catalog.A2uiCatalogDefinition);
+    method public static androidx.a2ui.model.protocol.A2uiInlineCatalog toInlineCatalog(receiver androidx.a2ui.model.catalog.A2uiCatalogDefinition);
   }
 
   public final class A2uiCoreCatalogDefinitionSerializer {

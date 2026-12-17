@@ -100,8 +100,8 @@ package androidx.core.haptics.device {
 package androidx.core.haptics.extensions {
 
   public final class HapticAttributesUtils {
-    method public static android.media.AudioAttributes toAudioAttributes(androidx.core.haptics.HapticAttributes);
-    method @RequiresApi(android.os.Build.VERSION_CODES.R) public static android.os.VibrationAttributes toVibrationAttributes(androidx.core.haptics.HapticAttributes);
+    method public static android.media.AudioAttributes toAudioAttributes(receiver androidx.core.haptics.HapticAttributes);
+    method @RequiresApi(android.os.Build.VERSION_CODES.R) public static android.os.VibrationAttributes toVibrationAttributes(receiver androidx.core.haptics.HapticAttributes);
   }
 
 }

@@ -90,4 +90,5 @@ androidx {
     description = "Provides the core functionality to use AppFunctions."
     kotlinTarget = KotlinTarget.KOTLIN_2_3
     enableRobolectric()
+    metalavaIncludeReceiverKeyword = true
 }

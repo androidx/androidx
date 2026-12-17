@@ -44,7 +44,7 @@ package androidx.a2ui.compose.ui.testing {
   public final class A2uiTestControllerKt {
     method public static androidx.a2ui.compose.ui.testing.A2uiTestController A2uiTestController(androidx.a2ui.compose.ui.A2uiCatalog catalog, optional java.util.Map<java.lang.String,? extends java.lang.Object?> theme, optional java.util.List<androidx.a2ui.model.protocol.A2uiComponentPayload> initialComponents, optional java.util.Map<java.lang.String,? extends java.lang.Object?> initialData, optional java.util.List<? extends androidx.a2ui.compose.ui.testing.A2uiComponentStub> componentStubs);
     method @BytecodeOnly public static androidx.a2ui.compose.ui.testing.A2uiTestController! A2uiTestController$default(androidx.a2ui.compose.ui.A2uiCatalog!, java.util.Map!, java.util.List!, java.util.Map!, java.util.List!, int, Object!);
-    method @KotlinOnly public static inline <reified T> T? getData(androidx.a2ui.compose.ui.testing.A2uiTestController, String path);
+    method @KotlinOnly public static inline <reified T> T? getData(receiver androidx.a2ui.compose.ui.testing.A2uiTestController, String path);
   }
 
   public final class A2uiTestSurfaceKt {

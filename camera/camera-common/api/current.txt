@@ -43,9 +43,9 @@ package androidx.camera.common {
   }
 
   public final class CameraCharacteristicsWrappers {
-    method @InaccessibleFromKotlin public static androidx.camera.common.ColorSpaceProfilesWrapper getAvailableColorSpaceProfiles(androidx.camera.common.CameraCharacteristicsMetadata);
-    method @InaccessibleFromKotlin public static androidx.camera.common.DynamicRangeProfilesWrapper getAvailableDynamicRangeProfiles(androidx.camera.common.CameraCharacteristicsMetadata);
-    method @InaccessibleFromKotlin public static androidx.camera.common.StreamConfigurationMapWrapper? getStreamConfigurationMap(androidx.camera.common.CameraCharacteristicsMetadata);
+    method @InaccessibleFromKotlin public static androidx.camera.common.ColorSpaceProfilesWrapper getAvailableColorSpaceProfiles(receiver androidx.camera.common.CameraCharacteristicsMetadata);
+    method @InaccessibleFromKotlin public static androidx.camera.common.DynamicRangeProfilesWrapper getAvailableDynamicRangeProfiles(receiver androidx.camera.common.CameraCharacteristicsMetadata);
+    method @InaccessibleFromKotlin public static androidx.camera.common.StreamConfigurationMapWrapper? getStreamConfigurationMap(receiver androidx.camera.common.CameraCharacteristicsMetadata);
     method @KotlinOnly public androidx.camera.common.CameraCharacteristicsWrapper loadFrom(android.content.Context context, androidx.camera.common.CameraId cameraId, optional java.util.Set<android.hardware.camera2.CameraCharacteristics.Key<? extends java.lang.Object?>> dynamicKeys);
     method @InaccessibleFromKotlin public static androidx.camera.common.CameraCharacteristicsWrapper loadFrom(android.content.Context context, String cameraId);
     method @InaccessibleFromKotlin public static androidx.camera.common.CameraCharacteristicsWrapper loadFrom(android.content.Context context, String cameraId, optional java.util.Set<? extends android.hardware.camera2.CameraCharacteristics.Key<? extends java.lang.Object?>> dynamicKeys);
@@ -516,7 +516,7 @@ package androidx.camera.common {
   }
 
   public final class UnsafeWrappers {
-    method @KotlinOnly @kotlin.jvm.JvmSynthetic public static inline <reified T> T? unwrapAs(androidx.camera.common.UnsafeWrapper);
+    method @KotlinOnly @kotlin.jvm.JvmSynthetic public static inline <reified T> T? unwrapAs(receiver androidx.camera.common.UnsafeWrapper);
   }
 
 }

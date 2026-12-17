@@ -60,7 +60,7 @@ package androidx.camera.lifecycle {
   }
 
   public final class ProcessCameraProviderExtKt {
-    method public static suspend Object? awaitInstance(androidx.camera.lifecycle.ProcessCameraProvider.Companion, android.content.Context context, kotlin.coroutines.Continuation<? super androidx.camera.lifecycle.ProcessCameraProvider>);
+    method public static suspend Object? awaitInstance(receiver androidx.camera.lifecycle.ProcessCameraProvider.Companion, android.content.Context context, kotlin.coroutines.Continuation<? super androidx.camera.lifecycle.ProcessCameraProvider>);
   }
 
 }

@@ -74,17 +74,17 @@ package androidx.camera.camera2.interop {
   }
 
   public final class Camera2InteropEx {
-    method public static suspend inline Object? applyCamera2Interop(androidx.camera.core.CameraControl, kotlin.jvm.functions.Function1<? super androidx.camera.camera2.interop.CameraControlCamera2Interop,kotlin.Unit> block, kotlin.coroutines.Continuation<? super kotlin.Unit>);
-    method public static inline com.google.common.util.concurrent.ListenableFuture<java.lang.Void> applyCamera2InteropAsync(androidx.camera.core.CameraControl, kotlin.jvm.functions.Function1<? super androidx.camera.camera2.interop.CameraControlCamera2Interop,kotlin.Unit> block);
-    method public static inline androidx.camera.core.ImageCapture.Builder camera2Interop(androidx.camera.core.ImageCapture.Builder, kotlin.jvm.functions.Function1<? super androidx.camera.camera2.interop.ImageCaptureCamera2Interop,kotlin.Unit> block);
-    method public static inline void camera2Interop(androidx.camera.core.ImageCaptureScope, kotlin.jvm.functions.Function1<? super androidx.camera.camera2.interop.ImageCaptureCamera2Interop,kotlin.Unit> block);
-    method public static inline <B extends androidx.camera.core.UseCase.InteropConfigurable<B>> void camera2Interop(androidx.camera.core.InteropConfigurableScope<? extends B>, kotlin.jvm.functions.Function1<? super androidx.camera.camera2.interop.UseCaseCamera2Interop,kotlin.Unit> block);
-    method public static inline androidx.camera.core.SessionConfig.Builder camera2Interop(androidx.camera.core.SessionConfig.Builder, kotlin.jvm.functions.Function1<? super androidx.camera.camera2.interop.SessionConfigCamera2Interop,kotlin.Unit> block);
-    method public static inline void camera2Interop(androidx.camera.core.SessionConfigScope, kotlin.jvm.functions.Function1<? super androidx.camera.camera2.interop.SessionConfigCamera2Interop,kotlin.Unit> block);
-    method public static inline <B extends androidx.camera.core.UseCase.InteropConfigurable<B>> B camera2Interop(B, kotlin.jvm.functions.Function1<? super androidx.camera.camera2.interop.UseCaseCamera2Interop,kotlin.Unit> block);
-    method @InaccessibleFromKotlin public static android.hardware.camera2.CameraCharacteristics getCameraCharacteristics(androidx.camera.core.CameraInfo);
-    method @InaccessibleFromKotlin public static String getCameraId(androidx.camera.core.CameraInfo);
-    method public static androidx.camera.core.CameraSelector toCameraSelector(String);
+    method public static suspend inline Object? applyCamera2Interop(receiver androidx.camera.core.CameraControl, kotlin.jvm.functions.Function1<? super androidx.camera.camera2.interop.CameraControlCamera2Interop,kotlin.Unit> block, kotlin.coroutines.Continuation<? super kotlin.Unit>);
+    method public static inline com.google.common.util.concurrent.ListenableFuture<java.lang.Void> applyCamera2InteropAsync(receiver androidx.camera.core.CameraControl, kotlin.jvm.functions.Function1<? super androidx.camera.camera2.interop.CameraControlCamera2Interop,kotlin.Unit> block);
+    method public static inline androidx.camera.core.ImageCapture.Builder camera2Interop(receiver androidx.camera.core.ImageCapture.Builder, kotlin.jvm.functions.Function1<? super androidx.camera.camera2.interop.ImageCaptureCamera2Interop,kotlin.Unit> block);
+    method public static inline void camera2Interop(receiver androidx.camera.core.ImageCaptureScope, kotlin.jvm.functions.Function1<? super androidx.camera.camera2.interop.ImageCaptureCamera2Interop,kotlin.Unit> block);
+    method public static inline <B extends androidx.camera.core.UseCase.InteropConfigurable<B>> void camera2Interop(receiver androidx.camera.core.InteropConfigurableScope<? extends B>, kotlin.jvm.functions.Function1<? super androidx.camera.camera2.interop.UseCaseCamera2Interop,kotlin.Unit> block);
+    method public static inline androidx.camera.core.SessionConfig.Builder camera2Interop(receiver androidx.camera.core.SessionConfig.Builder, kotlin.jvm.functions.Function1<? super androidx.camera.camera2.interop.SessionConfigCamera2Interop,kotlin.Unit> block);
+    method public static inline void camera2Interop(receiver androidx.camera.core.SessionConfigScope, kotlin.jvm.functions.Function1<? super androidx.camera.camera2.interop.SessionConfigCamera2Interop,kotlin.Unit> block);
+    method public static inline <B extends androidx.camera.core.UseCase.InteropConfigurable<B>> B camera2Interop(receiver B, kotlin.jvm.functions.Function1<? super androidx.camera.camera2.interop.UseCaseCamera2Interop,kotlin.Unit> block);
+    method @InaccessibleFromKotlin public static android.hardware.camera2.CameraCharacteristics getCameraCharacteristics(receiver androidx.camera.core.CameraInfo);
+    method @InaccessibleFromKotlin public static String getCameraId(receiver androidx.camera.core.CameraInfo);
+    method public static androidx.camera.core.CameraSelector toCameraSelector(receiver String);
     property public static android.hardware.camera2.CameraCharacteristics androidx.camera.core.CameraInfo.cameraCharacteristics;
     property public static String androidx.camera.core.CameraInfo.cameraId;
   }

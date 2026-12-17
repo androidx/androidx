@@ -2,19 +2,19 @@
 package androidx.core.uwb.rxjava3 {
 
   public final class UwbClientSessionScopeRx {
-    method public static io.reactivex.rxjava3.core.Flowable<androidx.core.uwb.RangingResult> rangingResultsFlowable(androidx.core.uwb.UwbClientSessionScope, androidx.core.uwb.RangingParameters parameters);
-    method public static io.reactivex.rxjava3.core.Observable<androidx.core.uwb.RangingResult> rangingResultsObservable(androidx.core.uwb.UwbClientSessionScope, androidx.core.uwb.RangingParameters parameters);
+    method public static io.reactivex.rxjava3.core.Flowable<androidx.core.uwb.RangingResult> rangingResultsFlowable(receiver androidx.core.uwb.UwbClientSessionScope, androidx.core.uwb.RangingParameters parameters);
+    method public static io.reactivex.rxjava3.core.Observable<androidx.core.uwb.RangingResult> rangingResultsObservable(receiver androidx.core.uwb.UwbClientSessionScope, androidx.core.uwb.RangingParameters parameters);
   }
 
   public final class UwbControllerSessionScopeRx {
-    method public static io.reactivex.rxjava3.core.Single<kotlin.Unit> addControleeSingle(androidx.core.uwb.UwbControllerSessionScope, androidx.core.uwb.UwbAddress address);
-    method public static io.reactivex.rxjava3.core.Single<kotlin.Unit> removeControleeSingle(androidx.core.uwb.UwbControllerSessionScope, androidx.core.uwb.UwbAddress address);
+    method public static io.reactivex.rxjava3.core.Single<kotlin.Unit> addControleeSingle(receiver androidx.core.uwb.UwbControllerSessionScope, androidx.core.uwb.UwbAddress address);
+    method public static io.reactivex.rxjava3.core.Single<kotlin.Unit> removeControleeSingle(receiver androidx.core.uwb.UwbControllerSessionScope, androidx.core.uwb.UwbAddress address);
   }
 
   public final class UwbManagerRx {
-    method @Deprecated public static io.reactivex.rxjava3.core.Single<androidx.core.uwb.UwbClientSessionScope> clientSessionScopeSingle(androidx.core.uwb.UwbManager);
-    method public static io.reactivex.rxjava3.core.Single<androidx.core.uwb.UwbControleeSessionScope> controleeSessionScopeSingle(androidx.core.uwb.UwbManager);
-    method public static io.reactivex.rxjava3.core.Single<androidx.core.uwb.UwbControllerSessionScope> controllerSessionScopeSingle(androidx.core.uwb.UwbManager);
+    method @Deprecated public static io.reactivex.rxjava3.core.Single<androidx.core.uwb.UwbClientSessionScope> clientSessionScopeSingle(receiver androidx.core.uwb.UwbManager);
+    method public static io.reactivex.rxjava3.core.Single<androidx.core.uwb.UwbControleeSessionScope> controleeSessionScopeSingle(receiver androidx.core.uwb.UwbManager);
+    method public static io.reactivex.rxjava3.core.Single<androidx.core.uwb.UwbControllerSessionScope> controllerSessionScopeSingle(receiver androidx.core.uwb.UwbManager);
   }
 
 }

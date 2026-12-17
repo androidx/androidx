@@ -7,7 +7,7 @@ package androidx.datastore.core {
   }
 
   public final class CloseableKt {
-    method public static inline <T extends androidx.datastore.core.Closeable, R> R use(T, kotlin.jvm.functions.Function1<? super T,? extends R> block);
+    method public static inline <T extends androidx.datastore.core.Closeable, R> R use(receiver T, kotlin.jvm.functions.Function1<? super T,? extends R> block);
   }
 
   public final class CorruptionException extends java.io.IOException {
@@ -64,7 +64,7 @@ package androidx.datastore.core {
   }
 
   public final class DeviceProtectedDataStoreFile {
-    method @RequiresApi(android.os.Build.VERSION_CODES.N) public static java.io.File deviceProtectedDataStoreFile(android.content.Context, String fileName);
+    method @RequiresApi(android.os.Build.VERSION_CODES.N) public static java.io.File deviceProtectedDataStoreFile(receiver android.content.Context, String fileName);
   }
 
   public final class FileStorage<T> implements androidx.datastore.core.Storage<T> {
@@ -127,8 +127,8 @@ package androidx.datastore.core {
   }
 
   public final class StorageConnectionKt {
-    method public static suspend <T> Object? readData(androidx.datastore.core.StorageConnection<T>, kotlin.coroutines.Continuation<? super T>);
-    method public static suspend <T> Object? writeData(androidx.datastore.core.StorageConnection<T>, T value, kotlin.coroutines.Continuation<? super kotlin.Unit>);
+    method public static suspend <T> Object? readData(receiver androidx.datastore.core.StorageConnection<T>, kotlin.coroutines.Continuation<? super T>);
+    method public static suspend <T> Object? writeData(receiver androidx.datastore.core.StorageConnection<T>, T value, kotlin.coroutines.Continuation<? super kotlin.Unit>);
   }
 
   public interface WriteScope<T> extends androidx.datastore.core.ReadScope<T> {
