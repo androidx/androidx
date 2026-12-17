@@ -303,7 +303,18 @@ constructor(initialAnchorItemIndex: Int = -1, initialAnchorItemScrollOffset: Int
         /** The default [Saver] implementation for [TransformingLazyColumnState]. */
         internal val Saver =
             listSaver<TransformingLazyColumnState, Int>(
-                save = { listOf(it.anchorItemIndex, it.anchorItemScrollOffset) },
+                save = {
+                    // When measured and pinned at the start, save (-1, 0) so restore re-triggers
+                    // OffsetToTriggerInitialPin instead of reusing a stale center-anchor pixel
+                    // offset (e.g. after density/font changes). Require
+                    // lastMeasuredAnchorItemHeight >= 0 to exclude unmeasured initial states and
+                    // pending requestScrollToItem targets whose canScrollBackward is still stale.
+                    if (it.lastMeasuredAnchorItemHeight >= 0 && !it.canScrollBackward) {
+                        listOf(-1, 0)
+                    } else {
+                        listOf(it.anchorItemIndex, it.anchorItemScrollOffset)
+                    }
+                },
                 restore = {
                     TransformingLazyColumnState(
                         initialAnchorItemIndex = it[0],

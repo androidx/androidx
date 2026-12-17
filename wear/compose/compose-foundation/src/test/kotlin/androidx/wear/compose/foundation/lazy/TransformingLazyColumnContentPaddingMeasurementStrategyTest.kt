@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState.Companion.OffsetToTriggerInitialPin
 import androidx.wear.compose.foundation.lazy.layout.LazyLayoutItemAnimator
 import androidx.wear.compose.foundation.lazy.layout.LazyLayoutKeyIndexMap
 import com.google.common.truth.Truth.assertThat
@@ -2515,6 +2516,28 @@ class TransformingLazyColumnContentPaddingMeasurementStrategyTest {
         assertThat(scrolledBoundItem.offset).isEqualTo(baselineBoundItem.offset - 10)
         scrolled.assertContiguousVisibleItems()
         scrolled.checkLayoutIsCorrect()
+    }
+
+    @Test
+    fun singleOverflowingTransformedItem_initialPin_staysScrollableAndPinnedToStart() {
+        val asymmetricStrategy = measurementStrategy(PaddingValues(top = 10.dp, bottom = 35.dp))
+        val result =
+            asymmetricStrategy.measure(
+                itemHeights = listOf(70),
+                transformedHeight = { measuredHeight, progress ->
+                    if (progress.topOffsetFraction >= 1f || progress.bottomOffsetFraction <= 0f) {
+                        (measuredHeight * 0.7f).roundToInt()
+                    } else {
+                        measuredHeight
+                    }
+                },
+                verticalArrangement = Arrangement.Center,
+                anchorItemScrollOffset = OffsetToTriggerInitialPin,
+            )
+
+        assertThat(result.canScrollBackward).isFalse()
+        assertThat(result.canScrollForward).isTrue()
+        assertThat(result.visibleItems.single().offset).isEqualTo(10)
     }
 
     private fun TransformingLazyColumnMeasureResult.assertContiguousVisibleItems(

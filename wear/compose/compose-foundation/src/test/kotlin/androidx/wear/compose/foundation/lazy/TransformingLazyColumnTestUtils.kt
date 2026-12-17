@@ -76,6 +76,9 @@ internal fun createTestMeasureResult(
     canScrollBackward: Boolean = false,
     reverseLayout: Boolean = false,
     alignmentLines: Map<AlignmentLine, Int> = emptyMap(),
+    anchorItemIndex: Int = 0,
+    anchorItemScrollOffset: Int = 0,
+    lastMeasuredItemHeight: Int = 0,
     onPlaceChildren: () -> Unit = {},
 ): TransformingLazyColumnMeasureResult =
     TransformingLazyColumnMeasureResult(
@@ -89,10 +92,10 @@ internal fun createTestMeasureResult(
                     onPlaceChildren()
                 }
             },
-        anchorItemKey = 0,
-        anchorItemIndex = 0,
-        anchorItemScrollOffset = 0,
-        lastMeasuredItemHeight = 0,
+        anchorItemKey = anchorItemIndex,
+        anchorItemIndex = anchorItemIndex,
+        anchorItemScrollOffset = anchorItemScrollOffset,
+        lastMeasuredItemHeight = lastMeasuredItemHeight,
         coroutineScope = CoroutineScope(context = EmptyCoroutineContext),
         visibleItems = visibleItems,
         positionedItems = visibleItems,

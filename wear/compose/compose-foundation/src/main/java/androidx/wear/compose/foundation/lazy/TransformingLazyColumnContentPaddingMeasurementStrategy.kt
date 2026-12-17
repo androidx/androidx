@@ -284,6 +284,11 @@ internal class TransformingLazyColumnContentPaddingMeasurementStrategy(
 
         fun fitsScreen(): Boolean =
             with(visibleItems) {
+                // Skip offscreen items (e.g. a 1-item list at OffsetToTriggerInitialPin) so
+                // offscreen transformedHeight scaling cannot falsely satisfy fitsScreen().
+                if (first().offset > maxHeight || last().offset + last().transformedHeight < 0) {
+                    return false
+                }
                 val totalHeight =
                     fastSumBy { it.transformedHeight } +
                         itemSpacing * (itemsCount - 1) +

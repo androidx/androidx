@@ -20,23 +20,28 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.test.filters.MediumTest
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState.Companion.OffsetToTriggerInitialPin
 import com.google.common.truth.Truth.assertThat
@@ -575,6 +580,63 @@ class TransformingLazyColumnStateTest {
         restorationTester.emulateSavedInstanceStateRestore()
 
         assertPinnedToStart()
+    }
+
+    @Test
+    fun stateRestoration_atStart_withIncreasedDensityAndFontScale_staysPinnedToStart(
+        @TestParameter reverseLayout: Boolean
+    ) {
+        val restorationTester = StateRestorationTester(rule)
+        var currentDensity = Density(density = 2f, fontScale = 1f)
+        lateinit var state: TransformingLazyColumnState
+
+        restorationTester.setContent {
+            CompositionLocalProvider(LocalDensity provides currentDensity) {
+                state = rememberTransformingLazyColumnState()
+                with(currentDensity) {
+                    TransformingLazyColumn(
+                        modifier = Modifier.requiredHeight(300.toDp()),
+                        state = state,
+                        contentPadding = PaddingValues(top = 30.dp, bottom = 20.dp),
+                        reverseLayout = reverseLayout,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        items(10) {
+                            val itemHeight = 20.dp + 12.sp.toDp()
+                            Spacer(modifier = Modifier.requiredHeight(itemHeight))
+                        }
+                    }
+                }
+            }
+        }
+
+        val expectedInitialBeforePadding = if (reverseLayout) 40 else 60
+        val initialState = rule.runOnIdle {
+            assertThat(state.layoutInfo.reverseLayout).isEqualTo(reverseLayout)
+            assertThat(state.canScrollBackward).isFalse()
+            assertThat(state.anchorItemIndex).isGreaterThan(0)
+            assertThat(state.layoutInfo.beforeContentPadding)
+                .isEqualTo(expectedInitialBeforePadding)
+            assertThat(state.layoutInfo.visibleItems.first().index).isEqualTo(0)
+            assertThat(state.layoutInfo.visibleItems.first().offset)
+                .isEqualTo(expectedInitialBeforePadding)
+            state
+        }
+
+        currentDensity = Density(density = 2.5f, fontScale = 1.24f)
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        val expectedRestoredBeforePadding = if (reverseLayout) 50 else 75
+        rule.runOnIdle {
+            assertThat(state).isNotSameInstanceAs(initialState)
+            assertThat(state.layoutInfo.reverseLayout).isEqualTo(reverseLayout)
+            assertThat(state.canScrollBackward).isFalse()
+            assertThat(state.layoutInfo.beforeContentPadding)
+                .isEqualTo(expectedRestoredBeforePadding)
+            assertThat(state.layoutInfo.visibleItems.first().index).isEqualTo(0)
+            assertThat(state.layoutInfo.visibleItems.first().offset)
+                .isEqualTo(expectedRestoredBeforePadding)
+        }
     }
 
     private fun setupLazyColumn(itemsCount: Int, itemsPerPage: Int): TransformingLazyColumnState {
