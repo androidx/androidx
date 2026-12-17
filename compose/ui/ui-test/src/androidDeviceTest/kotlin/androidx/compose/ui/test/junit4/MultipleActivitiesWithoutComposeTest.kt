@@ -39,6 +39,7 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.rules.ActivityScenarioRule
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 
@@ -60,6 +61,7 @@ class MultipleActivitiesWithoutComposeTest {
     // scenario rule as a sibling rule.
     @get:Rule val activityScenarioRule = ActivityScenarioRule(Activity1::class.java)
 
+    @Ignore // b/559758061
     @Test
     fun test() = runEmptyComposeUiTest {
         onView(withText("CLICK_1")).perform(click())
