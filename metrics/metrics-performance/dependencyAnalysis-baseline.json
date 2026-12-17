@@ -7,55 +7,6 @@
         "identifier": "androidx.collection:collection"
       },
       "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test.espresso:espresso-contrib"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test.espresso:espresso-core"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "com.google.truth:truth"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":internal-testutils-common"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":internal-testutils-espresso"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":internal-testutils-runtime"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":navigation:navigation-fragment-ktx"
-      },
-      "fromConfiguration": "androidTestImplementation"
     }
   ]
 }

@@ -7,20 +7,6 @@
         "identifier": "androidx.vectordrawable:vectordrawable-animated"
       },
       "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":internal-testutils-common"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":internal-testutils-espresso"
-      },
-      "fromConfiguration": "androidTestImplementation"
     }
   ]
 }

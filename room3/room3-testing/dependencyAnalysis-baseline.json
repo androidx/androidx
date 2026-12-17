@@ -11,13 +11,6 @@
     {
       "coordinates": {
         "type": "project",
-        "identifier": ":kruth:kruth"
-      },
-      "fromConfiguration": "commonTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
         "identifier": ":room3:room3-common"
       },
       "fromConfiguration": "commonMainApi"

@@ -7,20 +7,6 @@
         "identifier": "androidx.lifecycle:lifecycle-runtime"
       },
       "fromConfiguration": "androidMainImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.mockito.kotlin:mockito-kotlin"
-      },
-      "fromConfiguration": "androidHostTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.mockito:mockito-core"
-      },
-      "fromConfiguration": "androidHostTestImplementation"
     }
   ]
 }

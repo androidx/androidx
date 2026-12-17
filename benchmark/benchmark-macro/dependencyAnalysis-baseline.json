@@ -7,20 +7,6 @@
         "identifier": "androidx.test.ext:junit"
       },
       "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test:rules"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":internal-testutils-ktx"
-      },
-      "fromConfiguration": "androidTestImplementation"
     }
   ]
 }

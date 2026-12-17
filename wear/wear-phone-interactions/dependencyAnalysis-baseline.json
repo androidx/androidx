@@ -4,13 +4,6 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "wear-sdk.jar"
-      },
-      "fromConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
         "identifier": "androidx.core:core"
       },
       "fromConfiguration": "api"

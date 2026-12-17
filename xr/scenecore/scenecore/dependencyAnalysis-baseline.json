@@ -3,20 +3,6 @@
   "dependencyAdvice": [
     {
       "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test.ext:truth"
-      },
-      "fromConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test:rules"
-      },
-      "fromConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
         "type": "project",
         "identifier": ":xr:scenecore:scenecore-spatial-core"
       },

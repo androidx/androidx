@@ -1,12 +1,4 @@
 {
   "projectPath": ":sharetarget:sharetarget",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test:rules"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

@@ -1,12 +1,4 @@
 {
   "projectPath": ":xr:projected:projected-binding",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test.ext:junit"
-      },
-      "fromConfiguration": "testImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

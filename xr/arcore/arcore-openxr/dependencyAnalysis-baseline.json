@@ -1,33 +1,4 @@
 {
   "projectPath": ":xr:arcore:arcore-openxr",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":kruth:kruth"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":kruth:kruth"
-      },
-      "fromConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":xr:arcore:arcore-testing"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":xr:arcore:arcore-testing"
-      },
-      "fromConfiguration": "testImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

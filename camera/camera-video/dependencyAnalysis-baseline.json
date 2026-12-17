@@ -7,13 +7,6 @@
         "identifier": "androidx.media3:media3-container"
       },
       "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.mockito.kotlin:mockito-kotlin"
-      },
-      "fromConfiguration": "androidTestImplementation"
     }
   ]
 }

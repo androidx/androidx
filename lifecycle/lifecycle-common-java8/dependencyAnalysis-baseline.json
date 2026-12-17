@@ -10,13 +10,6 @@
     },
     {
       "coordinates": {
-        "type": "module",
-        "identifier": "org.mockito:mockito-core"
-      },
-      "fromConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
         "type": "project",
         "identifier": ":lifecycle:lifecycle-common"
       },

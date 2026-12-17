@@ -1,12 +1,4 @@
 {
   "projectPath": ":room3:room3-guava",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "com.google.truth:truth"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

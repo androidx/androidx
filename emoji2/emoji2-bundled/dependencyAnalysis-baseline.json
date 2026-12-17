@@ -1,12 +1,4 @@
 {
   "projectPath": ":emoji2:emoji2-bundled",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test.espresso:espresso-core"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

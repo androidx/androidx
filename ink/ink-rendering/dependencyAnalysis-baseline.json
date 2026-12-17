@@ -1,33 +1,4 @@
 {
   "projectPath": ":ink:ink-rendering",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test:rules"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "com.google.testparameterinjector:test-parameter-injector"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "com.google.truth:truth"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":kruth:kruth"
-      },
-      "fromConfiguration": "commonTestImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

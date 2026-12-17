@@ -3,20 +3,6 @@
   "dependencyAdvice": [
     {
       "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test:rules"
-      },
-      "fromConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "org.mockito.kotlin:mockito-kotlin"
-      },
-      "fromConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
         "type": "project",
         "identifier": ":xr:arcore:arcore-openxr"
       },
@@ -28,13 +14,6 @@
         "identifier": ":xr:arcore:arcore-play-services"
       },
       "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":xr:runtime:runtime-testing"
-      },
-      "fromConfiguration": "testImplementation"
     }
   ]
 }

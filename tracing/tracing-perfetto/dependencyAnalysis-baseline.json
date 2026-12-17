@@ -1,12 +1,4 @@
 {
   "projectPath": ":tracing:tracing-perfetto",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":tracing:tracing-perfetto-binary"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

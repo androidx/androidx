@@ -14,13 +14,6 @@
         "identifier": "androidx.lifecycle:lifecycle-viewmodel-ktx"
       },
       "fromConfiguration": "api"
-    },
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":paging:paging-testing"
-      },
-      "fromConfiguration": "androidTestImplementation"
     }
   ]
 }

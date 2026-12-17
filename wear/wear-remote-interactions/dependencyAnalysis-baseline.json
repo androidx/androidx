@@ -4,20 +4,6 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "wear-sdk.jar"
-      },
-      "fromConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test:rules"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
         "identifier": "com.google.android.gms:play-services-basement"
       },
       "fromConfiguration": "implementation"

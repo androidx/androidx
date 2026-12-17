@@ -1,12 +1,4 @@
 {
   "projectPath": ":benchmark:benchmark-junit4",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "project",
-        "identifier": ":internal-testutils-ktx"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

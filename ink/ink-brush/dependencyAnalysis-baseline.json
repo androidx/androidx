@@ -1,19 +1,4 @@
 {
   "projectPath": ":ink:ink-brush",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test.espresso:espresso-core"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.test:rules"
-      },
-      "fromConfiguration": "androidDeviceTestImplementation"
-    }
-  ]
+  "dependencyAdvice": []
 }
