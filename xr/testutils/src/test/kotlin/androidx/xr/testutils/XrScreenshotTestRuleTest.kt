@@ -20,9 +20,11 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Rect
 import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.screenshot.matchers.MSSIMMatcher
 import androidx.test.screenshot.matchers.PixelPerfectMatcher
@@ -34,6 +36,8 @@ import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import org.junit.After
 import org.junit.AssumptionViolatedException
@@ -341,7 +345,7 @@ class XrScreenshotTestRuleTest {
     }
 
     @Test
-    fun cropForeground_cropsToNonBlackForeground() {
+    fun trimUniformBackground_trimsToNonBlackContent() {
         val width = 400
         val height = 300
         val pixels = IntArray(width * height) { Color.BLACK }
@@ -351,14 +355,14 @@ class XrScreenshotTestRuleTest {
             }
         }
         val source = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
-        val result = cropForeground(source)
+        val result = source.trimUniformBackground()
         assertEquals(100, result.width)
         assertEquals(80, result.height)
         assertEquals(Color.GREEN, result.getPixel(50, 40))
     }
 
     @Test
-    fun cropForeground_withPadding_preservesMargin() {
+    fun trimUniformBackground_withPadding_preservesMargin() {
         val width = 400
         val height = 300
         val pixels = IntArray(width * height) { Color.BLACK }
@@ -368,7 +372,7 @@ class XrScreenshotTestRuleTest {
             }
         }
         val source = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
-        val result = cropForeground(source, padding = 10)
+        val result = source.trimUniformBackground(padding = 10)
         assertEquals(120, result.width)
         assertEquals(100, result.height)
         assertEquals(Color.BLACK, result.getPixel(2, 2))
@@ -376,7 +380,7 @@ class XrScreenshotTestRuleTest {
     }
 
     @Test
-    fun cropForeground_customBackgroundColor_cropsNonBackgroundContent() {
+    fun trimUniformBackground_customBackgroundColor_trimsNonBackgroundContent() {
         val width = 300
         val height = 200
         val pixels = IntArray(width * height) { Color.BLUE }
@@ -386,25 +390,127 @@ class XrScreenshotTestRuleTest {
             }
         }
         val source = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
-        val result = cropForeground(source, backgroundColor = Color.BLUE)
+        val result = source.trimUniformBackground(backgroundColor = Color.BLUE)
         assertEquals(100, result.width)
         assertEquals(70, result.height)
         assertEquals(Color.RED, result.getPixel(50, 35))
     }
 
     @Test
-    fun cropForeground_allBackground_returnsSourceBitmap() {
+    fun trimUniformBackground_allBackground_returnsSourceWithoutRecycling() {
         val width = 100
         val height = 100
         val pixels = IntArray(width * height) { Color.BLACK }
         val source = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
-        val result = cropForeground(source)
-        assertEquals(100, result.width)
-        assertEquals(100, result.height)
+        val result = source.trimUniformBackground()
+        assertSame(source, result)
+        assertFalse(source.isRecycled)
     }
 
     @Test
-    fun spatialScene_crop_cropsForegroundOfEntireScene() {
+    fun trimUniformBackground_doesNotRecycleSource() {
+        val source = createBitmapWithGreenRect()
+        val result = source.trimUniformBackground(padding = 4)
+        assertFalse(source.isRecycled)
+        assertFalse(result.isRecycled)
+        assertEquals(Color.GREEN, result.getPixel(14, 14))
+    }
+
+    @Test
+    fun crop_clampsToBitmapWithoutRecyclingSource() {
+        val source = createBitmapWithGreenRect()
+        val result = source.crop(Rect(30, 30, 80, 80))
+        assertFalse(source.isRecycled)
+        // Clamped from Rect(30, 30, 80, 80) to Rect(30, 30, 50, 50).
+        assertEquals(20, result.width)
+        assertEquals(20, result.height)
+        assertEquals(Color.GREEN, result.getPixel(5, 5))
+        assertEquals(Color.BLACK, result.getPixel(15, 15))
+    }
+
+    @Test
+    fun crop_nonOverlappingBounds_throwsWithoutRecyclingSource() {
+        val source = createBitmapWithGreenRect()
+        assertFailsWith<IllegalArgumentException> { source.crop(Rect(100, 100, 120, 120)) }
+        assertFalse(source.isRecycled)
+    }
+
+    @Test
+    fun cropHelpers_negativePadding_throwIllegalArgumentException() {
+        val source = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+        val node = SnapshotXrSpace(name = "node")
+        assertFailsWith<IllegalArgumentException> { source.trimUniformBackground(padding = -1) }
+        assertFalse(source.isRecycled)
+        assertFailsWith<IllegalArgumentException> { node.crop(source, padding = -1) }
+        assertFalse(source.isRecycled)
+    }
+
+    @Test
+    fun crop_fullBoundsOnMutableBitmap_returnsSourceWithoutRecycling() {
+        val source = Bitmap.createBitmap(50, 50, Bitmap.Config.ARGB_8888)
+        assertTrue(source.isMutable)
+        val exactResult = source.crop(Rect(0, 0, 50, 50))
+        assertSame(source, exactResult)
+        assertFalse(source.isRecycled)
+
+        val oversizedResult = source.crop(Rect(-10, -10, 80, 80))
+        assertSame(source, oversizedResult)
+        assertFalse(source.isRecycled)
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun crop_fullBoundsOnHardwareBitmap_returnsReadableSoftwareCopy() {
+        val hardware =
+            createBitmapWithGreenRect().copy(Bitmap.Config.HARDWARE, /* isMutable= */ false)
+        val exactResult = hardware.crop(Rect(0, 0, hardware.width, hardware.height))
+        assertNotSame(hardware, exactResult)
+        assertEquals(Bitmap.Config.ARGB_8888, exactResult.config)
+        assertEquals(Color.GREEN, exactResult.getPixel(20, 20))
+        assertFalse(hardware.isRecycled)
+    }
+
+    @Test
+    fun crop_emptyOrInvertedBounds_throwsWithoutRecyclingSource() {
+        val source = createBitmapWithGreenRect()
+        val emptyError =
+            assertFailsWith<IllegalArgumentException> { source.crop(Rect(10, 10, 10, 20)) }
+        assertTrue(emptyError.message?.contains("non-empty") == true)
+        assertFalse(source.isRecycled)
+
+        val invertedError =
+            assertFailsWith<IllegalArgumentException> { source.crop(Rect(20, 10, 10, 20)) }
+        assertTrue(invertedError.message?.contains("non-empty") == true)
+        assertFalse(source.isRecycled)
+    }
+
+    @Test
+    fun captureHelpers_negativePadding_throwBeforeCapturing() {
+        val node = SnapshotXrSpace(name = "node")
+
+        assertFailsWith<IllegalArgumentException> { node.captureToBitmap(padding = -1) }
+        assertFailsWith<IllegalArgumentException> {
+            captureSceneToBitmap(node = node, padding = -1)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            captureSceneToBitmap(nodeSelector = { null }, padding = -1)
+        }
+    }
+
+    /** Creates a 50x50 black [Bitmap] with a green square spanning `[10, 40)` on both axes. */
+    private fun createBitmapWithGreenRect(): Bitmap {
+        val size = 50
+        val pixels = IntArray(size * size) { Color.BLACK }
+        for (y in 10 until 40) {
+            for (x in 10 until 40) {
+                pixels[y * size + x] = Color.GREEN
+            }
+        }
+        return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
+    }
+
+    @Test
+    fun trimUniformBackground_matchesNodeCropWithoutSurfaceBounds() {
         val width = 500
         val height = 400
         val pixels = IntArray(width * height) { Color.BLACK }
@@ -426,9 +532,8 @@ class XrScreenshotTestRuleTest {
             )
         val taskRoot = SnapshotXrSpace(name = "space-root-task-1", id = 1)
         taskRoot.addChild(gltfNode)
-        val scene = SnapshotXrScene(listOf(taskRoot))
 
-        val sceneCropped = scene.crop(source)
+        val sceneCropped = source.trimUniformBackground()
         val nodeCropped = gltfNode.crop(source)
         assertEquals(200, sceneCropped.width)
         assertEquals(150, sceneCropped.height)

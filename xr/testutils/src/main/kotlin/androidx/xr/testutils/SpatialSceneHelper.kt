@@ -22,7 +22,6 @@ package androidx.xr.testutils
 import android.app.Activity
 import android.app.UiAutomation
 import android.graphics.Bitmap
-import android.graphics.Rect
 import android.os.Looper
 import androidx.annotation.VisibleForTesting
 import androidx.test.platform.app.InstrumentationRegistry
@@ -307,42 +306,36 @@ public fun waitForSettledSpatialTask(
 }
 
 /**
- * Captures the 3D XR compositor output via [UiAutomation.takeScreenshot], waits for consecutive
- * compositor frames to stabilize, converts hardware-backed bitmaps to [Bitmap.Config.ARGB_8888],
- * optionally crops to [cropBounds] (or automatically crops out the empty background when [autoCrop]
- * is true and [cropBounds] is null), and returns the resulting [Bitmap] for assertion with
+ * Captures the settled 3D XR compositor output as a full uncropped software-backed
+ * [Bitmap.Config.ARGB_8888] [Bitmap] for assertion with
  * `androidx.test.screenshot.assertAgainstGolden`.
+ *
+ * Waits for consecutive compositor frames to stabilize via [UiAutomation.takeScreenshot] and
+ * converts hardware-backed bitmaps to [Bitmap.Config.ARGB_8888]. Standard Android 2D
+ * `View.drawToBitmap()` or `SemanticsNodeInteraction.captureToImage()` only captures flat 2D window
+ * surfaces and excludes 3D `GltfModelEntity`, `SurfaceEntity`, `SpatialEnvironment` skyboxes, and
+ * 3D spatial relationships rendered by SpaceFlinger/Impress. Use this helper after
+ * [waitForSettledSpatialTask] or [waitForSpatialTask] for the scene graph to settle.
+ *
+ * Compose with [Bitmap.crop] or [Bitmap.trimUniformBackground] to narrow the captured frame:
+ * ```
+ * captureSceneToBitmap().crop(bounds)
+ * captureSceneToBitmap().trimUniformBackground(padding = 16)
+ * ```
  *
  * The caller owns the returned [Bitmap] (call [Bitmap.recycle] if releasing eagerly).
  *
- * Standard Android 2D `View.drawToBitmap()` or `SemanticsNodeInteraction.captureToImage()` only
- * captures flat 2D window surfaces and does not include 3D `GltfModelEntity`, `SurfaceEntity`,
- * `SpatialEnvironment` skyboxes, or 3D spatial relationships rendered by SpaceFlinger/Impress. Use
- * this helper after [waitForSettledSpatialTask] or [waitForSpatialTask] for the scene graph to
- * settle.
- *
- * @param cropBounds Optional [Rect] in screen pixel coordinates to crop the compositor screenshot.
- *   If null and [autoCrop] is true, the screenshot is automatically cropped to the rendered
- *   foreground content via [cropForeground].
- * @param padding Extra padding in pixels to preserve around the cropped foreground bounds when
- *   [cropBounds] is null and [autoCrop] is true.
- * @param autoCrop When true and [cropBounds] is null, automatically crops out the background. Set
- *   to false to retrieve the full uncropped compositor frame.
- * @param timeout Maximum duration to wait for consecutive frames to stabilize. If frames have not
- *   stabilized by then, the latest frame is returned and a warning is logged.
- * @param pollInterval Delay between successive compositor captures.
- * @param uiAutomation The [UiAutomation] instance used to capture the compositor frame.
- * @return A software-backed [Bitmap.Config.ARGB_8888] [Bitmap] owned by the caller.
- * @throws IllegalArgumentException if [cropBounds] does not overlap the screenshot.
- * @throws AssertionError if no screenshot could be captured within [timeout].
+ * @param timeout maximum duration to wait for consecutive frames to stabilize before returning the
+ *   latest frame with a logged warning
+ * @param pollInterval delay between successive compositor captures
+ * @param uiAutomation [UiAutomation] instance used to capture the compositor frame
+ * @return full uncropped software-backed [Bitmap.Config.ARGB_8888] [Bitmap] owned by the caller
+ * @throws AssertionError if no screenshot could be captured within [timeout]
  */
 @JvmOverloads
 public fun captureSceneToBitmap(
-    cropBounds: Rect? = null,
-    padding: Int = 0,
-    autoCrop: Boolean = true,
     timeout: Duration = 5.seconds,
-    pollInterval: Duration = 100.milliseconds,
+    pollInterval: Duration = DEFAULT_SCREENSHOT_POLL_INTERVAL,
     uiAutomation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation,
 ): Bitmap {
     if (Looper.myLooper() != Looper.getMainLooper()) {
@@ -352,8 +345,7 @@ public fun captureSceneToBitmap(
         uiAutomation = uiAutomation,
         maxWaitMs = max(MIN_SCREENSHOT_SCENE_SETTLE_WAIT_MS, timeout.inWholeMilliseconds),
     )
-    val settledBitmap = waitForSettledSoftwareScreenshot(uiAutomation, timeout, pollInterval)
-    return applyScreenshotCrop(settledBitmap, cropBounds, padding, autoCrop)
+    return waitForSettledSoftwareScreenshot(uiAutomation, timeout, pollInterval)
 }
 
 /**
@@ -362,23 +354,24 @@ public fun captureSceneToBitmap(
  *
  * Delegates to [SnapshotXrSpace.captureToBitmap].
  *
- * @param node Target [SnapshotXrSpace] (such as [SnapshotXrSpace.spatialTransform],
+ * @param node target [SnapshotXrSpace] (such as [SnapshotXrSpace.spatialTransform],
  *   [SnapshotXrSpace.activitySpaceRoot], or an individual window leash/panel node) whose rendered
- *   content should be cropped.
- * @param padding Extra padding in pixels to preserve around the cropped content bounds.
- * @param timeout Maximum duration to wait for consecutive frames to stabilize. If frames have not
- *   stabilized by then, the latest frame is returned and a warning is logged.
- * @param pollInterval Delay between successive compositor captures.
- * @param uiAutomation The [UiAutomation] instance used to capture the compositor frame.
- * @return A cropped software-backed [Bitmap.Config.ARGB_8888] [Bitmap] owned by the caller.
- * @throws AssertionError if no screenshot could be captured within [timeout].
+ *   content should be cropped
+ * @param padding extra padding in pixels preserved around the cropped content bounds
+ * @param timeout maximum duration to wait for consecutive frames to stabilize before returning the
+ *   latest frame with a logged warning
+ * @param pollInterval delay between successive compositor captures
+ * @param uiAutomation [UiAutomation] instance used to capture the compositor frame
+ * @return cropped software-backed [Bitmap.Config.ARGB_8888] [Bitmap] owned by the caller
+ * @throws IllegalArgumentException if [padding] is negative
+ * @throws AssertionError if no screenshot could be captured within [timeout]
  */
 @JvmOverloads
 public fun captureSceneToBitmap(
     node: SnapshotXrSpace,
     padding: Int = 0,
     timeout: Duration = 5.seconds,
-    pollInterval: Duration = 100.milliseconds,
+    pollInterval: Duration = DEFAULT_SCREENSHOT_POLL_INTERVAL,
     uiAutomation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation,
 ): Bitmap =
     node.captureToBitmap(
@@ -393,24 +386,26 @@ public fun captureSceneToBitmap(
  * [nodeSelector], and automatically crops the screenshot to the rendered content of the selected
  * node.
  *
- * @param nodeSelector Selector invoked on the settled [SnapshotXrScene] to identify the target
- *   [SnapshotXrSpace] to crop.
- * @param padding Extra padding in pixels to preserve around the cropped content bounds.
- * @param timeout Maximum duration to wait for consecutive frames to stabilize.
- * @param pollInterval Delay between successive compositor captures.
- * @param uiAutomation The [UiAutomation] instance used to capture the compositor frame.
- * @return A cropped software-backed [Bitmap.Config.ARGB_8888] [Bitmap] owned by the caller.
- * @throws IllegalArgumentException if [nodeSelector] returns `null` for the captured scene.
- * @throws AssertionError if no screenshot could be captured within [timeout].
+ * @param nodeSelector selector invoked on the settled [SnapshotXrScene] to identify the target
+ *   [SnapshotXrSpace] to crop
+ * @param padding extra padding in pixels preserved around the cropped content bounds
+ * @param timeout maximum duration to wait for consecutive frames to stabilize
+ * @param pollInterval delay between successive compositor captures
+ * @param uiAutomation [UiAutomation] instance used to capture the compositor frame
+ * @return cropped software-backed [Bitmap.Config.ARGB_8888] [Bitmap] owned by the caller
+ * @throws IllegalArgumentException if [padding] is negative or [nodeSelector] returns `null` for
+ *   the captured scene
+ * @throws AssertionError if no screenshot could be captured within [timeout]
  */
 @JvmOverloads
 public fun captureSceneToBitmap(
     nodeSelector: (SnapshotXrScene) -> SnapshotXrSpace?,
     padding: Int = 0,
     timeout: Duration = 5.seconds,
-    pollInterval: Duration = 100.milliseconds,
+    pollInterval: Duration = DEFAULT_SCREENSHOT_POLL_INTERVAL,
     uiAutomation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation,
 ): Bitmap {
+    require(padding >= 0) { "padding must be non-negative, was $padding" }
     if (Looper.myLooper() != Looper.getMainLooper()) {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     }

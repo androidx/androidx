@@ -17,7 +17,6 @@
 package androidx.xr.testutils
 
 import android.graphics.Bitmap
-import android.graphics.Rect
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.test.ext.junit.rules.ActivityScenarioRule
@@ -376,31 +375,23 @@ internal constructor(
     }
 
     /**
-     * Captures the settled 3D compositor viewport as a software [Bitmap.Config.ARGB_8888] [Bitmap].
+     * Captures the settled full 3D compositor viewport as an uncropped software
+     * [Bitmap.Config.ARGB_8888] [Bitmap].
      *
      * * Waits for active window transitions on [activity] to settle and captures a stabilized
      *   compositor frame.
      * * Call [waitUntil] (or scene-inspection helpers such as [waitForSpatialScene]) beforehand to
      *   await asynchronous scene or environment state.
+     * * Compose with [Bitmap.crop] or [Bitmap.trimUniformBackground] to narrow the frame, for
+     *   example `captureToBitmap().trimUniformBackground(padding = 16)`.
      * * Must be called from the instrumentation thread while a test is running.
      *
-     * @param cropBounds explicit pixel rectangle to crop from the compositor viewport, or `null`
-     * @param padding extra padding in pixels preserved around cropped foreground bounds when
-     *   [cropBounds] is `null` and [autoCrop] is `true`
-     * @param autoCrop whether to crop out non-content background when [cropBounds] is `null`
-     * @return software-backed [Bitmap.Config.ARGB_8888] [Bitmap] owned by the caller (call
-     *   [Bitmap.recycle] if releasing eagerly)
-     * @throws IllegalArgumentException if [padding] is negative
+     * @return uncropped software-backed [Bitmap.Config.ARGB_8888] [Bitmap] owned by the caller
+     *   (call [Bitmap.recycle] if releasing eagerly)
      * @throws IllegalStateException if called from the main thread or when no test is running
      * @throws AssertionError if the scene or compositor frame fails to settle within timeout
      */
-    @JvmOverloads
-    public fun captureToBitmap(
-        cropBounds: Rect? = null,
-        padding: Int = 0,
-        autoCrop: Boolean = false,
-    ): Bitmap {
-        require(padding >= 0) { "padding must be non-negative, was $padding" }
+    public fun captureToBitmap(): Bitmap {
         check(Looper.myLooper() != Looper.getMainLooper()) {
             "captureToBitmap must be called from the instrumentation thread, not the main thread."
         }
@@ -411,10 +402,12 @@ internal constructor(
             requireFullSpace = false,
             timeout = DEFAULT_WAIT_TIMEOUT,
         )
-        return captureSceneToBitmap(
-            cropBounds = cropBounds,
-            padding = padding,
-            autoCrop = autoCrop,
+        // waitForSettledSpatialTask already polled the scene until the task settled, so capture the
+        // compositor frame directly instead of re-polling via captureSceneToBitmap.
+        return waitForSettledSoftwareScreenshot(
+            uiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation,
+            timeout = DEFAULT_WAIT_TIMEOUT,
+            pollInterval = DEFAULT_SCREENSHOT_POLL_INTERVAL,
         )
     }
 

@@ -63,7 +63,6 @@ import kotlin.coroutines.resume
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.max
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -402,7 +401,7 @@ private fun captureAndCropToComposeNode(
     task: SnapshotXrSpace,
     padding: Int,
 ): Bitmap {
-    val fullBitmap = captureSceneToBitmap(cropBounds = null, autoCrop = false)
+    val fullBitmap = captureSceneToBitmap()
     val cropped =
         try {
             cropToComposeNode(fullBitmap, semanticsInfo, task, padding)
@@ -539,17 +538,17 @@ private fun padAndCropSafely(
     tightBounds: Rect,
     padding: Int,
 ): Bitmap {
-    val safePadding = max(0, padding)
+    // Public callers validate `padding >= 0` before capturing.
     val finalBounds =
         Rect(
-            (tightBounds.left - safePadding).coerceAtLeast(0),
-            (tightBounds.top - safePadding).coerceAtLeast(0),
-            (tightBounds.right + safePadding).coerceAtMost(softwareBitmap.width),
-            (tightBounds.bottom + safePadding).coerceAtMost(softwareBitmap.height),
+            (tightBounds.left - padding).coerceAtLeast(0),
+            (tightBounds.top - padding).coerceAtLeast(0),
+            (tightBounds.right + padding).coerceAtMost(softwareBitmap.width),
+            (tightBounds.bottom + padding).coerceAtMost(softwareBitmap.height),
         )
     val cropped =
         try {
-            crop(softwareBitmap, finalBounds)
+            softwareBitmap.crop(finalBounds)
         } catch (t: Throwable) {
             if (softwareBitmap !== sourceBitmap && !softwareBitmap.isRecycled) {
                 softwareBitmap.recycle()
@@ -557,7 +556,7 @@ private fun padAndCropSafely(
             throw t
         }
     if (
-        cropped !== softwareBitmap && softwareBitmap !== sourceBitmap && !softwareBitmap.isRecycled
+        softwareBitmap !== sourceBitmap && cropped !== softwareBitmap && !softwareBitmap.isRecycled
     ) {
         softwareBitmap.recycle()
     }

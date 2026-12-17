@@ -611,7 +611,6 @@ class XrSessionRuleTest {
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 assertFailsWith<IllegalStateException> { rule.onMainThread {} }
                 assertFailsWith<IllegalStateException> { rule.captureToBitmap() }
-                assertFailsWith<IllegalArgumentException> { rule.captureToBitmap(padding = -1) }
             }
         }
     }
@@ -644,12 +643,6 @@ class XrSessionRuleTest {
         assertEquals(2, deviceState.headPoseResetCount)
         assertEquals("allow", deviceState.toastWindowMode)
         assertFailsWith<IllegalStateException> { rule.session }
-    }
-
-    @Test
-    fun captureToBitmap_rejectsNegativePaddingOffMainThread() {
-        val rule = createXrSessionRule()
-        assertFailsWith<IllegalArgumentException> { rule.captureToBitmap(padding = -1) }
     }
 
     @Test

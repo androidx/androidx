@@ -38,6 +38,7 @@ import androidx.xr.testutils.XrDeviceTest
 import androidx.xr.testutils.XrScreenshotTestRule
 import androidx.xr.testutils.assertAgainstGolden
 import androidx.xr.testutils.createXrSessionRule
+import androidx.xr.testutils.trimUniformBackground
 import androidx.xr.testutils.waitForSpatialTask
 import java.nio.file.Paths
 import kotlin.math.abs
@@ -190,7 +191,8 @@ class PanelCoordinateToPoseScreenshotTest {
         }
 
         sessionRule
-            .captureToBitmap(padding = CROP_PADDING_PX, autoCrop = true)
+            .captureToBitmap()
+            .trimUniformBackground(padding = CROP_PADDING_PX)
             .assertAgainstGolden(screenshotRule, goldenIdentifier)
     }
 

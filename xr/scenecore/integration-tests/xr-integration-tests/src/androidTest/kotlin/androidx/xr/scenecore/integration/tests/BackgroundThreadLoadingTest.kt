@@ -31,6 +31,7 @@ import androidx.xr.testutils.XrScreenshotTestRule
 import androidx.xr.testutils.assertAgainstGolden
 import androidx.xr.testutils.captureSpatialScene
 import androidx.xr.testutils.createXrSessionRule
+import androidx.xr.testutils.trimUniformBackground
 import androidx.xr.testutils.waitUntil
 import java.nio.file.Paths
 import org.junit.Before
@@ -93,7 +94,8 @@ class BackgroundThreadLoadingTest {
         }
         // GltfMaterialAndIblScreenshotTest renders the same scene from main-thread loads.
         sessionRule
-            .captureToBitmap(autoCrop = true)
+            .captureToBitmap()
+            .trimUniformBackground()
             .assertAgainstGolden(screenshotRule, "gltf_dragon_studio_lighting_ibl")
     }
 

@@ -66,6 +66,7 @@ import androidx.xr.testutils.XrDeviceTest
 import androidx.xr.testutils.XrScreenshotTestRule
 import androidx.xr.testutils.assertAgainstGolden
 import androidx.xr.testutils.filterSupportedPermissions
+import androidx.xr.testutils.trimUniformBackground
 import com.google.common.truth.Truth.assertThat
 import kotlin.math.abs
 import org.junit.Before
@@ -185,7 +186,8 @@ class RotateToLookAtUserScreenshotTest {
         }
 
         composeTestRule.sessionRule
-            .captureToBitmap(padding = 16, autoCrop = true)
+            .captureToBitmap()
+            .trimUniformBackground(padding = 16)
             .assertAgainstGolden(
                 composeTestRule.screenshotRule,
                 "compose_rotate_to_look_at_user_standard_and_billboard",
@@ -227,7 +229,8 @@ class RotateToLookAtUserScreenshotTest {
         }
 
         composeTestRule.sessionRule
-            .captureToBitmap(padding = 16, autoCrop = true)
+            .captureToBitmap()
+            .trimUniformBackground(padding = 16)
             .assertAgainstGolden(
                 composeTestRule.screenshotRule,
                 "compose_rotate_to_look_at_user_under_rolled_parent",

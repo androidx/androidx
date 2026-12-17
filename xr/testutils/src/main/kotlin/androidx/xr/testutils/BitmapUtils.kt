@@ -33,66 +33,66 @@ private const val TAG = "BitmapUtils"
 public const val DEFAULT_FOREGROUND_COLOR_TOLERANCE: Int = 48
 
 /**
- * Automatically detects the background color (from the frame corners) and crops [bitmap] to its
- * foreground content bounds (plus optional [padding]), removing the surrounding empty background.
+ * Trims the uniform background margins surrounding the rendered content of this [Bitmap], keeping
+ * [padding] extra pixels around the content bounds.
  *
- * This is particularly useful for capturing scenes containing 3D entities (such as GLTF models,
- * meshes, and particle systems) that do not have 2D surface bounds in CPM.
+ * Only removes the outer margins around an axis-aligned bounding box of all pixels that differ from
+ * the background color, so interior background gaps (for example between panels) and non-uniform
+ * backgrounds (such as skyboxes or passthrough) are preserved. When [backgroundColor] is `null`,
+ * the background color is detected by sampling the corner pixels.
  *
- * @param bitmap Source [Bitmap] from the XR compositor.
- * @param padding Extra padding in pixels to preserve around the cropped content bounds.
- * @param backgroundColor Optional explicit background color. If null, the background color is
- *   automatically detected by sampling the corner pixels.
- * @return A software-backed [Bitmap.Config.ARGB_8888] [Bitmap] containing the cropped foreground.
+ * Useful for capturing scenes containing 3D entities (such as glTF models, meshes, and particle
+ * systems) that do not have 2D surface bounds in CPM, for example:
+ * ```
+ * captureSceneToBitmap().trimUniformBackground(padding = 16)
+ * ```
+ *
+ * @param padding extra padding in pixels preserved around the content bounds
+ * @param backgroundColor explicit background color, or `null` to detect it from the corner pixels
+ * @return cropped [Bitmap], or this [Bitmap] directly (or a [Bitmap.Config.ARGB_8888] copy if
+ *   hardware-backed) if no content differs from the background or the padded bounds cover the whole
+ *   bitmap
+ * @throws IllegalArgumentException if [padding] is negative
  */
 @JvmOverloads
-public fun cropForeground(
-    bitmap: Bitmap,
+public fun Bitmap.trimUniformBackground(
     padding: Int = 0,
     backgroundColor: Int? = null,
 ): Bitmap {
-    val softwareBitmap = toSoftwareBitmap(bitmap)
-    val width = softwareBitmap.width
-    val height = softwareBitmap.height
-    val pixels = toPixelArray(softwareBitmap)
-    val bgColor = backgroundColor ?: detectBackgroundColor(pixels, width, height)
-    val fullBounds = Rect(0, 0, width, height)
-    val contentBounds =
-        findForegroundBounds(pixels, width, height, fullBounds, bgColor) ?: return softwareBitmap
-
-    val safePadding = max(0, padding)
-    val finalBounds =
-        Rect(
-            (contentBounds.left - safePadding).coerceAtLeast(0),
-            (contentBounds.top - safePadding).coerceAtLeast(0),
-            (contentBounds.right + safePadding).coerceAtMost(width),
-            (contentBounds.bottom + safePadding).coerceAtMost(height),
-        )
-
-    val cropped =
-        try {
-            crop(softwareBitmap, finalBounds)
-        } catch (t: Throwable) {
-            if (softwareBitmap !== bitmap && !softwareBitmap.isRecycled) {
-                softwareBitmap.recycle()
-            }
-            throw t
-        }
-    if (cropped !== softwareBitmap && softwareBitmap !== bitmap && !softwareBitmap.isRecycled) {
-        softwareBitmap.recycle()
+    require(padding >= 0) { "padding must be non-negative, was $padding" }
+    val softwareBitmap = toSoftwareBitmap(this)
+    return softwareBitmap.transformAndMaybeRecycle(recycleSource = softwareBitmap !== this) { sw ->
+        val width = sw.width
+        val height = sw.height
+        val pixels = toPixelArray(sw)
+        val bgColor = backgroundColor ?: detectBackgroundColor(pixels, width, height)
+        val contentBounds =
+            findForegroundBounds(pixels, width, height, Rect(0, 0, width, height), bgColor)
+                ?: return@transformAndMaybeRecycle sw
+        val paddedBounds =
+            Rect(
+                (contentBounds.left - padding).coerceAtLeast(0),
+                (contentBounds.top - padding).coerceAtLeast(0),
+                (contentBounds.right + padding).coerceAtMost(width),
+                (contentBounds.bottom + padding).coerceAtMost(height),
+            )
+        sw.crop(paddedBounds)
     }
-    return cropped
 }
 
 /**
- * Crops [bitmap] to [cropBounds]. If [cropBounds] extends outside the bounds of [bitmap], it is
- * clamped to the bitmap's dimensions.
+ * Crops this [Bitmap] to [cropBounds]. If [cropBounds] extends outside the bounds of this [Bitmap],
+ * it is clamped to the bitmap's dimensions.
+ *
+ * @param cropBounds non-empty pixel rectangle to keep
+ * @return cropped [Bitmap], or this [Bitmap] directly when [cropBounds] covers the whole bitmap (or
+ *   a [Bitmap.Config.ARGB_8888] copy when hardware-backed)
+ * @throws IllegalArgumentException if [cropBounds] is empty or does not overlap this [Bitmap]
  */
-public fun crop(bitmap: Bitmap, cropBounds: Rect): Bitmap {
-    val width = bitmap.width
-    val height = bitmap.height
+public fun Bitmap.crop(cropBounds: Rect): Bitmap {
+    require(!cropBounds.isEmpty) { "cropBounds $cropBounds must be non-empty" }
     val clamped = Rect(cropBounds)
-    require(clamped.intersect(0, 0, width, height)) {
+    require(clamped.intersect(0, 0, width, height) && !clamped.isEmpty) {
         "cropBounds $cropBounds does not overlap the ${width}x${height} screenshot"
     }
     if (clamped != cropBounds) {
@@ -101,7 +101,38 @@ public fun crop(bitmap: Bitmap, cropBounds: Rect): Bitmap {
             "cropBounds $cropBounds clamped to $clamped to fit the ${width}x${height} screenshot",
         )
     }
-    return Bitmap.createBitmap(bitmap, clamped.left, clamped.top, clamped.width(), clamped.height())
+    val softwareBitmap = toSoftwareBitmap(this)
+    if (
+        clamped.left == 0 && clamped.top == 0 && clamped.right == width && clamped.bottom == height
+    ) {
+        return softwareBitmap
+    }
+    return softwareBitmap.transformAndMaybeRecycle(recycleSource = softwareBitmap !== this) { sw ->
+        Bitmap.createBitmap(sw, clamped.left, clamped.top, clamped.width(), clamped.height())
+    }
+}
+
+/**
+ * Applies [transform] to this [Bitmap] and, when [recycleSource] is `true`, recycles this [Bitmap]
+ * once [transform] returns a different [Bitmap] or throws.
+ */
+internal inline fun Bitmap.transformAndMaybeRecycle(
+    recycleSource: Boolean,
+    transform: (Bitmap) -> Bitmap,
+): Bitmap {
+    val result =
+        try {
+            transform(this)
+        } catch (t: Throwable) {
+            if (recycleSource && !isRecycled) {
+                recycle()
+            }
+            throw t
+        }
+    if (recycleSource && result !== this && !isRecycled) {
+        recycle()
+    }
+    return result
 }
 
 /** Returns whether [bitmap] is backed by a GPU hardware buffer (`Bitmap.Config.HARDWARE`). */

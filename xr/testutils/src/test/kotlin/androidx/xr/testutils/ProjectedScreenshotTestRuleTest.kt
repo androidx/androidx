@@ -437,7 +437,7 @@ class ProjectedScreenshotTestRuleTest {
     }
 
     @Test
-    fun captureProjectedDisplayToBitmap_appliesCropBoundsAndAutoCrop() {
+    fun captureProjectedDisplayToBitmap_composesWithBitmapCropExtensions() {
         val timeSource = TestTimeSource()
         val width = 40
         val height = 30
@@ -453,41 +453,31 @@ class ProjectedScreenshotTestRuleTest {
         val dump =
             "Display 11529215047487655091 (Virtual display): displayName=\"ProjectionDisplay\""
 
-        val autoCropped =
+        val fullForTrim =
             captureProjectedDisplayToBitmap(
-                autoCrop = true,
-                padding = 2,
                 displayIdDumpProvider = { dump },
                 frameProvider = { makeFrame() },
                 sleeper = { ms -> timeSource += ms.milliseconds },
                 timeSource = timeSource,
             )
-        val explicitCropped =
+        val trimmed = fullForTrim.trimUniformBackground(padding = 2)
+        val fullForCrop =
             captureProjectedDisplayToBitmap(
-                cropBounds = Rect(15, 10, 25, 20),
                 displayIdDumpProvider = { dump },
                 frameProvider = { makeFrame() },
                 sleeper = { ms -> timeSource += ms.milliseconds },
                 timeSource = timeSource,
             )
-        assertEquals(14, autoCropped.width)
-        assertEquals(14, autoCropped.height)
-        assertEquals(Color.YELLOW, autoCropped.getPixel(7, 7))
+        val explicitCropped = fullForCrop.crop(Rect(15, 10, 25, 20))
+        assertFalse(fullForTrim.isRecycled)
+        assertEquals(14, trimmed.width)
+        assertEquals(14, trimmed.height)
+        assertEquals(Color.YELLOW, trimmed.getPixel(7, 7))
 
+        assertFalse(fullForCrop.isRecycled)
         assertEquals(10, explicitCropped.width)
         assertEquals(10, explicitCropped.height)
         assertEquals(Color.YELLOW, explicitCropped.getPixel(5, 5))
-    }
-
-    @Test
-    fun captureProjectedDisplayToBitmap_rejectsNegativePadding() {
-        assertFailsWith<IllegalArgumentException> {
-            captureProjectedDisplayToBitmap(
-                padding = -1,
-                displayIdDumpProvider = { "" },
-                frameProvider = { null },
-            )
-        }
     }
 
     @Test
