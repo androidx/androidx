@@ -96,8 +96,12 @@ internal object AnimationCoordinator {
 
     @Composable
     fun Looper() {
-        LaunchedEffect(running) {
-            if (running) {
+        // Snapshot running into a local val so the effect body always acts on the keyed
+        // composition-time value rather than racing with live mutations before recomposition
+        // (which could otherwise wedge the looper running or stall it permanently).
+        val isRunning = running
+        LaunchedEffect(isRunning) {
+            if (isRunning) {
                 // DO NOT check running in the while, since this may see changes that the
                 // LaunchedEffect misses. When running becomes false, this function will recompose
                 // and the LaunchedEffect will cancel the running coroutine anyway.
