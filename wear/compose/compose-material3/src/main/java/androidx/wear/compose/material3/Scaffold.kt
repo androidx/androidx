@@ -18,6 +18,8 @@ package androidx.wear.compose.material3
 
 import android.view.View
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
@@ -25,13 +27,17 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalView
+import androidx.wear.compose.foundation.LocalScreenIsActive
 import androidx.wear.compose.foundation.ScrollInfoProvider
 import kotlinx.coroutines.delay
 
 /**
  * Base state class for scaffold components ([AppScaffold], [ScreenScaffold],
  * [HorizontalPagerScaffold], and [VerticalPagerScaffold]) that coordinates [ScrollIndicator]
- * visibility and screen idling state.
+ * visibility, screen idling state, screen content/status bar registration, and parent scaling.
  */
 internal sealed class ScaffoldState {
     /** Whether the scroll indicator should be kept visible even when it's idle. */
@@ -43,8 +49,42 @@ internal sealed class ScaffoldState {
      */
     abstract val screenStage: State<ScreenStage>
 
+    /**
+     * The [ScaffoldState] a nested screen ([ScreenScaffold], [HorizontalPagerScaffold], or
+     * [VerticalPagerScaffold]) should inherit when this state is provided via [LocalScaffoldState],
+     * or `null` if the nested screen should create its own standalone [ScreenScaffoldState].
+     */
+    abstract val sharedStateForChildScreen: ScaffoldState?
+
+    /**
+     * Updates the scale factor applied to the enclosing app-level container (e.g., while a [Dialog]
+     * is displayed or being dismissed).
+     */
+    abstract fun updateParentScale(scale: Float)
+
     /** Updates [screenStage] based on active scroll progress and idling timeout. */
     @Composable abstract fun UpdateIdlingDetectorIfNeeded()
+
+    /**
+     * Registers an active screen content layer ([timeText] and [scrollInfoProvider]) with this
+     * scaffold state.
+     *
+     * Callers must pass stable [State] instances whose values update reactively across
+     * recompositions.
+     */
+    @Composable
+    abstract fun ScreenContentRegistration(
+        timeText: State<(@Composable () -> Unit)?>,
+        scrollInfoProvider: State<ScrollInfoProvider?>,
+    )
+
+    /**
+     * Registers an active status bar layer with this scaffold state.
+     *
+     * Callers must pass a remembered [ScaffoldStatusBarState] instance whose underlying states
+     * update reactively across recompositions.
+     */
+    @Composable abstract fun StatusBarRegistration(statusBarState: ScaffoldStatusBarState)
 }
 
 /**
@@ -69,18 +109,69 @@ internal class AppScaffoldState(
             appWindowView = appWindowView,
         )
 
+    private val _parentScale = mutableFloatStateOf(1f)
+
     /**
      * Represents the scale factor applied to the parent screen. This should be used when scaling is
      * needed for transitions or other animations affecting the parent.
      */
-    var parentScale = mutableFloatStateOf(1f)
+    val parentScale: FloatState
+        get() = _parentScale
 
     override val screenStage: State<ScreenStage>
         get() = screenContent.screenStage
 
+    override val sharedStateForChildScreen: ScaffoldState
+        get() = this
+
+    override fun updateParentScale(scale: Float) {
+        _parentScale.floatValue = scale
+    }
+
     @Composable
     override fun UpdateIdlingDetectorIfNeeded() {
         screenContent.UpdateIdlingDetectorIfNeeded()
+    }
+
+    @Composable
+    override fun ScreenContentRegistration(
+        timeText: State<(@Composable () -> Unit)?>,
+        scrollInfoProvider: State<ScrollInfoProvider?>,
+    ) {
+        if (LocalScreenIsActive.current) {
+            // Key on `this` so swapping to a different AppScaffoldState unregisters from the
+            // previous instance before registering with the new one.
+            DisposableEffect(this) {
+                val key = Any()
+                screenContent.addScreenContent(
+                    key = key,
+                    timeText = timeText,
+                    scrollInfoProvider = scrollInfoProvider,
+                )
+                onDispose { screenContent.removeScreenContent(key) }
+            }
+        }
+    }
+
+    @Composable
+    override fun StatusBarRegistration(statusBarState: ScaffoldStatusBarState) {
+        // Register showStatusBar into the shared screen stack to govern app-level status bar
+        // visibility across screens.
+        if (LocalScreenIsActive.current) {
+            val viewState = rememberUpdatedState(LocalView.current)
+
+            // Key on `this` so swapping to a different AppScaffoldState unregisters from the
+            // previous instance before registering with the new one.
+            DisposableEffect(this) {
+                val key = Any()
+                screenContent.addStatusBar(
+                    key = key,
+                    view = viewState,
+                    showStatusBar = statusBarState.showStatusBar,
+                )
+                onDispose { screenContent.removeStatusBar(key) }
+            }
+        }
     }
 }
 
@@ -95,11 +186,46 @@ internal class ScreenScaffoldState(private val scrollInfoProvider: State<ScrollI
     ScaffoldState() {
     override val screenStage: MutableState<ScreenStage> = mutableStateOf(ScreenStage.New)
 
+    override val sharedStateForChildScreen: ScaffoldState?
+        get() = null
+
+    override fun updateParentScale(scale: Float) {
+        // Standalone screens do not scale an enclosing app container.
+    }
+
     @Composable
     override fun UpdateIdlingDetectorIfNeeded() {
         UpdateIdlingDetectorIfNeeded(scrollInfoProvider.value, screenStage)
     }
+
+    @Composable
+    override fun ScreenContentRegistration(
+        timeText: State<(@Composable () -> Unit)?>,
+        scrollInfoProvider: State<ScrollInfoProvider?>,
+    ) {
+        // Standalone screens have no application-level time text or scroll-away coordination.
+    }
+
+    @Composable
+    override fun StatusBarRegistration(statusBarState: ScaffoldStatusBarState) {
+        // Standalone scaffolds do not own app-level status bar visibility, but their
+        // StatusBarCoordinatorModifierNode intercepts descendant Modifier.suppressStatusBar()
+        // nodes so they cannot fall back to standalone window orchestration on their own.
+        // Coordinate physical window suppression directly using isStandaloneSuppressed.
+        StandaloneStatusBarSuppression(isSuppressed = { statusBarState.isStandaloneSuppressed })
+    }
 }
+
+/**
+ * Returns the shared enclosing [ScaffoldState] if present (e.g. inside an [AppScaffold]), or
+ * creates and remembers a standalone [ScreenScaffoldState] for the current screen.
+ */
+@Composable
+internal fun resolveScaffoldState(
+    scrollInfoProviderState: State<ScrollInfoProvider?>
+): ScaffoldState =
+    LocalScaffoldState.current?.sharedStateForChildScreen
+        ?: remember(scrollInfoProviderState) { ScreenScaffoldState(scrollInfoProviderState) }
 
 @Composable
 internal fun UpdateIdlingDetectorIfNeeded(

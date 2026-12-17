@@ -1520,19 +1520,15 @@ public fun ScreenScaffold(
         )
     val showStatusBarState = statusBarState.showStatusBar
     val scrollInfoProviderState = rememberUpdatedState(scrollInfoProvider)
-    val scaffoldState =
-        LocalScaffoldState.current ?: remember { ScreenScaffoldState(scrollInfoProviderState) }
+    val scaffoldState = resolveScaffoldState(scrollInfoProviderState)
 
     scaffoldState.UpdateIdlingDetectorIfNeeded()
 
-    ScreenContentRegistration(
+    scaffoldState.ScreenContentRegistration(
         timeText = statusBarState.timeText,
         scrollInfoProvider = scrollInfoProviderState,
     )
-    ScaffoldStatusBarRegistration(
-        scaffoldState = scaffoldState,
-        statusBarState = statusBarState,
-    )
+    scaffoldState.StatusBarRegistration(statusBarState)
 
     // Resolve the system status bar top inset boundaries.
     // Keep baseInsets unconditional during composition so that showStatusBarState.value is not read
