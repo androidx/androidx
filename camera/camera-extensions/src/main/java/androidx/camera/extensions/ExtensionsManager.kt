@@ -34,6 +34,7 @@ import androidx.camera.core.DynamicRange
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureCapabilities
+import androidx.camera.core.Logger
 import androidx.camera.core.Preview
 import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraInfoInternal
@@ -48,8 +49,8 @@ import androidx.concurrent.futures.await
 import androidx.core.util.Preconditions
 import androidx.lifecycle.LifecycleOwner
 import com.google.common.util.concurrent.ListenableFuture
-import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
@@ -143,37 +144,51 @@ internal constructor(
                 return Futures.nonCancellationPropagating(existingDeinitFuture)
             }
 
-            // If initialization not yet attempted then deinit should succeed immediately.
+            // If initialization not yet attempted then deinit only needs to tear down any
+            // lingering fallback executor (for example, from an earlier failed attempt).
             val initFuture = sInitializeFuture
             if (initFuture == null) {
                 sExtensionsManager = null
-                return Futures.immediateFuture<Void>(null)
+                val executorDeinitFuture = shutdownFallbackInitExecutorLocked()
+                if (!executorDeinitFuture.isDone) {
+                    sDeinitializeFuture = executorDeinitFuture
+                }
+                return Futures.nonCancellationPropagating(executorDeinitFuture)
             }
 
             // Chain deinitialization asynchronously onto sInitializeFuture without blocking under
-            // EXTENSIONS_LOCK, avoiding a deadlock with async getOrCreateExtensionsManager().
+            // EXTENSIONS_LOCK, avoiding a deadlock with async getOrCreateExtensionsManager(), and
+            // wait for any fallback executor worker thread to terminate before resolving.
             val deinitFuture =
                 CallbackToFutureAdapter.getFuture {
                     completer: CallbackToFutureAdapter.Completer<Void> ->
                     initFuture.addListener(
                         {
-                            synchronized(EXTENSIONS_LOCK) {
-                                if (sInitializeFuture === initFuture) {
-                                    sInitializeFuture = null
-                                    sExtensionsManager = null
+                            val executorDeinitFuture =
+                                synchronized(EXTENSIONS_LOCK) {
+                                    if (sInitializeFuture === initFuture) {
+                                        sInitializeFuture = null
+                                        sExtensionsManager = null
+                                    }
+                                    shutdownFallbackInitExecutorLocked()
                                 }
-                            }
-                            try {
-                                initFuture.get()
-                            } catch (e: InterruptedException) {
-                                Thread.currentThread().interrupt()
-                                completer.setException(e)
-                                return@addListener
-                            } catch (t: Throwable) {
-                                completer.setException(t)
-                                return@addListener
-                            }
-                            completer.set(null)
+                            val initError =
+                                try {
+                                    Futures.getDone(initFuture)
+                                    null
+                                } catch (t: Throwable) {
+                                    t
+                                }
+                            executorDeinitFuture.addListener(
+                                {
+                                    if (initError != null) {
+                                        completer.setException(initError)
+                                    } else {
+                                        completer.set(null)
+                                    }
+                                },
+                                CameraXExecutors.directExecutor(),
+                            )
                         },
                         CameraXExecutors.directExecutor(),
                     )
@@ -398,6 +413,8 @@ internal constructor(
         CameraExtensionsInfos.from(cameraInfo)
 
     public companion object {
+        private const val TAG = "ExtensionsManager"
+
         private val STANDARD_EXTENSION_MODES =
             intArrayOf(
                 ExtensionMode.BOKEH,
@@ -406,18 +423,6 @@ internal constructor(
                 ExtensionMode.FACE_RETOUCH,
                 ExtensionMode.AUTO,
             )
-
-        // Dedicated single-thread executor keeps potentially stalling vendor extension IPC off the
-        // shared 2-thread IoExecutor used by ImageCapture and VideoCapture, and reclaims the thread
-        // when idle.
-        private val INIT_EXECUTOR: Executor by lazy {
-            ThreadPoolExecutor(1, 1, 30L, TimeUnit.SECONDS, LinkedBlockingQueue()) { runnable ->
-                    Thread(runnable, "${CameraXThreads.TAG}extensions_init").apply {
-                        isDaemon = true
-                    }
-                }
-                .apply { allowCoreThreadTimeOut(true) }
-        }
 
         // Singleton instance of the Extensions object
         private val EXTENSIONS_LOCK = Any()
@@ -429,6 +434,70 @@ internal constructor(
         private var sDeinitializeFuture: ListenableFuture<Void>? = null
 
         @GuardedBy("EXTENSIONS_LOCK") private var sExtensionsManager: ExtensionsManager? = null
+
+        // Dedicated single-thread fallback executor keeps potentially stalling vendor extension IPC
+        // off the shared 2-thread IoExecutor used by ImageCapture and VideoCapture when apps do not
+        // configure a custom CameraXConfig camera executor, and is shut down on ExtensionsManager
+        // teardown.
+        private class FallbackInitExecutor :
+            ThreadPoolExecutor(
+                1,
+                1,
+                30L,
+                TimeUnit.SECONDS,
+                LinkedBlockingQueue(),
+                { runnable ->
+                    Thread(runnable, "${CameraXThreads.TAG}extensions_init").apply {
+                        isDaemon = true
+                    }
+                },
+            ) {
+            private lateinit var terminatedCompleter: CallbackToFutureAdapter.Completer<Void>
+            val terminatedFuture: ListenableFuture<Void> =
+                CallbackToFutureAdapter.getFuture { completer ->
+                    terminatedCompleter = completer
+                    "Shutdown extensions init executor"
+                }
+
+            init {
+                allowCoreThreadTimeOut(true)
+            }
+
+            override fun terminated() {
+                // Listeners attached to terminatedFuture must stay lightweight and never block on
+                // this executor, as terminated() executes with the pool in TIDYING state.
+                terminatedCompleter.set(null)
+            }
+        }
+
+        @GuardedBy("EXTENSIONS_LOCK")
+        private var sFallbackInitExecutor: FallbackInitExecutor? = null
+
+        private fun executeOnFallbackInitExecutor(initTask: Runnable) {
+            synchronized(EXTENSIONS_LOCK) {
+                val executor =
+                    sFallbackInitExecutor
+                        ?: FallbackInitExecutor().also { sFallbackInitExecutor = it }
+                executor.execute(initTask)
+            }
+        }
+
+        @GuardedBy("EXTENSIONS_LOCK")
+        private fun shutdownFallbackInitExecutorLocked(): ListenableFuture<Void> {
+            val executor = sFallbackInitExecutor ?: return Futures.immediateFuture<Void>(null)
+            sFallbackInitExecutor = null
+            executor.shutdown()
+            return executor.terminatedFuture
+        }
+
+        private fun resetInitStateIfMatching(initFuture: ListenableFuture<ExtensionsManager>) {
+            synchronized(EXTENSIONS_LOCK) {
+                if (sInitializeFuture === initFuture) {
+                    sInitializeFuture = null
+                    sExtensionsManager = null
+                }
+            }
+        }
 
         /**
          * Retrieves the [ExtensionsManager] associated with the current process.
@@ -448,59 +517,123 @@ internal constructor(
             context: Context,
             cameraProvider: CameraProvider,
         ): ListenableFuture<ExtensionsManager> {
-            synchronized(EXTENSIONS_LOCK) {
-                val deinitInProgress = sDeinitializeFuture?.isDone == false
-                check(!deinitInProgress) { "Not yet done deinitializing extensions" }
-                sDeinitializeFuture = null
-                ContextUtil.getPersistentApplicationContext(context)
+            var pendingInitFuture: ListenableFuture<ExtensionsManager>? = null
+            var pendingCompleter: CallbackToFutureAdapter.Completer<ExtensionsManager>? = null
+            var pendingInitTask: Runnable? = null
+            val futureToReturn =
+                synchronized(EXTENSIONS_LOCK) {
+                    val deinitInProgress = sDeinitializeFuture?.isDone == false
+                    check(!deinitInProgress) { "Not yet done deinitializing extensions" }
+                    sDeinitializeFuture = null
+                    ContextUtil.getPersistentApplicationContext(context)
 
-                // CameraX Extensions run on CameraPipe with Camera2 Extensions API. Only devices
-                // with API level 33+ can be supported. For devices with API level < 33, we will
-                // return an empty implementation which will report all extensions as unavailable
-                if (Build.VERSION.SDK_INT < CameraExtensionMode.MINIMUM_SUPPORTED_API_LEVEL) {
-                    return Futures.immediateFuture<ExtensionsManager>(
-                        getOrCreateExtensionsManager(ExtensionsAvailability.NONE, cameraProvider)
-                    )
-                }
+                    // CameraX Extensions run on CameraPipe with Camera2 Extensions API. Only
+                    // devices with API level 33+ can be supported. For devices with API level < 33,
+                    // we will return an empty implementation which will report all extensions as
+                    // unavailable
+                    if (Build.VERSION.SDK_INT < CameraExtensionMode.MINIMUM_SUPPORTED_API_LEVEL) {
+                        return Futures.immediateFuture<ExtensionsManager>(
+                            getOrCreateExtensionsManager(
+                                ExtensionsAvailability.NONE,
+                                cameraProvider,
+                            )
+                        )
+                    }
 
-                if (sInitializeFuture == null) {
-                    val cameraInfos = cameraProvider.availableCameraInfos.toList()
-                    // EXTENSIONS_LOCK is held across CallbackToFutureAdapter.getFuture and
-                    // sInitializeFuture assignment, so the worker observes the assigned initFuture
-                    // before acquiring EXTENSIONS_LOCK.
-                    lateinit var initFuture: ListenableFuture<ExtensionsManager>
-                    initFuture =
-                        CallbackToFutureAdapter.getFuture {
-                            completer: CallbackToFutureAdapter.Completer<ExtensionsManager> ->
-                            INIT_EXECUTOR.execute {
-                                val manager =
-                                    try {
-                                        val result = queryExtensionAvailability(cameraInfos)
-                                        getOrCreateExtensionsManager(
-                                            result.availability,
-                                            cameraProvider,
-                                            result.unavailableCameraIds,
-                                            result.unavailableCameraModes,
-                                        )
-                                    } catch (t: Throwable) {
-                                        synchronized(EXTENSIONS_LOCK) {
-                                            if (sInitializeFuture === initFuture) {
-                                                sInitializeFuture = null
-                                                sExtensionsManager = null
-                                            }
-                                        }
-                                        completer.setException(t)
-                                        return@execute
-                                    }
-                                // Call completer.set outside try/catch so errors thrown by direct
-                                // listeners do not roll back the singleton state.
-                                completer.set(manager)
-                            }
+                    if (sInitializeFuture == null) {
+                        val cameraInfos = cameraProvider.availableCameraInfos.toList()
+                        // CallbackToFutureAdapter invokes the resolver synchronously, so
+                        // `completer` is initialized before `getFuture` returns. Hold
+                        // EXTENSIONS_LOCK while publishing `sInitializeFuture` so async workers
+                        // observe it before acquiring the lock, and dispatch outside the lock to
+                        // support synchronous executors safely.
+                        lateinit var completer: CallbackToFutureAdapter.Completer<ExtensionsManager>
+                        lateinit var initFuture: ListenableFuture<ExtensionsManager>
+                        initFuture = CallbackToFutureAdapter.getFuture {
+                            completer = it
                             "Initialize extensions"
                         }
-                    sInitializeFuture = initFuture
+                        val initTask = Runnable {
+                            val manager =
+                                try {
+                                    val result = queryExtensionAvailability(cameraInfos)
+                                    getOrCreateExtensionsManager(
+                                        result.availability,
+                                        cameraProvider,
+                                        result.unavailableCameraIds,
+                                        result.unavailableCameraModes,
+                                    )
+                                } catch (t: Throwable) {
+                                    resetInitStateIfMatching(initFuture)
+                                    completer.setException(t)
+                                    return@Runnable
+                                }
+                            // Call completer.set outside try/catch so errors thrown by direct
+                            // listeners do not roll back the singleton state.
+                            completer.set(manager)
+                        }
+                        // Also reset singleton state if the future fails externally (for example,
+                        // FutureGarbageCollectedException when a configured executor drops the
+                        // task). Use Futures.getDone so an interrupted completing thread does not
+                        // treat a succeeded initialization as a failure.
+                        initFuture.addListener(
+                            {
+                                try {
+                                    Futures.getDone(initFuture)
+                                } catch (_: Throwable) {
+                                    resetInitStateIfMatching(initFuture)
+                                }
+                            },
+                            CameraXExecutors.directExecutor(),
+                        )
+                        sInitializeFuture = initFuture
+                        pendingInitFuture = initFuture
+                        pendingCompleter = completer
+                        pendingInitTask = initTask
+                    }
+                    Futures.nonCancellationPropagating(sInitializeFuture!!)
                 }
-                return Futures.nonCancellationPropagating(sInitializeFuture!!)
+
+            val initFuture = pendingInitFuture
+            val completer = pendingCompleter
+            val initTask = pendingInitTask
+            if (initFuture != null && completer != null && initTask != null) {
+                dispatchInitTask(cameraProvider, initFuture, completer, initTask)
+            }
+            return futureToReturn
+        }
+
+        private fun dispatchInitTask(
+            cameraProvider: CameraProvider,
+            initFuture: ListenableFuture<ExtensionsManager>,
+            completer: CallbackToFutureAdapter.Completer<ExtensionsManager>,
+            initTask: Runnable,
+        ) {
+            try {
+                val configuredExecutor = cameraProvider.getConfiguredCameraExecutor()
+                if (configuredExecutor != null) {
+                    try {
+                        configuredExecutor.execute(initTask)
+                        return
+                    } catch (e: RejectedExecutionException) {
+                        if (initFuture.isDone) {
+                            Logger.e(TAG, "Configured executor threw after extensions init.", e)
+                            return
+                        }
+                        Logger.w(
+                            TAG,
+                            "Configured camera executor rejected extensions init; falling back.",
+                            e,
+                        )
+                    }
+                }
+                executeOnFallbackInitExecutor(initTask)
+            } catch (t: Throwable) {
+                if (!initFuture.isDone && completer.setException(t)) {
+                    resetInitStateIfMatching(initFuture)
+                } else {
+                    Logger.e(TAG, "Extensions init dispatch threw after future completed.", t)
+                }
             }
         }
 
