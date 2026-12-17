@@ -1749,6 +1749,42 @@ public class LocationButtonTest {
         }
     }
 
+    @Test
+    public fun testCornerRadiusSetAfterLayoutReachesLocalButton() {
+        lateinit var button: LocationButton
+        activityRule.scenario.onActivity { activity ->
+            // No style, so android:maxLines is unset. Otherwise setMaxLines() would request a
+            // layout by itself.
+            button =
+                LocationButton(activity, null, 0, 0).apply {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+                        setLocationButtonProvider(TestLocationButtonProvider.create())
+                    }
+                }
+            activity.setContentView(FrameLayout(activity).apply { addView(button) })
+        }
+        instrumentation.waitForIdleSync()
+
+        activityRule.scenario.onActivity { _ -> button.setCornerRadius(2f) }
+        instrumentation.waitForIdleSync()
+
+        activityRule.scenario.onActivity { _ ->
+            assertThat((button.localButtonView.background.current as GradientDrawable).cornerRadius)
+                .isEqualTo(2f)
+        }
+
+        // Set the pressed radius on its own, so that only its change can request the layout.
+        activityRule.scenario.onActivity { _ -> button.setPressedCornerRadius(3f) }
+        instrumentation.waitForIdleSync()
+
+        activityRule.scenario.onActivity { _ ->
+            val localButton = button.localButtonView
+            button.isPressed = true
+            assertThat((localButton.background.current as GradientDrawable).cornerRadius)
+                .isEqualTo(3f)
+        }
+    }
+
     /** Polls [condition] on the main thread until it's true or the timeout passes. */
     private fun waitUntilOnMainThread(condition: () -> Boolean): Boolean {
         val deadline = SystemClock.uptimeMillis() + TIMEOUT_MILLIS
