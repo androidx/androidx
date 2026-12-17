@@ -69,8 +69,9 @@ description: >-
      - Classify as `[NEW_REGRESSION]` (previously passing, recently failing),
        `[FLAKY_INTERMITTENT]` (intermittent passes and fails), or
        `[CONSISTENT_FAILURE]`.
-     - For flaky tests, run multiple repetitions (5x–10x) across affected models
-       to establish statistical confidence before declaring a fix.
+     - For flaky tests, size `N` from baseline failure rate across affected
+       models, confirm `> 0` non-skipped runs on target SDK/HW, and verify
+       fault-signature absence in logs (`COMMIT_AND_AMEND.md` Stage 2).
   5. **Determine Component Level**: Check if it's a test infrastructure issue
      (e.g., too tight timeout) or a real library/HAL issue (e.g.,
      `Connection timed out` from `libcameraservice` suggesting HAL freeze).
@@ -504,12 +505,11 @@ behavioral invariants:
 Before implementing production fix code or delivering any root-cause diagnosis,
 triage classification (Step 1 Core Fix vs. Step 2 Capability Check vs. Step 3
 Device Quirk vs. Sub-case 3B Test-Only Scope), or proposed implementation plan,
-agents **MUST** stage the draft analysis and raw evidence paths in a
-scratch/temp file and execute **Step 6 Checkpoint 1** (Mode 2: Issue
-Investigation Audit and Mode 3: Plan Audit). Each clean-context verifier must
-inspect the raw evidence *before* reading the draft plan (two-turn read
-barrier), confirm the first causal failure in the raw logs, and enforce the
-Section 6.A User-Impact vs. Test-Only Gate; the orchestrating agent must
+agents **MUST** run **Step 6 Checkpoint 1** (Modes 2 & 3)—staging raw evidence
+only (`0` draft) then synthesizing into `draft_deliverable.md` when Step 6
+pre-draft triggers, or draft + raw evidence otherwise (same Checkpoint 1 checks
+on both branches). Verifiers apply the **Two-Turn Read Barrier**, confirm the
+first causal failure in raw logs, and enforce Section 6.A; the orchestrator must
 recursively re-verify any subsequent semantic plan or code edit per **Step 6
 Checkpoint 2**.
 
@@ -639,9 +639,10 @@ pathway to engineer robust, architecturally sound solutions:
 6. **Clean-Context Multi-Model Verification Gate (Step 6)**:
    - Before presenting a capability investigation, architectural proposal,
      code change, multi-device verification report, or quirk-scoping synthesis
-     engineered under this framework, pass the draft deliverable and raw
-     evidence through the **Universal Clean-Context Multi-Model Verification
-     Loop** (Step 5 & Step 6, Modes 1–5: 1 cross-family pass for lightweight
+     engineered under this framework, run the **Universal Clean-Context
+     Multi-Model Verification Loop** (Step 5 & Step 6, Modes 1–5; stage raw
+     evidence only (`0` draft) then synthesize when pre-draft triggers, or draft
+     + raw evidence otherwise: 1 cross-family pass for lightweight
      investigations/reports or 2 parallel cross-family verifiers in 1 turn for
      non-trivial `DeviceQuirk`/HAL/architectural analyses; cross-family
      convergence up to 5 rounds when modifying repository code) to

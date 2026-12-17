@@ -48,10 +48,12 @@ Authoring* bullet below alongside the fail-closed contract in their brief.
              `@CameraScope`/`@UseCaseCameraScope`, lock-order DAG, or async
              executor/teardown state-machine races, (c) public API or dual-path
              spec-divergence puzzles (`FeatureCombinationQuery`, `DynamicRange`,
-             `StreamConfigurationMap`, legacy parity), and (d) multi-device
+             `StreamConfigurationMap`, legacy parity, or negotiation-time
+             geometry/coordinate/transform pipelines), and (d) multi-device
              stress/A/B harnesses, `DeviceQuirk` vs. `workaround/` `Rungs W1-W4`
-             trade-offs, or `>= 2`-class behavioral changes with non-obvious
-             root cause or layer ownership.
+             trade-offs, non-trivial review-comment architectural redesigns, or
+             `>= 2`-class behavioral changes with non-obvious root cause or
+             layer ownership.
           2. **`moderate` (`somewhat_complicated` — Proactive Opt-In):** Also
              triggers early/multi-stage parallel cross-family co-investigation
              on somewhat-complicated tasks (single-module multi-method fixes,
@@ -60,25 +62,41 @@ Authoring* bullet below alongside the fail-closed contract in their brief.
           3. **`not_easy` (`proactive` — Broadest Quality Opt-In):** Triggers on
              any non-easy problem (anything beyond a trivial typo, single-fact
              lookup, mechanical format/rename, or obvious 1-line fix).
-          When triggered, spawn **2 parallel cross-family cold investigators**
-          briefed with Checkpoint 1's (a)-(c) checks on the raw logs and source
-          files upfront (comparing `>= 2` candidate placements and prioritizing
+          When triggered on pre-draft Investigation, Diagnosis, Planning, or
+          Architectural Redesign, the coordinator first gathers read-only raw
+          evidence (`raw_evidence.md`: logs, source paths, blame history) with
+          **`0` coordinator hypothesis or draft** and spawns **2 parallel
+          cross-family cold investigators** briefed with Checkpoint 1's (a)-(c)
+          checks upfront (comparing `>= 2` candidate placements and prioritizing
           `camera-core`/`camera-camera2` over `camera-camera2-pipe`; e.g., an
           `AudioSource` pause/flush case where one family caught latch
           happens-before timing while the other traced upstream encoder state
-          transitions and an OEM timestamp quirk exception). **Anti-Waste Merge
-          Rule:** Those 2 parallel reports **directly satisfy** Checkpoint 1's
-          cross-family gate via `1` coordinator synthesis step into
-          `draft_deliverable.md` (**`0` extra Checkpoint 1 verifier rounds**)
-          unless they disagree on the first causal failure or owning layer, or
-          the synthesized draft adopts a fix placement/design not proposed by
-          either report (`1` focused adjudication check); keep **`0` upfront
-          co-investigators** below the active threshold. *User Option Hint:*
-          When `complicated` is active and a task is "somewhat complicated /
-          not easy" below that bar (with healthy quota), include a 1-line note
-          in the mode notification letting the user know they can opt into
-          `CAMERAX_EARLY_MULTI_FAMILY=moderate` or `not_easy` (or ask in chat)
-          for proactive early/multi-stage cross-family exploration.
+          transitions and an OEM timestamp quirk exception). **Branch-Safe
+          Invariant Parity & Anti-Waste Merge Rule:** Both the pre-draft
+          co-investigation branch and the post-draft Checkpoint 1 branch
+          converge through the **exact same unconditional Checkpoint 1 (a)-(c)
+          invariants** and downstream sequential Stage 1 / Stage 2 pre-upload
+          gates—pre-draft changes only *when* cross-family models join (before
+          single-model drafting), never *which* invariants execute. Those 2
+          parallel reports **directly satisfy** Checkpoint 1's cross-family gate
+          via `1` coordinator synthesis step into `draft_deliverable.md` (**`0`
+          extra Checkpoint 1 verifier rounds**) unless they disagree on the
+          first causal failure or owning layer, or the synthesized draft adopts
+          a fix placement/design not proposed by either report (`1` focused
+          adjudication check). **Anti-Waste Exemptions (Zero Dropped Checks):**
+          Keep **`0` upfront co-investigators** below the active threshold, on
+          standalone **Mode 1 CL reviews** (where Turn 1 blind review of the raw
+          CL already runs a cold independent audit), on lightweight `0`-edit
+          Q&A, and on obvious 1-line localized fixes or comment nits (never when
+          a `complicated` (a)-(d) trigger matches)—while still enforcing
+          post-draft Checkpoint 1 (Modes 2/3/5) on every non-flash answer or
+          plan and Checkpoint 2 / Stage 2 sequential gates on every edit.
+          *User Option Hint:* When `complicated` is active and a task is
+          "somewhat complicated / not easy" below that bar (with healthy quota),
+          include a 1-line note in the mode notification letting the user know
+          they can opt into `CAMERAX_EARLY_MULTI_FAMILY=moderate` or `not_easy`
+          (or ask in chat) for proactive early/multi-stage cross-family
+          exploration.
       - *Checkpoint 2 — Deterministic Pre-Gate & Recursive Post-Fix
         Convergence Audit:* Run deterministic checks first—formatting
         (`./gradlew :ktCheckFile --format`), compilation/ErrorProne, and
@@ -99,9 +117,11 @@ Authoring* bullet below alongside the fail-closed contract in their brief.
       reasoning, architectural trade-off, solution proposal, or code diff is
       being delivered. Whenever a user question asks *why* a CameraX
       behavior occurs, how to solve/design a feature or fix, or spans
-      multiple interacting layers, do **not** skip—stage
-      `<scratch_or_tmp>/draft_deliverable.md` and run Modes 2, 3, or 5
-      before replying.
+      multiple interacting layers, do **not** skip—run Checkpoint 1 (Modes 2, 3,
+      or 5): when early co-investigation triggers (`CAMERAX_EARLY_MULTI_FAMILY`
+      + healthy quota), stage raw evidence only (`0` draft) then synthesize into
+      `draft_deliverable.md`; otherwise stage
+      `<scratch_or_tmp>/draft_deliverable.md` before replying.
 *   **Runtime Capability Detection, Live Model Query & Notification:** Check
     whether the agent console/harness supports spawning independent
     sub-agents across distinct model families or tiers (see
@@ -173,15 +193,16 @@ Authoring* bullet below alongside the fail-closed contract in their brief.
            builds while `runner` runs), arming a watchdog scaled to expected
            build time (e.g., `600s`) and confirming it has stalled (not
            actively compiling or running tests) before any recovery or kill
-           action. On `PASS` (`0` exit code, and `> 0` executed tests for test
-           tasks), `runner` returns concise pass counts and the raw CLI log
-           path without frontier escalation.
+           action. On `PASS` (`0` exit code, and `> 0` executed non-skipped
+           tests for test tasks—generalized across all direct/device runs in
+           `COMMIT_AND_AMEND.md` Stage 2), `runner` returns concise pass counts
+           and the raw CLI log path without frontier escalation.
          - *Fail-Closed Escalation:* Include this fail-closed contract
            verbatim in every delegated `runner` brief. Any non-PASS test
-           status, `0` executed tests on a test task, or non-zero exit code
-           escalates deterministically to the frontier `architect` role with
-           verbatim exit codes and raw CLI/test log file paths (never replacing
-           raw logs with a summary, and allowing at most `1` retry on an
+           status, `0` non-skipped executed tests on a test task, or non-zero
+           exit code escalates deterministically to the frontier `architect`
+           role with verbatim exit codes and raw CLI/test log file paths (never
+           replacing raw logs with a summary, and allowing at most `1` retry on
            explicit device-busy allocation timeout on the exact same requested
            device without swapping device models). `runner` never classifies,
            attributes, or fixes failures; `architect` owns root-cause
@@ -244,8 +265,12 @@ Authoring* bullet below alongside the fail-closed contract in their brief.
       Verifiers inspect `git status` / `git diff` / `git show` (or the
       workspace VCS diff) and full surrounding source files at that target
       revision directly.
-    - For **Non-Diff Deliverables (Modes 2–5)**, the orchestrating agent
-      MUST write:
+    - For **Non-Diff Deliverables (Modes 2–5)**: when pre-draft co-investigation
+      triggers (`CAMERAX_EARLY_MULTI_FAMILY` + healthy quota), stage **raw
+      evidence only (`0` draft)** for the 2 cold co-investigators, then
+      synthesize into `<scratch_or_tmp>/draft_deliverable.md` (Anti-Waste Merge
+      Rule applies); for any post-draft Modes 2–5 verifier round, the
+      orchestrating agent MUST write:
       1. The **Full Updated Draft Deliverable** (e.g.,
          `<scratch_or_tmp>/draft_deliverable.md`) AND
       2. The **Raw Evidence / Source Data** (or exact file paths to raw CLI

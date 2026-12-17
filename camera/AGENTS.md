@@ -91,11 +91,11 @@ isolated search snippets:
    guideline sections). Whenever a question or problem is **not** a trivial
    flash single-fact lookup (e.g., root-cause "why" inquiries, concurrency or
    lifecycle analysis, design/feasibility trade-offs, `Quirk` scoping, or
-   solution proposals), write the candidate answer/plan and raw evidence paths
-   to `<scratch_or_tmp>/draft_deliverable.md` and run the **Clean-Context
-   Multi-Model Verification Gate** ([`camerax-code-review`][skill-review] Modes
-   2, 3, or 5 with the Two-Turn Blind Read Barrier) **before** presenting the
-   final answer to the user.
+   solution proposals), run **Clean-Context Multi-Model Verification**
+   ([`camerax-code-review`][skill-review]): when Step 6 pre-draft triggers,
+   stage raw evidence only (`0` draft) then synthesize into
+   `draft_deliverable.md`; else stage `draft_deliverable.md` (same Checkpoint 1
+   checks, Two-Turn Read Barrier) **before** replying.
 4. **Subagents, Swarms & Orchestration (`invoke_subagent`, `swarm`,
    `run_workflow`)**: When delegating work to subagents, swarms, or workflows,
    orchestrators must follow model routing and quota rules, while instructing

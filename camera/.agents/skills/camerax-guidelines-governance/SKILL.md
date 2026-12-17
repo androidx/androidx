@@ -24,10 +24,12 @@ Extensions` -> `CameraInternal / CameraUseCaseAdapter / StreamSharing` ->
 `@UseCaseCameraScope` and partial re-bind vs. full unbind, inspect KDoc and
 `git --no-lazy-fetch blame` / `log` history, and actively read and adhere to
 the relevant guidelines, style guides, and correctness checks before proposing
-answers or modifying code (and for any non-flash question or solution proposal,
-stage `<scratch_or_tmp>/draft_deliverable.md` and run the Step 6 Clean-Context
-Multi-Model Verification Gate in `camerax-code-review`), following the
-precedence order (AndroidX → Android Platform → Google-Wide).
+answers or modifying code (for non-flash questions or solution proposals, run
+Step 6 Checkpoint 1 in `camerax-code-review`—staging raw evidence only (`0`
+draft) then synthesizing into `draft_deliverable.md` when Step 6 pre-draft
+co-investigation triggers, or staging `<scratch_or_tmp>/draft_deliverable.md`
+otherwise, enforcing the same Checkpoint 1 invariants on both branches),
+following the precedence order (AndroidX → Android Platform → Google-Wide).
 
 ### Automatic Recursive Index & Reference Traversal Protocol:
 When directed to an index page, directory list, or guide linking to sub-guides
@@ -195,8 +197,11 @@ When directed to an index page, directory list, or guide linking to sub-guides
      Provenance**: Inspect recent `aosp/androidx-main` commits
      (`git --no-lazy-fetch log`) and open Gerrit changes touching the target
      package or test so work never duplicates or conflicts with in-flight fixes
-     (verifying `HEAD` source coverage and passing test runs before abandoning
-     any superseded change or closing an issue). Before deleting or bypassing
+     (verifying `HEAD` source coverage, passing test runs, and **user-outcome
+     behavioral equivalence** before abandoning any superseded change or closing
+     an issue—a fail-fast or error-reporting change is complementary to, never a
+     replacement for, a change that prevents the underlying failure so the user
+     operation succeeds). Before deleting or bypassing
      any existing fallback (`?: DEFAULT`), override helper, or standalone
      `.md`/`SKILL.md` clause, run path-scoped
      `git --no-lazy-fetch log -S "<token>" -p -- <path>` to verify why it was
@@ -240,7 +245,15 @@ When directed to an index page, directory list, or guide linking to sub-guides
        `MEDIA_PERFORMANCE_CLASS`, `isLowRamDevice`) before capping
        `Quality`/FPS/`DynamicRange`; and compare `>= 2` candidate placements
        across non-target `UseCase` combinations, quality buckets,
-       `StreamSharing`, and `QuirkSettings.withQuirksForceEnabled(...)`; on
+       `StreamSharing`, and `QuirkSettings.withQuirksForceEnabled(...)`; before
+       writing a stateful, multi-file, or lower-layer diff, sketch `>= 2`
+       designs including the minimal-state / narrowest-blast-radius option
+       (challenging data representation, existing structured concurrency
+       primitives, OS/hardware gating, and upper-layer placement, paired with
+       post-coding `Hunk-Necessity`); preserve negotiation-time geometry sizing
+       (avoiding post-negotiation hacks that desync view/crop/metering
+       coordinate transforms) and single-owner transform parity (e.g.,
+       `getHasTransform()`) across stream-sharing/UI pipelines; and on
        complex/large-diff CLs or custom workarounds, survey wide
        AndroidX/platform/spec precedent (`camerax-triage-and-quirks` Section 8
        Pillar 2; lightweight `0`-edit conceptual Q&A and prose/comment-only
@@ -411,10 +424,21 @@ When directed to an index page, directory list, or guide linking to sub-guides
   d. Integration test apps and shared test utilities
      (`camera/integration-tests/*`, including duplicate `*Util` SKU/capability
      tables).
+  e. **Post-Rebase & Signature Full-Module Host Unit Tests**: After rebasing
+     onto newer upstream commits or changing any method or constructor signature
+     (including Kotlin default parameters), run the full host
+     `:testReleaseUnitTest` (or the module's host unit-test task) of every
+     module whose sources or tests changed in the delta rather than relying
+     solely on a pre-rebase `--tests` filter (paired with `PSn+1` invalidation
+     in [`COMMIT_AND_AMEND.md`][commit-ref]).
 - **Documentation & KDoc Updates**: When modifying a class, interface, method,
   or property (especially when changing constructor signatures, parameters, or
   public/internal behaviors), always review and update its KDoc/JavaDoc. Ensure
-  the documentation accurately reflects the new behavior and signature.
+  the documentation accurately reflects the new behavior and signature. Follow
+  parent AndroidX KDoc style rules (`ktdoc_quality`) while keeping public
+  Javadoc/KDoc updates on bug or parity fixes minimal and non-constraining
+  (avoid over-specifying exhaustive internal state transitions or
+  device-dependent error triggers).
 - **Camera2 API Usage**: When writing code that utilizes Android Camera2 APIs
   (directly or indirectly, including modifying behavior that relies on them),
   always revisit the official

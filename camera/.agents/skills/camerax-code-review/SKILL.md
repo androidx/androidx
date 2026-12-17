@@ -124,10 +124,12 @@ applicable. Prioritize clarity and conciseness.
         state flags, or unread `@VisibleForTesting` fields when behavior can be
         verified via existing contracts and fakes—and squash multi-commit
         self-churn so temporary scaffolding never survives in the branch.
-    *   **Functionality & Edge Cases:** Does the code work as intended across
-        all inputs and lifecycle transitions? Are there edge cases with boundary
-        values, nulls, empty collections, zero-dimension bitmaps, or hardware
-        configurations (e.g. `Bitmap.Config.HARDWARE`)?
+    *   **Functionality, Geometry & Sample-App Parity:** Does the code work as
+        intended across all inputs and lifecycle transitions (boundary values,
+        nulls, empty collections, zero-dimension or `Bitmap.Config.HARDWARE`
+        bitmaps)? Confirm geometry/transform invariants
+        (`camerax-guidelines-governance`) and `integration-tests/*` sample-app
+        purity (no OEM hacks or silently deleted coverage).
     *   **Concurrency & Thread Safety:**
         - Are shared variables accessed across background executors and test
           threads properly marked `@Volatile` or protected by atomic types?
@@ -237,10 +239,11 @@ applicable. Prioritize clarity and conciseness.
             `assumeTrue` in unit tests, unexplained `assumeFalse(...,
             isEmulator())` masking `EmulatedCamera` rejections in `androidTest`,
             tautological tests passing with the fix reverted, unisolated static
-            `DeviceQuirks` / `Build.*` mutations in Robolectric tests, or
-            broad camera/HAL library changes verified only via 1–2 smoke-test
-            classes instead of the broad multi-OEM pool rubric in
-            `camerax-testing` Section 3.
+            `DeviceQuirks` / `Build.*` mutations in Robolectric tests, `0`
+            non-skipped executions on the target SDK/HW, uncalibrated new or
+            tightened timeout/retry bounds, or broad camera/HAL library changes
+            verified only via 1–2 smoke-test classes instead of the broad
+            multi-OEM pool rubric in `camerax-testing` Section 3.
           - *(d) Deep Modules & Callers*: existing primitives/builder seams
             ignored in favor of shadow-loop patches (vs. 1 shared pure builder),
             custom flags/locks/test-only hooks/binary container parsers,
@@ -334,10 +337,13 @@ applicable. Prioritize clarity and conciseness.
           lightweight `0`-edit Q&A exempt).
     *   **Mode 4 — Test / Verification Result Reports & Data Summaries (Report
         Fact-Checking & Accuracy Audit):**
-        - **Strict Numeric & Math Reconciliation**: Re-count total targets,
-          passed devices, failed devices, and skipped/unallocated devices
-          directly from the raw test runner output; verify all table row and
-          column totals sum up accurately.
+        - **Strict Numeric, Math Reconciliation & Calibration Audit**: Re-count
+          total targets, passed/failed/skipped/unallocated devices, and verify
+          all table row and column totals sum up accurately from raw runner
+          output; for any fix, deflake, or timeout claim, confirm `> 0`
+          non-skipped / non-`@SdkSuppress` executions per target SDK/device,
+          flake repetition power, fault-signature absence in logs, and
+          calibrated runtime timeout bounds.
         - **Target & Device Name Accuracy**: Verify target and device name
           parsing, camera lens facing tags, and module disambiguation, and
           confirm every test run URL and issue tracker ID matches the raw output
