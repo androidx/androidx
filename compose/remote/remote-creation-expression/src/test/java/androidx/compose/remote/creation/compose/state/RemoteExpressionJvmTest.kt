@@ -23,7 +23,7 @@ import androidx.compose.remote.core.operations.FloatConstant
 import androidx.compose.remote.core.operations.NamedVariable
 import androidx.compose.remote.creation.compose.action.RemoteAction
 import androidx.compose.remote.creation.compose.action.RemoteActionAccess
-import androidx.compose.remote.creation.compose.action.ValueChangeAction
+import androidx.compose.remote.creation.compose.action.SetValueAction
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.layout.RemoteComponent
 import androidx.compose.remote.creation.compose.layout.RemoteComponentToken
@@ -546,21 +546,21 @@ class RemoteExpressionJvmTest {
     }
 
     @Test
-    fun testValueChangeAction_readOnlyTarget_throwsImmediately() {
-        assertThrows(IllegalArgumentException::class.java) { ValueChangeAction(1.ri, 2.ri) }
+    fun testSetValueAction_readOnlyTarget_throwsImmediately() {
+        assertThrows(IllegalArgumentException::class.java) { SetValueAction(1.ri, 2.ri) }
     }
 
     @Test
-    fun testValueChangeAction_unsupportedMutableTarget_throws() {
+    fun testSetValueAction_unsupportedMutableTarget_throws() {
         val array = RemoteMutableFloatArray(2)
-        val action = ValueChangeAction(array, array)
+        val action = SetValueAction(array, array)
         assertThrows(IllegalStateException::class.java) {
             action.toDocumentAction(RemoteComposeCreationState())
         }
     }
 
     @Test
-    fun testValueChangeAction_toDocumentAction_emitsExpectedWriterCalls() {
+    fun testSetValueAction_toDocumentAction_emitsExpectedWriterCalls() {
         var nextId = 100
         val calls = mutableListOf<String>()
         val recordingWriter =
@@ -579,6 +579,7 @@ class RemoteExpressionJvmTest {
                     "addText" -> nextId++
                     "addValueIntegerChangeAction",
                     "addValueIntegerExpressionChangeAction",
+                    "addValueFloatChangeAction",
                     "addValueFloatExpressionChangeAction",
                     "addValueStringChangeAction" -> Unit
                     else -> throw UnsupportedOperationException(method.name)
@@ -605,9 +606,18 @@ class RemoteExpressionJvmTest {
         dynIntEmit(recordingWriter)
         assertThat(calls.last()).isEqualTo("addValueIntegerExpressionChangeAction")
 
-        // 3. Float -> addValueFloatExpressionChangeAction
+        // 3. Constant float -> addValueFloatChangeAction; dynamic float ->
+        // addValueFloatExpressionChangeAction
         calls.clear()
         val floatVar = MutableRemoteFloat(0f)
+        val constFloatEmit =
+            (floatVar.setValueAction(1f.rf) as RemoteActionAccess).toDocumentAction(state)!!
+        assertThat(calls).contains("addMutableFloat")
+        assertThat(calls).doesNotContain("addValueFloatChangeAction")
+        constFloatEmit(recordingWriter)
+        assertThat(calls.last()).isEqualTo("addValueFloatChangeAction")
+
+        calls.clear()
         val floatEmit =
             (floatVar.setValueAction(floatVar + 1f.rf) as RemoteActionAccess).toDocumentAction(
                 state

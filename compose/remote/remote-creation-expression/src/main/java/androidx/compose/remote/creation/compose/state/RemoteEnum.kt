@@ -19,7 +19,7 @@ package androidx.compose.remote.creation.compose.state
 import androidx.annotation.CheckResult
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.action.RemoteAction
-import androidx.compose.remote.creation.compose.action.ValueChangeAction
+import androidx.compose.remote.creation.compose.action.SetValueAction
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.state.RemoteInt.Companion.createNamedRemoteInt
 import androidx.compose.remote.document.NanEncoding
@@ -402,7 +402,7 @@ private class MutableRemoteEnumImpl<T : Enum<T>>(
     ),
     MutableRemoteEnum<T> {
     override fun setValueAction(updatedValue: RemoteEnum<T>): RemoteAction =
-        ValueChangeAction(this, updatedValue)
+        SetValueAction(this, updatedValue)
 
     override val intValue: RemoteInt
         get() = remoteInt

@@ -22,7 +22,7 @@ import androidx.compose.remote.core.operations.TextTransform
 import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression
 import androidx.compose.remote.core.operations.utilities.IntegerExpressionEvaluator
 import androidx.compose.remote.creation.compose.action.RemoteAction
-import androidx.compose.remote.creation.compose.action.ValueChangeAction
+import androidx.compose.remote.creation.compose.action.SetValueAction
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.document.RemoteIntId
 import androidx.compose.remote.document.RemoteStringId
@@ -1076,7 +1076,7 @@ private class MutableRemoteStringImpl(
     lazyRemoteString: LazyRemoteString,
 ) : BaseRemoteString(null, cacheKey, lazyRemoteString, isMutable = true), MutableRemoteString {
     override fun setValueAction(updatedValue: RemoteString): RemoteAction =
-        ValueChangeAction(this, updatedValue)
+        SetValueAction(this, updatedValue)
 
     /** Create a MutableRemoteString from an existing id. */
     constructor(

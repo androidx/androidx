@@ -21,6 +21,7 @@ import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.Operation
 import androidx.compose.remote.core.operations.layout.Container
 import androidx.compose.remote.core.operations.layout.LayoutComponent
+import androidx.compose.remote.core.operations.layout.modifiers.ValueFloatChangeActionOperation
 import androidx.compose.remote.core.operations.layout.modifiers.ValueFloatExpressionChangeActionOperation
 import androidx.compose.remote.core.operations.layout.modifiers.ValueIntegerChangeActionOperation
 import androidx.compose.remote.core.operations.layout.modifiers.ValueIntegerExpressionChangeActionOperation
@@ -34,6 +35,8 @@ import androidx.compose.remote.creation.compose.state.MutableRemoteFloat
 import androidx.compose.remote.creation.compose.state.MutableRemoteInt
 import androidx.compose.remote.creation.compose.state.MutableRemoteString
 import androidx.compose.remote.creation.compose.state.RemoteEnum
+import androidx.compose.remote.creation.compose.state.RemoteFloat
+import androidx.compose.remote.creation.compose.state.RemoteInt
 import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.ri
@@ -163,18 +166,87 @@ class SetValueActionTest {
                 val progress = remember { MutableRemoteFloat(0f) }
                 RemoteBox(modifier = RemoteModifier.clickable(progress.setValueAction(1f.rf)))
             }
-        val ops = doc.findOperations<ValueFloatExpressionChangeActionOperation>()
+        val ops = doc.findOperations<ValueFloatChangeActionOperation>()
         assertThat(ops).hasSize(1)
         val op = ops.single()
         assertThat(op.targetValueId).isGreaterThan(0)
-        assertThat(op.valueExpressionId).isGreaterThan(0)
-        assertThat(op.valueExpressionId).isNotEqualTo(op.targetValueId)
+        assertThat(op.value).isEqualTo(1f)
 
         val remoteContext = AndroidRemoteContext()
         doc.initializeContext(remoteContext)
         assertThat(remoteContext.getFloat(op.targetValueId)).isEqualTo(0f)
         op.runAction(remoteContext, doc)
         assertThat(remoteContext.getFloat(op.targetValueId)).isEqualTo(1f)
+    }
+
+    @Test
+    fun setValueAction_mutableIntToMutableInt_updatesTargetAtRuntime() = runTest {
+        val doc =
+            captureRule.captureDocument(context) {
+                val target = remember { MutableRemoteInt(1) }
+                val source = remember { MutableRemoteInt(7) }
+                RemoteBox(modifier = RemoteModifier.clickable(target.setValueAction(source)))
+            }
+        val op = doc.findOperations<ValueIntegerExpressionChangeActionOperation>().single()
+        assertThat(NanEncoding.isLongId(op.targetValueId)).isTrue()
+        assertThat(NanEncoding.isLongId(op.valueExpressionId)).isTrue()
+        val decodedTargetId = NanEncoding.decodeLongId(op.targetValueId)
+        val remoteContext = AndroidRemoteContext()
+        doc.initializeContext(remoteContext)
+        assertThat(remoteContext.getInteger(decodedTargetId)).isEqualTo(1)
+        op.runAction(remoteContext, doc)
+        assertThat(remoteContext.getInteger(decodedTargetId)).isEqualTo(7)
+    }
+
+    @Test
+    fun setValueAction_namedIntToMutableInt_updatesTargetAtRuntime() = runTest {
+        val doc =
+            captureRule.captureDocument(context) {
+                val target = remember { MutableRemoteInt(1) }
+                val source = remember { RemoteInt.createNamedRemoteInt("srcInt", 9) }
+                RemoteBox(modifier = RemoteModifier.clickable(target.setValueAction(source)))
+            }
+        val op = doc.findOperations<ValueIntegerExpressionChangeActionOperation>().single()
+        assertThat(NanEncoding.isLongId(op.targetValueId)).isTrue()
+        assertThat(NanEncoding.isLongId(op.valueExpressionId)).isTrue()
+        val decodedTargetId = NanEncoding.decodeLongId(op.targetValueId)
+        val remoteContext = AndroidRemoteContext()
+        doc.initializeContext(remoteContext)
+        assertThat(remoteContext.getInteger(decodedTargetId)).isEqualTo(1)
+        op.runAction(remoteContext, doc)
+        assertThat(remoteContext.getInteger(decodedTargetId)).isEqualTo(9)
+    }
+
+    @Test
+    fun setValueAction_mutableFloatToMutableFloat_updatesTargetAtRuntime() = runTest {
+        val doc =
+            captureRule.captureDocument(context) {
+                val target = remember { MutableRemoteFloat(1f) }
+                val source = remember { MutableRemoteFloat(3.5f) }
+                RemoteBox(modifier = RemoteModifier.clickable(target.setValueAction(source)))
+            }
+        val op = doc.findOperations<ValueFloatExpressionChangeActionOperation>().single()
+        val remoteContext = AndroidRemoteContext()
+        doc.initializeContext(remoteContext)
+        assertThat(remoteContext.getFloat(op.targetValueId)).isEqualTo(1f)
+        op.runAction(remoteContext, doc)
+        assertThat(remoteContext.getFloat(op.targetValueId)).isEqualTo(3.5f)
+    }
+
+    @Test
+    fun setValueAction_namedFloatToMutableFloat_updatesTargetAtRuntime() = runTest {
+        val doc =
+            captureRule.captureDocument(context) {
+                val target = remember { MutableRemoteFloat(1f) }
+                val source = remember { RemoteFloat.createNamedRemoteFloat("srcFloat", 4.25f) }
+                RemoteBox(modifier = RemoteModifier.clickable(target.setValueAction(source)))
+            }
+        val op = doc.findOperations<ValueFloatExpressionChangeActionOperation>().single()
+        val remoteContext = AndroidRemoteContext()
+        doc.initializeContext(remoteContext)
+        assertThat(remoteContext.getFloat(op.targetValueId)).isEqualTo(1f)
+        op.runAction(remoteContext, doc)
+        assertThat(remoteContext.getFloat(op.targetValueId)).isEqualTo(4.25f)
     }
 
     @Test

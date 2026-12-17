@@ -25,7 +25,7 @@ import androidx.compose.remote.core.operations.TextFromFloat.SEPARATOR_COMMA_PER
 import androidx.compose.remote.core.operations.Utils
 import androidx.compose.remote.core.operations.utilities.IntegerExpressionEvaluator
 import androidx.compose.remote.creation.compose.action.RemoteAction
-import androidx.compose.remote.creation.compose.action.ValueChangeAction
+import androidx.compose.remote.creation.compose.action.SetValueAction
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.annotation.RememberInComposition
@@ -820,7 +820,7 @@ private class MutableRemoteIntImpl(
         get() = null
 
     override fun setValueAction(updatedValue: RemoteInt): RemoteAction =
-        ValueChangeAction(this, updatedValue)
+        SetValueAction(this, updatedValue)
 
     constructor(id: Long) : this(cacheKey = RemoteStateIdKey(id.toInt()), idProvider = { _ -> id })
 
