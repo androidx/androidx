@@ -51,7 +51,7 @@ import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.viewinterop.AndroidViewHolder
 
 /**
- * A special PointerInputModifier that provides access to the underlying [MotionEvent]s originally
+ * A special [PointerInputModifier] that provides access to the underlying [MotionEvent]s originally
  * dispatched to Compose. Prefer [pointerInput] and use this only for interoperation with existing
  * code that consumes [MotionEvent]s.
  *

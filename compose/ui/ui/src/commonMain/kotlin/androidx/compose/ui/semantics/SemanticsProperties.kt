@@ -34,8 +34,8 @@ import kotlin.reflect.KProperty
 /**
  * General semantics properties, mainly used for accessibility and testing.
  *
- * Each of these is intended to be set by the respective SemanticsPropertyReceiver extension instead
- * of used directly.
+ * Each of these is intended to be set by the respective [SemanticsPropertyReceiver] extension
+ * instead of used directly.
  */
 /*@VisibleForTesting*/
 public object SemanticsProperties {
@@ -334,8 +334,8 @@ public object SemanticsProperties {
  * Ths object defines keys of the actions which can be set in semantics and performed on the
  * semantics node.
  *
- * Each of these is intended to be set by the respective SemanticsPropertyReceiver extension instead
- * of used directly.
+ * Each of these is intended to be set by the respective [SemanticsPropertyReceiver] extension
+ * instead of used directly.
  */
 /*@VisibleForTesting*/
 public object SemanticsActions {
@@ -496,8 +496,8 @@ public object SemanticsActions {
 }
 
 /**
- * SemanticsPropertyKey is the infrastructure for setting key/value pairs inside semantics blocks in
- * a type-safe way. Each key has one particular statically defined value type T.
+ * [SemanticsPropertyKey] is the infrastructure for setting key/value pairs inside semantics blocks
+ * in a type-safe way. Each key has one particular statically defined value type T.
  */
 public class SemanticsPropertyKey<T>(
     /** The name of the property. Should be the same as the constant from which it is accessed. */
@@ -526,7 +526,7 @@ public class SemanticsPropertyKey<T>(
 
     /**
      * If this value is non-null, this semantics property will be exposed as an accessibility extra
-     * via AccessibilityNodeInfo.getExtras with this value used as the key for the extra.
+     * via `AccessibilityNodeInfo.getExtras` with this value used as the key for the extra.
      */
     @ExperimentalComposeUiHostApi
     public var accessibilityExtraKey: String? = null
@@ -550,13 +550,13 @@ public class SemanticsPropertyKey<T>(
     /**
      * Method implementing the semantics merge policy of a particular key.
      *
-     * When mergeDescendants is set on a semantics node, then this function will called for each
+     * When `mergeDescendants` is set on a semantics node, then this function will called for each
      * descendant node of a given key in depth-first-search order. The parent value accumulates the
      * result of merging the values seen so far, similar to reduce().
      *
      * The default implementation returns the parent value if one exists, otherwise uses the child
-     * element. This means by default, a SemanticsNode with mergeDescendants = true winds up with
-     * the first value found for each key in its subtree in depth-first-search order.
+     * element. This means by default, a [SemanticsNode] with `mergeDescendants` = true winds up
+     * with the first value found for each key in its subtree in depth-first-search order.
      */
     public fun merge(parentValue: T?, childValue: T): T? {
         return mergePolicy(parentValue, childValue)
@@ -611,9 +611,9 @@ internal inline fun <T> AccessibilityKey(name: String, noinline mergePolicy: (T?
  * @param action The function to invoke when this action is performed. The function should return a
  *   boolean result indicating whether the action is successfully handled. For example, a scroll
  *   forward action should return false if the widget is not enabled or has reached the end of the
- *   list. If multiple semantics blocks with the same AccessibilityAction are provided, the
- *   resulting AccessibilityAction's label/action will be the label/action of the outermost modifier
- *   with this key and nonnull label/action, or null if no nonnull label/action is found.
+ *   list. If multiple semantics blocks with the same [AccessibilityAction] are provided, the
+ *   resulting [AccessibilityAction]'s label/action will be the label/action of the outermost
+ *   modifier with this key and nonnull label/action, or null if no nonnull label/action is found.
  */
 public class AccessibilityAction<T : Function<Boolean>>(
     public val label: String?,
@@ -690,7 +690,7 @@ public class CustomAccessibilityAction(public val label: String, public val acti
  * Accessibility range information, to represent the status of a progress bar or seekable progress
  * bar.
  *
- * @param current current value in the range. Must not be NaN.
+ * @param current current value in the range. Must not be `NaN`.
  * @param range range of this node
  * @param steps if greater than `0`, specifies the number of discrete values, evenly distributed
  *   between across the whole value range. If `0`, any value from the range specified can be chosen.
@@ -921,8 +921,8 @@ public value class Role private constructor(@Suppress("unused") private val valu
             get() = Role(2)
 
         /**
-         * This element is a RadioButton which is a component to represent two states, selected and
-         * not selected. Associated semantics properties for accessibility:
+         * This element is a [RadioButton] which is a component to represent two states, selected
+         * and not selected. Associated semantics properties for accessibility:
          * [SemanticsProperties.Disabled], [SemanticsProperties.StateDescription],
          * [SemanticsActions.OnClick]
          */
@@ -1028,8 +1028,8 @@ public value class LiveRegionMode private constructor(@Suppress("unused") privat
 }
 
 /**
- * SemanticsPropertyReceiver is the scope provided by semantics {} blocks, letting you set key/value
- * pairs primarily via extension functions.
+ * [SemanticsPropertyReceiver] is the scope provided by semantics {} blocks, letting you set
+ * key/value pairs primarily via extension functions.
  */
 public interface SemanticsPropertyReceiver {
     public operator fun <T> set(key: SemanticsPropertyKey<T>, value: T)
@@ -1187,7 +1187,7 @@ public var SemanticsPropertyReceiver.isTraversalGroup: Boolean by
  *
  * This property allows the node to remain visible and interactive to Accessibility Services
  * declared as accessibility tools that assist users with disabilities, while simultaneously hiding
- * this node and its generated AccessibilityEvents from other Accessibility Services that are not
+ * this node and its generated `AccessibilityEvents` from other Accessibility Services that are not
  * declared as accessibility tools.
  *
  * If looking for a way to hide the node from all Accessibility Services then consider
@@ -1274,9 +1274,9 @@ public var SemanticsPropertyReceiver.fillableData: FillableData by SemanticsProp
  * A value to manually control screenreader traversal order.
  *
  * This API can be used to customize TalkBack traversal order. When the `traversalIndex` property is
- * set on a traversalGroup or on a screenreader-focusable node, then the sorting algorithm will
- * prioritize nodes with smaller `traversalIndex`s earlier. The default traversalIndex value is
- * zero, and traversalIndices are compared at a peer level.
+ * set on a `traversalGroup` or on a screenreader-focusable node, then the sorting algorithm will
+ * prioritize nodes with smaller `traversalIndex`s earlier. The default [traversalIndex] value is
+ * zero, and `traversalIndices` are compared at a peer level.
  *
  * For example,` traversalIndex = -1f` can be used to force a top bar to be ordered earlier, and
  * `traversalIndex = 1f` to make a bottom bar ordered last, in the edge cases where this does not
@@ -1327,7 +1327,7 @@ public var SemanticsPropertyReceiver.role: Role by SemanticsProperties.Role
  * - In Compose's built-in unit test framework, use with
  *   [onNodeWithTag][androidx.compose.ui.test.onNodeWithTag].
  * - For newer AccessibilityNodeInfo-based integration test frameworks, it can be matched in the
- *   extras with key "androidx.compose.ui.semantics.testTag"
+ *   extras with key "`androidx.compose.ui.semantics.testTag`"
  * - For legacy AccessibilityNodeInfo-based integration tests, it's optionally exposed as the
  *   resource id if [testTagsAsResourceId] is true (for matching with 'By.res' in UIAutomator).
  */
@@ -1518,7 +1518,7 @@ public var SemanticsPropertyReceiver.customActions: List<CustomAccessibilityActi
 
 /**
  * Action to get a Text/TextField node's [TextLayoutResult]. The result is the first element of
- * layout (the argument of the AccessibilityAction).
+ * layout (the argument of the [AccessibilityAction]).
  *
  * @param label Optional label for this action.
  * @param action Action to be performed when the [SemanticsActions.GetTextLayoutResult] is called.
@@ -1648,7 +1648,7 @@ public fun SemanticsPropertyReceiver.onFillData(
 /**
  * Action to set the current value of the progress bar.
  *
- * Expected to be used in conjunction with progressBarRangeInfo.
+ * Expected to be used in conjunction with [progressBarRangeInfo].
  *
  * @param label Optional label for this action.
  * @param action Action to be performed when the [SemanticsActions.SetProgress] is called.

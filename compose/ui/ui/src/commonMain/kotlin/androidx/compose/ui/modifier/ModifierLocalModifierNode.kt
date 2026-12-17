@@ -120,7 +120,7 @@ internal object EmptyMap : ModifierLocalMap() {
  */
 public interface ModifierLocalModifierNode : ModifierLocalReadScope, DelegatableNode {
     /**
-     * The map of provided ModifierLocal <-> value pairs that this node is providing. This value
+     * The map of provided [ModifierLocal] <-> value pairs that this node is providing. This value
      * must be overridden if you are going to provide any values. It should be overridden as a
      * field-backed property initialized with values for all of the keys that it will ever possibly
      * provide.

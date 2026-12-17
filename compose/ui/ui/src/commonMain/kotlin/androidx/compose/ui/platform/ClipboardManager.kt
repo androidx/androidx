@@ -89,7 +89,7 @@ public expect class ClipEntry {
     /**
      * Reads the first available text representation of this clip.
      *
-     * Use readText() when you want the best-effort text value from a clip: it prefers plain text,
+     * Use [readText] when you want the best-effort text value from a clip: it prefers plain text,
      * then falls back to HTML or a URL. Use [readPlainText], [readHtml], or [readUrl] to request a
      * specific representation.
      *
@@ -104,7 +104,7 @@ public expect class ClipEntry {
      * Unlike [readText], returns null when plain text is unavailable instead of trying other
      * representations.
      *
-     * Use readPlainText() when the caller accepts only plain text and should get null rather than
+     * Use [readPlainText] when the caller accepts only plain text and should get null rather than
      * HTML or a URL if plain text is unavailable.
      *
      * @return plain text, or null if unavailable or reading fails

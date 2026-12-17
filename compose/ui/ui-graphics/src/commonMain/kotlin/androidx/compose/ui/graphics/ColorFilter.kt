@@ -55,7 +55,7 @@ internal constructor(internal val nativeColorFilter: NativeColorFilter) {
 
         /**
          * Create a [ColorFilter] that can be used to simulate simple lighting effects. A lighting
-         * ColorFilter is defined by two parameters, one used to multiply the source color and one
+         * [ColorFilter] is defined by two parameters, one used to multiply the source color and one
          * used to add to the source color
          *
          * @param multiply Color used to multiply the source color when the color filter is applied.
@@ -77,7 +77,7 @@ internal constructor(internal val nativeColorFilter: NativeColorFilter) {
  * destination.
  *
  * @param color Color used to blend source content
- * @param blendMode BlendMode used when compositing the tint color to the destination
+ * @param blendMode [BlendMode] used when compositing the tint color to the destination
  */
 @Immutable
 public class BlendModeColorFilter
@@ -168,7 +168,7 @@ internal constructor(private var colorMatrix: ColorMatrix?, nativeColorFilter: N
 
 /**
  * Create a [ColorFilter] that can be used to simulate simple lighting effects. A lighting
- * ColorFilter is defined by two parameters, one used to multiply the source color and one used to
+ * [ColorFilter] is defined by two parameters, one used to multiply the source color and one used to
  * add to the source color
  *
  * @param multiply Color used to multiply the source color when the color filter is applied.

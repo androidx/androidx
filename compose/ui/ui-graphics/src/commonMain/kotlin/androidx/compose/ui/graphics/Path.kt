@@ -144,10 +144,10 @@ public fun Path.copy(): Path = Path().apply { addPath(this@copy) }
      * If the [forceMoveTo] argument is true, starts a new subpath consisting of an arc segment.
      *
      * In either case, the arc segment consists of the arc that follows the edge of the oval bounded
-     * by the given rectangle, from startAngle radians around the oval up to startAngle + sweepAngle
-     * radians around the oval, with zero radians being the point on the right hand side of the oval
-     * that crosses the horizontal line that intersects the center of the rectangle and with
-     * positive angles going clockwise around the oval.
+     * by the given rectangle, from `startAngle` radians around the oval up to `startAngle +
+     * sweepAngle` radians around the oval, with zero radians being the point on the right hand side
+     * of the oval that crosses the horizontal line that intersects the center of the rectangle and
+     * with positive angles going clockwise around the oval.
      *
      * The line segment added if `forceMoveTo` is false starts at the current point and ends at the
      * start of the arc.
@@ -167,10 +167,10 @@ public fun Path.copy(): Path = Path().apply { addPath(this@copy) }
      * If the [forceMoveTo] argument is true, starts a new subpath consisting of an arc segment.
      *
      * In either case, the arc segment consists of the arc that follows the edge of the oval bounded
-     * by the given rectangle, from startAngle degrees around the oval up to startAngle + sweepAngle
-     * degrees around the oval, with zero degrees being the point on the right hand side of the oval
-     * that crosses the horizontal line that intersects the center of the rectangle and with
-     * positive angles going clockwise around the oval.
+     * by the given rectangle, from `startAngle` degrees around the oval up to `startAngle +
+     * sweepAngle` degrees around the oval, with zero degrees being the point on the right hand side
+     * of the oval that crosses the horizontal line that intersects the center of the rectangle and
+     * with positive angles going clockwise around the oval.
      *
      * The line segment added if `forceMoveTo` is false starts at the current point and ends at the
      * start of the arc.
@@ -245,8 +245,8 @@ public fun Path.copy(): Path = Path().apply { addPath(this@copy) }
 
     /**
      * Adds a new subpath with one arc segment that consists of the arc that follows the edge of the
-     * oval bounded by the given rectangle, from startAngle radians around the oval up to
-     * startAngle + sweepAngle radians around the oval, with zero radians being the point on the
+     * oval bounded by the given rectangle, from `startAngle` radians around the oval up to
+     * `startAngle + sweepAngle` radians around the oval, with zero radians being the point on the
      * right hand side of the oval that crosses the horizontal line that intersects the center of
      * the rectangle and with positive angles going clockwise around the oval.
      */
@@ -254,8 +254,8 @@ public fun Path.copy(): Path = Path().apply { addPath(this@copy) }
 
     /**
      * Adds a new subpath with one arc segment that consists of the arc that follows the edge of the
-     * oval bounded by the given rectangle, from startAngle degrees around the oval up to
-     * startAngle + sweepAngle degrees around the oval, with zero degrees being the point on the
+     * oval bounded by the given rectangle, from `startAngle` degrees around the oval up to
+     * `startAngle + sweepAngle` degrees around the oval, with zero degrees being the point on the
      * right hand side of the oval that crosses the horizontal line that intersects the center of
      * the rectangle and with positive angles going clockwise around the oval.
      */

@@ -19,8 +19,9 @@ package androidx.compose.ui.autofill
 /**
  * Autofill API.
  *
- * This interface is available to all composables via a CompositionLocal. The composable can then
- * notify the Autofill framework that user values have been committed as required.
+ * This interface is available to all composables via a [androidx.compose.runtime.CompositionLocal].
+ * The composable can then notify the Autofill framework that user values have been committed as
+ * required.
  */
 public abstract class AutofillManager internal constructor() {
 

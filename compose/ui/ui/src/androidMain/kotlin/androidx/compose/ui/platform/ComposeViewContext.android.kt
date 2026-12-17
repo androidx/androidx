@@ -67,9 +67,9 @@ import androidx.savedstate.findViewTreeSavedStateRegistryOwner
 
 /**
  * [ComposeViewContext] can be used to compose a [ComposeView] while it isn't attached to the view
- * hierarchy. This is useful when prefetching items for a RecyclerView, for example. To use it, call
- * [AbstractComposeView.createComposition] with the [ComposeViewContext] after the content has been
- * set. If the [ComposeView] is never attached to the hierarchy,
+ * hierarchy. This is useful when prefetching items for a `RecyclerView`, for example. To use it,
+ * call [AbstractComposeView.createComposition] with the [ComposeViewContext] after the content has
+ * been set. If the [ComposeView] is never attached to the hierarchy,
  * [AbstractComposeView.disposeComposition] must be called to release resources and stop
  * composition. If the [ComposeView] is attached to the hierarchy, it will stop composition once it
  * has been removed from the hierarchy and calling [AbstractComposeView.disposeComposition] is

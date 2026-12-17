@@ -59,7 +59,7 @@ public fun Modifier.preferredFrameRate(
  * You can set the preferred frame rate (frames per second) for a Composable using a frame rate
  * category see: [FrameRateCategory].
  *
- * For increased frame rates, please consider using FrameRateCategory.High.
+ * For increased frame rates, please consider using [FrameRateCategory.High].
  *
  * Keep in mind that the preferred frame rate affects the frame rate for the next frame, so use this
  * method carefully. It's important to note that the preference is valid as long as the Composable

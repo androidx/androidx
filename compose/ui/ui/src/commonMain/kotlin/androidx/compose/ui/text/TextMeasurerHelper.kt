@@ -28,9 +28,9 @@ private val DefaultCacheSize: Int = 8
 
 /**
  * Creates and remembers a [TextMeasurer]. All parameters that are required for [TextMeasurer]
- * except [cacheSize] are read from CompositionLocals. Created [TextMeasurer] carries an internal
- * [TextLayoutCache] with [cacheSize] capacity. Provide 0 for [cacheSize] to opt-out from internal
- * caching behavior.
+ * except [cacheSize] are read from [androidx.compose.runtime.CompositionLocal]s. Created
+ * [TextMeasurer] carries an internal [TextLayoutCache] with [cacheSize] capacity. Provide 0 for
+ * [cacheSize] to opt-out from internal caching behavior.
  *
  * @param cacheSize Capacity of internal cache inside [TextMeasurer]. Size unit is the number of
  *   unique text layout inputs that are measured. Value of this parameter highly depends on the

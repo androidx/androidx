@@ -63,12 +63,12 @@ public value class IntSize(public val packedValue: Long) {
 
     @Stable public inline operator fun component2(): Int = height
 
-    /** Returns an IntSize scaled by multiplying [width] and [height] by [other] */
+    /** Returns an [IntSize] scaled by multiplying [width] and [height] by [other] */
     @Stable
     public operator fun times(other: Int): IntSize =
         IntSize(packInts(unpackInt1(packedValue) * other, unpackInt2(packedValue) * other))
 
-    /** Returns an IntSize scaled by dividing [width] and [height] by [other] */
+    /** Returns an [IntSize] scaled by dividing [width] and [height] by [other] */
     @Stable
     public operator fun div(other: Int): IntSize =
         IntSize(packInts(unpackInt1(packedValue) / other, unpackInt2(packedValue) / other))
@@ -76,7 +76,7 @@ public value class IntSize(public val packedValue: Long) {
     @Stable public override fun toString(): String = "$width x $height"
 
     public companion object {
-        /** IntSize with a zero (0) width and height. */
+        /** [IntSize] with a zero (0) width and height. */
         public val Zero: IntSize
             get() = IntSize(0L)
     }

@@ -263,7 +263,7 @@ private fun Velocity.scrollAxes(minFlingVelocity: Float): Int {
  * to enable both nested scroll on the view side and to add glue logic between View and compose.
  *
  * Note that this only covers the use case where a cooperating parent is used. A cooperating parent
- * is one that implements NestedScrollingParent3, a key layout that does that is
+ * is one that implements `NestedScrollingParent3`, a key layout that does that is
  * [androidx.coordinatorlayout.widget.CoordinatorLayout].
  *
  * @param hostView The View that hosts the compose scrollable, this is usually a ComposeView.

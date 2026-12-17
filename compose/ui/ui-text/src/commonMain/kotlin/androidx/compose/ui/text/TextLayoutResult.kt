@@ -56,10 +56,10 @@ private constructor(
      */
     public val placeholders: List<AnnotatedString.Range<Placeholder>>,
 
-    /** The maxLines param used for computing this text layout. */
+    /** The [maxLines] param used for computing this text layout. */
     public val maxLines: Int,
 
-    /** The maxLines param used for computing this text layout. */
+    /** The [maxLines] param used for computing this text layout. */
     public val softWrap: Boolean,
 
     /** The overflow param used for computing this text layout */
@@ -386,12 +386,13 @@ public constructor(
      *
      * The start offset represents a position in text before the first character in the given line.
      * For example, `getLineStart(1)` will return 4 for the text below
-     * <pre>
+     *
+     * ```
      * ┌────┐
      * │abcd│
      * │efg │
      * └────┘
-     * </pre>
+     * ```
      *
      * @param lineIndex the line number
      * @return the start offset of the line
@@ -403,14 +404,15 @@ public constructor(
      *
      * The end offset represents a position in text after the last character in the given line. For
      * example, `getLineEnd(0)` will return 4 for the text below
-     * <pre>
+     *
+     * ```
      * ┌────┐
      * │abcd│
      * │efg │
      * └────┘
-     * </pre>
+     * ```
      *
-     * Characters being ellipsized are treated as invisible characters. So that if visibleEnd is
+     * Characters being ellipsized are treated as invisible characters. So that if [visibleEnd] is
      * false, it will return line end including the ellipsized characters and vice versa.
      *
      * @param lineIndex the line number

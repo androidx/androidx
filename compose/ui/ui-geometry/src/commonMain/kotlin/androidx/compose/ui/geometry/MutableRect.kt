@@ -74,8 +74,8 @@ public class MutableRect(
     public fun translate(offset: Offset): Unit = translate(offset.x, offset.y)
 
     /**
-     * Updates this rectangle with translateX added to the x components and translateY added to the
-     * y components.
+     * Updates this rectangle with [translateX] added to the x components and [translateY] added to
+     * the y components.
      */
     public fun translate(translateX: Float, translateY: Float) {
         left += translateX

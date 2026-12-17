@@ -45,7 +45,7 @@ public interface SoftwareKeyboardController {
      * You may find it useful to ensure focus when calling this function.
      *
      * You do not need to call this function unless you also call [hide], as the keyboard is
-     * automatically shown and hidden by focus events in the BasicTextField.
+     * automatically shown and hidden by focus events in the `BasicTextField`.
      *
      * Calling this function is considered a side-effect and should not be called directly from
      * recomposition.

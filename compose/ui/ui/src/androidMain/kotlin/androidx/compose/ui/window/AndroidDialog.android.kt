@@ -108,7 +108,7 @@ import kotlin.math.roundToInt
  *   [decorFitsSystemWindows] set to `false` when [usePlatformDefaultWidth] is false to support
  *   using the entire screen and avoiding UI glitches on some devices when the IME animates in.
  * @property decorFitsSystemWindows Sets [WindowCompat.setDecorFitsSystemWindows] value. Set to
- *   `false` to use WindowInsets. If `false`, the
+ *   `false` to use [WindowInsets]. If `false`, the
  *   [soft input mode][WindowManager.LayoutParams.softInputMode] will be changed to
  *   [WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE] on [Build.VERSION_CODES.R] and below and
  *   [WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING] on [Build.VERSION_CODES.S] and above.

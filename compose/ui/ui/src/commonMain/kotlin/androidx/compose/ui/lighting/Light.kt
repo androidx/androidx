@@ -40,8 +40,8 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Connects a composable marked with Modifier.lightAnchor to the lights positioned relative to it
- * with [LightPosition.Anchored].
+ * Connects a composable marked with [androidx.compose.ui.Modifier.lightAnchor] to the lights
+ * positioned relative to it with [LightPosition.Anchored].
  *
  * @see LightPosition.Anchored
  */
@@ -91,7 +91,7 @@ public abstract class LightPosition internal constructor() {
 
     /**
      * A position measured from the top-left corner of the root of the composition that hosts the
-     * lit composable, the same space as positionInRoot. A Popup or Dialog has its own root.
+     * lit composable, the same space as `positionInRoot`. A Popup or Dialog has its own root.
      *
      * The light is fixed in the root composable, so moving or scrolling the lit composable moves it
      * through the light and the shading changes accordingly. Use this for a single light shared by
@@ -111,7 +111,7 @@ public abstract class LightPosition internal constructor() {
     /**
      * A position measured from the composable that [state] is attached to with [lightAnchor]. The
      * anchor must be in the same composition hierarchy as the lit composable. An anchor in a
-     * different Popup, Dialog or ComposeView contributes no light.
+     * different Popup, Dialog or `ComposeView` contributes no light.
      *
      * The light follows that composable wherever it is laid out, without either composable needing
      * to know about the other. Until the anchored composable has been placed the position cannot be

@@ -78,9 +78,9 @@ private class OnGloballyPositionedNode(var callback: (LayoutCoordinates) -> Unit
 }
 
 /**
- * A modifier whose [onGloballyPositioned] is called with the final LayoutCoordinates of the Layout
- * when the global position of the content may have changed. Note that it will be called after a
- * composition when the coordinates are finalized.
+ * A modifier whose [onGloballyPositioned] is called with the final [LayoutCoordinates] of the
+ * Layout when the global position of the content may have changed. Note that it will be called
+ * after a composition when the coordinates are finalized.
  *
  * Usage example:
  *
@@ -89,7 +89,7 @@ private class OnGloballyPositionedNode(var callback: (LayoutCoordinates) -> Unit
 @JvmDefaultWithCompatibility
 public interface OnGloballyPositionedModifier : Modifier.Element {
     /**
-     * Called with the final LayoutCoordinates of the Layout after measuring. Note that it will be
+     * Called with the final [LayoutCoordinates] of the Layout after measuring. Note that it will be
      * called after a composition when the coordinates are finalized. The position in the modifier
      * chain makes no difference in either the [LayoutCoordinates] argument or when the
      * [onGloballyPositioned] is called.

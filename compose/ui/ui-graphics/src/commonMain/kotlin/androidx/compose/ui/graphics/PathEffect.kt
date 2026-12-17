@@ -53,8 +53,8 @@ public interface PathEffect {
             actualDashPathEffect(intervals, phase)
 
         /**
-         * Create a PathEffect that applies the inner effect to the path, and then applies the outer
-         * effect to the result of the inner effect. (e.g. outer(inner(path)).
+         * Create a [PathEffect] that applies the inner effect to the path, and then applies the
+         * outer effect to the result of the inner effect. (e.g. outer(inner(path)).
          */
         public fun chainPathEffect(outer: PathEffect, inner: PathEffect): PathEffect =
             actualChainPathEffect(outer, inner)

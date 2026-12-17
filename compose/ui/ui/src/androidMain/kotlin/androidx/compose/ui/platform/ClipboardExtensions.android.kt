@@ -23,7 +23,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 /**
  * Returns the first non-null [Uri] from the list of [ClipData.Item]s in this [ClipEntry].
  *
- * ClipEntry can contain single or multiple [ClipData.Item]s. This function is useful when you are
+ * [ClipEntry] can contain single or multiple [ClipData.Item]s. This function is useful when you are
  * only interested in processing just a single [Uri] item inside the [ClipEntry].
  *
  * It's advised that you consider checking all the items inside [ClipEntry.clipData] to thoroughly

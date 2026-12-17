@@ -74,7 +74,7 @@ public inline fun DrawTransform.scale(scale: Float, pivot: Offset = center): Uni
 @JvmDefaultWithCompatibility
 public interface DrawTransform {
 
-    /** Get the current size of the CanvasTransform */
+    /** Get the current size of the `CanvasTransform` */
     public val size: Size
 
     /** Convenience method to obtain the current position of the current transformation */

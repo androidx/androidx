@@ -79,7 +79,7 @@ public interface LayoutInfo {
     public val isVirtual: Boolean
         get() = false
 
-    /** The zIndex of this layout node, defining the drawing order. */
+    /** The [zIndex] of this layout node, defining the drawing order. */
     @ExperimentalComposeUiHostApi
     public val zIndex: Float
         get() = 0f

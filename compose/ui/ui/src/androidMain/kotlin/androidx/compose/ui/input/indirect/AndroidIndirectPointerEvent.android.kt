@@ -55,7 +55,7 @@ public val IndirectPointerEvent.nativeEvent: MotionEvent
  *
  * If you need to test indirect pointer events, use
  * [SemanticsNodeInteractionsProvider.sendIndirectPointerInput()] where you do not need to manually
- * create IndirectPointerEvents (instead calling higher-level functions).
+ * create [IndirectPointerEvent]s (instead calling higher-level functions).
  *
  * @param changes A list of [IndirectPointerInputChange] associated with the event
  * @param type Indicates the reason that the [IndirectPointerEvent] was sent.

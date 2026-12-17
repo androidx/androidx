@@ -27,7 +27,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalResources
 
 /**
- * Load an ImageBitmap from an image resource.
+ * Load an [ImageBitmap] from an image resource.
  *
  * This function is intended to be used for when low-level ImageBitmap-specific functionality is
  * required. For simply displaying onscreen, the vector/bitmap-agnostic [painterResource] is
@@ -40,7 +40,7 @@ public fun ImageBitmap.Companion.imageResource(res: Resources, @DrawableRes id: 
 }
 
 /**
- * Load an ImageBitmap from an image resource.
+ * Load an [ImageBitmap] from an image resource.
  *
  * This function is intended to be used for when low-level ImageBitmap-specific functionality is
  * required. For simply displaying onscreen, the vector/bitmap-agnostic [painterResource] is

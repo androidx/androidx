@@ -21,7 +21,8 @@ import kotlin.jvm.JvmDefaultWithCompatibility
 
 /**
  * The marker interface to be implemented by [View]s that are initialized from Compose. Examples
- * are: DialogWrapper, PopupLayout, ViewFactoryHolder. To be used by the inspector.
+ * are: `DialogWrapper`, [androidx.compose.ui.window.PopupLayout], `ViewFactoryHolder`. To be used
+ * by the inspector.
  */
 @JvmDefaultWithCompatibility
 public interface ViewRootForInspector {

@@ -225,11 +225,11 @@ public class SubcomposeLayoutState(private val slotReusePolicy: SubcomposeSlotRe
         }
 
     /**
-     * Composes the content for the given [slotId]. This makes the next scope.subcompose(slotId)
+     * Composes the content for the given [slotId]. This makes the next scope.subcompose([slotId])
      * call during the measure pass faster as the content is already composed.
      *
      * If the [slotId] was precomposed already but after the future calculations ended up to not be
-     * needed anymore (meaning this slotId is not going to be used during the measure pass anytime
+     * needed anymore (meaning this [slotId] is not going to be used during the measure pass anytime
      * soon) you can use [PrecomposedSlotHandle.dispose] on a returned object to dispose the
      * content.
      *
@@ -458,7 +458,7 @@ public interface SubcomposeSlotReusePolicy {
         public fun retainAll(slotIds: Collection<Any?>): Boolean = set.retainAll(slotIds)
 
         /**
-         * Retains only slotIds that match the given [predicate].
+         * Retains only `slotIds` that match the given [predicate].
          *
          * @return `true` if any slot id was removed, `false` if the set was not modified.
          */
@@ -491,8 +491,8 @@ public interface SubcomposeSlotReusePolicy {
          * The iteration order is the same as the insertion order. It is safe to remove the element
          * passed to [block] during iteration.
          *
-         * NOTE: this method was added in order to allow for a more performant forEach method. It is
-         * necessary because [forEach] is obscured by `Collection<T>.forEach` since it is marked
+         * NOTE: this method was added in order to allow for a more performant [forEach] method. It
+         * is necessary because [forEach] is obscured by `Collection<T>.forEach` since it is marked
          * with @HidesMember.
          */
         public inline fun fastForEach(block: (Any?) -> Unit): Unit = set.forEach(block)

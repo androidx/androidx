@@ -447,7 +447,7 @@ internal object NodeMeasuringIntrinsics {
  *
  * Updating the layer lambda using this method is cheaper than invalidating placement and placing
  * the layout with a new layer block. This API is expected to be used alongside [Placeable.placeAt]
- * with a `layerBlock` parameter passed. This will override/update the layerBlock passed in that
+ * with a `layerBlock` parameter passed. This will override/update the [layerBlock] passed in that
  * API. Whichever one was called last should "win".
  *
  * @param layerBlock the snapshot-observed lambda used to set properties on the layer. if `null`, is

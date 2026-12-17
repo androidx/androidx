@@ -103,14 +103,14 @@ public fun Font(
  *
  * When introducing new font descriptors, it is recommended to follow the patterns of providing a
  * public Font constructor and a private implementation class:
- * 1. Declare an internal or private subclass of AndroidFont
+ * 1. Declare an internal or private subclass of [AndroidFont]
  * 2. Expose a public Font(...) constructor that returns your new type.
  *
  * Font constructors are
  * 1. Regular functions named `Font` that return type `Font`
  * 2. The first argument is the font name, or similar object that describes the font uniquely
  * 3. If the font has a provider, loader, or similar argument, put it after the font name.
- * 4. The last two arguments are FontWeight and FontStyle.
+ * 4. The last two arguments are [FontWeight] and [FontStyle].
  *
  * Examples of Font constructors:
  * ```

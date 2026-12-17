@@ -322,8 +322,8 @@ private inline fun DrawScope.mirror(block: DrawScope.() -> Unit) {
 }
 
 /**
- * Represents one of the properties for PathComponent or GroupComponent that can be overwritten when
- * it is composed and drawn with [RenderVectorGroup].
+ * Represents one of the properties for `PathComponent` or `GroupComponent` that can be overwritten
+ * when it is composed and drawn with [RenderVectorGroup].
  */
 public sealed class VectorProperty<T> {
     public object Rotation : VectorProperty<Float>()

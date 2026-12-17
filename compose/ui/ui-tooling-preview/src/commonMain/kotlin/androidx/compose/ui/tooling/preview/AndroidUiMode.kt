@@ -33,50 +33,50 @@ public object AndroidUiModes {
     public const val UI_MODE_TYPE_UNDEFINED: Int = 0x00
 
     /**
-     * [UI_MODE_TYPE_MASK] value that corresponds to <a
-     * href="{@docRoot}guide/topics/resources/providing-resources.html#UiModeQualifier">no UI
-     * mode</a> resource qualifier specified.
+     * [UI_MODE_TYPE_MASK] value that corresponds to
+     * [no UI mode](https://developer.android.com/guide/topics/resources/providing-resources.html#UiModeQualifier)
+     * resource qualifier specified.
      */
     public const val UI_MODE_TYPE_NORMAL: Int = 0x01
 
     /**
-     * [UI_MODE_TYPE_MASK] value that corresponds to the <a
-     * href="{@docRoot}guide/topics/resources/providing-resources.html#UiModeQualifier">desk</a>
+     * [UI_MODE_TYPE_MASK] value that corresponds to the
+     * [desk](https://developer.android.com/guide/topics/resources/providing-resources.html#UiModeQualifier)
      * resource qualifier.
      */
     public const val UI_MODE_TYPE_DESK: Int = 0x02
 
     /**
-     * [UI_MODE_TYPE_MASK] value that corresponds to the <a
-     * href="{@docRoot}guide/topics/resources/providing-resources.html#UiModeQualifier">car</a>
+     * [UI_MODE_TYPE_MASK] value that corresponds to the
+     * [car](https://developer.android.com/guide/topics/resources/providing-resources.html#UiModeQualifier)
      * resource qualifier.
      */
     public const val UI_MODE_TYPE_CAR: Int = 0x03
 
     /**
-     * [UI_MODE_TYPE_MASK] value that corresponds to the <a
-     * href="{@docRoot}guide/topics/resources/providing-resources.html#UiModeQualifier">television</a>
+     * [UI_MODE_TYPE_MASK] value that corresponds to the
+     * [television](https://developer.android.com/guide/topics/resources/providing-resources.html#UiModeQualifier)
      * resource qualifier.
      */
     public const val UI_MODE_TYPE_TELEVISION: Int = 0x04
 
     /**
-     * [UI_MODE_TYPE_MASK] value that corresponds to the <a
-     * href="{@docRoot}guide/topics/resources/providing-resources.html#UiModeQualifier">appliance</a>
+     * [UI_MODE_TYPE_MASK] value that corresponds to the
+     * [appliance](https://developer.android.com/guide/topics/resources/providing-resources.html#UiModeQualifier)
      * resource qualifier.
      */
     public const val UI_MODE_TYPE_APPLIANCE: Int = 0x05
 
     /**
-     * [UI_MODE_TYPE_MASK] value that corresponds to the <a
-     * href="{@docRoot}guide/topics/resources/providing-resources.html#UiModeQualifier">watch</a>
+     * [UI_MODE_TYPE_MASK] value that corresponds to the
+     * [watch](https://developer.android.com/guide/topics/resources/providing-resources.html#UiModeQualifier)
      * resource qualifier.
      */
     public const val UI_MODE_TYPE_WATCH: Int = 0x06
 
     /**
-     * [UI_MODE_TYPE_MASK] value that corresponds to the <a
-     * href="{@docRoot}guide/topics/resources/providing-resources.html#UiModeQualifier">vrheadset</a>
+     * [UI_MODE_TYPE_MASK] value that corresponds to the
+     * [vrheadset](https://developer.android.com/guide/topics/resources/providing-resources.html#UiModeQualifier)
      * resource qualifier.
      */
     public const val UI_MODE_TYPE_VR_HEADSET: Int = 0x07
@@ -88,15 +88,15 @@ public object AndroidUiModes {
     public const val UI_MODE_NIGHT_UNDEFINED: Int = 0x00
 
     /**
-     * [UI_MODE_NIGHT_MASK] value that corresponds to the <a
-     * href="{@docRoot}guide/topics/resources/providing-resources.html#NightQualifier">notnight</a>
+     * [UI_MODE_NIGHT_MASK] value that corresponds to the
+     * [notnight](https://developer.android.com/guide/topics/resources/providing-resources.html#NightQualifier)
      * resource qualifier.
      */
     public const val UI_MODE_NIGHT_NO: Int = 0x10
 
     /**
-     * [UI_MODE_NIGHT_MASK] value that corresponds to the <a
-     * href="{@docRoot}guide/topics/resources/providing-resources.html#NightQualifier">night</a>
+     * [UI_MODE_NIGHT_MASK] value that corresponds to the
+     * [night](https://developer.android.com/guide/topics/resources/providing-resources.html#NightQualifier)
      * resource qualifier.
      */
     public const val UI_MODE_NIGHT_YES: Int = 0x20

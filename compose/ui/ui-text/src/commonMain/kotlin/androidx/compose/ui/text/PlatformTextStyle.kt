@@ -51,7 +51,7 @@ public expect class PlatformSpanStyle {
 }
 
 /**
- * Interpolate between two PlatformParagraphStyle's.
+ * Interpolate between two [PlatformParagraphStyle]'s.
  *
  * This will not work well if the styles don't set the same fields.
  *
@@ -69,7 +69,7 @@ public expect fun lerp(
 ): PlatformParagraphStyle
 
 /**
- * Interpolate between two PlatformSpanStyle's.
+ * Interpolate between two [PlatformSpanStyle]'s.
  *
  * This will not work well if the styles don't set the same fields.
  *

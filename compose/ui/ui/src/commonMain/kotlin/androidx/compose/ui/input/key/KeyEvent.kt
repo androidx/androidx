@@ -117,7 +117,7 @@ public value class KeyEventType internal constructor(@Suppress("unused") private
             get() = KeyEventType(0)
 
         /**
-         * Type of KeyEvent sent when the user lifts their finger off a key on the keyboard.
+         * Type of [KeyEvent] sent when the user lifts their finger off a key on the keyboard.
          *
          * @sample androidx.compose.ui.samples.KeyEventTypeSample
          */
@@ -125,7 +125,7 @@ public value class KeyEventType internal constructor(@Suppress("unused") private
             get() = KeyEventType(1)
 
         /**
-         * Type of KeyEvent sent when the user presses down their finger on a key on the keyboard.
+         * Type of [KeyEvent] sent when the user presses down their finger on a key on the keyboard.
          *
          * @sample androidx.compose.ui.samples.KeyEventTypeSample
          */

@@ -113,7 +113,7 @@ public class Bullet(
         /** Padding between bullet and start of paragraph for [Default] bullet */
         public val DefaultPadding: TextUnit = 0.25.em
 
-        /** Default bullet used in AnnotatedString's bullet list */
+        /** Default bullet used in [AnnotatedString]'s bullet list */
         public val Default: Bullet = Bullet(CircleShape, DefaultSize, DefaultSize, DefaultPadding)
     }
 }

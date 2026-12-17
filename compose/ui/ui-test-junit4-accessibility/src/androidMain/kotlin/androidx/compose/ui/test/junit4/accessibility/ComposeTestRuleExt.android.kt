@@ -27,9 +27,9 @@ import com.google.android.apps.common.testing.accessibility.framework.integratio
  *
  * This requires API 34+ (Android U), and currently does not work on Robolectric.
  *
- * Enabling accessibility checks is currently only supported for AndroidComposeTestRule. If you have
- * a custom ComposeTestRule implementation that delegates to AndroidComposeTestRule, make sure to
- * call this function on the AndroidComposeTestRule instead.
+ * Enabling accessibility checks is currently only supported for [AndroidComposeTestRule]. If you
+ * have a custom [ComposeTestRule] implementation that delegates to [AndroidComposeTestRule], make
+ * sure to call this function on the [AndroidComposeTestRule] instead.
  *
  * @sample androidx.compose.ui.test.junit4.accessibility.samples.accessibilityChecks_withComposeTestRule_sample
  * @see disableAccessibilityChecks

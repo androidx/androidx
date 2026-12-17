@@ -43,8 +43,8 @@ public interface SemanticsModifier : Modifier.Element {
         get() = -1
 
     /**
-     * The SemanticsConfiguration holds substantive data, especially a list of key/value pairs such
-     * as (label -> "buttonName").
+     * The [SemanticsConfiguration] holds substantive data, especially a list of key/value pairs
+     * such as `(label -> "buttonName")`.
      */
     public val semanticsConfiguration: SemanticsConfiguration
 }

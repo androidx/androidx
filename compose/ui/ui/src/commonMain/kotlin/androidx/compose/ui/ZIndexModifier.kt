@@ -32,8 +32,8 @@ import androidx.compose.ui.unit.Constraints
  * used.
  *
  * Note that if there would be multiple [zIndex] modifiers applied for the same layout the sum of
- * their values will be used as the final zIndex. If no [zIndex] were applied for the layout then
- * the default zIndex is 0.
+ * their values will be used as the final [zIndex]. If no [zIndex] were applied for the layout then
+ * the default [zIndex] is 0.
  *
  * @sample androidx.compose.ui.samples.ZIndexModifierSample
  */

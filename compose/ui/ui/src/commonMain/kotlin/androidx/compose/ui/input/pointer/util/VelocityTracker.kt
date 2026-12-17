@@ -40,7 +40,7 @@ private const val HorizonMilliseconds: Int = 100
 
 /**
  * Calculates the velocity of a pointer based on tracked pointer events or positions and timestamps.
- * VelocityTracker is platform-specific, so the output result may vary depending on the platform.
+ * [VelocityTracker] is platform-specific, so the output result may vary depending on the platform.
  *
  * The input data is provided by calling [addPosition], [addPointerInputChange], or
  * [addIndirectPointerInputChange]. Adding data is cheap.
@@ -105,11 +105,11 @@ public class VelocityTracker {
  * For optimal tracking, this should be called for the DOWN event and all MOVE events, including any
  * touch-slop-captured MOVE event.
  *
- * Since Compose uses relative positions inside PointerInputChange, this should be taken into
+ * Since Compose uses relative positions inside [PointerInputChange], this should be taken into
  * consideration when using this method. Right now, we use the first down to initialize an
  * accumulator and use subsequent deltas to simulate an actual movement from relative positions in
- * PointerInputChange. This is required because VelocityTracker requires data that can be fit into a
- * curve, which might not happen with relative positions inside a moving target for instance.
+ * [PointerInputChange]. This is required because [VelocityTracker] requires data that can be fit
+ * into a curve, which might not happen with relative positions inside a moving target for instance.
  *
  * @param event Pointer change to track.
  */
@@ -123,11 +123,11 @@ public fun VelocityTracker.addPointerInputChange(event: PointerInputChange): Uni
  * For optimal tracking, this should be called for the DOWN event and all MOVE events, including any
  * touch-slop-captured MOVE event.
  *
- * Since Compose uses relative positions inside PointerInputChange, this should be taken into
+ * Since Compose uses relative positions inside [PointerInputChange], this should be taken into
  * consideration when using this method. Right now, we use the first down to initialize an
  * accumulator and use subsequent deltas to simulate an actual movement from relative positions in
- * PointerInputChange. This is required because VelocityTracker requires data that can be fit into a
- * curve, which might not happen with relative positions inside a moving target for instance.
+ * [PointerInputChange]. This is required because [VelocityTracker] requires data that can be fit
+ * into a curve, which might not happen with relative positions inside a moving target for instance.
  *
  * @param event Pointer change to track.
  * @param offset An optional offset that should be applied to the position of the [event] before

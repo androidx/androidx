@@ -306,12 +306,12 @@ public interface Modifier {
         /**
          * Called when the node is attached to a [androidx.compose.ui.layout.Layout] which is part
          * of the UI tree. When called, `node` is guaranteed to be non-null. You can call
-         * sideEffect, coroutineScope, etc. This is not guaranteed to get called at a time where the
-         * rest of the Modifier.Nodes in the hierarchy are "up to date". For instance, at the time
-         * of calling onAttach for this node, another node may be in the tree that will be detached
-         * by the time Compose has finished applying changes. As a result, if you need to guarantee
-         * that the state of the tree is "final" for this round of changes, you should use the
-         * [sideEffect] API to schedule the calculation to be done at that time.
+         * [sideEffect], [coroutineScope], etc. This is not guaranteed to get called at a time where
+         * the rest of the Modifier.Nodes in the hierarchy are "up to date". For instance, at the
+         * time of calling `onAttach` for this node, another node may be in the tree that will be
+         * detached by the time Compose has finished applying changes. As a result, if you need to
+         * guarantee that the state of the tree is "final" for this round of changes, you should use
+         * the [sideEffect] API to schedule the calculation to be done at that time.
          */
         @EmptySuper public open fun onAttach() {}
 
@@ -327,7 +327,7 @@ public interface Modifier {
 
         /**
          * Called when the node is about to be moved to a pool of layouts ready to be reused. For
-         * example it happens when the node is part of the item of LazyColumn after this item is
+         * example it happens when the node is part of the item of `LazyColumn` after this item is
          * scrolled out of the viewport. This means this node could be in future reused for a
          * [androidx.compose.ui.layout.Layout] displaying a semantically different content when the
          * list will be populating a new item.
@@ -386,7 +386,7 @@ public interface Modifier {
 }
 
 /**
- * A node in a [Modifier] chain. A CombinedModifier always contains at least two elements; a
+ * A node in a [Modifier] chain. A [CombinedModifier] always contains at least two elements; a
  * Modifier [outer] that wraps around the Modifier [inner].
  */
 public class CombinedModifier(internal val outer: Modifier, internal val inner: Modifier) :

@@ -130,7 +130,7 @@ public interface ApproachLayoutModifierNode : LayoutModifierNode {
         constraints: Constraints,
     ): MeasureResult
 
-    /** The function used to calculate minIntrinsicWidth for the approach pass changes. */
+    /** The function used to calculate `minIntrinsicWidth` for the approach pass changes. */
     public fun ApproachIntrinsicMeasureScope.minApproachIntrinsicWidth(
         measurable: IntrinsicMeasurable,
         height: Int,
@@ -152,7 +152,7 @@ public interface ApproachLayoutModifierNode : LayoutModifierNode {
             measurable.minIntrinsicWidth(height)
         }
 
-    /** The function used to calculate minIntrinsicHeight for the approach pass changes. */
+    /** The function used to calculate `minIntrinsicHeight` for the approach pass changes. */
     public fun ApproachIntrinsicMeasureScope.minApproachIntrinsicHeight(
         measurable: IntrinsicMeasurable,
         width: Int,
@@ -174,7 +174,7 @@ public interface ApproachLayoutModifierNode : LayoutModifierNode {
             measurable.minIntrinsicHeight(width)
         }
 
-    /** The function used to calculate maxIntrinsicWidth for the approach pass changes. */
+    /** The function used to calculate `maxIntrinsicWidth` for the approach pass changes. */
     public fun ApproachIntrinsicMeasureScope.maxApproachIntrinsicWidth(
         measurable: IntrinsicMeasurable,
         height: Int,
@@ -196,7 +196,7 @@ public interface ApproachLayoutModifierNode : LayoutModifierNode {
             measurable.maxIntrinsicWidth(height)
         }
 
-    /** The function used to calculate maxIntrinsicHeight for the approach pass changes. */
+    /** The function used to calculate `maxIntrinsicHeight` for the approach pass changes. */
     public fun ApproachIntrinsicMeasureScope.maxApproachIntrinsicHeight(
         measurable: IntrinsicMeasurable,
         width: Int,

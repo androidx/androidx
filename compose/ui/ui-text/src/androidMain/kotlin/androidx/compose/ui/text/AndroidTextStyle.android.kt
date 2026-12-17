@@ -41,13 +41,13 @@ public actual class PlatformTextStyle {
      * Enables turning on and off for Android
      * [includeFontPadding](https://developer.android.com/reference/android/text/StaticLayout.Builder#setIncludePad(boolean)).
      *
-     * includeFontPadding was added to Android in order to prevent clipping issues on tall scripts.
-     * However that issue has been fixed since Android 28. Jetpack Compose backports the fix for
-     * Android versions prior to Android 28. Therefore the original reason why includeFontPadding
-     * was needed in invalid on Compose.
+     * [includeFontPadding] was added to Android in order to prevent clipping issues on tall
+     * scripts. However that issue has been fixed since Android 28. Jetpack Compose backports the
+     * fix for Android versions prior to Android 28. Therefore the original reason why
+     * [includeFontPadding] was needed in invalid on Compose.
      *
      * This configuration was added for migration of the apps in case some code or design was
-     * relying includeFontPadding=true behavior.
+     * relying on `includeFontPadding=true` behavior.
      *
      * @param includeFontPadding Set whether to include extra space beyond font ascent and descent.
      */
@@ -112,13 +112,13 @@ public actual class PlatformParagraphStyle {
      * Enables turning on and off for Android
      * [includeFontPadding](https://developer.android.com/reference/android/text/StaticLayout.Builder#setIncludePad(boolean)).
      *
-     * includeFontPadding was added to Android in order to prevent clipping issues on tall scripts.
-     * However that issue has been fixed since Android 28. Jetpack Compose backports the fix for
-     * Android versions prior to Android 28. Therefore the original reason why includeFontPadding
-     * was needed in invalid on Compose.
+     * [includeFontPadding] was added to Android in order to prevent clipping issues on tall
+     * scripts. However that issue has been fixed since Android 28. Jetpack Compose backports the
+     * fix for Android versions prior to Android 28. Therefore the original reason why
+     * [includeFontPadding] was needed in invalid on Compose.
      *
      * This configuration was added for migration of the apps in case some code or design was
-     * relying includeFontPadding=true behavior.
+     * relying on `includeFontPadding=true` behavior.
      */
     @Suppress("GetterSetterNames")
     @get:Suppress("GetterSetterNames")

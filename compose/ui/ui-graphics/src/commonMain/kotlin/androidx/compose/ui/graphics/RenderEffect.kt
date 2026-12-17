@@ -31,8 +31,8 @@ public expect sealed class RenderEffect() {
      * Capability query to determine if the particular platform supports the [RenderEffect]. Not all
      * platforms support all render effects.
      *
-     * Note RenderEffect is only supported on Android 12 and above. Attempts to use RenderEffect on
-     * older Android versions will be ignored.
+     * Note [RenderEffect] is only supported on Android 12 and above. Attempts to use [RenderEffect]
+     * on older Android versions will be ignored.
      */
     public open fun isSupported(): Boolean
 }

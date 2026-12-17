@@ -34,10 +34,10 @@ public interface MeasureScope : IntrinsicMeasureScope {
     /**
      * Sets the size and alignment lines of the measured layout, as well as the positioning block
      * that defines the children positioning logic. The [placementBlock] is a lambda used for
-     * positioning children. [Placeable.placeAt] should be called on children inside placementBlock.
-     * The [alignmentLines] can be used by the parent layouts to decide layout, and can be queried
-     * using the [Placeable.get] operator. Note that alignment lines will be inherited by parent
-     * layouts, such that indirect parents will be able to query them as well.
+     * positioning children. [Placeable.placeAt] should be called on children inside
+     * [placementBlock]. The [alignmentLines] can be used by the parent layouts to decide layout,
+     * and can be queried using the [Placeable.get] operator. Note that alignment lines will be
+     * inherited by parent layouts, such that indirect parents will be able to query them as well.
      *
      * @param width the measured width of the layout
      * @param height the measured height of the layout
@@ -54,10 +54,10 @@ public interface MeasureScope : IntrinsicMeasureScope {
     /**
      * Sets the size and alignment lines of the measured layout, as well as the positioning block
      * that defines the children positioning logic. The [placementBlock] is a lambda used for
-     * positioning children. [Placeable.placeAt] should be called on children inside placementBlock.
-     * The [alignmentLines] can be used by the parent layouts to decide layout, and can be queried
-     * using the [Placeable.get] operator. Note that alignment lines will be inherited by parent
-     * layouts, such that indirect parents will be able to query them as well.
+     * positioning children. [Placeable.placeAt] should be called on children inside
+     * [placementBlock]. The [alignmentLines] can be used by the parent layouts to decide layout,
+     * and can be queried using the [Placeable.get] operator. Note that alignment lines will be
+     * inherited by parent layouts, such that indirect parents will be able to query them as well.
      *
      * @param width the measured width of the layout
      * @param height the measured height of the layout
@@ -96,10 +96,10 @@ public interface MeasureScope : IntrinsicMeasureScope {
     /**
      * Sets the size and alignment lines of the measured layout, as well as the positioning block
      * that defines the children positioning logic. The [placementBlock] is a lambda used for
-     * positioning children. [Placeable.placeAt] should be called on children inside placementBlock.
-     * The [alignmentLines] can be used by the parent layouts to decide layout, and can be queried
-     * using the [Placeable.get] operator. Note that alignment lines will be inherited by parent
-     * layouts, such that indirect parents will be able to query them as well.
+     * positioning children. [Placeable.placeAt] should be called on children inside
+     * [placementBlock]. The [alignmentLines] can be used by the parent layouts to decide layout,
+     * and can be queried using the [Placeable.get] operator. Note that alignment lines will be
+     * inherited by parent layouts, such that indirect parents will be able to query them as well.
      *
      * Use this version when providing the [Ruler]s is expensive and should only be done when
      * needed.

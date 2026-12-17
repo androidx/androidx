@@ -122,12 +122,12 @@ public class NestedScrollDispatcher {
     /**
      * Get the outer coroutine scope to dispatch nested fling on.
      *
-     * There might be situations when then component that is dispatching preFling or postFling to
-     * parent can be disposed together with its scope, so it's recommended to use launch nested
+     * There might be situations when then component that is dispatching `preFling` or `postFling`
+     * to parent can be disposed together with its scope, so it's recommended to use launch nested
      * fling dispatch using this scope to prevent abrupt scrolling user experience.
      *
-     * **Note:** this scope is retrieved from the parent nestedScroll participants, unless the node
-     * knows its parent (which is usually after first composition commits), this will return a
+     * **Note:** this scope is retrieved from the parent [nestedScroll] participants, unless the
+     * node knows its parent (which is usually after first composition commits), this will return a
      * cancelled [CoroutineScope].
      */
     public val coroutineScope: CoroutineScope

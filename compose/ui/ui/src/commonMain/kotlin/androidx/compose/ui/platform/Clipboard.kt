@@ -19,7 +19,7 @@ package androidx.compose.ui.platform
 public interface Clipboard {
 
     /**
-     * Returns the clipboard entry that's provided by the platform's ClipboardManager.
+     * Returns the clipboard entry that's provided by the platform's [ClipboardManager].
      *
      * The entry can offer multiple representations of one item, such as plain text and HTML. Some
      * platforms may also return entries containing multiple items. Returns null when the clipboard
@@ -36,7 +36,7 @@ public interface Clipboard {
     public suspend fun getClipEntry(): ClipEntry?
 
     /**
-     * Puts the given [clipEntry] in platform's ClipboardManager.
+     * Puts the given [clipEntry] in platform's [ClipboardManager].
      *
      * @param clipEntry Platform specific clip object that either holds data or links to it. Pass
      *   null to clear the clipboard.

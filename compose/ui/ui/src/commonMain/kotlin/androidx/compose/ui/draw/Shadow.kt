@@ -124,7 +124,7 @@ public fun Modifier.shadow(
 /**
  * Draws a drop shadow behind the rest of the content with the geometry specified by the given shape
  * and the shadow properties defined by the [Shadow]. This is different than [Modifier.shadow] as
- * this does not introduce a graphicsLayer to render elevation based shadows. This shadow is
+ * this does not introduce a [graphicsLayer] to render elevation based shadows. This shadow is
  * rendered without a single light source and will render consistently regardless of the on screen
  * position of the content.
  *
@@ -140,7 +140,7 @@ public fun Modifier.dropShadow(shape: Shape, shadow: Shadow): Modifier =
 /**
  * Draws a drop shadow behind the rest of the content with the geometry specified by the given shape
  * and the shadow properties defined the [DropShadowScope]. This is different than [Modifier.shadow]
- * as this does not introduce a graphicsLayer to render elevation based shadows. This shadow is
+ * as this does not introduce a [graphicsLayer] to render elevation based shadows. This shadow is
  * rendered without a single light source and will render consistently regardless of the on screen
  * position of the content. This is similar to [Modifier.dropShadow] except that specification of
  * drop shadow parameters is done with the lambda with [DropShadowScope] allows for more efficient
@@ -157,7 +157,7 @@ public fun Modifier.dropShadow(shape: Shape, block: DropShadowScope.() -> Unit):
 /**
  * Draws an inner shadow on top of the rest of the content with the geometry specified by the given
  * shape and the shadow properties defined by the [Shadow]. This is different than [Modifier.shadow]
- * as this does not introduce a graphicsLayer to render elevation based shadows. Additionally this
+ * as this does not introduce a [graphicsLayer] to render elevation based shadows. Additionally this
  * shadow will render only within the geometry and can be used to provide a recessed like visual
  * effect. This shadow is rendered without a single light source and will render consistently
  * regardless of the on screen position of the content.
@@ -174,7 +174,7 @@ public fun Modifier.innerShadow(shape: Shape, shadow: Shadow): Modifier =
 /**
  * Draws an inner shadow behind the rest of the content with the geometry specified by the given
  * shape and the shadow properties defined the [InnerShadowScope]. This is different than
- * [Modifier.shadow] as this does not introduce a graphicsLayer to render elevation based shadows.
+ * [Modifier.shadow] as this does not introduce a [graphicsLayer] to render elevation based shadows.
  * This shadow is rendered without a single light source and will render consistently regardless of
  * the on screen position of the content. This is similar to [Modifier.innerShadow] except that
  * specification of inner shadow parameters is done with the lambda with [InnerShadowScope] allows

@@ -43,12 +43,12 @@ import kotlin.math.roundToLong
  * followed by a sequence of [move] events and finally an [up] event, optionally combined with more
  * sets of [down] and [up] events for multitouch gestures.
  *
- * Most methods accept a pointerId to specify which pointer (finger) the event applies to. Movement
- * can be expressed absolutely with [moveTo] and [updatePointerTo], or relative to the current
- * pointer position with [moveBy] and [updatePointerBy]. The `moveTo/By` methods enqueue an event
- * immediately, while the `updatePointerTo/By` methods don't. This allows you to update the position
- * of multiple pointers in a single [move] event for multitouch gestures. Indirect pointer input
- * gestures can be canceled with [cancel]. All events, regardless the method used, will always
+ * Most methods accept a `pointerId` to specify which pointer (finger) the event applies to.
+ * Movement can be expressed absolutely with [moveTo] and [updatePointerTo], or relative to the
+ * current pointer position with [moveBy] and [updatePointerBy]. The `moveTo/By` methods enqueue an
+ * event immediately, while the `updatePointerTo/By` methods don't. This allows you to update the
+ * position of multiple pointers in a single [move] event for multitouch gestures. Indirect pointer
+ * input gestures can be canceled with [cancel]. All events, regardless the method used, will always
  * contain the current position of _all_ pointers.
  *
  * The entire event injection state is shared between all `perform.*Input` methods, meaning you can

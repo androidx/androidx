@@ -66,14 +66,14 @@ import androidx.savedstate.compose.LocalSavedStateRegistryOwner
  * completes.
  *
  * [AndroidView] is commonly needed for using Views that are infeasible to be reimplemented in
- * Compose and there is no corresponding Compose API. Common examples for the moment are WebView,
- * SurfaceView, AdView, etc.
+ * Compose and there is no corresponding Compose API. Common examples for the moment are
+ * [android.webkit.WebView], [android.view.SurfaceView], `AdView`, etc.
  *
  * This overload of [AndroidView] does not automatically pool or reuse Views. If placed inside of a
  * reusable container (including inside a [LazyRow][androidx.compose.foundation.lazy.LazyRow] or
  * [LazyColumn][androidx.compose.foundation.lazy.LazyColumn]), the View instances will always be
- * discarded and recreated if the composition hierarchy containing the AndroidView changes, even if
- * its group structure did not change and the View could have conceivably been reused.
+ * discarded and recreated if the composition hierarchy containing the [AndroidView] changes, even
+ * if its group structure did not change and the View could have conceivably been reused.
  *
  * To opt-in for View reuse, call the overload of [AndroidView] that accepts an `onReset` callback,
  * and provide a non-null implementation for this callback. Since it is expensive to discard and
@@ -83,7 +83,7 @@ import androidx.savedstate.compose.LocalSavedStateRegistryOwner
  *
  * [AndroidView] will not clip its content to the layout bounds. Use [View.setClipToOutline] on the
  * child View to clip the contents, if desired. Developers will likely want to do this with all
- * subclasses of SurfaceView to keep its contents contained.
+ * subclasses of [android.view.SurfaceView] to keep its contents contained.
  *
  * [AndroidView] automatically participates in nested scrolling when a descendant [View] dispatches
  * nested scroll events. This means this Composable can dispatch scroll deltas if it is placed
@@ -116,14 +116,14 @@ public fun <T : View> AndroidView(
  * completes.
  *
  * [AndroidView] is commonly needed for using Views that are infeasible to be reimplemented in
- * Compose and there is no corresponding Compose API. Common examples for the moment are WebView,
- * SurfaceView, AdView, etc.
+ * Compose and there is no corresponding Compose API. Common examples for the moment are
+ * [android.webkit.WebView], [android.view.SurfaceView], `AdView`, etc.
  *
  * By default, [AndroidView] does not automatically pool or reuse Views. If placed inside of a
  * reusable container (including inside a [LazyRow][androidx.compose.foundation.lazy.LazyRow] or
  * [LazyColumn][androidx.compose.foundation.lazy.LazyColumn]), the View instances will always be
- * discarded and recreated if the composition hierarchy containing the AndroidView changes, even if
- * its group structure did not change and the View could have conceivably been reused.
+ * discarded and recreated if the composition hierarchy containing the [AndroidView] changes, even
+ * if its group structure did not change and the View could have conceivably been reused.
  *
  * Views are eligible for reuse if [AndroidView] is given a non-null [onReset] callback. Since it is
  * expensive to discard and recreate View instances, reusing Views can lead to noticeable
@@ -166,7 +166,7 @@ public fun <T : View> AndroidView(
  *
  * [AndroidView] will not clip its content to the layout bounds. Use [View.setClipToOutline] on the
  * child View to clip the contents, if desired. Developers will likely want to do this with all
- * subclasses of SurfaceView to keep its contents contained.
+ * subclasses of [android.view.SurfaceView] to keep its contents contained.
  *
  * [AndroidView] automatically participates in nested scrolling when a descendant [View] dispatches
  * nested scroll events. This means this Composable can dispatch scroll deltas if it is placed
@@ -182,7 +182,7 @@ public fun <T : View> AndroidView(
  *   composition hierarchy in a different context than its original creation. This callback is
  *   invoked before [update] and should prepare the view for general reuse. If `null` or not
  *   specified, the `AndroidView` instance will not support reuse, and the View instance will always
- *   be discarded whenever the AndroidView is moved or removed from the composition hierarchy.
+ *   be discarded whenever the [AndroidView] is moved or removed from the composition hierarchy.
  * @param onRelease A callback invoked as a signal that this view instance has exited the
  *   composition hierarchy entirely and will not be reused again. Any additional resources used by
  *   the View should be freed at this time.

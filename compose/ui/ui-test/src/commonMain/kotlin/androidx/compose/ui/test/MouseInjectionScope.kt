@@ -77,8 +77,8 @@ public interface MouseInjectionScope : InjectionScope {
     /**
      * Returns the current position of the mouse. The position is returned in the local coordinate
      * system of the node with which we're interacting. (0, 0) is the top left corner of the node.
-     * If none of the move or updatePointer methods have been used yet, the mouse's position will be
-     * (0, 0) in the Compose host's coordinate system, which will be `-[topLeft]` in the node's
+     * If none of the move or `updatePointer` methods have been used yet, the mouse's position will
+     * be (0, 0) in the Compose host's coordinate system, which will be `-[topLeft]` in the node's
      * local coordinate system.
      */
     public val currentPosition: Offset
@@ -242,7 +242,7 @@ public interface MouseInjectionScope : InjectionScope {
      * time.
      *
      * This is a 2 dimensional version of [scroll] and therefore will apply to a 2d plane. It
-     * combines the delta and the scrollWheel directionality in a single offset representation. A
+     * combines the delta and the `scrollWheel` directionality in a single offset representation. A
      * positive X component implies moving forward on the horizontal axis. A positive Y component
      * implies moving forward on the vertical axis. A negative component means moving backwards. A
      * combination of positive and negative components will yield an angled movement in a given

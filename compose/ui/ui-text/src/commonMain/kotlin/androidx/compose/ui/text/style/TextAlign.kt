@@ -86,7 +86,7 @@ public value class TextAlign internal constructor(public val value: Int) {
          */
         internal const val MAX_TEXT_ALIGN_VALUE = 6
 
-        /** Return a list containing all possible values of TextAlign. */
+        /** Return a list containing all possible values of [TextAlign]. */
         public fun values(): List<TextAlign> = listOf(Left, Right, Center, Justify, Start, End)
 
         /**

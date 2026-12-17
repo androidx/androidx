@@ -42,8 +42,8 @@ import androidx.compose.ui.util.normalizedAngleSin
  * That resulting color <code>[[R', G', B', A']]</code> then has each channel clamped to the
  * <code>0</code> to <code>255</code> range.
  *
- * The sample ColorMatrix below inverts incoming colors by scaling each channel by <code>-1</code>,
- * and then shifting the result up by `255` to remain in the standard color space.
+ * The sample [ColorMatrix] below inverts incoming colors by scaling each channel by
+ * <code>-1</code>, and then shifting the result up by `255` to remain in the standard color space.
  *
  * ```
  *   [ -1, 0, 0, 0, 255,

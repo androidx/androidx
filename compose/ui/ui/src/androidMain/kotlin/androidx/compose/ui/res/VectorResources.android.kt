@@ -38,7 +38,7 @@ import java.lang.ref.WeakReference
 import org.xmlpull.v1.XmlPullParserException
 
 /**
- * Load an ImageVector from a vector resource.
+ * Load an [ImageVector] from a vector resource.
  *
  * This function is intended to be used for when low-level ImageVector-specific functionality is
  * required. For simply displaying onscreen, the vector/bitmap-agnostic [painterResource] is

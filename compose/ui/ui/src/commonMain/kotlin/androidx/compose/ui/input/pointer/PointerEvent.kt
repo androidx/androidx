@@ -34,9 +34,9 @@ public interface PointerInputModifier : Modifier.Element {
 }
 
 /**
- * A PointerInputFilter represents a single entity that receives [PointerInputChange]s), interprets
- * them, and consumes the aspects of the changes that it is react to such that other
- * PointerInputFilters don't also react to them.
+ * A [PointerInputFilter] represents a single entity that receives [PointerInputChange]s),
+ * interprets them, and consumes the aspects of the changes that it is react to such that other
+ * [PointerInputFilter]s don't also react to them.
  */
 public abstract class PointerInputFilter {
 
@@ -62,9 +62,11 @@ public abstract class PointerInputFilter {
     /**
      * Invoked to notify the handler that no more calls to [PointerInputFilter] will be made, until
      * at least new pointers exist. This can occur for a few reasons:
-     * 1. Android dispatches ACTION_CANCEL to Compose.
-     * 2. This [PointerInputFilter] is no longer associated with a LayoutNode.
-     * 3. This [PointerInputFilter]'s associated LayoutNode is no longer in the composition tree.
+     * 1. Android dispatches `ACTION_CANCEL` to Compose.
+     * 2. This [PointerInputFilter] is no longer associated with a
+     *    [androidx.compose.ui.node.LayoutNode].
+     * 3. This [PointerInputFilter]'s associated [androidx.compose.ui.node.LayoutNode] is no longer
+     *    in the composition tree.
      */
     public abstract fun onCancel()
 
@@ -373,10 +375,10 @@ public value class PointerEventType private constructor(internal val value: Int)
  *
  * Note 1: A [PointerEvent]'s [PointerEventType] is the cause of an event and the associated
  * [PointerInputChange]'s properties reflecting that. Most of those are exclusive, in other words, a
- * Press/Release [PointerEventType] will not cause a scrollDelta change and a Scroll
- * [PointerEventType] will not cause a pressed or previousPressed change. However, either a a Scroll
- * or a Press/Release may contain a position change in its [PointerInputChange]s. (You can imagine
- * one finger moving while another is lifted up.)
+ * Press/Release [PointerEventType] will not cause a [scrollDelta] change and a Scroll
+ * [PointerEventType] will not cause a pressed or [previousPressed] change. However, either a a
+ * Scroll or a Press/Release may contain a position change in its [PointerInputChange]s. (You can
+ * imagine one finger moving while another is lifted up.)
  *
  * Examples of [PointerEventType] and the associated [PointerInputChange] property changes:
  * - Press -> press will change (position may change) but scroll delta will not.
@@ -1089,7 +1091,7 @@ public class ConsumedData(positionChange: Boolean = false, downChange: Boolean =
 /**
  * The enumeration of passes where [PointerInputChange] traverses up and down the UI tree.
  *
- * PointerInputChanges traverse throw the hierarchy in the following passes:
+ * [PointerInputChange]s traverse throw the hierarchy in the following passes:
  * 1. [Initial]: Down the tree from ancestor to descendant.
  * 2. [Main]: Up the tree from descendant to ancestor.
  * 3. [Final]: Down the tree from ancestor to descendant.
@@ -1237,10 +1239,10 @@ public fun PointerInputChange.isOutOfBounds(size: IntSize): Boolean {
 
 /**
  * Returns `true` if the pointer has moved outside of the pointer region. For Touch events, this is
- * (-extendedTouchPadding.width, -extendedTouchPadding.height, size.width +
- * extendedTouchPadding.width, size.height + extendedTouchPadding.height) and for other events, this
- * is `(0, 0, size.width, size.height)`. Returns`false` if the current pointer is up or it is inside
- * the pointer region.
+ * `(-extendedTouchPadding.width, -extendedTouchPadding.height, size.width +
+ * extendedTouchPadding.width, size.height + extendedTouchPadding.height)` and for other events,
+ * this is `(0, 0, size.width, size.height)`. Returns`false` if the current pointer is up or it is
+ * inside the pointer region.
  */
 public fun PointerInputChange.isOutOfBounds(size: IntSize, extendedTouchPadding: Size): Boolean {
     // Set to 1 when the pointer type is touch, 0 otherwise

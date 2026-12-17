@@ -141,7 +141,7 @@ public object FontVariation {
         /**
          * True if this setting requires density to resolve
          *
-         * When false, may toVariationValue may be called with null or any Density
+         * When false, may [toVariationValue] may be called with null or any Density
          */
         public val needsDensity: Boolean
 
@@ -273,8 +273,8 @@ public object FontVariation {
      *
      * Automatic mapping is done via [Settings]\([FontWeight], [FontStyle]\)
      *
-     * To override this behavior provide an explicit FontVariation.italic to a [Font] that supports
-     * variation settings.
+     * To override this behavior provide an explicit [FontVariation.italic] to a [Font] that
+     * supports variation settings.
      *
      * @param value [0.0f, 1.0f]
      */
@@ -295,7 +295,7 @@ public object FontVariation {
      * A Platform _may_ choose to support automatic optical sizing. When present, this will set the
      * optical size based on the font size.
      *
-     * To override this behavior provide an explicit FontVariation.opticalSizing to a [Font] that
+     * To override this behavior provide an explicit [FontVariation.opticalSizing] to a [Font] that
      * supports variation settings.
      *
      * @param textSize font-size at the expected display, must be in sp

@@ -53,8 +53,8 @@ public interface BeyondBoundsLayoutProviderModifierNode : DelegatableNode {
  * A [BeyondBoundsLayout] instance can be obtained by searching the tree using
  * [DelegatableNode.findNearestBeyondBoundsLayoutAncestor()]. It can be used to send a request to
  * layout more items in a particular [direction][LayoutDirection]. This can be useful when
- * composition or layout is determined lazily, as with a LazyColumn. The request is received by any
- * parent up the hierarchy that provides this modifier local.
+ * composition or layout is determined lazily, as with a `LazyColumn`. The request is received by
+ * any parent up the hierarchy that provides this modifier local.
  */
 public interface BeyondBoundsLayout {
     /**

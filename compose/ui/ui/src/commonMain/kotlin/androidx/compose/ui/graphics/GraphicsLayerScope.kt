@@ -135,9 +135,9 @@ public interface GraphicsLayerScope : Density {
     /**
      * Sets the distance along the Z axis (orthogonal to the X/Y plane on which layers are drawn)
      * from the camera to this layer. The camera's distance affects 3D transformations, for instance
-     * rotations around the X and Y axis. If the rotationX or rotationY properties are changed and
-     * this view is large (more than half the size of the screen), it is recommended to always use a
-     * camera distance that's greater than the height (X axis rotation) or the width (Y axis
+     * rotations around the X and Y axis. If the [rotationX] or [rotationY] properties are changed
+     * and this view is large (more than half the size of the screen), it is recommended to always
+     * use a camera distance that's greater than the height (X axis rotation) or the width (Y axis
      * rotation) of this view.
      *
      * The distance of the camera from the drawing plane can have an affect on the perspective
@@ -217,7 +217,7 @@ public interface GraphicsLayerScope : Density {
         set(_) {}
 
     /**
-     * BlendMode to use when drawing this layer to the destination. The default is
+     * [BlendMode] to use when drawing this layer to the destination. The default is
      * [BlendMode.SrcOver]. Any value other than [BlendMode.SrcOver] will force this
      * [GraphicsLayerScope] to use an offscreen compositing layer for rendering and is equivalent to
      * using [CompositingStrategy.Offscreen].
@@ -227,7 +227,7 @@ public interface GraphicsLayerScope : Density {
         set(_) {}
 
     /**
-     * ColorFilter applied when drawing this layer to the destination. Setting of this to any
+     * `ColorFilter` applied when drawing this layer to the destination. Setting of this to any
      * non-null will force this [GraphicsLayer] to use an offscreen compositing layer for rendering
      * and is equivalent to using [CompositingStrategy.Offscreen]
      */
@@ -236,7 +236,7 @@ public interface GraphicsLayerScope : Density {
         set(_) {}
 
     /**
-     * Determines the [CompositingStrategy] used to render the contents of this graphicsLayer into
+     * Determines the [CompositingStrategy] used to render the contents of this `graphicsLayer` into
      * an offscreen buffer first before rendering to the destination
      */
     public var compositingStrategy: CompositingStrategy
@@ -245,8 +245,8 @@ public interface GraphicsLayerScope : Density {
         @Suppress("UNUSED_PARAMETER") set(compositingStrategy) {}
 
     /**
-     * [Size] of the graphicsLayer represented in pixels. Drawing commands can extend beyond the
-     * size specified, however, if the graphicsLayer is promoted to an offscreen rasterization
+     * [Size] of the `graphicsLayer` represented in pixels. Drawing commands can extend beyond the
+     * size specified, however, if the `graphicsLayer` is promoted to an offscreen rasterization
      * layer, any content rendered outside of the specified size will be clipped.
      */
     public val size: Size
@@ -254,9 +254,9 @@ public interface GraphicsLayerScope : Density {
 
     /**
      * Adds to the size of the layer increasing its bounds. This can be used to prevent content that
-     * renders outside the layer's size (such as shadows) from being clipped if the graphicsLayer is
-     * promoted to an offscreen rasterization layer. The clip and shadow will still be based on the
-     * original size of the layer.
+     * renders outside the layer's size (such as shadows) from being clipped if the `graphicsLayer`
+     * is promoted to an offscreen rasterization layer. The clip and shadow will still be based on
+     * the original size of the layer.
      */
     public var outsets: LayerOutsets
         get() = LayerOutsets.Zero

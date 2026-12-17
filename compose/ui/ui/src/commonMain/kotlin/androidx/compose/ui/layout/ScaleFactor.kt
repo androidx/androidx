@@ -51,7 +51,7 @@ public value class ScaleFactor(public val packedValue: Long) {
     @Stable public inline operator fun component2(): Float = scaleY
 
     /**
-     * Returns a copy of this ScaleFactor instance optionally overriding the scaleX or scaleY
+     * Returns a copy of this ScaleFactor instance optionally overriding the [scaleX] or [scaleY]
      * parameters
      */
     public fun copy(scaleX: Float = this.scaleX, scaleY: Float = this.scaleY): ScaleFactor =
@@ -79,9 +79,9 @@ public value class ScaleFactor(public val packedValue: Long) {
 
     public companion object {
         /**
-         * A ScaleFactor whose [scaleX] and [scaleY] parameters are unspecified. This is a sentinel
-         * value used to initialize a non-null parameter. Access to scaleX or scaleY on an
-         * unspecified size is not allowed
+         * A [ScaleFactor] whose [scaleX] and [scaleY] parameters are unspecified. This is a
+         * sentinel value used to initialize a non-null parameter. Access to `scaleX` or `scaleY` on
+         * an unspecified size is not allowed
          */
         @Stable
         public val Unspecified: ScaleFactor

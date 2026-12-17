@@ -76,7 +76,7 @@ public value class TextOverflow internal constructor(internal val value: Int) {
          * For example, "... is a text".
          *
          * Note: On Android, this falls back to [Clip] for multiline text (only supported for single
-         * line or maxLines=1).
+         * line or `maxLines=1`).
          */
         @Stable
         public val StartEllipsis: TextOverflow
@@ -88,7 +88,7 @@ public value class TextOverflow internal constructor(internal val value: Int) {
          * For example, "This ... text".
          *
          * Note: On Android, this falls back to [Clip] for multiline text (only supported for single
-         * line or maxLines=1).
+         * line or `maxLines=1`).
          */
         @Stable
         public val MiddleEllipsis: TextOverflow

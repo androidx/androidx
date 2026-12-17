@@ -39,12 +39,12 @@ public expect class DialogProperties(
 ) {
     /**
      * Whether the popup can be dismissed by pressing the back or escape buttons on Android or the
-     * escape key on desktop. If true, pressing the back button will call onDismissRequest.
+     * escape key on desktop. If true, pressing the back button will call `onDismissRequest`.
      */
     public val dismissOnBackPress: Boolean
     /**
      * Whether the popup can be dismissed by pressing the back or escape buttons on Android or the
-     * escape key on desktop. If true, pressing the back button will call onDismissRequest.
+     * escape key on desktop. If true, pressing the back button will call `onDismissRequest`.
      */
     public val dismissOnClickOutside: Boolean
     /**

@@ -36,7 +36,7 @@ import kotlin.math.min
  * composables.
  *
  * This class stores a snapshot of the input state of the edit buffer and provide utility functions
- * for answering IME requests such as getTextBeforeCursor, getSelectedText.
+ * for answering IME requests such as `getTextBeforeCursor`, [getSelectedText].
  *
  * Input service composition is an instance of text produced by IME. An example visual for the
  * composition is that the currently composed word is visually separated from others with underline,
@@ -44,7 +44,7 @@ import kotlin.math.min
  * [W3C IME Composition](https://www.w3.org/TR/ime-api/#ime-composition).
  *
  * IME composition is defined by [composition] parameter and function. When a [TextFieldValue] with
- * null [composition] is passed to a TextField, if there was an active [composition] on the text,
+ * null [composition] is passed to a `TextField`, if there was an active [composition] on the text,
  * the changes will be applied. Applying a composition will accept the changes that were still being
  * composed by IME. Please use [copy] functions if you do not want to intentionally apply the
  * ongoing IME composition.
@@ -111,7 +111,7 @@ public constructor(
         return TextFieldValue(annotatedString, selection, composition)
     }
 
-    /** Returns a copy of the TextFieldValue. */
+    /** Returns a copy of the [TextFieldValue]. */
     public fun copy(
         text: String,
         selection: TextRange = this.selection,

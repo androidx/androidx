@@ -308,7 +308,7 @@ internal val View.windowRecomposer: Recomposer
  *
  * If [lifecycle] is `null` or not supplied the [LifecycleOwner] returned by
  * [findViewTreeLifecycleOwner] will be used; if a non-null [lifecycle] is not provided and a
- * ViewTreeLifecycleOwner is not present an [IllegalStateException] will be thrown.
+ * `ViewTreeLifecycleOwner` is not present an [IllegalStateException] will be thrown.
  *
  * The returned [Recomposer] will be [cancelled][Recomposer.cancel] when this [View] is detached
  * from a window or if its determined [Lifecycle] is [destroyed][Lifecycle.Event.ON_DESTROY].

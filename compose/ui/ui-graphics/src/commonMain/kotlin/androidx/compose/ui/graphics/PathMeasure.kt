@@ -39,9 +39,9 @@ public interface PathMeasure {
 
     /**
      * Given a start and stop distance, return in dst the intervening segment(s). If the segment is
-     * zero-length, return false, else return true. startD and stopD are pinned to legal values
-     * (0..getLength()). If startD >= stopD then return false (and leave dst untouched). Begin the
-     * segment with a moveTo if startWithMoveTo is true.
+     * zero-length, return false, else return true. `startD` and `stopD` are pinned to legal values
+     * `(0..getLength())`. If `startD` >= `stopD` then return false (and leave dst untouched). Begin
+     * the segment with a `moveTo` if [startWithMoveTo] is true.
      */
     public fun getSegment(
         startDistance: Float,
@@ -54,7 +54,7 @@ public interface PathMeasure {
     public fun setPath(path: Path?, forceClosed: Boolean)
 
     /**
-     * Pins distance to 0 <= distance <= getLength(), and then computes the corresponding position
+     * Pins distance to `0 <= distance <= getLength()`, and then computes the corresponding position
      *
      * @param distance The distance along the current contour to sample
      * @return [Offset.Unspecified] if there is no path set
@@ -62,7 +62,7 @@ public interface PathMeasure {
     public fun getPosition(distance: Float): Offset
 
     /**
-     * Pins distance to 0 <= distance <= getLength(), and then computes the corresponding tangent
+     * Pins distance to `0 <= distance <= getLength()`, and then computes the corresponding tangent
      *
      * @param distance The distance along the current contour to sample
      * @return [Offset.Unspecified] if there is no path set

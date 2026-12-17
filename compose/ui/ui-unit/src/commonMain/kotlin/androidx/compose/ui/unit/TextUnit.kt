@@ -67,7 +67,7 @@ public value class TextUnitType(internal val type: Long) {
 }
 
 /**
- * Construct a new TextUnit.
+ * Construct a new [TextUnit].
  *
  * @param value of the dimension
  * @param type dimension
@@ -226,7 +226,7 @@ public value class TextUnit internal constructor(internal val packedValue: Long)
     internal val rawType: Long
         get() = packedValue and UNIT_MASK
 
-    /** A type information of this TextUnit. */
+    /** A type information of this [TextUnit]. */
     public val type: TextUnitType
         get() = TextUnitTypes[(rawType ushr 32).toInt()]
 

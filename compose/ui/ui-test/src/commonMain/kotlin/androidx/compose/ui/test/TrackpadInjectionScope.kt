@@ -67,9 +67,9 @@ public interface TrackpadInjectionScope : InjectionScope {
     /**
      * Returns the current position of the cursor. The position is returned in the local coordinate
      * system of the node with which we're interacting. (0, 0) is the top left corner of the node.
-     * If none of the move or updatePointer methods have been used yet, the trackpad's position will
-     * be (0, 0) in the Compose host's coordinate system, which will be `-[topLeft]` in the node's
-     * local coordinate system.
+     * If none of the move or `updatePointer` methods have been used yet, the trackpad's position
+     * will be (0, 0) in the Compose host's coordinate system, which will be `-[topLeft]` in the
+     * node's local coordinate system.
      */
     public val currentPosition: Offset
 

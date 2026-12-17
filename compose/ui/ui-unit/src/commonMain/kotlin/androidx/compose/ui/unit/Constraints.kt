@@ -37,13 +37,13 @@ import kotlin.math.min
  * [androidx.compose.ui.layout.MeasurePolicy] or
  * [androidx.compose.ui.layout.LayoutModifier.measure].
  *
- * A set of [Constraints] can have infinite maxWidth and/or maxHeight. This is a trick often used by
- * parents to ask their children for their preferred size: unbounded constraints force children
- * whose default behavior is to fill the available space (always size to maxWidth/maxHeight) to have
- * an opinion about their preferred size. Most commonly, when measured with unbounded [Constraints],
- * these children will fallback to size themselves to wrap their content, instead of expanding to
- * fill the available space (this is not always true as it depends on the child layout model, but is
- * a common behavior for core layout components).
+ * A set of [Constraints] can have infinite [maxWidth] and/or [maxHeight]. This is a trick often
+ * used by parents to ask their children for their preferred size: unbounded constraints force
+ * children whose default behavior is to fill the available space (always size to
+ * maxWidth/maxHeight) to have an opinion about their preferred size. Most commonly, when measured
+ * with unbounded [Constraints], these children will fallback to size themselves to wrap their
+ * content, instead of expanding to fill the available space (this is not always true as it depends
+ * on the child layout model, but is a common behavior for core layout components).
  *
  * [Constraints] uses a [Long] to represent four values, [minWidth], [minHeight], [maxWidth], and
  * [maxHeight]. The range of the values varies to allow for at most 256K in one dimension. There are
@@ -158,7 +158,7 @@ public value class Constraints(@PublishedApi internal val value: Long) {
 
     /**
      * Whether the area of a component respecting these constraints will definitely be 0. This is
-     * true when at least one of maxWidth and maxHeight are 0.
+     * true when at least one of [maxWidth] and [maxHeight] are 0.
      */
     @Stable
     public val isZero: Boolean
@@ -503,10 +503,12 @@ public fun Constraints(
  * Takes [otherConstraints] and returns the result of coercing them in the current constraints. Note
  * this means that any size satisfying the resulting constraints will satisfy the current
  * constraints, but they might not satisfy the [otherConstraints] when the two set of constraints
- * are disjoint. Examples (showing only width, height works the same): (minWidth=2,
- * maxWidth=10).constrain(minWidth=7, maxWidth=12) -> (minWidth = 7, maxWidth = 10) (minWidth=2,
- * maxWidth=10).constrain(minWidth=11, maxWidth=12) -> (minWidth=10, maxWidth=10) (minWidth=2,
- * maxWidth=10).constrain(minWidth=5, maxWidth=7) -> (minWidth=5, maxWidth=7)
+ * are disjoint. Examples (showing only width, height works the same):
+ * ```
+ * (minWidth=2, maxWidth=10).constrain(minWidth=7, maxWidth=12) -> (minWidth = 7, maxWidth = 10)
+ * (minWidth=2, maxWidth=10).constrain(minWidth=11, maxWidth=12) -> (minWidth=10, maxWidth=10)
+ * (minWidth=2, maxWidth=10).constrain(minWidth=5, maxWidth=7) -> (minWidth=5, maxWidth=7)
+ * ```
  */
 public fun Constraints.constrain(otherConstraints: Constraints): Constraints {
     val minWidth = minWidth

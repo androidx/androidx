@@ -51,7 +51,7 @@ package androidx.compose.ui
 @ExperimentalComposeUiApi
 public object AndroidComposeUiFlags {
 
-    /** This flag enables the Android Framework implementation of VelocityTracker. */
+    /** This flag enables the Android Framework implementation of [android.view.VelocityTracker]. */
     // TODO: b/483449576
     @field:Suppress("MutableBareField")
     @JvmField
@@ -64,8 +64,8 @@ public object AndroidComposeUiFlags {
     public var isHardwareNavigationHandlingEnabled: Boolean = false
 
     /**
-     * If enabled, the creation of the container for AndroidViews is delayed until an AndroidView is
-     * added.
+     * If enabled, the creation of the container for [androidx.compose.ui.viewinterop.AndroidView]s
+     * is delayed until an [androidx.compose.ui.viewinterop.AndroidView] is added.
      */
     // TODO: b/529483648
     @field:Suppress("MutableBareField")
@@ -91,10 +91,10 @@ public object AndroidComposeUiFlags {
 
     /**
      * With this flag on, a node that gains input focus while it is outside the accessibility tree
-     * (for example a lazy list item composed by BeyondBoundsLayout for keyboard navigation) or
-     * while it is not visible to the user dispatches TYPE_VIEW_FOCUSED once it becomes visible,
-     * typically after it has been scrolled into the viewport. This lets screen readers follow
-     * keyboard focus into items that were off-screen when they were focused.
+     * (for example a lazy list item composed by [androidx.compose.ui.layout.BeyondBoundsLayout] for
+     * keyboard navigation) or while it is not visible to the user dispatches `TYPE_VIEW_FOCUSED`
+     * once it becomes visible, typically after it has been scrolled into the viewport. This lets
+     * screen readers follow keyboard focus into items that were off-screen when they were focused.
      */
     // TODO: b/447669491 - Remove this flag once the behavior has shipped.
     @field:Suppress("MutableBareField")

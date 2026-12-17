@@ -375,9 +375,9 @@ internal fun DelegatableNode.requireOwner(): Owner =
     checkPreconditionNotNull(requireLayoutNode().owner) { "This node does not have an owner." }
 
 /**
- * Requests autofill for the LayoutNode that this [DelegatableNode] is attached to. If the node does
- * not have any autofill semantic properties set, then the request still may be sent to the Autofill
- * service, but no response is expected. Does nothing if the node is not
+ * Requests autofill for the [LayoutNode] that this [DelegatableNode] is attached to. If the node
+ * does not have any autofill semantic properties set, then the request still may be sent to the
+ * Autofill service, but no response is expected. Does nothing if the node is not
  * [attached][Modifier.Node.isAttached].
  */
 public fun DelegatableNode.requestAutofill() {
@@ -387,7 +387,7 @@ public fun DelegatableNode.requestAutofill() {
 }
 
 /**
- * Returns the current [Density] of the LayoutNode that this [DelegatableNode] is attached to. If
+ * Returns the current [Density] of the [LayoutNode] that this [DelegatableNode] is attached to. If
  * the node is not attached, this function will throw an [IllegalStateException].
  */
 public fun DelegatableNode.requireDensity(): Density = requireLayoutNode().density
@@ -397,7 +397,7 @@ public fun DelegatableNode.requireGraphicsContext(): GraphicsContext =
     requireOwner().graphicsContext
 
 /**
- * Returns the current [LayoutDirection] of the LayoutNode that this [DelegatableNode] is attached
+ * Returns the current [LayoutDirection] of the [LayoutNode] that this [DelegatableNode] is attached
  * to. If the node is not attached, this function will throw an [IllegalStateException].
  */
 public fun DelegatableNode.requireLayoutDirection(): LayoutDirection =
@@ -478,9 +478,9 @@ public fun DelegatableNode.invalidateDrawForSubtree() {
 }
 
 /**
- * Call this function whenever a scroll chang happened in the LayoutNode that this [DelegatableNode]
- * is attached to to let the underlying platform know that a scroll event happened in this
- * [LayoutNode].
+ * Call this function whenever a scroll chang happened in the [LayoutNode] that this
+ * [DelegatableNode] is attached to to let the underlying platform know that a scroll event happened
+ * in this [LayoutNode].
  *
  * On Android, this triggers a `ViewTreeObserver` `onScrollChanged` callback. It also reports the
  * pixel delta on `TYPE_VIEW_SCROLLED` accessibility events.

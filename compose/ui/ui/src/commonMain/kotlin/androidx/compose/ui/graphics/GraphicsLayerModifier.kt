@@ -883,14 +883,14 @@ internal constructor(@Suppress("unused") private val value: Int) {
 
         /**
          * Rendering to an offscreen buffer will be determined automatically by the rest of the
-         * graphicsLayer parameters. This is the default behavior. For example, whenever an alpha
+         * [graphicsLayer] parameters. This is the default behavior. For example, whenever an alpha
          * value less than 1.0f is provided on [Modifier.graphicsLayer], a compositing layer is
          * created automatically to first render the contents fully opaque, then draw this offscreen
          * buffer to the destination with the corresponding alpha. This is necessary for correctness
          * otherwise alpha applied to individual drawing instructions that overlap will have a
-         * different result than expected. Additionally usage of [RenderEffect] on the graphicsLayer
-         * will also render into an intermediate offscreen buffer before being drawn into the
-         * destination.
+         * different result than expected. Additionally usage of [RenderEffect] on the
+         * [graphicsLayer] will also render into an intermediate offscreen buffer before being drawn
+         * into the destination.
          */
         public val Auto: CompositingStrategy
             get() = CompositingStrategy(0)
@@ -906,7 +906,7 @@ internal constructor(@Suppress("unused") private val value: Int) {
             get() = CompositingStrategy(1)
 
         /**
-         * Modulates alpha for each of the drawing instructions recorded within the graphicsLayer.
+         * Modulates alpha for each of the drawing instructions recorded within the [graphicsLayer].
          * This avoids usage of an offscreen buffer for purposes of alpha rendering. [ModulateAlpha]
          * is more efficient than [Auto] in performance in scenarios where an alpha value less than
          * 1.0f is provided. Otherwise the performance is similar to that of [Auto]. However, this

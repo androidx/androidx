@@ -276,8 +276,8 @@ public fun RoundRect(rect: Rect, cornerRadius: CornerRadius): RoundRect =
     RoundRect(rect = rect, radiusX = cornerRadius.x, radiusY = cornerRadius.y)
 
 /**
- * Construct a rounded rectangle from its bounding box and topLeft, topRight, bottomRight, and
- * bottomLeft radii.
+ * Construct a rounded rectangle from its bounding box and [topLeft], [topRight], [bottomRight], and
+ * [bottomLeft] radii.
  *
  * The corner radii default to [CornerRadius.Zero], i.e. right-angled corners
  */

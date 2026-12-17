@@ -28,16 +28,16 @@ import androidx.compose.ui.graphics.internal.JvmDefaultWithCompatibility
 @JvmDefaultWithCompatibility
 public interface ImageBitmap {
 
-    /** The number of image pixels along the ImageBitmap's horizontal axis. */
+    /** The number of image pixels along the [ImageBitmap]'s horizontal axis. */
     public val width: Int
 
-    /** The number of image pixels along the ImageBitmap's vertical axis. */
+    /** The number of image pixels along the [ImageBitmap]'s vertical axis. */
     public val height: Int
 
-    /** ColorSpace the Image renders in */
+    /** [ColorSpace] the Image renders in */
     public val colorSpace: ColorSpace
 
-    /** Determines whether or not the ImageBitmap contains an alpha channel */
+    /** Determines whether or not the [ImageBitmap] contains an alpha channel */
     public val hasAlpha: Boolean
 
     /**
@@ -51,11 +51,11 @@ public interface ImageBitmap {
     public val config: ImageBitmapConfig
 
     /**
-     * Copies the pixel data within the ImageBitmap into the given array. Each value is represented
-     * as ARGB values packed into an Int. The stride parameter allows the caller to allow for gaps
-     * in the returned pixels array between rows. For normal packed, results, the stride value is
-     * equivalent to the width of the [ImageBitmap]. The returned colors are non-premultiplied ARGB
-     * values in the [ColorSpaces.Srgb] color space.
+     * Copies the pixel data within the [ImageBitmap] into the given array. Each value is
+     * represented as ARGB values packed into an Int. The stride parameter allows the caller to
+     * allow for gaps in the returned pixels array between rows. For normal packed, results, the
+     * stride value is equivalent to the width of the [ImageBitmap]. The returned colors are
+     * non-premultiplied ARGB values in the [ColorSpaces.Srgb] color space.
      *
      * Note this method can block so it is recommended to not invoke this method in performance
      * critical code paths
@@ -83,7 +83,7 @@ public interface ImageBitmap {
     )
 
     /**
-     * Builds caches associated with the ImageBitmap that are used for drawing it. This method can
+     * Builds caches associated with the [ImageBitmap] that are used for drawing it. This method can
      * be used as a signal to upload textures to the GPU to eventually be rendered
      */
     public fun prepareToDraw()
@@ -93,8 +93,8 @@ public interface ImageBitmap {
 }
 
 /**
- * Convenience method to extract pixel information from the given ImageBitmap into a [PixelMap] that
- * supports for querying pixel information based on
+ * Convenience method to extract pixel information from the given [ImageBitmap] into a [PixelMap]
+ * that supports for querying pixel information based on
  *
  * Note this method can block so it is recommended to not invoke this method in performance critical
  * code paths
@@ -125,7 +125,7 @@ public fun ImageBitmap.toPixelMap(
 }
 
 /**
- * Possible ImageBitmap configurations. An ImageBitmap configuration describes how pixels are
+ * Possible [ImageBitmap] configurations. An [ImageBitmap] configuration describes how pixels are
  * stored. This affects the quality (color depth) as well as the ability to display
  * transparent/translucent colors.
  */
@@ -202,11 +202,11 @@ public value class ImageBitmapConfig internal constructor(public val value: Int)
             get() = ImageBitmapConfig(3)
 
         /**
-         * Special configuration, when an ImageBitmap is stored only in graphic memory. ImageBitmaps
-         * in this configuration are always immutable.
+         * Special configuration, when an [ImageBitmap] is stored only in graphic memory.
+         * [ImageBitmap]s in this configuration are always immutable.
          *
-         * It is optimal for cases, when the only operation with the ImageBitmap is to draw it on a
-         * screen.
+         * It is optimal for cases, when the only operation with the [ImageBitmap] is to draw it on
+         * a screen.
          */
         public val Gpu: ImageBitmapConfig
             get() = ImageBitmapConfig(4)
@@ -240,9 +240,9 @@ public fun ImageBitmap(
 ): ImageBitmap = ActualImageBitmap(width, height, config, hasAlpha, colorSpace)
 
 /**
- * Decodes a byte array of a Bitmap to an ImageBitmap.
+ * Decodes a byte array of a Bitmap to an [ImageBitmap].
  *
- * @return The converted ImageBitmap.
+ * @return The converted [ImageBitmap].
  */
 public fun ByteArray.decodeToImageBitmap(): ImageBitmap = createImageBitmap(this)
 

@@ -24,15 +24,15 @@ import androidx.compose.ui.text.InternalTextApi
 import kotlin.coroutines.CoroutineContext
 
 /**
- * Create a new fontFamilyResolver for use outside of composition context
+ * Create a new `fontFamilyResolver` for use outside of composition context
  *
  * Example usages:
- * - Application.onCreate to preload fonts
+ * - [android.app.Application.onCreate] to preload fonts
  * - Creating Paragraph objects on background thread
  *
- * Usages inside of Composition should use LocalFontFamilyResolver.current
+ * Usages inside of Composition should use `LocalFontFamilyResolver.current`
  *
- * All instances of FontFamily.Resolver created by [createFontFamilyResolver] share the same
+ * All instances of [FontFamily.Resolver] created by [createFontFamilyResolver] share the same
  * typeface caches.
  */
 public fun createFontFamilyResolver(context: Context): FontFamily.Resolver {
@@ -43,14 +43,15 @@ public fun createFontFamilyResolver(context: Context): FontFamily.Resolver {
 }
 
 /**
- * Create a new fontFamilyResolver for use outside of composition context with a coroutine context.
+ * Create a new `fontFamilyResolver` for use outside of composition context with a coroutine
+ * context.
  *
  * Example usages:
- * - Application.onCreate to preload fonts
+ * - [android.app.Application.onCreate] to preload fonts
  * - Creating Paragraph objects on background thread
- * - Configuring LocalFontFamilyResolver with a different CoroutineScope
+ * - Configuring `LocalFontFamilyResolver` with a different `CoroutineScope`
  *
- * Usages inside of Composition should use LocalFontFamilyResolver.current
+ * Usages inside of Composition should use `LocalFontFamilyResolver.current`
  *
  * Any [kotlinx.coroutines.CoroutineExceptionHandler] provided will be called with exceptions
  * related to fallback font loading. These exceptions are not fatal, and indicate that font fallback
@@ -59,7 +60,7 @@ public fun createFontFamilyResolver(context: Context): FontFamily.Resolver {
  * If no [kotlinx.coroutines.CoroutineExceptionHandler] is provided, a default implementation will
  * be added that ignores all exceptions.
  *
- * All instances of FontFamily.Resolver created by [createFontFamilyResolver] share the same
+ * All instances of [FontFamily.Resolver] created by [createFontFamilyResolver] share the same
  * typeface caches.
  *
  * @param context Android context for resolving fonts
