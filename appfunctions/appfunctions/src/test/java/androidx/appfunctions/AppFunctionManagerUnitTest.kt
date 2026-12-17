@@ -17,9 +17,14 @@
 package androidx.appfunctions
 
 import android.app.AppInteractionSession
+import android.app.Application
 import android.content.Context
+import android.content.pm.PackageInfo
 import android.os.Build
+import android.os.Process
 import android.os.UserManager
+import androidx.appfunctions.internal.AppSearchAppFunctionReader
+import androidx.appfunctions.internal.PlatformAppFunctionReader
 import androidx.appfunctions.metadata.AppFunctionComponentsMetadata
 import androidx.appfunctions.metadata.AppFunctionMetadata
 import androidx.appfunctions.metadata.AppFunctionPackageMetadata
@@ -39,6 +44,7 @@ import org.mockito.Mockito.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowProcess
 import org.robolectric.shadows.ShadowUserManager
 
 @RunWith(RobolectricTestRunner::class)
@@ -164,5 +170,65 @@ class AppFunctionManagerUnitTest {
         val instance = AppFunctionManager.getInstance(context)
 
         assertThat(instance).isNull()
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.CINNAMON_BUN)
+    fun getInstance_nonPccWithReadGlobalAppSearch_usesPlatformReader() {
+        ShadowProcess.setUid(Process.FIRST_APPLICATION_UID)
+        grantPermissions(READ_GLOBAL_APP_SEARCH_DATA)
+
+        val instance = AppFunctionManager.getInstance(context)!!
+
+        assertThat(instance.appFunctionReader).isInstanceOf(PlatformAppFunctionReader::class.java)
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.CINNAMON_BUN)
+    fun getInstance_pccWithoutDiscoveryWithReadGlobalAppSearch_usesAppSearchReader() {
+        ShadowProcess.setUid(FIRST_PCC_UID)
+        grantPermissions(READ_GLOBAL_APP_SEARCH_DATA)
+
+        val instance = AppFunctionManager.getInstance(context)!!
+
+        assertThat(instance.appFunctionReader).isInstanceOf(AppSearchAppFunctionReader::class.java)
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.CINNAMON_BUN)
+    fun getInstance_pccWithoutReadGlobalAppSearch_usesPlatformReader() {
+        ShadowProcess.setUid(FIRST_PCC_UID)
+
+        val instance = AppFunctionManager.getInstance(context)!!
+
+        assertThat(instance.appFunctionReader).isInstanceOf(PlatformAppFunctionReader::class.java)
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.CINNAMON_BUN)
+    fun getInstance_pccWithDiscoverPermission_usesPlatformReader() {
+        ShadowProcess.setUid(FIRST_PCC_UID)
+        grantPermissions(DISCOVER_APP_FUNCTIONS, READ_GLOBAL_APP_SEARCH_DATA)
+
+        val instance = AppFunctionManager.getInstance(context)!!
+
+        assertThat(instance.appFunctionReader).isInstanceOf(PlatformAppFunctionReader::class.java)
+    }
+
+    private fun grantPermissions(vararg permissions: String) {
+        Shadows.shadowOf(context as Application).grantPermissions(*permissions)
+        val packageInfo =
+            Shadows.shadowOf(context.packageManager)
+                .getInternalMutablePackageInfo(context.packageName)
+        packageInfo.requestedPermissions = permissions.copyOf()
+        packageInfo.requestedPermissionsFlags =
+            IntArray(permissions.size) { PackageInfo.REQUESTED_PERMISSION_GRANTED }
+    }
+
+    private companion object {
+        private const val FIRST_PCC_UID = 30000
+        private const val DISCOVER_APP_FUNCTIONS = "android.permission.DISCOVER_APP_FUNCTIONS"
+        private const val READ_GLOBAL_APP_SEARCH_DATA =
+            "android.permission.READ_GLOBAL_APP_SEARCH_DATA"
     }
 }

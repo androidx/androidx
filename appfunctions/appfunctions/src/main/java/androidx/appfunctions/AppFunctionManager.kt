@@ -21,12 +21,16 @@ import android.app.appfunctions.AppFunctionActivityId
 import android.app.appfunctions.AppFunctionManager as PlatformAppFunctionManager
 import android.app.appfunctions.AppFunctionRegistration
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Process
 import android.os.UserManager
+import androidx.annotation.DoNotInline
 import androidx.annotation.IntDef
 import androidx.annotation.RequiresApi
 import androidx.annotation.RequiresPermission
 import androidx.annotation.RestrictTo
+import androidx.annotation.VisibleForTesting
 import androidx.appfunctions.internal.AppFunctionManagerApi
 import androidx.appfunctions.internal.AppFunctionReader
 import androidx.appfunctions.internal.AppSearchAppFunctionReader
@@ -59,7 +63,7 @@ public class AppFunctionManager
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public constructor(
     private val context: Context,
-    private val appFunctionReader: AppFunctionReader,
+    @get:VisibleForTesting internal val appFunctionReader: AppFunctionReader,
     private val appFunctionManagerApi: AppFunctionManagerApi,
 ) {
 
@@ -637,6 +641,31 @@ public constructor(
         public const val APP_FUNCTION_STATE_DISABLED: Int =
             PlatformAppFunctionManager.APP_FUNCTION_STATE_DISABLED
 
+        private const val PERMISSION_DISCOVER_APP_FUNCTIONS =
+            "android.permission.DISCOVER_APP_FUNCTIONS"
+        private const val PERMISSION_READ_GLOBAL_APP_SEARCH_DATA =
+            "android.permission.READ_GLOBAL_APP_SEARCH_DATA"
+
+        private fun shouldUseAppSearchReaderForPcc(context: Context): Boolean {
+            if (
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN ||
+                    !Api37Impl.isPrivateComputeCoreUid(Process.myUid())
+            ) {
+                return false
+            }
+            val hasDiscoverPermission =
+                context.checkSelfPermission(PERMISSION_DISCOVER_APP_FUNCTIONS) ==
+                    PackageManager.PERMISSION_GRANTED
+            // Match AppSearch's VisibilityCheckerImpl.doesCallerHaveSystemAccess, which checks
+            // READ_GLOBAL_APP_SEARCH_DATA via PackageManager.checkPermission(perm, packageName).
+            // Keep checkSelfPermission above so allowedInPrivateComputeCore is enforced per-UID.
+            return !hasDiscoverPermission &&
+                context.packageManager.checkPermission(
+                    PERMISSION_READ_GLOBAL_APP_SEARCH_DATA,
+                    context.packageName,
+                ) == PackageManager.PERMISSION_GRANTED
+        }
+
         /**
          * Checks whether the AppFunction extension library is available.
          *
@@ -677,8 +706,20 @@ public constructor(
 
             return when {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN -> {
+                    // Fall back to AppSearch for PCC callers on API 37 builds before
+                    // DISCOVER_APP_FUNCTIONS carries allowedInPrivateComputeCore (b/598075882).
                     val reader =
-                        PlatformAppFunctionReader(context, Dependencies.schemaAppFunctionInventory)
+                        if (shouldUseAppSearchReaderForPcc(context)) {
+                            AppSearchAppFunctionReader(
+                                context,
+                                Dependencies.schemaAppFunctionInventory,
+                            )
+                        } else {
+                            PlatformAppFunctionReader(
+                                context,
+                                Dependencies.schemaAppFunctionInventory,
+                            )
+                        }
                     AppFunctionManager(
                         context,
                         reader,
@@ -717,6 +758,12 @@ public constructor(
          */
         private class CancellationSignalTriggeredException(message: String? = null) :
             CancellationException(message)
+
+        @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
+        private object Api37Impl {
+            @DoNotInline
+            fun isPrivateComputeCoreUid(uid: Int): Boolean = Process.isPrivateComputeCoreUid(uid)
+        }
     }
 
     /**
