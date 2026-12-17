@@ -18,6 +18,7 @@ package androidx.wear.compose.material3.samples
 
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.Sampled
+import androidx.annotation.Unpreviewable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -75,8 +76,10 @@ import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureScrollIn
 import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureVerticalPageIndicator
 import androidx.wear.compose.material3.onehandedgesture.oneHandedGesture
 import androidx.wear.compose.material3.onehandedgesture.rememberOneHandedGestureConfiguration
+import androidx.wear.compose.ui.tooling.preview.WearPreviewSmallRound
 import kotlinx.coroutines.launch
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun OneHandedGestureButtonSample() {
@@ -111,6 +114,7 @@ fun OneHandedGestureButtonSample() {
     }
 }
 
+@Unpreviewable
 @Sampled
 @Composable
 fun OneHandedGestureButtonInAmbientSample() {
@@ -162,6 +166,7 @@ fun OneHandedGestureButtonInAmbientSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun OneHandedGestureDisableButtonSample() {
@@ -203,6 +208,7 @@ fun OneHandedGestureDisableButtonSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun OneHandedGestureTransformingLazyColumnSample() {
@@ -290,6 +296,7 @@ fun OneHandedGestureTransformingLazyColumnSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun OneHandedGestureTransformingLazyColumnScrollFractionSample() {
@@ -337,6 +344,7 @@ fun OneHandedGestureTransformingLazyColumnScrollFractionSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun OneHandedGestureScalingLazyColumnSample() {
@@ -425,6 +433,7 @@ fun OneHandedGestureScalingLazyColumnSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun OneHandedGestureTransformingLazyColumnScrollToNextItemSample() {
@@ -512,6 +521,7 @@ fun OneHandedGestureTransformingLazyColumnScrollToNextItemSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun OneHandedGestureScalingLazyColumnScrollToNextItemSample() {
@@ -600,6 +610,7 @@ fun OneHandedGestureScalingLazyColumnScrollToNextItemSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun OneHandedGestureVisibilitySample() {
@@ -692,6 +703,7 @@ fun OneHandedGestureVisibilitySample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun OneHandedGestureHorizontalPagerSample() {
@@ -741,6 +753,7 @@ fun OneHandedGestureHorizontalPagerSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun OneHandedGestureVerticalPagerSample() {

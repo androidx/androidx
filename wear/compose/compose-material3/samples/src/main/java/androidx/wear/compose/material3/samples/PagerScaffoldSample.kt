@@ -41,10 +41,12 @@ import androidx.wear.compose.material3.PagerScaffoldDefaults
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.VerticalPagerScaffold
+import androidx.wear.compose.ui.tooling.preview.WearPreviewSmallRound
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
-fun HorizontalPagerScaffoldSample(navigateBack: () -> Unit) {
+fun HorizontalPagerScaffoldSample(navigateBack: () -> Unit = {}) {
     AppScaffold {
         val pagerState = rememberPagerState(pageCount = { 10 })
 
@@ -82,9 +84,10 @@ fun HorizontalPagerScaffoldSample(navigateBack: () -> Unit) {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
-fun HorizontalPagerScaffoldWithLowSensitivitySample(navigateBack: () -> Unit) {
+fun HorizontalPagerScaffoldWithLowSensitivitySample(navigateBack: () -> Unit = {}) {
     AppScaffold {
         val pagerState = rememberPagerState(pageCount = { 3 })
 
@@ -126,6 +129,7 @@ fun HorizontalPagerScaffoldWithLowSensitivitySample(navigateBack: () -> Unit) {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun VerticalPagerScaffoldSample() {
@@ -162,6 +166,7 @@ fun VerticalPagerScaffoldSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun VerticalPagerScaffoldWithLowSensitivitySample() {

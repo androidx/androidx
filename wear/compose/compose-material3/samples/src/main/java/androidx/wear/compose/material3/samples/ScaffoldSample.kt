@@ -26,7 +26,6 @@ import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
@@ -39,8 +38,9 @@ import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
+import androidx.wear.compose.ui.tooling.preview.WearPreviewSmallRound
 
-@Preview
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun ScaffoldSample() {
@@ -81,7 +81,7 @@ fun ScaffoldSample() {
     }
 }
 
-@Preview
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun ScaffoldWithTLCEdgeButtonSample() {

@@ -19,9 +19,11 @@
 package androidx.compose.runtime.samples
 
 import androidx.annotation.Sampled
+import androidx.annotation.Unpreviewable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 
+@Unpreviewable
 @Sampled
 @Composable
 fun LocallyUniqueKeys() {
@@ -34,6 +36,7 @@ fun LocallyUniqueKeys() {
     }
 }
 
+@Unpreviewable
 @Sampled
 @Composable
 fun NotAlwaysUniqueKeys() {
@@ -45,6 +48,7 @@ fun NotAlwaysUniqueKeys() {
     }
 }
 
+@Unpreviewable
 @Sampled
 @Composable
 fun MoreCorrectUniqueKeys() {

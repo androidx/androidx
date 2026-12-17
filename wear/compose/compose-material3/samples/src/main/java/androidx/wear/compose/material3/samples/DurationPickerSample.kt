@@ -36,8 +36,10 @@ import androidx.wear.compose.material3.DurationPicker
 import androidx.wear.compose.material3.DurationPickerType
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.ui.tooling.preview.WearPreviewSmallRound
 import java.time.Duration
 
+@WearPreviewSmallRound
 @RequiresApi(Build.VERSION_CODES.O)
 @Sampled
 @Composable
@@ -72,6 +74,7 @@ fun DurationPickerHoursMinutesSecondsSample() {
     }
 }
 
+@WearPreviewSmallRound
 @RequiresApi(Build.VERSION_CODES.O)
 @Sampled
 @Composable
@@ -104,6 +107,7 @@ fun DurationPickerMinutesSecondsSample() {
     }
 }
 
+@WearPreviewSmallRound
 @RequiresApi(Build.VERSION_CODES.O)
 @Sampled
 @Composable
@@ -136,6 +140,7 @@ fun DurationPickerHoursMinutesSample() {
     }
 }
 
+@WearPreviewSmallRound
 @RequiresApi(Build.VERSION_CODES.O)
 @Sampled
 @Composable

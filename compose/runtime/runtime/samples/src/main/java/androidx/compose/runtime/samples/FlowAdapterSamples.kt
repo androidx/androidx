@@ -17,6 +17,7 @@
 package androidx.compose.runtime.samples
 
 import androidx.annotation.Sampled
+import androidx.annotation.Unpreviewable
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -24,6 +25,7 @@ import androidx.compose.runtime.getValue
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
+@Unpreviewable
 @Sampled
 @Composable
 fun FlowWithInitialSample(flow: Flow<String>) {
@@ -31,6 +33,7 @@ fun FlowWithInitialSample(flow: Flow<String>) {
     Text("Value is $value")
 }
 
+@Unpreviewable
 @Sampled
 @Composable
 fun StateFlowSample(stateFlow: StateFlow<String>) {

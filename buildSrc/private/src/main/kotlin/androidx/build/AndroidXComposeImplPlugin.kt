@@ -126,6 +126,22 @@ class AndroidXComposeImplPlugin : Plugin<Project> {
                     disable.add("ListIterator")
                     disable.add("LazyDelegate")
                     disable.add("PrimitiveInCollection")
+
+                    // Gradually roll out sample preview checks before enabling for all Compose
+                    // samples projects.
+                    if (
+                        path in
+                            setOf(
+                                ":compose:runtime:runtime:runtime-samples",
+                                ":tv:tv-material-samples",
+                                ":wear:compose:compose-material3-samples",
+                            )
+                    ) {
+                        fatal.add("MissingSamplePreview")
+                        fatal.add("InvalidPreviewSample")
+                        fatal.add("RedundantUnpreviewableSample")
+                        fatal.add("MissingPreviewDevice")
+                    }
                 }
 
                 if (

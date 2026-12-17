@@ -21,10 +21,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.tv.material3.Icon
 import androidx.tv.material3.IconButton
 import androidx.tv.material3.OutlinedIconButton
 
+@Preview(device = Devices.TV_1080p)
 @Sampled
 @Composable
 fun IconButtonSample() {
@@ -33,6 +36,7 @@ fun IconButtonSample() {
     }
 }
 
+@Preview(device = Devices.TV_1080p)
 @Sampled
 @Composable
 fun OutlinedIconButtonSample() {

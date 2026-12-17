@@ -40,6 +40,7 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.rememberAnimatedTextFontRegistry
 import kotlinx.coroutines.launch
 
+@WearComponentPreview
 @Sampled
 @Composable
 fun AnimatedTextSample() {
@@ -74,6 +75,7 @@ fun AnimatedTextSample() {
     LaunchedEffect(Unit) { animate() }
 }
 
+@WearComponentPreview
 @Sampled
 @Composable
 fun AnimatedTextSampleButtonResponse() {
@@ -126,6 +128,7 @@ fun AnimatedTextSampleButtonResponse() {
     }
 }
 
+@WearComponentPreview
 @Sampled
 @Composable
 fun AnimatedTextSampleSharedFontRegistry() {

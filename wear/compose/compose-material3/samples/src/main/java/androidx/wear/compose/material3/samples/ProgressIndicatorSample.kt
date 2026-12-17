@@ -56,7 +56,9 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import androidx.wear.compose.material3.SegmentedCircularProgressIndicator
 import androidx.wear.compose.material3.drawCircularProgressIndicator
+import androidx.wear.compose.ui.tooling.preview.WearPreviewSmallRound
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun FullScreenProgressIndicatorSample() {
@@ -70,6 +72,7 @@ fun FullScreenProgressIndicatorSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun MediaButtonProgressIndicatorSample() {
@@ -117,6 +120,7 @@ fun MediaButtonProgressIndicatorSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun OverflowProgressIndicatorSample() {
@@ -136,6 +140,7 @@ fun OverflowProgressIndicatorSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun SmallValuesProgressIndicatorSample() {
@@ -157,6 +162,7 @@ fun SmallValuesProgressIndicatorSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun CircularProgressIndicatorCustomAnimationSample() {
@@ -190,6 +196,7 @@ fun CircularProgressIndicatorCustomAnimationSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun IndeterminateProgressIndicatorSample() {
@@ -198,6 +205,7 @@ fun IndeterminateProgressIndicatorSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun IndeterminateProgressArcSample() {
@@ -210,6 +218,7 @@ fun IndeterminateProgressArcSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun SegmentedProgressIndicatorSample() {
@@ -223,6 +232,7 @@ fun SegmentedProgressIndicatorSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun SegmentedProgressIndicatorBinarySample() {
@@ -236,6 +246,7 @@ fun SegmentedProgressIndicatorBinarySample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun SmallSegmentedProgressIndicatorSample() {
@@ -248,6 +259,7 @@ fun SmallSegmentedProgressIndicatorSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun SmallSegmentedProgressIndicatorBinarySample() {

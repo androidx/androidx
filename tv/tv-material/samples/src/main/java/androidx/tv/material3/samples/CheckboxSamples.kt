@@ -18,8 +18,11 @@ package androidx.tv.material3.samples
 
 import androidx.annotation.Sampled
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.tv.material3.Checkbox
 
+@Preview(device = Devices.TV_1080p)
 @Sampled
 @Composable
 fun CheckboxSample() {

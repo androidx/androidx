@@ -32,6 +32,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
@@ -41,6 +43,7 @@ import androidx.tv.material3.CompactCard
 import androidx.tv.material3.Text
 import androidx.tv.material3.WideClassicCard
 
+@Preview(device = Devices.TV_1080p)
 @Sampled
 @Composable
 fun HorizontalImageAspectRatioCardSample() {
@@ -61,6 +64,7 @@ fun HorizontalImageAspectRatioCardSample() {
     ) {}
 }
 
+@Preview(device = Devices.TV_1080p)
 @Sampled
 @Composable
 fun VerticalImageAspectRatioCardSample() {
@@ -81,6 +85,7 @@ fun VerticalImageAspectRatioCardSample() {
     ) {}
 }
 
+@Preview(device = Devices.TV_1080p)
 @Sampled
 @Composable
 fun SquareImageAspectRatioCardSample() {
@@ -98,6 +103,7 @@ fun SquareImageAspectRatioCardSample() {
     ) {}
 }
 
+@Preview(device = Devices.TV_1080p)
 @Sampled
 @Composable
 fun ClassicCardSample() {
@@ -110,6 +116,7 @@ fun ClassicCardSample() {
     )
 }
 
+@Preview(device = Devices.TV_1080p)
 @Sampled
 @Composable
 fun CompactCardSample() {
@@ -121,6 +128,7 @@ fun CompactCardSample() {
     )
 }
 
+@Preview(device = Devices.TV_1080p)
 @Sampled
 @Composable
 fun WideClassicCardSample() {

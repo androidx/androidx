@@ -38,7 +38,9 @@ import androidx.wear.compose.material3.SuccessConfirmationDialog
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.confirmationDialogCurvedText
 import androidx.wear.compose.material3.samples.icons.FavoriteIcon
+import androidx.wear.compose.ui.tooling.preview.WearPreviewSmallRound
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun ConfirmationDialogSample() {
@@ -64,6 +66,7 @@ fun ConfirmationDialogSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun LongTextConfirmationDialogSample() {
@@ -92,6 +95,7 @@ fun LongTextConfirmationDialogSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun FailureConfirmationDialogSample() {
@@ -114,6 +118,7 @@ fun FailureConfirmationDialogSample() {
     )
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun FailureConfirmationDialogWithGenericFailureIconSample() {
@@ -137,6 +142,7 @@ fun FailureConfirmationDialogWithGenericFailureIconSample() {
     )
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun SuccessConfirmationDialogSample() {

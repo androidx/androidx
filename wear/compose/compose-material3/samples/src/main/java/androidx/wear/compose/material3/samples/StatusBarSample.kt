@@ -31,7 +31,9 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.suppressStatusBar
+import androidx.wear.compose.ui.tooling.preview.WearPreviewSmallRound
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun ComponentSuppressStatusBarSample() {
@@ -48,6 +50,7 @@ fun ComponentSuppressStatusBarSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun ScreenScaffoldSuppressStatusBarSample() {
@@ -65,6 +68,7 @@ fun ScreenScaffoldSuppressStatusBarSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun AppScaffoldSuppressStatusBarSample() {

@@ -34,10 +34,12 @@ import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TimePicker
 import androidx.wear.compose.material3.TimePickerType
+import androidx.wear.compose.ui.tooling.preview.WearPreviewSmallRound
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun TimePickerSample() {
@@ -67,6 +69,7 @@ fun TimePickerSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 @Suppress("DEPRECATION")
@@ -96,6 +99,7 @@ fun TimePickerWithMinutesAndSecondsSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun TimePickerWithSecondsSample() {
@@ -123,6 +127,7 @@ fun TimePickerWithSecondsSample() {
     }
 }
 
+@WearPreviewSmallRound
 @Sampled
 @Composable
 fun TimePickerWith12HourClockSample() {

@@ -46,6 +46,10 @@ class SampledAnnotationDetectorTest : LintDetectorTest() {
             SampledAnnotationDetector.MULTIPLE_FUNCTIONS_FOUND,
             SampledAnnotationDetector.INVALID_SAMPLES_LOCATION,
             SampledAnnotationDetector.EXPECT_ACTUAL_SAMPLE,
+            SampledAnnotationDetector.MISSING_SAMPLE_PREVIEW,
+            SampledAnnotationDetector.INVALID_PREVIEW_SAMPLE,
+            SampledAnnotationDetector.REDUNDANT_UNPREVIEWABLE_SAMPLE,
+            SampledAnnotationDetector.MISSING_PREVIEW_DEVICE,
         )
 
     private val fooModuleName = "foo"
@@ -864,5 +868,385 @@ class SampledAnnotationDetectorTest : LintDetectorTest() {
             .projects(sourceProject, expectSampleProject, actualSampleProject)
             .run()
             .expect(expected)
+    }
+
+    private val unpreviewableStub =
+        kotlin(
+            """
+            package androidx.annotation
+
+            @Target(AnnotationTarget.FUNCTION)
+            @Retention(AnnotationRetention.SOURCE)
+            annotation class Unpreviewable
+            """
+        )
+
+    private val composableStub =
+        kotlin(
+            """
+            package androidx.compose.runtime
+
+            @Target(AnnotationTarget.FUNCTION, AnnotationTarget.TYPE)
+            @Retention(AnnotationRetention.BINARY)
+            annotation class Composable
+            """
+        )
+
+    private val previewStub =
+        kotlin(
+            """
+            package androidx.compose.ui.tooling.preview
+
+            @Target(AnnotationTarget.ANNOTATION_CLASS, AnnotationTarget.FUNCTION)
+            @Retention(AnnotationRetention.BINARY)
+            @Repeatable
+            annotation class Preview(
+                val name: String = "",
+                val device: String = "",
+            )
+
+            @Target(AnnotationTarget.VALUE_PARAMETER)
+            annotation class PreviewParameter(val provider: kotlin.reflect.KClass<*>)
+            """
+        )
+
+    private fun checkComposeSample(
+        sampleFile: TestFile,
+        extraSampleFiles: Array<TestFile> = emptyArray(),
+        expectedText: String? = null,
+        expectedFixDiffs: String? = null,
+    ) {
+        val sampleProject =
+            ProjectDescription().apply {
+                name = sampleModuleName
+                type = ProjectDescription.Type.LIBRARY
+                files =
+                    arrayOf(
+                        sampleFile,
+                        sampledStub,
+                        unpreviewableStub,
+                        composableStub,
+                        previewStub,
+                        *extraSampleFiles,
+                    )
+            }
+
+        lint()
+            .projects(sampleProject)
+            .issues(
+                SampledAnnotationDetector.MISSING_SAMPLE_PREVIEW,
+                SampledAnnotationDetector.INVALID_PREVIEW_SAMPLE,
+                SampledAnnotationDetector.REDUNDANT_UNPREVIEWABLE_SAMPLE,
+                SampledAnnotationDetector.MISSING_PREVIEW_DEVICE,
+            )
+            .run()
+            .run {
+                if (expectedText == null) {
+                    expectClean()
+                } else {
+                    expect(expectedText)
+                }
+                if (expectedFixDiffs != null) {
+                    expectFixDiffs(expectedFixDiffs)
+                }
+            }
+    }
+
+    @Test
+    fun composeSample_missingPreview_reportsError() {
+        val sampleFile =
+            kotlin(
+                """
+                package foo.samples
+
+                import androidx.annotation.Sampled
+                import androidx.compose.runtime.Composable
+
+                @Sampled
+                @Composable
+                fun ButtonSample() {}
+
+                @Sampled
+                @Composable
+                fun ButtonWithDefaultSample(enabled: Boolean = true) {}
+
+                @Sampled
+                @Composable
+                fun ButtonWithRequiredParamSample(onClick: () -> Unit) {}
+                """
+            )
+
+        val expected =
+            """
+            src/foo/samples/test.kt:9: Error: ButtonSample looks like a previewable @Sampled @Composable function, but is missing @Preview (or @Unpreviewable if previewing it does not make sense). [MissingSamplePreview]
+                            fun ButtonSample() {}
+                                ~~~~~~~~~~~~
+            src/foo/samples/test.kt:13: Error: ButtonWithDefaultSample looks like a previewable @Sampled @Composable function, but is missing @Preview (or @Unpreviewable if previewing it does not make sense). [MissingSamplePreview]
+                            fun ButtonWithDefaultSample(enabled: Boolean = true) {}
+                                ~~~~~~~~~~~~~~~~~~~~~~~
+            src/foo/samples/test.kt:17: Error: ButtonWithRequiredParamSample is a @Sampled @Composable function, but is missing @Preview (add default parameter values or @PreviewParameter to make it previewable, or annotate with @Unpreviewable if previewing it does not make sense). [MissingSamplePreview]
+                            fun ButtonWithRequiredParamSample(onClick: () -> Unit) {}
+                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+            3 errors
+            """
+                .trimIndent()
+
+        checkComposeSample(sampleFile, expectedText = expected)
+    }
+
+    @Test
+    fun composeSample_withPreviewOrUnpreviewable_isClean() {
+        val sampleFile =
+            kotlin(
+                """
+                package foo.samples
+
+                import androidx.annotation.Sampled
+                import androidx.annotation.Unpreviewable
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+                import androidx.compose.ui.tooling.preview.PreviewParameter
+
+                class MyProvider
+
+                @Preview
+                @Sampled
+                @Composable
+                fun ButtonSample() {}
+
+                @Preview
+                @Sampled
+                @Composable
+                fun ButtonWithPreviewParam(@PreviewParameter(MyProvider::class) text: String) {}
+
+                @Unpreviewable
+                @Sampled
+                @Composable
+                fun FocusableSample() {}
+
+                @Unpreviewable
+                @Sampled
+                @Composable
+                fun RequiredParamUnpreviewableSample(value: String) {}
+                """
+            )
+
+        checkComposeSample(sampleFile, expectedText = null)
+    }
+
+    @Test
+    fun composeSample_nonPreviewableSignatures_withoutAnnotations_areClean() {
+        val sampleFile =
+            kotlin(
+                """
+                package foo.samples
+
+                import androidx.annotation.Sampled
+                import androidx.compose.runtime.Composable
+
+                interface Scope
+
+                @Sampled
+                fun NonComposableSample() {}
+
+                @Sampled
+                @Composable
+                fun Scope.ExtensionSample() {}
+
+                @Sampled
+                @Composable
+                fun <T> GenericSample(): T = TODO()
+
+                @Sampled
+                @Composable
+                fun ReturningSample(): Int = 42
+
+                @Sampled
+                @Composable
+                inline fun InlineSample() {}
+                """
+            )
+
+        checkComposeSample(sampleFile, expectedText = null)
+    }
+
+    @Test
+    fun composeSample_invalidPreview_reportsError() {
+        val sampleFile =
+            kotlin(
+                """
+                package foo.samples
+
+                import androidx.annotation.Sampled
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+
+                interface Scope
+
+                @Preview
+                @Sampled
+                @Composable
+                fun Scope.ExtensionSample() {}
+
+                @Preview
+                @Sampled
+                @Composable
+                fun <T> GenericReturningSample(): T = TODO()
+
+                @Preview
+                @Sampled
+                @Composable
+                fun RequiredParamSample(value: String) {}
+                """
+            )
+
+        val expected =
+            """
+            src/foo/samples/Scope.kt:13: Error: ExtensionSample is annotated with @Preview, but cannot be invoked as a standalone preview because it has a receiver type. [InvalidPreviewSample]
+                            fun Scope.ExtensionSample() {}
+                                      ~~~~~~~~~~~~~~~
+            src/foo/samples/Scope.kt:18: Error: GenericReturningSample is annotated with @Preview, but cannot be invoked as a standalone preview because it has generic type parameters, has a non-Unit return type. [InvalidPreviewSample]
+                            fun <T> GenericReturningSample(): T = TODO()
+                                    ~~~~~~~~~~~~~~~~~~~~~~
+            src/foo/samples/Scope.kt:23: Error: RequiredParamSample is annotated with @Preview, but cannot be invoked as a standalone preview because it has required parameters without default values or @PreviewParameter. [InvalidPreviewSample]
+                            fun RequiredParamSample(value: String) {}
+                                ~~~~~~~~~~~~~~~~~~~
+            3 errors
+            """
+                .trimIndent()
+
+        checkComposeSample(sampleFile, expectedText = expected)
+    }
+
+    @Test
+    fun composeSample_redundantUnpreviewable_reportsError() {
+        val sampleFile =
+            kotlin(
+                """
+                package foo.samples
+
+                import androidx.annotation.Sampled
+                import androidx.annotation.Unpreviewable
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Preview
+
+                @Unpreviewable
+                @Sampled
+                fun NonComposableSample() {}
+
+                @Unpreviewable
+                @Sampled
+                @Composable
+                fun ReturningSample(): Int = 42
+
+                @Preview
+                @Unpreviewable
+                @Sampled
+                @Composable
+                fun BothAnnotatedSample() {}
+                """
+            )
+
+        val expected =
+            """
+            src/foo/samples/test.kt:9: Error: NonComposableSample is annotated with @Unpreviewable, which is unnecessary because it cannot be invoked as a standalone preview (is not @Composable). [RedundantUnpreviewableSample]
+                            @Unpreviewable
+                            ~~~~~~~~~~~~~~
+            src/foo/samples/test.kt:13: Error: ReturningSample is annotated with @Unpreviewable, which is unnecessary because it cannot be invoked as a standalone preview (has a non-Unit return type). [RedundantUnpreviewableSample]
+                            @Unpreviewable
+                            ~~~~~~~~~~~~~~
+            src/foo/samples/test.kt:19: Error: BothAnnotatedSample is annotated with both @Preview and @Unpreviewable. [RedundantUnpreviewableSample]
+                            @Unpreviewable
+                            ~~~~~~~~~~~~~~
+            3 errors
+            """
+                .trimIndent()
+
+        checkComposeSample(sampleFile, expectedText = expected)
+    }
+
+    @Test
+    fun composeSample_formFactorDeviceCheck() {
+        val devicesStub =
+            kotlin(
+                """
+                package androidx.compose.ui.tooling.preview
+
+                object Devices {
+                    const val DEFAULT = ""
+                }
+                """
+            )
+
+        val wearMultipreviewStub =
+            kotlin(
+                """
+                package androidx.wear.compose.ui.tooling.preview
+
+                import androidx.compose.ui.tooling.preview.Preview
+
+                @Preview(device = "id:wearos_small_round")
+                annotation class WearPreviewSmallRound
+                """
+            )
+
+        val sampleFile =
+            kotlin(
+                """
+                package androidx.wear.compose.material3.samples
+
+                import androidx.annotation.Sampled
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.tooling.preview.Devices
+                import androidx.compose.ui.tooling.preview.Preview
+                import androidx.wear.compose.ui.tooling.preview.WearPreviewSmallRound
+
+                @Preview
+                @Sampled
+                @Composable
+                fun BarePreviewSample() {}
+
+                @Preview(device = "")
+                @Sampled
+                @Composable
+                fun BlankDeviceSample() {}
+
+                @Preview(device = Devices.DEFAULT)
+                @Sampled
+                @Composable
+                fun DefaultDeviceSample() {}
+
+                @Preview(device = "id:wearos_small_round")
+                @Sampled
+                @Composable
+                fun ExplicitDeviceSample() {}
+
+                @WearPreviewSmallRound
+                @Sampled
+                @Composable
+                fun MultipreviewSample() {}
+                """
+            )
+
+        val expected =
+            """
+            src/androidx/wear/compose/material3/samples/test.kt:10: Error: BarePreviewSample is in androidx.wear.compose.material3.samples and annotated with @Preview, but does not specify a device parameter (or use a form-factor preview annotation). [MissingPreviewDevice]
+                            @Preview
+                            ~~~~~~~~
+            src/androidx/wear/compose/material3/samples/test.kt:15: Error: BlankDeviceSample is in androidx.wear.compose.material3.samples and annotated with @Preview, but does not specify a device parameter (or use a form-factor preview annotation). [MissingPreviewDevice]
+                            @Preview(device = "")
+                            ~~~~~~~~~~~~~~~~~~~~~
+            src/androidx/wear/compose/material3/samples/test.kt:20: Error: DefaultDeviceSample is in androidx.wear.compose.material3.samples and annotated with @Preview, but does not specify a device parameter (or use a form-factor preview annotation). [MissingPreviewDevice]
+                            @Preview(device = Devices.DEFAULT)
+                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+            3 errors
+            """
+                .trimIndent()
+
+        checkComposeSample(
+            sampleFile,
+            extraSampleFiles = arrayOf(devicesStub, wearMultipreviewStub),
+            expectedText = expected,
+        )
     }
 }

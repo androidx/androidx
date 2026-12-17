@@ -20,16 +20,20 @@ import androidx.annotation.Sampled
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Devices
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import androidx.tv.material3.WideButton
 
+@Preview(device = Devices.TV_1080p)
 @Sampled
 @Composable
 fun WideButtonSample() {
     WideButton(onClick = {}) { Text("Settings") }
 }
 
+@Preview(device = Devices.TV_1080p)
 @Sampled
 @Composable
 fun WideButtonWithIcon() {
@@ -40,6 +44,7 @@ fun WideButtonWithIcon() {
     )
 }
 
+@Preview(device = Devices.TV_1080p)
 @Sampled
 @Composable
 fun WideButtonWithSubtitle() {
@@ -50,6 +55,7 @@ fun WideButtonWithSubtitle() {
     )
 }
 
+@Preview(device = Devices.TV_1080p)
 @Sampled
 @Composable
 fun WideButtonWithIconAndSubtitle() {
