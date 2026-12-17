@@ -24,7 +24,6 @@ import androidx.glance.adaptive.appwidget.templates.list.listRegistration
 import androidx.glance.adaptive.appwidget.templates.quickactions.quickActionsRegistration
 import androidx.glance.adaptive.appwidget.templates.track.trackRegistration
 import androidx.glance.adaptive.core.renderer.TemplateRegistry
-import androidx.glance.adaptive.core.renderer.TemplateRenderer
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 
 /**
@@ -64,7 +63,7 @@ internal object AppWidgetTemplateRegistry {
     @VisibleForTesting
     fun <T : GlanceAdaptiveTemplate> registerDefault(
         templateClass: Class<T>,
-        renderer: TemplateRenderer<T, AppWidgetSurface, AppWidgetRenderOutput>,
+        renderer: (T, AppWidgetSurface) -> AppWidgetRenderOutput,
         surface: AppWidgetSurface? = null,
     ) {
         registry.registerDefault(templateClass, renderer, surface)
@@ -81,7 +80,7 @@ internal object AppWidgetTemplateRegistry {
     fun <T : GlanceAdaptiveTemplate> register(
         widgetName: String,
         templateClass: Class<T>,
-        renderer: TemplateRenderer<T, AppWidgetSurface, AppWidgetRenderOutput>,
+        renderer: (T, AppWidgetSurface) -> AppWidgetRenderOutput,
         surface: AppWidgetSurface? = null,
     ) {
         registry.registerOverride(widgetName, templateClass, renderer, surface)

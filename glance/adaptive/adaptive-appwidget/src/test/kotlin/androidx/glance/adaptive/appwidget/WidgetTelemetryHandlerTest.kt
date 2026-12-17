@@ -24,7 +24,6 @@ import android.os.Bundle
 import android.widget.RemoteViews
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
-import androidx.glance.adaptive.core.renderer.TemplateRenderer
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.slots.Ring
 import androidx.glance.adaptive.core.slots.TemplateText
@@ -315,12 +314,11 @@ class WidgetTelemetryHandlerTest {
         AppWidgetTemplateRegistry.register(
             widgetName = "custom_widget",
             templateClass = TrackTemplate::class.java,
-            renderer =
-                TemplateRenderer { _, _ ->
-                    RemoteViewsRenderOutput(
-                        RemoteViews(context.packageName, android.R.layout.simple_list_item_1)
-                    )
-                },
+            renderer = { _, _ ->
+                RemoteViewsRenderOutput(
+                    RemoteViews(context.packageName, android.R.layout.simple_list_item_1)
+                )
+            },
             surface = AppWidgetSurface.MOBILE_LOCK_SCREEN,
         )
 
@@ -567,12 +565,11 @@ class WidgetTelemetryHandlerTest {
         AppWidgetTemplateRegistry.register(
             widgetName = CUSTOM_WIDGET,
             templateClass = TrackTemplate::class.java,
-            renderer =
-                TemplateRenderer { _, _ ->
-                    RemoteViewsRenderOutput(
-                        RemoteViews(context.packageName, android.R.layout.simple_list_item_1)
-                    )
-                },
+            renderer = { _, _ ->
+                RemoteViewsRenderOutput(
+                    RemoteViews(context.packageName, android.R.layout.simple_list_item_1)
+                )
+            },
             surface = surface,
         )
     }

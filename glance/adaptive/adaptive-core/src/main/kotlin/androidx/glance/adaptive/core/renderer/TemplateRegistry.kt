@@ -21,8 +21,8 @@ import androidx.annotation.VisibleForTesting
 import androidx.glance.adaptive.core.selection.GlanceSurface
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 
-/** A [TemplateRenderer] with its template type erased, so renderers can share a map. */
-private typealias AnyTemplateRenderer<S, R> = TemplateRenderer<GlanceAdaptiveTemplate, S, R>
+/** A renderer function with its template type erased, so renderers can share a map. */
+private typealias AnyTemplateRenderer<S, R> = (GlanceAdaptiveTemplate, S) -> R
 
 /**
  * Rejects [GlanceAdaptiveTemplate] itself because the registry matches by exact runtime class and
@@ -48,13 +48,13 @@ private fun requireTemplateSubclass(templateClass: Class<out GlanceAdaptiveTempl
  * Binds [templateClass] to its built-in default [renderer] on every surface of type [S].
  *
  * The same [renderer] instance is registered across all surfaces of the registry; surface-specific
- * variation belongs inside [TemplateRenderer.render], which receives the target surface.
+ * variation belongs inside [renderer], which receives the target surface.
  *
  * @param T The concrete template type implementing [GlanceAdaptiveTemplate].
  * @param S The surface type implementing [GlanceSurface].
- * @param R The host content type produced by the renderer.
+ * @param R The output type produced by the renderer.
  * @property templateClass The concrete runtime class of the [GlanceAdaptiveTemplate] data payload.
- * @property renderer The built-in default [TemplateRenderer] for [templateClass].
+ * @property renderer The built-in default renderer for [templateClass].
  * @throws IllegalArgumentException if [templateClass] is [GlanceAdaptiveTemplate].
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
@@ -64,7 +64,7 @@ public class DefaultRendererRegistration<
     out R,
 >(
     public val templateClass: Class<T>,
-    public val renderer: TemplateRenderer<T, S, R>,
+    public val renderer: (T, S) -> R,
 ) {
     init {
         requireTemplateSubclass(templateClass)
@@ -76,15 +76,15 @@ public class DefaultRendererRegistration<
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public inline fun <reified T : GlanceAdaptiveTemplate, S : GlanceSurface, R> defaultRenderer(
-    renderer: TemplateRenderer<T, S, R>
+    noinline renderer: (T, S) -> R
 ): DefaultRendererRegistration<T, S, R> = DefaultRendererRegistration(T::class.java, renderer)
 
 /**
- * Maps each `(templateClass, surface)` pair to the [TemplateRenderer] that turns a template into
- * host content of type [R].
+ * Maps each `(templateClass, surface)` pair to a function that turns a template into a
+ * host-specific value of type [R].
  *
  * Each surface module keeps one registry for its own surface type [S] and output type [R], so the
- * registration logic is shared while the output stays host-specific, as with [TemplateRenderer].
+ * registration logic is shared while the output stays host-specific.
  * - Built-in defaults live in one map and per-widget overrides in another, both keyed the same way.
  * - [render] checks the override for the widget first and falls back to the default.
  * - Within each map, the last registration for a `(templateClass, surface)` pair wins, so register
@@ -97,7 +97,7 @@ public inline fun <reified T : GlanceAdaptiveTemplate, S : GlanceSurface, R> def
  * Registrations and lookups are thread-safe.
  *
  * @param S The surface type implementing [GlanceSurface].
- * @param R The host content type produced by the registered renderers.
+ * @param R The output type produced by the registered renderers.
  * @param surfaces Every surface of type [S], targeted by registrations that don't name a surface.
  * @param defaultRenderers Built-in default [DefaultRendererRegistration] entries registered on
  *   construction and restored by [resetForTesting]. Must not contain duplicate
@@ -165,7 +165,7 @@ public class TemplateRegistry<S : GlanceSurface, R>(
     @VisibleForTesting
     public fun <T : GlanceAdaptiveTemplate> registerDefault(
         templateClass: Class<T>,
-        renderer: TemplateRenderer<T, S, R>,
+        renderer: (T, S) -> R,
         surface: S? = null,
     ) {
         requireTemplateSubclass(templateClass)
@@ -188,7 +188,7 @@ public class TemplateRegistry<S : GlanceSurface, R>(
     public fun <T : GlanceAdaptiveTemplate> registerOverride(
         widgetName: String,
         templateClass: Class<T>,
-        renderer: TemplateRenderer<T, S, R>,
+        renderer: (T, S) -> R,
         surface: S? = null,
     ) {
         require(widgetName.isNotBlank()) { "widgetName must not be blank" }
@@ -238,7 +238,7 @@ public class TemplateRegistry<S : GlanceSurface, R>(
      * @param surface Target surface, carrying the container size of the placement as
      *   [GlanceSurface.dimensions].
      * @param widgetName Optional widget identifier to check for a per-widget override first.
-     * @return The host content produced by the registered renderer.
+     * @return The output produced by the registered renderer.
      * @throws IllegalStateException if no renderer is registered for the type of [data] on
      *   [surface].
      */
@@ -251,7 +251,7 @@ public class TemplateRegistry<S : GlanceSurface, R>(
                         "$surface"
                 }
             }
-        return renderer.render(data, surface)
+        return renderer(data, surface)
     }
 
     /** Clears every override and test default, restoring the built-in [defaultRenderers]. */
@@ -282,6 +282,6 @@ public class TemplateRegistry<S : GlanceSurface, R>(
      * map. Safe because [render] only hands a renderer data of the class it was registered for.
      */
     @Suppress("UNCHECKED_CAST")
-    private fun TemplateRenderer<*, S, R>.asUntyped(): AnyTemplateRenderer<S, R> =
+    private fun ((Nothing, S) -> R).asUntyped(): AnyTemplateRenderer<S, R> =
         this as AnyTemplateRenderer<S, R>
 }

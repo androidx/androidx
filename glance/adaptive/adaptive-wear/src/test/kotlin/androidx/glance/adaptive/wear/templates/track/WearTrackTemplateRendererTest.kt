@@ -27,7 +27,7 @@ import androidx.compose.remote.core.operations.layout.Component
 import androidx.compose.remote.core.operations.layout.Container
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.capture.toCoreProfile
-import androidx.glance.adaptive.core.renderer.TemplateRenderer
+import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.slots.Badge
 import androidx.glance.adaptive.core.slots.Graph
@@ -70,8 +70,7 @@ class WearTrackTemplateRendererTest {
         }
     }
 
-    private val templateRenderer =
-        TemplateRenderer(WearTrackSizeSelector, WearTrackTemplateRenderer)
+    private val renderer = templateRenderer(WearTrackSizeSelector, WearTrackTemplateRenderer)
 
     @Test
     fun render_returnsWearWidgetRenderOutputWithoutComposing() {
@@ -181,7 +180,7 @@ class WearTrackTemplateRendererTest {
         template: TrackTemplate,
         surface: WearWidgetSurface,
     ): CoreDocument {
-        val output = templateRenderer.render(template, surface)
+        val output = renderer(template, surface)
         val wearProfile = GlanceWearProfiles.wearWidgets
         val captured =
             captureSingleRemoteDocument(

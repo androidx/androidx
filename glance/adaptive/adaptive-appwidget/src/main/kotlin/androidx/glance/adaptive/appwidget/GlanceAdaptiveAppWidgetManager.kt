@@ -220,7 +220,7 @@ internal fun <T : GlanceAdaptiveTemplate> GlanceAdaptiveWidgetManager.registerRe
     AppWidgetTemplateRegistry.register(
         widgetName = widgetName,
         templateClass = templateClass,
-        renderer = renderer,
+        renderer = renderer::render,
         surface = surface,
     )
 }

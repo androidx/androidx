@@ -33,7 +33,7 @@ import androidx.glance.adaptive.appwidget.renderer.remoteComposeRenderer
 import androidx.glance.adaptive.appwidget.renderer.remoteViewsRenderer
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.templates.matrixTemplateRegistration
-import androidx.glance.adaptive.core.renderer.TemplateRenderer
+import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.slots.Ring
@@ -194,7 +194,7 @@ class AppWidgetTemplateRegistryTest {
             )
 
         val output =
-            registration.renderer.renderer.render(
+            registration.renderer.renderer(
                 DummyTemplate("Test"),
                 surface.withDimensions(GlanceSurfaceSize(200, 100)),
             )
@@ -217,7 +217,7 @@ class AppWidgetTemplateRegistryTest {
             )
 
         val output =
-            registration.renderer.renderer.render(
+            registration.renderer.renderer(
                 DummyTemplate("Test"),
                 surface.withDimensions(GlanceSurfaceSize(200, 100)),
             )
@@ -239,7 +239,7 @@ class AppWidgetTemplateRegistryTest {
             )
 
         val output =
-            registration.renderer.renderer.render(
+            registration.renderer.renderer(
                 DummyTemplate("Test"),
                 surface.withDimensions(GlanceSurfaceSize(200, 100)),
             )
@@ -261,7 +261,7 @@ class AppWidgetTemplateRegistryTest {
             )
 
         val output =
-            registration.renderer.renderer.render(
+            registration.renderer.renderer(
                 DummyTemplate("Test"),
                 surface.withDimensions(GlanceSurfaceSize(200, 100)),
             )
@@ -381,7 +381,7 @@ class AppWidgetTemplateRegistryTest {
 
         AppWidgetTemplateRegistry.registerDefault(
             DummyTemplate::class.java,
-            TemplateRenderer(
+            templateRenderer(
                 noArchetype,
                 RemoteViewsTemplateRenderer { ctx, template, _, placedSurface ->
                     observedTemplate = template
@@ -414,7 +414,7 @@ class AppWidgetTemplateRegistryTest {
         var observedArchetype: DummyArchetype? = null
         AppWidgetTemplateRegistry.registerDefault(
             DummyTemplate::class.java,
-            TemplateRenderer(
+            templateRenderer(
                 ArchetypeSelector { _, placedSurface ->
                     if (placedSurface.dimensions.widthDp >= 250) DummyArchetype.ROW
                     else DummyArchetype.CARD

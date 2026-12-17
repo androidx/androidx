@@ -22,10 +22,15 @@ import androidx.glance.adaptive.appwidget.GlanceAdaptiveWidgetManager
 import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatrixRenderer
 import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRenderer
 import androidx.glance.adaptive.appwidget.registerRenderer
+import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderOutput
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.templates.list.ListMatrixSelector
 import androidx.glance.adaptive.appwidget.templates.track.TrackMatrixSelector
+import androidx.glance.adaptive.core.renderer.ArchetypeRenderer
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
+import androidx.glance.adaptive.core.renderer.templateRenderer
+import androidx.glance.adaptive.core.selection.ArchetypeSelector
+import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 
 /**
  * Configures per-widget renderer registrations for the demo app:
@@ -50,7 +55,7 @@ class SamplesApplication : Application() {
         // TODO(b/580007927): Drop KeepChecklistListWidgetReceiver.forWidget registration once the
         //  default renderer receives widgetName and widgetId automatically.
         val keepChecklistRenderer =
-            TemplateRenderer(
+            pairRenderer(
                 ListMatrixSelector,
                 if (isApi37Plus) {
                     RemoteComposeMatrixRenderer.forWidget(
@@ -70,10 +75,9 @@ class SamplesApplication : Application() {
 
         if (!isApi37Plus) return
 
-        val trackRemoteViewsRenderer =
-            TemplateRenderer(TrackMatrixSelector, RemoteViewsMatrixRenderer)
+        val trackRemoteViewsRenderer = pairRenderer(TrackMatrixSelector, RemoteViewsMatrixRenderer)
         val trackRemoteComposeRenderer =
-            TemplateRenderer(
+            pairRenderer(
                 TrackMatrixSelector,
                 RemoteComposeMatrixRenderer.forWidget(TrackRemoteComposeWidgetReceiver.WIDGET_NAME),
             )
@@ -86,7 +90,7 @@ class SamplesApplication : Application() {
                 )
                 .map { widgetName ->
                     widgetName to
-                        TemplateRenderer(
+                        pairRenderer(
                             ListMatrixSelector,
                             RemoteViewsMatrixRenderer.forWidget(widgetName),
                         )
@@ -111,4 +115,12 @@ class SamplesApplication : Application() {
             }
         }
     }
+}
+
+private fun <T : GlanceAdaptiveTemplate, A : Any> pairRenderer(
+    selector: ArchetypeSelector<T, AppWidgetSurface, A>,
+    renderer: ArchetypeRenderer<T, AppWidgetSurface, A, AppWidgetRenderOutput>,
+): TemplateRenderer<T, AppWidgetSurface, AppWidgetRenderOutput> {
+    val render = templateRenderer(selector, renderer)
+    return TemplateRenderer { template, surface -> render(template, surface) }
 }

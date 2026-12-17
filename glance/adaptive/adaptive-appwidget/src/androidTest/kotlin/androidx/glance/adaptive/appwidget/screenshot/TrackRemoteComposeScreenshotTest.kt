@@ -22,7 +22,7 @@ import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatr
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.templates.track.TrackMatrixSelector
 import androidx.glance.adaptive.appwidget.test.R as TestR
-import androidx.glance.adaptive.core.renderer.TemplateRenderer
+import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.slots.Badge
 import androidx.glance.adaptive.core.slots.ChartLabel
 import androidx.glance.adaptive.core.slots.Graph
@@ -76,7 +76,7 @@ class TrackRemoteComposeScreenshotTest(private val case: Case) {
 
     companion object {
         private val TrackRenderer =
-            TemplateRenderer(TrackMatrixSelector, RemoteComposeMatrixRenderer)
+            templateRenderer(TrackMatrixSelector, RemoteComposeMatrixRenderer)
 
         private val ActiveMinutes = activeMinutes()
 

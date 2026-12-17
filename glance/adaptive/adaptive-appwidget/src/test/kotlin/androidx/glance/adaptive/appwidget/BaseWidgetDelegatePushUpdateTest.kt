@@ -29,7 +29,7 @@ import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsTemplateRenderer
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.GlanceAdaptiveUpdateException
-import androidx.glance.adaptive.core.renderer.TemplateRenderer
+import androidx.glance.adaptive.core.renderer.templateRenderer
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
 import androidx.glance.adaptive.core.slots.Ring
 import androidx.glance.adaptive.core.slots.TemplateText
@@ -468,7 +468,7 @@ class BaseWidgetDelegatePushUpdateTest {
             }
         AppWidgetTemplateRegistry.registerDefault(
             DimensionAwareTemplate::class.java,
-            TemplateRenderer(
+            templateRenderer(
                 selector,
                 RemoteViewsTemplateRenderer { ctx, _, archetype, _ ->
                     onRender(archetype)
@@ -621,12 +621,11 @@ class BaseWidgetDelegatePushUpdateTest {
         AppWidgetTemplateRegistry.register(
             widgetName = "test_widget",
             templateClass = TrackTemplate::class.java,
-            renderer =
-                TemplateRenderer { _, _ ->
-                    RemoteViewsRenderOutput(
-                        RemoteViews(rule.context.packageName, android.R.layout.simple_list_item_1)
-                    )
-                },
+            renderer = { _, _ ->
+                RemoteViewsRenderOutput(
+                    RemoteViews(rule.context.packageName, android.R.layout.simple_list_item_1)
+                )
+            },
             surface = AppWidgetSurface.MOBILE_LOCK_SCREEN,
         )
 
