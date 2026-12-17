@@ -42,6 +42,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowBuild
+import org.robolectric.shadows.ShadowDisplayManager
 
 @RunWith(AndroidJUnit4::class)
 class XrDeviceManagerTest {
@@ -458,6 +459,293 @@ class XrDeviceManagerTest {
 
             assertThat(devices).hasSize(1)
         }
+
+    @Test
+    fun addXrDeviceConnectionCallback_reportsAvailableDevicesAsConnected() =
+        runTest(testDispatcher) {
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val callback = RecordingConnectionCallback()
+
+            manager.addXrDeviceConnectionCallback(callback)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            val event = callback.events.single()
+            assertThat(event.device.primaryDisplayId).isEqualTo(Display.DEFAULT_DISPLAY)
+            assertThat(event.isConnected).isTrue()
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun addXrDeviceConnectionCallback_multipleAvailableDevices_reportsEachAsConnected() =
+        runTest(testDispatcher) {
+            val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val callback = RecordingConnectionCallback()
+
+            manager.addXrDeviceConnectionCallback(callback)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(callback.events.map { it.device.context.deviceId to it.isConnected })
+                .containsExactly(
+                    Context.DEVICE_ID_DEFAULT to true,
+                    projectedDevice.deviceId to true,
+                )
+                .inOrder()
+        }
+
+    @Test
+    fun addXrDeviceConnectionCallback_callsCallbackOnDispatcher() =
+        runTest(testDispatcher) {
+            // Has its own scheduler, so the callback only runs when that scheduler is advanced.
+            val callbackDispatcher = StandardTestDispatcher()
+            val manager = XrDeviceManager.create(application, callbackDispatcher)
+            val callback = RecordingConnectionCallback()
+
+            manager.addXrDeviceConnectionCallback(callback)
+            testDispatcher.scheduler.advanceUntilIdle()
+            val eventsBeforeCallbackDispatcherRuns = callback.events.toList()
+            callbackDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(eventsBeforeCallbackDispatcherRuns).isEmpty()
+            assertThat(callback.events).hasSize(1)
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun addXrDeviceConnectionCallback_projectedDeviceConnects_callsCallback() =
+        runTest(testDispatcher) {
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val callback = RecordingConnectionCallback()
+            manager.addXrDeviceConnectionCallback(callback)
+            testDispatcher.scheduler.advanceUntilIdle()
+            val hostDevice = callback.events.single().device
+            check(callback.events == listOf(ConnectionEvent(hostDevice, isConnected = true)))
+
+            val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(callback.events).hasSize(2)
+            assertThat(callback.events[0])
+                .isEqualTo(ConnectionEvent(hostDevice, isConnected = true))
+            assertThat(callback.events[1].device.context.deviceId)
+                .isEqualTo(projectedDevice.deviceId)
+            assertThat(callback.events[1].isConnected).isTrue()
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun addXrDeviceConnectionCallback_projectedDeviceDisconnects_callsCallback() =
+        runTest(testDispatcher) {
+            val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val callback = RecordingConnectionCallback()
+            manager.addXrDeviceConnectionCallback(callback)
+            testDispatcher.scheduler.advanceUntilIdle()
+            check(callback.events.size == 2)
+            val hostDevice = callback.events[0].device
+            val connectedDevice = callback.events[1].device
+            check(connectedDevice.context.deviceId == projectedDevice.deviceId)
+
+            projectedDevice.close()
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(callback.events)
+                .containsExactly(
+                    ConnectionEvent(hostDevice, isConnected = true),
+                    ConnectionEvent(connectedDevice, isConnected = true),
+                    ConnectionEvent(connectedDevice, isConnected = false),
+                )
+                .inOrder()
+            assertThat(callback.events[2].device).isSameInstanceAs(connectedDevice)
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun addXrDeviceConnectionCallback_projectedDeviceReconnects_reportsNewDevice() =
+        runTest(testDispatcher) {
+            val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            val projectedDisplayId = projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val callback = RecordingConnectionCallback()
+            manager.addXrDeviceConnectionCallback(callback)
+            testDispatcher.scheduler.advanceUntilIdle()
+            check(callback.events.size == 2)
+            val hostDevice = callback.events[0].device
+            val disconnectedDevice = callback.events[1].device
+            ShadowDisplayManager.removeDisplay(projectedDisplayId)
+            testDispatcher.scheduler.advanceUntilIdle()
+            check(
+                callback.events ==
+                    listOf(
+                        ConnectionEvent(hostDevice, isConnected = true),
+                        ConnectionEvent(disconnectedDevice, isConnected = true),
+                        ConnectionEvent(disconnectedDevice, isConnected = false),
+                    )
+            )
+
+            projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(callback.events).hasSize(4)
+            val reconnectedDevice = callback.events[3].device
+            assertThat(reconnectedDevice.context.deviceId).isEqualTo(projectedDevice.deviceId)
+            assertThat(reconnectedDevice).isNotSameInstanceAs(disconnectedDevice)
+            assertThat(callback.events)
+                .containsExactly(
+                    ConnectionEvent(hostDevice, isConnected = true),
+                    ConnectionEvent(disconnectedDevice, isConnected = true),
+                    ConnectionEvent(disconnectedDevice, isConnected = false),
+                    ConnectionEvent(reconnectedDevice, isConnected = true),
+                )
+                .inOrder()
+        }
+
+    @Test
+    fun addXrDeviceConnectionCallback_alreadyAdded_hasNoEffect() =
+        runTest(testDispatcher) {
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val callback = RecordingConnectionCallback()
+
+            manager.addXrDeviceConnectionCallback(callback)
+            manager.addXrDeviceConnectionCallback(callback)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(callback.events).hasSize(1)
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun addXrDeviceConnectionCallback_defaultMethods_doNothing() =
+        runTest(testDispatcher) {
+            val manager = XrDeviceManager.create(application, testDispatcher)
+
+            manager.addXrDeviceConnectionCallback(object : XrDeviceConnectionCallback {})
+            val projectedDevice = TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+            projectedDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            testDispatcher.scheduler.advanceUntilIdle()
+            projectedDevice.close()
+            testDispatcher.scheduler.advanceUntilIdle()
+        }
+
+    @Test
+    fun removeXrDeviceConnectionCallback_skipsQueuedCalls() =
+        runTest(testDispatcher) {
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val callback = RecordingConnectionCallback()
+            manager.addXrDeviceConnectionCallback(callback)
+
+            manager.removeXrDeviceConnectionCallback(callback)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(callback.events).isEmpty()
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun removeXrDeviceConnectionCallback_fromConnectCallback_skipsRemainingConnects() =
+        runTest(testDispatcher) {
+            TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+                .addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val connectedDevices = mutableListOf<XrDevice>()
+            val callback =
+                object : XrDeviceConnectionCallback {
+                    override fun onAvailableDeviceConnected(device: XrDevice) {
+                        connectedDevices.add(device)
+                        manager.removeXrDeviceConnectionCallback(this)
+                    }
+                }
+
+            manager.addXrDeviceConnectionCallback(callback)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(connectedDevices).hasSize(1)
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun removeXrDeviceConnectionCallback_fromDisconnectCallback_skipsRemainingDisconnects() =
+        runTest(testDispatcher) {
+            val projectedDevice1 = TestVirtualDevice(application, "${PROJECTED_DEVICE_NAME}1")
+            projectedDevice1.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val projectedDevice2 = TestVirtualDevice(application, "${PROJECTED_DEVICE_NAME}2")
+            projectedDevice2.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val disconnectedDevices = mutableListOf<XrDevice>()
+            val callback =
+                object : XrDeviceConnectionCallback {
+                    override fun onAvailableDeviceDisconnected(device: XrDevice) {
+                        disconnectedDevices.add(device)
+                        manager.removeXrDeviceConnectionCallback(this)
+                    }
+                }
+            manager.addXrDeviceConnectionCallback(callback)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            projectedDevice1.close()
+            projectedDevice2.close()
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(disconnectedDevices).hasSize(1)
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun removeXrDeviceConnectionCallback_stopsUpdates() =
+        runTest(testDispatcher) {
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val callback = RecordingConnectionCallback()
+            manager.addXrDeviceConnectionCallback(callback)
+            testDispatcher.scheduler.advanceUntilIdle()
+            check(callback.events.size == 1)
+
+            manager.removeXrDeviceConnectionCallback(callback)
+            TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+                .addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(callback.events).hasSize(1)
+        }
+
+    @Test
+    fun removeXrDeviceConnectionCallback_notAdded_hasNoEffect() =
+        runTest(testDispatcher) {
+            val manager = XrDeviceManager.create(application, testDispatcher)
+            val callback = RecordingConnectionCallback()
+            manager.addXrDeviceConnectionCallback(callback)
+
+            manager.removeXrDeviceConnectionCallback(RecordingConnectionCallback())
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(callback.events).hasSize(1)
+        }
+
+    /** A call to an [XrDeviceConnectionCallback]. */
+    private data class ConnectionEvent(val device: XrDevice, val isConnected: Boolean)
+
+    /** Records the calls to it. */
+    private class RecordingConnectionCallback : XrDeviceConnectionCallback {
+        val events = mutableListOf<ConnectionEvent>()
+
+        override fun onAvailableDeviceConnected(device: XrDevice) {
+            events.add(ConnectionEvent(device, isConnected = true))
+        }
+
+        override fun onAvailableDeviceDisconnected(device: XrDevice) {
+            events.add(ConnectionEvent(device, isConnected = false))
+        }
+    }
 
     /** A dispatcher that counts the work that it dispatches to [delegate]. */
     private class CountingDispatcher(private val delegate: CoroutineDispatcher) :
