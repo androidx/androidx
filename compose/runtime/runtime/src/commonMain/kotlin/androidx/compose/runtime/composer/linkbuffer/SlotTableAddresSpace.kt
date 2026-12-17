@@ -326,31 +326,19 @@ internal class SlotTableAddressSpace(
 
     private fun allocateSlots(size: Int): Int {
         // Prefer size at the end of the buffer
-        val unallocatedStart = unallocatedStart
-        val unallocatedEnd = unallocatedEnd
-        if (unallocatedStart + size <= unallocatedEnd) {
-            val newAddress = unallocatedStart
-            this.unallocatedStart = newAddress + size
-            if (isLargeSlotRangeSize(size)) {
-                largeSizes[newAddress] = size
-            }
-            slots.fill(Composer.Empty, newAddress, newAddress + size)
-            return slotRangeFromAddressAndSize(newAddress, size)
-        } else {
+        if (unallocatedStart + size > unallocatedEnd) {
             compactAndMaybeGrow(size)
-            val newUnallocatedStart = this.unallocatedStart
-            val newUnallocatedEnd = this.unallocatedEnd
-            if (newUnallocatedStart + size <= newUnallocatedEnd) {
-                val newAddress = newUnallocatedStart
-                this.unallocatedStart = newAddress + size
-                if (isLargeSlotRangeSize(size)) {
-                    largeSizes[newAddress] = size
-                }
-                slots.fill(Composer.Empty, newAddress, newAddress + size)
-                return slotRangeFromAddressAndSize(newAddress, size)
+            if (unallocatedStart + size > unallocatedEnd) {
+                composeRuntimeError("compactAndMaybeGrow did not grow enough")
             }
-            composeRuntimeError("compactAndMaybeGrow did not grow enough")
         }
+        val newAddress = unallocatedStart
+        this.unallocatedStart = newAddress + size
+        if (isLargeSlotRangeSize(size)) {
+            recordLargeBlock(newAddress, size)
+        }
+        slots.fill(Composer.Empty, newAddress, newAddress + size)
+        return slotRangeFromAddressAndSize(newAddress, size)
     }
 
     fun resizeSlotRangeAtGroup(group: GroupAddress, size: Int, newSize: Int): SlotRange {
