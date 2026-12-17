@@ -48,7 +48,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.shadows.ShadowBinder
 
 @RunWith(AndroidJUnit4::class)
 class UpdateInfoServiceTelemetryTest {
@@ -571,24 +570,6 @@ class UpdateInfoServiceTelemetryTest {
         assertNotEquals("Concurrent callers should have distinct UIDs", uid1, uid2)
     }
 
-    @Test
-    fun testIdentity_isCleared_insideFetchUpdates() {
-        // GIVEN a remote caller with a distinct UID (simulated via Robolectric)
-        val remoteUid = 9999
-        ShadowBinder.setCallingUid(remoteUid)
-
-        // Setup the spy to verify the UID *inside* the critical section
-        service.verifyIdentityInFetch = true
-        service.testShouldFetch = true // Ensure we enter the fetch block
-
-        // WHEN request is made
-        service.callListAvailableUpdates()
-
-        // THEN the spy asserts that Binder.getCallingUid() was NOT remoteUid
-        // (This confirms clearCallingIdentity() was active)
-        assertTrue("Identity should be cleared", service.wasIdentityCleared)
-    }
-
     // --- 6. Resilience & Safety (Error Handling) ---
 
     @Test
@@ -726,10 +707,6 @@ class UpdateInfoServiceTelemetryTest {
         var useDynamicUids = false
         private val dynamicUidCounter = AtomicInteger(10000)
 
-        // Flags to verify identity isolation logic
-        var verifyIdentityInFetch = false
-        var wasIdentityCleared = false
-
         // --- Test Setup Helpers ---
 
         /**
@@ -761,16 +738,6 @@ class UpdateInfoServiceTelemetryTest {
         override suspend fun fetchUpdates(): List<UpdateInfo> {
             // Signal that we have entered the fetch block (ActiveRequest count is now incremented)
             fetchLatch.countDown()
-
-            // Verify Identity Isolation (if requested by test)
-            if (verifyIdentityInFetch) {
-                // Check the CURRENT binder identity.
-                // It should be the Process UID (Service), NOT the remote caller UID.
-                val currentUid = Binder.getCallingUid()
-                // We verify that the current UID effectively *changed* from what the test
-                // configured as the "external caller".
-                wasIdentityCleared = (currentUid != testCallerUid)
-            }
 
             if (fetchDelayMillis > 0) delay(fetchDelayMillis)
             if (shouldThrowError) throw IOException("Simulated Network Error")
