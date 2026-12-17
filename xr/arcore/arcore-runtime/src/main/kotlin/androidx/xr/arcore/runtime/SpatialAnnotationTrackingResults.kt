@@ -26,13 +26,13 @@ import androidx.annotation.RestrictTo
 public class SpatialAnnotationTrackingSuccess : SpatialAnnotationTrackingResult()
 
 /**
- * One or more annotations in the request failed to initialize.
+ * One or more, but not all, annotations in the request failed to initialize.
  *
  * @property failedIds non-empty list of [SpatialAnnotationId]s that failed to initialize
  * @throws IllegalArgumentException if [failedIds] is empty
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public class SpatialAnnotationTrackingFailure(failedIds: List<SpatialAnnotationId>) :
+public class SpatialAnnotationTrackingPartialFailure(failedIds: List<SpatialAnnotationId>) :
     SpatialAnnotationTrackingResult() {
     /** Non-empty list of [SpatialAnnotationId]s that failed to initialize. */
     public val failedIds: List<SpatialAnnotationId> = failedIds.toList()
@@ -43,14 +43,19 @@ public class SpatialAnnotationTrackingFailure(failedIds: List<SpatialAnnotationI
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
-        if (other !is SpatialAnnotationTrackingFailure) return false
+        if (other !is SpatialAnnotationTrackingPartialFailure) return false
         return failedIds == other.failedIds
     }
 
     override fun hashCode(): Int = failedIds.hashCode()
 
-    override fun toString(): String = "SpatialAnnotationTrackingFailure(failedIds=$failedIds)"
+    override fun toString(): String =
+        "SpatialAnnotationTrackingPartialFailure(failedIds=$failedIds)"
 }
+
+/** All annotations in the request failed to initialize from the supplied input data. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public class SpatialAnnotationTrackingFailure : SpatialAnnotationTrackingResult()
 
 /** The runtime rejected or cancelled the request before completion. */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)

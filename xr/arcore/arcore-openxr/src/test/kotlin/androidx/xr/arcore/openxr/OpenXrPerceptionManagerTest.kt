@@ -22,6 +22,7 @@ import androidx.xr.arcore.runtime.SpatialAnnotationId
 import androidx.xr.arcore.runtime.SpatialAnnotationImageFormat
 import androidx.xr.arcore.runtime.SpatialAnnotationQuadAlignment
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingFailure
+import androidx.xr.arcore.runtime.SpatialAnnotationTrackingPartialFailure
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingRuntimeFailure
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingSuccess
 import androidx.xr.arcore.runtime.TrackingState
@@ -689,14 +690,14 @@ class OpenXrPerceptionManagerTest {
             val result =
                 startTrackingWithResult(quads = linkedMapOf(id1 to quad, id2 to quad, id3 to quad))
 
-            assertThat(result).isEqualTo(SpatialAnnotationTrackingFailure(listOf(id1, id3)))
+            assertThat(result).isEqualTo(SpatialAnnotationTrackingPartialFailure(listOf(id1, id3)))
             assertThat(underTest.xrResources.annotationConfigs.keys).containsExactly(id2)
             assertThat(underTest.xrResources.annotationConfigs[id2]?.handle).isEqualTo(202L)
             assertThat(ShadowOpenXrPerceptionManager.stoppedHandleBatches).isEmpty()
         }
 
     @Test
-    fun startSpatialAnnotationTrackingWithResult_allFailed_registersNothingAndReturnsAllFailedIds() =
+    fun startSpatialAnnotationTrackingWithResult_allFailed_registersNothingAndReturnsFailure() =
         runTest {
             val id1 = SpatialAnnotationId.fromString("annotation_1")
             val id2 = SpatialAnnotationId.fromString("annotation_2")
@@ -706,7 +707,7 @@ class OpenXrPerceptionManagerTest {
 
             val result = startTrackingWithResult(quads = linkedMapOf(id1 to quad, id2 to quad))
 
-            assertThat(result).isEqualTo(SpatialAnnotationTrackingFailure(listOf(id1, id2)))
+            assertThat(result).isInstanceOf(SpatialAnnotationTrackingFailure::class.java)
             assertThat(underTest.xrResources.annotationConfigs).isEmpty()
             assertThat(ShadowOpenXrPerceptionManager.stoppedHandleBatches).isEmpty()
         }
@@ -819,7 +820,7 @@ class OpenXrPerceptionManagerTest {
                     alignment = SpatialAnnotationQuadAlignment.SURFACE,
                 )
 
-            assertThat(result).isEqualTo(SpatialAnnotationTrackingFailure(listOf(id1)))
+            assertThat(result).isEqualTo(SpatialAnnotationTrackingPartialFailure(listOf(id1)))
             assertThat(underTest.xrResources.annotationConfigs[id1]?.handle).isEqualTo(42L)
             assertThat(underTest.xrResources.annotationConfigs[id1]?.alignment)
                 .isEqualTo(SpatialAnnotationQuadAlignment.OBJECT)
@@ -946,7 +947,7 @@ class OpenXrPerceptionManagerTest {
 
             val result = startTrackingWithResult(quads = mapOf(id to quad))
 
-            assertThat(result).isEqualTo(SpatialAnnotationTrackingFailure(listOf(id)))
+            assertThat(result).isInstanceOf(SpatialAnnotationTrackingFailure::class.java)
             assertThat(underTest.xrResources.annotationConfigs).isEmpty()
             assertThat(ShadowOpenXrPerceptionManager.stoppedHandleBatches.single().toList())
                 .containsExactly(101L)

@@ -17,6 +17,7 @@
 package androidx.xr.arcore
 
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingFailure as RuntimeSpatialAnnotationTrackingFailure
+import androidx.xr.arcore.runtime.SpatialAnnotationTrackingPartialFailure as RuntimeSpatialAnnotationTrackingPartialFailure
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingResult as RuntimeSpatialAnnotationTrackingResult
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingRuntimeFailure as RuntimeSpatialAnnotationTrackingRuntimeFailure
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingSuccess as RuntimeSpatialAnnotationTrackingSuccess
@@ -98,19 +99,15 @@ public class SpatialAnnotationTrackingRuntimeFailure : SpatialAnnotationTracking
 private class SpatialAnnotationTrackingResultHidden : SpatialAnnotationTrackingResult()
 
 @ExperimentalSpatialAnnotationsApi
-internal fun RuntimeSpatialAnnotationTrackingResult.toSpatialAnnotationTrackingResult(
-    requestedCount: Int
-): SpatialAnnotationTrackingResult =
+internal fun RuntimeSpatialAnnotationTrackingResult.toSpatialAnnotationTrackingResult():
+    SpatialAnnotationTrackingResult =
     when (this) {
         is RuntimeSpatialAnnotationTrackingSuccess -> SpatialAnnotationTrackingSuccess()
-        is RuntimeSpatialAnnotationTrackingFailure -> {
-            val mappedFailedIds = failedIds.map { SpatialAnnotationId.fromString(it.toString()) }
-            if (mappedFailedIds.toSet().size >= requestedCount) {
-                SpatialAnnotationTrackingFailure()
-            } else {
-                SpatialAnnotationTrackingPartialFailure(mappedFailedIds)
-            }
-        }
+        is RuntimeSpatialAnnotationTrackingPartialFailure ->
+            SpatialAnnotationTrackingPartialFailure(
+                failedIds.map { SpatialAnnotationId.fromString(it.toString()) }
+            )
+        is RuntimeSpatialAnnotationTrackingFailure -> SpatialAnnotationTrackingFailure()
         is RuntimeSpatialAnnotationTrackingRuntimeFailure ->
             SpatialAnnotationTrackingRuntimeFailure()
     }

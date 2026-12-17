@@ -29,6 +29,8 @@ package androidx.xr.arcore.testing {
     method @SuppressCompatibility @androidx.xr.runtime.ExperimentalSpatialAnnotationsApi public java.util.List<androidx.xr.arcore.testing.TestSpatialAnnotation> getSpatialAnnotations();
     method public java.util.UUID persistAnchor(androidx.xr.runtime.math.Pose pose);
     method @InaccessibleFromKotlin public void setAnchorResourceLimit(int);
+    method @SuppressCompatibility @androidx.xr.runtime.ExperimentalSpatialAnnotationsApi public void setMaxSpatialAnnotationCount(@IntRange(from=1L) int count);
+    method @SuppressCompatibility @androidx.xr.runtime.ExperimentalSpatialAnnotationsApi public void setStartSpatialAnnotationTrackingResult(androidx.xr.arcore.SpatialAnnotationTrackingResult result);
     property public int anchorResourceLimit;
     property public java.util.List<androidx.xr.arcore.testing.TestAugmentedImage> augmentedImages;
     property public java.util.List<androidx.xr.arcore.testing.TestAugmentedObject> augmentedObjects;

@@ -22,6 +22,7 @@ import androidx.xr.arcore.runtime.SpatialAnnotationId
 import androidx.xr.arcore.runtime.SpatialAnnotationImageFormat
 import androidx.xr.arcore.runtime.SpatialAnnotationQuadAlignment
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingFailure
+import androidx.xr.arcore.runtime.SpatialAnnotationTrackingPartialFailure
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingRuntimeFailure
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingSuccess
 import androidx.xr.arcore.runtime.TrackingState
@@ -184,30 +185,32 @@ class FakePerceptionManagerTest {
             val id2 = SpatialAnnotationId.fromString("quad-2")
             val id3 = SpatialAnnotationId.fromString("quad-3")
             underTest.startSpatialAnnotationTrackingResult =
-                SpatialAnnotationTrackingFailure(listOf(id2))
+                SpatialAnnotationTrackingPartialFailure(listOf(id2))
 
             val result =
                 startTracking(
                     quads = mapOf(id1 to testQuad(0f), id2 to testQuad(1f), id3 to testQuad(2f))
                 )
 
-            assertThat(result).isEqualTo(SpatialAnnotationTrackingFailure(listOf(id2)))
+            assertThat(result).isEqualTo(SpatialAnnotationTrackingPartialFailure(listOf(id2)))
             val annotations = underTest.trackables.filterIsInstance<FakeRuntimeSpatialAnnotation>()
             assertThat(annotations.map { it.id }).containsExactly(id1, id3).inOrder()
         }
 
     @Test
-    fun startSpatialAnnotationTrackingWithResult_allFailed_tracksNothing() = runTest {
-        val id1 = SpatialAnnotationId.fromString("quad-1")
-        val id2 = SpatialAnnotationId.fromString("quad-2")
-        underTest.startSpatialAnnotationTrackingResult =
-            SpatialAnnotationTrackingFailure(listOf(id1, id2))
+    fun startSpatialAnnotationTrackingWithResult_allFailedFromPartialFailure_tracksNothingAndReturnsFailure() =
+        runTest {
+            val id1 = SpatialAnnotationId.fromString("quad-1")
+            val id2 = SpatialAnnotationId.fromString("quad-2")
+            underTest.startSpatialAnnotationTrackingResult =
+                SpatialAnnotationTrackingPartialFailure(listOf(id1, id2))
 
-        val result = startTracking(quads = mapOf(id1 to testQuad(0f), id2 to testQuad(1f)))
+            val result = startTracking(quads = mapOf(id1 to testQuad(0f), id2 to testQuad(1f)))
 
-        assertThat(result).isEqualTo(SpatialAnnotationTrackingFailure(listOf(id1, id2)))
-        assertThat(underTest.trackables.filterIsInstance<FakeRuntimeSpatialAnnotation>()).isEmpty()
-    }
+            assertThat(result).isInstanceOf<SpatialAnnotationTrackingFailure>()
+            assertThat(underTest.trackables.filterIsInstance<FakeRuntimeSpatialAnnotation>())
+                .isEmpty()
+        }
 
     @Test
     fun startSpatialAnnotationTrackingWithResult_runtimeFailure_tracksNothing() = runTest {
@@ -266,14 +269,14 @@ class FakePerceptionManagerTest {
                 underTest.trackables.filterIsInstance<FakeRuntimeSpatialAnnotation>().single()
 
             underTest.startSpatialAnnotationTrackingResult =
-                SpatialAnnotationTrackingFailure(listOf(id1))
+                SpatialAnnotationTrackingPartialFailure(listOf(id1))
             val result =
                 startTracking(
                     quads = mapOf(id1 to testQuad(5f), id2 to testQuad(6f)),
                     alignment = SpatialAnnotationQuadAlignment.SURFACE,
                 )
 
-            assertThat(result).isEqualTo(SpatialAnnotationTrackingFailure(listOf(id1)))
+            assertThat(result).isEqualTo(SpatialAnnotationTrackingPartialFailure(listOf(id1)))
             val annotations = underTest.trackables.filterIsInstance<FakeRuntimeSpatialAnnotation>()
             assertThat(annotations.map { it.id }).containsExactly(id1, id2)
             val kept = annotations.single { it.id == id1 }
@@ -306,32 +309,32 @@ class FakePerceptionManagerTest {
         }
 
     @Test
-    fun startSpatialAnnotationTrackingWithResult_failureWithUnrequestedIds_scopesToRequestOrder() =
+    fun startSpatialAnnotationTrackingWithResult_partialFailureWithUnrequestedIds_scopesToRequestOrder() =
         runTest {
             val id1 = SpatialAnnotationId.fromString("quad-1")
             val id2 = SpatialAnnotationId.fromString("quad-2")
             val id3 = SpatialAnnotationId.fromString("quad-3")
             val unrequestedId = SpatialAnnotationId.fromString("quad-other")
             underTest.startSpatialAnnotationTrackingResult =
-                SpatialAnnotationTrackingFailure(listOf(id3, unrequestedId, id1))
+                SpatialAnnotationTrackingPartialFailure(listOf(id3, unrequestedId, id1))
 
             val result =
                 startTracking(
                     quads = mapOf(id1 to testQuad(0f), id2 to testQuad(1f), id3 to testQuad(2f))
                 )
 
-            assertThat(result).isEqualTo(SpatialAnnotationTrackingFailure(listOf(id1, id3)))
+            assertThat(result).isEqualTo(SpatialAnnotationTrackingPartialFailure(listOf(id1, id3)))
             val annotations = underTest.trackables.filterIsInstance<FakeRuntimeSpatialAnnotation>()
             assertThat(annotations.map { it.id }).containsExactly(id2)
         }
 
     @Test
-    fun startSpatialAnnotationTrackingWithResult_failureDisjointFromRequest_returnsSuccess() =
+    fun startSpatialAnnotationTrackingWithResult_partialFailureDisjointFromRequest_returnsSuccess() =
         runTest {
             val id1 = SpatialAnnotationId.fromString("quad-1")
             val id2 = SpatialAnnotationId.fromString("quad-2")
             underTest.startSpatialAnnotationTrackingResult =
-                SpatialAnnotationTrackingFailure(listOf(id2))
+                SpatialAnnotationTrackingPartialFailure(listOf(id2))
 
             val result = startTracking(quads = mapOf(id1 to testQuad(0f)))
 
@@ -394,6 +397,49 @@ class FakePerceptionManagerTest {
         underTest.maxSpatialAnnotationCount = 0
 
         val result = startTracking(quads = mapOf(id1 to testQuad(0f)))
+
+        assertThat(result).isInstanceOf<SpatialAnnotationTrackingSuccess>()
+    }
+
+    @Test
+    fun startSpatialAnnotationTrackingWithResult_fullFailure_tracksNothingAndReturnsFailure() =
+        runTest {
+            val id1 = SpatialAnnotationId.fromString("quad-1")
+            val id2 = SpatialAnnotationId.fromString("quad-2")
+            underTest.startSpatialAnnotationTrackingResult = SpatialAnnotationTrackingFailure()
+
+            val result = startTracking(quads = mapOf(id1 to testQuad(0f), id2 to testQuad(1f)))
+
+            assertThat(result).isInstanceOf<SpatialAnnotationTrackingFailure>()
+            assertThat(underTest.trackables.filterIsInstance<FakeRuntimeSpatialAnnotation>())
+                .isEmpty()
+        }
+
+    @Test
+    fun startSpatialAnnotationTrackingWithResult_fullFailureRetrackExistingId_keepsExistingAnnotation() =
+        runTest {
+            val id = SpatialAnnotationId.fromString("quad-1")
+            val oldQuad = testQuad(0f)
+            check(startTracking(quads = mapOf(id to oldQuad)) is SpatialAnnotationTrackingSuccess)
+            val original =
+                underTest.trackables.filterIsInstance<FakeRuntimeSpatialAnnotation>().single()
+            underTest.startSpatialAnnotationTrackingResult = SpatialAnnotationTrackingFailure()
+
+            val result = startTracking(quads = mapOf(id to testQuad(5f)))
+
+            assertThat(result).isInstanceOf<SpatialAnnotationTrackingFailure>()
+            val kept =
+                underTest.trackables.filterIsInstance<FakeRuntimeSpatialAnnotation>().single()
+            assertThat(kept).isSameInstanceAs(original)
+            assertThat(kept.quad).isEqualTo(oldQuad)
+            assertThat(kept.trackingState).isEqualTo(TrackingState.TRACKING)
+        }
+
+    @Test
+    fun startSpatialAnnotationTrackingWithResult_fullFailureEmptyQuads_returnsSuccess() = runTest {
+        underTest.startSpatialAnnotationTrackingResult = SpatialAnnotationTrackingFailure()
+
+        val result = startTracking(quads = emptyMap())
 
         assertThat(result).isInstanceOf<SpatialAnnotationTrackingSuccess>()
     }

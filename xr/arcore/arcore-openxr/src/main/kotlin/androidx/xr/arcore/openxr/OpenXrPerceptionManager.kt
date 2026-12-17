@@ -33,6 +33,7 @@ import androidx.xr.arcore.runtime.SpatialAnnotationId
 import androidx.xr.arcore.runtime.SpatialAnnotationImageFormat
 import androidx.xr.arcore.runtime.SpatialAnnotationQuadAlignment
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingFailure
+import androidx.xr.arcore.runtime.SpatialAnnotationTrackingPartialFailure
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingResult
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingRuntimeFailure
 import androidx.xr.arcore.runtime.SpatialAnnotationTrackingSuccess
@@ -595,10 +596,10 @@ internal class OpenXrPerceptionManager(private val timeSource: OpenXrTimeSource)
             nativeStopSpatialAnnotationTracking(handlesToStop.toLongArray())
         }
 
-        return if (failedIds.isEmpty()) {
-            SpatialAnnotationTrackingSuccess()
-        } else {
-            SpatialAnnotationTrackingFailure(failedIds)
+        return when {
+            failedIds.isEmpty() -> SpatialAnnotationTrackingSuccess()
+            failedIds.size == keys.size -> SpatialAnnotationTrackingFailure()
+            else -> SpatialAnnotationTrackingPartialFailure(failedIds)
         }
     }
 

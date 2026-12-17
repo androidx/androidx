@@ -16,7 +16,18 @@
 
 package androidx.xr.arcore.testing
 
+import androidx.annotation.IntRange
 import androidx.annotation.RestrictTo
+import androidx.xr.arcore.SpatialAnnotationTrackingFailure
+import androidx.xr.arcore.SpatialAnnotationTrackingPartialFailure
+import androidx.xr.arcore.SpatialAnnotationTrackingResult
+import androidx.xr.arcore.SpatialAnnotationTrackingRuntimeFailure
+import androidx.xr.arcore.SpatialAnnotationTrackingSuccess
+import androidx.xr.arcore.runtime.SpatialAnnotationId as RuntimeSpatialAnnotationId
+import androidx.xr.arcore.runtime.SpatialAnnotationTrackingFailure as RuntimeSpatialAnnotationTrackingFailure
+import androidx.xr.arcore.runtime.SpatialAnnotationTrackingPartialFailure as RuntimeSpatialAnnotationTrackingPartialFailure
+import androidx.xr.arcore.runtime.SpatialAnnotationTrackingRuntimeFailure as RuntimeSpatialAnnotationTrackingRuntimeFailure
+import androidx.xr.arcore.runtime.SpatialAnnotationTrackingSuccess as RuntimeSpatialAnnotationTrackingSuccess
 import androidx.xr.arcore.runtime.Trackable
 import androidx.xr.arcore.testing.internal.FakePerceptionRuntime
 import androidx.xr.arcore.testing.internal.FakePerceptionRuntimeFactory
@@ -85,6 +96,10 @@ public class ArCoreTestRule : ExternalResource(), PendingTrackablesProvider {
     private val _faceMeshes: MutableList<TestFace> = mutableListOf()
     @OptIn(ExperimentalSpatialAnnotationsApi::class)
     private val _spatialAnnotations: MutableList<TestSpatialAnnotation> = mutableListOf()
+    private var _maxSpatialAnnotationCount: Int = 10
+    @OptIn(ExperimentalSpatialAnnotationsApi::class)
+    private var _startSpatialAnnotationTrackingResult: SpatialAnnotationTrackingResult =
+        SpatialAnnotationTrackingSuccess()
 
     internal lateinit var runtime: FakePerceptionRuntime
         private set
@@ -101,6 +116,52 @@ public class ArCoreTestRule : ExternalResource(), PendingTrackablesProvider {
             FakeRuntimeAnchor.anchorResourceLimit = value
             FakePerceptionRuntime.allowOneMoreCallToUpdate()
         }
+
+    /**
+     * Sets the maximum number of [androidx.xr.arcore.SpatialAnnotation] instances that can be
+     * tracked simultaneously in the runtime. Defaults to `10` if not set.
+     *
+     * Reported by [androidx.xr.arcore.SpatialAnnotation.getMaxAnnotationCount] and enforced by
+     * [androidx.xr.arcore.SpatialAnnotation.startTracking].
+     *
+     * @param count the maximum number of simultaneously tracked annotations; must be positive
+     * @throws IllegalArgumentException if [count] is not positive
+     */
+    @ExperimentalSpatialAnnotationsApi
+    public fun setMaxSpatialAnnotationCount(@IntRange(from = 1) count: Int) {
+        require(count > 0) { "maxSpatialAnnotationCount must be positive." }
+        _maxSpatialAnnotationCount = count
+        if (this::runtime.isInitialized) {
+            runtime.perceptionManager.maxSpatialAnnotationCount = count
+        }
+        FakePerceptionRuntime.allowOneMoreCallToUpdate()
+    }
+
+    /**
+     * Sets the [SpatialAnnotationTrackingResult] returned by every subsequent
+     * [androidx.xr.arcore.SpatialAnnotation.startTracking] call until changed. Defaults to
+     * [SpatialAnnotationTrackingSuccess] if not set.
+     *
+     * When set to [SpatialAnnotationTrackingPartialFailure],
+     * [SpatialAnnotationTrackingPartialFailure.failedIds] is scoped to the requested annotation IDs
+     * in request order: requested annotations not in
+     * [SpatialAnnotationTrackingPartialFailure.failedIds] begin tracking normally,
+     * [SpatialAnnotationTrackingSuccess] is returned if none of the requested IDs match, and
+     * [SpatialAnnotationTrackingFailure] is returned if all requested IDs match. When set to
+     * [SpatialAnnotationTrackingFailure] or [SpatialAnnotationTrackingRuntimeFailure], no
+     * annotations from the request are tracked.
+     *
+     * @param result the [SpatialAnnotationTrackingResult] to return from
+     *   [androidx.xr.arcore.SpatialAnnotation.startTracking]
+     */
+    @ExperimentalSpatialAnnotationsApi
+    public fun setStartSpatialAnnotationTrackingResult(result: SpatialAnnotationTrackingResult) {
+        _startSpatialAnnotationTrackingResult = result
+        if (this::runtime.isInitialized) {
+            syncStartSpatialAnnotationTrackingResultToRuntime()
+        }
+        FakePerceptionRuntime.allowOneMoreCallToUpdate()
+    }
 
     /**
      * A list of all [TestPlane] objects in the environment. Tracking must be configured via
@@ -328,14 +389,38 @@ public class ArCoreTestRule : ExternalResource(), PendingTrackablesProvider {
         FakePerceptionRuntime.allowOneMoreCallToUpdate()
     }
 
+    @OptIn(ExperimentalSpatialAnnotationsApi::class)
     internal fun registerWithRuntime(fakePerceptionRuntime: FakePerceptionRuntime) {
         runtime = fakePerceptionRuntime
         runtime.addPendingTrackableProvider(this)
+        runtime.perceptionManager.maxSpatialAnnotationCount = _maxSpatialAnnotationCount
+        syncStartSpatialAnnotationTrackingResultToRuntime()
         for ((uuid, pose) in persistedAnchorPoses) {
             if (runtime.config.anchorPersistence == AnchorPersistenceMode.LOCAL) {
                 runtime.perceptionManager.persistedAnchorUUIDs[uuid] = pose
             }
         }
+    }
+
+    @OptIn(ExperimentalSpatialAnnotationsApi::class)
+    private fun syncStartSpatialAnnotationTrackingResultToRuntime() {
+        runtime.perceptionManager.startSpatialAnnotationTrackingResult =
+            when (val result = _startSpatialAnnotationTrackingResult) {
+                is SpatialAnnotationTrackingSuccess -> RuntimeSpatialAnnotationTrackingSuccess()
+                is SpatialAnnotationTrackingPartialFailure ->
+                    RuntimeSpatialAnnotationTrackingPartialFailure(
+                        result.failedIds.map {
+                            RuntimeSpatialAnnotationId.fromString(it.toString())
+                        }
+                    )
+                is SpatialAnnotationTrackingFailure -> RuntimeSpatialAnnotationTrackingFailure()
+                is SpatialAnnotationTrackingRuntimeFailure ->
+                    RuntimeSpatialAnnotationTrackingRuntimeFailure()
+                else ->
+                    throw IllegalArgumentException(
+                        "Unsupported SpatialAnnotationTrackingResult: $result"
+                    )
+            }
     }
 
     @Suppress("DEPRECATION")

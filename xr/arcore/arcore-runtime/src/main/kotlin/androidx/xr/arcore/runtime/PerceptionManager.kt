@@ -138,8 +138,11 @@ public interface PerceptionManager {
      *
      * Suspends until every annotation in [quads] finishes initializing:
      * - [SpatialAnnotationTrackingSuccess]: every ID in [quads] is tracked.
-     * - [SpatialAnnotationTrackingFailure]: IDs in [SpatialAnnotationTrackingFailure.failedIds]
-     *   failed to start; every other ID in [quads] is tracked.
+     * - [SpatialAnnotationTrackingPartialFailure]: IDs in
+     *   [SpatialAnnotationTrackingPartialFailure.failedIds] failed to start; every other ID in
+     *   [quads] is tracked.
+     * - [SpatialAnnotationTrackingFailure]: all IDs in [quads] failed to start; nothing from this
+     *   request is tracked.
      * - [SpatialAnnotationTrackingRuntimeFailure]: nothing from this request is tracked.
      * - Coroutine cancellation: nothing from this request stays tracked.
      *
