@@ -25,6 +25,7 @@ import androidx.glance.adaptive.core.GlanceAdaptiveWidgetDelegate
 import androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager
 import androidx.glance.adaptive.core.WidgetInstanceInfo
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
+import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -237,7 +238,7 @@ class GlanceAdaptiveAppWidgetManagerTest {
     }
 
     @Test
-    fun registerRenderer_withAppWidgetDelegate_overridesRendererForWidget() {
+    fun registerRenderer_withAppWidgetDelegate_overridesRendererForWidget() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val remoteViews = RemoteViews(context.packageName, android.R.layout.simple_list_item_1)
         val manager = GlanceAdaptiveWidgetManager(FakeAppWidgetDelegate())
@@ -256,7 +257,7 @@ class GlanceAdaptiveAppWidgetManagerTest {
                 widgetName = "track_widget",
             )
         assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
-        assertThat((output as RemoteViewsRenderOutput).provider(context))
+        assertThat(output.toRemoteViews(context, GlanceSurfaceSize(0, 0)))
             .isSameInstanceAs(remoteViews)
         // Other widgets and surfaces are left to the defaults, and TestTemplate has none.
         assertThrows(IllegalStateException::class.java) {
@@ -368,7 +369,7 @@ class GlanceAdaptiveAppWidgetManagerTest {
     }
 
     @Test
-    fun unregisterRenderer_restoresDefaultOnlyForTargetWidgetAndSurface() {
+    fun unregisterRenderer_restoresDefaultOnlyForTargetWidgetAndSurface() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val defaultViews = RemoteViews(context.packageName, android.R.layout.simple_list_item_1)
         val customViews = RemoteViews(context.packageName, android.R.layout.simple_list_item_2)
@@ -407,22 +408,23 @@ class GlanceAdaptiveAppWidgetManagerTest {
                 TestTemplate(),
                 AppWidgetSurface.MOBILE_LOCK_SCREEN,
                 widgetName = "track_widget",
-            ) as RemoteViewsRenderOutput
+            )
         val keptHome =
             AppWidgetTemplateRegistry.render(
                 TestTemplate(),
                 AppWidgetSurface.MOBILE_HOME_SCREEN,
                 widgetName = "track_widget",
-            ) as RemoteViewsRenderOutput
+            )
         val keptOtherWidget =
             AppWidgetTemplateRegistry.render(
                 TestTemplate(),
                 AppWidgetSurface.MOBILE_LOCK_SCREEN,
                 widgetName = "other_widget",
-            ) as RemoteViewsRenderOutput
-        assertThat(restoredLock.provider(context)).isSameInstanceAs(defaultViews)
-        assertThat(keptHome.provider(context)).isSameInstanceAs(customViews)
-        assertThat(keptOtherWidget.provider(context)).isSameInstanceAs(customViews)
+            )
+        val size = GlanceSurfaceSize(0, 0)
+        assertThat(restoredLock.toRemoteViews(context, size)).isSameInstanceAs(defaultViews)
+        assertThat(keptHome.toRemoteViews(context, size)).isSameInstanceAs(customViews)
+        assertThat(keptOtherWidget.toRemoteViews(context, size)).isSameInstanceAs(customViews)
     }
 
     @Test

@@ -39,7 +39,6 @@ import androidx.glance.adaptive.appwidget.components.dpToPx
 import androidx.glance.adaptive.appwidget.components.icon.buildRemoteViews
 import androidx.glance.adaptive.appwidget.components.iconbutton.buildRemoteViews
 import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRenderer
-import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.templates.quickactions.QuickActionsMatrixSelector
 import androidx.glance.adaptive.appwidget.templates.track.TrackMatrixSelector
@@ -61,6 +60,7 @@ import androidx.glance.adaptive.core.templates.quickactions.QuickActionsTemplate
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -675,16 +675,16 @@ class RemoteViewsMatrixRendererTest {
     }
 
     @Test
-    fun forWidget_callbackTapIsDeliveredForTheWidget() {
-        val surface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(88, 88))
+    fun forWidget_callbackTapIsDeliveredForTheWidget() = runTest {
+        val size = GlanceSurfaceSize(88, 88)
+        val surface = AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(size)
         val content =
             MatrixBulbContent(
                 IconButton(GLYPH, "Run", GlanceAdaptiveAction.CallbackAction<NoOpCallback>())
             )
         val output =
             RemoteViewsMatrixRenderer.forWidget("quick_actions").render(template, content, surface)
-                as RemoteViewsRenderOutput
-        val view = output.provider(context).apply(context, FrameLayout(context))
+        val view = output.toRemoteViews(context, size).apply(context, FrameLayout(context))
 
         view
             .findViewById<View>(R.id.glance_adaptive_appwidget_remoteviews_icon_button)

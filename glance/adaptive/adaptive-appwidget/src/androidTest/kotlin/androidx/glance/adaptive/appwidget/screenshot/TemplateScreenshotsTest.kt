@@ -24,7 +24,7 @@ import android.widget.RemoteViews
 import androidx.glance.adaptive.appwidget.R
 import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
 import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatrixRenderer
-import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderOutput
+import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.selection.GlanceSurfaceSize
@@ -50,10 +50,10 @@ class TemplateScreenshotsTest {
     @Test
     fun renderTemplate_drawsExactlyTheContainer() {
         var drawnFor: AppWidgetSurface? = null
-        val renderer: (GlanceAdaptiveTemplate, AppWidgetSurface) -> AppWidgetRenderOutput =
+        val renderer: (GlanceAdaptiveTemplate, AppWidgetSurface) -> AppWidgetRenderResult =
             { _, surface ->
                 drawnFor = surface
-                RemoteViewsRenderOutput { context ->
+                RemoteViewsRenderOutput { context, _ ->
                     RemoteViews(context.packageName, android.R.layout.simple_list_item_1)
                 }
             }
@@ -142,7 +142,7 @@ class TemplateScreenshotsTest {
     @Test
     fun renderTemplate_explicitDimensionsAndBackground_drawsExactContainer() {
         var drawnFor: AppWidgetSurface? = null
-        val renderer: (GlanceAdaptiveTemplate, AppWidgetSurface) -> AppWidgetRenderOutput =
+        val renderer: (GlanceAdaptiveTemplate, AppWidgetSurface) -> AppWidgetRenderResult =
             { tpl, surface ->
                 drawnFor = surface
                 RemoteComposeMatrixRenderer.render(tpl, MatrixCardContent(), surface)
@@ -205,7 +205,7 @@ class TemplateScreenshotsTest {
 
     private fun matrixCardRenderer(
         content: () -> MatrixCardContent
-    ): (GlanceAdaptiveTemplate, AppWidgetSurface) -> AppWidgetRenderOutput = { tpl, surface ->
+    ): (GlanceAdaptiveTemplate, AppWidgetSurface) -> AppWidgetRenderResult = { tpl, surface ->
         RemoteComposeMatrixRenderer.render(tpl, content(), surface)
     }
 

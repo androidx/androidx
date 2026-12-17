@@ -36,7 +36,7 @@ import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocum
 import androidx.compose.remote.player.core.RemoteDocument
 import androidx.compose.remote.player.view.RemoteComposePlayer
 import androidx.compose.ui.unit.IntSize
-import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderOutput
+import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult
 import androidx.glance.adaptive.appwidget.renderer.GlanceAppWidgetProfiles
 import androidx.glance.adaptive.appwidget.renderer.RemoteComposeRenderOutput
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
@@ -133,7 +133,7 @@ private const val H4_DP = 264
  */
 internal fun <T : GlanceAdaptiveTemplate> renderTemplate(
     template: T,
-    renderer: (T, AppWidgetSurface) -> AppWidgetRenderOutput,
+    renderer: (T, AppWidgetSurface) -> AppWidgetRenderResult,
     size: TierSize,
     surface: AppWidgetSurface = size.surface,
     nightMode: Boolean = false,
@@ -156,7 +156,7 @@ internal fun <T : GlanceAdaptiveTemplate> renderTemplate(
  */
 internal fun <T : GlanceAdaptiveTemplate> renderTemplate(
     template: T,
-    renderer: (T, AppWidgetSurface) -> AppWidgetRenderOutput,
+    renderer: (T, AppWidgetSurface) -> AppWidgetRenderResult,
     surface: AppWidgetSurface,
     dimensions: GlanceSurfaceSize,
     nightMode: Boolean = false,
@@ -171,7 +171,10 @@ internal fun <T : GlanceAdaptiveTemplate> renderTemplate(
     val heightPx = (dimensions.heightDp * density).roundToInt()
     return when (output) {
         is RemoteViewsRenderOutput -> {
-            val view = output.provider(context).apply(context, FrameLayout(context))
+            val view = runBlocking {
+                output.toRemoteViews(context, dimensions)
+            }
+                .apply(context, FrameLayout(context))
             drawAt(view, widthPx, heightPx, backgroundColor)
         }
         is RemoteComposeRenderOutput -> {
@@ -197,7 +200,7 @@ internal fun <T : GlanceAdaptiveTemplate> renderTemplate(
  */
 internal fun <T : GlanceAdaptiveTemplate> AndroidXScreenshotTestRule.assertTemplateAgainstGolden(
     template: T,
-    renderer: (T, AppWidgetSurface) -> AppWidgetRenderOutput,
+    renderer: (T, AppWidgetSurface) -> AppWidgetRenderResult,
     size: TierSize,
     golden: String,
     surface: AppWidgetSurface = size.surface,
@@ -219,7 +222,7 @@ internal fun <T : GlanceAdaptiveTemplate> AndroidXScreenshotTestRule.assertTempl
  */
 internal fun <T : GlanceAdaptiveTemplate> AndroidXScreenshotTestRule.assertTemplateAgainstGolden(
     template: T,
-    renderer: (T, AppWidgetSurface) -> AppWidgetRenderOutput,
+    renderer: (T, AppWidgetSurface) -> AppWidgetRenderResult,
     surface: AppWidgetSurface,
     dimensions: GlanceSurfaceSize,
     golden: String,

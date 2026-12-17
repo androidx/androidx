@@ -25,6 +25,7 @@ import android.widget.RemoteViews
 import androidx.glance.adaptive.appwidget.BaseWidgetDelegateTestRule.OtherReceiver
 import androidx.glance.adaptive.appwidget.BaseWidgetDelegateTestRule.TestReceiver
 import androidx.glance.adaptive.appwidget.BaseWidgetDelegateTestRule.TestTemplate
+import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsTemplateRenderer
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
@@ -344,6 +345,29 @@ class BaseWidgetDelegatePushUpdateTest {
         doThrow(CancellationException("Simulated cancellation"))
             .whenever(rule.appWidgetManager)
             .updateAppWidget(any<IntArray>(), any<RemoteViews>())
+
+        val error = runCatching {
+            rule.delegate().pushUpdate(widgetName = "test_widget", currentData = TestTemplate())
+        }
+            .exceptionOrNull()
+
+        assertThat(error).isInstanceOf(CancellationException::class.java)
+    }
+
+    @Test
+    fun pushUpdate_whenFromRemoteViewsProviderCancels_rethrowsCancellation() = runTest {
+        rule.setupBoundWidget(452, TestReceiver::class.java.name, widgetId = "widget_a")
+        rule.registerReceiverInManifest(TestReceiver::class.java.name)
+        GlanceAdaptiveWidgetManager(rule.context)
+            .registerRenderer<TestTemplate>(
+                widgetName = "test_widget",
+                surface = AppWidgetSurface.MOBILE_HOME_SCREEN,
+                renderer = { _, _ ->
+                    AppWidgetRenderResult.fromRemoteViews { _, _ ->
+                        throw CancellationException("Provider cancelled")
+                    }
+                },
+            )
 
         val error = runCatching {
             rule.delegate().pushUpdate(widgetName = "test_widget", currentData = TestTemplate())

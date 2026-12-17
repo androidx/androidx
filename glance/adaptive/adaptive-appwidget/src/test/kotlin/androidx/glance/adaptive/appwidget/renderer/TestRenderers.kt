@@ -28,7 +28,7 @@ import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 /** A [RemoteViewsTemplateRenderer] paired with a selector that resolves no archetype. */
 internal fun <T : GlanceAdaptiveTemplate> remoteViewsRenderer(
     render: (context: Context, template: T, surface: AppWidgetSurface) -> RemoteViews
-): (T, AppWidgetSurface) -> AppWidgetRenderOutput =
+): (T, AppWidgetSurface) -> AppWidgetRenderResult =
     templateRenderer(
         ArchetypeSelector<T, AppWidgetSurface, Unit> { _, _ -> },
         RemoteViewsTemplateRenderer { context, template, _, surface ->
@@ -39,7 +39,7 @@ internal fun <T : GlanceAdaptiveTemplate> remoteViewsRenderer(
 /** A [RemoteComposeTemplateRenderer] paired with a selector that resolves no archetype. */
 internal fun <T : GlanceAdaptiveTemplate> remoteComposeRenderer(
     render: (template: T, surface: AppWidgetSurface) -> (@RemoteComposable @Composable () -> Unit)
-): (T, AppWidgetSurface) -> AppWidgetRenderOutput =
+): (T, AppWidgetSurface) -> AppWidgetRenderResult =
     templateRenderer(
         ArchetypeSelector<T, AppWidgetSurface, Unit> { _, _ -> },
         RemoteComposeTemplateRenderer { template, _, surface -> render(template, surface) },

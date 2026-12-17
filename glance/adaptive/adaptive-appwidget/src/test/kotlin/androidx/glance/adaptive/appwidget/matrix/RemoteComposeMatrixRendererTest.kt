@@ -36,7 +36,7 @@ import androidx.glance.adaptive.appwidget.components.layoutChildren
 import androidx.glance.adaptive.appwidget.components.list.checkboxListItem
 import androidx.glance.adaptive.appwidget.components.list.compactListItem
 import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatrixRenderer
-import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderOutput
+import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult
 import androidx.glance.adaptive.appwidget.renderer.RemoteComposeRenderOutput
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.templates.track.TrackMatrixSelector
@@ -747,7 +747,7 @@ class RemoteComposeMatrixRendererTest {
                 GlanceAdaptiveTemplate,
                 AppWidgetSurface,
                 MatrixContent,
-                AppWidgetRenderOutput,
+                AppWidgetRenderResult,
             > =
             RemoteComposeMatrixRenderer,
     ): RenderedDocument {

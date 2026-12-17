@@ -19,7 +19,7 @@ package androidx.glance.adaptive.appwidget
 import android.app.Activity
 import android.content.Context
 import androidx.annotation.RestrictTo
-import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderOutput
+import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderResult
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
@@ -192,7 +192,7 @@ public fun GlanceAdaptiveWidgetManager.setConfigurationResult(
  * @param T concrete [GlanceAdaptiveTemplate] type matched by exact runtime class
  * @param widgetName non-blank widget identifier matching [GlanceAdaptiveWidgetReceiver.widgetName]
  * @param surface target [AppWidgetSurface]
- * @param renderer renders [T] into [AppWidgetRenderOutput]; must handle `GlanceSurfaceSize(0, 0)`
+ * @param renderer renders [T] into [AppWidgetRenderResult]; must handle `GlanceSurfaceSize(0, 0)`
  * @throws IllegalStateException if this manager was not created for AppWidget hosts
  * @throws IllegalArgumentException if [widgetName] is blank or [T] is [GlanceAdaptiveTemplate]
  */
@@ -200,7 +200,7 @@ public fun GlanceAdaptiveWidgetManager.setConfigurationResult(
 public inline fun <reified T : GlanceAdaptiveTemplate> GlanceAdaptiveWidgetManager.registerRenderer(
     widgetName: String,
     surface: AppWidgetSurface,
-    renderer: TemplateRenderer<T, AppWidgetSurface, AppWidgetRenderOutput>,
+    renderer: TemplateRenderer<T, AppWidgetSurface, AppWidgetRenderResult>,
 ): Unit = registerRendererForClass(widgetName, surface, T::class.java, renderer)
 
 /** Non-inline implementation of [registerRenderer], taking the erased [templateClass]. */
@@ -210,7 +210,7 @@ internal fun <T : GlanceAdaptiveTemplate> GlanceAdaptiveWidgetManager.registerRe
     widgetName: String,
     surface: AppWidgetSurface,
     templateClass: Class<T>,
-    renderer: TemplateRenderer<T, AppWidgetSurface, AppWidgetRenderOutput>,
+    renderer: TemplateRenderer<T, AppWidgetSurface, AppWidgetRenderResult>,
 ) {
     // A local copy, as Kotlin can't smart cast a property declared in another module.
     val delegate = delegate
