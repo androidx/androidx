@@ -4,20 +4,6 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.arch.core:core-runtime"
-      },
-      "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.concurrent:concurrent-futures"
-      },
-      "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
         "identifier": "com.google.truth:truth"
       },
       "fromConfiguration": "androidTestImplementation"

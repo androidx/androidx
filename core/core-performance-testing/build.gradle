@@ -28,7 +28,6 @@ plugins {
 }
 
 dependencies {
-    implementation(libs.kotlinCoroutinesCore)
     implementation(project(":core:core-performance"))
 
 

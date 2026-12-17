@@ -4,13 +4,6 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.core:core-ktx"
-      },
-      "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
         "identifier": "androidx.lifecycle:lifecycle-runtime-ktx"
       },
       "fromConfiguration": "api"

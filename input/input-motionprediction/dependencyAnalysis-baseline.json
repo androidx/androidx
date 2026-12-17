@@ -1,12 +1,4 @@
 {
   "projectPath": ":input:input-motionprediction",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.core:core"
-      },
-      "fromConfiguration": "implementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

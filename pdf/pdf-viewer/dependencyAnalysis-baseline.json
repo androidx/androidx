@@ -1,12 +1,4 @@
 {
   "projectPath": ":pdf:pdf-viewer",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.exifinterface:exifinterface"
-      },
-      "fromConfiguration": "implementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

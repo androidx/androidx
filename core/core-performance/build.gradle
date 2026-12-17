@@ -29,8 +29,6 @@ plugins {
 
 dependencies {
 
-    implementation(libs.kotlinCoroutinesCore)
-
     testImplementation(libs.testCore)
     testImplementation(libs.kotlinCoroutinesTest)
     testImplementation(libs.junit)

@@ -64,7 +64,6 @@ androidXMultiplatform {
         androidMain.dependencies {
             api(libs.junit)
             api("androidx.sqlite:sqlite-framework:2.8.0-rc01")
-            implementation("androidx.arch.core:core-runtime:2.2.0")
         }
         nativeMain.dependencies {
             implementation(libs.okio)

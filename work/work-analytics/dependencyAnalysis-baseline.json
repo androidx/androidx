@@ -7,13 +7,6 @@
         "identifier": "androidx.annotation:annotation-experimental"
       },
       "fromConfiguration": "api"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.room:room-ktx"
-      },
-      "fromConfiguration": "implementation"
     }
   ]
 }

@@ -28,7 +28,6 @@ dependencies {
     api(libs.jspecify)
     api(libs.kotlinCoroutinesCore)
 
-    implementation("androidx.exifinterface:exifinterface:1.3.2")
     implementation("androidx.core:core:1.13.0")
     implementation("androidx.customview:customview:1.2.0")
     implementation("androidx.annotation:annotation:1.7.0")

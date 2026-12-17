@@ -1,12 +1,4 @@
 {
   "projectPath": ":a2ui:a2ui-model",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.core:core-i18n"
-      },
-      "fromConfiguration": "implementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

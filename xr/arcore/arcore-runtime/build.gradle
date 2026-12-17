@@ -26,7 +26,6 @@ dependencies {
     api(project(":xr:runtime:runtime"))
 
     implementation("androidx.annotation:annotation:1.8.1")
-    implementation("androidx.activity:activity-ktx:1.8.0")
 }
 
 android {

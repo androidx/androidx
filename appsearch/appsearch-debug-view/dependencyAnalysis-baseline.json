@@ -7,13 +7,6 @@
         "identifier": "androidx.constraintlayout:constraintlayout"
       },
       "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.legacy:legacy-support-v4"
-      },
-      "fromConfiguration": "implementation"
     }
   ]
 }

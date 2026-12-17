@@ -1,12 +1,4 @@
 {
   "projectPath": ":window:extensions:core:core",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.annotation:annotation"
-      },
-      "fromConfiguration": "implementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

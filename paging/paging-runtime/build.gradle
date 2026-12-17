@@ -42,7 +42,6 @@ dependencies {
     api("androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0")
     api("androidx.recyclerview:recyclerview:1.2.1")
     api(libs.kotlinCoroutinesAndroid)
-    implementation("androidx.core:core-ktx:1.7.0")
 
     androidTestImplementation(project(":internal-testutils-common"))
     androidTestImplementation(project(":internal-testutils-ktx"))

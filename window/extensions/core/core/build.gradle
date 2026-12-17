@@ -27,10 +27,6 @@ plugins {
     id("com.android.library")
 }
 
-dependencies {
-    implementation("androidx.annotation:annotation:1.8.1")
-}
-
 android {
     namespace = "androidx.window.extensions.core"
 }

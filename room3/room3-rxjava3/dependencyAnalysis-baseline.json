@@ -1,12 +1,4 @@
 {
   "projectPath": ":room3:room3-rxjava3",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.arch.core:core-runtime"
-      },
-      "fromConfiguration": "implementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

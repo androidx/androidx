@@ -14,13 +14,6 @@
         "identifier": "androidx.test:rules"
       },
       "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.window:window"
-      },
-      "fromConfiguration": "implementation"
     }
   ]
 }

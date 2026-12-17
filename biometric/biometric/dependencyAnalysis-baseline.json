@@ -1,12 +1,4 @@
 {
   "projectPath": ":biometric:biometric",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.lifecycle:lifecycle-common-java8"
-      },
-      "fromConfiguration": "implementation"
-    }
-  ]
+  "dependencyAdvice": []
 }
