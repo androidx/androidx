@@ -185,8 +185,7 @@ public object Intersection {
     @JvmStatic
     public fun Triangle.intersects(other: Triangle): Boolean {
         // Return true without calling the native code when this [Triangle] and [other] are equal
-        // ---
-        // i.e. have same corners.
+        // --- i.e. have same corners.
         if (this == other) return true
         return IntersectionNative.triangleTriangleIntersects(
             triangle1P0X = this.p0.x,
@@ -347,9 +346,8 @@ public object Intersection {
     @JvmStatic
     public fun Parallelogram.intersects(other: Parallelogram): Boolean {
         // Return true without calling the native code when this [Parallelogram] and [other] are
-        // equal
-        // (when they have the same parameters like [center], [width], [height], [rotation] and
-        // [skew]).
+        // equal (when they have the same parameters like [center], [width], [height], [rotation]
+        // and [skew]).
         if (this == other) return true
         return IntersectionNative.parallelogramParallelogramIntersects(
             parallelogram1CenterX = this.center.x,

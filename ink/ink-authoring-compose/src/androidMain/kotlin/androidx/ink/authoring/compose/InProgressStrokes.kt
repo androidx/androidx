@@ -240,10 +240,8 @@ internal fun InProgressStrokesImpl(
 ) {
     // InProgressShapesImpl only attaches customShapeWorkflow once in AndroidView.factory (and
     // InProgressShapesView rejects changing it after eagerInit). Wrap the clock and texture store
-    // in
-    // thread-safe delegating holders so recompositions update them without recreating and
-    // discarding
-    // InkShapeWorkflow / CanvasStrokeRenderer instances.
+    // in thread-safe delegating holders so recompositions update them without recreating and
+    // discarding InkShapeWorkflow / CanvasStrokeRenderer instances.
     val delegatingClock = remember {
         DelegatingStrokePaintAnimationClock(strokePaintAnimationClock)
     }

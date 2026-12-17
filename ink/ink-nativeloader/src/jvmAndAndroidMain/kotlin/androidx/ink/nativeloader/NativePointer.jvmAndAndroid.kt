@@ -45,10 +45,9 @@ actual constructor(
     // supporting older.
     protected fun finalize() {
         // This can be called before initialization is complete, since objects are finalizable as
-        // soon
-        // as the Object constructor completes, and in Kotlin derived class initialization always
-        // happens after base class initialization. This does ensure that the class is finalizable
-        // before the pointer is allocated.
+        // soon as the Object constructor completes, and in Kotlin derived class initialization
+        // always happens after base class initialization. This does ensure that the class is
+        // finalizable before the pointer is allocated.
         if (pointer != 0L) {
             pointerFree(pointer)
         }

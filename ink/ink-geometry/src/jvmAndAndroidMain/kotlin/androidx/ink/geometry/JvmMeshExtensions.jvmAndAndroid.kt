@@ -57,9 +57,8 @@ public fun Mesh.getRawVertexBuffer(): ByteBuffer =
             ?: ByteBuffer.allocateDirect(0))
         // Preserve a weak reference to the original buffer returned by NewDirectByteBuffer.
         // DirectByteBuffer methods that copy or slice the buffer preserve a reference to the
-        // originally
-        // allocated buffer for this purpose. But each duplicate points back to the original, not to
-        // intermediate entries in the chain.
+        // originally allocated buffer for this purpose. But each duplicate points back to the
+        // original, not to intermediate entries in the chain.
         .also {
             check(it.isDirect) {
                 "createUnsafelyMutableMeshOwnedRawVertexBuffer returned a non-direct buffer."
@@ -85,9 +84,8 @@ public fun Mesh.getRawTriangleIndexBuffer(): ShortBuffer =
             ?: ByteBuffer.allocateDirect(0))
         // Preserve a weak reference to the original buffer returned by NewDirectByteBuffer.
         // DirectByteBuffer methods that copy or slice the buffer preserve a reference to the
-        // originally
-        // allocated buffer for this purpose. But each duplicate points back to the original, not to
-        // intermediate entries in the chain.
+        // originally allocated buffer for this purpose. But each duplicate points back to the
+        // original, not to intermediate entries in the chain.
         .also {
             check(it.isDirect) {
                 "createUnsafelyMutableMeshOwnedRawTriangleIndexBuffer returned a non-direct buffer."

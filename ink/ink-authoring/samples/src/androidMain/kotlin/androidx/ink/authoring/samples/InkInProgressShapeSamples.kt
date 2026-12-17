@@ -106,15 +106,11 @@ public fun createStraightLineInkInProgressShape(
                     (hasPendingInputs || (inputsAreFinished && hadShownPredicted))
             if (needsRebuild) {
                 // InkInProgressShape is designed for appending inputs rather than replacing them,
-                // so each
-                // straight-line update restarts it with a 2-point real segment (plus an optional
-                // collinear
-                // predicted point). Canceling first exposes the entire previous bounding box via
-                // getUpdatedRegion() so the old line position is erased, while passing the original
-                // start
-                // time and inkShape.noiseSeed preserves animation progress and brush tip effect
-                // continuity
-                // across restarts.
+                // so each straight-line update restarts it with a 2-point real segment (plus an
+                // optional collinear predicted point). Canceling first exposes the entire previous
+                // bounding box via getUpdatedRegion() so the old line position is erased, while
+                // passing the original start time and inkShape.noiseSeed preserves animation
+                // progress and brush tip effect continuity across restarts.
                 inkShape.cancel()
                 previousBounds.add(inkShape.getUpdatedRegion())
                 inkShape.start(
@@ -149,8 +145,8 @@ public fun createStraightLineInkInProgressShape(
                     scratchVec.y = lastPredictedInput.y
                     val predictedRatioAlongReal = realSegment.project(scratchVec)
                     // Only show a predicted point extending forward past the last real input,
-                    // coerced onto
-                    // the line through realSegment to prevent kinks or backwards-folding artifacts.
+                    // coerced onto the line through realSegment to prevent kinks or
+                    // backwards-folding artifacts.
                     if (predictedRatioAlongReal > 1f && predictedRatioAlongReal.isFinite()) {
                         realSegment.computeLerpPoint(predictedRatioAlongReal, scratchVec)
                         scratchInput.update(

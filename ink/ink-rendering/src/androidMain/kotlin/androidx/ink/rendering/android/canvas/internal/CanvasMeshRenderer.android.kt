@@ -344,8 +344,8 @@ internal class CanvasMeshRenderer(
                         )
                 ) {
                     // On Android V+, reuse the cached AndroidMesh in place and only upload uniforms
-                    // that
-                    // actually changed. Unchanged warm draws skip JNI uniform updates completely.
+                    // that actually changed. Unchanged warm draws skip JNI uniform updates
+                    // completely.
                     updateChangedUniforms(
                         cachedMeshData,
                         objectToCanvasLinearComponentScratch,
@@ -368,15 +368,12 @@ internal class CanvasMeshRenderer(
             val currentTimeMillis = getDurationTimeMillis()
             // Before the `androidMesh` variable goes out of scope, save it as a hard reference
             // (temporarily) as a workaround for the Android U bug where drawMesh would not hand off
-            // or
-            // share ownership of the mesh data properly so data could be used by the render thread
-            // after
-            // being freed and cause a crash.
+            // or share ownership of the mesh data properly so data could be used by the render
+            // thread after being freed and cause a crash.
             saveRecentlyDrawnAndroidMesh(androidMesh, currentTimeMillis)
             // Clean up meshes that were previously saved as hard references, but shouldn't be saved
             // forever otherwise we'll run out of memory. Anything purged by this will only be kept
-            // around
-            // if its associated InkMesh is still referenced, due to their presence in
+            // around if its associated InkMesh is still referenced, due to their presence in
             // `inkMeshToAndroidMesh`.
             cleanUpRecentlyDrawnAndroidMeshes(currentTimeMillis)
         }
@@ -505,8 +502,7 @@ internal class CanvasMeshRenderer(
 
         // Don't use setColorUniform because it does some color space conversion that we don't want.
         // Instead, set the uniform as an array of 4 floats (L, a, b, alpha), representing the color
-        // in
-        // Oklab space.
+        // in Oklab space.
         androidMesh.setFloatUniform(
             shaderMetadata.brushColorOklabUniformName,
             brushColorScratchArray.also {
@@ -604,10 +600,8 @@ internal class CanvasMeshRenderer(
 
         if (brushColor != meshData.brushColor) {
             // Don't use setColorUniform because it does some color space conversion that we don't
-            // want.
-            // Instead, set the uniform as an array of 4 floats (L, a, b, alpha), representing the
-            // color
-            // in Oklab space.
+            // want. Instead, set the uniform as an array of 4 floats (L, a, b, alpha), representing
+            // the color in Oklab space.
             androidMesh.setFloatUniform(
                 shaderMetadata.brushColorOklabUniformName,
                 brushColorScratchArray.also {
@@ -730,10 +724,8 @@ internal class CanvasMeshRenderer(
         val vertexCount = inProgressStroke.getVertexCount(coatIndex, meshIndex)
         if (vertexCount < 3) {
             // Fail gracefully when mesh doesn't contain enough vertices for a full triangle. The
-            // empty
-            // bounds check above should cover a truly empty mesh, so this case should log only on
-            // even
-            // stranger cases with just 1 or 2 vertices.
+            // empty bounds check above should cover a truly empty mesh, so this case should log
+            // only on even stranger cases with just 1 or 2 vertices.
             return null
         }
         return AndroidMesh(
@@ -903,8 +895,7 @@ internal class CanvasMeshRenderer(
     private fun validVertexStrideBytes(vertexStride: Int): Int {
         // MeshSpecification.make is documented to accept a vertex stride between 1 and 1024 bytes
         // (inclusive), but its only supported vertex attribute types are in multiples of 4 bytes,
-        // so
-        // its true lower bound is 4 bytes.
+        // so its true lower bound is 4 bytes.
         require(vertexStride in 4..1024)
         return vertexStride
     }
@@ -983,12 +974,9 @@ internal class CanvasMeshRenderer(
                 (numTextureAnimationFrames == 1 ||
                     // We intentionally compare animation progress floats by equality. The apparent
                     // alternative would be converting to a frame index, but two particles in the
-                    // same stroke
-                    // may have different animation offsets, which may not be quantized to frame
-                    // index
-                    // boundaries. So there is no global "frame index" that is guaranteed to be
-                    // meaningful for
-                    // all particles.
+                    // same stroke may have different animation offsets, which may not be quantized
+                    // to frame index boundaries. So there is no global "frame index" that is
+                    // guaranteed to be meaningful for all particles.
                     otherTextureAnimationProgress == textureAnimationProgress)
         }
 
@@ -1134,8 +1122,7 @@ internal class CanvasMeshRenderer(
              * format. It is an `int`.
              */
             // TODO: b/375203215 - Get rid of this uniform once we are able to mix tiling and
-            // winding
-            // textures in a single [BrushPaint].
+            //   winding textures in a single [BrushPaint].
             TEXTURE_MAPPING(5),
 
             /**
@@ -1178,16 +1165,13 @@ internal class CanvasMeshRenderer(
 
         //
         // [MeshSpecification] limits the number of attributes to 8 and the number of varyings to 6
-        // (see
-        // https://developer.android.com/reference/android/graphics/MeshSpecification). This
-        // limitation
-        // comes from Skia (see https://api.skia.org/classSkMeshSpecification.html).
+        // (see https://developer.android.com/reference/android/graphics/MeshSpecification). This
+        // limitation comes from Skia (see https://api.skia.org/classSkMeshSpecification.html).
         private const val MAX_ATTRIBUTES = 8
         private const val MAX_VARYINGS = 6
         // [MeshSpecification] doesn't seem to place any clear limit on the number of uniforms, so
-        // this
-        // value is just the size we choose to use for our array. Currently it is set to the actual
-        // number of uniforms we happen to use right now.
+        // this value is just the size we choose to use for our array. Currently it is set to the
+        // actual number of uniforms we happen to use right now.
         private const val MAX_UNIFORMS = 11
 
         private const val INVALID_OFFSET = -1
@@ -1203,10 +1187,8 @@ internal class CanvasMeshRenderer(
             UBYTE4(4, MeshSpecification.TYPE_UBYTE4);
 
             // Note that we don't include `INT` here (even though we use that as a uniform type)
-            // because
-            // there is no [MeshSpecification] constant for it. On the native side, the `kInt`
-            // enumerator
-            // is assigned a value of 5.
+            // because there is no [MeshSpecification] constant for it. On the native side, the
+            // `kInt` enumerator is assigned a value of 5.
 
             companion object {
                 const val INVALID_NATIVE_VALUE = -1

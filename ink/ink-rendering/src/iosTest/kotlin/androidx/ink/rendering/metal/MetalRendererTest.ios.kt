@@ -80,10 +80,8 @@ class MetalRendererTest : AbstractStrokeRendererTest() {
     private fun findPathForResource(name: String, extension: String): String =
         checkNotNull(
             // Resources are packed into bundles differently across different build systems, so look
-            // at
-            // all bundles and use the first one that has the file being looked up. This looks for
-            // the
-            // file in the root directory of each bundle.
+            // at all bundles and use the first one that has the file being looked up. This looks
+            // for the file in the root directory of each bundle.
             @Suppress("UNCHECKED_CAST") // Kotlin doesn't understand the type of NSBundle.allBundles
             (NSBundle.allBundles as List<NSBundle>).firstNotNullOfOrNull {
                 it.pathForResource(name, ofType = extension)

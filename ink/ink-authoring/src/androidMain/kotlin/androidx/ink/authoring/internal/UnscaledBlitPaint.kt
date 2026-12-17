@@ -40,9 +40,7 @@ internal fun createPaintForUnscaledBlit() =
         isAntiAlias = false
 
         // Since we know this is always an unscaled blit, avoid any risk of subpixel alignment
-        // causing
-        // filtering to slightly blur the re-rendered content. The zero-arg Paint constructor
-        // enables
-        // this by default on API 29 and above.
+        // causing filtering to slightly blur the re-rendered content. The zero-arg Paint
+        // constructor enables this by default on API 29 and above.
         isFilterBitmap = false
     }

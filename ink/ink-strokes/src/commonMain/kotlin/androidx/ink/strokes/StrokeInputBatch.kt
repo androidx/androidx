@@ -403,8 +403,7 @@ public class MutableStrokeInputBatch : StrokeInputBatch(StrokeInputBatchNative::
         val tempBatchBuilder = MutableStrokeInputBatch()
 
         // Confirm all inputs are valid by first adding them to their own StrokeInputBatch in order
-        // to
-        // perform a group add operation to *this* batch.
+        // to perform a group add operation to *this* batch.
         for (input in inputs) {
             val success =
                 MutableStrokeInputBatchNative.appendSingle(

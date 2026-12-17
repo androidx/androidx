@@ -152,10 +152,8 @@ private constructor(
             !StrokeNative.shapeSupportsBrush(nativePointer, brush.nativePointer) ->
                 Stroke(brush, this.inputs)
             // Rendering caches use instance comparisons to identify re-usable shapes in the cache.
-            // If a
-            // new stroke has an unchanged shape, use the same instance of [PartitionedMesh] in the
-            // new
-            // [Stroke].
+            // If a new stroke has an unchanged shape, use the same instance of [PartitionedMesh] in
+            // the new [Stroke].
             else -> Stroke(brush, this.inputs, this.shape)
         }
 

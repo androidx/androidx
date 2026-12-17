@@ -77,8 +77,7 @@ internal class CanvasInProgressStrokesRenderHelperV29<
 ) : InProgressStrokesRenderHelper<ShapeSpecT, InProgressShapeT, CompletedShapeT>() {
 
     // The front buffer is updated each time rather than cleared and completely redrawn every time
-    // as
-    // a performance optimization.
+    // as a performance optimization.
     override val contentsPreservedBetweenDraws = true
 
     override val supportsDebounce = true
@@ -231,26 +230,18 @@ internal class CanvasInProgressStrokesRenderHelperV29<
 
         // Set the clip to only apply changes to the modified region, or remove the clip when
         // modifiedRegionInMainView is null to redraw the entire view (e.g. when
-        // viewToWorldTransform
-        // changes).
-        // Clip uses integers, so round floats in a way that makes sure the entire updated region
-        // is captured. For the starting point (smallest values) round down, and for the ending
-        // point
-        // (largest values) round up. Pad the region a bit to avoid potential rounding errors
-        // leading to
-        // stray artifacts.
-        // Make sure to set the clip region for both the offscreen canvas and the front buffer
-        // canvas.
-        // The offscreen canvas is where the stroke draw operations are going first, so clipping
-        // ensures that the minimum number of draw operations are being performed. And when the off
-        // screen canvas is being drawn over to the front buffer canvas, the offscreen canvas only
-        // has
-        // content within the clip region, so setting the same clip region on the front buffer
-        // canvas
-        // ensures that only that region is copied over - both for performance to avoid copying an
-        // entire screen-sized buffer, but also for correctness to ensure that the retained contents
-        // of
-        // the front buffer outside of the modified region aren't cleared.
+        // viewToWorldTransform changes). Clip uses integers, so round floats in a way that makes
+        // sure the entire updated region is captured. For the starting point (smallest values)
+        // round down, and for the ending point (largest values) round up. Pad the region a bit to
+        // avoid potential rounding errors leading to stray artifacts. Make sure to set the clip
+        // region for both the offscreen canvas and the front buffer canvas. The offscreen canvas is
+        // where the stroke draw operations are going first, so clipping ensures that the minimum
+        // number of draw operations are being performed. And when the off screen canvas is being
+        // drawn over to the front buffer canvas, the offscreen canvas only has content within the
+        // clip region, so setting the same clip region on the front buffer canvas ensures that only
+        // that region is copied over - both for performance to avoid copying an entire screen-sized
+        // buffer, but also for correctness to ensure that the retained contents of the front buffer
+        // outside of the modified region aren't cleared.
         if (modifiedRegionInMainView != null) {
             scratchRect.set(
                 /* left = */ floor(modifiedRegionInMainView.xMin)
@@ -268,30 +259,23 @@ internal class CanvasInProgressStrokesRenderHelperV29<
             )
             frontBufferCanvas.clipRect(scratchRect)
             // Using RenderNode.setClipRect instead of Canvas.clipRect for the offscreen frame
-            // buffer
-            // works better. With the latter, the clipping region would sometimes appear a little
-            // behind
-            // where it should be. If the RenderNode of the front buffer were available with
-            // CanvasFrontBufferedRenderer, then it would be preferred to set the clipping region on
-            // that
-            // instead of on frontBufferCanvas above. Note that setting the clipping region on the
-            // RenderNode for both the front buffer and offscreen frame buffer is the strategy used
-            // by the
-            // v33 implementation of this class.
+            // buffer works better. With the latter, the clipping region would sometimes appear a
+            // little behind where it should be. If the RenderNode of the front buffer were
+            // available with CanvasFrontBufferedRenderer, then it would be preferred to set the
+            // clipping region on that instead of on frontBufferCanvas above. Note that setting the
+            // clipping region on the RenderNode for both the front buffer and offscreen frame
+            // buffer is the strategy used by the v33 implementation of this class.
             checkNotNull(offScreenFrameBuffer).setClipRect(scratchRect)
         } else {
             checkNotNull(offScreenFrameBuffer).setClipRect(null)
         }
 
         // Clear the updated region of the offscreen frame buffer rather than the front buffer
-        // because
-        // the entire updated region will be copied from the former to the latter anyway. This way,
-        // the
-        // clear and draw operations will appear as one data-copying operation to the front buffer,
-        // rather than as two separate operations. As two separate operations, the time between the
-        // two
-        // can be visible due to scanline racing, which can cause parts of the background to peek
-        // through the content being rendered.
+        // because the entire updated region will be copied from the former to the latter anyway.
+        // This way, the clear and draw operations will appear as one data-copying operation to the
+        // front buffer, rather than as two separate operations. As two separate operations, the
+        // time between the two can be visible due to scanline racing, which can cause parts of the
+        // background to peek through the content being rendered.
         checkNotNull(onDrawState.offScreenCanvas)
             .drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
     }
@@ -323,8 +307,7 @@ internal class CanvasInProgressStrokesRenderHelperV29<
         // scanline racing artifacts where content "behind" the mask is temporarily visible. If the
         // masked area was cleared in the front buffer, then these artifacts can happen if the front
         // buffer was read out to the display after the stroke content was drawn but before the
-        // masked
-        // area was cleared.
+        // masked area was cleared.
         maskPath?.let { offScreenCanvas.drawPath(it, maskPaint) }
 
         // Previously saved in `prepareToDrawInModifiedRegion`.
@@ -364,14 +347,12 @@ internal class CanvasInProgressStrokesRenderHelperV29<
         //
         // This implementation doesn't have control over its own thread, which is initialized by
         // CanvasFrontBufferedRenderer and can't be read from there. While we could try to record it
-        // in
-        // the callback and check that here, the old thread is released asynchronously (canceling
+        // in the callback and check that here, the old thread is released asynchronously (canceling
         // pending tasks, but still possibly waiting on in-progress tasks), so there's no guarantee
-        // that
-        // there aren't still callbacks in flight on the old thread when this assertion is called by
-        // something on the new thread. Instead, just assert that we're not on the main thread,
-        // which
-        // will catch most of the cases where one of these methods is called from the wrong thread.
+        // that there aren't still callbacks in flight on the old thread when this assertion is
+        // called by something on the new thread. Instead, just assert that we're not on the main
+        // thread, which will catch most of the cases where one of these methods is called from the
+        // wrong thread.
         check(Looper.myLooper() != Looper.getMainLooper()) {
             "Should not be running on the UI thread."
         }
@@ -382,11 +363,9 @@ internal class CanvasInProgressStrokesRenderHelperV29<
     override fun executeOnRenderThread(runnable: Runnable) {
         assertOnUiThread()
         // TODO: b/486935851 - Unfortunately, CanvasFrontBufferedRenderer doesn't provide access to
-        // its
-        // Handler, so there's no way to run arbitrary callbacks on the render thread interleaved
-        // with
-        // draws. However, we can queue a runnable to execute before the next draw and request a
-        // draw.
+        //   its Handler, so there's no way to run arbitrary callbacks on the render thread
+        //   interleaved with draws. However, we can queue a runnable to execute before the next
+        //   draw and request a draw.
         beforeDrawRunnables.offer(runnable)
         requestDraw()
     }
@@ -409,8 +388,7 @@ internal class CanvasInProgressStrokesRenderHelperV29<
                     setPosition(0, 0, width, height)
                     setHasOverlappingRendering(true)
                     // The Paint ensures that the contents of the offscreen frame buffer will
-                    // replace the
-                    // contents of the front buffer (restricted to the clip region).
+                    // replace the contents of the front buffer (restricted to the clip region).
                     setUseCompositingLayer(
                         /* forceToLayer= */ true,
                         /* paint= */ offScreenFrameBufferPaint,

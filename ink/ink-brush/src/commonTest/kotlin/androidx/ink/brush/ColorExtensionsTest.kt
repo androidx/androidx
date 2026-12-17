@@ -39,8 +39,7 @@ class ColorExtensionsTest {
         val convertedColor = composeColor.toColorInInkSupportedColorSpace()
 
         // The color space is supported, so the color is the same. It's not the same instance,
-        // though,
-        // since ComposeColor is a value class.
+        // though, since ComposeColor is a value class.
         assertThat(convertedColor).isEqualTo(composeColor)
     }
 
@@ -58,8 +57,7 @@ class ColorExtensionsTest {
         val convertedColor = composeColor.toColorInInkSupportedColorSpace()
 
         // The color space got converted to DISPLAY_P3. The color is out of gamut, so it got scaled
-        // into
-        // the Display P3 gamut.
+        // into the Display P3 gamut.
         assertThat(convertedColor.colorSpace).isEqualTo(ComposeColorSpaces.DisplayP3)
         assertThat(convertedColor.red).isWithin(0.001f).of(0f)
         assertThat(convertedColor.green).isWithin(0.001f).of(0.9795f)

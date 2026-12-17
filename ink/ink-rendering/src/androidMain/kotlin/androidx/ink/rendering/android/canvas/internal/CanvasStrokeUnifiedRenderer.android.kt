@@ -223,9 +223,8 @@ internal class CanvasStrokeUnifiedRenderer(
     internal fun assertIsAffine(transform: Matrix) {
         if (transform.isAffine) return
         // Don't throw yet - there seem to be cases where Matrix.isAffine returns false, but the
-        // Matrix
-        // is actually affine when examined directly. The above check is fast for the normal case.
-        // See b/418261442 for more context.
+        // Matrix is actually affine when examined directly. The above check is fast for the normal
+        // case. See b/418261442 for more context.
         val vals = scratchMatrixValuesArray
         transform.getValues(vals)
         require(

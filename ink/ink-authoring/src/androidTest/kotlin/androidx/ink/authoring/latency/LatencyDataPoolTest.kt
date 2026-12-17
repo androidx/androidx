@@ -96,8 +96,7 @@ class LatencyDataPoolTest {
     }
 
     // The code path for recording `osDetectsEvent` differs depending on SDK level. This test
-    // provides
-    // coverage for the Pre-U path.
+    // provides coverage for the Pre-U path.
     @Test
     @SdkSuppress(maxSdkVersion = Build.VERSION_CODES.TIRAMISU)
     fun obtainLatencyDataForSingleEvent_SdkPreU_setsInitialValues() {
@@ -126,8 +125,7 @@ class LatencyDataPoolTest {
     }
 
     // The code path for recording `osDetectsEvent` differs depending on SDK level. This test
-    // provides
-    // coverage for the U+ path.
+    // provides coverage for the U+ path.
     @Test
     @SdkSuppress(maxSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     fun obtainLatencyDataForSingleEvent_SdkUPlus_setsInitialValues() {
@@ -146,8 +144,7 @@ class LatencyDataPoolTest {
 
         // In SDK U+, the internal representation of the event time is in nanoseconds, and full
         // precision is exposed in LatencyData. However, `MotionEvent.obtain` only accepts
-        // milliseconds,
-        // so there's no way to observe this full precision with fake input data.
+        // milliseconds, so there's no way to observe this full precision with fake input data.
         assertThat(data.eventAction).isEqualTo(LatencyData.EventAction.UP)
         assertThat(data.strokeAction).isEqualTo(LatencyData.StrokeAction.FINISH)
         assertThat(data.strokeId).isEqualTo(strokeId)
@@ -227,8 +224,7 @@ class LatencyDataPoolTest {
     }
 
     // The code path for recording `osDetectsEvent` differs depending on SDK level. This test
-    // provides
-    // coverage for the Pre-U path.
+    // provides coverage for the Pre-U path.
     @Test
     @SdkSuppress(maxSdkVersion = Build.VERSION_CODES.TIRAMISU)
     fun obtainLatencyDataForPrimaryAndHistoricalEvents_SdkPreU_makesDataForEveryEventInBatch() {
@@ -287,8 +283,7 @@ class LatencyDataPoolTest {
     }
 
     // The code path for recording `osDetectsEvent` differs depending on SDK level. This test
-    // provides
-    // coverage for the U+ path.
+    // provides coverage for the U+ path.
     @Test
     @SdkSuppress(maxSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     fun obtainLatencyDataForPrimaryAndHistoricalEvents_SdkUPlus_makesDataForEveryEventInBatch() {

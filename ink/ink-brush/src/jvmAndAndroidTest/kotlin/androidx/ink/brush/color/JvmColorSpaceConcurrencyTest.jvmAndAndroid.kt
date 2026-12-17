@@ -36,8 +36,7 @@ class JvmColorSpaceConcurrencyTest {
     @Test
     fun connect_sameKeyConcurrentRace_returnsIdenticalConnector() {
         // Uses RenderIntent.Absolute exclusively so every pair is guaranteed cold regardless of
-        // JUnit
-        // test execution order.
+        // JUnit test execution order.
         val pairs =
             listOf(
                 ColorSpaces.Bt2020 to ColorSpaces.DisplayP3,
@@ -111,10 +110,8 @@ class JvmColorSpaceConcurrencyTest {
                             val connectors = arrayOfNulls<Connector>(totalKeys)
                             val convertedColors = LongArray(totalPairs)
                             // Use distinct offsets and strides coprime to totalKeys so each worker
-                            // thread visits
-                            // every built-in combination in a different order, maximizing
-                            // concurrent cache
-                            // insertions and lookups.
+                            // thread visits every built-in combination in a different order,
+                            // maximizing concurrent cache insertions and lookups.
                             val stride = coprimeStride(totalKeys, threadIndex)
                             val startOffset = (threadIndex * 97) % totalKeys
 

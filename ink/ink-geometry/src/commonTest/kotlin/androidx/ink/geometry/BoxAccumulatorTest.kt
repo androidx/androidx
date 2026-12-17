@@ -619,8 +619,7 @@ class BoxAccumulatorTest {
     @Test
     fun equals_whenBothNoBounds_returnsTrueAndSameHashCode() {
         // Start with different values and reset them to make sure that the underlying bounds
-        // storage
-        // does not affect the result when hasBounds=false.
+        // storage does not affect the result when hasBounds=false.
         val envelope = BoxAccumulator().add(rect1234).reset()
         val other = BoxAccumulator().add(rect5678).reset()
 
@@ -706,8 +705,7 @@ class BoxAccumulatorTest {
         envelope.add(mesh)
 
         // Verify that the original lower-bounds for envelope (11F, 11F) are updated after adding
-        // the
-        // mesh.
+        // the mesh.
         assertThat(envelope.isEmpty()).isFalse()
         val box = envelope.box!!
         assertThat(box.xMin).isLessThan(11f)

@@ -149,8 +149,7 @@ public constructor(private val strokePaintAnimationClock: StrokePaintAnimationCl
 
     override fun update(shapeDurationMillis: Long) {
         // Update these values even if the underlying [InProgressStroke] doesn't need updating, so
-        // that
-        // brush paint animations can be properly rendered.
+        // that brush paint animations can be properly rendered.
         updateSinceResetUpdatedRegion = true
         runCatching { inProgressStroke.updateShape(shapeDurationMillis) }
             .exceptionOrNull()
@@ -172,8 +171,7 @@ public constructor(private val strokePaintAnimationClock: StrokePaintAnimationCl
         scratchUpdatedRegion.reset()
         if (cancelSinceResetUpdatedRegion) {
             // When a stroke has been canceled, the entire stroke is considered updated because it
-            // is
-            // being removed from the screen.
+            // is being removed from the screen.
             scratchUpdatedRegion.add(getBoundingBox())
         }
         if (updateSinceResetUpdatedRegion) {
@@ -181,10 +179,8 @@ public constructor(private val strokePaintAnimationClock: StrokePaintAnimationCl
             // When a stroke has brush paint animation, assume it needs to fully re-render with each
             // timestamp change. This means the updated region is mostly equivalent to the stroke's
             // bounding box, but also include the stroke's updated region in case there's an update
-            // that
-            // lies outside the current bounding box - for example, an overshot prediction being
-            // erased or
-            // the disappearing end of a laser pointer style stroke.
+            // that lies outside the current bounding box - for example, an overshot prediction
+            // being erased or the disappearing end of a laser pointer style stroke.
             if (hasBrushPaintAnimation) {
                 scratchUpdatedRegion.add(getBoundingBox())
             }

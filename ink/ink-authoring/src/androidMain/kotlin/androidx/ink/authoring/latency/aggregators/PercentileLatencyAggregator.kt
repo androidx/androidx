@@ -282,12 +282,9 @@ private constructor(private val implementationHelper: ImplementationHelper) : La
                     val reportList =
                         synchronized(percentilePoolLock) {
                             // If the pool is non-empty, the pool invariant guarantees that the list
-                            // we get has
-                            // length `percentilesToReport.size`. If it's empty, then the code
-                            // constructs a list
-                            // of that length. So either way, recycling this list into the pool
-                            // later will
-                            // maintain the invariant.
+                            // we get has length `percentilesToReport.size`. If it's empty, then the
+                            // code constructs a list of that length. So either way, recycling this
+                            // list into the pool later will maintain the invariant.
                             percentilePool.removeFirstOrNull()
                                 ?: ArrayList<Long>(List(percentilesToReport.size) { 0L }).also {
                                     numLatePercentileListAllocations += 1
@@ -322,16 +319,13 @@ private constructor(private val implementationHelper: ImplementationHelper) : La
             if (report.size == percentilesToReport.size) {
                 synchronized(percentilePoolLock) { percentilePool.add(report) }
                 // The line above maintains the pool invariant: all lists in the pool are of the
-                // correct
-                // size (namely, `percentilesToReport.size`).
+                // correct size (namely, `percentilesToReport.size`).
             } else {
                 // This should never happen, since we control all calls to this method. The `report`
-                // either
-                // came from the pool initially (in which case the invariant guarantees it's of the
-                // correct
-                // size) or it was newly allocated in `calculateAndReportPercentiles`, which
-                // guarantees its
-                // output is of the correct size.
+                // either came from the pool initially (in which case the invariant guarantees it's
+                // of the correct size) or it was newly allocated in
+                // `calculateAndReportPercentiles`, which guarantees its output is of the correct
+                // size.
                 Log.e(
                     this::class.simpleName,
                     "Tried to recycle a report list of size ${report.size} but expected " +
@@ -353,10 +347,8 @@ private constructor(private val implementationHelper: ImplementationHelper) : La
              */
             fun List<Long>.getPercentile(percentile: Float): Long {
                 // Short-circuit the 100% case for safety. If this check and the `fraction < 1e-6`
-                // logic
-                // below were both missing, then the `this[index+1]` at the end would be an
-                // out-of-bounds
-                // access for percentile=1.0.
+                // logic below were both missing, then the `this[index+1]` at the end would be an
+                // out-of-bounds access for percentile=1.0.
                 if (percentile == 100f) {
                     return this[this.size - 1]
                 }
@@ -369,10 +361,8 @@ private constructor(private val implementationHelper: ImplementationHelper) : La
                     return this[index + 1]
                 }
                 // Standard form is (1-a)*x + a*y. Rewritten: x + a*(y-x). (y-x) is expected to be
-                // much
-                // smaller than x or y in the [PercentileLatencyAggregator] use case, so this form
-                // reduces
-                // issues with precision and rounding.
+                // much smaller than x or y in the [PercentileLatencyAggregator] use case, so this
+                // form reduces issues with precision and rounding.
                 return this[index] + (fraction * (this[index + 1] - this[index])).roundToLong()
             }
         }

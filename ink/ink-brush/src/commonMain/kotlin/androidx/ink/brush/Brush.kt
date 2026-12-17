@@ -59,9 +59,8 @@ public class Brush private constructor(nativeAlloc: () -> Long, family: BrushFam
     // getters, and just applies to the backing field if there is one).`
     public val internalColor: ComposeColor by lazy {
         // Caching this because the native call is slow. Still doing the round-trip on construction
-        // to
-        // ensure this is exercised by tests and that deserialized brushes are consistent with newly
-        // constructed brushes.
+        // to ensure this is exercised by tests and that deserialized brushes are consistent with
+        // newly constructed brushes.
         ComposeColor(BrushNative.computeComposeColorLong(nativePointer).toULong())
     }
 

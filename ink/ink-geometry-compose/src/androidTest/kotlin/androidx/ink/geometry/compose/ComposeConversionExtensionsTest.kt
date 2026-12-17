@@ -223,18 +223,14 @@ class ComposeConversionExtensionsTest {
         affineTransform.applyTransform(inputVec, outputVec)
 
         // Then, populate an android.graphics.Matrix from the affineTransform and perform the
-        // equivalent
-        // operation.
+        // equivalent operation.
         val matrix = Matrix()
 
         // There's a bit of complication here: The mutated Matrix instance is in fact returned, but
-        // this
-        // Matrix is an inline value class. If you pass it to a method that takes Any like
+        // this Matrix is an inline value class. If you pass it to a method that takes Any like
         // isSameInstanceAs, it winds up wrapped, and thus is no longer the same instance as far as
-        // the
-        // JVM can tell. The underlying values field is a mutable object, though, so we can check
-        // that
-        // instead.
+        // the JVM can tell. The underlying values field is a mutable object, though, so we can
+        // check that instead.
         assertThat(matrix.values).isInstanceOf(FloatArray::class.java)
         assertThat(affineTransform.populateMatrix(matrix).values).isSameInstanceAs(matrix.values)
         val outputOffset = matrix.map(Offset(inputVec.x, inputVec.y))

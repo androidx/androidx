@@ -103,8 +103,7 @@ class StockBrushesTestHelper(private val context: Context) {
             cellWidth = it.xMax - it.xMin + padding
             cellHeight = it.yMax - it.yMin + padding
             // Within each cell, translate the strokes' meshes such that the topleft most parts of
-            // the
-            // mbr align with the topleft part of the cell (save some padding).
+            // the mbr align with the topleft part of the cell (save some padding).
             cellOffsetLeft = it.xMin - padding
             cellOffsetTop = it.yMin - padding
         }

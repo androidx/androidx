@@ -120,20 +120,16 @@ class JvmInProgressStrokeTest {
         stroke.start(makeBrush())
         // The condition that this test is exercising is where a triangle index value would start
         // overflowing a ushort, which is related to the number of vertices in the stroke rather
-        // than
-        // the size of this buffer (triangle count * 3). In this test, the way we know that the
-        // desired
-        // condition has been met is when the triangle index buffer stops growing, and that is when
-        // this
-        // loop will end. The number of input points that will take is very dependent on the brush,
-        // the
-        // input points themselves, the extrusion/tessellation code, and possibly more factors, so a
-        // fixed-length loop is not appropriate here. The test will fail if it crashes due to an
-        // internal logic error or running out of memory to allocate more ShortBuffers.
+        // than the size of this buffer (triangle count * 3). In this test, the way we know that the
+        // desired condition has been met is when the triangle index buffer stops growing, and that
+        // is when this loop will end. The number of input points that will take is very dependent
+        // on the brush, the input points themselves, the extrusion/tessellation code, and possibly
+        // more factors, so a fixed-length loop is not appropriate here. The test will fail if it
+        // crashes due to an internal logic error or running out of memory to allocate more
+        // ShortBuffers.
         while (stroke.getMeshPartitionCount(0) <= 1) {
             // Draw the stroke as a spiral that gets bigger and bigger. Drawing a straight line
-            // would take
-            // longer to reach the goal because there would be fewer triangles.
+            // would take longer to reach the goal because there would be fewer triangles.
             val inputsAdded = stroke.getInputCount()
             val spiralRadius = 100 * sqrt(inputsAdded.toFloat())
             val angle = inputsAdded.toFloat() % (2 * PI.toFloat())

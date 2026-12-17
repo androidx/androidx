@@ -87,10 +87,8 @@ public class PartitionedMesh private constructor(nativeAlloc: () -> Long) {
         (0 until getRenderGroupCount()).map { groupIndex ->
             PartitionedMeshNative.getRenderGroupMeshPointers(nativePointer, groupIndex).map {
                 // Each Kotlin `Mesh` object gets a new heap-allocated copy of the underlying C++
-                // object,
-                // but the C++ object is cheap to copy since it internally keeps a `shared_ptr` to
-                // its
-                // (immutable) data.
+                // object, but the C++ object is cheap to copy since it internally keeps a
+                // `shared_ptr` to its (immutable) data.
                 Mesh.copyFromNative(it)
             }
         }

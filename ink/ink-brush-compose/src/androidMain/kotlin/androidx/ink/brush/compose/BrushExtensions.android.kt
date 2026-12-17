@@ -28,10 +28,8 @@ import androidx.ink.brush.BrushFamily
  */
 public val Brush.composeColor: ComposeColor
     // Make sure to call the ULong overload of the constructor, as the Long overload is really just
-    // a
-    // convenience wrapper of the Int overload, which is only for the sRGB color space in ARGB
-    // format
-    // for cases where alpha > 0x80.
+    // a convenience wrapper of the Int overload, which is only for the sRGB color space in ARGB
+    // format for cases where alpha > 0x80.
     get() = ComposeColor(colorLong.toULong())
 
 /**

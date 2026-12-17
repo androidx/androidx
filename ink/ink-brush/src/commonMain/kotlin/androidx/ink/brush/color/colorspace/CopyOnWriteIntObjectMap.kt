@@ -52,14 +52,12 @@ internal class CopyOnWriteIntObjectMap<V : Any>(initialMap: IntObjectMap<V>) {
         var currentMap = initialMap
         while (true) {
             // Copy entries via inline forEach rather than putAll(), which shrinks capacity to match
-            // the
-            // empty receiver's size before re-growing.
+            // the empty receiver's size before re-growing.
             val updatedMap = MutableIntObjectMap<V>(currentMap.size + 1)
             currentMap.forEach { k, v -> updatedMap[k] = v }
             updatedMap[key] = newValue
             // Use compareAndSet + load instead of compareAndExchange to stay compatible with
-            // Android
-            // minSdk 24 (AtomicReference.compareAndExchange requires API 33).
+            // Android minSdk 24 (AtomicReference.compareAndExchange requires API 33).
             if (mapRef.compareAndSet(currentMap, updatedMap)) {
                 return newValue
             }

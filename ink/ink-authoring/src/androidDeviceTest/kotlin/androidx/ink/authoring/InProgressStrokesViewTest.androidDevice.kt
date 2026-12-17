@@ -149,8 +149,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
         val stroke = finishedStrokeCohorts[0].values.iterator().next()
 
         // Stroke units are set to view coordinate units which by default is screen pixels, but the
-        // view
-        // is scaled down by half, so the stroke unit length should be 0.5/dpi inches, which is
+        // view is scaled down by half, so the stroke unit length should be 0.5/dpi inches, which is
         // 0.5*2.54/dpi cm.
         val metrics = InstrumentationRegistry.getInstrumentation().context.resources.displayMetrics
         assertThat(stroke.inputs.getStrokeUnitLengthCm())
@@ -458,8 +457,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
         activityScenarioRule.scenario.onActivity { activity ->
             val downEvent = stylusInputStream.getDownEvent()
             // Don't keep the resulting InProgressStrokeId. Instead, rely on the pointer ID to
-            // identify
-            // the stroke for addToStroke and finishStroke.
+            // identify the stroke for addToStroke and finishStroke.
             activity.inProgressStrokesView.startStroke(
                 downEvent,
                 downEvent.getPointerId(0),
@@ -644,8 +642,8 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
                 eventTime,
             )
         // Hold the async render thread between draws so start, move, and up for this sharp
-        // 90-degree
-        // corner are always drained in a single onDraw pass (matching API < 29 and the goldens).
+        // 90-degree corner are always drained in a single onDraw pass (matching API < 29 and the
+        // goldens).
         runAtomicallyBeforeNextDraw { view ->
             view.startStroke(event = downEvent, pointerId = 9, brush = testBrush)
 
@@ -1258,8 +1256,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
             activity.inProgressStrokesView.finishStroke(upEvent, 0, inProgressStrokeId2)
 
             // These strokes aren't still in progress, they just haven't been handed off yet, so
-            // they
-            // shouldn't be canceled.
+            // they shouldn't be canceled.
             assertThat(
                     activity.inProgressStrokesView.flush(
                         DEFAULT_WAIT_TIMEOUT_MS,
@@ -1287,10 +1284,8 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
                 activity.inProgressStrokesView.startStroke(event, 0, testBrush)
 
             // These strokes aren't still in progress, they just haven't been handed off yet, so
-            // they
-            // shouldn't be canceled. It does need to wait for handoffs to be unpaused to attempt
-            // another
-            // handoff, though.
+            // they shouldn't be canceled. It does need to wait for handoffs to be unpaused to
+            // attempt another handoff, though.
             val flushInProgressLatch = CountDownLatch(1)
             val afterStartOfHandoffLatch = CountDownLatch(1)
             activity.inProgressStrokesView.countDownWhenFlushInProgressTestLatch =
@@ -1309,10 +1304,9 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
                         )
                         .isTrue()
                     // When this gets here, flush has started, the handoff has just started, the
-                    // render thread
-                    // is blocked, and there is an action that needs to be processed on the next
-                    // draw (the
-                    // StartCohortAction which is supposed to resume after the handoff).
+                    // render thread is blocked, and there is an action that needs to be processed
+                    // on the next draw (the StartCohortAction which is supposed to resume after the
+                    // handoff).
                     afterStartOfHandoffLatch.countDown()
                 }
                 val upEvent = MotionEvent.obtain(321, 333, MotionEvent.ACTION_UP, 12f, 22f, 0)
@@ -1389,8 +1383,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
             val upEvent1 = MotionEvent.obtain(321, 333, MotionEvent.ACTION_UP, 12f, 22f, 0)
             activity.inProgressStrokesView.finishStroke(upEvent1, 0, strokeId1)
             // Synchronously hands off stroke 1 and pauses handoffs on V33 while the hide
-            // transaction is
-            // still pending on draw.
+            // transaction is still pending on draw.
             assertThat(
                     activity.inProgressStrokesView.flush(
                         5,

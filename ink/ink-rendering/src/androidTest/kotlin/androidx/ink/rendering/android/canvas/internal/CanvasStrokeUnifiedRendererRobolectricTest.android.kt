@@ -98,8 +98,7 @@ class CanvasStrokeUnifiedRendererRobolectricTest {
         renderer.assertIsAffine(Matrix())
 
         // Test for an edge case where the input Matrix is actually affine if inspected directly,
-        // but
-        // where Android Matrix.isAffine returns false. See b/418261442 for more details.
+        // but where Android Matrix.isAffine returns false. See b/418261442 for more details.
         val falseNegativeAffineMatrix =
             Matrix().apply {
                 setValues(
@@ -117,8 +116,7 @@ class CanvasStrokeUnifiedRendererRobolectricTest {
                     )
                 )
                 // Inverting this matrix yields a transform that is actually affine, but
-                // Matrix.isAffine
-                // incorrectly does not consider it to be.
+                // Matrix.isAffine incorrectly does not consider it to be.
                 invert(this)
                 check(!isAffine) {
                     "Trying to test the case where Matrix.isAffine is false but the bottom row is " +

@@ -69,10 +69,8 @@ internal class BrushPaintCache(
         private val scratchMatrix = Matrix()
 
         // Dedicated `Matrix` per resolved layer, used both to skip redundant `setLocalMatrix`
-        // updates
-        // and because `Shader.setLocalMatrix` before API 26 saves the `Matrix` reference rather
-        // than
-        // copying its data to an internal instance.
+        // updates and because `Shader.setLocalMatrix` before API 26 saves the `Matrix` reference
+        // rather than copying its data to an internal instance.
         private val currentLocalMatrices: List<Matrix?> = bitmapShaders.map {
             if (it == null) null else Matrix()
         }
@@ -94,22 +92,16 @@ internal class BrushPaintCache(
 
         private fun buildShader(): Shader? =
             // Each layer is combined with the result of combining all of the previous layers, using
-            // the
-            // immediately previous layer's blend mode. (Effectively, ComposeShader acts as the
-            // non-leaf
-            // nodes in a binary tree; more like a linked-list in this case because the destination
-            // side
-            // is always a leaf.) No layers reduce to null, a single layer reduces to the single
-            // BitmapShader.
+            // the immediately previous layer's blend mode. (Effectively, ComposeShader acts as the
+            // non-leaf nodes in a binary tree; more like a linked-list in this case because the
+            // destination side is always a leaf.) No layers reduce to null, a single layer reduces
+            // to the single BitmapShader.
             bitmapShaders.reduceIndexedOrNull<Shader?, Shader?> { i, acc, shader ->
                 when {
                     // TextureLayers that fail to resolve to a texture Bitmap are ignored. This
-                    // seems like
-                    // clearer behavior than refusing to apply the whole texture, and a more gentle
-                    // fallback
-                    // than crashing. It also allows textures to be disabled with a
-                    // TextureBitmapStore whose
-                    // load method returns null.
+                    // seems like clearer behavior than refusing to apply the whole texture, and a
+                    // more gentle fallback than crashing. It also allows textures to be disabled
+                    // with a TextureBitmapStore whose load method returns null.
                     acc == null -> shader
                     shader == null -> acc
                     // The constructor arguments are destination, source, blend mode.
@@ -149,13 +141,10 @@ internal class BrushPaintCache(
                         "currentLocalMatrices[$i] should be non-null if bitmapShader[$i] is non-null."
                     }
                 // The texture coordinates being drawn are in the graphics object space of the
-                // stroke - this
-                // is typically stroke space, but may be another space according to
+                // stroke - this is typically stroke space, but may be another space according to
                 // strokeToGraphicsObjectTransform. However, [BitmapShader] assumes we're working
-                // with texel
-                // coordinates, so we need to compute the combined chain of transforms from that
-                // coordinate
-                // space to the graphics object space.
+                // with texel coordinates, so we need to compute the combined chain of transforms
+                // from that coordinate space to the graphics object space.
                 val texelToGraphicsObjectTransform = scratchMatrix.also {
                     it.reset()
                     if (strokeToGraphicsObjectTransform != null) {
@@ -168,8 +157,7 @@ internal class BrushPaintCache(
                             // space.
                             //
                             // While we're in stroke space, shift the origin to the position
-                            // specified by the
-                            // [TextureLayer].
+                            // specified by the [TextureLayer].
                             when (textureLayer.origin) {
                                 TilingTexture.Origin.STROKE_SPACE_ORIGIN -> {}
                                 TilingTexture.Origin.FIRST_STROKE_INPUT -> {
@@ -181,9 +169,8 @@ internal class BrushPaintCache(
                             }
 
                             // To get to stroke space, we first need to scale from the coordinate
-                            // space where
-                            // distance is measured in the chosen SizeUnit for this particular
-                            // texture layer.
+                            // space where distance is measured in the chosen SizeUnit for this
+                            // particular texture layer.
                             //
                             // Compute (SizeUnit -> stroke) = (stroke -> stroke) * (SizeUnit ->
                             // stroke)
@@ -197,35 +184,31 @@ internal class BrushPaintCache(
                             }
 
                             // To get to SizeUnit space, we first need to scale from the texture UV
-                            // coordinate
-                            // space; that is, the coordinate space where the texture image is a
-                            // unit square.
+                            // coordinate space; that is, the coordinate space where the texture
+                            // image is a unit square.
                             //
                             // Compute (UV -> stroke) = (SizeUnit -> stroke) * (UV -> SizeUnit)
                             it.preScale(textureLayer.sizeX, textureLayer.sizeY)
 
                             // The texture rotation is specified as being around the center of the
-                            // first
-                            // repetition, so include a pivot point of 50% in both axes in texture
-                            // UV space.
+                            // first repetition, so include a pivot point of 50% in both axes in
+                            // texture UV space.
                             it.preRotate(textureLayer.rotationDegrees, 0.5f, 0.5f)
 
                             // The texture offset is specified as fractions of the texture size; in
-                            // other words,
-                            // it should be applied within texture UV space.
+                            // other words, it should be applied within texture UV space.
                             it.preTranslate(textureLayer.offsetX, textureLayer.offsetY)
                         }
                         // For stamping textures, we must end up in surface UV space. The shader
-                        // will apply
-                        // animation parameters as needed to calculate texture UV from that (see
-                        // `calculateStampingTextureUv()` in
+                        // will apply animation parameters as needed to calculate texture UV from
+                        // that (see `calculateStampingTextureUv()` in
                         // `sksl_vertex_shader_helper_functions.h`).
                         is StampingTexture -> {}
                     }
 
                     // To get to texture UV space, we first need to scale from the coordinate space
-                    // where
-                    // distance is measured in texels; that is, where each texel is a unit square.
+                    // where distance is measured in texels; that is, where each texel is a unit
+                    // square.
                     //
                     // Compute (texel -> stroke) = (UV -> stroke) * (texel -> UV)
                     it.preScale(1f / bitmap.width, 1f / bitmap.height)
@@ -233,8 +216,7 @@ internal class BrushPaintCache(
                 if (!isInitialized || texelToGraphicsObjectTransform != currentLocalMatrix) {
                     currentLocalMatrix.set(texelToGraphicsObjectTransform)
                     // Do not use Matrix.isIdentity - it returns false for the identity matrix on
-                    // earlier API
-                    // levels.
+                    // earlier API levels.
                     val localMatrix =
                         if (currentLocalMatrix == IDENTITY_MATRIX) {
                             null
@@ -247,14 +229,10 @@ internal class BrushPaintCache(
             }
             if (!isInitialized || (anyMatrixChanged && paint.shader is ComposeShader)) {
                 // Before API 26, `ComposeShader` eagerly captures its child shaders' native
-                // instances in
-                // its constructor, and across API levels updating a child `BitmapShader`'s local
-                // matrix
-                // does not invalidate an already-realized parent `ComposeShader`. Build
-                // `paint.shader`
-                // after child local matrices are applied, and rebuild `ComposeShader` whenever any
-                // child
-                // local matrix changes.
+                // instances in its constructor, and across API levels updating a child
+                // `BitmapShader`'s local matrix does not invalidate an already-realized parent
+                // `ComposeShader`. Build `paint.shader` after child local matrices are applied, and
+                // rebuild `ComposeShader` whenever any child local matrix changes.
                 paint.shader = buildShader()
                 isInitialized = true
             }
@@ -272,16 +250,12 @@ internal class BrushPaintCache(
                         "happen when there is at least one item in BrushPaint.textureLayers."
                 }
             // In [CanvasMeshRenderer], when we call [Canvas.drawMesh] with the last texture layer's
-            // blend
-            // mode, that method treats the mesh color as the DST, and the shader texture as the SRC
-            // (which matches how we've specified the meaning of [TextureLayer.BlendMode]). Here, we
-            // are
-            // using a color filter to emulate that behavior for the sake of [CanvasPathRenderer],
-            // but the
-            // color filter treats [paintColor] as the SRC, and the path texture as the DST.  So we
-            // need
-            // to use [toReversePorterDuffMode] here so as to swap SRC and DST from what the
-            // [TextureLayer.BlendMode] says.
+            // blend mode, that method treats the mesh color as the DST, and the shader texture as
+            // the SRC (which matches how we've specified the meaning of [TextureLayer.BlendMode]).
+            // Here, we are using a color filter to emulate that behavior for the sake of
+            // [CanvasPathRenderer], but the color filter treats [paintColor] as the SRC, and the
+            // path texture as the DST. So we need to use [toReversePorterDuffMode] here so as to
+            // swap SRC and DST from what the [TextureLayer.BlendMode] says.
             val colorBlendMode = lastTextureLayer.blendMode.toReversePorterDuffMode()
             paint.colorFilter = PorterDuffColorFilter(paintColor.toArgb(), colorBlendMode)
             colorFilterColor = paintColor
@@ -292,16 +266,12 @@ internal class BrushPaintCache(
         val paint =
             Paint(additionalPaintFlags).apply {
                 // This sets Paint.FILTER_BITMAP_FLAG for consistency. For Android versions <= O,
-                // bilinear
-                // sampling is always used on scaled bitmaps when hardware acceleration is available
-                // and
-                // the behavior depends on this flag otherwise. Starting at Android Q, this flag is
-                // set by
-                // default by either Paint() or Paint(flags). So setting it results in consistent
-                // behavior
-                // for Android P and for <= O when hardware acceleration is not available. Note that
-                // Paint()
-                // but not Paint(flags) also sets ANTI_ALIAS_FLAG starting at Android S.
+                // bilinear sampling is always used on scaled bitmaps when hardware acceleration is
+                // available and the behavior depends on this flag otherwise. Starting at Android Q,
+                // this flag is set by default by either Paint() or Paint(flags). So setting it
+                // results in consistent behavior for Android P and for <= O when hardware
+                // acceleration is not available. Note that Paint() but not Paint(flags) also sets
+                // ANTI_ALIAS_FLAG starting at Android S.
                 isFilterBitmap = true
             }
         val textureLayers = brushPaint.textureLayers
@@ -330,13 +300,10 @@ internal class BrushPaintCache(
                 }.apply {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         // Explicitly set FILTER_MODE_LINEAR rather than relying on
-                        // FILTER_MODE_DEFAULT +
-                        // Paint.isFilterBitmap. Android's ComposeShader.createNativeInstance passes
-                        // the 0-arg
-                        // getNativeInstance() (filterFromPaint = false) to nativeCreate(), causing
-                        // child
-                        // BitmapShaders at FILTER_MODE_DEFAULT inside a ComposeShader to fall back
-                        // to
+                        // FILTER_MODE_DEFAULT + Paint.isFilterBitmap. Android's
+                        // ComposeShader.createNativeInstance passes the 0-arg getNativeInstance()
+                        // (filterFromPaint = false) to nativeCreate(), causing child BitmapShaders
+                        // at FILTER_MODE_DEFAULT inside a ComposeShader to fall back to
                         // nearest-neighbor filtering and rebuild their native instances on every
                         // draw.
                         filterMode = BitmapShader.FILTER_MODE_LINEAR
@@ -347,9 +314,8 @@ internal class BrushPaintCache(
         return PaintCacheData(
             paint,
             // Only construct the ShaderHelper if we actually loaded some texture bitmaps.
-            // `paint.shader`
-            // is populated by `ShaderHelper.updateLocalTransform` after child local matrices are
-            // applied.
+            // `paint.shader` is populated by `ShaderHelper.updateLocalTransform` after child local
+            // matrices are applied.
             if (hasShader) ShaderHelper(textureLayers, bitmaps, bitmapShaders) else null,
             if (applyColorFilterToTexture && hasShader) ColorFilterHelper() else null,
         )

@@ -188,8 +188,7 @@ class BrushFamilyTest {
         assertThat(brushFamily.paintAnimationLoopDurationMillis).isEqualTo(3000L)
 
         // A non-animated fallback paint preference after an animated paint preference should not
-        // zero
-        // out the family's loop duration.
+        // zero out the family's loop duration.
         val brushFamilyWithTilingFallback =
             BrushFamily(
                 listOf(

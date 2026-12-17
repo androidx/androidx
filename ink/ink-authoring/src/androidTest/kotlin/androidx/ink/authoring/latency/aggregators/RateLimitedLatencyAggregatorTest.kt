@@ -41,8 +41,7 @@ class RateLimitedLatencyAggregatorTest {
     // The test dispatcher uses an internal fake clock. Calls to `delay` in the test code or the
     // system under test will not actually cause the test to wait; instead they will react to the
     // passage of "virtual" time in the test dispatcher, and each test executes with no real delays
-    // at
-    // all.
+    // at all.
     private val testDispatcher = UnconfinedTestDispatcher()
     private val testScope = TestScope(testDispatcher)
 
@@ -272,8 +271,7 @@ class RateLimitedLatencyAggregatorTest {
             }
 
             // Cancel the first aggregator's job just before the third batch is to be reported, but
-            // after
-            // it has received inputs for that batch.
+            // after it has received inputs for that batch.
             testScope.advanceTimeBy(2.75.seconds)
             aggregator.job().cancelAndJoin()
 

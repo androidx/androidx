@@ -160,8 +160,7 @@ private constructor(private val implementationHelper: ImplementationHelper) : La
                 sampleQueue.recycleOldest()
             }
             // Report the sample that remains. (Others may have been added after it in the meantime,
-            // but
-            // they'll be processed later.)
+            // but they'll be processed later.)
             sampleQueue.applyToOldestAndRecycle { interval ->
                 callback.onLatencySample(interval.startNanos, interval.endNanos)
             }

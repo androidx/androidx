@@ -87,9 +87,8 @@ public fun conditionalInkShapeWorkflowSample(context: Context) {
         private val inkWorkflow = InkShapeWorkflow()
 
         // Remap InkShapeWorkflow shape types into distinct even (freehand) and odd (straight-line)
-        // IDs
-        // so freehand and straight-line MyInProgressShape instances are pooled separately without
-        // colliding.
+        // IDs so freehand and straight-line MyInProgressShape instances are pooled separately
+        // without colliding.
         private val inkShapeTypes = mutableListOf<Int>()
 
         override fun getShapeType(shapeSpec: MyShapeSpec): Int {

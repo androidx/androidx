@@ -45,8 +45,8 @@ class NativePointerTest {
         // This guards against a condition where some of the other consistency checking wouldn't
         // work. Allocated pointers being unique is a constraint on the consumer of [NativePointer].
         // If we wind up needing to deal with the same address being freed and reused in the code
-        // under
-        // test, we'll need to be more sophisticated about this in awaitNativePointerCleanupAfter.
+        // under test, we'll need to be more sophisticated about this in
+        // awaitNativePointerCleanupAfter.
         val ex =
             assertFailsWith<IllegalStateException> {
                 awaitNativePointerCleanupAfter {
@@ -122,9 +122,8 @@ class NativePointerTest {
                     val unused =
                         NativePointer(
                             // The native nullptr, which must result in an exception being thrown
-                            // (generally we
-                            // expect something more meaningful to be thrown at the JVM/C interface
-                            // first).
+                            // (generally we expect something more meaningful to be thrown at the
+                            // JVM/C interface first).
                             { 0L },
                             // The free callback doesn't actually get called unless the pointer is
                             // non-zero.

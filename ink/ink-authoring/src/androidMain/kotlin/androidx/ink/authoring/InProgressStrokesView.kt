@@ -224,7 +224,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         inProgressShapesView::awaitAfterStartOfHandoffTestLatch
 
     // TODO(b/512471476): Simplify these functions to a `public var` when it's no longer
-    // experimental.
+    //   experimental.
     /**
      * Returns the [StrokePaintAnimationClock] that drives paint animations for strokes in this
      * view.

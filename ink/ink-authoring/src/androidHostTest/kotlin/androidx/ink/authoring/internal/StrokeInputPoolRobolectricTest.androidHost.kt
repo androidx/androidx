@@ -48,10 +48,8 @@ class StrokeInputPoolRobolectricTest {
         val gestureStartTime = 3000L
 
         // Verify the behavior that a stylus that doesn't report an optional field (e.g. tilt) leads
-        // to
-        // a StrokeInput with that field explicitly missing rather than set to a default value like
-        // 0.
-        // Tilt is not supported in Robolectric today anyway.
+        // to a StrokeInput with that field explicitly missing rather than set to a default value
+        // like 0. Tilt is not supported in Robolectric today anyway.
         val device =
             createInputDevice(
                 source = InputDevice.SOURCE_STYLUS,
@@ -337,10 +335,8 @@ class StrokeInputPoolRobolectricTest {
         val gestureStartTime = 3000L
 
         // Verify the behavior that a stylus that doesn't report an optional field (e.g. tilt) leads
-        // to
-        // a StrokeInput with that field explicitly missing rather than set to a default value like
-        // 0.
-        // Tilt is not supported in Robolectric today anyway.
+        // to a StrokeInput with that field explicitly missing rather than set to a default value
+        // like 0. Tilt is not supported in Robolectric today anyway.
         val device =
             createInputDevice(
                 source = InputDevice.SOURCE_STYLUS,

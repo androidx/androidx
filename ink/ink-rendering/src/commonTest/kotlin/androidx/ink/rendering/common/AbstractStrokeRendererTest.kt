@@ -446,9 +446,8 @@ abstract class AbstractStrokeRendererTest {
                 name = "blend_mode_color_src_in",
                 brush = colorBlendedBrush(TextureLayer.BlendMode.SRC_IN, COLOR_RED_HALF_ALPHA),
             ),
-            // Uses texture alpha as a stencil/mask for the 50%-alpha red brush color:
-            // flat 50%-alpha red poop-emoji silhouettes (no brown/white colors), transparent
-            // elsewhere.
+            // Uses texture alpha as a stencil/mask for the 50%-alpha red brush color: flat
+            // 50%-alpha red poop-emoji silhouettes (no brown/white colors), transparent elsewhere.
             createTestCase(
                 name = "blend_mode_color_dst_in",
                 brush = colorBlendedBrush(TextureLayer.BlendMode.DST_IN, COLOR_RED_HALF_ALPHA),
@@ -497,9 +496,8 @@ abstract class AbstractStrokeRendererTest {
                 brush = twoTexturesBlendedBrush(TextureLayer.BlendMode.SRC_OUT),
             ),
             // Clips destination pixels to the source alpha and draws them over non-overlapping
-            // source:
-            // poop-emoji pixels inside the airplane silhouette, with airplane tips visible outside
-            // poop.
+            // source: poop-emoji pixels inside the airplane silhouette, with airplane tips visible
+            // outside poop.
             createTestCase(
                 name = "blend_mode_two_textures_dst_atop",
                 brush = twoTexturesBlendedBrush(TextureLayer.BlendMode.DST_ATOP),
