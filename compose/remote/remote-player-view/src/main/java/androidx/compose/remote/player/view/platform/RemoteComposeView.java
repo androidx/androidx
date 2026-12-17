@@ -1074,6 +1074,10 @@ public class RemoteComposeView extends FrameLayout
                         requestDisallowInterceptTouchEvent(false);
                     }
                     if (doc.hasTouchListener()) {
+                        if (mVelocityTracker == null) {
+                            // No down was ever handled by the document: nothing to cancel.
+                            return false;
+                        }
                         mVelocityTracker.computeCurrentVelocity(1000);
                         float dx = mVelocityTracker.getXVelocity(pointerId);
                         float dy = mVelocityTracker.getYVelocity(pointerId);
@@ -1117,6 +1121,10 @@ public class RemoteComposeView extends FrameLayout
                         invalidate();
                     }
                     if (doc.hasTouchListener()) {
+                        if (mVelocityTracker == null) {
+                            // No down was ever handled by the document: nothing to release.
+                            return false;
+                        }
                         mARContext.loadFloat(
                                 RemoteContext.ID_TOUCH_EVENT_TIME, mARContext.getAnimationTime());
                         mVelocityTracker.computeCurrentVelocity(1000);

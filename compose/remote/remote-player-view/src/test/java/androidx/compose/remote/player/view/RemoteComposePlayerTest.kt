@@ -52,10 +52,12 @@ import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import androidx.compose.remote.player.core.RemoteDocument
+import androidx.compose.remote.player.view.platform.RemoteComposeView
 import androidx.compose.remote.player.view.platform.SoundSupport
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import java.time.Duration
 import kotlin.use
 import org.junit.Assert.assertEquals
@@ -696,6 +698,75 @@ class RemoteComposePlayerTest {
             "Disallow intercept should be reset to false after ACTION_CANCEL",
             host.disallowIntercept,
         )
+    }
+
+    @Test
+    fun scrollableComponent_cancelWithoutHandledDown_isNotHandledAndKeepsHandlingTouches() {
+        val docBytes = createLeftBoxInteractiveDocument(isClickable = false, isScrollable = true)
+        val (player, _) = setupHostWithPlayer(docBytes)
+        val inner = player.getChildAt(0) as RemoteComposeView
+
+        // Touch down on the non-interactive right box: the document does not handle it.
+        val downTime = SystemClock.uptimeMillis()
+        assertWithMessage("Down on the non-interactive box should not be handled")
+            .that(inner.sendTouch(downTime, MotionEvent.ACTION_DOWN, 225f, 150f))
+            .isFalse()
+
+        // b/592217475: a cancel that was not preceded by a handled down.
+        assertWithMessage("Cancel without a handled down should not be handled")
+            .that(inner.sendTouch(downTime, MotionEvent.ACTION_CANCEL, 225f, 150f))
+            .isFalse()
+
+        assertWithMessage("Scrollable box should still handle touches after the cancel")
+            .that(inner.sendTouch(downTime + 100, MotionEvent.ACTION_DOWN, 75f, 150f))
+            .isTrue()
+    }
+
+    @Test
+    fun scrollableComponent_upWithoutHandledDown_isNotHandledAndKeepsHandlingTouches() {
+        val docBytes = createLeftBoxInteractiveDocument(isClickable = false, isScrollable = true)
+        val (player, _) = setupHostWithPlayer(docBytes)
+        val inner = player.getChildAt(0) as RemoteComposeView
+
+        // Touch down on the non-interactive right box: the document does not handle it.
+        val downTime = SystemClock.uptimeMillis()
+        assertWithMessage("Down on the non-interactive box should not be handled")
+            .that(inner.sendTouch(downTime, MotionEvent.ACTION_DOWN, 225f, 150f))
+            .isFalse()
+
+        // b/592217475: an up that was not preceded by a handled down.
+        assertWithMessage("Up without a handled down should not be handled")
+            .that(inner.sendTouch(downTime, MotionEvent.ACTION_UP, 225f, 150f))
+            .isFalse()
+
+        assertWithMessage("Scrollable box should still handle touches after the up")
+            .that(inner.sendTouch(downTime + 100, MotionEvent.ACTION_DOWN, 75f, 150f))
+            .isTrue()
+    }
+
+    @Test
+    fun scrollableComponent_cancelAfterHandledDown_isHandled() {
+        val docBytes = createLeftBoxInteractiveDocument(isClickable = false, isScrollable = true)
+        val (player, _) = setupHostWithPlayer(docBytes)
+        val inner = player.getChildAt(0) as RemoteComposeView
+
+        val downTime = SystemClock.uptimeMillis()
+        assertWithMessage("Down on the scrollable box should be handled")
+            .that(inner.sendTouch(downTime, MotionEvent.ACTION_DOWN, 75f, 150f))
+            .isTrue()
+
+        assertWithMessage("Cancel after a handled down should be handled")
+            .that(inner.sendTouch(downTime, MotionEvent.ACTION_CANCEL, 75f, 150f))
+            .isTrue()
+    }
+
+    private fun View.sendTouch(downTime: Long, action: Int, x: Float, y: Float): Boolean {
+        val event = MotionEvent.obtain(downTime, downTime, action, x, y, 0)
+        try {
+            return dispatchTouchEvent(event)
+        } finally {
+            event.recycle()
+        }
     }
 
     @Test
