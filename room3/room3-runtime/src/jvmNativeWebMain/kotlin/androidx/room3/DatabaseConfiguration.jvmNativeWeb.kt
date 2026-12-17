@@ -17,6 +17,7 @@
 package androidx.room3
 
 import androidx.annotation.RestrictTo
+import androidx.room3.coroutines.DEFAULT_CONNECTION_POOL_TIMEOUT
 import androidx.room3.migration.AutoMigrationSpec
 import androidx.sqlite.SQLiteDriver
 import kotlin.coroutines.CoroutineContext
@@ -52,8 +53,8 @@ public actual class DatabaseConfiguration(
     public actual val queryCoroutineContext: CoroutineContext,
     /* The connection pool configuration. */
     public actual val connectionPoolConfiguration: ConnectionPoolConfiguration,
-    /* The connection pool timeout. */
-    public actual val connectionPoolTimeout: Duration,
+    /* The connection pool timeout, or null to use the default. */
+    connectionPoolTimeout: Duration?,
     /* Whether Room is allowed to delete and recreate the database file during corruption recovery. */
     public actual val allowDataLossOnRecovery: Boolean,
     /*
@@ -61,4 +62,10 @@ public actual class DatabaseConfiguration(
      * allowDataLossOnRecovery and destructive migration fallbacks did not resolve the error.
      */
     public actual val openFailureHandler: OpenFailureHandler?,
-)
+) {
+    private val providedConnectionPoolTimeout: Duration? = connectionPoolTimeout
+
+    /* The connection pool timeout. */
+    public actual val connectionPoolTimeout: Duration
+        get() = providedConnectionPoolTimeout ?: DEFAULT_CONNECTION_POOL_TIMEOUT
+}

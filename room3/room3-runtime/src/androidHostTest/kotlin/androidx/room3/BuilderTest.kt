@@ -517,6 +517,13 @@ class BuilderTest {
     }
 
     @Test
+    fun setConnectionPoolTimeout_default() {
+        val myDb = databaseBuilder<TestDatabase>("test.db").build()
+        assertThat(myDb.getConfiguration().connectionPoolTimeout).isEqualTo(30.seconds)
+        myDb.close()
+    }
+
+    @Test
     fun setConnectionPoolTimeout() {
         val myDb =
             databaseBuilder<TestDatabase>("test.db")

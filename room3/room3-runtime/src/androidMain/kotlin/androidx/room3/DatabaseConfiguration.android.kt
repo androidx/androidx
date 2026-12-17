@@ -19,6 +19,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.annotation.RestrictTo
 import androidx.room3.autoclose.AutoCloserConfig
+import androidx.room3.coroutines.DEFAULT_CONNECTION_POOL_TIMEOUT
 import androidx.room3.migration.AutoMigrationSpec
 import androidx.room3.prepackage.PrePackagedCopyConfig
 import androidx.sqlite.SQLiteDriver
@@ -91,8 +92,8 @@ constructor(
     /* The connection pool configuration. */
     public actual val connectionPoolConfiguration: ConnectionPoolConfiguration,
 
-    /* The connection pool timeout. */
-    public actual val connectionPoolTimeout: Duration,
+    /* The connection pool timeout, or null to use the default. */
+    connectionPoolTimeout: Duration?,
 
     /* Whether Room is allowed to delete and recreate the database file during corruption recovery. */
     public actual val allowDataLossOnRecovery: Boolean,
@@ -103,6 +104,12 @@ constructor(
      */
     public actual val openFailureHandler: OpenFailureHandler?,
 ) {
+    private val providedConnectionPoolTimeout: Duration? = connectionPoolTimeout
+
+    /* The connection pool timeout. */
+    public actual val connectionPoolTimeout: Duration
+        get() = providedConnectionPoolTimeout ?: DEFAULT_CONNECTION_POOL_TIMEOUT
+
     /* Whether the invalidation tracker will use temp or real tables for invalidation tracking. */
     internal var useTempTrackingTable = true
 
@@ -140,7 +147,7 @@ constructor(
         sqliteDriver: SQLiteDriver = this.sqliteDriver,
         queryCoroutineContext: CoroutineContext = this.queryCoroutineContext,
         connectionPoolConfiguration: ConnectionPoolConfiguration = this.connectionPoolConfiguration,
-        connectionPoolTimeout: Duration = this.connectionPoolTimeout,
+        connectionPoolTimeout: Duration? = this.providedConnectionPoolTimeout,
         allowDataLossOnRecovery: Boolean = this.allowDataLossOnRecovery,
         openFailureHandler: OpenFailureHandler? = this.openFailureHandler,
     ): DatabaseConfiguration =
