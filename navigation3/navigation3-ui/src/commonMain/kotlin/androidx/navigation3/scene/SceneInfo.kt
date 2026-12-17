@@ -57,6 +57,7 @@ public object UrlMetadataKey : NavMetadataKey<@Composable () -> String>
  *   unspecified.
  */
 @Immutable
+// TODO(b/597873461): Remove @OptIn once navigationevent 1.3.0 is released and url is stabilized.
 @OptIn(ExperimentalNavigationEventApi::class)
 public class SceneInfo<T : Any>(
     public val scene: Scene<T>,

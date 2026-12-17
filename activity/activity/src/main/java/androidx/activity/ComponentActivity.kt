@@ -93,8 +93,11 @@ import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.ExperimentalNavigationEventApi
 import androidx.navigationevent.NavigationEventDispatcher
 import androidx.navigationevent.NavigationEventDispatcherOwner
+import androidx.navigationevent.NavigationEventHistory
+import androidx.navigationevent.NavigationEventInput
 import androidx.navigationevent.setViewTreeNavigationEventDispatcherOwner
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
@@ -691,14 +694,12 @@ public open class ComponentActivity() :
                 }
             )
             .also { dispatcher ->
-                if (Build.VERSION.SDK_INT >= 33) {
-                    if (Looper.myLooper() != Looper.getMainLooper()) {
-                        Handler(Looper.getMainLooper()).post {
-                            addObserverForBackInvoker(dispatcher)
-                        }
-                    } else {
-                        addObserverForBackInvoker(dispatcher)
+                if (Looper.myLooper() != Looper.getMainLooper()) {
+                    Handler(Looper.getMainLooper()).post {
+                        addObserverForNavigationEvent(dispatcher)
                     }
+                } else {
+                    addObserverForNavigationEvent(dispatcher)
                 }
             }
     }
@@ -718,15 +719,30 @@ public open class ComponentActivity() :
     override val navigationEventDispatcher: NavigationEventDispatcher
         get() = onBackPressedDispatcher.asNavigationEventDispatcher()
 
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun addObserverForBackInvoker(dispatcher: OnBackPressedDispatcher) {
+    private fun addObserverForNavigationEvent(dispatcher: OnBackPressedDispatcher) {
         lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_CREATE) {
-                    dispatcher.setOnBackInvokedDispatcher(onBackInvokedDispatcher)
+                    dispatcher.asNavigationEventDispatcher().addInput(ComponentActivityInput())
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        dispatcher.setOnBackInvokedDispatcher(onBackInvokedDispatcher)
+                    }
                 }
             }
         )
+    }
+
+    private inner class ComponentActivityInput : NavigationEventInput() {
+
+        // TODO(b/597873461): Remove @OptIn once navigationevent 1.3.0 is released.
+        @OptIn(ExperimentalNavigationEventApi::class)
+        override fun onHistoryChanged(history: NavigationEventHistory) {
+            if (history.currentIndex < 0) return
+            val newTitle = history.mergedHistory.getOrNull(history.currentIndex)?.title
+            if (newTitle != null) {
+                title = newTitle
+            }
+        }
     }
 
     final override val savedStateRegistry: SavedStateRegistry

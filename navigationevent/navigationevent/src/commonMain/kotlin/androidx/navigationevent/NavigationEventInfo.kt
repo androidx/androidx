@@ -52,7 +52,7 @@ public abstract class NavigationEventInfo {
      *
      * Defaults to `null`, meaning the title remains unchanged.
      */
-    @ExperimentalNavigationEventApi public open val title: String? = null
+    public open val title: String? = null
 
     /**
      * Defines the URL or path representation of the navigation destination.

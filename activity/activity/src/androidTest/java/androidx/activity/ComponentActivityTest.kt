@@ -19,6 +19,9 @@ package androidx.activity
 import android.app.PictureInPictureParams
 import android.util.Rational
 import androidx.core.app.PictureInPictureParamsCompat
+import androidx.navigationevent.ExperimentalNavigationEventApi
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.testing.TestNavigationEventHandler
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
@@ -115,7 +118,30 @@ class ComponentActivityTest {
             assertThat(activity.isSetPictureInPictureParamsCalled).isTrue()
         }
     }
+
+    // TODO(b/597873461): Remove @OptIn once navigationevent 1.3.0 is released.
+    @OptIn(ExperimentalNavigationEventApi::class)
+    @Test
+    fun navigationEventInfoTitle_updatesActivityTitle() {
+        withUse(ActivityScenario.launch(ComponentActivity::class.java)) {
+            val handler = TestNavigationEventHandler(currentInfo = TitleInfo("Home"))
+            withActivity {
+                navigationEventDispatcher.addHandler(handler)
+                assertThat(title).isEqualTo("Home")
+
+                handler.setInfo(currentInfo = TitleInfo("Details"))
+                assertThat(title).isEqualTo("Details")
+
+                handler.setInfo(currentInfo = TitleInfo(null))
+                assertThat(title).isEqualTo("Details")
+            }
+        }
+    }
 }
+
+// TODO(b/597873461): Remove @OptIn once navigationevent 1.3.0 is released.
+@OptIn(ExperimentalNavigationEventApi::class)
+private data class TitleInfo(override val title: String?) : NavigationEventInfo()
 
 class PictureInPictureActivity : ComponentActivity() {
     var isEnterPictureInPictureModeCalled: Boolean = false
