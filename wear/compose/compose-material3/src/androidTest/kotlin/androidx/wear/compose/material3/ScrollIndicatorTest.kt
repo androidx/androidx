@@ -41,6 +41,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.testutils.assertContainsColor
 import androidx.compose.ui.Alignment
@@ -382,6 +383,95 @@ class ScrollIndicatorTest {
             expectedIndicatorSize = 0.5f,
             itemsCount = 6,
         )
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun transformingLazyColumn_scrollIndicator_reverseLayout_startsAtBottomAndMovesUpOnScroll() {
+        val indicatorTag = "scroll-indicator"
+        lateinit var state: TransformingLazyColumnState
+        rule.setContentWithTheme {
+            state = rememberTransformingLazyColumnState()
+            Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+                TransformingLazyColumn(
+                    state = state,
+                    reverseLayout = true,
+                    verticalArrangement = Arrangement.spacedBy(itemSpacingDp, Alignment.Bottom),
+                    modifier = Modifier.requiredSize(viewportSizeDp),
+                ) {
+                    items(15) {
+                        Box(Modifier.requiredSize(itemSizeDp).background(Color.Red)) { Text("$it") }
+                    }
+                }
+                ScrollIndicator(
+                    state = state,
+                    modifier = Modifier.align(Alignment.CenterEnd).testTag(indicatorTag),
+                    colors =
+                        ScrollIndicatorColors(
+                            indicatorColor = Color.Green,
+                            trackColor = Color.Blue,
+                        ),
+                    positionAnimationSpec = snap(),
+                )
+            }
+        }
+
+        val (initialTopGreen, initialBottomGreen) = countGreenPixelsByHalf(indicatorTag)
+        Truth.assertThat(initialTopGreen).isEqualTo(0)
+        Truth.assertThat(initialBottomGreen).isGreaterThan(10)
+
+        rule.runOnIdle { runBlocking { state.scrollBy(10_000f) } }
+        rule.waitForIdle()
+
+        val (scrolledTopGreen, scrolledBottomGreen) = countGreenPixelsByHalf(indicatorTag)
+        Truth.assertThat(scrolledBottomGreen).isEqualTo(0)
+        Truth.assertThat(scrolledTopGreen).isGreaterThan(10)
+    }
+
+    @Test
+    fun transformingLazyColumnStateAdapter_shortContent_sizeClampedToMax() {
+        verifyTransformingLazyColumnPositionAndSize(
+            expectedIndicatorPosition = 0f,
+            expectedIndicatorSize = ScrollIndicatorDefaults.maxSizeFraction,
+            itemsCount = 2,
+        )
+    }
+
+    @Test
+    fun transformingLazyColumnStateAdapter_scrolled_updatesPositionFraction() {
+        lateinit var state: TransformingLazyColumnState
+        lateinit var indicatorState: IndicatorState
+        rule.setContent {
+            state = rememberTransformingLazyColumnState()
+            indicatorState =
+                remember(state) { TransformingLazyColumnStateAdapter(state, null, false) }
+            TransformingLazyColumn(
+                state = state,
+                verticalArrangement = Arrangement.spacedBy(itemSpacingDp, Alignment.Top),
+                modifier = Modifier.requiredSize(viewportSizeDp),
+            ) {
+                items(15) {
+                    Box(Modifier.requiredSize(itemSizeDp).background(Color.Red)) { Text("$it") }
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            Truth.assertThat(indicatorState.positionFraction).isEqualTo(0f)
+            Truth.assertThat(indicatorState.sizeFraction)
+                .isWithin(0.05f)
+                .of(ScrollIndicatorDefaults.minSizeFraction)
+            runBlocking { state.scrollBy((itemSizePx.toFloat() + itemSpacingPx.toFloat()) * 5f) }
+        }
+        rule.runOnIdle {
+            // 15 uniform items with 3 visible in viewportSizeDp -> scrolling 5 items places the
+            // indicator at 5 / (15 - 3).
+            Truth.assertThat(indicatorState.positionFraction).isWithin(0.05f).of(5f / 12f)
+            runBlocking { state.scrollBy(10_000f) }
+        }
+        rule.runOnIdle {
+            Truth.assertThat(indicatorState.positionFraction).isWithin(0.05f).of(1f)
+        }
     }
 
     @Test
@@ -1053,6 +1143,23 @@ class ScrollIndicatorTest {
             expectedIndicatorPosition(indicatorState.positionFraction)
             expectedIndicatorSize(indicatorState.sizeFraction)
         }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun countGreenPixelsByHalf(tag: String): Pair<Int, Int> {
+        val pixelMap = rule.onNodeWithTag(tag).captureToImage().toPixelMap()
+        val midY = pixelMap.height / 2
+        var topCount = 0
+        var bottomCount = 0
+        for (y in 0 until pixelMap.height) {
+            for (x in 0 until pixelMap.width) {
+                val pixel = pixelMap[x, y]
+                if (pixel.green > 0.5f && pixel.red < 0.2f && pixel.blue < 0.2f) {
+                    if (y < midY) topCount++ else bottomCount++
+                }
+            }
+        }
+        return topCount to bottomCount
     }
 
     @RequiresApi(Build.VERSION_CODES.O)

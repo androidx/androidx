@@ -25,7 +25,9 @@ import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -69,6 +71,7 @@ class TransformingLazyColumnScrollTest {
         initialAnchorItemScrollOffset: Int = 0,
         spacingPx: Int = 0,
         containerSizePx: Int = itemSizePx * 3,
+        reverseLayout: Boolean = false,
         frameClock: MonotonicFrameClock = AutoTestFrameClock(),
         scrollBlock: suspend () -> Unit,
         assertBlock: () -> Unit,
@@ -80,7 +83,9 @@ class TransformingLazyColumnScrollTest {
                     initialAnchorItemScrollOffset = initialAnchorItemScrollOffset,
                 )
             scope = rememberCoroutineScope()
-            with(rule.density) { TestContent(spacingPx.toDp(), containerSizePx.toDp()) }
+            with(rule.density) {
+                TestContent(spacingPx.toDp(), containerSizePx.toDp(), reverseLayout)
+            }
         }
         runBlocking { withContext(Dispatchers.Main + frameClock) { scrollBlock() } }
         rule.runOnIdle { assertBlock() }
@@ -1294,6 +1299,234 @@ class TransformingLazyColumnScrollTest {
         }
     }
 
+    @Test
+    fun scrollToItem_reverseLayout() {
+        val containerSizePx = itemSizePx * 3
+        testScroll(reverseLayout = true, scrollBlock = { state.scrollToItem(3) }) {
+            assertThat(state.layoutInfo.reverseLayout).isTrue()
+            assertThat(state.anchorItemIndex).isEqualTo(3)
+            assertThat(state.anchorItemScrollOffset).isEqualTo(0)
+        }
+        assertReverseVisualBounds(index = 3, containerSizePx = containerSizePx)
+    }
+
+    @Test
+    fun scrollToItemWithOffset_reverseLayout() {
+        val containerSizePx = itemSizePx * 3
+        testScroll(reverseLayout = true, scrollBlock = { state.scrollToItem(3, 10) }) {
+            assertThat(state.layoutInfo.reverseLayout).isTrue()
+            assertThat(state.layoutInfo.visibleItems.firstOrNull()?.index).isEqualTo(2)
+            assertThat(state.layoutInfo.visibleItems.first { it.index == 3 }.offset)
+                .isEqualTo(itemSizePx - 10)
+        }
+        assertReverseVisualBounds(index = 3, containerSizePx = containerSizePx)
+        assertReverseVisualBounds(index = 2, containerSizePx = containerSizePx)
+        assertThat(rule.onNodeWithTag("item_2").getUnclippedBoundsInRoot().top)
+            .isGreaterThan(rule.onNodeWithTag("item_3").getUnclippedBoundsInRoot().top)
+    }
+
+    @Test
+    fun scrollToItemWithNegativeOffset_reverseLayout() {
+        val containerSizePx = itemSizePx * 3
+        testScroll(reverseLayout = true, scrollBlock = { state.scrollToItem(3, -10) }) {
+            assertThat(state.layoutInfo.reverseLayout).isTrue()
+            assertThat(state.anchorItemIndex).isEqualTo(3)
+            assertThat(state.anchorItemScrollOffset).isEqualTo(-10)
+        }
+        assertReverseVisualBounds(index = 3, containerSizePx = containerSizePx)
+    }
+
+    @Test
+    fun scrollToItemWithOffsetLargerThanAvailableSize_reverseLayout() {
+        val containerSizePx = itemSizePx * 3
+        testScroll(
+            reverseLayout = true,
+            scrollBlock = { state.scrollToItem(itemsCount - 1, -10) },
+        ) {
+            assertThat(state.layoutInfo.reverseLayout).isTrue()
+            assertThat(state.anchorItemIndex).isEqualTo(itemsCount - 2)
+            assertThat(state.anchorItemScrollOffset).isEqualTo(0)
+        }
+        assertReverseVisualBounds(index = itemsCount - 2, containerSizePx = containerSizePx)
+    }
+
+    @Test
+    fun scrollToItemWithIndexLargerThanItemsCount_reverseLayout() {
+        val containerSizePx = itemSizePx * 3
+        testScroll(reverseLayout = true, scrollBlock = { state.scrollToItem(itemsCount + 2) }) {
+            assertThat(state.layoutInfo.reverseLayout).isTrue()
+            assertThat(state.anchorItemIndex).isEqualTo(itemsCount - 2)
+        }
+        assertReverseVisualBounds(index = itemsCount - 2, containerSizePx = containerSizePx)
+    }
+
+    @Test
+    fun requestScrollToItem_reverseLayout() {
+        val containerSizePx = itemSizePx * 3
+        testScroll(
+            reverseLayout = true,
+            scrollBlock = {
+                state.requestScrollToItem(4, 15)
+                checkNotNull(state.remeasurement).forceRemeasure()
+            },
+        ) {
+            assertThat(state.layoutInfo.reverseLayout).isTrue()
+            assertThat(state.anchorItemIndex).isEqualTo(4)
+            assertThat(state.anchorItemScrollOffset).isEqualTo(15)
+            assertThat(state.layoutInfo.visibleItems.first { it.index == 4 }.offset)
+                .isEqualTo(itemSizePx - 15)
+        }
+        assertReverseVisualBounds(index = 4, containerSizePx = containerSizePx)
+
+        rule.runOnIdle {
+            state.requestScrollToItem(itemsCount + 2)
+            checkNotNull(state.remeasurement).forceRemeasure()
+        }
+        rule.runOnIdle { assertThat(state.anchorItemIndex).isEqualTo(itemsCount - 2) }
+        assertReverseVisualBounds(index = itemsCount - 2, containerSizePx = containerSizePx)
+    }
+
+    @Test
+    fun animateScrollToItem_reverseLayout_offScreenForwardAndBackwardWithOffset() {
+        val containerSizePx = itemSizePx * 3
+        val viewportCenterPx = containerSizePx / 2
+        setTransformedContent(
+            initialAnchorItemIndex = 2,
+            containerSizePx = containerSizePx,
+            scaleSlope = 0f,
+            reverseLayout = true,
+        )
+
+        val item12Centers = mutableListOf<Int>()
+        runBlocking(
+            Dispatchers.Main +
+                AutoTestFrameClock {
+                    state.layoutInfo.visibleItems
+                        .firstOrNull { it.index == 12 }
+                        ?.let { item12Centers.add(it.offset + it.measuredHeight / 2) }
+                }
+        ) {
+            state.animateScrollToItem(12, 15)
+        }
+        rule.runOnIdle {
+            assertThat(state.anchorItemIndex).isEqualTo(12)
+            assertThat(state.anchorItemScrollOffset).isEqualTo(15)
+            assertThat(item12Centers.size).isAtLeast(2)
+            assertThat(item12Centers).isInOrder(Comparator.reverseOrder<Int>())
+            assertThat(abs(item12Centers.last() - (viewportCenterPx - 15))).isAtMost(1)
+        }
+        assertReverseVisualBounds(index = 12, containerSizePx = containerSizePx)
+        assertThat(rule.onNodeWithTag("item_11").getUnclippedBoundsInRoot().top)
+            .isGreaterThan(rule.onNodeWithTag("item_12").getUnclippedBoundsInRoot().top)
+
+        val item3Centers = mutableListOf<Int>()
+        runBlocking(
+            Dispatchers.Main +
+                AutoTestFrameClock {
+                    state.layoutInfo.visibleItems
+                        .firstOrNull { it.index == 3 }
+                        ?.let { item3Centers.add(it.offset + it.measuredHeight / 2) }
+                }
+        ) {
+            state.animateScrollToItem(3, -15)
+        }
+        rule.runOnIdle {
+            assertThat(state.anchorItemIndex).isEqualTo(3)
+            assertThat(state.anchorItemScrollOffset).isEqualTo(-15)
+            assertThat(item3Centers.size).isAtLeast(2)
+            assertThat(item3Centers).isInOrder()
+            assertThat(abs(item3Centers.last() - (viewportCenterPx + 15))).isAtMost(1)
+        }
+        assertReverseVisualBounds(index = 3, containerSizePx = containerSizePx)
+        assertThat(rule.onNodeWithTag("item_2").getUnclippedBoundsInRoot().top)
+            .isGreaterThan(rule.onNodeWithTag("item_3").getUnclippedBoundsInRoot().top)
+    }
+
+    @Test
+    fun anchorItemScrollProgressAndTransformedHeight_updatesOnDispatchRawDelta_reverseLayout() {
+        val containerSizePx = 200
+        val itemHeightPx = 140
+        rule.setContent {
+            state =
+                rememberTransformingLazyColumnState(
+                    initialAnchorItemIndex = 2,
+                    initialAnchorItemScrollOffset = 0,
+                )
+            with(rule.density) {
+                TransformingLazyColumn(
+                    modifier = Modifier.height(containerSizePx.toDp()).testTag(lazyListTag),
+                    state = state,
+                    reverseLayout = true,
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                ) {
+                    items(10) { index ->
+                        Spacer(
+                            modifier =
+                                Modifier.height(itemHeightPx.toDp())
+                                    .testTag("item_$index")
+                                    .transformedHeight { measuredHeight, scrollProgress ->
+                                        (measuredHeight *
+                                                (0.5f +
+                                                    2f *
+                                                        scrollProgress.topOffsetFraction.coerceIn(
+                                                            0f,
+                                                            0.25f,
+                                                        )))
+                                            .roundToInt()
+                                    }
+                        )
+                    }
+                }
+            }
+        }
+
+        var beforeOffset = 0
+        var beforeProgress = TransformingLazyColumnItemScrollProgress.Unspecified
+        var beforeTransformedHeight = 0
+        rule.runOnIdle {
+            val preScrollItem2 = state.layoutInfo.visibleItems.first { it.index == 2 }
+            beforeOffset = preScrollItem2.offset
+            beforeProgress = preScrollItem2.scrollProgress
+            beforeTransformedHeight = preScrollItem2.transformedHeight
+            state.dispatchRawDelta(10f)
+        }
+
+        rule.runOnIdle {
+            assertThat(state.layoutInfo.reverseLayout).isTrue()
+            assertThat(state.anchorItemIndex).isEqualTo(2)
+            val item2 = state.layoutInfo.visibleItems.first { it.index == 2 }
+            val item3 = state.layoutInfo.visibleItems.first { it.index == 3 }
+            assertThat(abs((item2.offset - beforeOffset) + 10)).isAtMost(1)
+            assertThat(item2.scrollProgress).isNotEqualTo(beforeProgress)
+            assertThat(item2.transformedHeight).isNotEqualTo(beforeTransformedHeight)
+            assertThat(item2.scrollProgress.topOffsetFraction)
+                .isWithin(0.001f)
+                .of(item2.offset.toFloat() / containerSizePx)
+            // Initial centered item 2 sits at offset = (200 - 140) / 2 = 30. Scrolling forward by
+            // 10px shifts offset to 20 -> topOffsetFraction = 20 / 200 = 0.1f ->
+            // scale = 0.5 + 2 * 0.1 = 0.7f -> transformedHeight = round(140 * 0.7) = 98.
+            assertThat(item2.transformedHeight).isEqualTo(98)
+            assertThat(item3.offset).isEqualTo(item2.offset + item2.transformedHeight)
+        }
+
+        assertReverseVisualBounds(index = 2, containerSizePx = containerSizePx)
+        assertThat(rule.onNodeWithTag("item_2").getUnclippedBoundsInRoot().top)
+            .isGreaterThan(rule.onNodeWithTag("item_3").getUnclippedBoundsInRoot().top)
+    }
+
+    private fun assertReverseVisualBounds(index: Int, containerSizePx: Int) {
+        val item = rule.runOnIdle {
+            assertThat(state.layoutInfo.viewportSize.height).isEqualTo(containerSizePx)
+            state.layoutInfo.visibleItems.first { it.index == index }
+        }
+        val listBounds = rule.onNodeWithTag(lazyListTag).getUnclippedBoundsInRoot()
+        val itemBounds = rule.onNodeWithTag("item_$index").getUnclippedBoundsInRoot()
+        val tolerancePx = with(rule.density) { 1.dp.toPx() }
+        val visualTopInListPx = with(rule.density) { (itemBounds.top - listBounds.top).toPx() }
+        val expectedVisualTopPx = (containerSizePx - item.offset - item.transformedHeight).toFloat()
+        assertThat(visualTopInListPx).isWithin(tolerancePx).of(expectedVisualTopPx)
+    }
+
     private fun setTransformedContent(
         initialAnchorItemIndex: Int = -1,
         initialAnchorItemScrollOffset: Int = 0,
@@ -1318,24 +1551,24 @@ class TransformingLazyColumnScrollTest {
                     verticalArrangement = Arrangement.spacedBy(spacingPx.toDp()),
                     reverseLayout = reverseLayout,
                 ) {
-                    items(itemsCount) {
+                    items(itemsCount) { index ->
                         Spacer(
                             modifier =
-                                Modifier.height(itemHeightPx.toDp()).transformedHeight {
-                                    height,
-                                    progress ->
-                                    // Keep a flat unscaled region around the viewport center
-                                    // and shrink items up to 50% near the top/bottom edges,
-                                    // similar to ResponsiveTransformationSpec.
-                                    val centerFraction =
-                                        (progress.topOffsetFraction +
-                                            progress.bottomOffsetFraction) / 2f
-                                    val edgeDist =
-                                        (abs(centerFraction - 0.5f) - flatCenterHalfFraction)
-                                            .coerceAtLeast(0f)
-                                    val scale = (1f - edgeDist * scaleSlope).coerceIn(0.5f, 1f)
-                                    (height * scale).roundToInt().coerceAtLeast(1)
-                                }
+                                Modifier.height(itemHeightPx.toDp())
+                                    .testTag("item_$index")
+                                    .transformedHeight { height, progress ->
+                                        // Keep a flat unscaled region around the viewport center
+                                        // and shrink items up to 50% near the top/bottom edges,
+                                        // similar to ResponsiveTransformationSpec.
+                                        val centerFraction =
+                                            (progress.topOffsetFraction +
+                                                progress.bottomOffsetFraction) / 2f
+                                        val edgeDist =
+                                            (abs(centerFraction - 0.5f) - flatCenterHalfFraction)
+                                                .coerceAtLeast(0f)
+                                        val scale = (1f - edgeDist * scaleSlope).coerceIn(0.5f, 1f)
+                                        (height * scale).roundToInt().coerceAtLeast(1)
+                                    }
                         )
                     }
                 }
@@ -1344,13 +1577,14 @@ class TransformingLazyColumnScrollTest {
     }
 
     @Composable
-    private fun TestContent(spacingDp: Dp, containerSizeDp: Dp) =
+    private fun TestContent(spacingDp: Dp, containerSizeDp: Dp, reverseLayout: Boolean = false) =
         TransformingLazyColumn(
             Modifier.height(containerSizeDp).testTag(lazyListTag),
             state,
+            reverseLayout = reverseLayout,
             verticalArrangement = Arrangement.spacedBy(spacingDp),
         ) {
-            items(itemsCount) { Spacer(modifier = Modifier.height(itemSizeDp)) }
+            items(itemsCount) { Spacer(modifier = Modifier.height(itemSizeDp).testTag("item_$it")) }
         }
 }
 

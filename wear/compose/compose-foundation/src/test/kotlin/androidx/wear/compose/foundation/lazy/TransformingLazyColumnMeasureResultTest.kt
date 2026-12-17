@@ -17,19 +17,12 @@
 package androidx.wear.compose.foundation.lazy
 
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.HorizontalAlignmentLine
-import androidx.compose.ui.layout.MeasureResult
-import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import com.google.common.truth.Truth.assertThat
-import kotlin.coroutines.EmptyCoroutineContext
-import kotlinx.coroutines.CoroutineScope
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -554,54 +547,11 @@ class TransformingLazyColumnMeasureResultTest {
         alignmentLines: Map<AlignmentLine, Int> = emptyMap(),
         onPlaceChildren: () -> Unit = {},
     ): TransformingLazyColumnMeasureResult =
-        TransformingLazyColumnMeasureResult(
-            measureResult =
-                object : MeasureResult {
-                    override val width: Int = width
-                    override val height: Int = height
-                    override val alignmentLines: Map<AlignmentLine, Int> = alignmentLines
-
-                    override fun placeChildren() {
-                        onPlaceChildren()
-                    }
-                },
-            anchorItemKey = 0,
-            anchorItemIndex = 0,
-            anchorItemScrollOffset = 0,
-            lastMeasuredItemHeight = 0,
-            coroutineScope = CoroutineScope(context = EmptyCoroutineContext),
+        createTestMeasureResult(
             visibleItems = visibleItems,
-            positionedItems = visibleItems,
-            totalItemsCount = visibleItems.size,
-            itemSpacing = 0,
-            childConstraints = Constraints(),
-            density = Density(density = 1f),
-            beforeContentPadding = 0,
-            afterContentPadding = 0,
-            canScrollForward = false,
-            canScrollBackward = false,
-            reverseLayout = false,
-            consumedScroll = 0f,
+            width = width,
+            height = height,
+            alignmentLines = alignmentLines,
+            onPlaceChildren = onPlaceChildren,
         )
-
-    private class EmptyPlaceable(
-        width: Int,
-        height: Int,
-        val transformedHeight: (Int, TransformingLazyColumnItemScrollProgress) -> Int,
-    ) : Placeable() {
-        init {
-            measuredSize = IntSize(width = width, height = height)
-        }
-
-        override fun get(alignmentLine: AlignmentLine): Int = AlignmentLine.Unspecified
-
-        override fun placeAt(
-            position: IntOffset,
-            zIndex: Float,
-            layerBlock: (GraphicsLayerScope.() -> Unit)?,
-        ) {}
-
-        override val parentData: Any
-            get() = TransformingLazyColumnParentData(heightProvider = transformedHeight)
-    }
 }

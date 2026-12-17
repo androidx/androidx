@@ -387,6 +387,60 @@ class ResponsiveTransformationSpecTest {
             assertThat(noOpCompositions[0]).isEqualTo(initialNoOp)
         }
     }
+
+    @Test
+    fun rememberTransformationSpec_usesScreenWidthDpNotScreenHeightDp() {
+        var screenWidthDp by mutableIntStateOf(192)
+        var screenHeightDp by mutableIntStateOf(240)
+        lateinit var spec: TransformationSpec
+
+        rule.setContent {
+            val baseConfig = LocalConfiguration.current
+            val config =
+                remember(baseConfig, screenWidthDp, screenHeightDp) {
+                    Configuration(baseConfig).apply {
+                        this.screenWidthDp = screenWidthDp
+                        this.screenHeightDp = screenHeightDp
+                    }
+                }
+            CompositionLocalProvider(
+                LocalConfiguration provides config,
+                LocalReduceMotion provides false,
+            ) {
+                spec = rememberTransformationSpec()
+            }
+        }
+
+        lateinit var initialSpec: TransformationSpec
+        rule.runOnIdle {
+            initialSpec = spec
+            assertThat((spec as ResponsiveTransformationSpecImpl).screenSize).isEqualTo(192.dp)
+            assertThat((spec as ResponsiveTransformationSpecImpl).minElementHeightFraction)
+                .isEqualTo(
+                    (ResponsiveTransformationSpec.smallScreen() as ResponsiveTransformationSpecImpl)
+                        .minElementHeightFraction
+                )
+            // Changing only screenHeightDp must not change the resolved spec.
+            screenHeightDp = 280
+        }
+
+        rule.runOnIdle {
+            assertThat(spec).isSameInstanceAs(initialSpec)
+            assertThat((spec as ResponsiveTransformationSpecImpl).screenSize).isEqualTo(192.dp)
+            // Swapping width & height (240 x 192) must follow screenWidthDp = 240.dp.
+            screenWidthDp = 240
+            screenHeightDp = 192
+        }
+
+        rule.runOnIdle {
+            assertThat((spec as ResponsiveTransformationSpecImpl).screenSize).isEqualTo(240.dp)
+            assertThat((spec as ResponsiveTransformationSpecImpl).minElementHeightFraction)
+                .isEqualTo(
+                    (ResponsiveTransformationSpec.largeScreen() as ResponsiveTransformationSpecImpl)
+                        .minElementHeightFraction
+                )
+        }
+    }
 }
 
 @Composable
