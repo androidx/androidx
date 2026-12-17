@@ -40,6 +40,7 @@ import android.os.Build;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
+import android.system.StructStat;
 import android.util.Log;
 import android.util.Pair;
 
@@ -3221,6 +3222,7 @@ public class ExifInterface {
     private static final int IFD_FORMAT_IFD = 13;
 
     private static final int SKIP_BUFFER_SIZE = 8192;
+    private static final int UNKNOWN_LENGTH_READ_CHUNK_SIZE = 64 * 1024;
 
     // Names for the data formats for debugging purpose.
     private static final String[] IFD_FORMAT_NAMES = new String[] {
@@ -4121,7 +4123,7 @@ public class ExifInterface {
     private boolean mIsExifDataOnly;
     @SuppressWarnings("unchecked")
     private final HashMap<String, ExifAttribute>[] mAttributes = new HashMap[EXIF_TAGS.length];
-    private Set<Integer> mAttributesOffsets = new HashSet<>(EXIF_TAGS.length);
+    private Set<Long> mAttributesOffsets = new HashSet<>(EXIF_TAGS.length);
     private ByteOrder mExifByteOrder = BIG_ENDIAN;
     private boolean mHasThumbnail;
     private boolean mHasThumbnailStrips;
@@ -5083,9 +5085,9 @@ public class ExifInterface {
                 if (mMimeType == IMAGE_TYPE_JPEG) {
                     saveJpegAttributes(bufferedIn, bufferedOut);
                 } else if (mMimeType == IMAGE_TYPE_PNG) {
-                    savePngAttributes(bufferedIn, bufferedOut);
+                    savePngAttributes(bufferedIn, bufferedOut, tempFile.length());
                 } else if (mMimeType == IMAGE_TYPE_WEBP) {
-                    saveWebpAttributes(bufferedIn, bufferedOut);
+                    saveWebpAttributes(bufferedIn, bufferedOut, tempFile.length());
                 }
                 if (Build.VERSION.SDK_INT < 26) {
                     // On API 24-25, FilterOutputStream.close() swallows IOExceptions thrown by
@@ -5182,9 +5184,18 @@ public class ExifInterface {
             return mThumbnailBytes;
         }
 
+        if (mThumbnailLength <= 0) {
+            return null;
+        }
+        long totalOffset = (long) mThumbnailOffset + mOffsetToExifData;
+        if (totalOffset < 0) {
+            return null;
+        }
+
         // Read the thumbnail.
         InputStream in = null;
         FileDescriptor newFileDescriptor = null;
+        long sourceLength = ByteOrderedDataInputStream.LENGTH_UNSET;
         try {
             if (mAssetInputStream != null) {
                 in = mAssetInputStream;
@@ -5195,11 +5206,26 @@ public class ExifInterface {
                     return null;
                 }
             } else if (mFilename != null) {
-                in = new FileInputStream(mFilename);
+                File file = new File(mFilename);
+                in = new FileInputStream(file);
+                if (file.isFile()) {
+                    long fileLength = file.length();
+                    if (fileLength > 0) {
+                        sourceLength = fileLength;
+                    }
+                }
             } else {
                 newFileDescriptor = Os.dup(mSeekableFileDescriptor);
                 Os.lseek(newFileDescriptor, /* offset= */ 0, /* whence= */ OsConstants.SEEK_SET);
                 in = new FileInputStream(newFileDescriptor);
+                try {
+                    StructStat stat = Os.fstat(newFileDescriptor);
+                    if (OsConstants.S_ISREG(stat.st_mode) && stat.st_size > 0) {
+                        sourceLength = stat.st_size;
+                    }
+                } catch (ErrnoException | RuntimeException ignored) {
+                    // Leave LENGTH_UNSET on non-Android JVMs or non-regular descriptors.
+                }
             }
             if (in == null) {
                 // Should not be reached this.
@@ -5207,10 +5233,11 @@ public class ExifInterface {
             }
 
             ByteOrderedDataInputStream inputStream = new ByteOrderedDataInputStream(in);
-            inputStream.skipFully(mThumbnailOffset + mOffsetToExifData);
-            // TODO: Need to handle potential OutOfMemoryError
-            byte[] buffer = new byte[mThumbnailLength];
-            inputStream.readFully(buffer);
+            if (sourceLength >= 0) {
+                inputStream.setLength(sourceLength);
+            }
+            inputStream.skipFully(totalOffset);
+            byte[] buffer = readExactBytes(inputStream, mThumbnailLength);
             mThumbnailBytes = buffer;
             return buffer;
         } catch (Exception e) {
@@ -5235,9 +5262,12 @@ public class ExifInterface {
         } else if (mThumbnailBytes == null) {
             mThumbnailBytes = getThumbnailBytes();
         }
+        if (mThumbnailBytes == null) {
+            return null;
+        }
 
         if (mThumbnailCompression == DATA_JPEG || mThumbnailCompression == DATA_JPEG_COMPRESSED) {
-            return BitmapFactory.decodeByteArray(mThumbnailBytes, 0, mThumbnailLength);
+            return BitmapFactory.decodeByteArray(mThumbnailBytes, 0, mThumbnailBytes.length);
         } else if (mThumbnailCompression == DATA_UNCOMPRESSED) {
             int[] rgbValues = new int[mThumbnailBytes.length / 3];
             byte alpha = (byte) 0xff000000;
@@ -5296,7 +5326,9 @@ public class ExifInterface {
             if (mHasThumbnailStrips && !mAreThumbnailStripsConsecutive) {
                 return null;
             }
-            return new long[] { mThumbnailOffset + mOffsetToExifData, mThumbnailLength };
+            return new long[] {
+                (long) mThumbnailOffset + mOffsetToExifData, mThumbnailLength
+            };
         }
         return null;
     }
@@ -5982,9 +6014,13 @@ public class ExifInterface {
                         final byte[] value = Arrays.copyOfRange(bytes, IDENTIFIER_EXIF_APP1.length,
                                 bytes.length);
                         // Save offset to EXIF data for handling thumbnail and attribute offsets.
-                        mOffsetToExifData = offsetToJpeg
+                        long exifOffset = (long) offsetToJpeg
                                 + /* offset to EXIF from JPEG start */ start
                                 + IDENTIFIER_EXIF_APP1.length;
+                        if (exifOffset < 0 || exifOffset > Integer.MAX_VALUE) {
+                            throw new IOException("Invalid EXIF offset: " + exifOffset);
+                        }
+                        mOffsetToExifData = (int) exifOffset;
                         readExifSegment(value, imageType);
 
                         setThumbnailData(new ByteOrderedDataInputStream(value));
@@ -6116,16 +6152,23 @@ public class ExifInterface {
         int jpegLength = ByteBuffer.wrap(jpegLengthBytes).getInt();
         int cfaHeaderOffset = ByteBuffer.wrap(cfaHeaderOffsetBytes).getInt();
 
-        byte[] jpegBytes = new byte[jpegLength];
-        in.skipFully(offsetToJpeg - in.position());
-        in.readFully(jpegBytes);
+        long bytesToJpeg = (long) offsetToJpeg - in.position();
+        if (bytesToJpeg < 0) {
+            throw new IOException("Invalid RAF JPEG offset: " + offsetToJpeg);
+        }
+        in.skipFully(bytesToJpeg);
+        byte[] jpegBytes = readExactBytes(in, jpegLength);
 
         // Retrieve JPEG image metadata
         ByteOrderedDataInputStream jpegInputStream = new ByteOrderedDataInputStream(jpegBytes);
         getJpegAttributes(jpegInputStream, offsetToJpeg, IFD_TYPE_PREVIEW);
 
         // Skip to CFA header offset.
-        in.skipFully(cfaHeaderOffset - in.position());
+        long bytesToCfa = (long) cfaHeaderOffset - in.position();
+        if (bytesToCfa < 0) {
+            throw new IOException("Invalid RAF CFA header offset: " + cfaHeaderOffset);
+        }
+        in.skipFully(bytesToCfa);
 
         // Retrieve primary image length/width values, if TAG_RAF_IMAGE_SIZE exists
         in.setByteOrder(BIG_ENDIAN);
@@ -6285,10 +6328,11 @@ public class ExifInterface {
                 }
 
                 if (exifOffsetStr != null && exifLengthStr != null) {
-                    int offset = Integer.parseInt(exifOffsetStr);
-                    int length = Integer.parseInt(exifLengthStr);
-                    if (length <= 6) {
-                        throw new IOException("Invalid exif length");
+                    long offset = Long.parseLong(exifOffsetStr);
+                    long length = Long.parseLong(exifLengthStr);
+                    if (offset < 0 || offset > Integer.MAX_VALUE - 6
+                            || length <= 6 || length > Integer.MAX_VALUE) {
+                        throw new IOException("Invalid exif offset or length");
                     }
                     in.seek(offset);
                     byte[] identifier = new byte[6];
@@ -6299,11 +6343,9 @@ public class ExifInterface {
                         throw new IOException("Invalid identifier");
                     }
 
-                    // TODO: Need to handle potential OutOfMemoryError
-                    byte[] bytes = new byte[length];
-                    in.readFully(bytes);
+                    byte[] bytes = readExactBytes(in, (int) length);
                     // Save offset to EXIF data for handling thumbnail and attribute offsets.
-                    mOffsetToExifData = offset;
+                    mOffsetToExifData = (int) offset;
                     readExifSegment(bytes, IFD_TYPE_PRIMARY);
                 }
 
@@ -6312,11 +6354,13 @@ public class ExifInterface {
                 String xmpLengthStr = retriever.extractMetadata(
                         MediaMetadataRetriever.METADATA_KEY_XMP_LENGTH);
                 if (xmpOffsetStr != null && xmpLengthStr != null) {
-                    int offset = Integer.parseInt(xmpOffsetStr);
-                    int length = Integer.parseInt(xmpLengthStr);
+                    long offset = Long.parseLong(xmpOffsetStr);
+                    long length = Long.parseLong(xmpLengthStr);
+                    if (offset < 0 || length < 0 || length > Integer.MAX_VALUE) {
+                        throw new IOException("Invalid xmp offset or length");
+                    }
                     in.seek(offset);
-                    byte[] xmpBytes = new byte[length];
-                    in.readFully(xmpBytes);
+                    byte[] xmpBytes = readExactBytes(in, (int) length);
                     mXmpFromSeparateMarker =
                             new ExifAttribute(IFD_FORMAT_BYTE, xmpBytes.length, offset, xmpBytes);
                     mFileOnDiskContainsSeparateXmpMarker = true;
@@ -6345,7 +6389,12 @@ public class ExifInterface {
     private boolean getStandaloneAttributes(SeekableByteOrderedDataInputStream in)
             throws IOException {
         byte[] signatureCheckBytes = new byte[IDENTIFIER_EXIF_APP1.length];
-        in.readFully(signatureCheckBytes);
+        try {
+            in.readFully(signatureCheckBytes);
+        } catch (EOFException e) {
+            Log.w(TAG, "Given data is not EXIF-only.");
+            return false;
+        }
         if (!Arrays.equals(signatureCheckBytes, IDENTIFIER_EXIF_APP1)) {
             Log.w(TAG, "Given data is not EXIF-only.");
             return false;
@@ -6489,7 +6538,7 @@ public class ExifInterface {
         // 2.1. Integers and byte order
         in.setByteOrder(BIG_ENDIAN);
 
-        int startPosition = in.position();
+        long startPosition = in.position();
 
         // Skip the signature bytes
         in.skipFully(PNG_SIGNATURE.length);
@@ -6509,8 +6558,11 @@ public class ExifInterface {
             boolean foundXmpItxt = false;
             while (!foundExif || !foundXmpItxt) {
                 int length = in.readInt();
+                if (length < 0) {
+                    throw new IOException("Encountered invalid PNG chunk length: " + length);
+                }
                 int type = in.readInt();
-                int startOfNextChunk = in.position() + length + PNG_CHUNK_CRC_BYTE_LENGTH;
+                long startOfNextChunk = in.position() + length + PNG_CHUNK_CRC_BYTE_LENGTH;
 
                 // The first chunk must be the IHDR chunk
                 if (in.position() - startPosition == 16 && type != PNG_CHUNK_TYPE_IHDR) {
@@ -6524,11 +6576,14 @@ public class ExifInterface {
                     break;
                 } else if (type == PNG_CHUNK_TYPE_EXIF && !foundExif) {
                     // Save offset to EXIF data for handling thumbnail and attribute offsets.
-                    mOffsetToExifData = in.position() - startPosition;
+                    long exifOffset = in.position() - startPosition;
+                    if (exifOffset > Integer.MAX_VALUE) {
+                        throw new IOException(
+                                "PNG EXIF chunk offset exceeds Integer.MAX_VALUE: " + exifOffset);
+                    }
+                    mOffsetToExifData = (int) exifOffset;
 
-                    // TODO: Need to handle potential OutOfMemoryError
-                    byte[] data = new byte[length];
-                    in.readFully(data);
+                    byte[] data = readExactBytes(in, length);
 
                     // Compare CRC values for potential data corruption.
                     int dataCrcValue = in.readInt();
@@ -6557,10 +6612,9 @@ public class ExifInterface {
                     byte[] keyword = new byte[PNG_ITXT_XMP_KEYWORD.length];
                     in.readFully(keyword);
                     if (Arrays.equals(keyword, PNG_ITXT_XMP_KEYWORD)) {
-                        int xmpDataOffset = in.position() - startPosition;
+                        long xmpDataOffset = in.position() - startPosition;
                         int xmpLength = length - keyword.length;
-                        byte[] xmpData = new byte[xmpLength];
-                        in.readFully(xmpData);
+                        byte[] xmpData = readExactBytes(in, xmpLength);
                         mXmpFromSeparateMarker =
                                 new ExifAttribute(
                                         IFD_FORMAT_BYTE, xmpLength, xmpDataOffset, xmpData);
@@ -6568,7 +6622,11 @@ public class ExifInterface {
                     }
                 }
                 // Skip to next chunk
-                in.skipFully(startOfNextChunk - in.position());
+                long bytesToSkip = startOfNextChunk - in.position();
+                if (bytesToSkip < 0) {
+                    throw new IOException("Invalid PNG chunk skip: " + bytesToSkip);
+                }
+                in.skipFully(bytesToSkip);
             }
             mFileOnDiskContainsSeparateXmpMarker = foundXmpItxt;
         } catch (EOFException e) {
@@ -6596,7 +6654,7 @@ public class ExifInterface {
         // See Section "Terminology & Basics"
         in.setByteOrder(LITTLE_ENDIAN);
 
-        int startPosition = in.position();
+        long startPosition = in.position();
 
         in.skipFully(WEBP_SIGNATURE_1.length);
         // File size corresponds to the size of the entire file from offset 8.
@@ -6626,17 +6684,18 @@ public class ExifInterface {
                 in.readFully(code);
 
                 int chunkSize = in.readInt();
+                long currentOffset = in.position() - startPosition;
                 int paddedChunkSize =
-                        getPaddedWebpChunkSize(chunkSize, in.position() - startPosition, fileSize);
-                int chunkPayloadStart = in.position();
+                        getPaddedWebpChunkSize(chunkSize, currentOffset, fileSize);
+                long chunkPayloadStart = in.position();
 
                 if (Arrays.equals(WEBP_CHUNK_TYPE_EXIF, code) && !foundExif) {
                     // Save offset to Exif data for handling thumbnail and attribute offsets.
-                    mOffsetToExifData = in.position() - startPosition;
+                    // getPaddedWebpChunkSize() ensures currentOffset + paddedChunkSize <= fileSize
+                    // (<= Integer.MAX_VALUE), so the offset fits in int even after skipping APP1.
+                    mOffsetToExifData = (int) currentOffset;
 
-                    // TODO: Need to handle potential OutOfMemoryError
-                    byte[] payload = new byte[chunkSize];
-                    in.readFully(payload);
+                    byte[] payload = readExactBytes(in, chunkSize);
 
                     // Skip a JPEG APP1 marker that some image libraries incorrectly include in the
                     // Exif data in WebP images (e.g.
@@ -6653,18 +6712,20 @@ public class ExifInterface {
                     setThumbnailData(new ByteOrderedDataInputStream(payload));
                     foundExif = true;
                 } else if (Arrays.equals(WEBP_CHUNK_TYPE_XMP, code) && !foundXmp) {
-                    int xmpDataOffset = in.position() - startPosition;
-                    byte[] payload = new byte[chunkSize];
-                    in.readFully(payload);
+                    byte[] payload = readExactBytes(in, chunkSize);
                     mXmpFromSeparateMarker =
                             new ExifAttribute(
-                                    IFD_FORMAT_BYTE, payload.length, xmpDataOffset, payload);
+                                    IFD_FORMAT_BYTE, payload.length, currentOffset, payload);
                     mFileOnDiskContainsSeparateXmpMarker = true;
                     foundXmp = true;
                 }
 
                 // Skip to next chunk
-                in.skipFully(paddedChunkSize - (in.position() - chunkPayloadStart));
+                long bytesToSkip = paddedChunkSize - (in.position() - chunkPayloadStart);
+                if (bytesToSkip < 0) {
+                    throw new IOException("Invalid WebP chunk skip: " + bytesToSkip);
+                }
+                in.skipFully(bytesToSkip);
             }
         } catch (EOFException e) {
             // Should not reach here. Will only reach here if the file is corrupted or
@@ -6791,13 +6852,15 @@ public class ExifInterface {
         }
     }
 
-    private void savePngAttributes(InputStream inputStream, OutputStream outputStream)
+    private void savePngAttributes(
+            InputStream inputStream, OutputStream outputStream, long inputLength)
             throws IOException {
         if (DEBUG) {
             Log.d(TAG, "savePngAttributes starting with (inputStream: " + inputStream
                     + ", outputStream: " + outputStream + ")");
         }
         ByteOrderedDataInputStream dataInputStream = new ByteOrderedDataInputStream(inputStream);
+        dataInputStream.setLength(inputLength);
         ByteOrderedDataOutputStream dataOutputStream =
                 new ByteOrderedDataOutputStream(outputStream, BIG_ENDIAN);
 
@@ -6811,6 +6874,9 @@ public class ExifInterface {
                 mXmpFromSeparateMarker != null || mFileOnDiskContainsSeparateXmpMarker;
         while (needToWriteExif || needToHandleXmpChunk) {
             int chunkLength = dataInputStream.readInt();
+            if (chunkLength < 0 || chunkLength > Integer.MAX_VALUE - PNG_CHUNK_CRC_BYTE_LENGTH) {
+                throw new IOException("Encountered invalid PNG chunk length: " + chunkLength);
+            }
             int chunkType = dataInputStream.readInt();
             if (chunkType == PNG_CHUNK_TYPE_IHDR) {
                 dataOutputStream.writeInt(chunkLength);
@@ -6922,7 +6988,8 @@ public class ExifInterface {
     //     "EXIF" and "XMP " chunks after the "VP8 "/"VP8L" chunk.
     //
     // See https://developers.google.com/speed/webp/docs/riff_container for more details.
-    private void saveWebpAttributes(InputStream inputStream, OutputStream outputStream)
+    private void saveWebpAttributes(
+            InputStream inputStream, OutputStream outputStream, long inputLength)
             throws IOException {
         if (DEBUG) {
             Log.d(TAG, "saveWebpAttributes starting with (inputStream: " + inputStream
@@ -6930,6 +6997,7 @@ public class ExifInterface {
         }
         ByteOrderedDataInputStream totalInputStream =
                 new ByteOrderedDataInputStream(inputStream, LITTLE_ENDIAN);
+        totalInputStream.setLength(inputLength);
 
         // WebP signature
         totalInputStream.skipFully(WEBP_SIGNATURE_1.length);
@@ -7215,14 +7283,14 @@ public class ExifInterface {
         copy(inputStream, outputStream, paddedSize);
     }
 
-    private static int getPaddedWebpChunkSize(int chunkSize, int currentOffset, int fileSize)
+    private static int getPaddedWebpChunkSize(int chunkSize, long currentOffset, int fileSize)
             throws IOException {
         if (chunkSize < 0 || chunkSize == Integer.MAX_VALUE) {
             throw new IOException("Encountered WebP file with invalid chunk size");
         }
         // WebP files have a single padding byte at the end if the chunk size is odd.
         int paddedChunkSize = (chunkSize % 2 == 1) ? chunkSize + 1 : chunkSize;
-        if (currentOffset < 0 || (long) currentOffset + paddedChunkSize > fileSize) {
+        if (currentOffset < 0 || currentOffset + paddedChunkSize > fileSize) {
             throw new IOException("Encountered WebP file with invalid chunk size");
         }
         return paddedChunkSize;
@@ -7385,6 +7453,7 @@ public class ExifInterface {
                 if (DEBUG) {
                     Log.d(TAG, "seek to data offset: " + offset);
                 }
+                dataInputStream.seek(offset);
                 if (mMimeType == IMAGE_TYPE_ORF) {
                     if (TAG_MAKER_NOTE.equals(tag.name)) {
                         // Save offset value for reading thumbnail
@@ -7409,7 +7478,6 @@ public class ExifInterface {
                                 jpegInterchangeFormatLengthAttribute);
                     }
                 }
-                dataInputStream.seek(offset);
             }
 
             // Recursively parse IFD when a IFD pointer tag appears.
@@ -7449,12 +7517,13 @@ public class ExifInterface {
                 }
 
                 // Check if the next IFD offset
-                // 1. Is a non-negative value (within the length of the input, if known), and
+                // 1. Is within valid seekable range (and within input length, if known), and
                 // 2. Does not point to a previously read IFD.
                 if (offset > 0L
+                        && offset <= Integer.MAX_VALUE
                         && (dataInputStream.length() == ByteOrderedDataInputStream.LENGTH_UNSET
                                 || offset < dataInputStream.length())) {
-                    if (!mAttributesOffsets.contains((int) offset)) {
+                    if (!mAttributesOffsets.contains(offset)) {
                         dataInputStream.seek(offset);
                         readImageFileDirectory(dataInputStream, nextIfdType);
                     } else {
@@ -7478,9 +7547,8 @@ public class ExifInterface {
                 continue;
             }
 
-            final int bytesOffset = dataInputStream.position() + mOffsetToExifData;
-            final byte[] bytes = new byte[(int) byteCount];
-            dataInputStream.readFully(bytes);
+            final long bytesOffset = dataInputStream.position() + mOffsetToExifData;
+            final byte[] bytes = readExactBytes(dataInputStream, (int) byteCount);
             ExifAttribute attribute = new ExifAttribute(dataFormat, numberOfComponents,
                     bytesOffset, bytes);
             mAttributes[ifdType].put(tag.name, attribute);
@@ -7508,7 +7576,7 @@ public class ExifInterface {
             }
         }
 
-        int nextIfdOffset = dataInputStream.readInt();
+        long nextIfdOffset = dataInputStream.readInt();
         if (DEBUG) {
             Log.d(TAG, String.format("nextIfdOffset: %d", nextIfdOffset));
         }
@@ -7566,11 +7634,22 @@ public class ExifInterface {
                         jpegInterchangeFormatLengthAttribute.getIntValue(mExifByteOrder);
 
                 // Searches for SOF marker in JPEG data and updates IMAGE_LENGTH & IMAGE_WIDTH tags
-                in.seek(jpegInterchangeFormat);
-                byte[] jpegBytes = new byte[jpegInterchangeFormatLength];
-                in.readFully(jpegBytes);
-                getJpegAttributes(new ByteOrderedDataInputStream(jpegBytes), jpegInterchangeFormat,
-                        imageType);
+                if (jpegInterchangeFormat >= 0 && jpegInterchangeFormatLength > 0) {
+                    byte[] jpegBytes;
+                    try {
+                        in.seek(jpegInterchangeFormat);
+                        jpegBytes = readExactBytes(in, jpegInterchangeFormatLength);
+                    } catch (EOFException e) {
+                        if (DEBUG) {
+                            Log.d(TAG, "Skip JPEG size probe due to truncated data: offset="
+                                    + jpegInterchangeFormat + ", length="
+                                    + jpegInterchangeFormatLength);
+                        }
+                        return;
+                    }
+                    getJpegAttributes(new ByteOrderedDataInputStream(jpegBytes),
+                            jpegInterchangeFormat, imageType);
+                }
             }
         }
     }
@@ -7613,26 +7692,46 @@ public class ExifInterface {
                 thumbnailData.get(TAG_JPEG_INTERCHANGE_FORMAT_LENGTH);
         if (jpegInterchangeFormatAttribute != null
                 && jpegInterchangeFormatLengthAttribute != null) {
-            int thumbnailOffset = jpegInterchangeFormatAttribute.getIntValue(mExifByteOrder);
+            long thumbnailOffset =
+                    jpegInterchangeFormatAttribute.getIntValue(mExifByteOrder) & 0xFFFFFFFFL;
             int thumbnailLength = jpegInterchangeFormatLengthAttribute.getIntValue(mExifByteOrder);
 
             if (mMimeType == IMAGE_TYPE_ORF) {
-                // Update offset value since RAF files have IFD data preceding MakerNote data.
+                // Update offset value since ORF MakerNote IFD offsets are relative to MakerNote.
                 thumbnailOffset += mOrfMakerNoteOffset;
             }
 
-            if (thumbnailOffset > 0 && thumbnailLength > 0) {
-                mHasThumbnail = true;
+            if (thumbnailOffset > 0 && thumbnailOffset <= Integer.MAX_VALUE
+                    && thumbnailLength > 0) {
+                long sourceLength = in.length();
+                if (sourceLength != ByteOrderedDataInputStream.LENGTH_UNSET) {
+                    long remaining = sourceLength - in.position();
+                    if (thumbnailOffset + thumbnailLength > remaining) {
+                        if (DEBUG) {
+                            Log.d(TAG, "Skip thumbnail since offset+length exceeds remaining "
+                                    + "bytes: offset=" + thumbnailOffset + ", length="
+                                    + thumbnailLength + ", remaining=" + remaining
+                                    + ", sourceLength=" + sourceLength);
+                        }
+                        return;
+                    }
+                }
                 if (mFilename == null && mAssetInputStream == null
                         && mSeekableFileDescriptor == null) {
-                    // TODO: Need to handle potential OutOfMemoryError
                     // Save the thumbnail in memory if the input doesn't support reading again.
-                    byte[] thumbnailBytes = new byte[thumbnailLength];
-                    in.skipFully(thumbnailOffset);
-                    in.readFully(thumbnailBytes);
-                    mThumbnailBytes = thumbnailBytes;
+                    try {
+                        in.skipFully(thumbnailOffset);
+                        mThumbnailBytes = readExactBytes(in, thumbnailLength);
+                    } catch (EOFException e) {
+                        if (DEBUG) {
+                            Log.d(TAG, "Skip truncated thumbnail: offset=" + thumbnailOffset
+                                    + ", length=" + thumbnailLength);
+                        }
+                        return;
+                    }
                 }
-                mThumbnailOffset = thumbnailOffset;
+                mHasThumbnail = true;
+                mThumbnailOffset = (int) thumbnailOffset;
                 mThumbnailLength = thumbnailLength;
             }
             if (DEBUG) {
@@ -7669,63 +7768,154 @@ public class ExifInterface {
                 return;
             }
 
+            long sourceLength = in.length();
+            long remainingSource = sourceLength != ByteOrderedDataInputStream.LENGTH_UNSET
+                    ? sourceLength - in.position()
+                    : Long.MAX_VALUE;
             long totalStripByteCount = 0;
-            for (long byteCount : stripByteCounts) {
+            long previousEnd = 0;
+            for (int i = 0; i < stripByteCounts.length; i++) {
+                long offset = stripOffsets[i];
+                long byteCount = stripByteCounts[i];
+                if (offset < previousEnd || offset > Integer.MAX_VALUE
+                        || byteCount < 0 || byteCount > Integer.MAX_VALUE) {
+                    if (DEBUG) {
+                        Log.d(TAG, "Invalid thumbnail strip offset or byteCount at index=" + i
+                                + ": offset=" + offset + ", byteCount=" + byteCount);
+                    }
+                    return;
+                }
+                if (sourceLength != ByteOrderedDataInputStream.LENGTH_UNSET
+                        && offset + byteCount > remainingSource) {
+                    if (DEBUG) {
+                        Log.d(TAG, "Thumbnail strip exceeds source length at index=" + i
+                                + ": offset=" + offset + ", byteCount=" + byteCount
+                                + ", remaining=" + remainingSource);
+                    }
+                    return;
+                }
+                previousEnd = offset + byteCount;
                 totalStripByteCount += byteCount;
+                if (totalStripByteCount > Integer.MAX_VALUE) {
+                    if (DEBUG) {
+                        Log.d(TAG, "totalStripByteCount exceeds Integer.MAX_VALUE: "
+                                + totalStripByteCount);
+                    }
+                    return;
+                }
+            }
+            if (totalStripByteCount == 0) {
+                return;
             }
 
-            // TODO: Need to handle potential OutOfMemoryError
-            // Set thumbnail byte array data for non-consecutive strip bytes
-            byte[] totalStripBytes = new byte[(int) totalStripByteCount];
+            boolean useIncrementalCollection =
+                    sourceLength == ByteOrderedDataInputStream.LENGTH_UNSET
+                            && totalStripByteCount > UNKNOWN_LENGTH_READ_CHUNK_SIZE;
+            byte[] totalStripBytes =
+                    useIncrementalCollection ? null : new byte[(int) totalStripByteCount];
+            ByteArrayOutputStream stripOut =
+                    useIncrementalCollection
+                            ? new ByteArrayOutputStream(UNKNOWN_LENGTH_READ_CHUNK_SIZE)
+                            : null;
+            byte[] stripChunk =
+                    useIncrementalCollection ? new byte[UNKNOWN_LENGTH_READ_CHUNK_SIZE] : null;
 
-            int bytesRead = 0;
+            long bytesRead = 0;
             int bytesAdded = 0;
-            mHasThumbnail = mHasThumbnailStrips = mAreThumbnailStripsConsecutive = true;
+            boolean areStripsConsecutive = true;
             for (int i = 0; i < stripOffsets.length; i++) {
-                int stripOffset = (int) stripOffsets[i];
+                long stripOffset = stripOffsets[i];
                 int stripByteCount = (int) stripByteCounts[i];
 
                 // Check if strips are consecutive
-                // TODO: Add test for non-consecutive thumbnail image
                 if (i < stripOffsets.length - 1
                         && stripOffset + stripByteCount != stripOffsets[i + 1]) {
-                    mAreThumbnailStripsConsecutive = false;
+                    areStripsConsecutive = false;
                 }
 
                 // Skip to offset
-                int bytesToSkip = stripOffset - bytesRead;
+                long bytesToSkip = stripOffset - bytesRead;
                 if (bytesToSkip < 0) {
-                    Log.d(TAG, "Invalid strip offset value");
+                    if (DEBUG) {
+                        Log.d(TAG, "Invalid strip offset value: " + stripOffset);
+                    }
                     return;
                 }
                 try {
                     in.skipFully(bytesToSkip);
                 } catch (EOFException e) {
-                    Log.d(TAG, "Failed to skip " + bytesToSkip + " bytes.");
+                    if (DEBUG) {
+                        Log.d(TAG, "Failed to skip " + bytesToSkip
+                                + " bytes for thumbnail strip.");
+                    }
                     return;
                 }
                 bytesRead += bytesToSkip;
-                // TODO: Need to handle potential OutOfMemoryError
-                byte[] stripBytes = new byte[stripByteCount];
                 try {
-                    in.readFully(stripBytes);
+                    if (useIncrementalCollection) {
+                        copyExactBytes(in, stripByteCount, stripOut, stripChunk);
+                    } else {
+                        in.readFully(totalStripBytes, bytesAdded, stripByteCount);
+                        bytesAdded += stripByteCount;
+                    }
                 } catch (EOFException e) {
-                    Log.d(TAG, "Failed to read " + stripByteCount + " bytes.");
+                    if (DEBUG) {
+                        Log.d(TAG, "Failed to read " + stripByteCount
+                                + " bytes for thumbnail strip.");
+                    }
                     return;
                 }
                 bytesRead += stripByteCount;
-
-                // Add bytes to array
-                System.arraycopy(stripBytes, 0, totalStripBytes, bytesAdded,
-                        stripBytes.length);
-                bytesAdded += stripBytes.length;
             }
-            mThumbnailBytes = totalStripBytes;
+            mHasThumbnail = mHasThumbnailStrips = true;
+            mAreThumbnailStripsConsecutive = areStripsConsecutive;
+            mThumbnailBytes = useIncrementalCollection ? stripOut.toByteArray() : totalStripBytes;
 
             if (mAreThumbnailStripsConsecutive) {
                 mThumbnailOffset = (int) stripOffsets[0];
-                mThumbnailLength = totalStripBytes.length;
+                mThumbnailLength = mThumbnailBytes.length;
             }
+        }
+    }
+
+    private static byte[] readExactBytes(ByteOrderedDataInputStream in, int length)
+            throws IOException {
+        if (length < 0) {
+            throw new IOException("Invalid negative byte count: " + length);
+        }
+        long sourceLength = in.length();
+        if (sourceLength != ByteOrderedDataInputStream.LENGTH_UNSET) {
+            long remaining = sourceLength - in.position();
+            if (length > remaining) {
+                throw new EOFException("Requested " + length + " bytes exceeds remaining "
+                        + remaining + " bytes.");
+            }
+            byte[] bytes = new byte[length];
+            in.readFully(bytes);
+            return bytes;
+        }
+        // When stream length is unknown, read large payloads in chunks so truncated headers hit
+        // EOFException before allocating a multi-megabyte array.
+        if (length <= UNKNOWN_LENGTH_READ_CHUNK_SIZE) {
+            byte[] bytes = new byte[length];
+            in.readFully(bytes);
+            return bytes;
+        }
+        byte[] chunk = new byte[UNKNOWN_LENGTH_READ_CHUNK_SIZE];
+        ByteArrayOutputStream out = new ByteArrayOutputStream(UNKNOWN_LENGTH_READ_CHUNK_SIZE);
+        copyExactBytes(in, length, out, chunk);
+        return out.toByteArray();
+    }
+
+    private static void copyExactBytes(
+            ByteOrderedDataInputStream in, int length, ByteArrayOutputStream out, byte[] chunk)
+            throws IOException {
+        int remaining = length;
+        while (remaining > 0) {
+            int step = Math.min(chunk.length, remaining);
+            in.readFully(chunk, 0, step);
+            out.write(chunk, 0, step);
+            remaining -= step;
         }
     }
 
@@ -7910,6 +8100,14 @@ public class ExifInterface {
      *     dataOutputStream}.
      */
     private int writeExifSegment(ByteOrderedDataOutputStream dataOutputStream) throws IOException {
+        byte[] thumbnailBytes = null;
+        if (mHasThumbnail) {
+            thumbnailBytes = getThumbnailBytes();
+            if (thumbnailBytes == null) {
+                throw new IOException("Failed to read thumbnail bytes");
+            }
+        }
+
         // The following variables are for calculating each IFD tag group size in bytes.
         int[] ifdOffsets = new int[EXIF_TAGS.length];
         int[] ifdDataSizes = new int[EXIF_TAGS.length];
@@ -8134,8 +8332,8 @@ public class ExifInterface {
         }
 
         // Write thumbnail
-        if (mHasThumbnail) {
-            dataOutputStream.write(getThumbnailBytes());
+        if (thumbnailBytes != null) {
+            dataOutputStream.write(thumbnailBytes);
         }
 
         // For WebP files, add a single padding byte at end if chunk size is odd
@@ -8290,7 +8488,8 @@ public class ExifInterface {
 
     // An input stream class that can parse both little and big endian order data and also
     // supports seeking to any position in the stream via mark/reset.
-    private static class SeekableByteOrderedDataInputStream extends ByteOrderedDataInputStream {
+    @VisibleForTesting
+    static class SeekableByteOrderedDataInputStream extends ByteOrderedDataInputStream {
         SeekableByteOrderedDataInputStream(byte[] bytes) throws IOException {
             super(bytes);
             // No need to check if mark is supported here since ByteOrderedDataInputStream will
@@ -8320,26 +8519,30 @@ public class ExifInterface {
          * beginning of the stream).
          */
         public void seek(long position) throws IOException {
+            if (position < 0 || position > Integer.MAX_VALUE) {
+                throw new EOFException("Invalid seek position: " + position);
+            }
             if (mPosition > position) {
-                mPosition = 0;
                 mDataInputStream.reset();
+                mPosition = 0;
             } else {
                 position -= mPosition;
             }
-            skipFully((int) position);
+            skipFully(position);
         }
     }
 
     // An input stream class that can parse both little and big endian order data.
-    private static class ByteOrderedDataInputStream extends InputStream implements DataInput {
+    @VisibleForTesting
+    static class ByteOrderedDataInputStream extends InputStream implements DataInput {
 
-        public static final int LENGTH_UNSET = -1;
+        public static final long LENGTH_UNSET = -1;
         protected final DataInputStream mDataInputStream;
-        protected int mPosition;
+        protected long mPosition;
 
         private ByteOrder mByteOrder;
         private byte[] mSkipBuffer;
-        private int mLength;
+        private long mLength;
 
         ByteOrderedDataInputStream(byte[] bytes) throws IOException {
             this(new ByteArrayInputStream(bytes), BIG_ENDIAN);
@@ -8360,11 +8563,18 @@ public class ExifInterface {
                     : LENGTH_UNSET;
         }
 
+        void setLength(long length) {
+            if (length < 0 && length != LENGTH_UNSET) {
+                throw new IllegalArgumentException("Invalid stream length: " + length);
+            }
+            mLength = length;
+        }
+
         public void setByteOrder(ByteOrder byteOrder) {
             mByteOrder = byteOrder;
         }
 
-        public int position() {
+        public long position() {
             return mPosition;
         }
 
@@ -8374,6 +8584,9 @@ public class ExifInterface {
             int bytesRead = 0;
             while (true) {
                 if (bytesRead == data.length) {
+                    if (data.length > Integer.MAX_VALUE / 2) {
+                        throw new IOException("Stream exceeds maximum supported size");
+                    }
                     data = Arrays.copyOf(data, data.length * 2);
                 }
                 int readResult = mDataInputStream.read(data, bytesRead, data.length - bytesRead);
@@ -8394,21 +8607,27 @@ public class ExifInterface {
 
         @Override
         public int read() throws IOException {
-            ++mPosition;
-            return mDataInputStream.read();
+            int ch = mDataInputStream.read();
+            if (ch >= 0) {
+                ++mPosition;
+            }
+            return ch;
         }
 
         @Override
         public int read(byte[] b, int off, int len) throws IOException {
             int bytesRead = mDataInputStream.read(b, off, len);
-            mPosition += bytesRead;
+            if (bytesRead > 0) {
+                mPosition += bytesRead;
+            }
             return bytesRead;
         }
 
         @Override
         public int readUnsignedByte() throws IOException {
+            int val = mDataInputStream.readUnsignedByte();
             ++mPosition;
-            return mDataInputStream.readUnsignedByte();
+            return val;
         }
 
         @Override
@@ -8419,14 +8638,24 @@ public class ExifInterface {
 
         @Override
         public boolean readBoolean() throws IOException {
+            boolean val = mDataInputStream.readBoolean();
             ++mPosition;
-            return mDataInputStream.readBoolean();
+            return val;
+        }
+
+        private int readOrThrowEof() throws IOException {
+            int ch = read();
+            if (ch < 0) {
+                throw new EOFException();
+            }
+            return ch;
         }
 
         @Override
         public char readChar() throws IOException {
-            mPosition += 2;
-            return mDataInputStream.readChar();
+            int ch1 = readOrThrowEof();
+            int ch2 = readOrThrowEof();
+            return (char) ((ch1 << 8) + ch2);
         }
 
         @Override
@@ -8437,34 +8666,40 @@ public class ExifInterface {
 
         @Override
         public void readFully(byte[] buffer, int offset, int length) throws IOException {
-            mPosition += length;
-            mDataInputStream.readFully(buffer, offset, length);
+            if (length < 0) {
+                throw new IndexOutOfBoundsException("length cannot be negative: " + length);
+            }
+            int totalRead = 0;
+            while (totalRead < length) {
+                int bytesRead =
+                        mDataInputStream.read(buffer, offset + totalRead, length - totalRead);
+                if (bytesRead < 0) {
+                    throw new EOFException();
+                }
+                totalRead += bytesRead;
+                mPosition += bytesRead;
+            }
         }
 
         @Override
         public void readFully(byte[] buffer) throws IOException {
-            mPosition += buffer.length;
-            mDataInputStream.readFully(buffer);
+            readFully(buffer, 0, buffer.length);
         }
 
         @Override
         public byte readByte() throws IOException {
-            ++mPosition;
             int ch = mDataInputStream.read();
             if (ch < 0) {
                 throw new EOFException();
             }
+            ++mPosition;
             return (byte) ch;
         }
 
         @Override
         public short readShort() throws IOException {
-            mPosition += 2;
-            int ch1 = mDataInputStream.read();
-            int ch2 = mDataInputStream.read();
-            if ((ch1 | ch2) < 0) {
-                throw new EOFException();
-            }
+            int ch1 = readOrThrowEof();
+            int ch2 = readOrThrowEof();
             if (mByteOrder == LITTLE_ENDIAN) {
                 return (short) ((ch2 << 8) + ch1);
             } else if (mByteOrder == BIG_ENDIAN) {
@@ -8475,14 +8710,10 @@ public class ExifInterface {
 
         @Override
         public int readInt() throws IOException {
-            mPosition += 4;
-            int ch1 = mDataInputStream.read();
-            int ch2 = mDataInputStream.read();
-            int ch3 = mDataInputStream.read();
-            int ch4 = mDataInputStream.read();
-            if ((ch1 | ch2 | ch3 | ch4) < 0) {
-                throw new EOFException();
-            }
+            int ch1 = readOrThrowEof();
+            int ch2 = readOrThrowEof();
+            int ch3 = readOrThrowEof();
+            int ch4 = readOrThrowEof();
             if (mByteOrder == LITTLE_ENDIAN) {
                 return ((ch4 << 24) + (ch3 << 16) + (ch2 << 8) + ch1);
             } else if (mByteOrder == BIG_ENDIAN) {
@@ -8501,32 +8732,34 @@ public class ExifInterface {
          * the full amount has been skipped or the end of the stream is reached, whichever happens
          * first.
          */
-        public void skipFully(int n) throws IOException {
-            int totalSkipped = 0;
+        public void skipFully(long n) throws IOException {
+            if (n < 0) {
+                throw new IOException("Cannot skip negative number of bytes: " + n);
+            }
+            if (mLength != LENGTH_UNSET && n > mLength - mPosition) {
+                throw new EOFException("Reached EOF while skipping " + n + " bytes.");
+            }
+            long totalSkipped = 0;
             while (totalSkipped < n) {
-                int skipped = (int) mDataInputStream.skip(n - totalSkipped);
+                long skipped = mDataInputStream.skip(n - totalSkipped);
                 if (skipped <= 0) {
                     if (mSkipBuffer == null) {
                         mSkipBuffer = new byte[SKIP_BUFFER_SIZE];
                     }
-                    int bytesToSkip = Math.min(SKIP_BUFFER_SIZE, n - totalSkipped);
+                    int bytesToSkip = (int) Math.min(SKIP_BUFFER_SIZE, n - totalSkipped);
                     if ((skipped = mDataInputStream.read(mSkipBuffer, 0, bytesToSkip)) == -1) {
                         throw new EOFException("Reached EOF while skipping " + n + " bytes.");
                     }
                 }
                 totalSkipped += skipped;
+                mPosition += skipped;
             }
-            mPosition += totalSkipped;
         }
 
         @Override
         public int readUnsignedShort() throws IOException {
-            mPosition += 2;
-            int ch1 = mDataInputStream.read();
-            int ch2 = mDataInputStream.read();
-            if ((ch1 | ch2) < 0) {
-                throw new EOFException();
-            }
+            int ch1 = readOrThrowEof();
+            int ch2 = readOrThrowEof();
             if (mByteOrder == LITTLE_ENDIAN) {
                 return ((ch2 << 8) + ch1);
             } else if (mByteOrder == BIG_ENDIAN) {
@@ -8541,18 +8774,14 @@ public class ExifInterface {
 
         @Override
         public long readLong() throws IOException {
-            mPosition += 8;
-            int ch1 = mDataInputStream.read();
-            int ch2 = mDataInputStream.read();
-            int ch3 = mDataInputStream.read();
-            int ch4 = mDataInputStream.read();
-            int ch5 = mDataInputStream.read();
-            int ch6 = mDataInputStream.read();
-            int ch7 = mDataInputStream.read();
-            int ch8 = mDataInputStream.read();
-            if ((ch1 | ch2 | ch3 | ch4 | ch5 | ch6 | ch7 | ch8) < 0) {
-                throw new EOFException();
-            }
+            int ch1 = readOrThrowEof();
+            int ch2 = readOrThrowEof();
+            int ch3 = readOrThrowEof();
+            int ch4 = readOrThrowEof();
+            int ch5 = readOrThrowEof();
+            int ch6 = readOrThrowEof();
+            int ch7 = readOrThrowEof();
+            int ch8 = readOrThrowEof();
             if (mByteOrder == LITTLE_ENDIAN) {
                 return (((long) ch8 << 56) + ((long) ch7 << 48) + ((long) ch6 << 40)
                         + ((long) ch5 << 32) + ((long) ch4 << 24) + ((long) ch3 << 16)
@@ -8587,7 +8816,7 @@ public class ExifInterface {
 
         /** Return the total length (in bytes) of the underlying stream if known, otherwise
          *  {@link #LENGTH_UNSET}. */
-        public int length() {
+        public long length() {
             return mLength;
         }
     }
