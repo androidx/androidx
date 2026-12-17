@@ -626,6 +626,105 @@ class PendingIntentHandlerApi23Test {
         assertThat(retrievedCred2.credentialJson).isEqualTo(largeJson2)
     }
 
+    @Test
+    fun test_credentialResponse_multipleCredentials_smallFirstLargeTotal_usesResultReceiver() {
+        val intent = Intent()
+        // credentials[0] is written twice by asBundle but still stays under 200 KiB on its own,
+        // so the offload is only triggered by the combined size of all credentials.
+        val byteArrays = listOf(Random.nextBytes(60 * 1024), Random.nextBytes(160 * 1024))
+        val initialResponse = GetCredentialResponse(byteArrays.map(::dataCredential))
+        var receivedIntent: Intent? = null
+        val receiver =
+            object : ResultReceiver(null) {
+                override fun onReceiveResult(resultCode: Int, resultData: Bundle?) {
+                    receivedIntent = resultData?.getParcelable("RESULT_DATA")
+                }
+            }
+
+        setGetCredentialResponse(intent, initialResponse, requestWithReceiver(receiver))
+
+        assertThat(intent.getBooleanExtra(EXTRA_PASS_IT_BY_RESULT_RECEIVER, false)).isTrue()
+        assertThat(PendingIntentHandler.retrieveGetCredentialResponse(intent)).isNull()
+        assertThat(receivedIntent).isNotNull()
+        assertCredentialData(receivedIntent!!, byteArrays)
+    }
+
+    @Test
+    fun test_credentialResponse_singleCredential_mediumPayload_usesResultReceiver() {
+        val intent = Intent()
+        // The credential data is under 200 KiB, but the written response bundle is not.
+        val byteArray = Random.nextBytes(150 * 1024)
+        val initialResponse = GetCredentialResponse(listOf(dataCredential(byteArray)))
+        var receivedIntent: Intent? = null
+        val receiver =
+            object : ResultReceiver(null) {
+                override fun onReceiveResult(resultCode: Int, resultData: Bundle?) {
+                    receivedIntent = resultData?.getParcelable("RESULT_DATA")
+                }
+            }
+
+        setGetCredentialResponse(intent, initialResponse, requestWithReceiver(receiver))
+
+        assertThat(intent.getBooleanExtra(EXTRA_PASS_IT_BY_RESULT_RECEIVER, false)).isTrue()
+        assertThat(PendingIntentHandler.retrieveGetCredentialResponse(intent)).isNull()
+        assertThat(receivedIntent).isNotNull()
+        assertCredentialData(receivedIntent!!, listOf(byteArray))
+    }
+
+    @Test
+    fun test_credentialResponse_multipleCredentials_smallPayload_staysInline() {
+        val intent = Intent()
+        val byteArrays = List(2) { Random.nextBytes(1024) }
+        val initialResponse = GetCredentialResponse(byteArrays.map(::dataCredential))
+        var receiverCalled = false
+        val receiver =
+            object : ResultReceiver(null) {
+                override fun onReceiveResult(resultCode: Int, resultData: Bundle?) {
+                    receiverCalled = true
+                }
+            }
+
+        setGetCredentialResponse(intent, initialResponse, requestWithReceiver(receiver))
+
+        assertThat(intent.hasExtra(EXTRA_PASS_IT_BY_RESULT_RECEIVER)).isFalse()
+        assertThat(receiverCalled).isFalse()
+        assertCredentialData(intent, byteArrays)
+    }
+
+    @Test
+    fun test_credentialResponse_multipleCredentials_largeTotal_noReceiver_staysInline() {
+        val intent = Intent()
+        val byteArrays = listOf(Random.nextBytes(60 * 1024), Random.nextBytes(160 * 1024))
+        val initialResponse = GetCredentialResponse(byteArrays.map(::dataCredential))
+
+        setGetCredentialResponse(intent, initialResponse, requestWithReceiver(null))
+
+        assertThat(intent.hasExtra(EXTRA_PASS_IT_BY_RESULT_RECEIVER)).isFalse()
+        assertCredentialData(intent, byteArrays)
+    }
+
+    private fun dataCredential(byteArray: ByteArray): Credential =
+        CustomCredential("type", Bundle().apply { putByteArray("data", byteArray) })
+
+    private fun requestWithReceiver(receiver: ResultReceiver?): ProviderGetCredentialRequest {
+        val requestData =
+            Bundle().apply {
+                receiver?.let { putParcelable(EXTRA_LARGE_PAYLOAD_RESULT_RECEIVER, it) }
+                putInt(EXTRA_RP_PID, Process.myPid())
+            }
+        val option = GetCustomCredentialOption("type", requestData, Bundle(), false, true)
+        return ProviderGetCredentialRequest(listOf(option), getTestCallingAppInfo("origin"))
+    }
+
+    private fun assertCredentialData(intent: Intent, expected: List<ByteArray>) {
+        val finalResponse = PendingIntentHandler.retrieveGetCredentialResponse(intent)
+        assertThat(finalResponse).isNotNull()
+        assertThat(finalResponse!!.credentials).hasSize(expected.size)
+        finalResponse.credentials.forEachIndexed { i, credential ->
+            assertThat(credential.data.getByteArray("data")).isEqualTo(expected[i])
+        }
+    }
+
     companion object {
         private val ICON =
             Icon.createWithBitmap(Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888))
