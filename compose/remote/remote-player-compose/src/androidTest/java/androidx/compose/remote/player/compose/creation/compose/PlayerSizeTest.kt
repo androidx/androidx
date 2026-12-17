@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
+import org.junit.After
 import org.junit.Before
 import org.junit.Ignore
 import org.junit.Rule
@@ -68,9 +69,17 @@ class PlayerSizeTest {
             context = ApplicationProvider.getApplicationContext(),
         )
 
+    private var previousShouldPlayerWrapContentSize: Boolean = false
+
     @Before
     fun setUp() {
+        previousShouldPlayerWrapContentSize = RemoteComposePlayerFlags.shouldPlayerWrapContentSize
         RemoteComposePlayerFlags.shouldPlayerWrapContentSize = false
+    }
+
+    @After
+    fun tearDown() {
+        RemoteComposePlayerFlags.shouldPlayerWrapContentSize = previousShouldPlayerWrapContentSize
     }
 
     @Test

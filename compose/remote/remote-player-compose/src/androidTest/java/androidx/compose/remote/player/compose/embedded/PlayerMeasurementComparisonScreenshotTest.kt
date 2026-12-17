@@ -406,7 +406,7 @@ class PlayerMeasurementComparisonScreenshotTest {
         cellSize: Dp = 100.dp,
     ) {
         val density = context.resources.displayMetrics.density
-        val cellPx = (cellSize.value * density).toInt()
+        val cellPx = (cellSize.value * density).roundToInt()
         val displayInfo =
             createRemoteCreationDisplayInfo(
                 context = context,
