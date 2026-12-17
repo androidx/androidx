@@ -73,7 +73,7 @@ fun SimplePicker() {
     }
 }
 
-@WearPreviewSmallRound
+@WearComponentPreview
 @Sampled
 @Composable
 fun PickerScrollToOption() {
