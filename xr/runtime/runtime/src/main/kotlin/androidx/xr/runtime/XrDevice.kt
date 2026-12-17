@@ -30,6 +30,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.xr.runtime.interfaces.DisplayBlendMode as InternalDisplayBlendMode
 import androidx.xr.runtime.interfaces.Feature
+import androidx.xr.runtime.interfaces.MainExecutorDispatcher
 import androidx.xr.runtime.interfaces.XrDeviceCapabilityProvider
 import androidx.xr.runtime.interfaces.XrDeviceCapabilityProviderFactory
 import androidx.xr.runtime.internal.XrInstanceManager

@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-package androidx.xr.runtime
+package androidx.xr.runtime.interfaces
 
 import android.os.Looper
+import androidx.annotation.RestrictTo
 import java.util.concurrent.Executor
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.MainCoroutineDispatcher
@@ -31,13 +32,15 @@ import kotlinx.coroutines.asCoroutineDispatcher
  * [Looper.getMainLooper] to determine whether execution can proceed synchronously.
  *
  * @param executor An [Executor] that executes tasks on the Android Main Looper thread.
- * @param isImmediate Whether this dispatcher executes tasks immediately without redispatching when
- *   already on the main thread.
  */
-internal class MainExecutorDispatcher(
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public class MainExecutorDispatcher
+private constructor(
     private val executor: Executor,
-    private val isImmediate: Boolean = false,
+    private val isImmediate: Boolean,
 ) : MainCoroutineDispatcher() {
+    public constructor(executor: Executor) : this(executor, isImmediate = false)
+
     private val delegate = executor.asCoroutineDispatcher()
 
     override val immediate: MainExecutorDispatcher by lazy {
