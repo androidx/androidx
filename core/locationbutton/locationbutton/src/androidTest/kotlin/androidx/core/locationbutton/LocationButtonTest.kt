@@ -24,14 +24,18 @@ import android.app.permissionui.LocationButtonRequest
 import android.app.permissionui.LocationButtonSession
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.media.ImageReader
 import android.os.Build
 import android.os.IBinder
 import android.os.LocaleList
 import android.os.SystemClock
+import android.view.ContextThemeWrapper
 import android.view.Display
 import android.view.MotionEvent
 import android.view.SurfaceControlViewHost
@@ -54,6 +58,8 @@ import com.google.common.truth.Truth.assertThat
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executor
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -327,13 +333,15 @@ public class LocationButtonTest {
     @Test
     public fun testLocationButtonMeasureAppliesConstraints() {
         activityRule.scenario.onActivity { activity ->
-            val button = LocationButton(activity)
+            // At 430 dpi, 136 dp is 365.5 px, so the cap must round like the system button's.
+            val context = activity.withConfiguration { densityDpi = 430 }
+            val button = LocationButton(context)
 
             // Apply large padding to test clamping (Max 8dp)
             button.setPadding(100, 100, 100, 100)
 
             // Request EXACTLY 500dp width and EXACTLY 300dp height
-            val density = activity.resources.displayMetrics.density
+            val density = context.resources.displayMetrics.density
             val widthSpec =
                 MeasureSpec.makeMeasureSpec((500 * density).toInt(), MeasureSpec.EXACTLY)
             val heightSpec =
@@ -342,7 +350,7 @@ public class LocationButtonTest {
             button.measure(widthSpec, heightSpec)
 
             // Assert height is capped at 136dp
-            val maxHeightPx = (136 * density).toInt()
+            val maxHeightPx = (136 * density).roundToInt()
             assertThat(button.measuredHeight).isEqualTo(maxHeightPx)
         }
     }
@@ -356,8 +364,10 @@ public class LocationButtonTest {
             val wrapSpec = MeasureSpec.makeMeasureSpec(1000, MeasureSpec.AT_MOST)
             button.measure(wrapSpec, wrapSpec)
 
-            // Ensure width and height are resolved to at least the minimum 48dp bounds
-            val minSizePx = (48 * activity.resources.displayMetrics.density).toInt()
+            // Ensure width and height are resolved to at least the minimum 48dp bounds, rounded
+            // like the system button's.
+            val density = activity.resources.displayMetrics.density
+            val minSizePx = (48 * density).roundToInt()
             assertThat(button.measuredWidth).isAtLeast(minSizePx)
             assertThat(button.measuredHeight).isAtLeast(minSizePx)
         }
@@ -961,12 +971,14 @@ public class LocationButtonTest {
     @Test
     public fun testSafePaddingEnforcesMinimum() {
         activityRule.scenario.onActivity { activity ->
-            val button = LocationButton(activity)
+            // At 420 dpi, 4 dp is 10.5 px, so the minimum must round like the system button's.
+            val context = activity.withConfiguration { densityDpi = 420 }
+            val button = LocationButton(context)
 
             button.setPadding(0, 0, 0, 0)
 
-            val density = activity.resources.displayMetrics.density
-            val minPaddingPx = (4 * density).toInt()
+            val density = context.resources.displayMetrics.density
+            val minPaddingPx = (4 * density).roundToInt()
 
             // Padding MUST be clamped to minimum 4dp on all platforms
             assertThat(button.safePaddingLeft).isEqualTo(minPaddingPx)
@@ -1502,6 +1514,239 @@ public class LocationButtonTest {
 
         // Like a platform Button, the whole view is the touch target, padding included.
         assertThat(requestCount).isEqualTo(1)
+    }
+
+    @Test
+    public fun testStrokeDoesNotChangeLocalButtonPadding() {
+        activityRule.scenario.onActivity { activity ->
+            val strokeWidth = (3 * activity.resources.displayMetrics.density).roundToInt()
+            val wrapSpec = MeasureSpec.makeMeasureSpec(10000, MeasureSpec.AT_MOST)
+            val plainButton = LocationButton(activity)
+            val strokedBeforeMeasureButton =
+                LocationButton(activity).apply {
+                    setStrokeColor(Color.BLACK)
+                    setStrokeWidth(strokeWidth)
+                }
+            // A stroke set after the button was measured replaces its background, whose padding
+            // must not replace the Material 3 padding either.
+            val strokedAfterMeasureButton = LocationButton(activity)
+
+            plainButton.measure(wrapSpec, wrapSpec)
+            strokedBeforeMeasureButton.measure(wrapSpec, wrapSpec)
+            strokedAfterMeasureButton.measure(wrapSpec, wrapSpec)
+            strokedAfterMeasureButton.setStrokeColor(Color.BLACK)
+            strokedAfterMeasureButton.setStrokeWidth(strokeWidth)
+            strokedAfterMeasureButton.measure(wrapSpec, wrapSpec)
+
+            // The stroke is drawn over the padding, so it changes neither the padding nor the size.
+            val plainLocalButton = plainButton.localButtonView
+            for (strokedButton in listOf(strokedBeforeMeasureButton, strokedAfterMeasureButton)) {
+                val strokedLocalButton = strokedButton.localButtonView
+                assertThat(strokedLocalButton.paddingStart).isEqualTo(plainLocalButton.paddingStart)
+                assertThat(strokedLocalButton.paddingEnd).isEqualTo(plainLocalButton.paddingEnd)
+                assertThat(strokedLocalButton.paddingTop).isEqualTo(plainLocalButton.paddingTop)
+                assertThat(strokedButton.measuredWidth).isEqualTo(plainButton.measuredWidth)
+            }
+        }
+    }
+
+    @Test
+    public fun testWrapContentLocalButtonIsAsWideAsSystemLabel() {
+        activityRule.scenario.onActivity { activity ->
+            val button = LocationButton(activity)
+            val wrapSpec = MeasureSpec.makeMeasureSpec(10000, MeasureSpec.AT_MOST)
+            button.measure(wrapSpec, wrapSpec)
+
+            // Compose, which draws the system button, lays letter-spaced text out a pixel wider
+            // than TextView measures it, so the local button must leave that pixel too.
+            val localButton = button.localButtonView
+            val textWidth =
+                localButton.measuredWidth -
+                    localButton.compoundPaddingLeft -
+                    localButton.compoundPaddingRight
+            val measuredTextWidth = ceil(localButton.layout.getLineWidth(0)).toInt()
+            assertThat(textWidth).isEqualTo(measuredTextWidth + 1)
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public fun testLocalButtonLetterSpacingFollowsNonLinearFontScale() {
+        activityRule.scenario.onActivity { activity ->
+            val context = activity.withConfiguration { fontScale = 2f }
+            val density = context.resources.displayMetrics.density
+            val button = LocationButton(context)
+            // 56 dp inside the padding gives the medium size, whose label has 0.2 sp tracking.
+            val heightPx =
+                (56 * density).roundToInt() + button.safePaddingTop + button.safePaddingBottom
+            button.measure(
+                MeasureSpec.makeMeasureSpec(10000, MeasureSpec.AT_MOST),
+                MeasureSpec.makeMeasureSpec(heightPx, MeasureSpec.EXACTLY),
+            )
+
+            // Like Compose, scale both 0.2 sp and the 16 sp text size with the non-linear font
+            // scale: at 2.0 they become 0.4 dp and 28 dp.
+            assertThat(button.localButtonView.letterSpacing).isWithin(0.0001f).of(0.4f / 28f)
+        }
+    }
+
+    @Test
+    public fun testLargeFontLocalButtonDoesNotClipText() {
+        activityRule.scenario.onActivity { activity ->
+            val context = activity.withConfiguration { fontScale = 2f }
+            val density = context.resources.displayMetrics.density
+            val button = LocationButton(context)
+            // 48 dp inside the padding gives the small size, whose 14 sp label is about 30 dp high
+            // at this font scale.
+            val heightPx =
+                (48 * density).roundToInt() + button.safePaddingTop + button.safePaddingBottom
+            button.measure(
+                MeasureSpec.makeMeasureSpec(10000, MeasureSpec.AT_MOST),
+                MeasureSpec.makeMeasureSpec(heightPx, MeasureSpec.EXACTLY),
+            )
+            button.layout(0, 0, button.measuredWidth, button.measuredHeight)
+
+            // Like the system button, leave the whole height to the text, so that it isn't clipped.
+            val localButton = button.localButtonView
+            val textBoxHeight =
+                localButton.height - localButton.paddingTop - localButton.paddingBottom
+            assertThat(localButton.layout.height).isAtMost(textBoxHeight)
+        }
+    }
+
+    @Test
+    public fun testIconOnlyLocalButtonHasNoRoomForLabel() {
+        activityRule.scenario.onActivity { activity ->
+            val button = LocationButton(activity)
+            val sizePx = (48 * activity.resources.displayMetrics.density).roundToInt()
+            val sizeSpec = MeasureSpec.makeMeasureSpec(sizePx, MeasureSpec.EXACTLY)
+            button.measure(sizeSpec, sizeSpec)
+            button.layout(0, 0, sizePx, sizePx)
+
+            // A 48 dp button only shows the icon, so it leaves no room for the label, like the
+            // system button.
+            val localButton = button.localButtonView
+            val textWidth =
+                localButton.width - localButton.totalPaddingLeft - localButton.totalPaddingRight
+            assertThat(textWidth).isEqualTo(0)
+        }
+    }
+
+    @Test
+    public fun testIconOnlyLocalButtonDrawsNoLabel() {
+        activityRule.scenario.onActivity { activity ->
+            val sizePx = (48 * activity.resources.displayMetrics.density).roundToInt()
+            val sizeSpec = MeasureSpec.makeMeasureSpec(sizePx, MeasureSpec.EXACTLY)
+            val labelPixelCounts =
+                listOf("en-US", "ar").associateWith { languageTags ->
+                    val button =
+                        LocationButton(activity).apply {
+                            locales = LocaleList.forLanguageTags(languageTags)
+                            setBackgroundColor(Color.TRANSPARENT)
+                            setIconTint(Color.BLUE)
+                            setTextColor(Color.RED)
+                        }
+                    button.measure(sizeSpec, sizeSpec)
+                    button.layout(0, 0, sizePx, sizePx)
+                    val localButton = button.localButtonView
+                    val bitmap =
+                        Bitmap.createBitmap(
+                            localButton.width,
+                            localButton.height,
+                            Bitmap.Config.ARGB_8888,
+                        )
+                    localButton.draw(Canvas(bitmap))
+                    val pixels = IntArray(bitmap.width * bitmap.height)
+                    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                    // Only the label is red.
+                    pixels.count { Color.red(it) > 0 }
+                }
+
+            // TextView draws a left-to-right label from the start of its room, and a right-to-left
+            // one from the end, so check that neither shows.
+            assertThat(labelPixelCounts).containsExactly("en-US", 0, "ar", 0)
+        }
+    }
+
+    @Test
+    public fun testExtraSmallLocalButtonHasSystemPadding() {
+        activityRule.scenario.onActivity { activity ->
+            val density = activity.resources.displayMetrics.density
+            val button = LocationButton(activity)
+            // 32 dp inside the padding gives the extra-small size.
+            val heightPx =
+                (32 * density).roundToInt() + button.safePaddingTop + button.safePaddingBottom
+            button.measure(
+                MeasureSpec.makeMeasureSpec(10000, MeasureSpec.AT_MOST),
+                MeasureSpec.makeMeasureSpec(heightPx, MeasureSpec.EXACTLY),
+            )
+
+            // Like Compose's ExtraSmallContentPadding and ExtraSmallIconSpacing, which the system
+            // button uses.
+            val localButton = button.localButtonView
+            assertThat(localButton.paddingStart).isEqualTo((12 * density).roundToInt())
+            assertThat(localButton.paddingEnd).isEqualTo((12 * density).roundToInt())
+            assertThat(localButton.compoundDrawablePadding).isEqualTo((4 * density).roundToInt())
+        }
+    }
+
+    @Test
+    public fun testWrapContentLocalButtonPressedCornerRadiusMatchesSystemButton() {
+        activityRule.scenario.onActivity { activity ->
+            // At 213 dpi, 48 dp rounds to 64 px like SystemUI rounds it, so a wrap_content
+            // button is 48.08 dp high. The system button gets that height and uses the
+            // 12 dp pressed radius above 48 dp.
+            val context = activity.withConfiguration { densityDpi = 213 }
+            val density = context.resources.displayMetrics.density
+            val button = LocationButton(context)
+            val wrapSpec = MeasureSpec.makeMeasureSpec(10000, MeasureSpec.AT_MOST)
+            button.measure(wrapSpec, wrapSpec)
+
+            val localButton = button.localButtonView
+            button.isPressed = true
+            val pressedBackground = localButton.background.current as GradientDrawable
+            assertThat((pressedBackground.cornerRadius / density).roundToInt()).isEqualTo(12)
+        }
+    }
+
+    private fun Context.withConfiguration(update: Configuration.() -> Unit): Context {
+        // Read the configuration before creating the wrapper: reading the wrapper's resources
+        // would prevent it from applying the override. Use the app's theme: without one, older
+        // platforms use their default theme, which lacks attributes the button's style refers to.
+        val configuration = Configuration(resources.configuration).apply(update)
+        return ContextThemeWrapper(this, applicationInfo.theme).apply {
+            applyOverrideConfiguration(configuration)
+        }
+    }
+
+    @Test
+    public fun testLocalButtonPressedCornerRadiusMatchesSystemButton() {
+        activityRule.scenario.onActivity { activity ->
+            val density = activity.resources.displayMetrics.density
+            val widthSpec = MeasureSpec.makeMeasureSpec(10000, MeasureSpec.AT_MOST)
+            // Compose's ButtonDefaults.shapesFor(), which the system button uses, switches the
+            // pressed shape halfway between the container heights: 8 dp up to 48 dp, 12 dp up to
+            // 76 dp and 16 dp above. Keys are heights inside the padding, values are radii, in dp.
+            val expectedRadii = mapOf(44 to 8, 52 to 12, 72 to 12, 80 to 16)
+            val pressedRadii =
+                expectedRadii.keys.associateWith { heightDp ->
+                    val button = LocationButton(activity)
+                    val heightPx =
+                        (heightDp * density).roundToInt() +
+                            button.safePaddingTop +
+                            button.safePaddingBottom
+                    button.measure(
+                        widthSpec,
+                        MeasureSpec.makeMeasureSpec(heightPx, MeasureSpec.EXACTLY),
+                    )
+                    val localButton = button.localButtonView
+                    button.isPressed = true
+                    val pressedBackground = localButton.background.current as GradientDrawable
+                    (pressedBackground.cornerRadius / density).roundToInt()
+                }
+
+            assertThat(pressedRadii).isEqualTo(expectedRadii)
+        }
     }
 
     /** Polls [condition] on the main thread until it's true or the timeout passes. */

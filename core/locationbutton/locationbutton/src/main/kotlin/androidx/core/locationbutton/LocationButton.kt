@@ -47,6 +47,7 @@ import androidx.annotation.RestrictTo
 import androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP_PREFIX
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.use
+import kotlin.math.roundToInt
 
 /**
  * A widget that provides a session-based precise location permission button. It either draws the
@@ -789,14 +790,16 @@ constructor(
         return padding.coerceIn(minPadding, maxPadding)
     }
 
+    // Round like SystemUI does, so that the button is measured with the padding and limits that
+    // SystemUI applies. Truncating could measure it with less padding than SystemUI draws.
     private val maxPaddingPx: Int
-        get() = (MAX_PADDING_DP * resources.displayMetrics.density).toInt()
+        get() = (MAX_PADDING_DP * resources.displayMetrics.density).roundToInt()
 
     private val minPaddingPx: Int
-        get() = (MIN_PADDING_DP * resources.displayMetrics.density).toInt()
+        get() = (MIN_PADDING_DP * resources.displayMetrics.density).roundToInt()
 
     private val maxHeightPx: Int
-        get() = (MAX_HEIGHT_DP * resources.displayMetrics.density).toInt()
+        get() = (MAX_HEIGHT_DP * resources.displayMetrics.density).roundToInt()
 
     @get:RestrictTo(LIBRARY_GROUP_PREFIX)
     public val isRemoteSessionActive: Boolean
