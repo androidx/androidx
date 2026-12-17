@@ -29,8 +29,11 @@ import android.util.Size;
 import android.view.Surface;
 
 import androidx.annotation.RestrictTo;
+import androidx.annotation.VisibleForTesting;
+import androidx.camera.core.ColorSpace;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A OpenGL render with a buffer queue and overlay support.
@@ -186,14 +189,39 @@ public final class GlRenderer {
     }
 
     /**
+     * Sets the active {@link ColorSpace} for overlay blending and snapshots.
+     */
+    public void setColorSpace(@NonNull ColorSpace colorSpace) {
+        checkGlThreadAndInitialized();
+        mGlProgramOverlay.setColorSpace(colorSpace);
+    }
+
+    /**
      * Registers an output surface.
      *
      * <p>Once registered, the {@link Surface} can be used by {@link #renderInputToSurface} and
      * {@link #renderQueueTextureToSurface}.
      */
     public void registerOutputSurface(@NonNull Surface surface) {
+        registerOutputSurface(surface, ColorSpace.UNSPECIFIED);
+    }
+
+    /**
+     * Registers an output surface with the expected {@link ColorSpace}.
+     */
+    public void registerOutputSurface(@NonNull Surface surface, @NonNull ColorSpace colorSpace) {
         checkGlThreadAndInitialized();
-        mGlContext.registerSurface(surface);
+        mGlContext.registerSurface(surface, colorSpace);
+    }
+
+    /**
+     * Returns the {@link ColorSpace} registered for the given output {@link Surface}, or
+     * {@code null} if the {@link Surface} is not registered.
+     */
+    @VisibleForTesting
+    public @Nullable ColorSpace getOutputSurfaceColorSpace(@NonNull Surface surface) {
+        checkGlThreadAndInitialized();
+        return mGlContext.getRegisteredColorSpace(surface);
     }
 
     /**

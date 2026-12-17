@@ -104,12 +104,20 @@ public class DualSurfaceProcessor implements SurfaceProcessorInternal,
             @NonNull Map<InputFormat, ShaderProvider> shaderProviderOverrides,
             @NonNull CompositionSettings primaryCompositionSettings,
             @NonNull CompositionSettings secondaryCompositionSettings) {
+        this(dynamicRange, shaderProviderOverrides,
+                new DualOpenGlRenderer(primaryCompositionSettings, secondaryCompositionSettings));
+    }
+
+    @VisibleForTesting
+    DualSurfaceProcessor(
+            @NonNull DynamicRange dynamicRange,
+            @NonNull Map<InputFormat, ShaderProvider> shaderProviderOverrides,
+            @NonNull DualOpenGlRenderer glRenderer) {
         mGlThread = new HandlerThread(CameraXThreads.TAG + "GL Thread");
         mGlThread.start();
         mGlHandler = new Handler(mGlThread.getLooper());
         mGlExecutor = CameraXExecutors.newHandlerExecutor(mGlHandler);
-        mGlRenderer = new DualOpenGlRenderer(
-                primaryCompositionSettings, secondaryCompositionSettings);
+        mGlRenderer = glRenderer;
         try {
             initGlRenderer(dynamicRange, shaderProviderOverrides);
         } catch (RuntimeException e) {
@@ -165,7 +173,8 @@ public class DualSurfaceProcessor implements SurfaceProcessorInternal,
             });
             // VIDEO_CAPTURE outputs feed the video encoder.
             mGlRenderer.registerOutputSurface(surface,
-                    surfaceOutput.getTargets() == CameraEffect.VIDEO_CAPTURE);
+                    surfaceOutput.getTargets() == CameraEffect.VIDEO_CAPTURE,
+                    surfaceOutput.getColorSpace());
             mOutputSurfaces.put(surfaceOutput, surface);
         }, surfaceOutput::close);
     }

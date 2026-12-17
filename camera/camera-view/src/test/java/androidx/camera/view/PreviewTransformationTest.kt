@@ -924,4 +924,44 @@ class PreviewTransformationTest {
         // the virtual camera remain to be reverted.
         assertThat(mPreviewTransform.surfaceViewContentRotationDegrees).isEqualTo(270)
     }
+
+    @Test
+    @Config(minSdk = android.os.Build.VERSION_CODES.O)
+    fun createTransformedBitmap_preservesDisplayP3ColorSpace() {
+        mPreviewTransform.setTransformationInfo(
+            SurfaceRequest.TransformationInfo.of(
+                CROP_RECT_0,
+                /* rotationDegrees= */ 0,
+                Surface.ROTATION_0,
+                /* hasCameraTransform= */ true,
+                Matrix(),
+                /* mirroring= */ false,
+            ),
+            SURFACE_SIZE,
+            BACK_CAMERA,
+        )
+        val displayP3 =
+            android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.DISPLAY_P3)
+        val original =
+            android.graphics.Bitmap.createBitmap(
+                SURFACE_SIZE.width,
+                SURFACE_SIZE.height,
+                android.graphics.Bitmap.Config.ARGB_8888,
+                /* hasAlpha= */ true,
+                displayP3,
+            )
+        var transformed: android.graphics.Bitmap? = null
+        try {
+            transformed =
+                mPreviewTransform.createTransformedBitmap(
+                    original,
+                    PREVIEW_VIEW_SIZE,
+                    LayoutDirection.LTR,
+                )
+            assertThat(transformed.colorSpace).isEqualTo(displayP3)
+        } finally {
+            transformed?.recycle()
+            original.recycle()
+        }
+    }
 }

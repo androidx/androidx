@@ -30,7 +30,9 @@ import android.opengl.GLES11Ext;
 import android.opengl.GLES20;
 import android.view.Surface;
 
+import androidx.camera.core.ColorSpace;
 import androidx.camera.core.Logger;
+import androidx.camera.core.internal.utils.ImageUtil;
 
 import org.jspecify.annotations.NonNull;
 
@@ -47,6 +49,7 @@ class GlProgramOverlay extends GlProgram {
 
     static final String TEXTURE_MATRIX = "uTexMatrix";
     static final String OVERLAY_SAMPLER = "samplerOverlayTexture";
+    static final String IS_DISPLAY_P3 = "uIsDisplayP3";
 
     private static final String VERTEX_SHADER = "uniform mat4 " + TEXTURE_MATRIX + ";\n"
             + "attribute vec4 " + POSITION_ATTRIBUTE + ";\n"
@@ -63,6 +66,10 @@ class GlProgramOverlay extends GlProgram {
 
     // Location of the texture matrix used in vertex shader.
     private int mTextureMatrixLoc = -1;
+    // Location of the Display P3 flag uniform used in fragment shader.
+    private int mIsDisplayP3Loc = -1;
+
+    private @NonNull ColorSpace mColorSpace = ColorSpace.UNSPECIFIED;
 
     GlProgramOverlay(int queueDepth) {
         super(
@@ -70,6 +77,10 @@ class GlProgramOverlay extends GlProgram {
                 // When the queue exists, the overlay program's input is the buffered 2D textures.
                 createFragmentShader(queueDepth > 0 ? SAMPLER_2D : SAMPLER_EXTERNAL)
         );
+    }
+
+    void setColorSpace(@NonNull ColorSpace colorSpace) {
+        mColorSpace = colorSpace;
     }
 
     @Override
@@ -88,12 +99,18 @@ class GlProgramOverlay extends GlProgram {
         // Setup the location of the texture matrix.
         mTextureMatrixLoc = GLES20.glGetUniformLocation(mProgramHandle, TEXTURE_MATRIX);
         checkLocationOrThrow(mTextureMatrixLoc, TEXTURE_MATRIX);
+
+        // Setup the location of the Display P3 uniform.
+        mIsDisplayP3Loc = GLES20.glGetUniformLocation(mProgramHandle, IS_DISPLAY_P3);
+        checkLocationOrThrow(mIsDisplayP3Loc, IS_DISPLAY_P3);
+        GLES20.glUniform1i(mIsDisplayP3Loc, ColorSpace.DISPLAY_P3.equals(mColorSpace) ? 1 : 0);
     }
 
     @Override
     protected void release() {
         super.release();
         mTextureMatrixLoc = -1;
+        mIsDisplayP3Loc = -1;
     }
 
     /**
@@ -144,7 +161,7 @@ class GlProgramOverlay extends GlProgram {
         snapshot(inputTextureTarget, inputTextureId, overlayTextureId, width, height,
                 matrix, byteBuffer);
         // Create a Bitmap and copy the bytes over.
-        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Bitmap bitmap = ImageUtil.createArgb8888BitmapWithColorSpace(width, height, mColorSpace);
         byteBuffer.rewind();
         copyByteBufferToBitmap(bitmap, byteBuffer, width * SNAPSHOT_PIXEL_STRIDE);
         return bitmap;
@@ -152,15 +169,42 @@ class GlProgramOverlay extends GlProgram {
 
     private static @NonNull String createFragmentShader(@NonNull String inputSampler) {
         return "#extension GL_OES_EGL_image_external : require\n"
+                + "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
+                + "precision highp float;\n"
+                + "#else\n"
                 + "precision mediump float;\n"
+                + "#endif\n"
                 + "varying vec2 " + TEXTURE_COORDINATES + ";\n"
                 + "uniform " + inputSampler + " " + INPUT_SAMPLER + ";\n"
                 + "uniform samplerExternalOES " + OVERLAY_SAMPLER + ";\n"
+                + "uniform int " + IS_DISPLAY_P3 + ";\n"
+                + "float srgbToLinear(float c) {\n"
+                + "    return c <= 0.04045 ? (c / 12.92) : pow((c + 0.055) / 1.055, 2.4);\n"
+                + "}\n"
+                + "float linearToSrgb(float c) {\n"
+                + "    c = clamp(c, 0.0, 1.0);\n"
+                + "    return c <= 0.0031308 ? (c * 12.92) : (1.055 * pow(c, 1.0 / 2.4) - 0.055);\n"
+                + "}\n"
                 + "void main() {\n"
                 + "    vec4 inputColor = texture2D(" + INPUT_SAMPLER + ", "
                 + TEXTURE_COORDINATES + ");\n"
                 + "    vec4 overlayColor = texture2D(" + OVERLAY_SAMPLER + ", "
                 + TEXTURE_COORDINATES + ");\n"
+                + "    if (" + IS_DISPLAY_P3 + " == 1 && overlayColor.a > 0.0) {\n"
+                + "        vec3 srgb = clamp(overlayColor.rgb / overlayColor.a, 0.0, 1.0);\n"
+                + "        vec3 linearSrgb = vec3(\n"
+                + "            srgbToLinear(srgb.r), srgbToLinear(srgb.g), srgbToLinear(srgb.b));\n"
+                + "        mat3 srgbToP3 = mat3(\n"
+                + "            0.8224621, 0.0331941, 0.0170827,\n"
+                + "            0.1775380, 0.9668058, 0.0723974,\n"
+                + "            0.0000000, 0.0000000, 0.9105199);\n"
+                + "        vec3 linearP3 = srgbToP3 * linearSrgb;\n"
+                + "        vec3 p3 = vec3(\n"
+                + "            linearToSrgb(linearP3.r),\n"
+                + "            linearToSrgb(linearP3.g),\n"
+                + "            linearToSrgb(linearP3.b));\n"
+                + "        overlayColor = vec4(p3 * overlayColor.a, overlayColor.a);\n"
+                + "    }\n"
                 + "    gl_FragColor = inputColor * (1.0 - overlayColor.a) + overlayColor;\n"
                 + "}";
     }
@@ -216,6 +260,8 @@ class GlProgramOverlay extends GlProgram {
         // Uploads the texture transformation matrix.
         GLES20.glUniformMatrix4fv(mTextureMatrixLoc, 1, false, matrix, 0);
         checkGlErrorOrThrow("glUniformMatrix4fv");
+        GLES20.glUniform1i(mIsDisplayP3Loc, ColorSpace.DISPLAY_P3.equals(mColorSpace) ? 1 : 0);
+        checkGlErrorOrThrow("glUniform1i");
 
         // Bind the input texture to GL_TEXTURE0
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);

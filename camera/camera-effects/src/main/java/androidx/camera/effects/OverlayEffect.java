@@ -19,12 +19,15 @@ package androidx.camera.effects;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.SurfaceTexture;
+import android.os.Build;
 import android.os.Handler;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.RestrictTo;
+import androidx.annotation.VisibleForTesting;
 import androidx.arch.core.util.Function;
 import androidx.camera.core.CameraEffect;
+import androidx.camera.core.ColorSpace;
 import androidx.camera.core.ImageAnalysis;
 import androidx.camera.core.ImageInfo;
 import androidx.camera.core.ProcessingException;
@@ -153,7 +156,8 @@ public class OverlayEffect extends CameraEffect implements AutoCloseable {
                 errorListener);
     }
 
-    private OverlayEffect(int targets, @NonNull Executor executor,
+    @VisibleForTesting
+    OverlayEffect(int targets, @NonNull Executor executor,
             @NonNull SurfaceProcessor surfaceProcessor,
             @NonNull Consumer<Throwable> errorListener) {
         super(targets, executor, surfaceProcessor, errorListener);
@@ -232,6 +236,15 @@ public class OverlayEffect extends CameraEffect implements AutoCloseable {
      */
     public @NonNull Handler getHandler() {
         return getSurfaceProcessorImpl().getGlHandler();
+    }
+
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    @Override
+    public boolean isColorSpaceSupported(@NonNull ColorSpace colorSpace) {
+        return ColorSpace.UNSPECIFIED.equals(colorSpace)
+                || ColorSpace.SRGB.equals(colorSpace)
+                || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                        && ColorSpace.DISPLAY_P3.equals(colorSpace));
     }
 
     private @NonNull SurfaceProcessorImpl getSurfaceProcessorImpl() {

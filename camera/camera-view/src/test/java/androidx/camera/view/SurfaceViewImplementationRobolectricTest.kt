@@ -21,6 +21,7 @@ import android.graphics.Matrix
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.SurfaceTexture
+import android.os.Build
 import android.os.Handler
 import android.os.Looper.getMainLooper
 import android.util.Size
@@ -457,24 +458,106 @@ class SurfaceViewImplementationRobolectricTest {
         assertThat(r2.deferrableSurface.surface.isDone).isTrue()
     }
 
+    @Test
+    fun surfaceRequestWithDisplayP3_propagatesColorSpaceToCallback() {
+        val request =
+            createSurfaceRequest(
+                DEFAULT_SIZE,
+                colorSpace = androidx.camera.core.ColorSpace.DISPLAY_P3,
+            )
+        implementation.onSurfaceRequested(request, null)
+        shadowOf(getMainLooper()).idle()
+
+        assertThat(implementation.mSurfaceRequestCallback.colorSpace)
+            .isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.O)
+    @Test
+    fun displayP3SurfaceRequest_createsDisplayP3PixelCopyDestinationBitmap() {
+        implementation.onSurfaceRequested(
+            createSurfaceRequest(
+                DEFAULT_SIZE,
+                colorSpace = androidx.camera.core.ColorSpace.DISPLAY_P3,
+            ),
+            null,
+        )
+        shadowOf(getMainLooper()).idle()
+
+        val bitmap =
+            implementation.createPixelCopyDestinationBitmap(
+                DEFAULT_SIZE.width,
+                DEFAULT_SIZE.height,
+            )
+        try {
+            assertThat(bitmap.colorSpace)
+                .isEqualTo(
+                    android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.DISPLAY_P3)
+                )
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.O)
+    @Test
+    fun unspecifiedOrSrgbSurfaceRequest_createsSrgbPixelCopyDestinationBitmap() {
+        for (colorSpace in
+            listOf(
+                androidx.camera.core.ColorSpace.UNSPECIFIED,
+                androidx.camera.core.ColorSpace.SRGB,
+            )) {
+            implementation.onSurfaceRequested(
+                createSurfaceRequest(DEFAULT_SIZE, colorSpace = colorSpace),
+                null,
+            )
+            shadowOf(getMainLooper()).idle()
+
+            val bitmap =
+                implementation.createPixelCopyDestinationBitmap(
+                    DEFAULT_SIZE.width,
+                    DEFAULT_SIZE.height,
+                )
+            try {
+                assertThat(bitmap.colorSpace)
+                    .isEqualTo(
+                        android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB)
+                    )
+            } finally {
+                bitmap.recycle()
+            }
+        }
+    }
+
     private fun createSurfaceRequest(
         size: Size,
         hasCameraTransform: Boolean = true,
+        colorSpace: androidx.camera.core.ColorSpace = androidx.camera.core.ColorSpace.UNSPECIFIED,
         onInvalidated: () -> Unit = {},
     ): SurfaceRequest =
-        SurfaceRequest(size, FakeCamera(), onInvalidated).apply {
-            surfaceRequests.add(this)
-            updateTransformationInfo(
-                SurfaceRequest.TransformationInfo.of(
-                    Rect(0, 0, size.width, size.height),
-                    0,
-                    Surface.ROTATION_0,
-                    hasCameraTransform,
-                    Matrix(),
-                    /* mirroring= */ false,
-                )
+        SurfaceRequest(
+                size,
+                FakeCamera(),
+                /* isPrimary= */ true,
+                androidx.camera.core.DynamicRange.SDR,
+                androidx.camera.core.impl.SessionConfig.DEFAULT_SESSION_TYPE,
+                androidx.camera.core.impl.StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED,
+                colorSpace,
+                onInvalidated,
             )
-        }
+            .apply {
+                surfaceRequests.add(this)
+                updateTransformationInfo(
+                    SurfaceRequest.TransformationInfo.of(
+                        Rect(0, 0, size.width, size.height),
+                        0,
+                        Surface.ROTATION_0,
+                        hasCameraTransform,
+                        Matrix(),
+                        /* mirroring= */ false,
+                    )
+                )
+            }
 
     private fun callbacksFor(sv: SurfaceView): List<SurfaceHolder.Callback> =
         (sv.holder as ShadowSurfaceView.FakeSurfaceHolder).callbacks.toList()

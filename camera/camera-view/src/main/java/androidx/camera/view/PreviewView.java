@@ -932,6 +932,10 @@ public final class PreviewView extends FrameLayout {
          * {@link #getPreviewStreamState}, the {@link StreamState#STREAMING} state might happen
          * prematurely if this mode is used.
          *
+         * <p>Wide-gamut color spaces such as Display P3 are rendered natively by
+         * {@link SurfaceView} without requiring additional window color mode configuration on the
+         * hosting {@link android.app.Activity}.
+         *
          * @see Preview.Builder#setTargetRotation(int)
          * @see Preview.Builder#getTargetRotation()
          * @see Display#getRotation()
@@ -946,6 +950,11 @@ public final class PreviewView extends FrameLayout {
          * <p>Note that if a {@link androidx.camera.core.CameraEffect} is applied to the preview,
          * {@link PreviewView} may ignore {@link Preview#setTargetRotation(int)} and orient the
          * preview upright relative to the display.
+         *
+         * <p>When using wide-gamut color spaces such as Display P3, the hosting
+         * {@link android.app.Activity} must enable wide color gamut rendering (for example, via
+         * {@code android:colorMode="wideColorGamut"} in {@code AndroidManifest.xml}); otherwise,
+         * Android's UI renderer automatically gamut-maps the preview to sRGB.
          */
         COMPATIBLE(1);
 

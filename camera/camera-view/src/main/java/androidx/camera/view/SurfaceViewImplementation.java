@@ -32,9 +32,12 @@ import android.widget.FrameLayout;
 
 import androidx.annotation.RequiresApi;
 import androidx.annotation.UiThread;
+import androidx.annotation.VisibleForTesting;
+import androidx.camera.core.ColorSpace;
 import androidx.camera.core.Logger;
 import androidx.camera.core.SurfaceRequest;
 import androidx.camera.core.impl.utils.futures.Futures;
+import androidx.camera.core.internal.utils.ImageUtil;
 import androidx.core.content.ContextCompat;
 import androidx.core.util.Preconditions;
 
@@ -198,8 +201,8 @@ final class SurfaceViewImplementation extends PreviewViewImplementation {
         Semaphore screenshotLock = new Semaphore(0);
 
         // Copy display contents of the surfaceView's surface into a Bitmap.
-        final Bitmap bitmap = Bitmap.createBitmap(mSurfaceView.getWidth(), mSurfaceView.getHeight(),
-                Bitmap.Config.ARGB_8888);
+        final Bitmap bitmap = createPixelCopyDestinationBitmap(mSurfaceView.getWidth(),
+                mSurfaceView.getHeight());
 
         HandlerThread backgroundThread = new HandlerThread("pixelCopyRequest Thread");
         backgroundThread.start();
@@ -235,6 +238,17 @@ final class SurfaceViewImplementation extends PreviewViewImplementation {
             backgroundThread.quitSafely();
         }
         return bitmap;
+    }
+
+    /**
+     * Creates the {@link PixelCopy} destination {@link Bitmap}, tagged with the
+     * {@link ColorSpace} of the active {@link SurfaceRequest}.
+     */
+    @VisibleForTesting
+    @UiThread
+    @NonNull Bitmap createPixelCopyDestinationBitmap(int width, int height) {
+        return ImageUtil.createArgb8888BitmapWithColorSpace(width, height,
+                mSurfaceRequestCallback.getColorSpace());
     }
 
     /**
@@ -354,6 +368,13 @@ final class SurfaceViewImplementation extends PreviewViewImplementation {
         private boolean canProvideSurface() {
             return !mWasSurfaceProvided && mSurfaceRequest != null && Objects.equals(mTargetSize,
                     mCurrentSurfaceSize) && (!mRotatesContent || mContentRotationLayer != null);
+        }
+
+        /** Returns the {@link ColorSpace} of the active {@link SurfaceRequest}, if any. */
+        @UiThread
+        @NonNull ColorSpace getColorSpace() {
+            return mSurfaceRequest != null ? mSurfaceRequest.getColorSpace()
+                    : ColorSpace.UNSPECIFIED;
         }
 
         /** Returns the Surface of the active {@link ContentRotationLayer}, if any. */

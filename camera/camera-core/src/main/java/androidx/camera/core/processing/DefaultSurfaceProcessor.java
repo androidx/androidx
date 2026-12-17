@@ -40,6 +40,7 @@ import androidx.annotation.WorkerThread;
 import androidx.arch.core.util.Function;
 import androidx.camera.core.CameraEffect;
 import androidx.camera.core.CameraXThreads;
+import androidx.camera.core.ColorSpace;
 import androidx.camera.core.DynamicRange;
 import androidx.camera.core.Logger;
 import androidx.camera.core.SurfaceOutput;
@@ -130,11 +131,18 @@ public class DefaultSurfaceProcessor implements SurfaceProcessorInternal,
      */
     DefaultSurfaceProcessor(@NonNull DynamicRange dynamicRange,
             @NonNull Map<InputFormat, ShaderProvider> shaderProviderOverrides) {
+        this(dynamicRange, shaderProviderOverrides, new OpenGlRenderer());
+    }
+
+    @VisibleForTesting
+    DefaultSurfaceProcessor(@NonNull DynamicRange dynamicRange,
+            @NonNull Map<InputFormat, ShaderProvider> shaderProviderOverrides,
+            @NonNull OpenGlRenderer glRenderer) {
         mGlThread = new HandlerThread(CameraXThreads.TAG + "GL Thread");
         mGlThread.start();
         mGlHandler = new Handler(mGlThread.getLooper());
         mGlExecutor = CameraXExecutors.newHandlerExecutor(mGlHandler);
-        mGlRenderer = new OpenGlRenderer();
+        mGlRenderer = glRenderer;
         try {
             initGlRenderer(dynamicRange, shaderProviderOverrides);
         } catch (RuntimeException e) {
@@ -201,7 +209,8 @@ public class DefaultSurfaceProcessor implements SurfaceProcessorInternal,
             });
             // VIDEO_CAPTURE outputs feed the video encoder.
             mGlRenderer.registerOutputSurface(surface,
-                    surfaceOutput.getTargets() == CameraEffect.VIDEO_CAPTURE);
+                    surfaceOutput.getTargets() == CameraEffect.VIDEO_CAPTURE,
+                    surfaceOutput.getColorSpace());
             mOutputSurfaces.put(surfaceOutput, surface);
         }, surfaceOutput::close);
     }
@@ -257,6 +266,7 @@ public class DefaultSurfaceProcessor implements SurfaceProcessorInternal,
         }
         // Surface, size and transform matrix for JPEG Surface if exists
         Triple<Surface, Size, float[]> jpegOutput = null;
+        ColorSpace jpegColorSpace = ColorSpace.UNSPECIFIED;
 
         for (Map.Entry<SurfaceOutput, Surface> entry : mOutputSurfaces.entrySet()) {
             Surface surface = entry.getValue();
@@ -278,12 +288,13 @@ public class DefaultSurfaceProcessor implements SurfaceProcessorInternal,
                 checkState(jpegOutput == null, "Only one JPEG output is supported.");
                 jpegOutput = new Triple<>(surface, surfaceOutput.getSize(),
                         mSurfaceOutputMatrix.clone());
+                jpegColorSpace = surfaceOutput.getColorSpace();
             }
         }
 
         // Execute all pending snapshots.
         try {
-            takeSnapshotAndDrawJpeg(jpegOutput);
+            takeSnapshotAndDrawJpeg(jpegOutput, jpegColorSpace);
         } catch (RuntimeException e) {
             // Propagates error back to the app if failed to take snapshot.
             failAllPendingSnapshots(e);
@@ -294,9 +305,12 @@ public class DefaultSurfaceProcessor implements SurfaceProcessorInternal,
      * Takes a snapshot of the current frame and draws it to given JPEG surface.
      *
      * @param jpegOutput The <Surface, Surface size, transform matrix> tuple for drawing.
+     * @param colorSpace The {@link ColorSpace} to tag on the snapshot {@link Bitmap}.
      */
     @WorkerThread
-    private void takeSnapshotAndDrawJpeg(@Nullable Triple<Surface, Size, float[]> jpegOutput) {
+    private void takeSnapshotAndDrawJpeg(
+            @Nullable Triple<Surface, Size, float[]> jpegOutput,
+            @NonNull ColorSpace colorSpace) {
         if (mPendingSnapshots.isEmpty()) {
             // No pending snapshot requests, do nothing.
             return;
@@ -326,7 +340,7 @@ public class DefaultSurfaceProcessor implements SurfaceProcessorInternal,
                         bitmap = null;
                     }
                     bitmap = getBitmap(jpegOutput.getSecond(), jpegOutput.getThird(),
-                            rotationDegrees);
+                            rotationDegrees, colorSpace);
                     // Clear JPEG quality to force re-encoding.
                     jpegQuality = -1;
                 }
@@ -359,7 +373,8 @@ public class DefaultSurfaceProcessor implements SurfaceProcessorInternal,
 
     private @NonNull Bitmap getBitmap(@NonNull Size size,
             float @NonNull [] textureTransform,
-            int rotationDegrees) {
+            int rotationDegrees,
+            @NonNull ColorSpace colorSpace) {
         float[] snapshotTransform = textureTransform.clone();
 
         // Rotate the output if requested.
@@ -372,7 +387,7 @@ public class DefaultSurfaceProcessor implements SurfaceProcessorInternal,
         size = rotateSize(size, rotationDegrees);
 
         // Take a snapshot Bitmap and compress it to JPEG.
-        return mGlRenderer.snapshot(size, snapshotTransform);
+        return mGlRenderer.snapshot(size, snapshotTransform, colorSpace);
     }
 
     @WorkerThread

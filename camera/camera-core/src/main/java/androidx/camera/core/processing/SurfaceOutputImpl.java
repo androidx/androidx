@@ -33,6 +33,7 @@ import androidx.annotation.AnyThread;
 import androidx.annotation.GuardedBy;
 import androidx.annotation.VisibleForTesting;
 import androidx.camera.core.CameraEffect;
+import androidx.camera.core.ColorSpace;
 import androidx.camera.core.Logger;
 import androidx.camera.core.SurfaceOutput;
 import androidx.camera.core.SurfaceProcessor;
@@ -65,6 +66,7 @@ final class SurfaceOutputImpl implements SurfaceOutput {
     @CameraEffect.Formats
     private final int mFormat;
     private final @NonNull Size mSize;
+    private final @NonNull ColorSpace mColorSpace;
 
     private final SurfaceOutput.@NonNull CameraInputInfo mCameraInputInfo;
     private final SurfaceOutput.@Nullable CameraInputInfo mSecondaryCameraInputInfo;
@@ -100,10 +102,24 @@ final class SurfaceOutputImpl implements SurfaceOutput {
             @NonNull CameraInputInfo primaryCameraInputInfo,
             @Nullable CameraInputInfo secondaryCameraInputInfo,
             android.graphics.@NonNull Matrix sensorToBufferTransform) {
+        this(surface, targets, format, size, ColorSpace.UNSPECIFIED, primaryCameraInputInfo,
+                secondaryCameraInputInfo, sensorToBufferTransform);
+    }
+
+    SurfaceOutputImpl(
+            @NonNull Surface surface,
+            @CameraEffect.Targets int targets,
+            @CameraEffect.Formats int format,
+            @NonNull Size size,
+            @NonNull ColorSpace colorSpace,
+            @NonNull CameraInputInfo primaryCameraInputInfo,
+            @Nullable CameraInputInfo secondaryCameraInputInfo,
+            android.graphics.@NonNull Matrix sensorToBufferTransform) {
         mSurface = surface;
         mTargets = targets;
         mFormat = format;
         mSize = size;
+        mColorSpace = colorSpace;
         mCameraInputInfo = primaryCameraInputInfo;
         mSecondaryCameraInputInfo = secondaryCameraInputInfo;
         mSensorToBufferTransform = sensorToBufferTransform;
@@ -189,6 +205,11 @@ final class SurfaceOutputImpl implements SurfaceOutput {
     @Override
     public @NonNull Size getSize() {
         return mSize;
+    }
+
+    @Override
+    public @NonNull ColorSpace getColorSpace() {
+        return mColorSpace;
     }
 
     @VisibleForTesting

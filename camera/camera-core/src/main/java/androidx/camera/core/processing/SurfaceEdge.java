@@ -337,7 +337,7 @@ public class SurfaceEdge {
                     }
                     SurfaceOutputImpl surfaceOutputImpl = new SurfaceOutputImpl(surface,
                             getTargets(), format, mStreamSpec.getResolution(),
-                            cameraInputInfo, secondaryCameraInputInfo,
+                            mStreamSpec.getColorSpace(), cameraInputInfo, secondaryCameraInputInfo,
                             mSensorToBufferTransform);
                     surfaceOutputImpl.getCloseFuture().addListener(
                             settableSurface::decrementUseCount,

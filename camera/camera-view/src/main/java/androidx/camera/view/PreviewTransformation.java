@@ -39,6 +39,7 @@ import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.os.Build;
 import android.util.LayoutDirection;
 import android.util.Size;
 import android.view.Display;
@@ -47,6 +48,7 @@ import android.view.SurfaceView;
 import android.view.TextureView;
 import android.view.View;
 
+import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
 import androidx.camera.core.CameraInfo;
 import androidx.camera.core.Logger;
@@ -557,8 +559,8 @@ final class PreviewTransformation {
         RectF surfaceRectInPreviewView = getTransformedSurfaceRect(previewViewSize,
                 layoutDirection);
 
-        Bitmap transformed = Bitmap.createBitmap(
-                previewViewSize.getWidth(), previewViewSize.getHeight(), original.getConfig());
+        Bitmap transformed = createBitmapWithSameColorSpace(
+                previewViewSize.getWidth(), previewViewSize.getHeight(), original);
         Canvas canvas = new Canvas(transformed);
 
         Matrix canvasTransform = new Matrix();
@@ -570,6 +572,19 @@ final class PreviewTransformation {
         canvas.drawBitmap(original, canvasTransform,
                 new Paint(ANTI_ALIAS_FLAG | FILTER_BITMAP_FLAG | DITHER_FLAG));
         return transformed;
+    }
+
+    private static @NonNull Bitmap createBitmapWithSameColorSpace(
+            int width, int height, @NonNull Bitmap original) {
+        Bitmap.Config config = original.getConfig() != null
+                ? original.getConfig() : Bitmap.Config.ARGB_8888;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Bitmap tagged = Api26Impl.createBitmapWithColorSpace(width, height, config, original);
+            if (tagged != null) {
+                return tagged;
+            }
+        }
+        return Bitmap.createBitmap(width, height, config);
     }
 
     /**
@@ -606,5 +621,27 @@ final class PreviewTransformation {
                 !mHasCameraTransform || (mTargetRotation != ROTATION_NOT_SPECIFIED);
         return mSurfaceCropRect != null && mResolution != null
                 && isTargetRotationSpecified;
+    }
+
+    @RequiresApi(26)
+    private static final class Api26Impl {
+        private Api26Impl() {
+        }
+
+        static @Nullable Bitmap createBitmapWithColorSpace(
+                int width, int height, Bitmap.@NonNull Config config, @NonNull Bitmap original) {
+            android.graphics.ColorSpace colorSpace = original.getColorSpace();
+            if (colorSpace instanceof android.graphics.ColorSpace.Rgb
+                    && ((android.graphics.ColorSpace.Rgb) colorSpace).getTransferParameters()
+                            != null) {
+                try {
+                    return Bitmap.createBitmap(
+                            width, height, config, /* hasAlpha= */ true, colorSpace);
+                } catch (IllegalArgumentException ignored) {
+                    // Fall back to default sRGB Bitmap if config cannot accept this color space.
+                }
+            }
+            return null;
+        }
     }
 }

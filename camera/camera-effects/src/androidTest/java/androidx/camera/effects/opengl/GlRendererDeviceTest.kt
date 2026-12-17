@@ -156,6 +156,43 @@ class GlRendererDeviceTest {
             glRenderer.renderQueueTextureToSurface(0, TIMESTAMP_NS, identityMatrix, outputSurface)
         }
 
+    @androidx.test.filters.SdkSuppress(minSdkVersion = 34)
+    @Test
+    fun drawInputWithDisplayP3Overlay_convertsSrgbOverlayAndTagsBitmap() =
+        runBlocking(inputExecutor.asCoroutineDispatcher()) {
+            initGlRenderer(NO_QUEUE)
+            glRenderer.setColorSpace(androidx.camera.core.ColorSpace.DISPLAY_P3)
+            drawSolidColorOverlay(Color.RED)
+            drawInputSurface(input)
+
+            val output = glRenderer.renderInputToBitmap(WIDTH, HEIGHT, identityMatrix)
+
+            val expectedP3 =
+                android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.DISPLAY_P3)
+            assertThat(output.colorSpace).isEqualTo(expectedP3)
+            // Sample center pixel in Display P3 color space: sRGB #FF0000 maps to ~(0.9175, 0.2003,
+            // 0.1386) in non-linear Display P3 rather than oversaturated (1.0, 0.0, 0.0).
+            val p3Color = output.getColor(WIDTH / 2, HEIGHT / 2)
+            assertThat(p3Color.colorSpace).isEqualTo(expectedP3)
+            assertThat(p3Color.red()).isWithin(0.03f).of(0.9175f)
+            assertThat(p3Color.green()).isWithin(0.03f).of(0.2003f)
+            assertThat(p3Color.blue()).isWithin(0.03f).of(0.1386f)
+        }
+
+    private suspend fun drawSolidColorOverlay(color: Int) {
+        val deferredOnFrameAvailable = CompletableDeferred<Unit>()
+        overlayTexture.setOnFrameAvailableListener(
+            { deferredOnFrameAvailable.complete(Unit) },
+            Handler(Looper.getMainLooper()),
+        )
+        val canvas = lockCanvas(overlaySurface)
+        canvas.drawColor(color, PorterDuff.Mode.SRC)
+        overlaySurface.unlockCanvasAndPost(canvas)
+        withTimeoutOrNull(5_000) { deferredOnFrameAvailable.await() }
+            ?: Assert.fail("Timed out waiting for SurfaceTexture frame available.")
+        overlayTexture.updateTexImage()
+    }
+
     private suspend fun initGlRenderer(queueDepth: Int) {
         glRenderer = GlRenderer(queueDepth)
         withContext(inputExecutor.asCoroutineDispatcher()) {
