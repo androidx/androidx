@@ -87,4 +87,5 @@ androidx {
     samples(project(":wear:compose:compose-foundation-samples"))
     addGoldenImageAssets()
     enableRobolectric()
+    metalavaIncludeReceiverKeyword = true
 }

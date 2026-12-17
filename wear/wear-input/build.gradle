@@ -55,4 +55,5 @@ androidx {
     description = "Android Wear Support Input"
     samples(project(":wear:wear-input-samples"))
     enableRobolectric()
+    metalavaIncludeReceiverKeyword = true
 }

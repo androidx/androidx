@@ -78,4 +78,5 @@ androidx {
     description = "Material3 components library for ProtoLayout."
     addGoldenImageAssets()
     enableRobolectric()
+    metalavaIncludeReceiverKeyword = true
 }
