@@ -178,10 +178,11 @@ public class TextMeasurer(
                 constraints,
             )
 
-        val cacheResult =
-            if (!skipCache && textLayoutCache != null) {
-                textLayoutCache.get(requestedTextLayoutInput)
-            } else null
+        if (skipCache || textLayoutCache == null) {
+            return layout(requestedTextLayoutInput)
+        }
+
+        val cacheResult = textLayoutCache.get(requestedTextLayoutInput)
 
         return if (cacheResult != null) {
             cacheResult.copy(
@@ -196,7 +197,7 @@ public class TextMeasurer(
             )
         } else {
             layout(requestedTextLayoutInput).also {
-                textLayoutCache?.put(requestedTextLayoutInput, it)
+                textLayoutCache.put(requestedTextLayoutInput, it)
             }
         }
     }
