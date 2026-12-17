@@ -44,7 +44,11 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
+import org.junit.runner.Description
 import org.junit.runner.RunWith
+import org.junit.runners.model.Statement
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -108,5 +112,52 @@ class RemoteDocContentTestRuleConfigTest {
         assertThat(bitmap.width).isEqualTo(100)
         assertThat(bitmap.height).isEqualTo(60)
         assertThat(bitmap.getPixel(50, 30)).isEqualTo(Color.Magenta.toArgb())
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [Config.TARGET_SDK])
+class RemoteDocContentTestRuleRepeatTest {
+    private val remoteDocContentTestRule = RemoteDocContentTestRule()
+    private var iterations = 0
+
+    @get:Rule
+    val ruleChain: RuleChain =
+        RuleChain.outerRule(RepeatTwiceRule()).around(remoteDocContentTestRule)
+
+    @Test
+    fun remoteDocContentTestRule_repeatedByOuterRule_rendersAcrossIterations() = runTest {
+        iterations++
+        val color = if (iterations == 1) Color.Red else Color.Green
+        val captured =
+            captureSingleRemoteDocument(
+                context = ApplicationProvider.getApplicationContext<Context>(),
+                creationDisplayInfo =
+                    RemoteCreationDisplayInfo(width = 100, height = 60, densityDpi = 160),
+                profile = RemoteProfile.AndroidX,
+            ) {
+                RemoteBox(modifier = RemoteModifier.fillMaxSize().background(color.rc))
+            }
+
+        remoteDocContentTestRule.setContent(
+            document = captured.bytes,
+            profile = RemoteProfile.AndroidX,
+        ) { content ->
+            Box(modifier = Modifier.size(100.dp, 60.dp)) { content() }
+        }
+
+        val bitmap = remoteDocContentTestRule.captureRootToImage().asAndroidBitmap()
+        assertThat(bitmap.width).isEqualTo(100)
+        assertThat(bitmap.height).isEqualTo(60)
+        assertThat(bitmap.getPixel(50, 30)).isEqualTo(color.toArgb())
+    }
+
+    private class RepeatTwiceRule : TestRule {
+        override fun apply(base: Statement, description: Description): Statement =
+            object : Statement() {
+                override fun evaluate() {
+                    repeat(2) { base.evaluate() }
+                }
+            }
     }
 }

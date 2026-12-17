@@ -45,9 +45,8 @@ fun RunRemoteDocumentComposeUiTestSample() = runRemoteDocumentComposeUiTest {
             RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Blue.rc))
         }
 
-    setContent(document = document.bytes) { content ->
-        Box(modifier = Modifier.size(100.dp)) { content() }
-    }
+    setUpPlayer(decorator = { content -> Box(modifier = Modifier.size(100.dp)) { content() } })
+    setContent(document.bytes)
 
     val screenshot = captureRootToImage()
     check(screenshot.width > 0 && screenshot.height > 0) {
@@ -56,21 +55,21 @@ fun RunRemoteDocumentComposeUiTestSample() = runRemoteDocumentComposeUiTest {
 }
 
 @Sampled
-fun RemoteDocumentComposeUiTestPlayComposableWrapperSample() = runRemoteDocumentComposeUiTest {
+fun RemoteDocumentComposeUiTestSetUpPlayerSample() = runRemoteDocumentComposeUiTest {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val document =
         captureSingleRemoteDocument(context = context) {
             RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Blue.rc))
         }
 
-    setContent(
-        document = document.bytes,
-        playComposableWrapper = { content ->
+    setUpPlayer(
+        decorator = { content ->
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Box(modifier = Modifier.size(100.dp).background(Color.White)) { content() }
             }
-        },
+        }
     )
+    setContent(document.bytes)
 
     val screenshot = captureRootToImage()
     check(screenshot.width > 0 && screenshot.height > 0) {

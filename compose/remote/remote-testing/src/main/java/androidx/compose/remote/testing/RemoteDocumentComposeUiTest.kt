@@ -21,9 +21,8 @@ import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.creation.compose.capture.AndroidX
 import androidx.compose.remote.creation.compose.capture.RemoteClock
+import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.RemoteProfile
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ComposeUiTestConfig
@@ -35,104 +34,104 @@ import kotlinx.coroutines.test.TestResult
  * Provides a scope with Remote Compose document playback helpers.
  *
  * Use [runRemoteDocumentComposeUiTest] to start a test and call [setContent] with serialized Remote
- * Compose document bytes to decode and render content.
+ * Compose document bytes to decode and render content. Optionally call [setUpPlayer] before
+ * [setContent] to configure how the document is decoded and played.
  */
 public class RemoteDocumentComposeUiTest internal constructor(composeTest: ComposeUiTest) {
 
     internal val tester: RemoteDocContentTester = RemoteDocContentTester(composeTest)
 
-    /** Sets [coreDocument] as the content of the test host. */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public fun setContent(
-        coreDocument: CoreDocument,
-        player: RemoteBaseDocContentTester.Player = DefaultDocPlayer,
-        size: Size,
-        playComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
-            it()
-        },
-    ) {
-        tester.setContent(
-            coreDocument = coreDocument,
-            player = player,
-            size = size,
-            playComposableWrapper = playComposableWrapper,
-        )
+    init {
+        // Applies the defaults of this scope's setUpPlayer, which differ from the tester's, so that
+        // setContent uses them when setUpPlayer is never called.
+        setUpPlayer()
     }
 
     /**
-     * Decodes serialized Remote Compose [document] bytes and sets content on the host.
+     * Configures how [setContent] decodes and plays serialized document bytes.
      *
-     * By default, the player fills the available bounds of its parent container. Supply
-     * [playComposableWrapper] to constrain the player's size, apply modifiers (such as a background
-     * color or padding), or provide `CompositionLocal` values around the player.
+     * By default, the player fills the available bounds of its parent container. Supply [decorator]
+     * to constrain the player's size, apply modifiers (such as a background color or padding), or
+     * provide `CompositionLocal` values around the player.
      *
-     * Invalid document headers, unsupported [profile] API levels, or operations unsupported by
-     * [profile] throw an exception at decode time before composing content.
+     * Each call replaces the whole configuration, so a parameter that is left out goes back to its
+     * default.
      *
-     * @sample androidx.compose.remote.testing.samples.RemoteDocumentComposeUiTestPlayComposableWrapperSample
-     * @param document non-empty serialized Remote Compose document bytes
+     * @sample androidx.compose.remote.testing.samples.RemoteDocumentComposeUiTestSetUpPlayerSample
      * @param profile [RemoteProfile] configuring the buffer before decoding. Defaults to
      *   [RemoteProfile.AndroidX].
+     * @param decorator optional [RemoteTestDecorator] wrapping the player content. Defaults to
+     *   `null` (invoking the content directly).
      * @param clock [RemoteClock] used by the decoded document during playback. Defaults to
      *   [RemoteClock.System].
-     * @param playComposableWrapper optional wrapper composable invoked around the player content.
-     *   Defaults to invoking the content directly.
-     * @throws IllegalArgumentException if [document] is empty or decodes to no operations
-     * @throws RuntimeException if decoding [document] fails (for example, malformed bytes or
-     *   operations unsupported by [profile])
+     * @throws IllegalStateException if content has already been set
      */
-    public fun setContent(
-        document: ByteArray,
+    public fun setUpPlayer(
         profile: RemoteProfile = RemoteProfile.AndroidX,
+        decorator: RemoteTestDecorator? = null,
         clock: RemoteClock = RemoteClock.System,
-        playComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
-            it()
-        },
     ) {
-        tester.setContent(
-            document = document,
-            profile = profile,
-            clock = clock,
-            playComposableWrapper = playComposableWrapper,
-        )
+        tester.setUpPlayer(profile = profile, decorator = decorator, clock = clock)
     }
 
     /**
-     * Decodes serialized Remote Compose [document] bytes and renders content with [player].
-     *
-     * Invalid document headers, unsupported [profile] API levels, or operations unsupported by
-     * [profile] throw an exception at decode time before composing content.
-     *
-     * @param document non-empty serialized Remote Compose document bytes
-     * @param player [RemoteBaseDocContentTester.Player] used to render the decoded document;
-     *   receives [Size.Zero] so sizing is controlled by the player or [playComposableWrapper]
-     * @param profile [RemoteProfile] configuring the buffer before decoding. Defaults to
-     *   [RemoteProfile.AndroidX].
-     * @param clock [RemoteClock] used by the decoded document during playback. Defaults to
-     *   [RemoteClock.System].
-     * @param playComposableWrapper optional wrapper composable invoked around the player content.
-     *   Defaults to invoking the content directly.
-     * @throws IllegalArgumentException if [document] is empty or decodes to no operations
-     * @throws RuntimeException if decoding [document] fails (for example, malformed bytes or
-     *   operations unsupported by [profile])
+     * Configures [setContent] to play the document with [player]. See
+     * [RemoteBaseDocContentTester.setUpPlayer]; unlike that function, [profile] is non-null and
+     * defaults to [RemoteProfile.AndroidX].
      */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public fun setContent(
-        document: ByteArray,
+    public fun setUpPlayer(
         player: RemoteBaseDocContentTester.Player,
         profile: RemoteProfile = RemoteProfile.AndroidX,
+        decorator: RemoteTestDecorator? = null,
         clock: RemoteClock = RemoteClock.System,
-        playComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
-            it()
-        },
     ) {
-        tester.setContent(
-            document = document,
-            profile = profile,
-            clock = clock,
+        tester.setUpPlayer(
             player = player,
-            playComposableWrapper = playComposableWrapper,
+            profile = profile,
+            decorator = decorator,
+            clock = clock,
         )
+    }
+
+    /**
+     * Sets the display info that gives the size at which [setContent] plays the document, or clears
+     * it when `null`. See [RemoteDocContentTester.setUpDisplayInfo].
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun setUpDisplayInfo(remoteCreationDisplayInfo: RemoteCreationDisplayInfo? = null) {
+        tester.setUpDisplayInfo(remoteCreationDisplayInfo)
+    }
+
+    /**
+     * Decodes serialized Remote Compose [document] bytes and sets content on the host, using the
+     * configuration set with [setUpPlayer]. If [setUpPlayer] has not been called, its defaults
+     * apply. May only be called once per test.
+     *
+     * Invalid document headers, unsupported profile API levels, or operations unsupported by the
+     * profile set with [setUpPlayer] throw an exception at decode time before composing content.
+     *
+     * @param document non-empty serialized Remote Compose document bytes
+     * @throws IllegalStateException if content has already been set
+     * @throws IllegalArgumentException if [document] is empty or decodes to no operations
+     * @throws RuntimeException if decoding [document] fails (for example, malformed bytes or
+     *   operations unsupported by the profile)
+     */
+    public fun setContent(document: ByteArray) {
+        tester.setContent(document)
+    }
+
+    /**
+     * Sets [coreDocument] as the content of the test host, using the player and decorator set with
+     * [setUpPlayer] and the display info set with [setUpDisplayInfo]. If [setUpPlayer] has not been
+     * called, its defaults apply.
+     *
+     * [coreDocument] is already decoded, so the profile and the clock set with [setUpPlayer] are
+     * not used.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun setContent(coreDocument: CoreDocument) {
+        tester.setContent(coreDocument)
     }
 }
 
@@ -154,57 +153,52 @@ internal constructor(private val androidComposeTest: AndroidComposeUiTest<A>) :
     public val activity: A?
         get() = androidComposeTest.activity
 
-    /** Sets [coreDocument] as the content of the test host. */
-    public fun setContent(
-        coreDocument: CoreDocument,
-        player: RemoteBaseDocContentTester.Player = DefaultDocPlayer,
-        size: Size,
-        playComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
-            it()
-        },
-    ) {
-        delegate.setContent(
-            coreDocument = coreDocument,
-            player = player,
-            size = size,
-            playComposableWrapper = playComposableWrapper,
-        )
-    }
-
-    /** Decodes serialized Remote Compose [document] bytes and sets content on the host. */
-    public fun setContent(
-        document: ByteArray,
+    /** Configures how [setContent] decodes and plays serialized document bytes. */
+    public fun setUpPlayer(
         profile: RemoteProfile = RemoteProfile.AndroidX,
+        decorator: RemoteTestDecorator? = null,
         clock: RemoteClock = RemoteClock.System,
-        playComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
-            it()
-        },
     ) {
-        delegate.setContent(
-            document = document,
-            profile = profile,
-            clock = clock,
-            playComposableWrapper = playComposableWrapper,
-        )
+        delegate.setUpPlayer(profile = profile, decorator = decorator, clock = clock)
     }
 
-    /** Decodes serialized Remote Compose [document] bytes and renders content with [player]. */
-    public fun setContent(
-        document: ByteArray,
+    /** Configures [setContent] to play the document with [player]. */
+    public fun setUpPlayer(
         player: RemoteBaseDocContentTester.Player,
         profile: RemoteProfile = RemoteProfile.AndroidX,
+        decorator: RemoteTestDecorator? = null,
         clock: RemoteClock = RemoteClock.System,
-        playComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
-            it()
-        },
     ) {
-        delegate.setContent(
-            document = document,
+        delegate.setUpPlayer(
             player = player,
             profile = profile,
+            decorator = decorator,
             clock = clock,
-            playComposableWrapper = playComposableWrapper,
         )
+    }
+
+    /**
+     * Sets the display info that gives the size at which [setContent] plays the document, or clears
+     * it when `null`.
+     */
+    public fun setUpDisplayInfo(remoteCreationDisplayInfo: RemoteCreationDisplayInfo? = null) {
+        delegate.setUpDisplayInfo(remoteCreationDisplayInfo)
+    }
+
+    /**
+     * Decodes serialized Remote Compose [document] bytes and sets content on the host, using the
+     * configuration set with [setUpPlayer] and [setUpDisplayInfo].
+     */
+    public fun setContent(document: ByteArray) {
+        delegate.setContent(document)
+    }
+
+    /**
+     * Sets [coreDocument] as the content of the test host, using the configuration set with
+     * [setUpPlayer] and [setUpDisplayInfo].
+     */
+    public fun setContent(coreDocument: CoreDocument) {
+        delegate.setContent(coreDocument)
     }
 }
 

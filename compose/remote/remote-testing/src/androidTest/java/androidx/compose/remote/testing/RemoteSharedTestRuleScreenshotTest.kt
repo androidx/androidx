@@ -18,6 +18,7 @@ package androidx.compose.remote.testing
 
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.RemoteComposeBuffer
+import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
@@ -30,7 +31,6 @@ import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.testing.util.GoldenScreenshotNameTestRule
 import androidx.compose.runtime.remember
 import androidx.compose.testutils.assertAgainstGolden
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -85,7 +85,10 @@ class RemoteSharedTestRuleScreenshotTest {
         val buffer = RemoteComposeBuffer.fromInputStream(documentStream)
         doc.initFromBuffer(buffer)
 
-        remoteDocContentTester.setContent(coreDocument = doc, size = Size(100f, 100f))
+        remoteDocContentTester.setUpDisplayInfo(
+            RemoteCreationDisplayInfo(width = 100, height = 100, densityDpi = 160)
+        )
+        remoteDocContentTester.setContent(coreDocument = doc)
 
         val screenshotBefore = remoteDocContentTester.captureRootToImage()
         screenshotBefore.assertAgainstGolden(screenshotRule, goldenScreenshotNameTestRule.getName())

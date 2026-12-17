@@ -16,20 +16,30 @@
 
 package androidx.compose.remote.testing
 
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
+import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.state.rc
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertFailsWith
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -46,6 +56,101 @@ class RemoteBaseDocContentTesterTest {
     @Test
     fun remoteBaseDocContentTester_withComposeTestRule_rendersAndCaptures() = runTest {
         val tester = RemoteBaseDocContentTester(composeTestRule)
+        val displayInfo = RemoteCreationDisplayInfo(width = 100, height = 70, densityDpi = 160)
+        val doc =
+            captureRule.captureDocument(
+                context = ApplicationProvider.getApplicationContext(),
+                creationDisplayInfo = displayInfo,
+            ) {
+                RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Blue.rc))
+            }
+        tester.setUpDisplayInfo(displayInfo)
+        tester.setUpPlayer(player = DefaultDocPlayer)
+
+        tester.setContent(doc)
+
+        val bitmap = tester.captureRootToImage().asAndroidBitmap()
+        assertThat(bitmap.width).isEqualTo(100)
+        assertThat(bitmap.height).isEqualTo(70)
+        assertThat(bitmap.getPixel(50, 35)).isEqualTo(Color.Blue.toArgb())
+    }
+
+    @Test
+    fun setContent_withDocumentWithoutSetUpPlayer_throwsIllegalStateException() = runTest {
+        val tester = RemoteBaseDocContentTester(composeTestRule)
+        val bytes = captureBlueBoxBytes()
+
+        val exception = assertFailsWith<IllegalStateException> { tester.setContent(bytes) }
+
+        assertThat(exception).hasMessageThat().contains("setUpPlayer")
+    }
+
+    @Test
+    fun setContent_withDocumentAfterSetUpPlayer_usesConfiguredPlayer() = runTest {
+        val tester = RemoteBaseDocContentTester(composeTestRule)
+        val bytes = captureBlueBoxBytes()
+        var playedSize: Size? = null
+        val player =
+            object : RemoteBaseDocContentTester.Player {
+                @Composable
+                override fun Play(coreDocument: CoreDocument, size: Size) {
+                    playedSize = size
+                    Box(modifier = Modifier.size(80.dp, 60.dp).background(Color.Green))
+                }
+            }
+        tester.setUpPlayer(player = player)
+
+        tester.setContent(bytes)
+
+        val bitmap = tester.captureRootToImage().asAndroidBitmap()
+        assertThat(playedSize).isEqualTo(Size.Zero)
+        assertThat(bitmap.width).isEqualTo(80)
+        assertThat(bitmap.height).isEqualTo(60)
+        assertThat(bitmap.getPixel(40, 30)).isEqualTo(Color.Green.toArgb())
+    }
+
+    @Test
+    fun setUpPlayer_calledDuringSetContent_throwsIllegalStateException() = runTest {
+        val tester = RemoteBaseDocContentTester(composeTestRule)
+        val bytes = captureBlueBoxBytes()
+        var callbackException: IllegalStateException? = null
+        val player =
+            object : RemoteBaseDocContentTester.Player {
+                @Composable
+                override fun Play(coreDocument: CoreDocument, size: Size) {
+                    Box(modifier = Modifier.size(80.dp, 60.dp).background(Color.Green))
+                }
+            }
+        tester.setUpPlayer(
+            player = player,
+            decorator = { content ->
+                callbackException = assertFailsWith { tester.setUpPlayer(player = player) }
+                content()
+            },
+        )
+
+        tester.setContent(bytes)
+        tester.captureRootToImage()
+
+        assertThat(callbackException).hasMessageThat().contains("setUpPlayer")
+    }
+
+    @Test
+    fun setContent_withDisplayInfoWithoutSetUpPlayer_throwsIllegalStateException() = runTest {
+        val tester = RemoteBaseDocContentTester(composeTestRule)
+        val bytes = captureBlueBoxBytes()
+        tester.setUpDisplayInfo(
+            RemoteCreationDisplayInfo(width = 100, height = 70, densityDpi = 160)
+        )
+
+        val exception = assertFailsWith<IllegalStateException> { tester.setContent(bytes) }
+
+        assertThat(exception).hasMessageThat().contains("setUpPlayer")
+    }
+
+    @Test
+    fun setContent_withCoreDocumentWithoutSetUpPlayer_throwsIllegalStateException() = runTest {
+        val tester = RemoteBaseDocContentTester(composeTestRule)
         val doc =
             captureRule.captureDocument(
                 context = ApplicationProvider.getApplicationContext(),
@@ -55,13 +160,20 @@ class RemoteBaseDocContentTesterTest {
                 RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Blue.rc))
             }
 
-        tester.setContent(coreDocument = doc, player = DefaultDocPlayer, size = Size(100f, 70f))
+        val exception = assertFailsWith<IllegalStateException> { tester.setContent(doc) }
 
-        val bitmap = tester.captureRootToImage().asAndroidBitmap()
-        assertThat(bitmap.width).isEqualTo(100)
-        assertThat(bitmap.height).isEqualTo(70)
-        assertThat(bitmap.getPixel(50, 35)).isEqualTo(Color.Blue.toArgb())
+        assertThat(exception).hasMessageThat().contains("setUpPlayer")
     }
+
+    private suspend fun captureBlueBoxBytes(): ByteArray =
+        captureSingleRemoteDocument(
+                context = ApplicationProvider.getApplicationContext<Context>(),
+                creationDisplayInfo =
+                    RemoteCreationDisplayInfo(width = 100, height = 70, densityDpi = 160),
+            ) {
+                RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Blue.rc))
+            }
+            .bytes
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -73,16 +185,18 @@ class RemoteBaseDocContentTesterCustomActivityTest {
     @Test
     fun remoteBaseDocContentTester_withCustomActivityRule_rendersAndCaptures() = runTest {
         val tester = RemoteBaseDocContentTester(composeTestRule)
+        val displayInfo = RemoteCreationDisplayInfo(width = 100, height = 70, densityDpi = 160)
         val doc =
             captureRule.captureDocument(
                 context = ApplicationProvider.getApplicationContext(),
-                creationDisplayInfo =
-                    RemoteCreationDisplayInfo(width = 100, height = 70, densityDpi = 160),
+                creationDisplayInfo = displayInfo,
             ) {
                 RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Yellow.rc))
             }
+        tester.setUpDisplayInfo(displayInfo)
+        tester.setUpPlayer(player = DefaultDocPlayer)
 
-        tester.setContent(coreDocument = doc, player = DefaultDocPlayer, size = Size(100f, 70f))
+        tester.setContent(doc)
 
         assertThat(composeTestRule.activity).isInstanceOf(CustomTestActivity::class.java)
         val bitmap = tester.captureRootToImage().asAndroidBitmap()

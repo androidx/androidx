@@ -20,10 +20,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.RemoteComposeBuffer
+import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.testing.util.GoldenScreenshotNameTestRule
 import androidx.compose.testutils.assertAgainstGolden
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
@@ -52,7 +52,8 @@ class RemoteDocumentComposeUiTestScreenshotTest {
         val buffer = RemoteComposeBuffer.fromInputStream(documentStream)
         doc.initFromBuffer(buffer)
 
-        setContent(coreDocument = doc, size = Size(100f, 100f))
+        setUpDisplayInfo(RemoteCreationDisplayInfo(width = 100, height = 100, densityDpi = 160))
+        setContent(doc)
 
         val screenshotBefore = captureRootToImage()
         screenshotBefore.assertAgainstGolden(
@@ -78,9 +79,8 @@ class RemoteDocumentComposeUiTestScreenshotTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val bytes = context.assets.open("screenshottest.rc").use { it.readBytes() }
 
-        setContent(document = bytes) { content ->
-            Box(modifier = Modifier.size(100.dp)) { content() }
-        }
+        setUpPlayer(decorator = { content -> Box(modifier = Modifier.size(100.dp)) { content() } })
+        setContent(bytes)
 
         val screenshotBefore = captureRootToImage()
         screenshotBefore.assertAgainstGolden(

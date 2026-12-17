@@ -155,9 +155,13 @@ internal constructor(private val remoteDocComposeTest: RemoteDocumentComposeUiTe
         val profile = GlanceWearProfiles.createWearWidgetsProfile(params)
 
         hasCaptured = true
-        remoteDocComposeTest.setContent(document = rcDocument, profile = profile) { content ->
-            Box(modifier = Modifier.size(containerSize).background(Color.Black)) { content() }
-        }
+        remoteDocComposeTest.setUpPlayer(
+            profile = profile,
+            decorator = { content ->
+                Box(modifier = Modifier.size(containerSize).background(Color.Black)) { content() }
+            },
+        )
+        remoteDocComposeTest.setContent(document = rcDocument)
         return remoteDocComposeTest.captureRootToImage()
     }
 }

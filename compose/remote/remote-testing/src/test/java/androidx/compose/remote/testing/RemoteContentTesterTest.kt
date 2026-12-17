@@ -23,7 +23,6 @@ import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.state.rc
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
@@ -67,16 +66,17 @@ class RemoteContentTesterTest {
 
     @Test
     fun sharedComposeTestRule_withDocTester_rendersAndCaptures() = runTest {
+        val displayInfo = RemoteCreationDisplayInfo(width = 130, height = 90, densityDpi = 160)
         val doc =
             captureRule.captureDocument(
                 context = ApplicationProvider.getApplicationContext(),
-                creationDisplayInfo =
-                    RemoteCreationDisplayInfo(width = 130, height = 90, densityDpi = 160),
+                creationDisplayInfo = displayInfo,
             ) {
                 RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Yellow.rc))
             }
+        docTester.setUpDisplayInfo(displayInfo)
 
-        docTester.setContent(coreDocument = doc, size = Size(130f, 90f))
+        docTester.setContent(doc)
 
         val bitmap = docTester.captureRootToImage().asAndroidBitmap()
         assertThat(bitmap.width).isEqualTo(130)
