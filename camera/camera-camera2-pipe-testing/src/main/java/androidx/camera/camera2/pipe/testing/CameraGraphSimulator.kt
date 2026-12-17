@@ -211,6 +211,7 @@ internal constructor(
         physicalCameraIds: Set<CameraId>,
         hardwareBuffers: Map<OutputId, HardwareBuffer>,
         advanceClockByNanos: Long,
+        physicalResultMetadata: Map<CameraId, Map<CaptureResult.Key<*>, Any?>>,
     ): FrameSimulator {
         val frame = simulateNextFrame(advanceClockByNanos = advanceClockByNanos)
         for (streamId in frame.request.streams) {
@@ -228,8 +229,14 @@ internal constructor(
             physicalCameraIds = physicalCameraIds,
             hardwareBuffers = hardwareBuffers,
         )
-        frame.simulateTotalCaptureResult(resultMetadata)
-        frame.simulateComplete(resultMetadata)
+        frame.simulateTotalCaptureResult(
+            resultMetadata = resultMetadata,
+            physicalResultMetadata = physicalResultMetadata,
+        )
+        frame.simulateComplete(
+            resultMetadata = resultMetadata,
+            physicalResultMetadata = physicalResultMetadata,
+        )
         return frame
     }
 
@@ -386,6 +393,10 @@ internal constructor(
 
         private val mappedRequestResultMetadata: Map<CaptureResult.Key<*>, Any?> =
             RequestToResultMetadataMapper.mapRequestToResult(requestMetadata)
+
+        private val mappedPhysicalRequestResultMetadata:
+            Map<CameraId, Map<CaptureResult.Key<*>, Any?>> =
+            RequestToResultMetadataMapper.mapPhysicalRequestToResult(requestMetadata)
 
         private val partialResultMetadata = mutableMapOf<CaptureResult.Key<*>, Any?>()
 
@@ -567,20 +578,41 @@ internal constructor(
         private fun createFakePhysicalMetadata(
             physicalResultMetadata: Map<CameraId, Map<CaptureResult.Key<*>, Any?>>
         ): Map<CameraId, FrameMetadata> {
-            val resultMap = mutableMapOf<CameraId, FrameMetadata>()
-            for ((k, v) in physicalResultMetadata) {
-                resultMap[k] = createFakeMetadataFor(v)
+            if (mappedPhysicalRequestResultMetadata.isEmpty() && physicalResultMetadata.isEmpty()) {
+                return emptyMap()
             }
-            return resultMap
+            val physicalCameraIds =
+                mappedPhysicalRequestResultMetadata.keys + physicalResultMetadata.keys
+            return buildMap {
+                for (physicalCameraId in physicalCameraIds) {
+                    val mergedPhysicalMetadata =
+                        buildMap<CaptureResult.Key<*>, Any?> {
+                            // Camera2 reports the onCaptureStarted timestamp as SENSOR_TIMESTAMP.
+                            timestampNanos?.let { put(CaptureResult.SENSOR_TIMESTAMP, it) }
+                            mappedPhysicalRequestResultMetadata[physicalCameraId]?.let {
+                                putAll(it)
+                            }
+                            physicalResultMetadata[physicalCameraId]?.let { putAll(it) }
+                        }
+                    put(
+                        physicalCameraId,
+                        createFakeMetadataFor(
+                            resultMetadata = mergedPhysicalMetadata,
+                            camera = physicalCameraId,
+                        ),
+                    )
+                }
+            }
         }
 
         private fun createFakeMetadataFor(
             resultMetadata: Map<CaptureResult.Key<*>, Any?>,
             extraResultMetadata: Map<Metadata.Key<*>, Any?> = emptyMap(),
             extraMetadata: Map<*, Any?> = emptyMap<Any, Any>(),
+            camera: CameraId = cameraMetadata.camera,
         ): FakeFrameMetadata =
             FakeFrameMetadata(
-                camera = cameraMetadata.camera,
+                camera = camera,
                 frameNumber = CameraFrameNumber(frameNumber.value),
                 resultMetadata = resultMetadata.toMap(),
                 extraResultMetadata = extraResultMetadata.toMap(),

@@ -114,11 +114,15 @@ public interface CameraSimulator {
      *
      * Note that if physical camera IDs aren't given, images will be simulated on the first output
      * stream for a multi-resolution stream.
+     *
+     * [physicalResultMetadata] provides explicit per-physical-camera [CaptureResult] overrides that
+     * merge on top of any auto-mapped physical request parameters.
      */
     public fun simulateAndCompleteNextFrame(
         resultMetadata: Map<CaptureResult.Key<*>, Any?> = emptyMap(),
         physicalCameraIds: Set<CameraId> = emptySet(),
         hardwareBuffers: Map<OutputId, HardwareBuffer> = emptyMap(),
         advanceClockByNanos: Long = 33_366_666,
+        physicalResultMetadata: Map<CameraId, Map<CaptureResult.Key<*>, Any?>> = emptyMap(),
     ): CameraGraphSimulator.FrameSimulator
 }
