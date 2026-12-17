@@ -60,6 +60,8 @@ import org.gradle.api.file.RegularFile
 import org.gradle.api.file.RelativePath
 import org.gradle.api.flow.FlowScope
 import org.gradle.api.provider.Provider
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
 import org.gradle.api.tasks.Copy
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.bundling.Zip
@@ -288,9 +290,24 @@ abstract class AndroidXRootImplPlugin : Plugin<Project> {
                 destFile = layout.buildDirectory.file("wasm/.yarnrc"),
             )
 
+        // Remove when https://youtrack.jetbrains.com/issue/KT-92901 is resolved
+        val yarnMutexService =
+            gradle.sharedServices.registerIfAbsent("yarnMutex", YarnMutexService::class.java) {
+                it.maxParallelUsages.set(1)
+            }
+
         configureNode()
-        configureKotlinToolingTasks(offlineMirrorStorage, createToolingYarnRcTask)
-        configureNpmInstallTasks(offlineMirrorStorage, createYarnRcTask, createWasmYarnRcTask)
+        configureKotlinToolingTasks(
+            offlineMirrorStorage,
+            createToolingYarnRcTask,
+            yarnMutexService,
+        )
+        configureNpmInstallTasks(
+            offlineMirrorStorage,
+            createYarnRcTask,
+            createWasmYarnRcTask,
+            yarnMutexService,
+        )
     }
 
     private fun Project.registerYarnConfigTask(
@@ -308,9 +325,11 @@ abstract class AndroidXRootImplPlugin : Plugin<Project> {
     private fun Project.configureKotlinToolingTasks(
         offlineMirror: File,
         configTask: TaskProvider<CreateYarnRcFileTask>,
+        yarnMutexService: Provider<YarnMutexService>,
     ) =
         tasks.withType<KotlinToolingSetupTask>().configureEach { task ->
             task.dependsOn(tasks.withType<KotlinNpmInstallTask>(), configTask)
+            task.usesService(yarnMutexService)
             task.args.addAll(COMMON_YARN_ARGS)
 
             if (project.useYarnOffline()) {
@@ -323,12 +342,14 @@ abstract class AndroidXRootImplPlugin : Plugin<Project> {
         offlineMirror: File,
         npmConfig: TaskProvider<CreateYarnRcFileTask>,
         wasmConfig: TaskProvider<CreateYarnRcFileTask>,
+        yarnMutexService: Provider<YarnMutexService>,
     ) =
         tasks.withType<KotlinNpmInstallTask>().configureEach { task ->
             when (task.name) {
                 "kotlinNpmInstall" -> task.dependsOn(npmConfig)
                 "kotlinWasmNpmInstall" -> task.dependsOn(wasmConfig)
             }
+            task.usesService(yarnMutexService)
 
             task.args.addAll(COMMON_YARN_ARGS)
 
@@ -338,6 +359,23 @@ abstract class AndroidXRootImplPlugin : Plugin<Project> {
             }
         }
 }
+
+/**
+ * Runs Yarn tasks one at a time in a Gradle build.
+ *
+ * Register this [BuildService] with [org.gradle.api.services.BuildServiceSpec.getMaxParallelUsages]
+ * set to `1`. Attach it to [KotlinNpmInstallTask] and [KotlinToolingSetupTask] with
+ * [org.gradle.api.Task.usesService].
+ *
+ * Notes:
+ * - Kotlin Gradle Plugin passes `--mutex network` to Yarn.
+ * - Yarn uses a local HTTP server to queue waiting Yarn runs.
+ * - On Node.js 18+, that server drops idle waiting sockets after 60 seconds. Yarn 1.22 then exits
+ *   with code `0` and skips install
+ *   ([yarnpkg/yarn#8960](https://github.com/yarnpkg/yarn/issues/8960)).
+ * - Remove when https://youtrack.jetbrains.com/issue/KT-92901 is resolved.
+ */
+abstract class YarnMutexService : BuildService<BuildServiceParameters.None>
 
 private val COMMON_YARN_ARGS = listOf("--ignore-engines")
 
