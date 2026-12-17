@@ -22,18 +22,21 @@ import android.content.res.Configuration
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.StateListDrawable
+import android.os.Build
 import android.os.LocaleList
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.View
+import android.view.accessibility.AccessibilityEvent
 import androidx.appcompat.view.ContextThemeWrapper
 import androidx.appcompat.widget.AppCompatButton
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
 import kotlin.math.ceil
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * This button acts as a fallback on older platform where the System (remotely) rendered button is
@@ -41,7 +44,7 @@ import kotlin.math.min
  * Material 3 Expressive Button layout behaviors, including:
  * - Token-based dynamic scaling
  * - Flexbox-style Row centering for icon + text clusters
- * - Shape morphing on press
+ * - A smaller corner radius while pressed
  * - Precise M3 typography tracking and weight adjustments
  */
 internal class LocalLocationButton
@@ -75,8 +78,18 @@ constructor(
     private var textSizeSp = -1f
     private var leadingSpace = -1
     private var trailingSpace = -1
-    private var verticalSpace = -1
     private var iconSize = -1
+
+    // How much wider the system button's label is than TextView measures it, in pixels.
+    private var textWidthAllowance = 0
+
+    init {
+        // Clear the platform button style's minimum height once so onMeasure can apply the
+        // rounded 48 dp wrap_content minimum and smaller exact heights without calling
+        // setMinimumHeight/setMinHeight during measurement.
+        minimumHeight = 0
+        minHeight = 0
+    }
 
     fun configure(
         textType: Int,
@@ -114,7 +127,8 @@ constructor(
             this.cornerRadius = cornerRadius
             this.strokeColor = strokeColor
 
-            val maxStrokeWidth = (MAX_STROKE_WIDTH_DP * resources.displayMetrics.density).toInt()
+            val maxStrokeWidth =
+                (MAX_STROKE_WIDTH_DP * resources.displayMetrics.density).roundToInt()
             this.strokeWidth = if (strokeWidth > maxStrokeWidth) maxStrokeWidth else strokeWidth
 
             this.pressedCornerRadius = pressedCornerRadius
@@ -157,6 +171,37 @@ constructor(
         text = getTextForType(textType)
     }
 
+    override fun findViewsWithText(
+        outViews: ArrayList<View>,
+        searched: CharSequence?,
+        flags: Int,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+            return
+        }
+        super.findViewsWithText(outViews, searched, flags)
+        if (outViews.remove(this)) {
+            val parentView = parent as? View
+            if (parentView != null && parentView !in outViews) {
+                outViews.add(parentView)
+            }
+        }
+    }
+
+    override fun dispatchPopulateAccessibilityEvent(event: AccessibilityEvent?): Boolean = false
+
+    override fun sendAccessibilityEventUnchecked(event: AccessibilityEvent?) {
+        // TextView.sendAccessibilityEventUnchecked drops TYPE_VIEW_SCROLLED from internal text
+        // scrolling; keep that filter since we forward to the parent instead of calling super.
+        if (
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN &&
+                event != null &&
+                event.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED
+        ) {
+            (parent as? View)?.sendAccessibilityEventUnchecked(event)
+        }
+    }
+
     private fun updateBackgroundIfDirty() {
         if (!isConfigDirty && backgroundDrawable != null) return
 
@@ -187,19 +232,10 @@ constructor(
                 addState(intArrayOf(), defaultDrawable)
             }
 
-        // Wrap the StateListDrawable in an InsetDrawable to prevent the stroke from being clipped
-        // by the view bounds. Inset by half the stroke width.
-        val insetPadding = strokeWidth / 2
-        val finalDrawable =
-            InsetDrawable(
-                backgroundDrawable,
-                insetPadding,
-                insetPadding,
-                insetPadding,
-                insetPadding,
-            )
-
-        background = finalDrawable
+        // GradientDrawable draws its stroke inside its bounds, like the system button's border,
+        // but insets its fill by half the stroke width.
+        // Don't inset the background: View would use the insets as its padding.
+        background = backgroundDrawable
         isConfigDirty = false
     }
 
@@ -210,13 +246,15 @@ constructor(
         val widthSize = MeasureSpec.getSize(widthMeasureSpec)
 
         val density = resources.displayMetrics.density
-        val minHeight = (MIN_HEIGHT_DP * density).toInt()
+        // A wrap_content button is at least 48 dp high. Round it like the system button, which
+        // picks its tokens from the height it gets.
+        val minTouchTargetHeight = (MIN_HEIGHT_DP * density).roundToInt()
         // Calculate width and height for M3 button tokens and styles (Small, Medium, Large etc)
         val referenceHeight =
             when (heightMode) {
                 MeasureSpec.EXACTLY -> heightSize
-                MeasureSpec.AT_MOST -> min(heightSize, minHeight)
-                else -> minHeight
+                MeasureSpec.AT_MOST -> min(heightSize, minTouchTargetHeight)
+                else -> minTouchTargetHeight
             }
         val referenceWidth =
             when (widthMode) {
@@ -227,6 +265,22 @@ constructor(
         applyM3ExpressiveStyle(referenceWidth, referenceHeight, widthMode, density)
 
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+
+        // Be as wide as the system button, which lays letter-spaced text out a pixel wider than
+        // TextView measures it, and at least 48 dp high when wrapping content.
+        val resolvedWidth =
+            if (widthMode != MeasureSpec.EXACTLY && textWidthAllowance > 0) {
+                resolveSize(measuredWidth + textWidthAllowance, widthMeasureSpec)
+            } else {
+                measuredWidthAndState
+            }
+        val resolvedHeight =
+            if (heightMode != MeasureSpec.EXACTLY) {
+                resolveSize(maxOf(measuredHeight, minTouchTargetHeight), heightMeasureSpec)
+            } else {
+                measuredHeightAndState
+            }
+        setMeasuredDimension(resolvedWidth, resolvedHeight)
     }
 
     /**
@@ -248,7 +302,8 @@ constructor(
         val referenceWidthDp = referenceWidth / density
         val referenceHeightDp = referenceHeight / density
         // The smallest dimension dictates the button's scale tier
-        val tokens = ButtonDefaults.tokensFor(min(referenceWidthDp, referenceHeightDp))
+        val smallestDimensionDp = min(referenceWidthDp, referenceHeightDp)
+        val tokens = ButtonDefaults.tokensFor(smallestDimensionDp)
 
         val typography = tokens.typography
         if (typeface != typography.typeface) {
@@ -260,50 +315,66 @@ constructor(
             setTextSize(TypedValue.COMPLEX_UNIT_SP, requiredTextSizeSp)
             textSizeSp = requiredTextSizeSp
         }
-        if (letterSpacing != typography.letterSpacingEm) {
-            letterSpacing = typography.letterSpacingEm
+        // Compose converts the letter spacing from sp with the font scale, which isn't linear on
+        // API 34 and higher, and divides it by the text size. Do the same, so that the label is as
+        // wide as the system button's at large font sizes too.
+        val requiredLetterSpacing =
+            TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP,
+                typography.letterSpacingSp,
+                resources.displayMetrics,
+            ) / textSize
+        if (letterSpacing != requiredLetterSpacing) {
+            letterSpacing = requiredLetterSpacing
         }
 
         // Use ceil() to prevent sub-pixel rounding jitter that can cause text wrapping
-        val textWidth =
+        val measuredTextWidth =
             if (text.isEmpty()) 0 else ceil(paint.measureText(text, 0, text.length)).toInt()
-        val targetIconSize = (tokens.iconSizeDp * density).toInt()
+        // Compose, which draws the system button, widens letter-spaced text by half a pixel before
+        // rounding it up, so that the text doesn't wrap (b/173574230). Match its width.
+        val textWidth =
+            if (measuredTextWidth > 0 && letterSpacing != 0f) {
+                ceil(measuredTextWidth + LETTER_SPACING_EXTRA_WIDTH_PX).toInt()
+            } else {
+                measuredTextWidth
+            }
+        textWidthAllowance = textWidth - measuredTextWidth
+        // Round like Compose's roundToPx(), so that each size matches the system button's.
+        val targetIconSize = (tokens.iconSizeDp * density).roundToInt()
         // Only add spacing if there is actually text to separate from the icon
-        val targetIconSpace = if (text.isEmpty()) 0 else (tokens.iconLabelSpaceDp * density).toInt()
+        val targetIconSpace =
+            if (text.isEmpty()) 0 else (tokens.iconLabelSpaceDp * density).roundToInt()
         val contentWidth = targetIconSize + targetIconSpace + textWidth
 
-        val defaultLeadingSpace = (tokens.leadingSpaceDp * density).toInt()
-        val defaultTrailingSpace = (tokens.trailingSpaceDp * density).toInt()
+        val defaultLeadingSpace = (tokens.leadingSpaceDp * density).roundToInt()
+        val defaultTrailingSpace = (tokens.trailingSpaceDp * density).roundToInt()
         val contentBlockWidth = defaultLeadingSpace + contentWidth + defaultTrailingSpace
 
-        val m3InternalPadding = (tokens.leadingSpaceDp * density).toInt()
         val finalLeadingSpace: Int
         val finalTrailingSpace: Int
         val requiredGravity: Int
 
         if (referenceWidthDp <= MIN_HEIGHT_DP) {
             finalLeadingSpace = ((referenceWidth - targetIconSize) / 2f).toInt()
+            // Leave no room for the label, as the system button does.
+            finalTrailingSpace =
+                maxOf(0, referenceWidth - finalLeadingSpace - targetIconSize - targetIconSpace)
+            requiredGravity = Gravity.START or Gravity.CENTER_VERTICAL
+        } else if (widthMode == MeasureSpec.EXACTLY) {
+            finalLeadingSpace =
+                maxOf(defaultLeadingSpace, ((referenceWidth - contentWidth) / 2f).toInt())
             finalTrailingSpace = 0
             requiredGravity = Gravity.START or Gravity.CENTER_VERTICAL
         } else {
-            val defaultLeadingSpace = m3InternalPadding + strokeWidth
-            val defaultTrailingSpace = (tokens.trailingSpaceDp * density).toInt() + strokeWidth
-
-            if (widthMode == MeasureSpec.EXACTLY) {
-                finalLeadingSpace =
-                    maxOf(defaultLeadingSpace, ((referenceWidth - contentWidth) / 2f).toInt())
-                finalTrailingSpace = 0
-                requiredGravity = Gravity.START or Gravity.CENTER_VERTICAL
-            } else {
-                finalLeadingSpace = defaultLeadingSpace
-                finalTrailingSpace = defaultTrailingSpace
-                requiredGravity =
-                    if (contentBlockWidth > referenceWidth) {
-                        Gravity.START or Gravity.CENTER_VERTICAL
-                    } else {
-                        Gravity.CENTER
-                    }
-            }
+            finalLeadingSpace = defaultLeadingSpace
+            finalTrailingSpace = defaultTrailingSpace
+            requiredGravity =
+                if (contentBlockWidth > referenceWidth) {
+                    Gravity.START or Gravity.CENTER_VERTICAL
+                } else {
+                    Gravity.CENTER
+                }
         }
 
         if (gravity != requiredGravity) {
@@ -322,34 +393,19 @@ constructor(
             compoundDrawablePadding = targetIconSpace
         }
 
-        val targetVerticalSpace = (tokens.verticalPaddingDp * density).toInt()
-        if (
-            this.leadingSpace != finalLeadingSpace ||
-                this.trailingSpace != finalTrailingSpace ||
-                this.verticalSpace != targetVerticalSpace
-        ) {
-            setPaddingRelative(
-                finalLeadingSpace,
-                targetVerticalSpace,
-                finalTrailingSpace,
-                targetVerticalSpace,
-            )
+        // No vertical padding, like the system button: it would clip large text. The
+        // CENTER_VERTICAL gravity centers the text instead.
+        if (this.leadingSpace != finalLeadingSpace || this.trailingSpace != finalTrailingSpace) {
+            setPaddingRelative(finalLeadingSpace, 0, finalTrailingSpace, 0)
             this.leadingSpace = finalLeadingSpace
             this.trailingSpace = finalTrailingSpace
-            this.verticalSpace = targetVerticalSpace
-        }
-
-        // Lock the minimum physical height to the exact M3 Container specifications
-        val requiredMinHeight = (tokens.containerHeightDp * density).toInt()
-        if (minHeight != requiredMinHeight) {
-            minHeight = requiredMinHeight
         }
 
         // Resolve corner radiuses dynamically if they were not explicitly set
         val targetCornerRadius = if (cornerRadius >= 0f) cornerRadius else referenceHeight / 2f
         val targetPressedCornerRadius =
             if (pressedCornerRadius >= 0f) pressedCornerRadius
-            else tokens.pressedCornerRadiusDp * density
+            else ButtonDefaults.pressedCornerRadiusDpFor(smallestDimensionDp) * density
 
         if (
             resolvedCornerRadius != targetCornerRadius ||
@@ -395,19 +451,22 @@ constructor(
 
         private const val MIN_HEIGHT_DP = 48f
         private const val MAX_STROKE_WIDTH_DP = 3f
+        // What Compose's LayoutIntrinsics adds to the width of letter-spaced text.
+        private const val LETTER_SPACING_EXTRA_WIDTH_PX = 0.5f
     }
 }
 
 // ============================================================================
 // MATERIAL 3 EXPRESSIVE TOKENS
 // ============================================================================
-// These tokens perfectly map to frameworks/support/compose/material3/.../tokens/
+// These tokens map to frameworks/support/compose/material3/.../tokens/, except the ExtraSmall
+// padding and icon spacing: the system button uses the values in material3's ButtonDefaults.
 
 /** Standardized M3 Typography scale parameters. */
 private data class TypographyTokens(
     val fontSizeSp: Float,
     val lineHeightSp: Float,
-    val letterSpacingEm: Float,
+    val letterSpacingSp: Float,
     val typeface: Typeface,
 )
 
@@ -416,21 +475,21 @@ private object TypographyScale {
         TypographyTokens(
             fontSizeSp = 14f,
             lineHeightSp = 20f,
-            letterSpacingEm = 0.1f / 14f,
+            letterSpacingSp = 0.1f,
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL),
         )
     val TitleMedium =
         TypographyTokens(
             fontSizeSp = 16f,
             lineHeightSp = 24f,
-            letterSpacingEm = 0.15f / 16f,
+            letterSpacingSp = 0.2f,
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL),
         )
     val HeadlineSmall =
         TypographyTokens(
             fontSizeSp = 24f,
             lineHeightSp = 32f,
-            letterSpacingEm = 0f,
+            letterSpacingSp = 0f,
             typeface =
                 Typeface.create(
                     "sans-serif",
@@ -447,8 +506,6 @@ private data class ButtonTokens(
     val iconLabelSpaceDp: Float,
     val leadingSpaceDp: Float,
     val trailingSpaceDp: Float,
-    // Android View Specific: Required to center content within standard layout bounds
-    val verticalPaddingDp: Float,
     val pressedCornerRadiusDp: Float,
 )
 
@@ -460,10 +517,9 @@ private object ButtonDefaults {
             containerHeightDp = 32f,
             typography = TypographyScale.LabelLarge,
             iconSizeDp = 20f,
-            iconLabelSpaceDp = 8f,
-            leadingSpaceDp = 16f,
-            trailingSpaceDp = 16f,
-            verticalPaddingDp = 6f,
+            iconLabelSpaceDp = 4f,
+            leadingSpaceDp = 12f,
+            trailingSpaceDp = 12f,
             pressedCornerRadiusDp = 8f,
         )
 
@@ -475,7 +531,6 @@ private object ButtonDefaults {
             iconLabelSpaceDp = 8f,
             leadingSpaceDp = 16f,
             trailingSpaceDp = 16f,
-            verticalPaddingDp = 10f,
             pressedCornerRadiusDp = 8f,
         )
 
@@ -487,7 +542,6 @@ private object ButtonDefaults {
             iconLabelSpaceDp = 8f,
             leadingSpaceDp = 24f,
             trailingSpaceDp = 24f,
-            verticalPaddingDp = 16f,
             pressedCornerRadiusDp = 12f,
         )
 
@@ -499,7 +553,6 @@ private object ButtonDefaults {
             iconLabelSpaceDp = 12f,
             leadingSpaceDp = 48f,
             trailingSpaceDp = 48f,
-            verticalPaddingDp = 32f,
             pressedCornerRadiusDp = 16f,
         )
 
@@ -511,7 +564,6 @@ private object ButtonDefaults {
             iconLabelSpaceDp = 16f,
             leadingSpaceDp = 64f,
             trailingSpaceDp = 64f,
-            verticalPaddingDp = 48f,
             pressedCornerRadiusDp = 16f,
         )
 
@@ -525,4 +577,23 @@ private object ButtonDefaults {
             else -> ExtraLarge
         }
     }
+
+    /**
+     * Picks the pressed corner radius like Compose's ButtonDefaults.shapesFor(), which the system
+     * button uses: it switches sizes halfway between their container heights.
+     */
+    fun pressedCornerRadiusDpFor(referenceHeightDp: Float): Float {
+        val tokens =
+            when {
+                referenceHeightDp <= midpoint(ExtraSmall, Small) -> ExtraSmall
+                referenceHeightDp <= midpoint(Small, Medium) -> Small
+                referenceHeightDp <= midpoint(Medium, Large) -> Medium
+                referenceHeightDp <= midpoint(Large, ExtraLarge) -> Large
+                else -> ExtraLarge
+            }
+        return tokens.pressedCornerRadiusDp
+    }
+
+    private fun midpoint(smaller: ButtonTokens, larger: ButtonTokens): Float =
+        (smaller.containerHeightDp + larger.containerHeightDp) / 2
 }

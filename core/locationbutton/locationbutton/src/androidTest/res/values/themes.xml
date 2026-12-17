@@ -18,4 +18,8 @@
     <!-- A theme for tests to provide attributes like colorOnPrimary -->
     <style name="Theme.AndroidXCore.LocationButton.Test" parent="Theme.AppCompat.DayNight">
     </style>
+
+    <style name="Widget.AndroidXCore.LocationButton.Test.AllCaps" parent="Widget.AndroidXCore.LocationButton">
+        <item name="android:textAllCaps">true</item>
+    </style>
 </resources>

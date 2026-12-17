@@ -26,13 +26,18 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
+import android.os.Bundle
 import android.os.LocaleList
 import android.util.AttributeSet
 import android.view.Display
+import android.view.SoundEffectConstants
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Button
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,6 +47,7 @@ import androidx.annotation.RestrictTo
 import androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP_PREFIX
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.use
+import kotlin.math.roundToInt
 
 /**
  * A widget that provides a session-based precise location permission button. It either draws the
@@ -190,18 +196,33 @@ constructor(
             addView(surfaceView)
         }
 
-        localButtonView = LocalLocationButton(context)
-        if (!isRemoteButtonSupported) {
-            localButtonView.setOnClickListener {
-                val requestListener = onRequestPermissionsListener
-                if (requestListener != null) {
-                    requestListener.onRequestPermissions()
-                } else {
-                    handleDefaultPermissionRequest()
-                }
+        // Raw padding can exceed the 8dp safePadding clamp, so don't clip the local button to raw
+        // padding bounds.
+        clipToPadding = false
+
+        localButtonView =
+            LocalLocationButton(context).apply {
+                // LocationButton handles clicks, so that its padding is part of the touch target.
+                isClickable = false
+                isFocusable = false
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                // Only takes effect if set before the view is added.
+                isDuplicateParentStateEnabled = true
+                // Match Material 3 FilledButtonTokens' 0dp elevation (AppCompat's buttonStyle sets
+                // a default elevation stateListAnimator).
+                stateListAnimator = null
+                elevation = 0f
+                translationZ = 0f
             }
-        }
         addView(localButtonView)
+        if (isRemoteButtonSupported) {
+            isClickable = false
+            isFocusable = false
+        } else {
+            // Don't rely on the style, which apps can replace.
+            isClickable = true
+            isFocusable = true
+        }
 
         applyStyleAttributes(attrs, defStyleAttr, defStyleRes)
         initialized = true
@@ -292,9 +313,13 @@ constructor(
             surfaceView!!.layout(0, 0, width, height)
         }
 
-        // The local fallback view should fill the entire space,
-        // as its internal padding is handled by setPadding calls.
-        localButtonView.layout(0, 0, width, height)
+        // Place the local button inside the padding.
+        localButtonView.layout(
+            safePaddingLeft,
+            safePaddingTop,
+            safePaddingLeft + localButtonView.measuredWidth,
+            safePaddingTop + localButtonView.measuredHeight,
+        )
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -488,12 +513,6 @@ constructor(
             safePaddingBottom,
         )
         syncLocalButton()
-        localButtonView.setPadding(
-            safePaddingLeft,
-            safePaddingTop,
-            safePaddingRight,
-            safePaddingBottom,
-        )
     }
 
     override fun setPaddingRelative(start: Int, top: Int, end: Int, bottom: Int) {
@@ -506,12 +525,6 @@ constructor(
             safePaddingBottom,
         )
         syncLocalButton()
-        localButtonView.setPadding(
-            safePaddingLeft,
-            safePaddingTop,
-            safePaddingRight,
-            safePaddingBottom,
-        )
     }
 
     override fun onConfigurationChanged(newConfig: Configuration?) {
@@ -637,6 +650,65 @@ constructor(
         return null
     }
 
+    override fun getAccessibilityClassName(): CharSequence =
+        if (isRemoteButtonSupported) super.getAccessibilityClassName() else Button::class.java.name
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo?) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        if (info == null) {
+            return
+        }
+        info.removeChild(localButtonView)
+        if (!isRemoteButtonSupported && info.text == null) {
+            val text = localButtonView.text
+            if (!text.isNullOrEmpty()) {
+                info.text =
+                    localButtonView.transformationMethod?.getTransformation(
+                        text,
+                        localButtonView,
+                    ) ?: text
+            }
+        }
+    }
+
+    override fun onPopulateAccessibilityEvent(event: AccessibilityEvent?) {
+        super.onPopulateAccessibilityEvent(event)
+        if (!isRemoteButtonSupported && event != null) {
+            localButtonView.onPopulateAccessibilityEvent(event)
+        }
+    }
+
+    override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+        // View.performAccessibilityActionInternal(ACTION_CLICK) only checks isClickable, not
+        // isEnabled, so block accessibility clicks while disabled to match TextView.
+        if (
+            !isRemoteButtonSupported && action == AccessibilityNodeInfo.ACTION_CLICK && !isEnabled
+        ) {
+            return false
+        }
+        return super.performAccessibilityAction(action, arguments)
+    }
+
+    // Overriding performClick instead of installing an OnClickListener lets apps set or clear their
+    // own listener while keeping touch, keyboard, and accessibility click paths unified.
+    override fun performClick(): Boolean {
+        val handled = super.performClick()
+        // The system handles clicks on the remotely rendered button.
+        if (isRemoteButtonSupported) {
+            return handled
+        }
+        if (!handled) {
+            playSoundEffect(SoundEffectConstants.CLICK)
+        }
+        val requestListener = onRequestPermissionsListener
+        if (requestListener != null) {
+            requestListener.onRequestPermissions()
+        } else {
+            handleDefaultPermissionRequest()
+        }
+        return true
+    }
+
     private fun handleDefaultPermissionRequest() {
         val launcher =
             checkNotNull(activityResultLauncher) {
@@ -718,14 +790,16 @@ constructor(
         return padding.coerceIn(minPadding, maxPadding)
     }
 
+    // Round like SystemUI does, so that the button is measured with the padding and limits that
+    // SystemUI applies. Truncating could measure it with less padding than SystemUI draws.
     private val maxPaddingPx: Int
-        get() = (MAX_PADDING_DP * resources.displayMetrics.density).toInt()
+        get() = (MAX_PADDING_DP * resources.displayMetrics.density).roundToInt()
 
     private val minPaddingPx: Int
-        get() = (MIN_PADDING_DP * resources.displayMetrics.density).toInt()
+        get() = (MIN_PADDING_DP * resources.displayMetrics.density).roundToInt()
 
     private val maxHeightPx: Int
-        get() = (MAX_HEIGHT_DP * resources.displayMetrics.density).toInt()
+        get() = (MAX_HEIGHT_DP * resources.displayMetrics.density).roundToInt()
 
     @get:RestrictTo(LIBRARY_GROUP_PREFIX)
     public val isRemoteSessionActive: Boolean
