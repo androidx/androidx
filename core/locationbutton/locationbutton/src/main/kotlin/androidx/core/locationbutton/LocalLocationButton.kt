@@ -111,6 +111,9 @@ constructor(
         }
 
         val textChanged = this.textType != textType || localesChanged
+        // The corner radii are resolved when measuring, so changing one needs a layout pass.
+        val shapeChanged =
+            this.cornerRadius != cornerRadius || this.pressedCornerRadius != pressedCornerRadius
         // Check if background or shape metrics have changed to trigger a drawable rebuild
         val visualChanged =
             (this.backgroundColor != backgroundColor ||
@@ -159,7 +162,7 @@ constructor(
             updateBackgroundIfDirty()
         }
 
-        if (textChanged || !isLaidOut) {
+        if (textChanged || shapeChanged || !isLaidOut) {
             requestLayout()
         } else if (visualChanged) {
             invalidate()
