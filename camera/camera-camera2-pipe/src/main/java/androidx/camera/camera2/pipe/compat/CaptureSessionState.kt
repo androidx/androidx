@@ -176,8 +176,10 @@ internal class CaptureSessionState(
     override fun onClosed(session: CameraCaptureSessionWrapper) {
         Log.debug { "$this Closed" }
         Debug.traceStart { "$this#onClosed" }
-        shutdown()
+        // Mark the attempt as completed first: if the session closes before it is configured,
+        // disconnect() would otherwise wait on a signal that only this call delivers.
         captureSessionAttemptCompleted.countDown()
+        shutdown()
         sessionSequencer?.release()
         Debug.traceStop()
     }
@@ -188,8 +190,10 @@ internal class CaptureSessionState(
         graphListener.onGraphError(
             GraphState.GraphStateError(CameraError.ERROR_GRAPH_CONFIG, willAttemptRetry = false)
         )
-        shutdown()
+        // Mark the attempt as completed first, so disconnect() does not wait on a signal that
+        // only this call delivers, stalling the callback thread for CAPTURE_SESSION_TIMEOUT.
         captureSessionAttemptCompleted.countDown()
+        shutdown()
         sessionSequencer?.release()
         Debug.traceStop()
     }
