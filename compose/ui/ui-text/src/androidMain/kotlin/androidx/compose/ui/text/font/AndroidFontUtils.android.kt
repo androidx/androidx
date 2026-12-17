@@ -17,6 +17,7 @@
 package androidx.compose.ui.text.font
 
 import android.graphics.Typeface
+import android.os.Build
 import androidx.annotation.RequiresApi
 
 internal val FontWeight.Companion.AndroidBold
@@ -68,4 +69,51 @@ internal object TypefaceHelperMethodsApi28 {
     @RequiresApi(28)
     fun create(typeface: Typeface, finalFontWeight: Int, finalFontStyle: Boolean) =
         Typeface.create(typeface, finalFontWeight, finalFontStyle)
+
+    /** Returns the numeric weight (`1..1000`) of [typeface] on API 28+. */
+    @RequiresApi(28) fun getWeight(typeface: Typeface): Int = typeface.weight
+}
+
+/**
+ * Resolves a system-installed font family name (such as `sans-serif-condensed` or
+ * `sans-serif-medium`) to a [FontFamily] backed by [Font], preserving its intrinsic weight so
+ * nested bold and italic styles synthesize without altering legacy `FontFamily(Typeface)` behavior.
+ * Returns `null` if [familyName] is blank or falls back to [Typeface.DEFAULT].
+ */
+internal fun optionalFontFamilyFromName(familyName: String?): FontFamily? {
+    if (familyName.isNullOrEmpty()) return null
+    val typeface = Typeface.create(familyName, Typeface.NORMAL)
+    if (
+        typeface == Typeface.DEFAULT ||
+            typeface == Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+    ) {
+        return null
+    }
+    val weight =
+        if (Build.VERSION.SDK_INT >= 28) {
+            val nativeWeight = TypefaceHelperMethodsApi28.getWeight(typeface)
+            if (nativeWeight in 1..1000) FontWeight(nativeWeight) else FontWeight.Normal
+        } else {
+            systemFontFamilyWeight(familyName)
+        }
+    return FontFamily(Font(typeface, weight))
+}
+
+/** Infers the intrinsic [FontWeight] of a pre-API 28 system font alias from its family suffix. */
+private fun systemFontFamilyWeight(familyName: String): FontWeight {
+    return when {
+        familyName.endsWith("-thin", ignoreCase = true) -> FontWeight.Thin
+        familyName.endsWith("-extralight", ignoreCase = true) ||
+            familyName.endsWith("-ultralight", ignoreCase = true) -> FontWeight.ExtraLight
+        familyName.endsWith("-light", ignoreCase = true) -> FontWeight.Light
+        familyName.endsWith("-medium", ignoreCase = true) -> FontWeight.Medium
+        familyName.endsWith("-semibold", ignoreCase = true) ||
+            familyName.endsWith("-demibold", ignoreCase = true) -> FontWeight.SemiBold
+        familyName.endsWith("-bold", ignoreCase = true) -> FontWeight.Bold
+        familyName.endsWith("-extrabold", ignoreCase = true) ||
+            familyName.endsWith("-ultrabold", ignoreCase = true) -> FontWeight.ExtraBold
+        familyName.endsWith("-black", ignoreCase = true) ||
+            familyName.endsWith("-heavy", ignoreCase = true) -> FontWeight.Black
+        else -> FontWeight.Normal
+    }
 }

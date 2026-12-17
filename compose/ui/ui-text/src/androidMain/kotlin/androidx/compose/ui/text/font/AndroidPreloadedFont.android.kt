@@ -166,6 +166,61 @@ constructor(
     }
 }
 
+/**
+ * An [AndroidPreloadedFont] backed directly by a caller-supplied Android [Typeface] instance.
+ *
+ * Unlike `FontFamily(typeface)`, wrapping [initialTypeface] in an [AndroidTypefaceFont] enables
+ * [FontListFontFamily] matching, fallback chains, and [FontSynthesis] while returning
+ * [initialTypeface] unmodified when no synthesis is required.
+ *
+ * @param initialTypeface Preloaded Android [Typeface] returned when this font is loaded.
+ * @param weight Intrinsic weight represented by [initialTypeface].
+ * @param style Intrinsic slant represented by [initialTypeface].
+ */
+internal class AndroidTypefaceFont(
+    private val initialTypeface: Typeface,
+    weight: FontWeight = FontWeight.Normal,
+    style: FontStyle = FontStyle.Normal,
+) : AndroidPreloadedFont(weight, style, FontVariation.Empty) {
+
+    /** Returns the preloaded [initialTypeface], ignoring [context]. */
+    override fun doLoad(context: Context?): Typeface = initialTypeface
+
+    init {
+        typeface = doLoad(null)
+    }
+
+    /**
+     * Returns `null` because caller-provided [Typeface] instances do not have a shared cache key.
+     */
+    override val cacheKey: String? = null
+
+    /** Returns `true` if [other] wraps an equal [Typeface] with identical [weight] and [style]. */
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is AndroidTypefaceFont) return false
+
+        if (initialTypeface != other.initialTypeface) return false
+        if (weight != other.weight) return false
+        if (style != other.style) return false
+
+        return true
+    }
+
+    /** Computes a hash code from the wrapped [Typeface], [weight], and [style]. */
+    override fun hashCode(): Int {
+        var result = initialTypeface.hashCode()
+        result = 31 * result + weight.hashCode()
+        result = 31 * result + style.hashCode()
+        return result
+    }
+
+    /** Returns a human-readable string describing this font's typeface, weight, and style. */
+    override fun toString(): String {
+        return "Font(typeface=$initialTypeface, weight=$weight, style=$style)"
+    }
+}
+
 @RequiresApi(api = 26)
 private object TypefaceBuilderCompat {
     @ExperimentalTextApi

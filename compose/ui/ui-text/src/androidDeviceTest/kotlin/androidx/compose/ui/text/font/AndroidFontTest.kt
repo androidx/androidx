@@ -17,6 +17,7 @@
 package androidx.compose.ui.text.font
 
 import android.content.Context
+import android.graphics.Typeface
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.annotation.RequiresApi
@@ -189,5 +190,92 @@ class AndroidFontTest {
         val font = makeFileDescriptorFont()
         // don't care about result, but it's not supposed to throw
         font.typefaceLoader.loadBlocking(context, font)
+    }
+
+    @Test
+    fun typefaceFont_isBlocking() {
+        val font = Font(Typeface.SERIF) as AndroidFont
+        assertThat(font.loadingStrategy).isEqualTo(Blocking)
+    }
+
+    @Test
+    fun typefaceFont_loadBlockingReturnsSameInstance() {
+        val font = Font(Typeface.SERIF) as AndroidFont
+        assertThat(font.typefaceLoader.loadBlocking(context, font)).isSameInstanceAs(Typeface.SERIF)
+    }
+
+    @Test
+    fun typefaceFont_equalsAndHashCode() {
+        val a = Font(Typeface.SERIF, FontWeight.Normal, FontStyle.Normal)
+        val b = Font(Typeface.SERIF, FontWeight.Normal, FontStyle.Normal)
+        val diffWeight = Font(Typeface.SERIF, FontWeight.Bold, FontStyle.Normal)
+        val diffStyle = Font(Typeface.SERIF, FontWeight.Normal, FontStyle.Italic)
+        val diffTypeface = Font(Typeface.MONOSPACE, FontWeight.Normal, FontStyle.Normal)
+
+        assertThat(a).isEqualTo(b)
+        assertThat(a.hashCode()).isEqualTo(b.hashCode())
+        assertThat(a).isNotEqualTo(diffWeight)
+        assertThat(a).isNotEqualTo(diffStyle)
+        assertThat(a).isNotEqualTo(diffTypeface)
+    }
+
+    @Test
+    fun typefaceFont_resolvesBoldAndItalicViaFontSynthesis() {
+        val resolver = createFontFamilyResolver(context)
+        val family = FontFamily(Font(Typeface.SERIF))
+
+        val normal = resolver.resolve(family, FontWeight.Normal, FontStyle.Normal).value as Typeface
+        val bold = resolver.resolve(family, FontWeight.Bold, FontStyle.Normal).value as Typeface
+        val italic = resolver.resolve(family, FontWeight.Normal, FontStyle.Italic).value as Typeface
+        val boldItalic =
+            resolver.resolve(family, FontWeight.Bold, FontStyle.Italic).value as Typeface
+        val noSynth =
+            resolver.resolve(family, FontWeight.Bold, FontStyle.Italic, FontSynthesis.None).value
+                as Typeface
+
+        assertThat(normal).isSameInstanceAs(Typeface.SERIF)
+        assertThat(bold.isBold).isTrue()
+        assertThat(bold.isItalic).isFalse()
+        if (Build.VERSION.SDK_INT >= 28) {
+            assertThat(bold.weight).isEqualTo(700)
+        }
+        assertThat(italic.isBold).isFalse()
+        assertThat(italic.isItalic).isTrue()
+        assertThat(boldItalic.isBold).isTrue()
+        assertThat(boldItalic.isItalic).isTrue()
+        assertThat(noSynth).isSameInstanceAs(Typeface.SERIF)
+    }
+
+    @Test
+    fun typefaceFont_multiWeightFamily_matchesDeclaredWeights() {
+        val resolver = createFontFamilyResolver(context)
+        val family =
+            FontFamily(
+                Font(Typeface.SERIF, FontWeight.Normal),
+                Font(Typeface.DEFAULT_BOLD, FontWeight.Bold),
+            )
+
+        assertThat(resolver.resolve(family, FontWeight.Normal, FontStyle.Normal).value)
+            .isSameInstanceAs(Typeface.SERIF)
+        assertThat(resolver.resolve(family, FontWeight.Bold, FontStyle.Normal).value)
+            .isSameInstanceAs(Typeface.DEFAULT_BOLD)
+    }
+
+    @Test
+    fun typefaceFont_normalRequest_doesNotDowngradePreWeightedTypeface() {
+        val resolver = createFontFamilyResolver(context)
+        val family = FontFamily(Font(Typeface.DEFAULT_BOLD))
+
+        assertThat(resolver.resolve(family, FontWeight.Normal, FontStyle.Normal).value)
+            .isSameInstanceAs(Typeface.DEFAULT_BOLD)
+    }
+
+    @Test
+    fun legacyFontFamilyTypeface_preservesUnchangedBehavior() {
+        val resolver = createFontFamilyResolver(context)
+        val legacyFamily = FontFamily(Typeface.SERIF)
+
+        assertThat(resolver.resolve(legacyFamily, FontWeight.Bold, FontStyle.Normal).value)
+            .isSameInstanceAs(Typeface.SERIF)
     }
 }

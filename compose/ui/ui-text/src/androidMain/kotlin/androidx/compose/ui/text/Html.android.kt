@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.optionalFontFamilyFromName
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -333,21 +334,6 @@ private fun TypefaceSpan.toSpanStyle(): SpanStyle {
             }
         }
     return SpanStyle(fontFamily = fontFamily)
-}
-
-/**
- * Mirrors [androidx.compose.ui.text.font.PlatformTypefaces.optionalOnDeviceFontFamilyByName]
- * behavior with both font weight and font style being Normal in this case
- */
-private fun optionalFontFamilyFromName(familyName: String?): FontFamily? {
-    if (familyName.isNullOrEmpty()) return null
-    val typeface = Typeface.create(familyName, Typeface.NORMAL)
-    return typeface
-        .takeIf {
-            typeface != Typeface.DEFAULT &&
-                typeface != Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-        }
-        ?.let { FontFamily(it) }
 }
 
 private val TagHandler =
