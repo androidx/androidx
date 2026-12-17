@@ -297,10 +297,11 @@ class PageTransformerTest(private val config: TestConfig) : BaseTest() {
     private fun RecordingCallback.assertTransformOffsetsPerScrollEventDifferByOne() {
         val epsilon = 0.000001f
         frames.forEach {
-            it.sortedBy { it.offset }
-                .zipWithNext { a, b ->
-                    assertThat(b.offset - a.offset, isBetweenInIn(1f - epsilon, 1f + epsilon))
-                }
+            val _ =
+                it.sortedBy { it.offset }
+                    .zipWithNext { a, b ->
+                        assertThat(b.offset - a.offset, isBetweenInIn(1f - epsilon, 1f + epsilon))
+                    }
         }
     }
 
@@ -324,28 +325,31 @@ class PageTransformerTest(private val config: TestConfig) : BaseTest() {
             val pageBEvents = indexedEventsOf(pageB)
             pageIndices.forEach { pageA ->
                 if (pageA != pageB) {
-                    indexedEventsOf(pageA)
-                        .filter { pageAEvent ->
-                            // First, remove all frames that do not occur in the other list
-                            pageBEvents.any { pageBEvent -> pageBEvent.index == pageAEvent.index }
-                        }
-                        .map { pageAEvent ->
-                            // Then, zip the events of the two lists together by frame
-                            Pair(
-                                pageBEvents.find { it.index == pageAEvent.index }!!.event,
-                                pageAEvent.event,
-                            )
-                        }
-                        .fold(0) { prevRelation, pair ->
-                            // Then, check that all pairs have the same equivalence relation
-                            val currRelation = pair.first.offset.compareTo(pair.second.offset)
-                            when {
-                                prevRelation == 0 -> assertThat(currRelation, not(0))
-                                prevRelation < 0 -> assertThat(currRelation, lessThan(0))
-                                prevRelation > 0 -> assertThat(currRelation, greaterThan(0))
+                    val _ =
+                        indexedEventsOf(pageA)
+                            .filter { pageAEvent ->
+                                // First, remove all frames that do not occur in the other list
+                                pageBEvents.any { pageBEvent ->
+                                    pageBEvent.index == pageAEvent.index
+                                }
                             }
-                            currRelation
-                        }
+                            .map { pageAEvent ->
+                                // Then, zip the events of the two lists together by frame
+                                Pair(
+                                    pageBEvents.find { it.index == pageAEvent.index }!!.event,
+                                    pageAEvent.event,
+                                )
+                            }
+                            .fold(0) { prevRelation, pair ->
+                                // Then, check that all pairs have the same equivalence relation
+                                val currRelation = pair.first.offset.compareTo(pair.second.offset)
+                                when {
+                                    prevRelation == 0 -> assertThat(currRelation, not(0))
+                                    prevRelation < 0 -> assertThat(currRelation, lessThan(0))
+                                    prevRelation > 0 -> assertThat(currRelation, greaterThan(0))
+                                }
+                                currRelation
+                            }
                 }
             }
         }

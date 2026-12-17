@@ -3471,7 +3471,7 @@ class TransformingLazyColumnTest {
         }
         assertWithMessage("Positions $positions").that(steps.distinct()).hasSize(1)
         assertWithMessage("Positions $positions").that(steps.first()).isNotEqualTo(0)
-        positions.zipWithNext { (i1, _), (i2, _) ->
+        val _ = positions.zipWithNext { (i1, _), (i2, _) ->
             assertWithMessage("Positions $positions").that(abs(i2 - i1)).isAtMost(1)
         }
     }
