@@ -83,6 +83,13 @@ import kotlin.math.max
  * @param content content to show information about a process that an app has performed or will
  *   perform
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.Snackbar. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun Snackbar(
     modifier: Modifier = Modifier,
@@ -155,6 +162,13 @@ public fun Snackbar(
  * @param elevation The z-coordinate at which to place the SnackBar. This controls the size of the
  *   shadow below the SnackBar
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.Snackbar. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun Snackbar(
     snackbarData: SnackbarData,
@@ -192,6 +206,13 @@ public fun Snackbar(
 }
 
 /** Object to hold defaults used by [Snackbar] */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SnackbarDefaults. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public object SnackbarDefaults {
 
     /** Default alpha of the overlay applied to the [backgroundColor] */

@@ -64,6 +64,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** Possible values of [BottomSheetState]. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SheetValue. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public enum class BottomSheetValue {
     /** The bottom sheet is visible, but only showing its peek height. */
     Collapsed,
@@ -80,6 +87,13 @@ public enum class BottomSheetValue {
  * @param animationSpec The default animation that will be used to animate to a new state.
  * @param confirmValueChange Optional callback invoked to confirm or veto a pending state change.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SheetState. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @OptIn(ExperimentalMaterialApi::class)
 @Stable
 public class BottomSheetState(
@@ -219,6 +233,13 @@ public class BottomSheetState(
  * @param animationSpec The default animation that will be used to animate to a new state.
  * @param confirmStateChange Optional callback invoked to confirm or veto a pending state change.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.rememberBottomSheetState. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun rememberBottomSheetState(
     initialValue: BottomSheetValue,
@@ -250,6 +271,13 @@ public fun rememberBottomSheetState(
  * @param bottomSheetState The state of the persistent bottom sheet.
  * @param snackbarHostState The [SnackbarHostState] used to show snackbars inside the scaffold.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.BottomSheetScaffoldState. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Stable
 public class BottomSheetScaffoldState(
     public val bottomSheetState: BottomSheetState,
@@ -262,6 +290,13 @@ public class BottomSheetScaffoldState(
  * @param bottomSheetState The state of the persistent bottom sheet.
  * @param snackbarHostState The [SnackbarHostState] used to show snackbars inside the scaffold.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.rememberBottomSheetScaffoldState. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun rememberBottomSheetScaffoldState(
     bottomSheetState: BottomSheetState = rememberBottomSheetState(Collapsed),
@@ -317,6 +352,13 @@ public fun rememberBottomSheetScaffoldState(
  * @param content The main content of the screen. You should use the provided [PaddingValues] to
  *   properly offset the content, so that it is not obstructed by the bottom sheet when collapsed.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.BottomSheetScaffold. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 public fun BottomSheetScaffold(
@@ -445,6 +487,13 @@ private fun BottomSheet(
 }
 
 /** Contains useful defaults for [BottomSheetScaffold]. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.BottomSheetDefaults. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public object BottomSheetScaffoldDefaults {
     /** The default elevation used by [BottomSheetScaffold]. */
     public val SheetElevation: Dp = 8.dp

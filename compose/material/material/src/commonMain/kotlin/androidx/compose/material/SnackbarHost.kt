@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+@file:Suppress("DEPRECATION")
+
 package androidx.compose.material
 
 import androidx.compose.animation.core.Animatable
@@ -60,6 +62,13 @@ import kotlinx.coroutines.sync.withLock
  * This state usually lives as a part of a [ScaffoldState] and provided to the [SnackbarHost]
  * automatically, but can be decoupled from it and live separately when desired.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SnackbarHostState. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Stable
 public class SnackbarHostState {
 
@@ -146,6 +155,13 @@ public class SnackbarHostState {
  * @param snackbar the instance of the [Snackbar] to be shown at the appropriate time with
  *   appearance based on the [SnackbarData] provided as a param
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SnackbarHost. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun SnackbarHost(
     hostState: SnackbarHostState,
@@ -179,6 +195,14 @@ public fun SnackbarHost(
  * @property actionLabel optional action label to show as button in the Snackbar
  * @property duration duration of the snackbar
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SnackbarData (message, actionLabel, and duration moved to " +
+            "SnackbarData.visuals). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public interface SnackbarData {
     public val message: String
     public val actionLabel: String?
@@ -192,6 +216,15 @@ public interface SnackbarData {
 }
 
 /** Possible results of the [SnackbarHostState.showSnackbar] call */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SnackbarResult. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith =
+        ReplaceWith("SnackbarResult", imports = ["androidx.compose.material3.SnackbarResult"]),
+)
 public enum class SnackbarResult {
     /** [Snackbar] that is shown has been dismissed either by timeout of by user */
     Dismissed,
@@ -201,6 +234,15 @@ public enum class SnackbarResult {
 }
 
 /** Possible durations of the [Snackbar] in [SnackbarHost] */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SnackbarDuration. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith =
+        ReplaceWith("SnackbarDuration", imports = ["androidx.compose.material3.SnackbarDuration"]),
+)
 public enum class SnackbarDuration {
     /** Show the Snackbar for a short period of time */
     Short,

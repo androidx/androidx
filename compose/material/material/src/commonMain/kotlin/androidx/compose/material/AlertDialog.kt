@@ -81,6 +81,13 @@ import kotlin.math.max
  * @param contentColor The preferred content color provided by this dialog to its children.
  * @param properties Typically platform specific properties to further configure the dialog.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.AlertDialog. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public expect fun AlertDialog(
     onDismissRequest: () -> Unit,
@@ -120,6 +127,14 @@ public expect fun AlertDialog(
  * @param contentColor The preferred content color provided by this dialog to its children.
  * @param properties Typically platform specific properties to further configure the dialog.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.AlertDialog (for standard confirm/dismiss button slots) " +
+            "or androidx.compose.material3.BasicAlertDialog (for custom dialog layouts). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public expect fun AlertDialog(
     onDismissRequest: () -> Unit,

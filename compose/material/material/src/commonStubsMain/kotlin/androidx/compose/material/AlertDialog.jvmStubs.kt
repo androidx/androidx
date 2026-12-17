@@ -22,6 +22,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.window.DialogProperties
 
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.AlertDialog. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 actual public fun AlertDialog(
     onDismissRequest: () -> Unit,
@@ -36,6 +43,14 @@ actual public fun AlertDialog(
     properties: DialogProperties,
 ): Unit = implementedInJetBrainsFork()
 
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.AlertDialog (for standard confirm/dismiss button slots) " +
+            "or androidx.compose.material3.BasicAlertDialog (for custom dialog layouts). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 actual public fun AlertDialog(
     onDismissRequest: () -> Unit,

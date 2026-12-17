@@ -98,6 +98,13 @@ import kotlin.math.roundToInt
  * @param content destinations inside this BottomNavigation, this should contain multiple
  *   [BottomNavigationItem]s
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.NavigationBar. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun BottomNavigation(
     windowInsets: WindowInsets,
@@ -154,6 +161,13 @@ public fun BottomNavigation(
  * @param content destinations inside this BottomNavigation, this should contain multiple
  *   [BottomNavigationItem]s
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.NavigationBar. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun BottomNavigation(
     modifier: Modifier = Modifier,
@@ -196,6 +210,13 @@ public fun BottomNavigation(
  *   the color of the ripple.
  * @param unselectedContentColor the color of the text label and icon when this item is not selected
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.NavigationBarItem. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun RowScope.BottomNavigationItem(
     selected: Boolean,
@@ -247,6 +268,13 @@ public fun RowScope.BottomNavigationItem(
 }
 
 /** Contains default values used for [BottomNavigation]. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.NavigationBarDefaults. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public object BottomNavigationDefaults {
     /** Default elevation used for [BottomNavigation]. */
     public val Elevation: Dp = 8.dp

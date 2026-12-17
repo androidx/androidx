@@ -77,6 +77,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** Possible values of [BackdropScaffoldState]. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. There is no direct Material 3 equivalent; " +
+            "consider androidx.compose.material3.BottomSheetScaffold (for a persistent sheet " +
+            "alongside main content) or androidx.compose.material3.ModalBottomSheet (for a " +
+            "modal sheet overlaying content). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public enum class BackdropValue {
     /** Indicates the back layer is concealed and the front layer is active. */
     Concealed,
@@ -94,6 +103,15 @@ public enum class BackdropValue {
  * @param confirmValueChange Optional callback invoked to confirm or veto a pending state change.
  * @param snackbarHostState The [SnackbarHostState] used to show snackbars inside the scaffold.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. There is no direct Material 3 equivalent; " +
+            "consider androidx.compose.material3.BottomSheetScaffold (for a persistent sheet " +
+            "alongside main content) or androidx.compose.material3.ModalBottomSheet (for a " +
+            "modal sheet overlaying content). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Suppress("Deprecation")
 @Stable
 public fun BackdropScaffoldState(
@@ -115,22 +133,28 @@ public fun BackdropScaffoldState(
  * @param confirmValueChange Optional callback invoked to confirm or veto a pending state change.
  * @param snackbarHostState The [SnackbarHostState] used to show snackbars inside the scaffold.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. There is no direct Material 3 equivalent; " +
+            "consider androidx.compose.material3.BottomSheetScaffold (for a persistent sheet " +
+            "alongside main content) or androidx.compose.material3.ModalBottomSheet (for a " +
+            "modal sheet overlaying content). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @OptIn(ExperimentalMaterialApi::class)
 @Stable
 public class BackdropScaffoldState
 @Deprecated(
-    "This constructor is deprecated. Density must be provided by the component. " +
-        "Please use the constructor that provides a [Density].",
-    ReplaceWith(
-        """
-            BackdropScaffoldState(
-                initialValue = initialValue,
-                density = LocalDensity.current,
-                animationSpec = animationSpec,
-                confirmValueChange = confirmValueChange
-            )
-            """
-    ),
+    message =
+        "This constructor is deprecated. Density must be provided by the component. " +
+            "Please use the constructor that provides a [Density]. " +
+            "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. There is no direct Material 3 equivalent; " +
+            "consider androidx.compose.material3.BottomSheetScaffold (for a persistent sheet " +
+            "alongside main content) or androidx.compose.material3.ModalBottomSheet (for a " +
+            "modal sheet overlaying content). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 constructor(
     initialValue: BackdropValue,
@@ -251,6 +275,15 @@ constructor(
  * @param confirmStateChange Optional callback invoked to confirm or veto a pending state change.
  * @param snackbarHostState The [SnackbarHostState] used to show snackbars inside the scaffold.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. There is no direct Material 3 equivalent; " +
+            "consider androidx.compose.material3.BottomSheetScaffold (for a persistent sheet " +
+            "alongside main content) or androidx.compose.material3.ModalBottomSheet (for a " +
+            "modal sheet overlaying content). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun rememberBackdropScaffoldState(
     initialValue: BackdropValue,
@@ -342,6 +375,15 @@ public fun rememberBackdropScaffoldState(
  *   is revealed. If the color passed is [Color.Unspecified], then a scrim will not be applied and
  *   interaction with the front layer will not be blocked when the back layer is revealed.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. There is no direct Material 3 equivalent; " +
+            "consider androidx.compose.material3.BottomSheetScaffold (for a persistent sheet " +
+            "alongside main content) or androidx.compose.material3.ModalBottomSheet (for a " +
+            "modal sheet overlaying content). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 public fun BackdropScaffold(
@@ -606,6 +648,15 @@ private enum class BackdropLayers {
 }
 
 /** Contains useful defaults for [BackdropScaffold]. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. There is no direct Material 3 equivalent; " +
+            "consider androidx.compose.material3.BottomSheetScaffold (for a persistent sheet " +
+            "alongside main content) or androidx.compose.material3.ModalBottomSheet (for a " +
+            "modal sheet overlaying content). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public object BackdropScaffoldDefaults {
 
     /** The default peek height of the back layer. */

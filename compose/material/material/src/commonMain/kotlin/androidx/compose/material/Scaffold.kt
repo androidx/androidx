@@ -60,6 +60,17 @@ import kotlin.jvm.JvmInline
  * @param snackbarHostState instance of [SnackbarHostState] to be used to show [Snackbar]s inside of
  *   the [Scaffold]
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. In Material 3, drawers are separate from " +
+            "Scaffold (not all scaffolds have a drawer): use " +
+            "androidx.compose.material3.Scaffold with androidx.compose.material3.SnackbarHost " +
+            "and androidx.compose.material3.SnackbarHostState, and wrap it in " +
+            "androidx.compose.material3.ModalNavigationDrawer (with " +
+            "androidx.compose.material3.DrawerState) if you need a drawer. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Stable
 public class ScaffoldState(
     public val drawerState: DrawerState,
@@ -73,6 +84,17 @@ public class ScaffoldState(
  * @param snackbarHostState instance of [SnackbarHostState] to be used to show [Snackbar]s inside of
  *   the [Scaffold]
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. In Material 3, drawers are separate from " +
+            "Scaffold (not all scaffolds have a drawer): use " +
+            "androidx.compose.material3.Scaffold with androidx.compose.material3.SnackbarHost " +
+            "and androidx.compose.material3.SnackbarHostState, and wrap it in " +
+            "androidx.compose.material3.ModalNavigationDrawer (with " +
+            "androidx.compose.material3.DrawerState) if you need a drawer. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun rememberScaffoldState(
     drawerState: DrawerState = rememberDrawerState(DrawerValue.Closed),
@@ -80,6 +102,14 @@ public fun rememberScaffoldState(
 ): ScaffoldState = remember { ScaffoldState(drawerState, snackbarHostState) }
 
 /** The possible positions for a [FloatingActionButton] attached to a [Scaffold]. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.FabPosition. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith = ReplaceWith("FabPosition", imports = ["androidx.compose.material3.FabPosition"]),
+)
 @JvmInline
 public value class FabPosition internal constructor(@Suppress("unused") private val value: Int) {
     public companion object {
@@ -183,6 +213,14 @@ public value class FabPosition internal constructor(@Suppress("unused") private 
  *   bars. If using [androidx.compose.foundation.verticalScroll], apply this modifier to the child
  *   of the scroll, and not on the scroll itself.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.Scaffold. In Material 3, use ModalNavigationDrawer for " +
+            "drawers and SnackbarHostState for snackbars; isFloatingActionButtonDocked is removed. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun Scaffold(
     contentWindowInsets: WindowInsets,
@@ -310,6 +348,15 @@ public fun Scaffold(
  *   bars. If using [androidx.compose.foundation.verticalScroll], apply this modifier to the child
  *   of the scroll, and not on the scroll itself.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.Scaffold. In Material 3, use ModalNavigationDrawer for " +
+            "drawers and SnackbarHostState for snackbars; isFloatingActionButtonDocked is removed " +
+            "and contentWindowInsets defaults to system bars instead of 0.dp. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun Scaffold(
     modifier: Modifier = Modifier,
@@ -355,6 +402,15 @@ public fun Scaffold(
 }
 
 /** Object containing various default values for [Scaffold] component. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.ScaffoldDefaults. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith =
+        ReplaceWith("ScaffoldDefaults", imports = ["androidx.compose.material3.ScaffoldDefaults"]),
+)
 public object ScaffoldDefaults {
     /** Recommended insets to be used and consumed by the scaffold content slot */
     public val contentWindowInsets: WindowInsets

@@ -82,6 +82,13 @@ import kotlin.math.sqrt
  *   not a color from the theme, this will keep the same value set above this TopAppBar.
  * @param elevation the elevation of this TopAppBar.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.TopAppBar. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun TopAppBar(
     title: @Composable () -> Unit,
@@ -159,6 +166,13 @@ public fun TopAppBar(
  *   not a color from the theme, this will keep the same value set above this TopAppBar.
  * @param elevation the elevation of this TopAppBar.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.TopAppBar. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun TopAppBar(
     title: @Composable () -> Unit,
@@ -212,6 +226,14 @@ public fun TopAppBar(
  * @param content the content of this TopAppBar.The default layout here is a [Row], so content
  *   inside will be placed horizontally.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.TopAppBar, which uses structured title, " +
+            "navigationIcon, and actions slots instead of a custom content lambda. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun TopAppBar(
     windowInsets: WindowInsets,
@@ -261,6 +283,14 @@ public fun TopAppBar(
  * @param content the content of this TopAppBar.The default layout here is a [Row], so content
  *   inside will be placed horizontally.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.TopAppBar, which uses structured title, " +
+            "navigationIcon, and actions slots instead of a custom content lambda. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun TopAppBar(
     modifier: Modifier = Modifier,
@@ -326,6 +356,14 @@ public fun TopAppBar(
  * @param content the content of this BottomAppBar. The default layout here is a [Row], so content
  *   inside will be placed horizontally.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.BottomAppBar (cutoutShape is removed; pass a FAB via the " +
+            "floatingActionButton slot instead). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun BottomAppBar(
     windowInsets: WindowInsets,
@@ -396,6 +434,14 @@ public fun BottomAppBar(
  * @param content the content of this BottomAppBar. The default layout here is a [Row], so content
  *   inside will be placed horizontally.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.BottomAppBar (cutoutShape is removed; pass a FAB via the " +
+            "floatingActionButton slot instead). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun BottomAppBar(
     modifier: Modifier = Modifier,
@@ -426,6 +472,14 @@ public fun BottomAppBar(
 }
 
 /** Contains default values used for [TopAppBar] and [BottomAppBar]. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.TopAppBarDefaults (for top app bars) or " +
+            "androidx.compose.material3.BottomAppBarDefaults (for bottom app bars). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public object AppBarDefaults {
     // TODO: clarify elevation in surface mapping - spec says 0.dp but it appears to have an
     //  elevation overlay applied in dark theme examples.

@@ -133,6 +133,14 @@ import kotlinx.coroutines.launch
  *   inside this lambda will be measured and placed evenly across the TabRow, each taking up equal
  *   space.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.PrimaryTabRow (for top-level destinations) or " +
+            "androidx.compose.material3.SecondaryTabRow (for sub-views within a destination). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Suppress("ComposableLambdaInMeasurePolicy")
 @Composable
 @UiComposable
@@ -222,6 +230,15 @@ public fun TabRow(
  *   element inside this lambda will be measured and placed evenly across the TabRow, each taking up
  *   equal space.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.PrimaryScrollableTabRow (for top-level destinations) or " +
+            "androidx.compose.material3.SecondaryScrollableTabRow (for sub-views within a " +
+            "destination). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Suppress("ComposableLambdaInMeasurePolicy")
 @Composable
 @UiComposable
@@ -317,6 +334,13 @@ public fun ScrollableTabRow(
  * @property right the right edge's x position from the start of the [TabRow]
  * @property width the width of this tab
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.TabPosition. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Immutable
 public class TabPosition internal constructor(public val left: Dp, public val width: Dp) {
     public val right: Dp
@@ -344,6 +368,15 @@ public class TabPosition internal constructor(public val left: Dp, public val wi
 }
 
 /** Contains default implementations and values used for TabRow. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.TabRowDefaults (use HorizontalDivider instead of Divider, " +
+            "PrimaryIndicator/SecondaryIndicator instead of Indicator, and " +
+            "TabIndicatorScope.tabIndicatorOffset instead of tabIndicatorOffset). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public object TabRowDefaults {
     /**
      * Default [Divider], which will be positioned at the bottom of the [TabRow], underneath the
