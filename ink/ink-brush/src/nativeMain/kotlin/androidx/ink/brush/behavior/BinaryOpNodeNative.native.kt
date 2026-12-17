@@ -27,7 +27,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 actual internal object BinaryOpNodeNative {
     actual fun create(operation: Int): Long =
         BinaryOpNodeNative_create(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             operation,
             throwForNonOkStatusCallback,
         )

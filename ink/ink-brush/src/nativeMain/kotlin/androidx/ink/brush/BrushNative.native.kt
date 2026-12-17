@@ -39,7 +39,7 @@ actual internal object BrushNative {
         epsilon: Float,
     ): Long =
         BrushNative_create(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             familyNativePointer,
             colorRed,
             colorGreen,
@@ -55,7 +55,7 @@ actual internal object BrushNative {
 
     actual fun computeComposeColorLong(nativePointer: Long): Long =
         BrushNative_computeComposeColorLong(
-            jni_env_pass_through = null,
+            compose_color_long_pass_through = null,
             nativePointer,
             composeColorLongFromComponentsCallback,
         )

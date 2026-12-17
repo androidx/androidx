@@ -60,6 +60,27 @@ import java.util.concurrent.TimeUnit
  * added to some mutable state that triggers a recomposition that will render those strokes,
  * typically using [androidx.ink.rendering.android.canvas.CanvasStrokeRenderer].
  *
+ * On Android 14 (API level 34) and higher, starting to use this composable on certain
+ * wide-color-gamut devices may cause screen colors to change, because initializing low-latency
+ * rendering sets the hosting [android.view.Window]'s `colorMode` to
+ * [android.content.pm.ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT] (unless it is already
+ * [android.content.pm.ActivityInfo.COLOR_MODE_HDR]) so in-progress and finished content render in
+ * the same color space. To avoid a color shift when the user begins drawing, either include this
+ * composable when the screen loads (passing `null` for [defaultBrush] until drawing begins), or
+ * configure the window color mode upfront without eagerly initializing authoring resources (for
+ * example, in `onCreate` or another place with access to the hosting [android.app.Activity]'s
+ * `window`):
+ * ```
+ * if (
+ *   Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+ *     display?.isWideColorGamut == true &&
+ *     window.colorMode != ActivityInfo.COLOR_MODE_HDR &&
+ *     resources.configuration.isScreenWideColorGamut
+ * ) {
+ *   window.colorMode = ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
+ * }
+ * ```
+ *
  * @param defaultBrush [Brush] specification for the stroke being started. If this is `null`,
  *   nothing will be drawn, but the internal rendering resources will be preserved to avoid paying
  *   the cost for reinitialization when drawing is needed again. If different [Brush] values are
@@ -78,8 +99,14 @@ import java.util.concurrent.TimeUnit
  *   the input event coordinates, but the caller should pass in their own value reflecting a
  *   coordinate system that is independent of the device's pixel density (e.g. scaled by 1 /
  *   [android.util.DisplayMetrics.density]) and any pan/zoom/rotate gestures that have been applied
- *   to the "camera" which portrays the "world" on the device screen. This matrix must be
- *   invertible.
+ *   to the "camera" which portrays the "world" on the device screen. Updating this matrix also
+ *   transforms rendered in-progress ("wet") strokes and finished strokes still awaiting handoff in
+ *   this composable so they stay aligned with the dry layer. Note that per-stroke properties
+ *   derived when a stroke starts, such as `strokeUnitLengthCm`, are not updated if this matrix
+ *   changes while a stroke is still being built, which may affect certain brush effects (for
+ *   example, during large zoom changes); because of this, updating this matrix may be best done
+ *   after all active pointers finish drawing, even if [onStrokesFinished] has not been called yet.
+ *   This matrix must be invertible.
  * @param strokeToWorldTransform Allows an object-specific (stroke-specific) coordinate space to be
  *   defined in relation to the caller's "world" coordinate space. This defaults to the identity
  *   matrix, which is typical for many use cases at the time of stroke construction. In typical use
@@ -123,7 +150,7 @@ public fun InProgressStrokes(
     pointerEventToWorldTransform: Matrix = IDENTITY_MATRIX,
     strokeToWorldTransform: Matrix = IDENTITY_MATRIX,
     maskPath: Path? = null,
-    textureBitmapStore: TextureBitmapStore = TextureBitmapStore { null },
+    textureBitmapStore: TextureBitmapStore = EMPTY_TEXTURE_BITMAP_STORE,
     onStrokesFinished: (List<Stroke>) -> Unit,
 ) {
     // NOMUTANTS -- Tests need to use InProgressStrokesImpl for its onSyncAvailable parameter.
@@ -133,6 +160,7 @@ public fun InProgressStrokes(
         nextStrokeToWorldTransform = { strokeToWorldTransform },
         maskPath = maskPath,
         textureBitmapStore = textureBitmapStore,
+        viewToWorldTransform = pointerEventToWorldTransform,
         onStrokesFinished = onStrokesFinished,
     )
 }
@@ -142,7 +170,8 @@ public fun InProgressStrokes(
  *
  * This experimental overload of [InProgressStrokes] accepts a [StrokePaintAnimationClock] to drive
  * animated brush paints while strokes are in progress. See the non-experimental [InProgressStrokes]
- * overload for full details on pointer handling, performance recommendations, and handoff behavior.
+ * overload for full details on pointer handling, performance recommendations, display color mode,
+ * and handoff behavior.
  *
  * @param defaultBrush [Brush] specification for new strokes, or `null` to draw nothing while
  *   keeping internal rendering resources warm. Use [nextBrush] to vary the [Brush] per pointer.
@@ -151,7 +180,8 @@ public fun InProgressStrokes(
  * @param nextBrush callback invoked at the start of each pointer to override [defaultBrush]
  * @param pointerEventToWorldTransform invertible matrix converting
  *   [androidx.compose.ui.input.pointer.PointerEvent] coordinates to world coordinates (defaults to
- *   the identity matrix)
+ *   the identity matrix); updating it also transforms rendered wet and pending finished strokes
+ *   (see the primary overload for mid-stroke caveats)
  * @param strokeToWorldTransform invertible matrix converting stroke coordinates to world
  *   coordinates (defaults to the identity matrix)
  * @param maskPath area of this composable where in-progress strokes are not drawn, or `null` to
@@ -176,7 +206,7 @@ public fun InProgressStrokes(
     pointerEventToWorldTransform: Matrix = IDENTITY_MATRIX,
     strokeToWorldTransform: Matrix = IDENTITY_MATRIX,
     maskPath: Path? = null,
-    textureBitmapStore: TextureBitmapStore = TextureBitmapStore { null },
+    textureBitmapStore: TextureBitmapStore = EMPTY_TEXTURE_BITMAP_STORE,
     strokePaintAnimationClock: StrokePaintAnimationClock = StrokePaintAnimationClock.STOPPED_CLOCK,
     onStrokesFinished: (List<Stroke>) -> Unit,
 ) {
@@ -187,6 +217,7 @@ public fun InProgressStrokes(
         nextStrokeToWorldTransform = { strokeToWorldTransform },
         maskPath = maskPath,
         textureBitmapStore = textureBitmapStore,
+        viewToWorldTransform = pointerEventToWorldTransform,
         strokePaintAnimationClock = strokePaintAnimationClock,
         onStrokesFinished = onStrokesFinished,
     )
@@ -200,7 +231,8 @@ internal fun InProgressStrokesImpl(
     nextPointerEventToWorldTransform: () -> Matrix = { IDENTITY_MATRIX },
     nextStrokeToWorldTransform: () -> Matrix = { IDENTITY_MATRIX },
     maskPath: Path? = null,
-    textureBitmapStore: TextureBitmapStore = TextureBitmapStore { null },
+    textureBitmapStore: TextureBitmapStore = EMPTY_TEXTURE_BITMAP_STORE,
+    viewToWorldTransform: Matrix = IDENTITY_MATRIX,
     onSyncAvailable: ((Long, TimeUnit) -> Unit) -> Unit = {},
     strokePaintAnimationClock: StrokePaintAnimationClock = StrokePaintAnimationClock.STOPPED_CLOCK,
     createCanvasStrokeRenderer: ((TextureBitmapStore) -> CanvasStrokeRenderer)? = null,
@@ -217,8 +249,12 @@ internal fun InProgressStrokesImpl(
     }
     val delegatingTextureBitmapStore = remember { DelegatingTextureBitmapStore(textureBitmapStore) }
     SideEffect {
-        delegatingClock.delegate = strokePaintAnimationClock
-        delegatingTextureBitmapStore.delegate = textureBitmapStore
+        if (delegatingClock.delegate !== strokePaintAnimationClock) {
+            delegatingClock.delegate = strokePaintAnimationClock
+        }
+        if (delegatingTextureBitmapStore.delegate !== textureBitmapStore) {
+            delegatingTextureBitmapStore.delegate = textureBitmapStore
+        }
     }
     val workflow = remember {
         if (createCanvasStrokeRenderer != null) {
@@ -238,6 +274,7 @@ internal fun InProgressStrokesImpl(
         nextPointerEventToWorldTransform = nextPointerEventToWorldTransform,
         nextShapeToWorldTransform = nextStrokeToWorldTransform,
         maskPath = maskPath,
+        viewToWorldTransform = viewToWorldTransform,
         onSyncAvailable = onSyncAvailable,
         strokePaintAnimationClock = strokePaintAnimationClock,
         onShapesCompleted = onStrokesFinished,
@@ -245,6 +282,7 @@ internal fun InProgressStrokesImpl(
 }
 
 private val IDENTITY_MATRIX = Matrix()
+private val EMPTY_TEXTURE_BITMAP_STORE = TextureBitmapStore { null }
 
 @OptIn(ExperimentalInkAnimationApi::class)
 private class DelegatingStrokePaintAnimationClock(initialClock: StrokePaintAnimationClock) :

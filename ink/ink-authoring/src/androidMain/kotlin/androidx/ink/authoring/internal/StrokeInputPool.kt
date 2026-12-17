@@ -231,7 +231,7 @@ internal class StrokeInputPool(preAllocatedInstances: Int = 15) {
                         forceHasBarrelTwist
                             ?: if (outBatch.isEmpty()) null else outBatch.hasBarrelTwist(),
                 )
-            val _ = runCatching { outBatch.add(input) }
+            outBatch.addCatching(input)
             recycle(input)
         }
     }
@@ -463,3 +463,7 @@ internal fun convertAxisOrientationToOrientationRadians(axisOrientation: Float):
 @VisibleForTesting
 internal fun convertAxisRzToBarrelTwistRadians(axisRz: Float): Float =
     (axisRz * -PI.toFloat()).mod(2 * PI.toFloat())
+
+internal fun MutableStrokeInputBatch.addCatching(
+    input: StrokeInput
+): Result<MutableStrokeInputBatch> = runCatching { add(input) }

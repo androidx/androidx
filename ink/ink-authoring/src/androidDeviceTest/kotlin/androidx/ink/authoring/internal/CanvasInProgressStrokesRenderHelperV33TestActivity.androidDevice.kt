@@ -97,13 +97,13 @@ class CanvasInProgressStrokesRenderHelperV33TestActivity : Activity() {
 
         var renderThreadExecutorFactoryCallCount = 0
 
-        fun uiThreadReadyTaskCount() = uiThreadExecutor.tasks.size
+        fun uiThreadReadyTaskCount() = uiThreadExecutor.readyTaskCount()
 
-        fun renderThreadReadyTaskCount() = renderThreadExecutor.tasks.size
+        fun renderThreadReadyTaskCount() = renderThreadExecutor.readyTaskCount()
 
-        fun uiThreadDelayedTaskCount() = uiThreadExecutor.delayedTasks.size
+        fun uiThreadDelayedTaskCount() = uiThreadExecutor.delayedTaskCount()
 
-        fun renderThreadDelayedTaskCount() = renderThreadExecutor.delayedTasks.size
+        fun renderThreadDelayedTaskCount() = renderThreadExecutor.delayedTaskCount()
 
         fun renderThreadIsShutdown() = renderThreadExecutor.isShutdown
 
@@ -118,24 +118,33 @@ class CanvasInProgressStrokesRenderHelperV33TestActivity : Activity() {
         fun runOnUiThread(block: () -> Unit) {
             val previousThreadId = currentThreadId
             currentThreadId = ThreadId.UI
-            block()
-            currentThreadId = previousThreadId
+            try {
+                block()
+            } finally {
+                currentThreadId = previousThreadId
+            }
         }
 
         fun runOnRenderThread(block: () -> Unit) {
             val previousThreadId = currentThreadId
             currentThreadId = ThreadId.RENDER
-            block()
-            currentThreadId = previousThreadId
+            try {
+                block()
+            } finally {
+                currentThreadId = previousThreadId
+            }
         }
 
         private fun runFakeThreadOnce(fakeThread: FakeScheduledExecutor): Boolean {
+            val task = fakeThread.pollReadyTask() ?: return false
             val previousThreadId = currentThreadId
             currentThreadId = fakeThread.threadId
-            val task = fakeThread.tasks.removeFirstOrNull()
-            task?.run()
-            currentThreadId = previousThreadId
-            return task != null
+            try {
+                task.run()
+            } finally {
+                currentThreadId = previousThreadId
+            }
+            return true
         }
 
         private fun runFakeThreadToIdle(fakeThread: FakeScheduledExecutor): Boolean {
@@ -148,22 +157,36 @@ class CanvasInProgressStrokesRenderHelperV33TestActivity : Activity() {
 
         internal inner class FakeScheduledExecutor(val threadId: ThreadId) :
             CanvasInProgressStrokesRenderHelperV33.ScheduledExecutor {
-            val tasks = mutableListOf<Runnable>()
+            // Platform drawAsync and SurfaceControl transaction-commit callbacks invoke execute()
+            // from
+            // background threads while the test pumps tasks on the UI thread.
+            private val lock = Any()
+            private val tasks = mutableListOf<Runnable>()
             /** Each element is a delayed runtime (in the [clock] time space) with its task. */
-            val delayedTasks = mutableListOf<Pair<Long, Runnable>>()
+            private val delayedTasks = mutableListOf<Pair<Long, Runnable>>()
 
             override var isShutdown = false
+                get() = synchronized(lock) { field }
+                set(value) = synchronized(lock) { field = value }
+
+            fun readyTaskCount() = synchronized(lock) { tasks.size }
+
+            fun delayedTaskCount() = synchronized(lock) { delayedTasks.size }
+
+            fun pollReadyTask(): Runnable? = synchronized(lock) { tasks.removeFirstOrNull() }
 
             override fun shutdown() {
-                tasks.clear()
-                delayedTasks.clear()
-                isShutdown = true
+                synchronized(lock) {
+                    tasks.clear()
+                    delayedTasks.clear()
+                    isShutdown = true
+                }
             }
 
             override fun onThread() = currentThreadId == threadId
 
             override fun execute(command: Runnable) {
-                tasks.add(command)
+                synchronized(lock) { tasks.add(command) }
             }
 
             override fun executeDelayed(
@@ -174,18 +197,25 @@ class CanvasInProgressStrokesRenderHelperV33TestActivity : Activity() {
                 if (delayTime == 0L) {
                     execute(command)
                 } else {
-                    delayedTasks.add(
-                        Pair(clock.currentTimeMillis + delayTimeUnit.toMillis(delayTime), command)
-                    )
+                    synchronized(lock) {
+                        delayedTasks.add(
+                            Pair(
+                                clock.currentTimeMillis + delayTimeUnit.toMillis(delayTime),
+                                command,
+                            )
+                        )
+                    }
                 }
             }
 
             fun onNewTime(timeMillis: Long) {
-                val potentialTasks = delayedTasks.iterator()
-                for ((taskTimeMillis, task) in potentialTasks) {
-                    if (taskTimeMillis <= timeMillis) {
-                        potentialTasks.remove()
-                        tasks.add(task)
+                synchronized(lock) {
+                    val potentialTasks = delayedTasks.iterator()
+                    for ((taskTimeMillis, task) in potentialTasks) {
+                        if (taskTimeMillis <= timeMillis) {
+                            potentialTasks.remove()
+                            tasks.add(task)
+                        }
                     }
                 }
             }

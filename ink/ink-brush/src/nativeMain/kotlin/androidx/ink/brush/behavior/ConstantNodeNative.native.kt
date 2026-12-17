@@ -25,7 +25,11 @@ import kotlinx.cinterop.ExperimentalForeignApi
 @OptIn(ExperimentalForeignApi::class, InkInternalOnlyApi::class)
 actual internal object ConstantNodeNative {
     actual fun create(value: Float): Long =
-        ConstantNodeNative_create(jni_env_pass_through = null, value, throwForNonOkStatusCallback)
+        ConstantNodeNative_create(
+            throw_from_status_pass_through = null,
+            value,
+            throwForNonOkStatusCallback,
+        )
 
     actual fun getValue(nativePointer: Long): Float = ConstantNodeNative_getValue(nativePointer)
 }

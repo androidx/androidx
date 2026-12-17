@@ -85,7 +85,7 @@ internal actual object InProgressStrokeNative {
         predictedInputsPointer: Long,
     ): Boolean =
         InProgressStrokeNative_enqueueInputs(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             nativePointer,
             realInputsPointer,
             predictedInputsPointer,
@@ -94,7 +94,7 @@ internal actual object InProgressStrokeNative {
 
     actual fun updateShape(nativePointer: Long, currentElapsedTime: Long): Boolean =
         InProgressStrokeNative_updateShape(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             nativePointer,
             currentElapsedTime,
             throwForNonOkStatusCallback,
@@ -164,7 +164,7 @@ internal actual object InProgressStrokeNative {
     actual fun fillMeshBounds(nativePointer: Long, coatIndex: Int, outEnvelope: BoxAccumulator) {
         if (InProgressStrokeNative_hasMeshBounds(nativePointer, coatIndex)) {
             InProgressStrokeNative_getMeshBounds(nativePointer, coatIndex).useContents {
-                outEnvelope.populateFrom(min_x, min_y, max_x, max_y)
+                outEnvelope.populateFrom(x_min, y_min, x_max, y_max)
             }
         } else {
             outEnvelope.reset()
@@ -183,7 +183,7 @@ internal actual object InProgressStrokeNative {
     actual fun fillUpdatedRegion(nativePointer: Long, outEnvelope: BoxAccumulator) {
         if (InProgressStrokeNative_hasUpdatedRegion(nativePointer)) {
             InProgressStrokeNative_getUpdatedRegion(nativePointer).useContents {
-                outEnvelope.populateFrom(min_x, min_y, max_x, max_y)
+                outEnvelope.populateFrom(x_min, y_min, x_max, y_max)
             }
         } else {
             outEnvelope.reset()

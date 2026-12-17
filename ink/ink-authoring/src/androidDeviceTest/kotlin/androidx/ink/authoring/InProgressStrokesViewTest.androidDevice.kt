@@ -113,6 +113,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
         }
 
         assertThatTakingScreenshotMatchesGolden("start_and_finish")
+        awaitFinishedStrokeCohorts(1)
         assertThat(finishedStrokeCohorts).hasSize(1)
         assertThat(finishedStrokeCohorts[0]).hasSize(1)
         val stroke = finishedStrokeCohorts[0].values.iterator().next()
@@ -142,6 +143,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
         }
 
         assertThatTakingScreenshotMatchesGolden("start_and_finish_scaled")
+        awaitFinishedStrokeCohorts(1)
         assertThat(finishedStrokeCohorts).hasSize(1)
         assertThat(finishedStrokeCohorts[0]).hasSize(1)
         val stroke = finishedStrokeCohorts[0].values.iterator().next()
@@ -185,6 +187,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
         }
 
         assertThatTakingScreenshotMatchesGolden("start_and_finish_non_identity")
+        awaitFinishedStrokeCohorts(1)
         assertThat(finishedStrokeCohorts).hasSize(1)
         assertThat(finishedStrokeCohorts[0]).hasSize(1)
         val stroke = finishedStrokeCohorts[0].values.iterator().next()
@@ -443,6 +446,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
         }
 
         assertThatTakingScreenshotMatchesGolden("start_and_add_and_finish")
+        awaitFinishedStrokeCohorts(1)
         assertThat(finishedStrokeCohorts).hasSize(1)
         assertThat(finishedStrokeCohorts[0]).hasSize(1)
     }
@@ -468,6 +472,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
         }
 
         assertThatTakingScreenshotMatchesGolden("start_and_add_and_finish_no_stroke_id")
+        awaitFinishedStrokeCohorts(1)
         assertThat(finishedStrokeCohorts).hasSize(1)
         assertThat(finishedStrokeCohorts[0]).hasSize(1)
     }
@@ -518,6 +523,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
         }
 
         assertThatTakingScreenshotMatchesGolden("start_and_add_and_finish_stroke_input_api")
+        awaitFinishedStrokeCohorts(1)
         assertThat(finishedStrokeCohorts).hasSize(1)
         assertThat(finishedStrokeCohorts[0]).hasSize(1)
     }
@@ -576,6 +582,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
         assertThatTakingScreenshotMatchesGolden(
             "start_and_add_and_finish_stroke_input_api_with_transform"
         )
+        awaitFinishedStrokeCohorts(1)
         assertThat(finishedStrokeCohorts).hasSize(1)
         assertThat(finishedStrokeCohorts[0]).hasSize(1)
     }
@@ -636,37 +643,22 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
                 ),
                 eventTime,
             )
-        activityScenarioRule.scenario.onActivity { activity ->
-            activity.inProgressStrokesView.startStroke(
-                event = downEvent,
-                pointerId = 9,
-                brush = testBrush,
-            )
+        // Hold the async render thread between draws so start, move, and up for this sharp
+        // 90-degree
+        // corner are always drained in a single onDraw pass (matching API < 29 and the goldens).
+        runAtomicallyBeforeNextDraw { view ->
+            view.startStroke(event = downEvent, pointerId = 9, brush = testBrush)
 
             // Updates for pointers that are not part of a started stroke are ignored.
-            assertThat(
-                    activity.inProgressStrokesView.addToStroke(
-                        moveEvent,
-                        pointerId = 0,
-                        prediction = null,
-                    )
-                )
-                .isFalse()
-            assertThat(activity.inProgressStrokesView.finishStroke(upEvent, pointerId = 0))
-                .isFalse()
+            assertThat(view.addToStroke(moveEvent, pointerId = 0, prediction = null)).isFalse()
+            assertThat(view.finishStroke(upEvent, pointerId = 0)).isFalse()
 
-            assertThat(
-                    activity.inProgressStrokesView.addToStroke(
-                        moveEvent,
-                        pointerId = 9,
-                        prediction = null,
-                    )
-                )
-                .isTrue()
-            assertThat(activity.inProgressStrokesView.finishStroke(upEvent, pointerId = 9)).isTrue()
+            assertThat(view.addToStroke(moveEvent, pointerId = 9, prediction = null)).isTrue()
+            assertThat(view.finishStroke(upEvent, pointerId = 9)).isTrue()
         }
 
         assertThatTakingScreenshotMatchesGolden("start_and_add_and_finish_simplified_api")
+        awaitFinishedStrokeCohorts(1)
         assertThat(finishedStrokeCohorts).hasSize(1)
         assertThat(finishedStrokeCohorts[0]).hasSize(1)
     }
@@ -807,7 +799,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
                 .isTrue()
         }
 
-        yieldingSleep()
+        awaitFinishedStrokeCohorts(1)
         assertThat(finishedStrokeCohorts).hasSize(1)
         assertThat(finishedStrokeCohorts[0].keys).containsExactly(strokeId1, strokeId2)
         val stroke1 = checkNotNull(finishedStrokeCohorts[0][strokeId1])
@@ -947,6 +939,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
         }
 
         assertThatTakingScreenshotMatchesGolden("motion_event_to_view_transform")
+        awaitFinishedStrokeCohorts(1)
         assertThat(finishedStrokeCohorts).hasSize(1)
         assertThat(finishedStrokeCohorts[0]).hasSize(1)
     }
@@ -958,6 +951,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
         runMultiTouchGesture(inputStream)
 
         assertThatTakingScreenshotMatchesGolden("two_simultaneous_both_finish")
+        awaitFinishedStrokeCohorts(1)
         assertThat(finishedStrokeCohorts).hasSize(1)
         assertThat(finishedStrokeCohorts[0]).hasSize(2)
     }
@@ -969,6 +963,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
         runMultiTouchGesture(inputStream, actionToCancel = MotionEvent.ACTION_POINTER_UP)
 
         assertThatTakingScreenshotMatchesGolden("two_simultaneous_cancel_then_finish")
+        awaitFinishedStrokeCohorts(1)
         assertThat(finishedStrokeCohorts).hasSize(1)
         assertThat(finishedStrokeCohorts[0]).hasSize(1)
     }
@@ -980,6 +975,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
         runMultiTouchGesture(inputStream, actionToCancel = MotionEvent.ACTION_UP)
 
         assertThatTakingScreenshotMatchesGolden("two_simultaneous_finish_then_cancel")
+        awaitFinishedStrokeCohorts(1)
         assertThat(finishedStrokeCohorts).hasSize(1)
         assertThat(finishedStrokeCohorts[0]).hasSize(1)
     }
@@ -1041,6 +1037,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
                 )
             }
             assertThatTakingScreenshotMatchesGolden(screenshotKey(strokeCount, "step3finish"))
+            awaitFinishedStrokeCohorts(strokeCount)
             assertThat(finishedStrokeCohorts).hasSize(strokeCount)
             assertThat(finishedStrokeCohorts[strokeIndex]).hasSize(1)
         }
@@ -1114,6 +1111,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
             }
             assertThatTakingScreenshotMatchesGolden(screenshotKey(strokeCount, "step3finish"))
             if (strokeCount == strokeIds.size) {
+                awaitFinishedStrokeCohorts(1)
                 assertThat(finishedStrokeCohorts).hasSize(1)
                 assertThat(finishedStrokeCohorts[0]).hasSize(strokeIds.size)
             } else {
@@ -1161,6 +1159,11 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
 
         assertThatTakingScreenshotMatchesGolden("remove_finished_before_remove")
         // Don't care how they were grouped together for the callback, just that they all arrived.
+        awaitCondition({
+            "Expected 5 finished strokes, got ${finishedStrokeCohorts.sumOf(Map<InProgressStrokeId, Stroke>::size)}"
+        }) {
+            finishedStrokeCohorts.sumOf(Map<InProgressStrokeId, Stroke>::size) >= 5
+        }
         assertThat(finishedStrokeCohorts.sumOf(Map<InProgressStrokeId, Stroke>::size)).isEqualTo(5)
         val finishedStrokeIds = mutableSetOf<InProgressStrokeId>()
         for (cohort in finishedStrokeCohorts) {
@@ -1180,7 +1183,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
         activityScenarioRule.scenario.onActivity { activity ->
             assertThat(
                     activity.inProgressStrokesView.flush(
-                        1000,
+                        DEFAULT_WAIT_TIMEOUT_MS,
                         TimeUnit.MILLISECONDS,
                         cancelAllInProgress = false,
                     )
@@ -1204,7 +1207,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
 
             assertThat(
                     activity.inProgressStrokesView.flush(
-                        1000,
+                        DEFAULT_WAIT_TIMEOUT_MS,
                         TimeUnit.MILLISECONDS,
                         cancelAllInProgress = false,
                     )
@@ -1227,7 +1230,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
 
             assertThat(
                     activity.inProgressStrokesView.flush(
-                        1000,
+                        DEFAULT_WAIT_TIMEOUT_MS,
                         TimeUnit.MILLISECONDS,
                         cancelAllInProgress = true,
                     )
@@ -1259,7 +1262,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
             // shouldn't be canceled.
             assertThat(
                     activity.inProgressStrokesView.flush(
-                        1000,
+                        DEFAULT_WAIT_TIMEOUT_MS,
                         TimeUnit.MILLISECONDS,
                         cancelAllInProgress = true,
                     )
@@ -1288,49 +1291,58 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
             // shouldn't be canceled. It does need to wait for handoffs to be unpaused to attempt
             // another
             // handoff, though.
-            activity.inProgressStrokesView.countDownWhenFlushInProgressTestLatch = CountDownLatch(1)
-            activity.inProgressStrokesView.awaitAfterStartOfHandoffTestLatch = CountDownLatch(1)
+            val flushInProgressLatch = CountDownLatch(1)
+            val afterStartOfHandoffLatch = CountDownLatch(1)
+            activity.inProgressStrokesView.countDownWhenFlushInProgressTestLatch =
+                flushInProgressLatch
+            activity.inProgressStrokesView.awaitAfterStartOfHandoffTestLatch =
+                afterStartOfHandoffLatch
             val coordinationExecutor = Executors.newSingleThreadExecutor()
-            coordinationExecutor.execute {
-                // As soon as flush starts, continue the handoff.
-                assertThat(
-                        activity.inProgressStrokesView.countDownWhenFlushInProgressTestLatch!!
-                            .await(
-                                5,
-                                TimeUnit.SECONDS,
+            try {
+                coordinationExecutor.execute {
+                    // As soon as flush starts, continue the handoff.
+                    assertThat(
+                            flushInProgressLatch.await(
+                                DEFAULT_WAIT_TIMEOUT_MS,
+                                TimeUnit.MILLISECONDS,
                             )
+                        )
+                        .isTrue()
+                    // When this gets here, flush has started, the handoff has just started, the
+                    // render thread
+                    // is blocked, and there is an action that needs to be processed on the next
+                    // draw (the
+                    // StartCohortAction which is supposed to resume after the handoff).
+                    afterStartOfHandoffLatch.countDown()
+                }
+                val upEvent = MotionEvent.obtain(321, 333, MotionEvent.ACTION_UP, 12f, 22f, 0)
+                activity.inProgressStrokesView.finishStroke(
+                    upEvent,
+                    upEvent.getPointerId(0),
+                    inProgressStrokeId1,
+                )
+                activity.inProgressStrokesView.finishStroke(
+                    upEvent,
+                    upEvent.getPointerId(0),
+                    inProgressStrokeId2,
+                )
+
+                // Flush works when unpause happens during flush.
+                assertThat(
+                        activity.inProgressStrokesView.flush(
+                            DEFAULT_WAIT_TIMEOUT_MS,
+                            TimeUnit.MILLISECONDS,
+                            cancelAllInProgress = true,
+                        )
                     )
                     .isTrue()
-                // When this gets here, flush has started, the handoff has just started, the render
-                // thread
-                // is blocked, and there is an action that needs to be processed on the next draw
-                // (the
-                // StartCohortAction which is supposed to resume after the handoff).
-                activity.inProgressStrokesView.awaitAfterStartOfHandoffTestLatch!!.countDown()
+                assertThat(finishedStrokeCohorts.flatMap { it.keys })
+                    .containsExactly(inProgressStrokeId1, inProgressStrokeId2)
+            } finally {
+                flushInProgressLatch.countDown()
+                afterStartOfHandoffLatch.countDown()
+                coordinationExecutor.shutdown()
             }
-            val upEvent = MotionEvent.obtain(321, 333, MotionEvent.ACTION_UP, 12f, 22f, 0)
-            activity.inProgressStrokesView.finishStroke(
-                upEvent,
-                upEvent.getPointerId(0),
-                inProgressStrokeId1,
-            )
-            activity.inProgressStrokesView.finishStroke(
-                upEvent,
-                upEvent.getPointerId(0),
-                inProgressStrokeId2,
-            )
-
-            // Flush works when unpause happens during flush.
-            assertThat(
-                    activity.inProgressStrokesView.flush(
-                        1000,
-                        TimeUnit.MILLISECONDS,
-                        cancelAllInProgress = true,
-                    )
-                )
-                .isTrue()
-            assertThat(finishedStrokeCohorts.flatMap { it.keys })
-                .containsExactly(inProgressStrokeId1, inProgressStrokeId2)
         }
     }
 
@@ -1353,7 +1365,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
 
             assertThat(
                     activity.inProgressStrokesView.flush(
-                        1000,
+                        DEFAULT_WAIT_TIMEOUT_MS,
                         TimeUnit.MILLISECONDS,
                         cancelAllInProgress = false,
                     )
@@ -1400,7 +1412,7 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
 
             assertThat(
                     activity.inProgressStrokesView.flush(
-                        1000,
+                        DEFAULT_WAIT_TIMEOUT_MS,
                         TimeUnit.MILLISECONDS,
                         cancelAllInProgress = false,
                     )
@@ -1453,6 +1465,32 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
             .isNotEqualTo(InProgressShapesView.deviceAndPointerId(eventDevice2, pointerId = 0))
         assertThat(InProgressShapesView.deviceAndPointerId(eventDevice1, pointerId = 0))
             .isNotEqualTo(InProgressShapesView.deviceAndPointerId(eventDevice1, pointerId = 1))
+    }
+
+    private fun runAtomicallyBeforeNextDraw(block: (InProgressStrokesView) -> Unit) {
+        var hasAsyncRenderThread = false
+        val renderThreadPaused = CountDownLatch(1)
+        val releaseRenderThread = CountDownLatch(1)
+        activityScenarioRule.scenario.onActivity { activity ->
+            hasAsyncRenderThread = activity.inProgressStrokesView.canSynchronouslyWaitForFlush()
+            if (hasAsyncRenderThread) {
+                activity.inProgressStrokesView.executeOnRenderThread {
+                    renderThreadPaused.countDown()
+                    releaseRenderThread.await(DEFAULT_WAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                }
+            }
+        }
+        try {
+            if (hasAsyncRenderThread) {
+                assertThat(renderThreadPaused.await(DEFAULT_WAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS))
+                    .isTrue()
+            }
+            activityScenarioRule.scenario.onActivity { activity ->
+                block(activity.inProgressStrokesView)
+            }
+        } finally {
+            releaseRenderThread.countDown()
+        }
     }
 
     private fun getMotionEvent(

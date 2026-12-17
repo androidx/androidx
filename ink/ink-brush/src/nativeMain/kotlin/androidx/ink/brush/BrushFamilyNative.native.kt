@@ -50,7 +50,7 @@ actual internal object BrushFamilyNative {
         developerComment: String,
     ): Long = coatNativePointers.usePinned { pinnedCoats ->
         BrushFamilyNative_create(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             if (coatNativePointers.isEmpty()) null else pinnedCoats.addressOf(0),
             coatNativePointers.size,
             inputModelPointer,

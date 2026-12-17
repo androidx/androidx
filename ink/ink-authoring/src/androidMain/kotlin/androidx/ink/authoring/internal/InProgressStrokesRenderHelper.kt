@@ -188,10 +188,11 @@ internal abstract class InProgressStrokesRenderHelper<
     }
 
     /**
-     * Set up rendering to a particular region that has modified geometry. Called on the render
-     * thread.
+     * Set up rendering to a particular region that has modified geometry, or to the entire view
+     * when [modifiedRegionInMainView] is `null`. When non-null, its bounds must be finite. Called
+     * on the render thread.
      */
-    abstract fun prepareToDrawInModifiedRegion(modifiedRegionInMainView: MutableBox)
+    abstract fun prepareToDrawInModifiedRegion(modifiedRegionInMainView: MutableBox?)
 
     /**
      * Draw an [InProgressShape] in the region previously prepared with

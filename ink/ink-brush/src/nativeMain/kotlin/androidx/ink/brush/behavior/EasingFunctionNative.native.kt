@@ -49,14 +49,14 @@ actual internal object EasingFunctionNative {
 
     actual fun createPredefined(value: Int): Long =
         EasingFunctionNative_createPredefined(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             value,
             throwForNonOkStatusCallback,
         )
 
     actual fun createCubicBezier(x1: Float, y1: Float, x2: Float, y2: Float): Long =
         EasingFunctionNative_createCubicBezier(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             x1,
             y1,
             x2,
@@ -68,7 +68,7 @@ actual internal object EasingFunctionNative {
         check(points.size % 2 == 0) { "points must have an even number of elements" }
         points.usePinned { pinned ->
             return EasingFunctionNative_createLinear(
-                jni_env_pass_through = null,
+                throw_from_status_pass_through = null,
                 if (points.isEmpty()) null else pinned.addressOf(0),
                 points.size,
                 throwForNonOkStatusCallback,
@@ -78,7 +78,7 @@ actual internal object EasingFunctionNative {
 
     actual fun createSteps(stepCount: Int, stepPosition: Int): Long =
         EasingFunctionNative_createSteps(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             stepCount,
             stepPosition,
             throwForNonOkStatusCallback,

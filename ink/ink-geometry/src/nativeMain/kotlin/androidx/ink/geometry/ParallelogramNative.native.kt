@@ -44,7 +44,7 @@ actual internal object ParallelogramNative {
                 skew,
             )
             .useContents {
-                return ImmutableBox.fromTwoPoints(xmin, ymin, xmax, ymax)
+                return ImmutableBox.fromTwoPoints(x_min, y_min, x_max, y_max)
             }
     }
 
@@ -66,8 +66,8 @@ actual internal object ParallelogramNative {
                 skew,
             )
             .useContents {
-                outBox.setXBounds(xmin, xmax)
-                outBox.setYBounds(ymin, ymax)
+                outBox.setXBounds(x_min, x_max)
+                outBox.setYBounds(y_min, y_max)
             }
     }
 

@@ -20,10 +20,30 @@ import android.graphics.Matrix
 import androidx.ink.authoring.InProgressStrokeId
 
 /**
- * Includes the [CompletedShapeT] along with a transform indicating where the stroke is on screen.
+ * Includes the [CompletedShapeT] along with transforms indicating where the stroke is on screen.
+ *
+ * [strokeToViewTransform] maps stroke coordinates to view coordinates under
+ * [startViewToWorldTransform] (the view's `viewToWorldTransform` when the stroke started, with
+ * inverse [startWorldToViewTransform]). Use [fillStrokeToViewTransform] to obtain the effective
+ * transform under a newer world-to-view transform.
  */
 internal class FinishedStroke<CompletedShapeT : Any>(
     val strokeId: InProgressStrokeId,
     val stroke: CompletedShapeT,
     val strokeToViewTransform: Matrix,
-)
+    val startViewToWorldTransform: Matrix = Matrix(),
+    val startWorldToViewTransform: Matrix = Matrix(),
+) {
+    /**
+     * Populates [outTransform] with the transform from stroke coordinates to view coordinates,
+     * starting from [strokeToViewTransform] and accounting for any change from
+     * [startWorldToViewTransform] to [currentWorldToViewTransform].
+     */
+    fun fillStrokeToViewTransform(currentWorldToViewTransform: Matrix, outTransform: Matrix) {
+        outTransform.set(strokeToViewTransform)
+        if (currentWorldToViewTransform != startWorldToViewTransform) {
+            outTransform.postConcat(startViewToWorldTransform)
+            outTransform.postConcat(currentWorldToViewTransform)
+        }
+    }
+}

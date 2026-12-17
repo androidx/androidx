@@ -376,6 +376,9 @@ public abstract class AffineTransform internal constructor() {
          * Constant representing an identity transformation, which maps a point to itself, i.e. it
          * leaves it unchanged.
          */
+        // Avoid copying this pattern: eagerly initializing a subclass from a superclass companion
+        // `val`
+        // backing field can deadlock during class initialization (b/595989541).
         @JvmField
         public val IDENTITY: ImmutableAffineTransform =
             ImmutableAffineTransform(1f, 0f, 0f, 0f, 1f, 0f)

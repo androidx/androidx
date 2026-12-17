@@ -37,7 +37,7 @@ actual internal object BrushBehaviorNative {
         developerComment: String,
     ): Long = orderdNodeNativePointers.usePinned { pinned ->
         BrushBehaviorNative_createFromOrderedNodes(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             if (orderdNodeNativePointers.isEmpty()) null else pinned.addressOf(0),
             orderdNodeNativePointers.size,
             developerComment,

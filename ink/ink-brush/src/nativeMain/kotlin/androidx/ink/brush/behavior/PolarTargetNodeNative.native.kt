@@ -37,7 +37,7 @@ actual internal object PolarTargetNodeNative {
         magnitudeRangeEnd: Float,
     ): Long =
         PolarTargetNodeNative_create(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             polarTarget,
             angleRangeStart,
             angleRangeEnd,

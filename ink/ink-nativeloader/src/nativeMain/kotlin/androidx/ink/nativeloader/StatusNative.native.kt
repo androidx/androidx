@@ -75,49 +75,49 @@ actual internal object StatusNative {
 
     actual fun throwExceptionFromOkStatusForTesting() {
         StatusNative_throwExceptionFromOkStatusForTesting(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             throwForNonOkStatusCallback,
         )
     }
 
     actual fun throwExceptionFromFailedPreconditionForTesting(message: String) =
         StatusNative_throwExceptionFromFailedPreconditionForTesting(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             throwForNonOkStatusCallback,
             message,
         )
 
     actual fun throwExceptionFromInvalidArgumentForTesting(message: String) =
         StatusNative_throwExceptionFromInvalidArgumentForTesting(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             throwForNonOkStatusCallback,
             message,
         )
 
     actual fun throwExceptionFromNotFoundForTesting(message: String) =
         StatusNative_throwExceptionFromNotFoundForTesting(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             throwForNonOkStatusCallback,
             message,
         )
 
     actual fun throwExceptionFromOutOfRangeForTesting(message: String) =
         StatusNative_throwExceptionFromOutOfRangeForTesting(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             throwForNonOkStatusCallback,
             message,
         )
 
     actual fun throwExceptionFromUnimplementedForTesting(message: String) =
         StatusNative_throwExceptionFromUnimplementedForTesting(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             throwForNonOkStatusCallback,
             message,
         )
 
     actual fun throwExceptionFromUnknownStatusCodeForTesting(statusCode: Int, message: String) =
         StatusNative_throwExceptionFromUnknownStatusCodeForTesting(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             throwForNonOkStatusCallback,
             statusCode,
             message,

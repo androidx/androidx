@@ -34,7 +34,7 @@ actual internal object ToolTypeFilterNodeNative {
         unknownEnabled: Boolean,
     ): Long =
         ToolTypeFilterNodeNative_create(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             mouseEnabled,
             touchEnabled,
             stylusEnabled,

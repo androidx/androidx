@@ -154,7 +154,7 @@ internal class CanvasInProgressStrokesRenderHelperV21<
         innerView.invalidate()
     }
 
-    override fun prepareToDrawInModifiedRegion(modifiedRegionInMainView: MutableBox) = Unit
+    override fun prepareToDrawInModifiedRegion(modifiedRegionInMainView: MutableBox?) = Unit
 
     override fun drawInModifiedRegion(
         inProgressShape: InProgressShapeT,

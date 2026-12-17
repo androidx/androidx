@@ -397,6 +397,7 @@ class StrokeGestureCallbackTest() : InProgressStrokesViewTestBase() {
         assertThatTakingScreenshotMatchesGolden(
             "start_or_update_strokes_red_stroke_canceled_two_strokes_finished_with_right_angle"
         )
+        awaitFinishedStrokeCohorts(1)
         assertThat(finishedStrokeCohorts).hasSize(1)
         assertThat(finishedStrokeCohorts[0]).hasSize(2)
     }
@@ -485,7 +486,7 @@ class StrokeGestureCallbackTest() : InProgressStrokesViewTestBase() {
             assertThat(callback.onTouch(activity.inProgressStrokesView, upDev1)).isTrue()
             assertThat(activity.inProgressStrokesView.hasUnfinishedStrokes()).isFalse()
         }
-        yieldingSleep()
+        awaitFinishedStrokeCohorts(1)
         assertThat(finishedStrokeCohorts).hasSize(1)
         assertThat(finishedStrokeCohorts[0]).hasSize(1)
     }
@@ -671,7 +672,7 @@ class StrokeGestureCallbackTest() : InProgressStrokesViewTestBase() {
             assertThat(callback.onTouch(activity.inProgressStrokesView, upDev1)).isTrue()
             assertThat(activity.inProgressStrokesView.hasUnfinishedStrokes()).isFalse()
         }
-        yieldingSleep()
+        awaitFinishedStrokeCohorts(1)
         assertThat(finishedStrokeCohorts).hasSize(1)
     }
 
@@ -832,7 +833,7 @@ class StrokeGestureCallbackTest() : InProgressStrokesViewTestBase() {
             assertThat(view.hasUnfinishedStrokes(2)).isFalse()
         }
 
-        yieldingSleep()
+        awaitFinishedStrokeCohorts(1)
         // Exactly 1 stroke finished: Device 1's stroke! Device 2's stroke was canceled.
         assertThat(finishedStrokeCohorts).hasSize(1)
         assertThat(finishedStrokeCohorts[0]).hasSize(1)
@@ -941,7 +942,7 @@ class StrokeGestureCallbackTest() : InProgressStrokesViewTestBase() {
             assertThat(view.hasUnfinishedStrokes(2)).isFalse()
         }
 
-        yieldingSleep()
+        awaitFinishedStrokeCohorts(1)
         assertThat(finishedStrokeCohorts).hasSize(1)
         assertThat(finishedStrokeCohorts[0]).hasSize(2)
     }

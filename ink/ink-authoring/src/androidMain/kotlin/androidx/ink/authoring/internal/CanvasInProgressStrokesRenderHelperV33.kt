@@ -16,13 +16,16 @@
 
 package androidx.ink.authoring.internal
 
+import android.content.pm.ActivityInfo
 import android.graphics.BlendMode
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorSpace
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.RenderNode
 import android.hardware.HardwareBuffer
 import android.os.Build
@@ -112,6 +115,8 @@ internal class CanvasInProgressStrokesRenderHelperV33<
 
     private var currentViewport: Viewport? = null
 
+    private var colorSpaceOverride: ColorSpace? = null
+
     /**
      * Serializes updates to [handoffsPausedByViewport] with
      * [InProgressStrokesRenderHelper.Callback.pauseStrokeCohortHandoffs] and
@@ -143,6 +148,42 @@ internal class CanvasInProgressStrokesRenderHelperV33<
             @UiThread
             override fun onViewAttachedToWindow(v: View) {
                 renderThreadExecutorProvider.acquire()
+                // On some wide-color-gamut displays, Hardware Composer shifts translucent sRGB
+                // front-buffer overlays relative to HWUI (b/566162789, b/595282463, b/298028031).
+                // Request
+                // Display P3 on both the host window and the front-buffer renderer/layers so they
+                // stay in
+                // the same color space.
+                //
+                // Note: Mutating `window.colorMode` is a hack because the host Window is owned by
+                // the
+                // client rather than this library, and switching modes when authoring first
+                // initializes can
+                // visibly shift existing screen colors on some devices. We do this anyway for a
+                // better
+                // default experience (matching public KDoc guidance to initialize eagerly or
+                // configure the
+                // Activity window upfront), while preserving COLOR_MODE_HDR and leaving the front
+                // buffer
+                // unchanged if the host window cannot be matched or does not enter wide-color-gamut
+                // mode.
+                colorSpaceOverride = null
+                if (
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                        mainView.display?.isWideColorGamut == true
+                ) {
+                    WindowFinder.findWindow(mainView)?.let { window ->
+                        if (
+                            window.colorMode != ActivityInfo.COLOR_MODE_HDR &&
+                                window.context.resources.configuration.isScreenWideColorGamut
+                        ) {
+                            window.colorMode = ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
+                        }
+                        if (window.isWideColorGamut) {
+                            colorSpaceOverride = ColorSpace.get(ColorSpace.Named.DISPLAY_P3)
+                        }
+                    }
+                }
                 mainView.addView(
                     surfaceView,
                     ViewGroup.LayoutParams(
@@ -156,6 +197,7 @@ internal class CanvasInProgressStrokesRenderHelperV33<
             @UiThread
             override fun onViewDetachedFromWindow(v: View) {
                 onViewHiddenOrNoBounds()
+                colorSpaceOverride = null
                 surfaceView.holder.removeCallback(surfaceListener)
                 mainView.removeView(surfaceView)
                 renderThreadExecutorProvider.release()
@@ -202,9 +244,8 @@ internal class CanvasInProgressStrokesRenderHelperV33<
         }
 
     /**
-     * Used for a call to [RenderNode.setUseCompositingLayer] and [Canvas.drawRenderNode] to
-     * overwrite the contents of the front buffer with the offscreen frame buffer (limited to the
-     * clip region).
+     * Used with [Canvas.saveLayer] to overwrite the modified region of the front buffer with the
+     * offscreen layer contents.
      */
     private val offScreenFrameBufferPaint = createPaintForUnscaledBlit()
 
@@ -239,7 +280,7 @@ internal class CanvasInProgressStrokesRenderHelperV33<
     }
 
     @WorkerThread
-    override fun prepareToDrawInModifiedRegion(modifiedRegionInMainView: MutableBox) {
+    override fun prepareToDrawInModifiedRegion(modifiedRegionInMainView: MutableBox?) {
         currentViewport?.prepareToDrawInModifiedRegion(modifiedRegionInMainView)
     }
 
@@ -300,7 +341,7 @@ internal class CanvasInProgressStrokesRenderHelperV33<
         val oldViewport = currentViewport
         val newBounds = getNewBoundsIfChanged(oldViewport?.bounds, width, height) ?: return
         oldViewport?.discard()
-        val newViewport = Viewport(newBounds)
+        val newViewport = Viewport(newBounds, colorSpaceOverride)
         currentViewport = newViewport
         // If any calls to requestDraw came in before there was a viewport, process them now.
         if (deferredDrawCalls.getAndDecrementIfPositive() > 0) {
@@ -332,7 +373,7 @@ internal class CanvasInProgressStrokesRenderHelperV33<
         return Bounds(newWidth, newHeight, transformHint)
     }
 
-    private inner class Viewport(val bounds: Bounds) {
+    private inner class Viewport(val bounds: Bounds, private val colorSpaceOverride: ColorSpace?) {
 
         private val renderThreadExecutor = renderThreadExecutorProvider.acquire()
 
@@ -367,10 +408,7 @@ internal class CanvasInProgressStrokesRenderHelperV33<
                 var drawingTo: BufferData? = null
                 var frontBufferCanvas: Canvas? = null
                 val scratchRect = Rect()
-                /**
-                 * Only valid from [prepareToDrawInModifiedRegion] to [afterDrawInModifiedRegion].
-                 */
-                var offScreenCanvas: Canvas? = null
+                val scratchRectF = RectF()
             }
 
         private val frontBufferIncrementalRenderCallback =
@@ -406,6 +444,7 @@ internal class CanvasInProgressStrokesRenderHelperV33<
                     .obtainRenderRequest()
                     .preserveContents(true)
                     .setTransformFromBounds(bounds)
+                    .applyColorSpaceOverride()
                     .drawAsyncAndCloseFenceWrapper(renderThreadExecutor) { renderResult ->
                         // This must be done before the check for discarded. That ensures that if
                         // the check
@@ -478,29 +517,12 @@ internal class CanvasInProgressStrokesRenderHelperV33<
         fun createBufferData(bufferNumber: Int): BufferData {
             val renderer = createRenderer()
             val debugName = createDebugName(bufferNumber)
-            // The actual draw instructions go into the offscreen RenderNode, while the front buffer
-            // RenderNode simply copies the contents of the content RenderNode but with the
-            // appropriate
-            // clip rectangle applied to ensure that the copy is only of the modified part of the
-            // buffer.
-            val offScreenRenderNode =
-                createRenderNode("$debugName-OffScreen").apply {
-                    setHasOverlappingRendering(true)
-                    // The Paint ensures that the contents of the offscreen frame buffer will
-                    // replace the
-                    // contents of the front buffer (restricted to the clip region).
-                    setUseCompositingLayer(
-                        /* forceToLayer= */ true,
-                        /* paint= */ offScreenFrameBufferPaint,
-                    )
-                }
             val frontBufferRenderNode = createRenderNode("$debugName-Front")
             renderer.setContentRoot(frontBufferRenderNode)
             return BufferData(
                 SurfaceControlCompat.Builder().setName(debugName).setParent(surfaceView).build(),
                 renderer,
                 frontBufferRenderNode,
-                offScreenRenderNode,
             )
         }
 
@@ -543,6 +565,7 @@ internal class CanvasInProgressStrokesRenderHelperV33<
             setPosition(sc, 0F, 0F)
 
             setTransformFromBounds(sc, bounds)
+            colorSpaceOverride?.let { setDataSpace(sc, it.dataSpace) }
 
             return this
         }
@@ -558,6 +581,9 @@ internal class CanvasInProgressStrokesRenderHelperV33<
             apply {
                 bounds.rendererTransform?.let { setBufferTransform(it) }
             }
+
+        private fun CanvasBufferedRenderer.RenderRequest.applyColorSpaceOverride() =
+            colorSpaceOverride?.let { setColorSpace(it) } ?: this
 
         fun assertOnRenderThread() {
             check(renderThreadExecutor.onThread()) {
@@ -620,6 +646,7 @@ internal class CanvasInProgressStrokesRenderHelperV33<
                 .obtainRenderRequest()
                 .preserveContents(true)
                 .setTransformFromBounds(bounds)
+                .applyColorSpaceOverride()
                 .drawAsyncAndCloseFenceWrapper(
                     renderThreadExecutor,
                     frontBufferIncrementalRenderCallback,
@@ -666,60 +693,76 @@ internal class CanvasInProgressStrokesRenderHelperV33<
         }
 
         @WorkerThread
-        fun prepareToDrawInModifiedRegion(modifiedRegionInMainView: MutableBox) {
-            val frontBufferRenderNode =
-                checkNotNull(renderThreadState.drawingTo).frontBufferRenderNode
+        fun prepareToDrawInModifiedRegion(modifiedRegionInMainView: MutableBox?) {
             // Can only prepare to render during Callback.onDraw.
             val frontBufferCanvas = checkNotNull(renderThreadState.frontBufferCanvas)
             // Save the previous clip state. Restored in `afterDrawInModifiedRegion`.
             frontBufferCanvas.save()
 
-            val offScreenRenderNode = checkNotNull(renderThreadState.drawingTo).offScreenRenderNode
-            val offScreenCanvas = offScreenRenderNode.beginRecording()
-            offScreenCanvas.save()
-            renderThreadState.offScreenCanvas = offScreenCanvas
+            val layerBounds =
+                if (modifiedRegionInMainView != null) {
+                    // Set the clip and layer bounds to only apply changes to the modified region.
+                    // Clip uses integers, so round floats in a way that makes sure the entire
+                    // updated region
+                    // is captured. For the starting point (smallest values) round down, and for the
+                    // ending
+                    // point
+                    // (largest values) round up. Pad the region a bit to avoid potential rounding
+                    // errors
+                    // leading
+                    // to stray artifacts.
+                    renderThreadState.scratchRect.set(
+                        /* left = */ floor(modifiedRegionInMainView.xMin)
+                            .toInt()
+                            .coerceAtLeast(Int.MIN_VALUE + CLIP_REGION_OUTSET_PX) -
+                            CLIP_REGION_OUTSET_PX,
+                        /* top = */ floor(modifiedRegionInMainView.yMin)
+                            .toInt()
+                            .coerceAtLeast(Int.MIN_VALUE + CLIP_REGION_OUTSET_PX) -
+                            CLIP_REGION_OUTSET_PX,
+                        /* right = */ ceil(modifiedRegionInMainView.xMax)
+                            .toInt()
+                            .coerceAtMost(Int.MAX_VALUE - CLIP_REGION_OUTSET_PX) +
+                            CLIP_REGION_OUTSET_PX,
+                        /* bottom = */ ceil(modifiedRegionInMainView.yMax)
+                            .toInt()
+                            .coerceAtMost(Int.MAX_VALUE - CLIP_REGION_OUTSET_PX) +
+                            CLIP_REGION_OUTSET_PX,
+                    )
+                    renderThreadState.scratchRectF.set(renderThreadState.scratchRect)
+                    // Clip directly on the recorded canvas rather than via RenderNode.setClipRect
+                    // (which
+                    // updates a node property instead of emitting a display-list op). An active
+                    // canvas clip
+                    // is required because offScreenFrameBufferPaint uses BlendMode.SRC, which
+                    // affects
+                    // transparent black and therefore causes Skia to ignore the saveLayer bounds
+                    // hint and
+                    // fill the current clip.
+                    frontBufferCanvas.clipRect(renderThreadState.scratchRect)
+                    renderThreadState.scratchRectF
+                } else {
+                    // Leave frontBufferCanvas unclipped (bounded by the full RenderNode) and pass
+                    // null layer
+                    // bounds to redraw the entire view (e.g. when viewToWorldTransform changes).
+                    null
+                }
 
-            // Set the clip to only apply changes to the modified region.
-            // Clip uses integers, so round floats in a way that makes sure the entire updated
-            // region
-            // is captured. For the starting point (smallest values) round down, and for the ending
-            // point
-            // (largest values) round up. Pad the region a bit to avoid potential rounding errors
-            // leading
-            // to stray artifacts.
-            renderThreadState.scratchRect.set(
-                /* left = */ floor(modifiedRegionInMainView.xMin).toInt() - CLIP_REGION_OUTSET_PX,
-                /* top = */ floor(modifiedRegionInMainView.yMin).toInt() - CLIP_REGION_OUTSET_PX,
-                /* right = */ ceil(modifiedRegionInMainView.xMax).toInt() + CLIP_REGION_OUTSET_PX,
-                /* bottom = */ ceil(modifiedRegionInMainView.yMax).toInt() + CLIP_REGION_OUTSET_PX,
-            )
-            // Make sure to set the clip region for both the off screen canvas and the front buffer
-            // canvas. The off screen canvas is where the stroke draw operations are going first, so
-            // clipping ensures that the minimum number of draw operations are being performed. And
-            // when
-            // the off screen canvas is being drawn over to the front buffer canvas, the off screen
-            // canvas
-            // only has content within the clip region, so setting the same clip region on the front
-            // buffer canvas ensures that only that region is copied over - both for performance to
-            // avoid
-            // copying an entire screen-sized buffer, but also for correctness to ensure that the
-            // retained
-            // contents of the front buffer outside of the modified region aren't cleared.
-            // Use RenderNode.setClipRect instead of Canvas.clipRect to avoid visual artifacts that
-            // were
-            // appearing with the latter.
-            frontBufferRenderNode.setClipRect(renderThreadState.scratchRect)
-            offScreenRenderNode.setClipRect(renderThreadState.scratchRect)
-
-            // Clear the updated region of the offscreen frame buffer rather than the front buffer
-            // because
-            // the entire updated region will be copied from the former to the latter anyway. This
-            // way,
-            // the clear and draw operations will appear as one data-copying operation to the front
-            // buffer, rather than as two separate operations. As two separate operations, the time
-            // between the two can be visible due to scanline racing, which can cause parts of the
-            // background to peek through the content being rendered.
-            offScreenCanvas.drawColor(Color.TRANSPARENT, BlendMode.CLEAR)
+            // Draw into a transparent offscreen layer bounded to layerBounds (or the full view when
+            // null)
+            // and overwrite the front buffer with BlendMode.SRC on restore() so clear and draw land
+            // together during scanline racing rather than letting the background briefly show
+            // through.
+            //
+            // Use Canvas.saveLayer rather than a child RenderNode with setUseCompositingLayer:
+            // HWUI's
+            // HardwareBufferRenderer leaves SkiaPipeline's surface color space at sRGB even when
+            // the
+            // RenderRequest uses Display P3, clamping out-of-sRGB colors on RenderNode compositing
+            // layers
+            // (b/595281656, b/434726792). SkCanvas.saveLayer inherits the target buffer's color
+            // space.
+            frontBufferCanvas.saveLayer(layerBounds, offScreenFrameBufferPaint)
         }
 
         @WorkerThread
@@ -727,7 +770,7 @@ internal class CanvasInProgressStrokesRenderHelperV33<
             inProgressShape: InProgressShapeT,
             strokeToMainViewTransform: Matrix,
         ) {
-            val canvas = checkNotNull(renderThreadState.offScreenCanvas)
+            val canvas = checkNotNull(renderThreadState.frontBufferCanvas)
             canvas.withMatrix(strokeToMainViewTransform) {
                 renderer.draw(canvas, inProgressShape, strokeToMainViewTransform)
             }
@@ -736,14 +779,9 @@ internal class CanvasInProgressStrokesRenderHelperV33<
         @WorkerThread
         fun afterDrawInModifiedRegion() {
             // Can only finalize rendering during Callback.onDraw.
-            val frontBufferRenderNode =
-                checkNotNull(renderThreadState.drawingTo).frontBufferRenderNode
             val frontBufferCanvas = checkNotNull(renderThreadState.frontBufferCanvas)
-            val offScreenRenderNode = checkNotNull(renderThreadState.drawingTo).offScreenRenderNode
-            val offScreenCanvas = checkNotNull(renderThreadState.offScreenCanvas)
 
-            // Clear the masked area in the offscreen frame buffer rather than the front buffer to
-            // avoid
+            // Clear the masked area in the offscreen layer rather than the front buffer to avoid
             // scanline racing artifacts where content "behind" the mask is temporarily visible. If
             // the
             // masked area was cleared in the front buffer, then these artifacts can happen if the
@@ -751,26 +789,14 @@ internal class CanvasInProgressStrokesRenderHelperV33<
             // buffer was read out to the display after the stroke content was drawn but before the
             // masked
             // area was cleared.
-            maskPath?.let { offScreenCanvas.drawPath(it, maskPaint) }
+            maskPath?.let { frontBufferCanvas.drawPath(it, maskPaint) }
 
-            // Previously saved in `prepareToDrawInModifiedRegion`.
-            offScreenCanvas.restore()
+            // Composite the layer created in `prepareToDrawInModifiedRegion` onto the front buffer
+            // with
+            // BlendMode.SRC within the active clip rect.
+            frontBufferCanvas.restore()
 
-            offScreenRenderNode.endRecording()
-            check(offScreenRenderNode.hasDisplayList())
-
-            // offScreenRenderNode is configured with BlendMode=SRC so that drawRenderNode replaces
-            // the
-            // contents of the front buffer with the contents of the off screen frame buffer, within
-            // the
-            // clip bounds set in `prepareToDrawInModifiedRegion` above.
-            frontBufferCanvas.drawRenderNode(offScreenRenderNode)
-
-            offScreenRenderNode.setClipRect(null)
-            frontBufferRenderNode.setClipRect(null)
-            renderThreadState.offScreenCanvas = null
-
-            // Previously saved in `prepareToDrawInModifiedRegion`.
+            // Restore the pre-clip save state from `prepareToDrawInModifiedRegion`.
             frontBufferCanvas.restore()
         }
 
@@ -885,6 +911,7 @@ internal class CanvasInProgressStrokesRenderHelperV33<
                 .obtainRenderRequest()
                 .preserveContents(true) // Clearing manually above.
                 .setTransformFromBounds(bounds)
+                .applyColorSpaceOverride()
                 .drawAsyncAndCloseFenceWrapper(renderThreadExecutor) { renderResult ->
                     if (discarded.get()) return@drawAsyncAndCloseFenceWrapper
                     // Passing renderResult.fence to setBuffer in this transaction makes sure the
@@ -1105,12 +1132,10 @@ internal class CanvasInProgressStrokesRenderHelperV33<
         val surfaceControl: SurfaceControlCompat,
         val renderer: CanvasBufferedRenderer,
         val frontBufferRenderNode: RenderNode,
-        val offScreenRenderNode: RenderNode,
     ) {
         fun cleanup() {
             renderer.close()
             frontBufferRenderNode.discardDisplayList()
-            offScreenRenderNode.discardDisplayList()
             surfaceControl.release()
         }
     }

@@ -27,7 +27,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 actual internal object DampingNodeNative {
     actual fun create(dampOver: Int, strength: Float): Long =
         DampingNodeNative_create(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             dampOver,
             strength,
             throwForNonOkStatusCallback,

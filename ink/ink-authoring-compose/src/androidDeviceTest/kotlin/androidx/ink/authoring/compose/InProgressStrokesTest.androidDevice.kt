@@ -24,6 +24,9 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.activity.compose.setContent
 import androidx.annotation.ColorInt
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Matrix
@@ -145,7 +148,7 @@ class InProgressStrokesTest {
     fun downAndUpEvents_sendsCallback() {
         val stylusInputStream =
             InputStreamCreator.stylusLine(startX = 25F, startY = 25F, endX = 105F, endY = 205F)
-        activityScenarioRule.scenario.onActivity { activity ->
+        val testActivity = initAndAwaitLayout { activity ->
             activity.init(
                 nextBrush = {
                     Brush.createWithColorIntArgb(
@@ -157,13 +160,14 @@ class InProgressStrokesTest {
                 }
             )
         }
-        yieldingSleep()
 
         activityScenarioRule.scenario.onActivity { activity ->
             activity.rootView.dispatchTouchEvent(stylusInputStream.getDownEvent())
             activity.rootView.dispatchTouchEvent(stylusInputStream.getUpEvent())
         }
-        yieldingSleep()
+        awaitCondition("Expected finished stroke cohort") {
+            testActivity.finishedStrokeCohortCount.get() >= 1
+        }
 
         activityScenarioRule.scenario.onActivity { activity ->
             assertThat(activity.finishedStrokeCohorts).hasSize(1)
@@ -175,7 +179,7 @@ class InProgressStrokesTest {
     fun downAndMoveAndUpEvents_sendsCallback() {
         val stylusInputStream =
             InputStreamCreator.stylusLine(startX = 25F, startY = 25F, endX = 105F, endY = 205F)
-        activityScenarioRule.scenario.onActivity { activity ->
+        val testActivity = initAndAwaitLayout { activity ->
             activity.init(
                 nextBrush = {
                     Brush.createWithColorIntArgb(
@@ -187,14 +191,15 @@ class InProgressStrokesTest {
                 }
             )
         }
-        yieldingSleep()
 
         activityScenarioRule.scenario.onActivity { activity ->
             activity.rootView.dispatchTouchEvent(stylusInputStream.getDownEvent())
             activity.rootView.dispatchTouchEvent(stylusInputStream.getNextMoveEvent())
             activity.rootView.dispatchTouchEvent(stylusInputStream.getUpEvent())
         }
-        yieldingSleep()
+        awaitCondition("Expected finished stroke cohort") {
+            testActivity.finishedStrokeCohortCount.get() >= 1
+        }
 
         activityScenarioRule.scenario.onActivity { activity ->
             assertThat(activity.finishedStrokeCohorts).hasSize(1)
@@ -270,7 +275,7 @@ class InProgressStrokesTest {
         val inputStream =
             MultiTouchInputCreator.rotate90DegreesClockwise(centerX = 200F, centerY = 300F)
         var usedFirstBrush = false
-        activityScenarioRule.scenario.onActivity { activity ->
+        val testActivity = initAndAwaitLayout { activity ->
             activity.init(
                 nextBrush = {
                     Brush.createWithColorIntArgb(
@@ -283,12 +288,13 @@ class InProgressStrokesTest {
                 }
             )
         }
-        yieldingSleep()
 
         activityScenarioRule.scenario.onActivity { activity ->
             inputStream.runGestureWith { event -> activity.rootView.dispatchTouchEvent(event) }
         }
-        yieldingSleep()
+        awaitCondition("Expected finished stroke cohort with both strokes") {
+            testActivity.finishedStrokeCohortCount.get() >= 1
+        }
 
         activityScenarioRule.scenario.onActivity { activity ->
             assertThat(activity.finishedStrokeCohorts).hasSize(1)
@@ -427,7 +433,7 @@ class InProgressStrokesTest {
      */
     @Test
     fun concurrentInputFromDifferentDevicesAndToolTypes_doesNotCrashAndAllowsSubsequentStroke() {
-        activityScenarioRule.scenario.onActivity { activity ->
+        val testActivity = initAndAwaitLayout { activity ->
             activity.init(
                 nextBrush = {
                     Brush.createWithColorIntArgb(
@@ -439,7 +445,6 @@ class InProgressStrokesTest {
                 }
             )
         }
-        yieldingSleep()
 
         val baseTime = SystemClock.uptimeMillis()
         activityScenarioRule.scenario.onActivity { activity ->
@@ -547,7 +552,9 @@ class InProgressStrokesTest {
                 activity.rootView.dispatchTouchEvent(event)
             }
         }
-        yieldingSleep()
+        awaitCondition("Expected subsequent finished stroke cohort") {
+            testActivity.finishedStrokeCohortCount.get() >= 1
+        }
 
         activityScenarioRule.scenario.onActivity { activity ->
             assertThat(activity.finishedStrokeCohorts).hasSize(1)
@@ -723,10 +730,9 @@ class InProgressStrokesTest {
                 15F,
                 0.1F,
             )
-        activityScenarioRule.scenario.onActivity { activity ->
+        val testActivity = initAndAwaitLayout { activity ->
             activity.init(nextBrush = { firstBrush })
         }
-        yieldingSleep()
 
         val firstBaseTime = SystemClock.uptimeMillis()
         activityScenarioRule.scenario.onActivity { activity ->
@@ -747,14 +753,20 @@ class InProgressStrokesTest {
                 y = 50F,
             )
         }
-        yieldingSleep()
-
-        activityScenarioRule.scenario.onActivity { activity ->
-            activity.nextBrushState = { secondBrush }
+        awaitCondition("Expected first finished stroke cohort") {
+            testActivity.finishedStrokeCohortCount.get() >= 1
         }
-        yieldingSleep(200)
 
-        val secondBaseTime = SystemClock.uptimeMillis()
+        val updatedNextBrush: () -> Brush? = { secondBrush }
+        activityScenarioRule.scenario.onActivity { activity ->
+            activity.nextBrushState = updatedNextBrush
+            Snapshot.sendApplyNotifications()
+        }
+        awaitCondition("Expected recomposition to commit updated nextBrush") {
+            testActivity.appliedNextBrush.get() === updatedNextBrush
+        }
+
+        val secondBaseTime = maxOf(SystemClock.uptimeMillis(), firstBaseTime + 20)
         activityScenarioRule.scenario.onActivity { activity ->
             dispatchMotionEvent(
                 activity = activity,
@@ -773,7 +785,9 @@ class InProgressStrokesTest {
                 y = 50F,
             )
         }
-        yieldingSleep()
+        awaitCondition("Expected second finished stroke cohort") {
+            testActivity.finishedStrokeCohortCount.get() >= 2
+        }
 
         activityScenarioRule.scenario.onActivity { activity ->
             assertThat(activity.finishedStrokeCohorts).hasSize(2)
@@ -791,10 +805,7 @@ class InProgressStrokesTest {
                 25F,
                 0.1F,
             )
-        activityScenarioRule.scenario.onActivity { activity ->
-            activity.init(nextBrush = { brush })
-        }
-        yieldingSleep()
+        val testActivity = initAndAwaitLayout { activity -> activity.init(nextBrush = { brush }) }
 
         val firstBaseTime = SystemClock.uptimeMillis()
         activityScenarioRule.scenario.onActivity { activity ->
@@ -815,14 +826,17 @@ class InProgressStrokesTest {
                 y = 50F,
             )
         }
-        yieldingSleep(200)
 
+        val updatedTransform: () -> Matrix = { Matrix().apply { translate(x = 100F, y = 200F) } }
         activityScenarioRule.scenario.onActivity { activity ->
-            activity.nextPointerEventToWorldTransformState = {
-                Matrix().apply { translate(x = 100F, y = 200F) }
-            }
+            activity.nextPointerEventToWorldTransformState = updatedTransform
+            Snapshot.sendApplyNotifications()
         }
-        yieldingSleep(200)
+        awaitCondition(
+            "Expected recomposition to commit updated nextPointerEventToWorldTransform"
+        ) {
+            testActivity.appliedNextPointerEventToWorldTransform.get() === updatedTransform
+        }
 
         activityScenarioRule.scenario.onActivity { activity ->
             dispatchMotionEvent(
@@ -834,9 +848,11 @@ class InProgressStrokesTest {
                 y = 75F,
             )
         }
-        yieldingSleep()
+        awaitCondition("Expected first finished stroke cohort") {
+            testActivity.finishedStrokeCohortCount.get() >= 1
+        }
 
-        val secondBaseTime = SystemClock.uptimeMillis()
+        val secondBaseTime = maxOf(SystemClock.uptimeMillis(), firstBaseTime + 30)
         activityScenarioRule.scenario.onActivity { activity ->
             dispatchMotionEvent(
                 activity = activity,
@@ -855,7 +871,9 @@ class InProgressStrokesTest {
                 y = 50F,
             )
         }
-        yieldingSleep()
+        awaitCondition("Expected second finished stroke cohort") {
+            testActivity.finishedStrokeCohortCount.get() >= 2
+        }
 
         activityScenarioRule.scenario.onActivity { activity ->
             assertThat(activity.finishedStrokeCohorts).hasSize(2)
@@ -876,15 +894,20 @@ class InProgressStrokesTest {
                 0.1F,
             )
         val updatedCallbackCohorts = mutableListOf<List<Stroke>>()
-        activityScenarioRule.scenario.onActivity { activity ->
-            activity.init(nextBrush = { brush })
+        val updatedCallbackLatch = CountDownLatch(1)
+        val updatedCallback: (List<Stroke>) -> Unit = { strokes ->
+            updatedCallbackCohorts.add(strokes)
+            updatedCallbackLatch.countDown()
         }
-        yieldingSleep()
+        val testActivity = initAndAwaitLayout { activity -> activity.init(nextBrush = { brush }) }
 
         activityScenarioRule.scenario.onActivity { activity ->
-            activity.onStrokesFinishedState = { strokes -> updatedCallbackCohorts.add(strokes) }
+            activity.onStrokesFinishedState = updatedCallback
+            Snapshot.sendApplyNotifications()
         }
-        yieldingSleep(200)
+        awaitCondition("Expected recomposition to commit updated onStrokesFinished") {
+            testActivity.appliedOnStrokesFinished.get() === updatedCallback
+        }
 
         val baseTime = SystemClock.uptimeMillis()
         activityScenarioRule.scenario.onActivity { activity ->
@@ -905,7 +928,9 @@ class InProgressStrokesTest {
                 y = 50F,
             )
         }
-        yieldingSleep()
+        assertWithMessage("Expected updated onStrokesFinished callback to be invoked")
+            .that(updatedCallbackLatch.await(DEFAULT_WAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS))
+            .isTrue()
 
         activityScenarioRule.scenario.onActivity { activity ->
             assertThat(activity.finishedStrokeCohorts).isEmpty()
@@ -1065,6 +1090,94 @@ class InProgressStrokesTest {
             // For a 1000ms animation loop started at clock state 250ms, the base phase is
             // (1000 - 250) / 1000 = 0.75f.
             assertThat(finishedStroke.inputs.getBasePaintAnimationPhase()).isEqualTo(0.75F)
+        }
+    }
+
+    /**
+     * Verifies that recomposing [InProgressStrokes] with a new [pointerEventToWorldTransform] while
+     * a stroke is in progress keeps the active stroke alive and remaps subsequent pointer inputs
+     * through the updated transform.
+     */
+    @Test
+    fun publicInProgressStrokes_recomposedWithNewPointerEventToWorldTransform_remapsActiveStrokeWithoutCanceling() {
+        val brush =
+            Brush.createWithColorIntArgb(
+                StockBrushes.marker(MarkerVersion.V1),
+                AVOCADO_GREEN,
+                25F,
+                0.1F,
+            )
+        val finishedStrokeCohorts = mutableListOf<List<Stroke>>()
+        val finishedLatch = CountDownLatch(1)
+        var activeTransform by mutableStateOf(Matrix())
+        activityScenarioRule.scenario.onActivity { activity ->
+            activity.setContent {
+                InProgressStrokes(
+                    defaultBrush = brush,
+                    pointerEventToWorldTransform = activeTransform,
+                    onStrokesFinished = { strokes ->
+                        finishedStrokeCohorts.add(strokes)
+                        finishedLatch.countDown()
+                    },
+                )
+            }
+        }
+        waitForUi()
+
+        val baseTime = SystemClock.uptimeMillis()
+        activityScenarioRule.scenario.onActivity { activity ->
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = baseTime,
+                eventTime = baseTime,
+                action = MotionEvent.ACTION_DOWN,
+                x = 25F,
+                y = 25F,
+            )
+        }
+        waitForUi(200)
+
+        // Pan rendered content by (+100, +50) (view -> world translates by (-100, -50)) while the
+        // stroke is still active.
+        activityScenarioRule.scenario.onActivity {
+            val pannedViewToWorld = Matrix()
+            pannedViewToWorld.translate(x = -100F, y = -50F)
+            activeTransform = pannedViewToWorld
+        }
+        waitForUi()
+
+        activityScenarioRule.scenario.onActivity { activity ->
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = baseTime,
+                eventTime = baseTime + 20,
+                action = MotionEvent.ACTION_MOVE,
+                x = 50F,
+                y = 50F,
+            )
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = baseTime,
+                eventTime = baseTime + 40,
+                action = MotionEvent.ACTION_UP,
+                x = 60F,
+                y = 60F,
+            )
+        }
+
+        assertThat(finishedLatch.await(5, TimeUnit.SECONDS)).isTrue()
+        activityScenarioRule.scenario.onActivity {
+            assertThat(finishedStrokeCohorts).hasSize(1)
+            assertThat(finishedStrokeCohorts[0]).hasSize(1)
+            val inputs = finishedStrokeCohorts[0][0].inputs
+            assertThat(inputs.size).isAtLeast(3)
+            // Start point before transform update is at (25, 25); end point after (+100, +50) pan
+            // remaps screen (60, 60) to stroke (-40, 10).
+            assertThat(inputs[0].x).isWithin(1F).of(25F)
+            assertThat(inputs[0].y).isWithin(1F).of(25F)
+            val lastInput = inputs[inputs.size - 1]
+            assertThat(lastInput.x).isWithin(1F).of(-40F)
+            assertThat(lastInput.y).isWithin(1F).of(10F)
         }
     }
 
@@ -1381,6 +1494,15 @@ class InProgressStrokesTest {
         assertThat(rendererCreateCount.get()).isEqualTo(2)
     }
 
+    private fun initAndAwaitLayout(
+        init: (InProgressStrokesTestActivity) -> Unit
+    ): InProgressStrokesTestActivity =
+        initActivity(init).also { activity ->
+            awaitCondition("Expected initial composition and layout to complete") {
+                activity.isContentLaidOut.get()
+            }
+        }
+
     private fun initActivity(
         init: (InProgressStrokesTestActivity) -> Unit
     ): InProgressStrokesTestActivity {
@@ -1456,6 +1578,7 @@ class InProgressStrokesTest {
      * period of time. The default time is 1 second.
      */
     private fun yieldingSleep(timeMs: Long = 1000) {
+        onIdle()
         activityScenarioRule.scenario.onActivity { activity ->
             // Ensures that everything in the action queue before this point has been processed.
             activity.sync(timeMs, TimeUnit.MILLISECONDS)
@@ -1487,7 +1610,9 @@ class InProgressStrokesTest {
         for (attempt in 0 until SCREENSHOT_RETRY_COUNT) {
             val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
             if (bitmap != null) {
-                lastFailureMessage = compareAgainstGolden(bitmap, key) ?: return
+                val failure = compareAgainstGolden(bitmap, key) ?: return
+                lastFailureMessage = failure.message
+                if (!failure.retryable) break
             }
             yieldingSleep(500L * (1 shl attempt))
         }
@@ -1495,11 +1620,13 @@ class InProgressStrokesTest {
         screenshotFailureMessages.add(checkNotNull(lastFailureMessage))
     }
 
+    private data class ComparisonFailure(val message: String, val retryable: Boolean)
+
     /**
-     * Returns `null` if [bitmap] matches the golden image for [key], or a non-null error message if
-     * they do not match.
+     * Returns `null` if [bitmap] matches the golden image for [key], or a [ComparisonFailure] with
+     * whether another retry could succeed.
      */
-    private fun compareAgainstGolden(bitmap: Bitmap, key: String): String? {
+    private fun compareAgainstGolden(bitmap: Bitmap, key: String): ComparisonFailure? {
         // The only function available is an assertion, so wrap the thrown exception and treat it as
         // a single failure in a sequence of retries. Will be rethrown at the end of the test if
         // appropriate (see `cleanup`).
@@ -1507,7 +1634,7 @@ class InProgressStrokesTest {
             bitmap.assertAgainstGolden(screenshotRule, "${this::class.simpleName}_$key")
             return null
         } catch (e: AssertionError) {
-            return e.message ?: "Image comparison failure"
+            return ComparisonFailure(e.message ?: "Image comparison failure", retryable = true)
         }
     }
 

@@ -33,7 +33,7 @@ actual internal object TargetNodeNative {
         targetModifierRangeEnd: Float,
     ): Long =
         TargetNodeNative_create(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             target,
             targetModifierRangeStart,
             targetModifierRangeEnd,

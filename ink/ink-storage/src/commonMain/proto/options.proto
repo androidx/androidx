@@ -18,6 +18,12 @@ package ink.proto;
 
 import "google/protobuf/descriptor.proto";
 
+// Ink Jetpack does not use these protos from Kotlin code, but the sample app
+// Cahier does.
+option java_package = "com.google.ink.proto";
+option java_outer_classname = "OptionsProto";
+option java_multiple_files = true;
+
 // Extend FieldOptions, MessageOptions, EnumOptions, and EnumValueOptions to
 // include Version.
 extend google.protobuf.FieldOptions {

@@ -25,7 +25,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 actual internal object MeshCreationNative {
     actual fun createClosedShapeFromStrokeInputBatch(strokeInputBatchNativePointer: Long): Long =
         MeshCreationNative_createClosedShapeFromStrokeInputBatch(
-            jni_env_pass_through = null,
+            throw_from_status_pass_through = null,
             strokeInputBatchNativePointer,
             throwForNonOkStatusCallback,
         )
