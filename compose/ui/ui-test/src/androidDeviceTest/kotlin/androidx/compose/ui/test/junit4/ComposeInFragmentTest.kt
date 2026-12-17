@@ -60,6 +60,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
+import java.io.Closeable
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertTrue
@@ -191,106 +192,35 @@ class ComposeInFragmentTest {
             val bottomBoxRelativeY: Float = bottomBoxRelativeLocation?.y ?: 0f
             val bottomBoxGlobalY: Float = dialogLocationOnScreenY + bottomBoxRelativeY
 
-            var numberOfPointers = 1
             val topBoxEventId = 1
             // Bottom box is zero because we want to start with hitting that box first.
             val bottomBoxEventId = 0
 
-            val downTime = SystemClock.uptimeMillis()
-            var eventTime = downTime
+            TouchInjectionSession(uiAutomation, fragmentView).use { touch ->
+                touch.down(bottomBoxEventId, bottomBoxGlobalX, bottomBoxGlobalY)
 
-            var motionEvent =
-                TestMotionEvent(
-                    downTime = downTime,
-                    eventTime = eventTime,
-                    action = MotionEvent.ACTION_DOWN,
-                    numPointers = numberOfPointers,
-                    actionIndex = bottomBoxEventId,
-                    pointerProperties =
-                        arrayOf(
-                            PointerProperties(bottomBoxEventId).also {
-                                it.toolType = TOOL_TYPE_FINGER
-                            }
-                        ),
-                    pointerCoords = arrayOf(PointerCoords(bottomBoxGlobalX, bottomBoxGlobalY)),
-                    dispatchTarget = fragmentView,
-                )
+                assertThat(mainFragment.dialogFragment.topBoxPressCount).isEqualTo(0)
+                assertThat(mainFragment.dialogFragment.topBoxOtherCount).isEqualTo(0)
+                assertThat(mainFragment.dialogFragment.bottomBoxPressCount).isEqualTo(1)
+                assertThat(mainFragment.dialogFragment.bottomBoxReleaseCount).isEqualTo(0)
+                assertThat(mainFragment.dialogFragment.bottomBoxOtherCount).isEqualTo(0)
 
-            uiAutomation.injectInputEvent(motionEvent, true)
+                touch.down(topBoxEventId, topBoxGlobalX, topBoxGlobalY)
 
-            assertThat(mainFragment.dialogFragment.topBoxPressCount).isEqualTo(0)
-            assertThat(mainFragment.dialogFragment.topBoxOtherCount).isEqualTo(0)
-            assertThat(mainFragment.dialogFragment.bottomBoxPressCount).isEqualTo(1)
-            assertThat(mainFragment.dialogFragment.bottomBoxReleaseCount).isEqualTo(0)
-            assertThat(mainFragment.dialogFragment.bottomBoxOtherCount).isEqualTo(0)
+                assertThat(mainFragment.dialogFragment.topBoxPressCount).isEqualTo(1)
+                assertThat(mainFragment.dialogFragment.topBoxOtherCount).isEqualTo(0)
+                assertThat(mainFragment.dialogFragment.bottomBoxPressCount).isEqualTo(2)
+                assertThat(mainFragment.dialogFragment.bottomBoxReleaseCount).isEqualTo(0)
+                assertThat(mainFragment.dialogFragment.bottomBoxOtherCount).isEqualTo(0)
 
-            numberOfPointers++
-            eventTime += 10
+                touch.up(bottomBoxEventId)
 
-            motionEvent =
-                TestMotionEvent(
-                    downTime = downTime,
-                    eventTime = eventTime,
-                    action = MotionEvent.ACTION_POINTER_DOWN,
-                    numPointers = numberOfPointers,
-                    actionIndex = topBoxEventId,
-                    pointerProperties =
-                        arrayOf(
-                            PointerProperties(bottomBoxEventId).also {
-                                it.toolType = TOOL_TYPE_FINGER
-                            },
-                            PointerProperties(topBoxEventId).also {
-                                it.toolType = TOOL_TYPE_FINGER
-                            },
-                        ),
-                    pointerCoords =
-                        arrayOf(
-                            PointerCoords(bottomBoxGlobalX, bottomBoxGlobalY),
-                            PointerCoords(topBoxGlobalX, topBoxGlobalY),
-                        ),
-                    dispatchTarget = fragmentView,
-                )
-
-            uiAutomation.injectInputEvent(motionEvent, true)
-
-            assertThat(mainFragment.dialogFragment.topBoxPressCount).isEqualTo(1)
-            assertThat(mainFragment.dialogFragment.topBoxOtherCount).isEqualTo(0)
-            assertThat(mainFragment.dialogFragment.bottomBoxPressCount).isEqualTo(2)
-            assertThat(mainFragment.dialogFragment.bottomBoxReleaseCount).isEqualTo(0)
-            assertThat(mainFragment.dialogFragment.bottomBoxOtherCount).isEqualTo(0)
-
-            eventTime += 10
-            motionEvent =
-                TestMotionEvent(
-                    downTime = downTime,
-                    eventTime = eventTime,
-                    action = MotionEvent.ACTION_POINTER_UP,
-                    numPointers = numberOfPointers,
-                    actionIndex = bottomBoxEventId,
-                    pointerProperties =
-                        arrayOf(
-                            PointerProperties(bottomBoxEventId).also {
-                                it.toolType = TOOL_TYPE_FINGER
-                            },
-                            PointerProperties(topBoxEventId).also {
-                                it.toolType = TOOL_TYPE_FINGER
-                            },
-                        ),
-                    pointerCoords =
-                        arrayOf(
-                            PointerCoords(bottomBoxGlobalX, bottomBoxGlobalY),
-                            PointerCoords(topBoxGlobalX, topBoxGlobalY),
-                        ),
-                    dispatchTarget = fragmentView,
-                )
-
-            uiAutomation.injectInputEvent(motionEvent, true)
-
-            assertThat(mainFragment.dialogFragment.topBoxPressCount).isEqualTo(1)
-            assertThat(mainFragment.dialogFragment.topBoxOtherCount).isEqualTo(0)
-            assertThat(mainFragment.dialogFragment.bottomBoxPressCount).isEqualTo(2)
-            assertThat(mainFragment.dialogFragment.bottomBoxReleaseCount).isEqualTo(1)
-            assertThat(mainFragment.dialogFragment.bottomBoxOtherCount).isEqualTo(0)
+                assertThat(mainFragment.dialogFragment.topBoxPressCount).isEqualTo(1)
+                assertThat(mainFragment.dialogFragment.topBoxOtherCount).isEqualTo(0)
+                assertThat(mainFragment.dialogFragment.bottomBoxPressCount).isEqualTo(2)
+                assertThat(mainFragment.dialogFragment.bottomBoxReleaseCount).isEqualTo(1)
+                assertThat(mainFragment.dialogFragment.bottomBoxOtherCount).isEqualTo(0)
+            }
         }
     }
 
@@ -409,6 +339,93 @@ class ComposeInFragmentTest {
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Tracks active pointers injected via [UiAutomation] and releases any remaining down pointers on
+ * [close], preventing leaked touch streams in `InputDispatcher`.
+ */
+private class TouchInjectionSession(
+    private val uiAutomation: UiAutomation,
+    private val dispatchTarget: View,
+) : Closeable {
+    private data class PointerState(val id: Int, val x: Float, val y: Float)
+
+    private val downTime = SystemClock.uptimeMillis()
+    private var eventTime = downTime
+    private val activePointers = mutableListOf<PointerState>()
+
+    fun down(pointerId: Int, x: Float, y: Float) {
+        require(activePointers.none { it.id == pointerId }) { "Pointer $pointerId is already down" }
+        val action =
+            if (activePointers.isEmpty()) {
+                MotionEvent.ACTION_DOWN
+            } else {
+                eventTime += 10
+                MotionEvent.ACTION_POINTER_DOWN
+            }
+        val pointer = PointerState(pointerId, x, y)
+        val nextPointers = activePointers + pointer
+        val injected = inject(action, actionIndex = nextPointers.lastIndex, nextPointers)
+        if (injected) {
+            activePointers.add(pointer)
+        }
+        assertThat(injected).isTrue()
+    }
+
+    fun up(pointerId: Int) {
+        val index = activePointers.indexOfFirst { it.id == pointerId }
+        require(index >= 0) { "Pointer $pointerId is not currently down" }
+        eventTime += 10
+        val action =
+            if (activePointers.size == 1) MotionEvent.ACTION_UP else MotionEvent.ACTION_POINTER_UP
+        val injected = inject(action, actionIndex = index, activePointers)
+        if (injected) {
+            activePointers.removeAt(index)
+        }
+        assertThat(injected).isTrue()
+    }
+
+    override fun close() {
+        while (activePointers.isNotEmpty()) {
+            val action =
+                if (activePointers.size == 1) {
+                    MotionEvent.ACTION_UP
+                } else {
+                    MotionEvent.ACTION_POINTER_UP
+                }
+            eventTime += 10
+            inject(action, actionIndex = 0, activePointers)
+            activePointers.removeAt(0)
+        }
+    }
+
+    private fun inject(action: Int, actionIndex: Int, pointers: List<PointerState>): Boolean {
+        val motionEvent =
+            TestMotionEvent(
+                downTime = downTime,
+                eventTime = eventTime,
+                action = action,
+                numPointers = pointers.size,
+                actionIndex = actionIndex,
+                pointerProperties =
+                    Array(pointers.size) { index ->
+                        PointerProperties(pointers[index].id).also {
+                            it.toolType = TOOL_TYPE_FINGER
+                        }
+                    },
+                pointerCoords =
+                    Array(pointers.size) { index ->
+                        PointerCoords(pointers[index].x, pointers[index].y)
+                    },
+                dispatchTarget = dispatchTarget,
+            )
+        return try {
+            uiAutomation.injectInputEvent(motionEvent, true)
+        } finally {
+            motionEvent.recycle()
         }
     }
 }
