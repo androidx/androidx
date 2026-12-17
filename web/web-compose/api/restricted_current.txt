@@ -2,13 +2,6 @@
 // - surface=restricted-atomic-group
 package androidx.web.compose {
 
-  public class WebChromeClientBridge extends android.webkit.WebChromeClient {
-    ctor public WebChromeClientBridge();
-    method @Deprecated public android.view.View? getVideoLoadingProgressView();
-    method @Deprecated public void onHideCustomView();
-    method @Deprecated public void onShowCustomView(android.view.View? view, android.webkit.WebChromeClient.CustomViewCallback? callback);
-  }
-
   public final class WebSurfaceKt {
     method @KotlinOnly @RequiresFeature(name=androidx.web.WebFeature.WEB_SURFACE, enforcement="androidx.web.WebFeature#isFeatureSupported") @androidx.compose.runtime.Composable public static void WebSurface(androidx.web.WebContent content, optional androidx.compose.ui.Modifier modifier);
     method @BytecodeOnly @androidx.compose.runtime.Composable public static void WebSurface(androidx.web.WebContent, androidx.compose.ui.Modifier?, androidx.compose.runtime.Composer?, int, int);
