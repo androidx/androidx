@@ -51,12 +51,16 @@ import androidx.glance.adaptive.core.templates.list.ListTemplate
  * [androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRenderer] or
  * [androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatrixRenderer].
  *
- * - **Header and actions**: Hides the header in compact heights, promotes the first action into the
- *   header's trailing slot on medium cards, and moves actions to a trailing rail on larger cards.
- * - **Items**: Scrolls on home screens when [ListTemplate.isScrollable] is `true`; otherwise slices
- *   items to fit the container height, showing tertiary detail on the first compact item when space
+ * - **Header and actions**: Hides the header in compact heights (`H1` and lock-screen cards), shows
+ *   an optional trailing header action at `W3–W4`, and moves `actions` to a trailing rail beside
+ *   the list under the header at `W3–W4 × H3+`.
+ * - **Items**: Scrolls on home screens when [ListTemplate.isScrollable] is `true` at `H2+`; in
+ *   compact heights (`H1` and tall lock-screen slots) expands a single item; otherwise slices items
+ *   to fit the container height, showing tertiary detail on the first compact item when space
  *   allows.
- * - **Mini**: Uses a round button bulb in narrow slots and a summary strip in wider ones.
+ * - **Compact & Mini**: Uses a round button bulb in narrow compact slots (`W1 × H0–H1`, including
+ *   `1×1`), a summary strip in short `H0` slots, and a single-item card in taller `H0` lock-screen
+ *   slots.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public object ListMatrixSelector :
@@ -65,8 +69,9 @@ public object ListMatrixSelector :
     override fun select(template: ListTemplate, surface: AppWidgetSurface): MatrixContent {
         val tiers = SizeTiers.from(surface.dimensions, surface)
         return when {
-            tiers.height == HeightTier.H0 && tiers.width == WidthTier.W1 -> bulb(template)
-            tiers.height == HeightTier.H0 -> strip(template)
+            tiers.width == WidthTier.W1 && tiers.height <= HeightTier.H1 -> bulb(template)
+            tiers.height == HeightTier.H0 &&
+                surface.dimensions.heightDp < LOCK_CARD_MIN_HEIGHT_DP -> strip(template)
             else -> card(template, tiers, surface)
         }
     }
@@ -175,48 +180,52 @@ public object ListMatrixSelector :
         surface: AppWidgetSurface,
     ): MatrixContent {
         val isW1 = tiers.width == WidthTier.W1
-        val isCompactH1 = tiers.height == HeightTier.H1
+        val isCompactHeight = tiers.height <= HeightTier.H1
         val scrollable = isScrollable(template, surface, tiers)
         val heightDp = surface.dimensions.heightDp.toFloat()
-        val headerSpec = cardHeaderSpec(template, tiers.width, tiers.height, heightDp)
         val useActionRail =
             template.actions.isNotEmpty() &&
                 tiers.width >= WidthTier.W3 &&
                 tiers.height >= HeightTier.H3
-        val headerRendered = headerSpec.hasVisibleHeader && !useActionRail
+        val headerSpec =
+            cardHeaderSpec(template, tiers.width, tiers.height, heightDp, useActionRail)
+        val headerRendered = headerSpec.hasVisibleHeader
         val resizableHomeCard =
             surface == AppWidgetSurface.MOBILE_HOME_SCREEN && tiers.height >= HeightTier.H2
-        // Keep header slots on resizable home-screen cards so RemoteCompose can reveal them on
-        // shrink.
-        val emitHeader = headerSpec.hasVisibleHeader && (!useActionRail || resizableHomeCard)
+        val emitHeader = headerSpec.hasVisibleHeader
         val showTertiaryText =
             (isW1 && tiers.height >= HeightTier.H3) ||
                 (tiers.width >= WidthTier.W3 && tiers.height >= HeightTier.H4)
-        val innerHeightDp = (heightDp - headerSpec.padding * 2f).coerceAtLeast(0f)
+        val topPadding =
+            if (emitHeader && headerSpec.compactTrailingPill) {
+                COMPACT_PILL_CARD_TOP_PADDING_DP
+            } else {
+                headerSpec.padding
+            }
+        val innerHeightDp = (heightDp - topPadding - headerSpec.padding).coerceAtLeast(0f)
         val headerHeightDp = if (headerRendered) headerSpec.headerHeight else 0f
         val availableHeightDp = (innerHeightDp - headerHeightDp).coerceAtLeast(0f)
 
         val sourceItems =
             applyCompactTitleIfNeeded(
                 items = template.items,
-                compactTitle = if (isCompactH1) template.compactTitle else null,
+                compactTitle = if (isCompactHeight) template.compactTitle else null,
             )
         val visibleItems =
             when {
                 scrollable -> sourceItems
-                isCompactH1 && sourceItems.firstNonDividerOrNull() !is ListItem.Checkbox ->
-                    listOf(sourceItems.firstNonDividerOrNull() ?: sourceItems[0])
+                isCompactHeight -> listOf(firstCompactHeightItem(sourceItems))
                 else ->
                     takeFittingItems(
                         items = sourceItems,
                         availableHeightDp = availableHeightDp,
                         showTertiaryText = showTertiaryText,
-                        isW1 = isW1,
+                        widthTier = tiers.width,
                     )
             }
         val firstVisibleContent = visibleItems.firstNonDividerOrNull()
         val layoutMode =
-            if (isCompactH1 && visibleItems.size == 1) {
+            if (isCompactHeight && visibleItems.size == 1) {
                 ItemListLayoutMode.ExpandSingle
             } else {
                 ItemListLayoutMode.Default
@@ -229,7 +238,7 @@ public object ListMatrixSelector :
 
         val quickActions =
             if (useActionRail) {
-                CardQuickActions.AdaptiveRail(template.actions, hideHeader = true)
+                CardQuickActions.AdaptiveRail(template.actions, hideHeader = false)
             } else {
                 null
             }
@@ -238,8 +247,8 @@ public object ListMatrixSelector :
                 template.actions.isEmpty() -> false
                 useActionRail ->
                     template.actions.size >
-                        ActionRailDefaults.maxFittingActions(innerHeightDp, tiers.height)
-                !isCompactH1 && !isW1 -> template.actions.size > 1
+                        ActionRailDefaults.maxFittingActions(availableHeightDp, tiers.height)
+                !isCompactHeight && tiers.width >= WidthTier.W3 -> template.actions.size > 1
                 else -> true
             }
 
@@ -248,7 +257,7 @@ public object ListMatrixSelector :
                 LiveResizeSpec(
                     collapseHeaderInCompactHeight = emitHeader,
                     collapseHeaderTrailingBelowWidthDp =
-                        RemoteComposeTierBreakpoints.W2_MIN_WIDTH_DP.dp.takeIf {
+                        RemoteComposeTierBreakpoints.W3_MIN_WIDTH_DP.dp.takeIf {
                             emitHeader && headerSpec.effectiveTrailing != null
                         },
                 )
@@ -269,6 +278,10 @@ public object ListMatrixSelector :
                     layoutMode = layoutMode,
                 ),
             padding = headerSpec.padding.dp,
+            topPadding =
+                COMPACT_PILL_CARD_TOP_PADDING_DP.dp.takeIf {
+                    emitHeader && headerSpec.compactTrailingPill
+                },
             slotSpacing = headerSpec.slotSpacing.dp,
             leadingSize =
                 headerSpec.leadingSizeDp.dp.takeIf { emitHeader && headerSpec.hasVisibleLeading },
@@ -315,12 +328,14 @@ public object ListMatrixSelector :
         widthTier: WidthTier,
         heightTier: HeightTier,
         heightDp: Float,
+        useActionRail: Boolean,
     ): CardHeaderSpec {
         val isW1 = widthTier == WidthTier.W1
-        val isCompactH1 = heightTier == HeightTier.H1
+        val isCompactHeight = heightTier <= HeightTier.H1
         val effectiveTrailing: TrailingComponent? =
             when {
-                isCompactH1 || isW1 -> null
+                isCompactHeight || widthTier < WidthTier.W3 -> null
+                useActionRail -> template.trailing
                 template.actions.isNotEmpty() -> {
                     val primary = template.actions[0]
                     if (primary.contained) {
@@ -337,7 +352,7 @@ public object ListMatrixSelector :
                 }
                 else -> template.trailing
             }
-        val showHeader = !isCompactH1 && (template.hasHeader || effectiveTrailing != null)
+        val showHeader = !isCompactHeight && (template.hasHeader || effectiveTrailing != null)
         val hasVisibleLeading = showHeader && template.leading != null
         val resolvedPrimary =
             if (showHeader) {
@@ -348,9 +363,10 @@ public object ListMatrixSelector :
         val hasVisibleHeader =
             hasVisibleLeading || resolvedPrimary != null || effectiveTrailing != null
         val compactTrailingPill = (effectiveTrailing as? IconButton)?.contained == true
-        val padding = if (isW1) W1_CARD_PADDING_DP else CARD_PADDING_DP
+        val padding = CARD_PADDING_DP
         val slotSpacing =
             when {
+                compactTrailingPill -> 0f
                 !isW1 && heightTier == HeightTier.H4 && heightDp >= H5_MIN_HEIGHT_DP ->
                     TALL_SLOT_SPACING_DP
                 isW1 && heightTier >= HeightTier.H3 -> W1_EXPANDED_SLOT_SPACING_DP
@@ -410,6 +426,26 @@ public object ListMatrixSelector :
         return 0
     }
 
+    /**
+     * Picks the index of the single item expanded in compact heights (`H1` and tall lock-screen
+     * cards): skips leading dividers and, when a list begins with an [ListItemStyle.Uncontained]
+     * heading followed by a content row (such as a checklist), advances to that content row so the
+     * compact card stays actionable.
+     */
+    private fun firstCompactHeightIndex(items: List<ListItem>): Int {
+        val firstIdx = firstContentIndex(items)
+        val first = items[firstIdx]
+        if (first is ListItem.Compact && first.style == ListItemStyle.Uncontained) {
+            for (i in (firstIdx + 1) until items.size) {
+                if (items[i] !is ListItem.Divider) return i
+            }
+        }
+        return firstIdx
+    }
+
+    private fun firstCompactHeightItem(items: List<ListItem>): ListItem =
+        items[firstCompactHeightIndex(items)]
+
     private fun hasAnyCompactAccessory(items: List<ListItem>): Boolean {
         for (i in items.indices) {
             val compact = items[i] as? ListItem.Compact
@@ -459,13 +495,13 @@ public object ListMatrixSelector :
         compactTitle: TemplateText?,
     ): List<ListItem> {
         if (compactTitle == null) return items
-        val firstContentIdx = firstContentIndex(items)
-        val item = items.getOrNull(firstContentIdx) as? ListItem.Compact ?: return items
+        val targetIdx = firstCompactHeightIndex(items)
+        val item = items.getOrNull(targetIdx) as? ListItem.Compact ?: return items
         val existing = item.subtitle
         val updatedSubtitle =
             if (existing != null) combineSensitiveText(compactTitle, existing) else compactTitle
         return List(items.size) { index ->
-            if (index == firstContentIdx) {
+            if (index == targetIdx) {
                 ListItem.Compact(
                     title = item.title,
                     subtitle = updatedSubtitle,
@@ -487,7 +523,7 @@ public object ListMatrixSelector :
         items: List<ListItem>,
         availableHeightDp: Float,
         showTertiaryText: Boolean,
-        isW1: Boolean,
+        widthTier: WidthTier,
     ): List<ListItem> {
         if (items.isEmpty()) return emptyList()
         val firstContentIdx = firstContentIndex(items)
@@ -501,7 +537,7 @@ public object ListMatrixSelector :
                     item = item,
                     isFirstContent = i == firstContentIdx,
                     showTertiaryText = showTertiaryText,
-                    isW1 = isW1,
+                    widthTier = widthTier,
                 )
             val gap = if (i > 0) itemGapDp else 0f
             if (i > 0 && usedDp + gap + itemHeight > availableHeightDp) {
@@ -519,6 +555,16 @@ public object ListMatrixSelector :
                 result.add(it)
             }
         }
+        // Avoid showing an orphaned Uncontained heading alone when an actionable item follows it
+        // (for example, a checklist heading at tight H2 heights with a 48dp header pill).
+        if (
+            result.size == 1 && (result[0] as? ListItem.Compact)?.style == ListItemStyle.Uncontained
+        ) {
+            val fallback = firstCompactHeightItem(items)
+            if (fallback !== result[0]) {
+                result[0] = fallback
+            }
+        }
         return result
     }
 
@@ -526,8 +572,9 @@ public object ListMatrixSelector :
         item: ListItem,
         isFirstContent: Boolean,
         showTertiaryText: Boolean,
-        isW1: Boolean,
+        widthTier: WidthTier,
     ): Float {
+        val isW1 = widthTier == WidthTier.W1
         val tappableFloor =
             if (item !is ListItem.Divider && item.action != null) {
                 ListDefaults.MinTappableRowHeight.value
@@ -537,7 +584,8 @@ public object ListMatrixSelector :
         val contentHeight =
             when (item) {
                 is ListItem.Divider -> DIVIDER_ESTIMATED_HEIGHT_DP
-                is ListItem.Checkbox -> CHECKBOX_ESTIMATED_HEIGHT_DP
+                is ListItem.Checkbox ->
+                    if (isW1) CHECKBOX_W1_ESTIMATED_HEIGHT_DP else CHECKBOX_ESTIMATED_HEIGHT_DP
                 is ListItem.DetailCard -> {
                     var height = DETAIL_CARD_BASE_HEIGHT_DP
                     if (item.body != null) {
@@ -555,11 +603,16 @@ public object ListMatrixSelector :
                     val hasContainedTrailing = !isW1 && item.trailingIcon?.contained == true
                     var height =
                         when {
-                            item.style == ListItemStyle.Uncontained -> UNCONTAINED_ITEM_HEIGHT_DP
+                            item.style == ListItemStyle.Uncontained ->
+                                if (isW1) UNCONTAINED_W1_ITEM_HEIGHT_DP
+                                else UNCONTAINED_ITEM_HEIGHT_DP
                             hasContainedTrailing -> CONTAINED_TRAILING_ITEM_HEIGHT_DP
                             item.style == ListItemStyle.Focused ->
                                 FOCUSED_ITEM_BASE_HEIGHT_DP +
-                                    if (item.subtitle != null) ITEM_SECONDARY_LINE_HEIGHT_DP else 0f
+                                    (if (item.subtitle != null) ITEM_SECONDARY_LINE_HEIGHT_DP
+                                    else 0f) +
+                                    if (widthTier <= WidthTier.W2) FOCUSED_NARROW_WRAP_EXTRA_DP
+                                    else 0f
                             else -> COMPACT_ITEM_BASE_HEIGHT_DP
                         }
                     if (isFirstContent && showTertiaryText && item.tertiaryText != null) {
@@ -584,7 +637,8 @@ public object ListMatrixSelector :
 }
 
 private const val CARD_PADDING_DP = 12f
-private const val W1_CARD_PADDING_DP = 8f
+private const val COMPACT_PILL_CARD_TOP_PADDING_DP = 4f
+private const val LOCK_CARD_MIN_HEIGHT_DP = 72
 private const val CARD_SLOT_SPACING_DP = 4f
 private const val W1_EXPANDED_SLOT_SPACING_DP = 5f
 private const val TALL_SLOT_SPACING_DP = 8f
@@ -592,19 +646,22 @@ private const val H5_MIN_HEIGHT_DP = 280f
 private const val HEADER_ICON_SIZE_DP = 24f
 private const val W1_HEADER_ICON_SIZE_DP = 16f
 private const val HEADER_TEXT_SIZE_SP = 16f
-private const val W1_HEADER_TEXT_SIZE_SP = 11f
+private const val W1_HEADER_TEXT_SIZE_SP = 12f
 private const val CARD_HEADER_HEIGHT_DP = 24f
 private const val W1_HEADER_HEIGHT_DP = 16f
 private const val STRIP_HORIZONTAL_PADDING_DP = 6f
 private const val STRIP_ICON_SIZE_DP = 20f
 private const val STRIP_TEXT_SIZE_SP = 14f
-private const val COMPACT_ITEM_BASE_HEIGHT_DP = 24f
-private const val FOCUSED_ITEM_BASE_HEIGHT_DP = 38f
+private const val COMPACT_ITEM_BASE_HEIGHT_DP = 28f
+private const val FOCUSED_ITEM_BASE_HEIGHT_DP = 40f
+private const val FOCUSED_NARROW_WRAP_EXTRA_DP = 18f
 private const val CONTAINED_TRAILING_ITEM_HEIGHT_DP = 52f
-private const val UNCONTAINED_ITEM_HEIGHT_DP = 40f
-private const val ITEM_SECONDARY_LINE_HEIGHT_DP = 14f
-private const val DIVIDER_ESTIMATED_HEIGHT_DP = 20f
-private const val CHECKBOX_ESTIMATED_HEIGHT_DP = 24f
+private const val UNCONTAINED_ITEM_HEIGHT_DP = 28f
+private const val UNCONTAINED_W1_ITEM_HEIGHT_DP = 44f
+private const val ITEM_SECONDARY_LINE_HEIGHT_DP = 16f
+private const val DIVIDER_ESTIMATED_HEIGHT_DP = 22f
+private const val CHECKBOX_ESTIMATED_HEIGHT_DP = 36f
+private const val CHECKBOX_W1_ESTIMATED_HEIGHT_DP = 58f
 private const val DETAIL_CARD_BASE_HEIGHT_DP = 34f
 private const val DETAIL_CARD_BODY_HEIGHT_DP = 36f
-private const val DETAIL_CARD_CHECK_ROW_HEIGHT_DP = 16f
+private const val DETAIL_CARD_CHECK_ROW_HEIGHT_DP = 28f

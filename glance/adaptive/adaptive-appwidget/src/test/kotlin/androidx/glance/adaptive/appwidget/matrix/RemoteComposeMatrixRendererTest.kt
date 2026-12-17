@@ -632,6 +632,34 @@ class RemoteComposeMatrixRendererTest {
         assertThat(rendered.texts()).doesNotContain("Keep")
         assertThat(rendered.semanticsDescriptions())
             .containsExactly("Action 0", "Action 1", "Action 2", "Action 3")
+
+        // When hideHeader = false, header stays visible full-width above the body+rail split.
+        val visibleHeaderContent =
+            MatrixCardContent(
+                primary = TemplateText("Keep"),
+                compactHeader = true,
+                hero =
+                    ItemList(
+                        items = listOf(compactListItem("Material Next")),
+                        isScrollable = false,
+                    ),
+                quickActions = CardQuickActions.AdaptiveRail(actions, hideHeader = false),
+                liveResize = LiveResizeSpec(collapseHeaderInCompactHeight = true),
+                padding = 12.dp,
+            )
+        val visibleHeaderRendered = render(visibleHeaderContent, GlanceSurfaceSize(264, 264))
+        assertThat(visibleHeaderRendered.texts()).containsAtLeast("Keep", "Material Next")
+        assertThat(visibleHeaderRendered.semanticsDescriptions())
+            .containsExactly("Action 0", "Action 1", "Action 2", "Action 3")
+
+        visibleHeaderRendered.resize(widthDp = 176, heightDp = 264)
+        assertThat(visibleHeaderRendered.texts()).containsAtLeast("Keep", "Material Next")
+        assertThat(visibleHeaderRendered.semanticsDescriptions()).isEmpty()
+
+        visibleHeaderRendered.resize(widthDp = 264, heightDp = 88)
+        assertThat(visibleHeaderRendered.texts()).contains("Material Next")
+        assertThat(visibleHeaderRendered.texts()).doesNotContain("Keep")
+        assertThat(visibleHeaderRendered.semanticsDescriptions()).isEmpty()
     }
 
     @Test
@@ -696,6 +724,43 @@ class RemoteComposeMatrixRendererTest {
         trailingOnlyRendered.resize(widthDp = 110, heightDp = 176)
         assertThat(trailingOnlyRendered.semanticsDescriptions()).isEmpty()
         assertThat(cardColumn.layoutChildren()).hasSize(1)
+
+        // Compact pill with topPadding = 4dp and slotSpacing = 0dp restores both top padding and
+        // a 4dp header-to-body gap when horizontal live resize collapses the pill.
+        val zeroGapPill =
+            MatrixCardContent(
+                primary = TemplateText("Morning Brief"),
+                trailing =
+                    IconButton(TEST_VECTOR_GLYPH, "Refresh", refreshAction, contained = true),
+                compactHeader = true,
+                compactTrailingPill = true,
+                hero = ItemList(items = listOf(compactListItem("Yosemite")), isScrollable = false),
+                liveResize =
+                    LiveResizeSpec(
+                        collapseHeaderInCompactHeight = true,
+                        collapseHeaderTrailingBelowWidthDp = 240.dp,
+                    ),
+                padding = 12.dp,
+                topPadding = 4.dp,
+                slotSpacing = 0.dp,
+            )
+        val zeroGapRendered = render(zeroGapPill, GlanceSurfaceSize(264, 176))
+        assertThat(zeroGapRendered.semanticsDescriptions()).containsExactly("Refresh")
+        // Pill visible: topPaddingSpacer is collapsed, so cardColumn has [headerWrapper, hero] and
+        // headerWrapper has only [Header] (restored 4dp gap is collapsed).
+        assertThat(zeroGapRendered.cardColumn().layoutChildren()).hasSize(2)
+        val headerWrapper = zeroGapRendered.cardColumn().layoutChildren()[0]
+        assertThat(headerWrapper.layoutChildren()).hasSize(1)
+
+        zeroGapRendered.resize(widthDp = 176, heightDp = 176)
+        assertThat(zeroGapRendered.semanticsDescriptions()).isEmpty()
+        // Pill collapsed: cardColumn has [topPaddingSpacer (8dp), headerWrapper, hero] and
+        // headerWrapper has [Header, restored 4dp gap].
+        val collapsedChildren = zeroGapRendered.cardColumn().layoutChildren()
+        assertThat(collapsedChildren).hasSize(3)
+        assertThat(collapsedChildren[0].height).isWithin(1f).of(8.dpToPx(context))
+        assertThat(headerWrapper.layoutChildren()).hasSize(2)
+        assertThat(headerWrapper.layoutChildren()[1].height).isWithin(1f).of(4.dpToPx(context))
     }
 
     @Test

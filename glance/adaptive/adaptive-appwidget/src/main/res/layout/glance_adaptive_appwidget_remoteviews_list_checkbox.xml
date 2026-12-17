@@ -14,37 +14,46 @@
   See the License for the specific language governing permissions and
   limitations under the License.
   -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/glance_adaptive_appwidget_remoteviews_list_item"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingStart="4dp"
-    android:paddingTop="4dp"
-    android:paddingEnd="4dp"
-    android:paddingBottom="4dp">
+    android:layout_height="wrap_content">
 
-    <ImageView
-        android:id="@+id/glance_adaptive_appwidget_remoteviews_list_checkbox_icon"
-        android:layout_width="16dp"
-        android:layout_height="16dp"
-        android:layout_marginEnd="8dp"
-        android:adjustViewBounds="true"
-        android:importantForAccessibility="no"
-        android:scaleType="fitCenter"
-        android:src="@drawable/glance_adaptive_appwidget_ic_checkbox_unchecked"
-        android:tint="@color/glance_adaptive_appwidget_remoteviews_on_secondary_container"
-        tools:ignore="UseAppTint" />
-
-    <TextView
-        android:id="@+id/glance_adaptive_appwidget_remoteviews_list_item_title"
-        style="@style/GlanceAdaptiveAppwidgetRemoteviews.ListText"
-        android:layout_width="0dp"
+    <LinearLayout
+        android:id="@+id/glance_adaptive_appwidget_remoteviews_list_checkbox_pill"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:gravity="start"
-        android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium"
-        android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_secondary_container" />
-</LinearLayout>
+        android:layout_gravity="center_vertical"
+        android:background="@drawable/glance_adaptive_appwidget_remoteviews_list_item_background"
+        android:gravity="center_vertical"
+        android:minHeight="36dp"
+        android:orientation="horizontal"
+        android:paddingStart="10dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="6dp">
+
+        <ImageView
+            android:id="@+id/glance_adaptive_appwidget_remoteviews_list_checkbox_icon"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_marginEnd="8dp"
+            android:adjustViewBounds="true"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:src="@drawable/glance_adaptive_appwidget_ic_checkbox_unchecked"
+            android:tint="@color/glance_adaptive_appwidget_remoteviews_on_secondary_container"
+            tools:ignore="UseAppTint" />
+
+        <TextView
+            android:id="@+id/glance_adaptive_appwidget_remoteviews_list_item_title"
+            style="@style/GlanceAdaptiveAppwidgetRemoteviews.ListText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="start"
+            android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium"
+            android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_secondary_container" />
+    </LinearLayout>
+</FrameLayout>

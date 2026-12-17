@@ -76,6 +76,7 @@ internal object MorningBriefListSample {
 
     fun morningBriefPayload(isScrollable: Boolean = true): ListTemplate = listTemplate {
         scrollable(isScrollable)
+        leading { icon(TemplateIcon.fromResource(R.drawable.ic_sparkles)) }
         title { text("Morning Brief") }
         trailing {
             iconButton(

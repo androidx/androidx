@@ -20,18 +20,18 @@ import android.content.Context
 import androidx.glance.adaptive.appwidget.GlanceAdaptiveWidgetReceiver
 
 /**
- * Sample interactive Keep Checklist widget built with `listTemplate` checkbox items and live
- * check/strikethrough toggling via [ToggleKeepChecklistItemCallback]. Registered with `.forWidget`
- * in [SamplesApplication] so callbacks deliver across all API levels.
+ * Sample interactive Checklist widget built with `listTemplate` checkbox items and live
+ * check/strikethrough toggling via [ToggleChecklistItemCallback]. Registered with `.forWidget` in
+ * [SamplesApplication] so callbacks deliver across all API levels.
  */
-class KeepChecklistListWidgetReceiver : GlanceAdaptiveWidgetReceiver() {
+class ChecklistListWidgetReceiver : GlanceAdaptiveWidgetReceiver() {
     override val widgetName: String = WIDGET_NAME
 
     override suspend fun onUpdate(context: Context) {
-        KeepChecklistListSample.pushLatestUpdate(context, widgetName)
+        ChecklistListSample.pushLatestUpdate(context, widgetName)
     }
 
     internal companion object {
-        const val WIDGET_NAME = "keep_checklist_list_widget"
+        const val WIDGET_NAME = "checklist_list_widget"
     }
 }

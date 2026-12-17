@@ -289,14 +289,24 @@ class ListMatrixSelectorTest {
                     ),
             )
 
-        for (widthDp in listOf(110, 176, 264)) {
-            val card =
-                ListMatrixSelector.select(
-                    template,
-                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(
-                        GlanceSurfaceSize(widthDp, 88)
-                    ),
-                ) as MatrixCardContent
+        // W1 x H1 (1x1 home screen) routes to a compact icon-only bulb (b/595944939).
+        val oneByOneBulb =
+            ListMatrixSelector.select(
+                template,
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(88, 88)),
+            ) as MatrixBulbContent
+        assertThat((oneByOneBulb.component as IconButton).icon).isEqualTo(101)
+        assertThat(oneByOneBulb.hasDroppedSlots).isTrue()
+
+        // W2–W4 x H1 and tall lock-screen H0 (>= 72dp) expand a single item with compactTitle.
+        val compactSurfaces =
+            listOf(
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 88)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 88)),
+                AppWidgetSurface.MOBILE_LOCK_SCREEN.withDimensions(GlanceSurfaceSize(176, 88)),
+            )
+        for (surface in compactSurfaces) {
+            val card = ListMatrixSelector.select(template, surface) as MatrixCardContent
             assertThat(card.leading).isNull()
             assertThat(card.primary).isNull()
             assertThat(card.trailing).isNull()
@@ -317,24 +327,58 @@ class ListMatrixSelectorTest {
             assertThat(first.trailingIcon).isNotNull()
         }
 
-        // H1 checkbox lists slice by height instead of collapsing to one item.
+        // H1 checkbox lists also collapse to a single expanded checkbox (b/595944939), skipping
+        // an uncontained heading when an interactive checklist row follows.
         val checklistTemplate =
             ListTemplate(
                 items =
                     listOf(
+                        ListItem.Compact(
+                            title = TemplateText("Bread Recipe"),
+                            style = ListItemStyle.Uncontained,
+                        ),
                         ListItem.Checkbox(title = TemplateText("Milk"), isChecked = false),
                         ListItem.Checkbox(title = TemplateText("Eggs"), isChecked = true),
-                        ListItem.Checkbox(title = TemplateText("Flour"), isChecked = false),
                     )
             )
         val h1Checklist =
             ListMatrixSelector.select(
                 checklistTemplate,
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 88)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 88)),
             ) as MatrixCardContent
         val h1ChecklistItems = h1Checklist.hero as ItemList
-        assertThat(h1ChecklistItems.items).hasSize(2)
-        assertThat(h1ChecklistItems.layoutMode).isEqualTo(ItemListLayoutMode.Default)
+        assertThat(h1ChecklistItems.items).hasSize(1)
+        assertThat((h1ChecklistItems.items.single() as ListItem.Checkbox).title.value)
+            .isEqualTo("Milk")
+        assertThat(h1ChecklistItems.layoutMode).isEqualTo(ItemListLayoutMode.ExpandSingle)
+
+        // When H1 skips an Uncontained heading to pick a following Compact row, compactTitle still
+        // prefixes that selected row's subtitle rather than being lost on the dropped heading.
+        val headingThenCompact =
+            ListTemplate(
+                compactTitle = TemplateText("10/6", sensitiveReplacement = "Today"),
+                items =
+                    listOf(
+                        ListItem.Compact(
+                            title = TemplateText("Schedule"),
+                            style = ListItemStyle.Uncontained,
+                        ),
+                        ListItem.Compact(
+                            title = TemplateText("Widget Weekly Sync"),
+                            subtitle = TemplateText("10:30", sensitiveReplacement = "Soon"),
+                        ),
+                    ),
+            )
+        val h1HeadingThenCompact =
+            ListMatrixSelector.select(
+                headingThenCompact,
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 88)),
+            ) as MatrixCardContent
+        val selectedCompact =
+            (h1HeadingThenCompact.hero as ItemList).items.single() as ListItem.Compact
+        assertThat(selectedCompact.title.value).isEqualTo("Widget Weekly Sync")
+        assertThat(selectedCompact.subtitle?.value).isEqualTo("10/6 · 10:30")
+        assertThat(selectedCompact.subtitle?.sensitiveReplacement).isEqualTo("Today · Soon")
 
         // Headerless templates keep item subtitles unchanged outside H1.
         val headerlessWithCompactTitle =
@@ -381,12 +425,14 @@ class ListMatrixSelectorTest {
                     ),
             )
 
-        // W1: compactTitle, no trailing button, item accessories preserved.
+        // W1: uniform 12dp padding, compactTitle, no trailing button, item accessories preserved.
         val w1h3 =
             ListMatrixSelector.select(
                 template,
                 AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(110, 176)),
             ) as MatrixCardContent
+        assertThat(w1h3.padding).isEqualTo(12.dp)
+        assertThat(w1h3.topPadding).isNull()
         assertThat((w1h3.leading as Icon).icon).isEqualTo(101)
         assertThat((w1h3.primary as TemplateText).value).isEqualTo("Brief")
         assertThat(w1h3.trailing).isNull()
@@ -402,26 +448,47 @@ class ListMatrixSelectorTest {
             )
         assertThat(w1h3.hasDroppedSlots).isTrue()
 
-        // W2: full title and compact trailing pill.
+        // W2: full title, no header trailing button (trailing starts at W3).
         val w2h2 =
             ListMatrixSelector.select(
                 template,
                 AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 132)),
             ) as MatrixCardContent
         assertThat((w2h2.primary as TemplateText).value).isEqualTo("Morning Brief")
-        assertThat(w2h2.trailing).isEqualTo(refresh)
-        assertThat(w2h2.compactTrailingPill).isTrue()
-        assertThat(w2h2.liveResize)
-            .isEqualTo(
-                LiveResizeSpec(
-                    collapseHeaderInCompactHeight = true,
-                    collapseHeaderTrailingBelowWidthDp =
-                        RemoteComposeTierBreakpoints.W2_MIN_WIDTH_DP.dp,
-                )
-            )
-        assertThat(w2h2.hasDroppedSlots).isFalse()
+        assertThat(w2h2.trailing).isNull()
+        assertThat(w2h2.compactTrailingPill).isFalse()
+        assertThat(w2h2.topPadding).isNull()
+        assertThat(w2h2.slotSpacing).isEqualTo(4.dp)
+        assertThat(w2h2.hasDroppedSlots).isTrue()
 
-        // Uncontained trailing stays uncontained.
+        // W3 and W4: full title, compact trailing pill, 4dp top padding compensation, and 0dp
+        // slotSpacing (the 48dp pill's 8dp bottom touch inset provides the header-to-body gap).
+        for (widthDp in listOf(264, 348)) {
+            val wide =
+                ListMatrixSelector.select(
+                    template,
+                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(
+                        GlanceSurfaceSize(widthDp, 132)
+                    ),
+                ) as MatrixCardContent
+            assertThat((wide.primary as TemplateText).value).isEqualTo("Morning Brief")
+            assertThat(wide.trailing).isEqualTo(refresh)
+            assertThat(wide.compactTrailingPill).isTrue()
+            assertThat(wide.padding).isEqualTo(12.dp)
+            assertThat(wide.topPadding).isEqualTo(4.dp)
+            assertThat(wide.slotSpacing).isEqualTo(0.dp)
+            assertThat(wide.liveResize)
+                .isEqualTo(
+                    LiveResizeSpec(
+                        collapseHeaderInCompactHeight = true,
+                        collapseHeaderTrailingBelowWidthDp =
+                            RemoteComposeTierBreakpoints.W3_MIN_WIDTH_DP.dp,
+                    )
+                )
+            assertThat(wide.hasDroppedSlots).isFalse()
+        }
+
+        // Uncontained trailing stays uncontained at W3+ and keeps standard top padding.
         val uncontainedTemplate =
             ListTemplate(
                 title = TemplateText("Morning Brief"),
@@ -434,13 +501,14 @@ class ListMatrixSelectorTest {
                     ),
                 items = listOf(ListItem.Compact(title = TemplateText("12 days"))),
             )
-        val w2h2Uncontained =
+        val w3h2Uncontained =
             ListMatrixSelector.select(
                 uncontainedTemplate,
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 132)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 132)),
             ) as MatrixCardContent
-        assertThat((w2h2Uncontained.trailing as IconButton).contained).isFalse()
-        assertThat(w2h2Uncontained.compactTrailingPill).isFalse()
+        assertThat((w3h2Uncontained.trailing as IconButton).contained).isFalse()
+        assertThat(w3h2Uncontained.compactTrailingPill).isFalse()
+        assertThat(w3h2Uncontained.topPadding).isNull()
     }
 
     @Test
@@ -461,7 +529,8 @@ class ListMatrixSelectorTest {
                 items = listOf(ListItem.DetailCard(title = TemplateText("Material Next"))),
             )
 
-        // Resizable home screen: rail plus live-shrink header slots.
+        // Resizable home screen W3 x H4: full-width header above rail; actions stay on the rail
+        // without duplicating actions[0] in the header trailing slot.
         val w3h4Home =
             ListMatrixSelector.select(
                 template,
@@ -469,33 +538,32 @@ class ListMatrixSelectorTest {
             ) as MatrixCardContent
         val rail = w3h4Home.quickActions as CardQuickActions.AdaptiveRail
         assertThat(rail.actions).isEqualTo(actions)
-        assertThat(rail.hideHeader).isTrue()
+        assertThat(rail.hideHeader).isFalse()
         assertThat((w3h4Home.primary as TemplateText).value).isEqualTo("Keep")
-        assertThat(w3h4Home.trailing).isEqualTo(actions[0])
-        assertThat(w3h4Home.compactTrailingPill).isTrue()
+        assertThat(w3h4Home.trailing).isNull()
+        assertThat(w3h4Home.compactTrailingPill).isFalse()
         assertThat(w3h4Home.liveResize)
             .isEqualTo(
                 LiveResizeSpec(
                     collapseHeaderInCompactHeight = true,
-                    collapseHeaderTrailingBelowWidthDp =
-                        RemoteComposeTierBreakpoints.W2_MIN_WIDTH_DP.dp,
+                    collapseHeaderTrailingBelowWidthDp = null,
                 )
             )
 
-        // Non-resizable XR: rail only.
+        // Non-resizable XR W3 x H4: header stays visible above the rail without liveResize.
         val w3h4Xr =
             ListMatrixSelector.select(
                 template,
                 AppWidgetSurface.XR.withDimensions(GlanceSurfaceSize(264, 264)),
             ) as MatrixCardContent
         assertThat(w3h4Xr.quickActions)
-            .isEqualTo(CardQuickActions.AdaptiveRail(actions, hideHeader = true))
-        assertThat(w3h4Xr.primary).isNull()
+            .isEqualTo(CardQuickActions.AdaptiveRail(actions, hideHeader = false))
+        assertThat((w3h4Xr.primary as TemplateText).value).isEqualTo("Keep")
         assertThat(w3h4Xr.trailing).isNull()
         assertThat(w3h4Xr.compactTrailingPill).isFalse()
         assertThat(w3h4Xr.liveResize).isNull()
 
-        // H3 fits 3 actions; H4 fits all 5.
+        // H3 fits fewer actions than 5; tall titleless H4 fits all 5.
         val titleless =
             ListTemplate(
                 actions = actions,
@@ -514,12 +582,14 @@ class ListMatrixSelectorTest {
             ) as MatrixCardContent
         assertThat(w3h4AllFit.hasDroppedSlots).isFalse()
 
-        // Medium cards: promote actions[0] to header pill.
-        for (dims in listOf(GlanceSurfaceSize(176, 220), GlanceSurfaceSize(264, 132))) {
+        // W3–W4 x H2 (no rail): promote actions[0] to the header compact trailing pill.
+        for (widthDp in listOf(264, 348)) {
             val promoted =
                 ListMatrixSelector.select(
                     template,
-                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(dims),
+                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(
+                        GlanceSurfaceSize(widthDp, 132)
+                    ),
                 ) as MatrixCardContent
             assertThat(promoted.quickActions).isNull()
             assertThat((promoted.primary as TemplateText).value).isEqualTo("Keep")
@@ -528,17 +598,21 @@ class ListMatrixSelectorTest {
             assertThat(promoted.hasDroppedSlots).isTrue()
         }
 
-        // Narrow width: header title only.
-        val w1h4 =
-            ListMatrixSelector.select(
-                template,
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(110, 220)),
-            ) as MatrixCardContent
-        assertThat(w1h4.quickActions).isNull()
-        assertThat((w1h4.primary as TemplateText).value).isEqualTo("Keep")
-        assertThat(w1h4.trailing).isNull()
-        assertThat(w1h4.compactTrailingPill).isFalse()
-        assertThat(w1h4.hasDroppedSlots).isTrue()
+        // W1 and W2: header title only, no trailing button or rail.
+        for (widthDp in listOf(110, 176)) {
+            val narrow =
+                ListMatrixSelector.select(
+                    template,
+                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(
+                        GlanceSurfaceSize(widthDp, 220)
+                    ),
+                ) as MatrixCardContent
+            assertThat(narrow.quickActions).isNull()
+            assertThat((narrow.primary as TemplateText).value).isEqualTo("Keep")
+            assertThat(narrow.trailing).isNull()
+            assertThat(narrow.compactTrailingPill).isFalse()
+            assertThat(narrow.hasDroppedSlots).isTrue()
+        }
 
         // Compact height: no header or actions.
         val w3h1 =
@@ -551,7 +625,7 @@ class ListMatrixSelectorTest {
         assertThat(w3h1.trailing).isNull()
         assertThat(w3h1.hasDroppedSlots).isTrue()
 
-        // Uncontained actions[0] is promoted as contained for pill styling.
+        // Uncontained actions[0] is promoted as contained for pill styling at W3 x H2.
         val uncontainedPrimaryTemplate =
             ListTemplate(
                 title = TemplateText("Keep"),
@@ -569,7 +643,7 @@ class ListMatrixSelectorTest {
         val promotedUncontained =
             ListMatrixSelector.select(
                 uncontainedPrimaryTemplate,
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 220)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 132)),
             ) as MatrixCardContent
         val promotedButton = promotedUncontained.trailing as IconButton
         assertThat(promotedButton.icon).isEqualTo(310)
@@ -600,7 +674,13 @@ class ListMatrixSelectorTest {
                 ),
             ) as MatrixCardContent
 
-        assertThat((cardAt(110, 88).hero as ItemList).showTertiaryText).isFalse() // W1 x H1
+        assertThat(
+                ListMatrixSelector.select(
+                    template,
+                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(110, 88)),
+                )
+            )
+            .isInstanceOf(MatrixBulbContent::class.java) // W1 x H1
         assertThat((cardAt(110, 132).hero as ItemList).showTertiaryText).isFalse() // W1 x H2
         assertThat((cardAt(110, 176).hero as ItemList).showTertiaryText).isTrue() // W1 x H3
         assertThat((cardAt(110, 220).hero as ItemList).showTertiaryText).isTrue() // W1 x H4
@@ -678,7 +758,7 @@ class ListMatrixSelectorTest {
                     items = inertItems,
                     isScrollable = false,
                 ),
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 220)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 264)),
             ) as MatrixCardContent
         val tappableCard =
             ListMatrixSelector.select(
@@ -687,7 +767,7 @@ class ListMatrixSelectorTest {
                     items = tappableItems,
                     isScrollable = false,
                 ),
-                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 220)),
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 264)),
             ) as MatrixCardContent
 
         val inertCount = (inertCard.hero as ItemList).items.size
@@ -731,6 +811,98 @@ class ListMatrixSelectorTest {
         val tightItems = (tightCard.hero as ItemList).items
         assertThat(tightItems).hasSize(1)
         assertThat(tightItems.single()).isInstanceOf(ListItem.DetailCard::class.java)
+
+        // Compact-pill W4 x H3 static Morning Brief fits both contained-trailing items, and
+        // W3 x H4 static Calendar fits all 5 items (including TOMORROW + Out of Office).
+        val morningBrief =
+            ListTemplate(
+                title = TemplateText("Morning Brief"),
+                trailing = IconButton(icon = 201, contentDescription = "Refresh", contained = true),
+                isScrollable = false,
+                items =
+                    listOf(
+                        ListItem.Compact(
+                            title = TemplateText("12 days"),
+                            subtitle = TemplateText("Yosemite"),
+                            trailingIcon = Icon(icon = 301, contained = true),
+                            action = itemAction,
+                            style = ListItemStyle.Focused,
+                        ),
+                        ListItem.Compact(
+                            title = TemplateText("9 max"),
+                            subtitle = TemplateText("UV index"),
+                            trailingIcon = Icon(icon = 302, contained = true),
+                            action = itemAction,
+                        ),
+                    ),
+            )
+        val briefW4H3 =
+            ListMatrixSelector.select(
+                morningBrief,
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(344, 176)),
+            ) as MatrixCardContent
+        assertThat((briefW4H3.hero as ItemList).items).hasSize(2)
+
+        val calendarWithPill =
+            ListTemplate(
+                title = TemplateText("Oct 6, TUE"),
+                trailing = IconButton(icon = 202, contentDescription = "Add", contained = true),
+                isScrollable = false,
+                items =
+                    listOf(
+                        ListItem.Compact(
+                            title = TemplateText("Widget Weekly Sync"),
+                            subtitle = TemplateText("10:30 - 11:30"),
+                            tertiaryText = TemplateText("204-Phone-Room"),
+                            action = itemAction,
+                            style = ListItemStyle.Focused,
+                        ),
+                        ListItem.Compact(
+                            title = TemplateText("Roadmap"),
+                            subtitle = TemplateText("13:00"),
+                        ),
+                        ListItem.Compact(
+                            title = TemplateText("Alignment"),
+                            subtitle = TemplateText("15:30"),
+                        ),
+                        ListItem.Divider(TemplateText("TOMORROW")),
+                        ListItem.Compact(
+                            title = TemplateText("Out of Office"),
+                            subtitle = TemplateText("16:30"),
+                            style = ListItemStyle.Neutral,
+                        ),
+                    ),
+            )
+        val calW3H4 =
+            ListMatrixSelector.select(
+                calendarWithPill,
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 264)),
+            ) as MatrixCardContent
+        assertThat((calW3H4.hero as ItemList).items).hasSize(5)
+
+        // W1 x H4 static checklist reserves realistic wrapped heights for heading + stacked
+        // checkboxes so the 3rd checkbox does not clip vertically.
+        val checklist =
+            ListTemplate(
+                title = TemplateText("Keep"),
+                isScrollable = false,
+                items =
+                    listOf(
+                        ListItem.Compact(
+                            title = TemplateText("Low-Knead Bread Recipe"),
+                            style = ListItemStyle.Uncontained,
+                        ),
+                        ListItem.Checkbox(TemplateText("400g bread flour"), action = itemAction),
+                        ListItem.Checkbox(TemplateText("8g salt"), action = itemAction),
+                        ListItem.Checkbox(TemplateText("300g warm water"), action = itemAction),
+                    ),
+            )
+        val chkW1H4 =
+            ListMatrixSelector.select(
+                checklist,
+                AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(88, 264)),
+            ) as MatrixCardContent
+        assertThat((chkW1H4.hero as ItemList).items).hasSize(3)
     }
 
     @Test
@@ -773,10 +945,10 @@ class ListMatrixSelectorTest {
                     template,
                     AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(264, 88)),
                 ) as MatrixCardContent
-            val w1 =
+            val w2 =
                 ListMatrixSelector.select(
                     template,
-                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(110, 220)),
+                    AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(GlanceSurfaceSize(176, 220)),
                 ) as MatrixCardContent
             val spec = checkNotNull(h4.liveResize)
 
@@ -784,9 +956,9 @@ class ListMatrixSelectorTest {
             val h1HasHeader = h1.leading != null || h1.primary != null || h1.trailing != null
             assertThat(spec.collapseHeaderInCompactHeight).isEqualTo(h4EmitsHeader && !h1HasHeader)
 
-            if (h4.trailing != null && w1.trailing == null) {
+            if (h4.trailing != null && w2.trailing == null) {
                 assertThat(spec.collapseHeaderTrailingBelowWidthDp)
-                    .isEqualTo(RemoteComposeTierBreakpoints.W2_MIN_WIDTH_DP.dp)
+                    .isEqualTo(RemoteComposeTierBreakpoints.W3_MIN_WIDTH_DP.dp)
             } else {
                 assertThat(spec.collapseHeaderTrailingBelowWidthDp).isNull()
             }

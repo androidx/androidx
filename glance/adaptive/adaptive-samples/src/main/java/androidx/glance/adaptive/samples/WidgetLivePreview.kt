@@ -97,6 +97,12 @@ internal enum class WidgetPreviewPreset(
         surface = AppWidgetSurface.MOBILE_HOME_SCREEN,
         dimensions = GlanceSurfaceSize(widthDp = 88, heightDp = 88),
     ),
+    Home2x1(
+        chipLabelRes = R.string.widget_preview_preset_2x1,
+        surfaceLabelRes = R.string.widget_preview_surface_home,
+        surface = AppWidgetSurface.MOBILE_HOME_SCREEN,
+        dimensions = GlanceSurfaceSize(widthDp = 176, heightDp = 88),
+    ),
     Home2x2(
         chipLabelRes = R.string.widget_preview_preset_2x2,
         surfaceLabelRes = R.string.widget_preview_surface_home,
@@ -483,7 +489,7 @@ private suspend fun renderPreviewRemoteViews(
             template
         }
     val matrix = selectMatrixForPreview(previewTemplate, sizedSurface)
-    // Pass a preview widgetName so CallbackAction rows (such as Keep Checklist checkboxes) render
+    // Pass a preview widgetName so CallbackAction rows (such as Checklist checkboxes) render
     // at their true 48dp tappable height matching pinned widgets; ScaledPreviewContainer still
     // intercepts all touch events so preview taps remain inert.
     val output =

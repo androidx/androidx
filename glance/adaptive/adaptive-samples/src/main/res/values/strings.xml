@@ -62,6 +62,7 @@
     <!-- Dimensions and surface caption for the in-app widget preview. %1$d is width dp, %2$d is height dp, %3$s is the surface name. -->
     <string name="widget_preview_dimensions_summary">%1$d×%2$ddp · %3$s</string>
     <string name="widget_preview_preset_1x1">1×1</string>
+    <string name="widget_preview_preset_2x1">2×1</string>
     <string name="widget_preview_preset_2x2">2×2</string>
     <string name="widget_preview_preset_4x2">4×2</string>
     <string name="widget_preview_preset_4x3">4×3</string>
@@ -84,16 +85,16 @@
     <string name="morning_brief_list_widget_name">Morning Brief Widget</string>
     <string name="morning_brief_list_remoteviews_widget_name">Morning Brief Widget (RemoteViews)</string>
 
-    <string name="keep_notes_list_widget_description">Adaptive List template widget for Keep notes</string>
-    <string name="keep_notes_list_widget_name">Keep Notes Widget</string>
-    <string name="keep_notes_list_remoteviews_widget_name">Keep Notes Widget (RemoteViews)</string>
+    <string name="notes_list_widget_description">Adaptive List template widget for notes</string>
+    <string name="notes_list_widget_name">Notes Widget</string>
+    <string name="notes_list_remoteviews_widget_name">Notes Widget (RemoteViews)</string>
 
-    <string name="keep_checklist_list_widget_description">Adaptive List template widget for Keep checklist</string>
-    <string name="keep_checklist_list_widget_name">Keep Checklist Widget</string>
-    <string name="keep_checklist_list_remoteviews_widget_name">Keep Checklist Widget (RemoteViews)</string>
+    <string name="checklist_list_widget_description">Adaptive List template widget for checklist</string>
+    <string name="checklist_list_widget_name">Checklist Widget</string>
+    <string name="checklist_list_remoteviews_widget_name">Checklist Widget (RemoteViews)</string>
 
     <string name="list_template_entry">List Template</string>
-    <string name="list_template_entry_subtitle">Calendar, Morning Brief, Keep Notes &amp; Keep Checklist</string>
+    <string name="list_template_entry_subtitle">Calendar, Morning Brief, Notes &amp; Checklist</string>
     <string name="list_use_case_instructions">Choose a List Template use case to configure and pin.</string>
     <string name="list_config_scrollable_label">Scrollable list</string>
     <string name="list_config_scrollable_description">Scroll vertically on home screens; turn off for fixed non-scrollable slicing (XR / Auto / Lockscreen style).</string>
@@ -102,10 +103,10 @@
     <string name="calendar_list_use_case_subtitle">Agenda events, room location, section divider, OOO &amp; declined items</string>
     <string name="morning_brief_list_use_case_title">Morning Brief</string>
     <string name="morning_brief_list_use_case_subtitle">Compact header, refresh action &amp; focused summary cards</string>
-    <string name="keep_notes_list_use_case_title">Keep Notes</string>
-    <string name="keep_notes_list_use_case_subtitle">Detail cards, inline checklist preview &amp; adaptive action rail</string>
-    <string name="keep_checklist_list_use_case_title">Keep Checklist</string>
-    <string name="keep_checklist_list_use_case_subtitle">Interactive checklist with live check &amp; strikethrough toggle</string>
+    <string name="notes_list_use_case_title">Notes</string>
+    <string name="notes_list_use_case_subtitle">Detail cards, inline checklist preview &amp; adaptive action rail</string>
+    <string name="checklist_list_use_case_title">Checklist</string>
+    <string name="checklist_list_use_case_subtitle">Interactive checklist with live check &amp; strikethrough toggle</string>
 
     <!-- Shown when a List demo widget opens the demo. %1$s is the tapped item or button label. -->
     <string name="list_action_tapped">List: %1$s</string>

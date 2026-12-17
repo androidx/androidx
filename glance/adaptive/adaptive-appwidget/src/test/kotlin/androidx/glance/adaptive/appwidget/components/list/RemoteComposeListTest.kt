@@ -211,9 +211,21 @@ class RemoteComposeListTest {
                 .first()
                 .layoutChildren()
                 .single()
+                .layoutChildren()
+                .single()
         val expectedUncontainedPadPx = ListDefaults.UncontainedPadding.toPx(context)
         assertThat(uncontainedInner.paddingLeft).isWithin(1f).of(expectedUncontainedPadPx)
         assertThat(uncontainedInner.paddingTop).isWithin(1f).of(expectedUncontainedPadPx)
+
+        // Live-shrinking a non-scrollable list with a leading Uncontained heading to H1 collapses
+        // the heading and keeps the following checkbox anchored; growing back restores the heading.
+        uncontainedRendered.resize(widthDp = 176, heightDp = 88)
+        assertThat(uncontainedRendered.texts()).contains("400g bread flour")
+        assertThat(uncontainedRendered.texts()).doesNotContain("Low-Knead Bread Recipe")
+
+        uncontainedRendered.resize(widthDp = 176, heightDp = 154)
+        assertThat(uncontainedRendered.texts())
+            .containsAtLeast("Low-Knead Bread Recipe", "400g bread flour")
 
         // Inline Compact subtitle at W1 gets the full 34dp max width (the 8dp gap sits in a
         // sibling spacer rather than consuming width inside widthIn(max = 34dp)). Robolectric
@@ -374,7 +386,7 @@ class RemoteComposeListTest {
     }
 
     @Test
-    fun scrollableCheckboxList_preservesMultipleRowsInH1() = runTest {
+    fun scrollableCheckboxList_collapsesToSingleRowInH1AndRestoresOnGrow() = runTest {
         val rendered =
             renderList(
                 items =
@@ -386,7 +398,50 @@ class RemoteComposeListTest {
                 isScrollable = true,
             )
         rendered.resize(widthDp = 176, heightDp = 88)
+        assertThat(rendered.texts()).containsExactly("Item A")
+
+        rendered.resize(widthDp = 176, heightDp = 176)
         assertThat(rendered.texts()).containsAtLeast("Item A", "Item B", "Item C")
+
+        // Stacked Focused item places trailingChip inline in MetaRow and collapses it at W1.
+        val focusedWithChip =
+            renderList(
+                items =
+                    listOf(
+                        compactListItem(
+                            "Widget Weekly Sync",
+                            subtitle = "10:30 - 11:30",
+                            trailingChip = Badge("Now"),
+                            style = ListItemStyle.Focused,
+                        )
+                    )
+            )
+        assertThat(focusedWithChip.texts())
+            .containsAtLeast("10:30 - 11:30", "Now", "Widget Weekly Sync")
+        focusedWithChip.resize(widthDp = 110, heightDp = 220)
+        assertThat(focusedWithChip.texts()).doesNotContain("Now")
+        focusedWithChip.resize(widthDp = 264, heightDp = 220)
+        assertThat(focusedWithChip.texts()).contains("Now")
+
+        // W1 checkbox renders stacked pill cleanly; ExpandSingle checkbox fills compact H1 card.
+        val narrowCheckbox =
+            renderList(
+                items = listOf(checkboxListItem("400g bread flour")),
+                tiers = SizeTiers(WidthTier.W1, HeightTier.H4),
+                widthDp = 110,
+                heightDp = 220,
+            )
+        assertThat(narrowCheckbox.texts()).containsExactly("400g bread flour")
+
+        val expandedCheckbox =
+            renderList(
+                items = listOf(checkboxListItem("400g bread flour")),
+                layoutMode = ItemListLayoutMode.ExpandSingle,
+                tiers = SizeTiers(WidthTier.W2, HeightTier.H1),
+                widthDp = 176,
+                heightDp = 88,
+            )
+        assertThat(expandedCheckbox.texts()).containsExactly("400g bread flour")
     }
 
     @Test

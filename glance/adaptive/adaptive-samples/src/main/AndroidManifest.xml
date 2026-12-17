@@ -200,10 +200,10 @@
         </receiver>
 
         <receiver
-            android:name=".KeepNotesListWidgetReceiver"
+            android:name=".NotesListWidgetReceiver"
             android:enabled="true"
             android:exported="false"
-            android:label="@string/keep_notes_list_widget_name">
+            android:label="@string/notes_list_widget_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="android.intent.action.LOCALE_CHANGED" />
@@ -211,14 +211,14 @@
 
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/keep_notes_list_widget_info" />
+                android:resource="@xml/notes_list_widget_info" />
         </receiver>
 
         <receiver
-            android:name=".KeepNotesListRemoteViewsWidgetReceiver"
+            android:name=".NotesListRemoteViewsWidgetReceiver"
             android:enabled="@bool/remotecompose_widgets_enabled"
             android:exported="false"
-            android:label="@string/keep_notes_list_remoteviews_widget_name">
+            android:label="@string/notes_list_remoteviews_widget_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="android.intent.action.LOCALE_CHANGED" />
@@ -226,14 +226,14 @@
 
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/keep_notes_list_widget_info" />
+                android:resource="@xml/notes_list_widget_info" />
         </receiver>
 
         <receiver
-            android:name=".KeepChecklistListWidgetReceiver"
+            android:name=".ChecklistListWidgetReceiver"
             android:enabled="true"
             android:exported="false"
-            android:label="@string/keep_checklist_list_widget_name">
+            android:label="@string/checklist_list_widget_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="android.intent.action.LOCALE_CHANGED" />
@@ -241,14 +241,14 @@
 
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/keep_checklist_list_widget_info" />
+                android:resource="@xml/checklist_list_widget_info" />
         </receiver>
 
         <receiver
-            android:name=".KeepChecklistListRemoteViewsWidgetReceiver"
+            android:name=".ChecklistListRemoteViewsWidgetReceiver"
             android:enabled="@bool/remotecompose_widgets_enabled"
             android:exported="false"
-            android:label="@string/keep_checklist_list_remoteviews_widget_name">
+            android:label="@string/checklist_list_remoteviews_widget_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="android.intent.action.LOCALE_CHANGED" />
@@ -256,7 +256,7 @@
 
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/keep_checklist_list_widget_info" />
+                android:resource="@xml/checklist_list_widget_info" />
         </receiver>
     </application>
 </manifest>

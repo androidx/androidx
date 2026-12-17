@@ -103,6 +103,9 @@ import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 /** Minimum height of the bottom action row, free to grow with the font scale. */
 private const val ACTION_ROW_MIN_HEIGHT_DP = 24f
 
+/** Header-to-body gap restored when live resize collapses a 48dp compact trailing pill. */
+private const val COLLAPSED_PILL_HEADER_GAP_DP = 4f
+
 /**
  * Fallback widget corner radius in DP when `android.R.dimen.system_app_widget_background_radius`
  * cannot be resolved.
@@ -241,111 +244,179 @@ private fun MatrixCard(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
             showHeader = showHeader?.let { it and wideEnough } ?: wideEnough
         }
     }
+    val showTrailingForPadding =
+        if (card.topPadding != card.padding && collapseTrailingThreshold != null) {
+            RemoteConfiguration.windowWidth.isGreaterThanOrEqualTo(collapseTrailingThreshold.rdp)
+        } else {
+            null
+        }
+    val topPaddingDeltaDp = (card.padding.value - card.topPadding.value).coerceAtLeast(0f)
+    val restoreFullTopPadding: RemoteBoolean? =
+        if (topPaddingDeltaDp > 0f && (showHeader != null || showTrailingForPadding != null)) {
+            val pillVisible =
+                when {
+                    showHeader != null && showTrailingForPadding != null ->
+                        showHeader and showTrailingForPadding
+                    showHeader != null -> showHeader
+                    else -> showTrailingForPadding!!
+                }
+            !pillVisible
+        } else {
+            null
+        }
     val cardSurfaceModifier =
         RemoteModifier.fillMaxSize()
             .clip(RemoteRoundedCornerShape(cornerRadius.rdp))
             .background(RemoteComposePalette.widgetBackground)
-            .padding(card.padding.rdp)
+            .padding(
+                start = card.padding.rdp,
+                top = card.topPadding.rdp,
+                end = card.padding.rdp,
+                bottom = card.padding.rdp,
+            )
 
     // Wrap in a container so widgetBackground's ColorTheme is emitted inside a LayoutComponent
     // rather than directly under RootLayoutComponent, where RemoteCompose players skip dirty
     // ColorThemes on light-mode cold start.
     RemoteBox(modifier = RemoteModifier.fillMaxSize()) {
-        if (rail == null) {
-            CardColumnContent(
-                taps = taps,
-                card = card,
-                hasHeader = hasHeader,
-                showHeader = showHeader,
-                modifier = cardSurfaceModifier,
-            )
-        } else {
-            // Place the action rail full-height beside the card column (header + hero) so buttons
-            // align with the card's top padding and never crush under a header.
-            RemoteRow(
-                modifier = cardSurfaceModifier,
-                verticalAlignment = RemoteAlignment.Top,
-            ) {
-                CardColumnContent(
-                    taps = taps,
-                    card = card,
-                    hasHeader = hasHeader,
-                    showHeader = showHeader,
-                    modifier = RemoteModifier.weight(1f.rf).fillMaxHeight(),
-                )
-                // Wrap the collapsing rail row in a sibling box so its showActionRail expressions
-                // emit after CardColumnContent (which may materialize shared window-size terms
-                // first for showHeader) instead of hoisting into the parent RemoteRow before it.
-                RemoteBox(modifier = RemoteModifier.fillMaxHeight()) {
-                    RemoteRow(
-                        modifier = RemoteModifier.fillMaxHeight().collapseWhenNot(showActionRail!!),
-                        verticalAlignment = RemoteAlignment.Top,
+        RemoteColumn(
+            modifier = cardSurfaceModifier,
+            verticalArrangement = RemoteArrangement.Center,
+            horizontalAlignment = RemoteAlignment.CenterHorizontally,
+        ) {
+            if (restoreFullTopPadding != null) {
+                // Restore full card top padding when live resize collapses the header or compact
+                // trailing pill that compensated for the reduced top inset.
+                RemoteBox(
+                    modifier =
+                        RemoteModifier.fillMaxWidth().collapseHeightWhenNot(restoreFullTopPadding)
+                ) {
+                    RemoteBox(modifier = RemoteModifier.height(topPaddingDeltaDp.rdp))
+                }
+            }
+            if (hasHeader) {
+                val restoreCollapsedPillGap =
+                    card.compactTrailingPill &&
+                        card.slotSpacing.value <= 0f &&
+                        showTrailingForPadding != null &&
+                        (card.hero != null || rail != null)
+                if (showHeader != null) {
+                    RemoteColumn(
+                        modifier = RemoteModifier.fillMaxWidth().collapseHeightWhenNot(showHeader),
+                        horizontalAlignment = RemoteAlignment.CenterHorizontally,
                     ) {
-                        RemoteBox(modifier = RemoteModifier.width(ActionRailDefaults.Spacing.rdp))
-                        TrailingActionRail(rail.actions, taps)
+                        Header(taps, card)
+                        if (card.hero != null || rail != null) {
+                            if (card.slotSpacing.value > 0f) {
+                                RemoteBox(modifier = RemoteModifier.height(card.slotSpacing.rdp))
+                            } else if (restoreCollapsedPillGap) {
+                                // Restore header-to-body gap when horizontal live resize collapses
+                                // the 48dp compact pill and removes its 8dp bottom touch inset.
+                                RemoteBox(
+                                    modifier =
+                                        RemoteModifier.fillMaxWidth()
+                                            .collapseHeightWhenNot(!showTrailingForPadding!!)
+                                ) {
+                                    RemoteBox(
+                                        modifier =
+                                            RemoteModifier.height(COLLAPSED_PILL_HEADER_GAP_DP.rdp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Header(taps, card)
+                    if (restoreCollapsedPillGap) {
+                        RemoteBox(
+                            modifier =
+                                RemoteModifier.fillMaxWidth()
+                                    .collapseHeightWhenNot(!showTrailingForPadding!!)
+                        ) {
+                            RemoteBox(
+                                modifier = RemoteModifier.height(COLLAPSED_PILL_HEADER_GAP_DP.rdp)
+                            )
+                        }
                     }
                 }
             }
-        }
-    }
-}
 
-@RemoteComposable
-@Composable
-private fun CardColumnContent(
-    taps: RemoteComposeActions,
-    card: ResolvedMatrixCard,
-    hasHeader: Boolean,
-    showHeader: RemoteBoolean?,
-    modifier: RemoteModifier,
-) {
-    RemoteColumn(
-        modifier = modifier,
-        verticalArrangement = RemoteArrangement.Center,
-        horizontalAlignment = RemoteAlignment.CenterHorizontally,
-    ) {
-        if (hasHeader) {
-            if (showHeader != null) {
-                RemoteColumn(
-                    modifier = RemoteModifier.fillMaxWidth().collapseHeightWhenNot(showHeader),
-                    horizontalAlignment = RemoteAlignment.CenterHorizontally,
-                ) {
-                    Header(taps, card)
-                    if (card.hero != null) {
-                        RemoteBox(modifier = RemoteModifier.height(card.slotSpacing.rdp))
+            val hero = card.hero
+            val hasActions = card.actions.isNotEmpty()
+            val topSlotGap = if (hasHeader && showHeader == null) card.slotSpacing.rdp else 0.rdp
+            if (rail == null) {
+                if (hero != null) {
+                    // The gaps either side of the hero are its padding, so it still absorbs all the
+                    // slack. When showHeader != null, the header wrapper owns its own bottom gap so
+                    // both collapse cleanly together.
+                    RemoteBox(
+                        modifier =
+                            RemoteModifier.weight(1f.rf)
+                                .fillMaxWidth()
+                                .padding(
+                                    top = topSlotGap,
+                                    bottom = if (hasActions) card.slotSpacing.rdp else 0.rdp,
+                                ),
+                        contentAlignment = RemoteAlignment.Center,
+                    ) {
+                        hero.Content(taps, card.tiers)
                     }
+                } else if (hasActions) {
+                    RemoteBox(modifier = RemoteModifier.weight(1f.rf).fillMaxWidth())
+                }
+
+                if (hasActions) {
+                    ActionRow(taps, card.actions)
                 }
             } else {
-                Header(taps, card)
+                // Place the action rail beside the body under the full-width header so header slots
+                // keep the full card width while the rail and body stay aligned at the top edge.
+                RemoteRow(
+                    modifier =
+                        RemoteModifier.weight(1f.rf).fillMaxWidth().padding(top = topSlotGap),
+                    verticalAlignment = RemoteAlignment.Top,
+                ) {
+                    RemoteColumn(
+                        modifier = RemoteModifier.weight(1f.rf).fillMaxHeight(),
+                        verticalArrangement = RemoteArrangement.Center,
+                        horizontalAlignment = RemoteAlignment.CenterHorizontally,
+                    ) {
+                        if (hero != null) {
+                            RemoteBox(
+                                modifier =
+                                    RemoteModifier.weight(1f.rf)
+                                        .fillMaxWidth()
+                                        .padding(
+                                            bottom = if (hasActions) card.slotSpacing.rdp else 0.rdp
+                                        ),
+                                contentAlignment = RemoteAlignment.Center,
+                            ) {
+                                hero.Content(taps, card.tiers)
+                            }
+                        } else if (hasActions) {
+                            RemoteBox(modifier = RemoteModifier.weight(1f.rf).fillMaxWidth())
+                        }
+                        if (hasActions) {
+                            ActionRow(taps, card.actions)
+                        }
+                    }
+                    // Wrap the collapsing rail row in a sibling box so its showActionRail
+                    // expressions emit after the body column instead of hoisting into the parent
+                    // RemoteRow before it.
+                    RemoteBox(modifier = RemoteModifier.fillMaxHeight()) {
+                        RemoteRow(
+                            modifier =
+                                RemoteModifier.fillMaxHeight().collapseWhenNot(showActionRail!!),
+                            verticalAlignment = RemoteAlignment.Top,
+                        ) {
+                            RemoteBox(
+                                modifier = RemoteModifier.width(ActionRailDefaults.Spacing.rdp)
+                            )
+                            TrailingActionRail(rail.actions, taps)
+                        }
+                    }
+                }
             }
-        }
-
-        val hero = card.hero
-        val hasActions = card.actions.isNotEmpty()
-        if (hero != null) {
-            // The gaps either side of the hero are its padding, so it still absorbs all the slack.
-            // When showHeader != null, the header wrapper owns its own bottom gap so both collapse
-            // cleanly together.
-            RemoteBox(
-                modifier =
-                    RemoteModifier.weight(1f.rf)
-                        .fillMaxWidth()
-                        .padding(
-                            top =
-                                if (hasHeader && showHeader == null) card.slotSpacing.rdp
-                                else 0.rdp,
-                            bottom = if (hasActions) card.slotSpacing.rdp else 0.rdp,
-                        ),
-                contentAlignment = RemoteAlignment.Center,
-            ) {
-                hero.Content(taps, card.tiers)
-            }
-        } else if (hasActions) {
-            RemoteBox(modifier = RemoteModifier.weight(1f.rf).fillMaxWidth())
-        }
-
-        if (hasActions) {
-            ActionRow(taps, card.actions)
         }
     }
 }

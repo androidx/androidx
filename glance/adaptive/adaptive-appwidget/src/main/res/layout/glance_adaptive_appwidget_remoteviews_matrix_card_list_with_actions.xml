@@ -15,11 +15,11 @@
   limitations under the License.
   -->
 <!--
-  Information Matrix card variant hosting a scrollable ListView hero alongside a full-height
-  trailing vertical action rail (48dp wide, separated by a 6dp horizontal gap). Splitting
-  scrollable and static action-card layouts mirrors matrix_card.xml / matrix_card_list.xml so
-  static cards never inflate a GONE ListView and scrollable-to-static transitions cleanly tear down
-  the ListView adapter.
+  Information Matrix card variant hosting a full-width header above a horizontal split of a
+  scrollable ListView hero and a trailing vertical action rail (48dp wide, separated by a 6dp
+  horizontal gap). Splitting scrollable and static action-card layouts mirrors matrix_card.xml /
+  matrix_card_list.xml so static cards never inflate a GONE ListView and scrollable-to-static
+  transitions cleanly tear down the ListView adapter.
 
   Reuses header, list hero, and supporting slot IDs from matrix_card_list.xml. Keep slot IDs in
   sync with matrix_card.xml, matrix_card_list.xml, and matrix_card_with_actions.xml.
@@ -29,52 +29,60 @@
     style="@style/GlanceAdaptiveAppwidgetRemoteviews.Card"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="horizontal"
+    android:orientation="vertical"
     android:theme="@style/GlanceAdaptiveAppwidgetRemoteviews.Theme">
 
+    <FrameLayout
+        android:id="@+id/glance_adaptive_appwidget_remoteviews_slot_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
     <LinearLayout
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
+        android:id="@+id/glance_adaptive_appwidget_remoteviews_slot_content_split"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
         android:layout_weight="1"
-        android:gravity="center"
-        android:orientation="vertical">
-
-        <FrameLayout
-            android:id="@+id/glance_adaptive_appwidget_remoteviews_slot_header"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-
-        <!-- clipToPadding defaults to true so scrolled rows stay clear of the header gap. -->
-        <ListView
-            android:id="@+id/glance_adaptive_appwidget_remoteviews_slot_hero_list"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:divider="@android:color/transparent"
-            android:dividerHeight="5dp"
-            android:scrollbars="none" />
-
-        <FrameLayout
-            android:id="@+id/glance_adaptive_appwidget_remoteviews_slot_supporting_spacer"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:visibility="gone" />
+        android:orientation="horizontal">
 
         <LinearLayout
-            android:id="@+id/glance_adaptive_appwidget_remoteviews_slot_supporting"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="24dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <!-- clipToPadding defaults to true so scrolled rows stay clear of the header gap. -->
+            <ListView
+                android:id="@+id/glance_adaptive_appwidget_remoteviews_slot_hero_list"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:divider="@android:color/transparent"
+                android:dividerHeight="5dp"
+                android:scrollbars="none" />
+
+            <FrameLayout
+                android:id="@+id/glance_adaptive_appwidget_remoteviews_slot_supporting_spacer"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/glance_adaptive_appwidget_remoteviews_slot_supporting"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="24dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/glance_adaptive_appwidget_remoteviews_slot_action_rail"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginStart="6dp"
             android:visibility="gone" />
     </LinearLayout>
-
-    <FrameLayout
-        android:id="@+id/glance_adaptive_appwidget_remoteviews_slot_action_rail"
-        android:layout_width="wrap_content"
-        android:layout_height="match_parent"
-        android:layout_marginStart="6dp"
-        android:visibility="gone" />
 </LinearLayout>

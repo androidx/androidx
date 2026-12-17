@@ -174,7 +174,8 @@ private fun matrixCard(taps: RemoteViewsActions, card: ResolvedMatrixCard): Remo
     val views = RemoteViews(context.packageName, cardLayout)
 
     val padding = card.padding.toPx(density)
-    views.setViewPadding(android.R.id.background, padding, padding, padding, padding)
+    val topPadding = card.topPadding.toPx(density)
+    views.setViewPadding(android.R.id.background, padding, topPadding, padding, padding)
 
     val hasHeader =
         !(rail != null && rail.hideHeader) &&
@@ -202,22 +203,34 @@ private fun matrixCard(taps: RemoteViewsActions, card: ResolvedMatrixCard): Remo
             )
             R.id.glance_adaptive_appwidget_remoteviews_slot_hero.takeIf { hero != null }
         }
+    val spacing = card.slotSpacing.toPx(density)
+    if (rail != null) {
+        // Keep hero and action rail aligned at the same top edge below the full-width header.
+        views.setViewPadding(
+            R.id.glance_adaptive_appwidget_remoteviews_slot_content_split,
+            0,
+            if (hasHeader) spacing else 0,
+            0,
+            0,
+        )
+    }
     if (activeHeroId != null) {
         // The gaps either side of the hero are its padding, so it still absorbs all the slack.
-        val spacing = card.slotSpacing.toPx(density)
         views.setViewPadding(
             activeHeroId,
             0,
-            if (hasHeader) spacing else 0,
+            if (hasHeader && rail == null) spacing else 0,
             0,
             if (hasActions) spacing else 0,
         )
     }
 
     if (rail != null) {
+        val railAvailableHeight =
+            if (hasHeader) card.heroHeight ?: card.contentHeight else card.contentHeight
         views.setSlot(
             R.id.glance_adaptive_appwidget_remoteviews_slot_action_rail,
-            buildActionRailRemoteViews(rail.actions, taps, card.tiers, card.contentHeight),
+            buildActionRailRemoteViews(rail.actions, taps, card.tiers, railAvailableHeight),
         )
     }
 

@@ -30,17 +30,43 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/glance_adaptive_appwidget_remoteviews_list_item_subtitle"
-            style="@style/GlanceAdaptiveAppwidgetRemoteviews.ListText"
+        <LinearLayout
+            android:id="@+id/glance_adaptive_appwidget_remoteviews_list_item_meta_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="2dp"
-            android:alpha="0.7"
-            android:gravity="start"
-            android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium"
-            android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_primary_container"
-            android:visibility="gone" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/glance_adaptive_appwidget_remoteviews_list_item_subtitle"
+                style="@style/GlanceAdaptiveAppwidgetRemoteviews.ListText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:alpha="0.7"
+                android:gravity="start"
+                android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.Medium"
+                android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_primary_container"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/glance_adaptive_appwidget_remoteviews_list_item_meta_chip"
+                style="@style/GlanceAdaptiveAppwidgetRemoteviews.ListText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/glance_adaptive_appwidget_remoteviews_list_chip_background"
+                android:gravity="center"
+                android:paddingStart="8dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="2dp"
+                android:textAppearance="@style/GlanceAdaptiveAppwidgetRemoteviews.TextAppearance.SemiBold"
+                android:textColor="@color/glance_adaptive_appwidget_remoteviews_on_tertiary_container"
+                android:visibility="gone" />
+        </LinearLayout>
 
         <TextView
             android:id="@+id/glance_adaptive_appwidget_remoteviews_list_item_title"

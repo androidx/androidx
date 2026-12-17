@@ -380,6 +380,14 @@ class RemoteComposeTrackComponentsTest {
                     RemoteComposePalette.secondaryContainer
                 },
             "glance_adaptive_appwidget_remoteviews_tertiary" to { RemoteComposePalette.tertiary },
+            "glance_adaptive_appwidget_remoteviews_tertiary_container" to
+                {
+                    RemoteComposePalette.tertiaryContainer
+                },
+            "glance_adaptive_appwidget_remoteviews_on_tertiary_container" to
+                {
+                    RemoteComposePalette.onTertiaryContainer
+                },
             "glance_adaptive_appwidget_remoteviews_on_surface_variant" to
                 {
                     RemoteComposePalette.onSurfaceVariant

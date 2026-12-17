@@ -35,6 +35,9 @@ internal object ListDefaults {
     /** Minimum height enforced on any individually tappable list item row (`48 dp`). */
     val MinTappableRowHeight: Dp = 48.dp
 
+    /** Minimum height enforced on non-tappable compact item cards (`28 dp`). */
+    val MinCompactRowHeight: Dp = 28.dp
+
     /**
      * Fallback corner radius of list item cards (`Featured`, `Compact`, `DetailCard`, `Outlined`)
      * below API 31. On API 31+, list item card backgrounds use
@@ -64,7 +67,7 @@ internal object ListDefaults {
     val InlineSubtitleGap: Dp = 8.dp
 
     /** Base type size of compact row titles and subtitles. */
-    val SecondaryTextSize: TextUnit = 11.sp
+    val SecondaryTextSize: TextUnit = 12.sp
 
     /** Type size of a featured/stacked compact item's title at `W2+`. */
     private val FocusedTitleTextSize: TextUnit = 14.sp
@@ -73,13 +76,13 @@ internal object ListDefaults {
     val ProminentTitleTextSize: TextUnit = 16.sp
 
     /** Type size of a compact row's tertiary detail line (e.g. location). */
-    val TertiaryTextSize: TextUnit = 11.sp
+    val TertiaryTextSize: TextUnit = 12.sp
 
     /** Type size of a section divider row. */
-    val DividerTextSize: TextUnit = 11.sp
+    val DividerTextSize: TextUnit = 12.sp
 
     /** Edge length of an optional uncontained leading or trailing icon inside a list item. */
-    val ItemIconSize: Dp = 20.dp
+    val ItemIconSize: Dp = 16.dp
 
     /** Diameter of an optional contained circular trailing icon inside a list item. */
     val ContainedItemIconSize: Dp = 40.dp
@@ -98,6 +101,27 @@ internal object ListDefaults {
 
     /** Type size of a standalone checkbox row's label. */
     val CheckboxTextSize: TextUnit = 12.sp
+
+    /** Minimum visual height of a horizontal standalone checkbox pill (`36 dp`). */
+    val CheckboxPillMinHeight: Dp = 36.dp
+
+    /** Corner radius of a stacked `W1` checkbox card and inline detail-card checklist pills. */
+    val SubItemCornerRadius: Dp = 8.dp
+
+    /** Type size of an inline list status chip (e.g. `"Now"`). */
+    val ChipTextSize: TextUnit = 12.sp
+
+    /** Corner radius of an inline list status chip pill. */
+    val ChipCornerRadius: Dp = 10.dp
+
+    /** Horizontal padding inside an inline list status chip pill. */
+    val ChipHorizontalPadding: Dp = 8.dp
+
+    /** Vertical padding inside an inline list status chip pill. */
+    val ChipVerticalPadding: Dp = 2.dp
+
+    /** Gap between a stacked item's subtitle and its inline status chip. */
+    val MetaChipGap: Dp = 6.dp
 
     /** Type size of a detail card's headline. */
     val DetailCardTitleTextSize: TextUnit = 14.sp
@@ -123,7 +147,7 @@ internal object ListDefaults {
             else -> SecondaryTextSize
         }
 
-    /** Type size of a compact item's subtitle (`11 sp` uniformly across tiers). */
+    /** Type size of a compact item's subtitle (`12 sp` uniformly across tiers). */
     fun compactSubtitleTextSize(): TextUnit = SecondaryTextSize
 
     /** Maximum width of an inline compact subtitle at [widthTier] so the title stays readable. */

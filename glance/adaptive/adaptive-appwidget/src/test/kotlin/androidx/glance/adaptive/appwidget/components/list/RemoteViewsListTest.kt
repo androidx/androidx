@@ -347,7 +347,7 @@ class RemoteViewsListTest {
                     )
                     .maxLines
             )
-            .isEqualTo(4)
+            .isEqualTo(2)
     }
 
     @Test
@@ -531,8 +531,21 @@ class RemoteViewsListTest {
             )
         assertThat(tappableView.minimumHeight).isEqualTo(expectedMinHeightPx)
 
-        // Reapplying a non-tappable row sharing the layout resets minimumHeight back to 0.
+        // Reapplying a non-tappable compact card sharing the layout resets minimumHeight to 28dp.
         nonTappableRow
+            .toRemoteViews(
+                taps = taps,
+                tiers = tiers,
+                isFirstContent = false,
+                showTertiaryText = false,
+                useFillInIntent = true,
+            )
+            .reapply(context, tappableView)
+        assertThat(tappableView.minimumHeight)
+            .isEqualTo(ListDefaults.MinCompactRowHeight.toPx(context.density))
+
+        // Reapplying an uncontained heading resets minimumHeight back to 0.
+        ListItem.Compact(title = TemplateText("Heading"), style = ListItemStyle.Uncontained)
             .toRemoteViews(
                 taps = taps,
                 tiers = tiers,
@@ -569,6 +582,120 @@ class RemoteViewsListTest {
                     )
             )
         assertThat(inertCheckbox.minimumHeight).isEqualTo(0)
+
+        // Stacked Focused item with subtitle places trailingChip inline in meta_row, not trailing.
+        val badgeView =
+            inflate(
+                ListItem.Compact(
+                        title = TemplateText("Widget Weekly Sync"),
+                        subtitle = TemplateText("10:30 - 11:30"),
+                        trailingChip = Badge("Now"),
+                        style = ListItemStyle.Focused,
+                    )
+                    .toRemoteViews(
+                        taps = taps,
+                        tiers = tiers,
+                        isFirstContent = true,
+                        showTertiaryText = false,
+                    )
+            )
+        val metaChip =
+            badgeView.findViewById<TextView>(
+                R.id.glance_adaptive_appwidget_remoteviews_list_item_meta_chip
+            )
+        assertThat(metaChip.visibility).isEqualTo(View.VISIBLE)
+        assertThat(metaChip.text.toString()).isEqualTo("Now")
+        assertThat(
+                badgeView
+                    .findViewById<View>(
+                        R.id.glance_adaptive_appwidget_remoteviews_list_item_trailing
+                    )
+                    .visibility
+            )
+            .isEqualTo(View.GONE)
+
+        // Narrow W1 checkbox renders stacked vertical pill; ExpandSingle stretches to match height.
+        val narrowCheckbox =
+            inflate(
+                ListItem.Checkbox(TemplateText("Flour"), action = CALLBACK_ACTION)
+                    .toRemoteViews(
+                        taps = taps,
+                        tiers = SizeTiers(WidthTier.W1, HeightTier.H4),
+                        isFirstContent = false,
+                        showTertiaryText = false,
+                    )
+            )
+        val narrowPill =
+            narrowCheckbox.findViewById<LinearLayout>(
+                R.id.glance_adaptive_appwidget_remoteviews_list_checkbox_pill
+            )
+        assertThat(narrowPill.orientation).isEqualTo(LinearLayout.VERTICAL)
+        assertThat(narrowCheckbox.paddingTop).isEqualTo(0)
+        assertThat(narrowCheckbox.paddingBottom).isEqualTo(0)
+
+        // DetailCard body caps to 2 lines at H2 so tight headered cards do not clip line 3, and
+        // allows 3 lines at H3+.
+        val detailItem =
+            ListItem.DetailCard(
+                title = TemplateText("Material Next"),
+                body = TemplateText("Long body"),
+            )
+        val detailH2 =
+            inflate(
+                detailItem.toRemoteViews(
+                    taps = taps,
+                    tiers = SizeTiers(WidthTier.W3, HeightTier.H2),
+                    isFirstContent = true,
+                    showTertiaryText = false,
+                )
+            )
+        val detailH3 =
+            inflate(
+                detailItem.toRemoteViews(
+                    taps = taps,
+                    tiers = SizeTiers(WidthTier.W3, HeightTier.H3),
+                    isFirstContent = true,
+                    showTertiaryText = false,
+                )
+            )
+        assertThat(
+                detailH2
+                    .findViewById<TextView>(
+                        R.id.glance_adaptive_appwidget_remoteviews_list_detail_card_body
+                    )
+                    .maxLines
+            )
+            .isEqualTo(2)
+        assertThat(
+                detailH3
+                    .findViewById<TextView>(
+                        R.id.glance_adaptive_appwidget_remoteviews_list_detail_card_body
+                    )
+                    .maxLines
+            )
+            .isEqualTo(3)
+
+        val expandedCheckbox =
+            inflate(
+                ListItem.Checkbox(TemplateText("Flour"), action = CALLBACK_ACTION)
+                    .toRemoteViews(
+                        taps = taps,
+                        tiers = SizeTiers(WidthTier.W2, HeightTier.H1),
+                        isFirstContent = true,
+                        showTertiaryText = false,
+                        expand = true,
+                    )
+            )
+        assertThat(expandedCheckbox.minimumHeight).isEqualTo(0)
+        assertThat(
+                expandedCheckbox
+                    .findViewById<View>(
+                        R.id.glance_adaptive_appwidget_remoteviews_list_checkbox_pill
+                    )
+                    .layoutParams
+                    .height
+            )
+            .isEqualTo(android.view.ViewGroup.LayoutParams.MATCH_PARENT)
     }
 
     @Test
