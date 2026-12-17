@@ -32,11 +32,16 @@ import dagger.Module
 import dagger.multibindings.IntoSet
 import java.util.LinkedList
 import javax.inject.Inject
+import kotlinx.atomicfu.atomic
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -50,6 +55,7 @@ constructor(
     cameraSessionLifecycleAdapter: CameraSessionLifecycleAdapter,
 ) : UseCaseCameraControl {
     private val mutex = Mutex()
+    private val generationJob = atomic(Job())
     private var sessionStartCount = 0L
     @Volatile private var isSessionStarted = false
 
@@ -70,7 +76,7 @@ constructor(
         )
     }
 
-    private var _requestControl: UseCaseCameraRequestControl? = null
+    @Volatile private var _requestControl: UseCaseCameraRequestControl? = null
     override var requestControl: UseCaseCameraRequestControl?
         get() = _requestControl
         set(value) {
@@ -86,30 +92,24 @@ constructor(
         val result: CompletableDeferred<List<Void?>>,
     )
 
+    private class PendingRequest(val request: CaptureRequest, val generation: Job)
+
     /**
      * These requests failed to be completely processed with some UseCaseCamera that was open when
      * corresponding request was issued (e.g. UseCaseCamera was closed for recreation, or the
      * underlying camera session disconnected and restarted in-place). Thus, these requests should
      * be retried when a new UseCaseCamera is created or when the camera session starts again.
      */
-    @GuardedBy("mutex") private val pendingRequests = LinkedList<CaptureRequest>()
+    @GuardedBy("mutex") private val pendingRequests = LinkedList<PendingRequest>()
 
     override fun reset() {
+        // Swap atomically on the caller thread, then cancel the previous generation on
+        // sequentialScope so completion callbacks run outside UseCaseManager.lock; generation
+        // identity checks guard the window before previous.cancel() executes.
+        val previous = generationJob.getAndSet(Job())
         threads.sequentialScope.launch {
-            mutex.withLock {
-                while (pendingRequests.isNotEmpty()) {
-                    pendingRequests
-                        .poll()
-                        ?.result
-                        ?.completeExceptionally(
-                            ImageCaptureException(
-                                ImageCapture.ERROR_CAMERA_CLOSED,
-                                "Capture request is cancelled due to a reset",
-                                null,
-                            )
-                        )
-                }
-            }
+            previous.cancel()
+            mutex.withLock { pendingRequests.removeAll { !it.request.result.isActive } }
         }
     }
 
@@ -128,19 +128,21 @@ constructor(
         @ImageCapture.FlashType flashType: Int,
     ): ListenableFuture<List<Void?>> {
         val signal = CompletableDeferred<List<Void?>>()
+        val generation = generationJob.value
 
         threads.sequentialScope.launch {
             val request = CaptureRequest(captureConfigs, captureMode, flashType, signal)
-            val requestControl = requestControl
-            if (requestControl != null && requestControl.awaitSurfaceSetup()) {
-                submitRequest(request, requestControl)
-            } else if (enqueuePendingRequest(request)) {
-                // UseCaseCamera may become null by the time the coroutine is started
-                Camera2Logger.debug {
-                    "StillCaptureRequestControl: useCaseCamera is null, $request" +
-                        " will be retried with a future UseCaseCamera"
-                }
+            if (generation !== generationJob.value) {
+                failDueToReset(signal)
+                return@launch
             }
+            if (!signal.isActive) {
+                return@launch
+            }
+            val resetHandle = generation.invokeOnCompletion { failDueToReset(signal) }
+            signal.invokeOnCompletion { resetHandle.dispose() }
+
+            submitOrEnqueue(request, generation, requestControl)
         }
 
         return signal.asListenableFuture().also { future ->
@@ -155,10 +157,60 @@ constructor(
         }
     }
 
-    /** Queues [request] for a future session unless its caller already cancelled it. */
-    private suspend fun enqueuePendingRequest(request: CaptureRequest): Boolean = mutex.withLock {
-        if (request.result.isActive) {
-            pendingRequests.add(request)
+    private fun failDueToReset(signal: CompletableDeferred<List<Void?>>) {
+        signal.completeExceptionally(
+            ImageCaptureException(
+                ImageCapture.ERROR_CAMERA_CLOSED,
+                "Capture request is cancelled due to a reset",
+                null,
+            )
+        )
+    }
+
+    private fun isActiveInCurrentGeneration(request: CaptureRequest, generation: Job): Boolean =
+        generation === generationJob.value && request.result.isActive
+
+    private suspend fun submitOrEnqueue(
+        request: CaptureRequest,
+        generation: Job,
+        requestControl: UseCaseCameraRequestControl?,
+    ) {
+        if (
+            requestControl != null &&
+                awaitSurfaceSetupSafely(requestControl) &&
+                this@StillCaptureRequestControl.requestControl === requestControl
+        ) {
+            submitRequest(request, generation, requestControl)
+        } else if (enqueuePendingRequest(request, generation)) {
+            // UseCaseCamera may become null or be replaced before surface setup completes
+            Camera2Logger.debug {
+                "StillCaptureRequestControl: useCaseCamera is null or surface setup failed, " +
+                    "$request will be retried with a future UseCaseCamera"
+            }
+            val latestRequestControl = this@StillCaptureRequestControl.requestControl
+            if (latestRequestControl != null && latestRequestControl !== requestControl) {
+                trySubmitPendingRequests()
+            }
+        }
+    }
+
+    private suspend fun awaitSurfaceSetupSafely(
+        requestControl: UseCaseCameraRequestControl
+    ): Boolean =
+        try {
+            requestControl.awaitSurfaceSetup()
+        } catch (_: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            false
+        }
+
+    /** Queues [request] for a future session unless it was reset or cancelled by its caller. */
+    private suspend fun enqueuePendingRequest(
+        request: CaptureRequest,
+        generation: Job,
+    ): Boolean = mutex.withLock {
+        if (isActiveInCurrentGeneration(request, generation)) {
+            pendingRequests.add(PendingRequest(request, generation))
             true
         } else {
             false
@@ -168,13 +220,15 @@ constructor(
     private fun trySubmitPendingRequests() {
         threads.sequentialScope.launch {
             val requestControl = requestControl ?: return@launch
-            if (requestControl.awaitSurfaceSetup()) {
-                mutex.withLock {
-                    while (pendingRequests.isNotEmpty()) {
-                        pendingRequests.poll()?.let { request ->
-                            submitRequest(request, requestControl)
-                        }
-                    }
+            if (
+                awaitSurfaceSetupSafely(requestControl) &&
+                    this@StillCaptureRequestControl.requestControl === requestControl
+            ) {
+                val requestsToSubmit = mutex.withLock {
+                    ArrayList(pendingRequests).also { pendingRequests.clear() }
+                }
+                for (pending in requestsToSubmit) {
+                    submitRequest(pending.request, pending.generation, requestControl)
                 }
             }
         }
@@ -182,9 +236,10 @@ constructor(
 
     private suspend fun submitRequest(
         request: CaptureRequest,
+        generation: Job,
         requestControl: UseCaseCameraRequestControl,
     ) {
-        if (!request.result.isActive) {
+        if (!isActiveInCurrentGeneration(request, generation)) {
             return
         }
         Camera2Logger.debug { "StillCaptureRequestControl: submitting $request at $requestControl" }
@@ -192,7 +247,7 @@ constructor(
         // completed. On some devices, AE preCapture triggered in submitStillCaptures may not
         // work properly if the repeating request to change the flash mode is not completed.
         val flashMode = flashControl.awaitFlashModeUpdate()
-        if (!request.result.isActive) {
+        if (!isActiveInCurrentGeneration(request, generation)) {
             return
         }
         val submittedSessionStartCount = sessionStartCount
@@ -205,8 +260,8 @@ constructor(
                 flashMode,
             )
 
-        threads.sequentialScope
-            .async(start = CoroutineStart.UNDISPATCHED) {
+        val resultDeferred =
+            threads.sequentialScope.async(start = CoroutineStart.UNDISPATCHED) {
                 // requestControl.issueSingleCaptureAsync shouldn't be invoked from here directly,
                 // because sequentialScope.async is may not be executed immediately
                 Camera2Logger.debug {
@@ -218,15 +273,19 @@ constructor(
                     }
                 }
             }
-            .propagateResultOrEnqueueRequest(
-                submittedRequest = request,
-                currentRequestControl = requestControl,
-                submittedSessionStartCount = submittedSessionStartCount,
-            )
+        resultDeferred.propagateResultOrEnqueueRequest(
+            submittedRequest = request,
+            generation = generation,
+            currentRequestControl = requestControl,
+            submittedSessionStartCount = submittedSessionStartCount,
+        )
+        val cancelWaiterHandle = request.result.invokeOnCompletion { resultDeferred.cancel() }
+        resultDeferred.invokeOnCompletion { cancelWaiterHandle.dispose() }
     }
 
     private fun Deferred<List<Void?>>.propagateResultOrEnqueueRequest(
         submittedRequest: CaptureRequest,
+        generation: Job,
         currentRequestControl: UseCaseCameraRequestControl,
         submittedSessionStartCount: Long,
     ) {
@@ -236,23 +295,16 @@ constructor(
                     cause.imageCaptureError == ImageCapture.ERROR_CAMERA_CLOSED
             ) {
                 threads.sequentialScope.launch {
-                    var isPending = true
-
-                    requestControl?.let { latestRequestControl ->
-                        if (
-                            currentRequestControl != latestRequestControl ||
-                                (isSessionStarted &&
-                                    submittedSessionStartCount != sessionStartCount)
-                        ) {
-                            // camera has already been changed or session restarted, can retry
-                            // immediately
-                            submitRequest(submittedRequest, latestRequestControl)
-                            isPending = false
-                        }
+                    if (!isActiveInCurrentGeneration(submittedRequest, generation)) {
+                        return@launch
                     }
-
-                    // no new camera to retry at, adding to pending list for trying later
-                    if (isPending && enqueuePendingRequest(submittedRequest)) {
+                    val retryRequestControl = requestControl?.takeIf { latestRequestControl ->
+                        currentRequestControl !== latestRequestControl ||
+                            (isSessionStarted && submittedSessionStartCount != sessionStartCount)
+                    }
+                    if (retryRequestControl != null) {
+                        submitOrEnqueue(submittedRequest, generation, retryRequestControl)
+                    } else if (enqueuePendingRequest(submittedRequest, generation)) {
                         Camera2Logger.debug {
                             "StillCaptureRequestControl: failed to submit $submittedRequest" +
                                 ", will be retried with a future UseCaseCamera"
