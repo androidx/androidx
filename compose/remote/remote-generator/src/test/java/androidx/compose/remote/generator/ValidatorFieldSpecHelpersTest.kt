@@ -20,6 +20,7 @@ import androidx.compose.remote.generator.codegen.KotlinValidatorTablesGenerator
 import androidx.compose.remote.generator.codegen.ValidatorConditionCompiler
 import androidx.compose.remote.generator.codegen.ValidatorFieldSpecHelpers
 import androidx.kruth.assertThat
+import com.squareup.kotlinpoet.CodeBlock
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -27,7 +28,39 @@ class ValidatorFieldSpecHelpersTest {
 
     private val compiler = ValidatorConditionCompiler()
 
-    private fun helpers() = ValidatorFieldSpecHelpers(compiler)
+    private fun testSchema(idEncoding: SchemaIdEncoding? = defaultIdEncoding()): OperationSchema =
+        OperationSchema(
+            schemaVersion = "1",
+            targetApiLevel = 7,
+            types = emptyMap(),
+            categories = emptyList(),
+            operations = emptyList(),
+            idEncoding = idEncoding,
+        )
+
+    private fun defaultIdEncoding(
+        ptrDereference: Int = 0x10000000,
+        valueMask: Int = 0xFFFFFFF,
+    ): SchemaIdEncoding =
+        SchemaIdEncoding(
+            nanPrefix = 0x7FC00000,
+            payloadMask = 0x3FFFFF,
+            startId = 42,
+            regionMask = 0x300000,
+            regionSubIdMask = 0xFFFFF,
+            regionSystem = 0,
+            regionVariable = 1,
+            regionArray = 2,
+            regionOperation = 3,
+            longIdOffset = 0x100000000L,
+            ptrDereference = ptrDereference,
+            valueMask = valueMask,
+            macroLocalStartId = 0x3F0000,
+            macroLocalEndId = 0x3FFFFF,
+        )
+
+    private fun helpers(idEncoding: SchemaIdEncoding? = defaultIdEncoding()) =
+        ValidatorFieldSpecHelpers(testSchema(idEncoding), compiler)
 
     private fun field(
         name: String,
@@ -74,6 +107,49 @@ class ValidatorFieldSpecHelpersTest {
                 bits = listOf(SchemaBitField(name = "longBits", range = "0..7", signed = false)),
             ),
         )
+
+    private fun emitExpanded(
+        ef: SchemaExpandedField,
+        parentPresentIf: String? = null,
+        allFields: List<SchemaField> =
+            listOf(field("tag", "short"), field("hasPayload"), field("mode")),
+    ): String {
+        val parentCompiled = parentPresentIf?.let {
+            compiler.compileCondition(it, allFields, emptyMap(), forIdUse = false)
+        }
+        val body = CodeBlock.builder()
+        helpers()
+            .emitExpandedField(
+                body = body,
+                ef = ef,
+                parentPresentIf = parentPresentIf,
+                parentCompiled = parentCompiled,
+                priorScalarFields = allFields,
+                priorBitIndex = emptyMap(),
+                allScalarFields = allFields,
+                allBitIndex = emptyMap(),
+            )
+        return body.build().toString()
+    }
+
+    private fun emitPaintId(
+        v: SchemaFieldValidation,
+        presentIfExpr: String? = null,
+        idEncoding: SchemaIdEncoding? = defaultIdEncoding(),
+        allFields: List<SchemaField> = listOf(field("imageId"), field("scaleType")),
+    ): String {
+        val body = CodeBlock.builder()
+        helpers(idEncoding)
+            .emitPaintOperationId(
+                body = body,
+                field = allFields.first(),
+                v = v,
+                presentIfExpr = presentIfExpr,
+                allScalarFields = allFields,
+                allBitIndex = emptyMap(),
+            )
+        return body.build().toString()
+    }
 
     @Test
     fun resolveFieldIdUses_infersRoleAndMapsSchemaIdKinds() {
@@ -588,6 +664,312 @@ class ValidatorFieldSpecHelpersTest {
         val h = helpers()
         assertThat(h.isPrimitiveArrayType("float_or_id[]")).isTrue()
         assertThat(h.isPrimitiveArrayType("HeaderProperty[]")).isFalse()
+    }
+
+    @Test
+    fun emitExpandedField_simplifiesImpliedPositiveDisjunction() {
+        val emitted =
+            emitExpanded(
+                ef =
+                    SchemaExpandedField(
+                        name = "floatVal",
+                        type = "float_or_id",
+                        presentIf = "(tag >> 10) == 1",
+                        idUse = SchemaIdUse(role = "REFERENCES", kind = "FLOAT"),
+                        domain = SchemaValueDomain(floatBits = "NUMBERS"),
+                        limit = "STRING_BYTES",
+                    ),
+                parentPresentIf = "(tag >> 10) == 0 || (tag >> 10) == 1",
+            )
+        assertThat(emitted)
+            .isEqualTo(
+                "floatOrId(\"floatVal\", limit = LimitKey.STRING_BYTES, " +
+                    "presentIf = whenMasked(\"tag\", 0xFC00, 1024), " +
+                    "id = references(kind = IdKind.FLOAT), " +
+                    "domain = ValueDomain.everyNumber())\n"
+            )
+
+        val crossSyntax =
+            emitExpanded(
+                ef =
+                    SchemaExpandedField(
+                        name = "maskedIntVal",
+                        type = "int",
+                        presentIf = "(tag & ~0x3FF) == 1024",
+                    ),
+                parentPresentIf = "(tag >> 10) == 0 || (tag >> 10) == 1",
+            )
+        assertThat(crossSyntax)
+            .isEqualTo("int(\"maskedIntVal\", presentIf = whenMasked(\"tag\", 0xFC00, 1024))\n")
+    }
+
+    @Test
+    fun emitExpandedField_simplifiesImpliedNegatedCondition() {
+        val emitted =
+            emitExpanded(
+                ef =
+                    SchemaExpandedField(
+                        name = "intVal",
+                        type = "int",
+                        presentIf = "!(hasPayload == 0) && mode == 4",
+                        readerIdCall = "READ_ID",
+                    ),
+                parentPresentIf = "!(hasPayload == 0)",
+            )
+        assertThat(emitted)
+            .isEqualTo(
+                "int(\"intVal\", presentIf = !(whenEquals(\"hasPayload\", 0) or " +
+                    "whenMaskedNot(\"mode\", -1, 4)), reader = ReaderIdCall.READ_ID)\n"
+            )
+    }
+
+    @Test
+    fun emitExpandedField_inheritsAndCombinesParentPresentIf() {
+        val inherited =
+            emitExpanded(
+                ef = SchemaExpandedField(name = "inherited", type = "int"),
+                parentPresentIf = "hasPayload == 1",
+            )
+        val combined =
+            emitExpanded(
+                ef = SchemaExpandedField(name = "combined", type = "int", presentIf = "mode == 2"),
+                parentPresentIf = "hasPayload == 1",
+            )
+        assertThat(inherited)
+            .isEqualTo("int(\"inherited\", presentIf = whenEquals(\"hasPayload\", 1))\n")
+        assertThat(combined)
+            .isEqualTo(
+                "int(\"combined\", presentIf = !(whenMaskedNot(\"hasPayload\", -1, 1) or " +
+                    "whenMaskedNot(\"mode\", -1, 2)))\n"
+            )
+    }
+
+    @Test
+    fun emitExpandedField_emitsMultiEntryIdUsesWithoutParentPresentIf() {
+        val multiFloat =
+            emitExpanded(
+                ef =
+                    SchemaExpandedField(
+                        name = "multiFloat",
+                        type = "float_or_id",
+                        presentIf = "mode == 1",
+                        idUses =
+                            listOf(
+                                SchemaIdUse(role = "REFERENCES", kind = "FLOAT"),
+                                SchemaIdUse(role = "REFERENCES", kind = "INTEGER"),
+                            ),
+                    )
+            )
+        val multiInt =
+            emitExpanded(
+                ef =
+                    SchemaExpandedField(
+                        name = "multiInt",
+                        type = "int",
+                        presentIf = "mode == 2",
+                        idUses =
+                            listOf(
+                                SchemaIdUse(role = "REFERENCES", kind = "TEXT"),
+                                SchemaIdUse(role = "REFERENCES", kind = "COLOR"),
+                            ),
+                    )
+            )
+        assertThat(multiFloat)
+            .isEqualTo(
+                "floatOrId(\"multiFloat\", presentIf = whenEquals(\"mode\", 1), " +
+                    "ids = listOf(references(kind = IdKind.FLOAT), " +
+                    "references(kind = IdKind.INTEGER)))\n"
+            )
+        assertThat(multiInt)
+            .isEqualTo(
+                "int(\"multiInt\", ids = listOf(references(kind = IdKind.TEXT), " +
+                    "references(kind = IdKind.COLOR)), presentIf = whenEquals(\"mode\", 2))\n"
+            )
+    }
+
+    @Test
+    fun emitExpandedField_rejectsUnsupportedFieldType() {
+        assertThrows(IllegalStateException::class.java) {
+            emitExpanded(ef = SchemaExpandedField(name = "bad", type = "string"))
+        }
+    }
+
+    @Test
+    fun emitExpandedField_rejectsReaderIdCallOnFloatOrIdAndMismatchedParent() {
+        val readerEx =
+            assertThrows(IllegalStateException::class.java) {
+                emitExpanded(
+                    ef =
+                        SchemaExpandedField(
+                            name = "badFloat",
+                            type = "float_or_id",
+                            readerIdCall = "READ_ID",
+                        )
+                )
+            }
+        assertThat(readerEx.message).contains("does not support readerIdCall")
+
+        val mismatchEx =
+            assertThrows(IllegalStateException::class.java) {
+                helpers()
+                    .emitExpandedField(
+                        body = CodeBlock.builder(),
+                        ef = SchemaExpandedField(name = "val1", type = "int"),
+                        parentPresentIf = "mode == 1",
+                        parentCompiled = null,
+                        priorScalarFields = listOf(field("mode")),
+                        priorBitIndex = emptyMap(),
+                        allScalarFields = listOf(field("mode")),
+                        allBitIndex = emptyMap(),
+                    )
+            }
+        assertThat(mismatchEx.message).contains("must both be null or both be non-null")
+    }
+
+    @Test
+    fun emitPaintOperationId_emitsCustomEncodingAndAlsoDereferencedBy() {
+        val emitted =
+            emitPaintId(
+                v =
+                    SchemaFieldValidation(
+                        paintOperationIdKind = "BITMAP",
+                        paintOperationIdAbsent = -1,
+                        paintOperationIdDereferenced = true,
+                        paintOperationIdAlsoDereferencedBy = "scaleType == 1",
+                        paintOperationIdMutates = true,
+                    ),
+                presentIfExpr = "whenEquals(\"scaleType\", 1)",
+                idEncoding = defaultIdEncoding(ptrDereference = 0x20000000, valueMask = 0xFFF),
+            )
+        assertThat(emitted).contains("reader = ReaderIdCall.READ_ID,")
+        assertThat(emitted).contains("presentIf = whenEquals(\"scaleType\", 1),")
+        assertThat(emitted)
+            .contains(
+                "BitRange(\"imageId\", lowBit = 0, bitCount = 12, " +
+                    "id = mutates(kind = IdKind.BITMAP, absent = -1, isDereferenced = true, " +
+                    "onlyIf = !(idWhenMasked(\"imageId\", 0x20000000, 0x20000000) or " +
+                    "idWhenOneOf(\"scaleType\", 1))))"
+            )
+        assertThat(emitted)
+            .contains(
+                "BitRange(\"imageIdVariable\", lowBit = 0, bitCount = 12, " +
+                    "id = references(kind = IdKind.INTEGER, " +
+                    "onlyIf = (idWhenMasked(\"imageId\", 0x20000000, 0x20000000) or " +
+                    "idWhenOneOf(\"scaleType\", 1))))"
+            )
+        assertThat(emitted).contains("BitRange(\"dereference\", lowBit = 29, bitCount = 1)")
+        assertThat(emitted).doesNotContain("!((")
+    }
+
+    @Test
+    fun emitPaintOperationId_emitsDefaultReferencesPath() {
+        val emitted = emitPaintId(v = SchemaFieldValidation(paintOperationIdKind = "BITMAP"))
+        assertThat(emitted).doesNotContain("presentIf =")
+        assertThat(emitted).doesNotContain("absent =")
+        assertThat(emitted).doesNotContain("isDereferenced =")
+        assertThat(emitted)
+            .contains(
+                "BitRange(\"imageId\", lowBit = 0, bitCount = 28, " +
+                    "id = references(kind = IdKind.BITMAP, " +
+                    "onlyIf = !(idWhenMasked(\"imageId\", 0x10000000, 0x10000000))))"
+            )
+        assertThat(emitted)
+            .contains(
+                "BitRange(\"imageIdVariable\", lowBit = 0, bitCount = 28, " +
+                    "id = references(kind = IdKind.INTEGER, " +
+                    "onlyIf = idWhenMasked(\"imageId\", 0x10000000, 0x10000000)))"
+            )
+        assertThat(emitted).contains("BitRange(\"dereference\", lowBit = 28, bitCount = 1)")
+    }
+
+    @Test
+    fun emitPaintOperationId_rejectsNegatedAlsoDereferencedBy() {
+        val ex =
+            assertThrows(IllegalStateException::class.java) {
+                emitPaintId(
+                    v =
+                        SchemaFieldValidation(
+                            paintOperationIdKind = "BITMAP",
+                            paintOperationIdAlsoDereferencedBy = "!(scaleType == 1)",
+                        )
+                )
+            }
+        assertThat(ex.message).contains("Cannot combine negated")
+    }
+
+    @Test
+    fun emitPaintOperationId_rejectsMissingOrMalformedIdEncoding() {
+        val v = SchemaFieldValidation(paintOperationIdKind = "BITMAP")
+        assertThrows(IllegalStateException::class.java) { emitPaintId(v = v, idEncoding = null) }
+        assertThrows(IllegalStateException::class.java) {
+            emitPaintId(v = v, idEncoding = defaultIdEncoding(ptrDereference = 0))
+        }
+        assertThrows(IllegalStateException::class.java) {
+            emitPaintId(v = v, idEncoding = defaultIdEncoding(ptrDereference = 0x3))
+        }
+        assertThrows(IllegalStateException::class.java) {
+            emitPaintId(v = v, idEncoding = defaultIdEncoding(valueMask = 0))
+        }
+        assertThrows(IllegalStateException::class.java) {
+            emitPaintId(v = v, idEncoding = defaultIdEncoding(valueMask = 0x101))
+        }
+    }
+
+    @Test
+    fun emitPaintOperationId_rejectsIncompatibleValidationAndBitMetadata() {
+        val badValidations =
+            listOf(
+                SchemaFieldValidation(
+                    paintOperationIdKind = "BITMAP",
+                    wireType = "short",
+                ) to "wireType",
+                SchemaFieldValidation(
+                    paintOperationIdKind = "BITMAP",
+                    domain = SchemaValueDomain(rangeStart = 0, rangeEnd = 1),
+                ) to "domain",
+                SchemaFieldValidation(
+                    paintOperationIdKind = "BITMAP",
+                    readerIdCall = "READ_ID",
+                ) to "readerIdCall",
+                SchemaFieldValidation(
+                    paintOperationIdKind = "BITMAP",
+                    idUse = SchemaIdUse(role = "REFERENCES", kind = "BITMAP"),
+                ) to "idUse",
+            )
+        for ((badVal, expectedToken) in badValidations) {
+            val ex = assertThrows(IllegalStateException::class.java) { emitPaintId(v = badVal) }
+            assertThat(ex.message).contains(expectedToken)
+        }
+
+        val withBitsField =
+            field(
+                name = "imageId",
+                bits = listOf(SchemaBitField(name = "lo", range = "0..7")),
+            )
+        val bitsEx =
+            assertThrows(IllegalStateException::class.java) {
+                emitPaintId(
+                    v = SchemaFieldValidation(paintOperationIdKind = "BITMAP"),
+                    allFields = listOf(withBitsField),
+                )
+            }
+        assertThat(bitsEx.message).contains("field.bits")
+    }
+
+    @Test
+    fun emitPaintOperationId_rejectsOverlappingPtrDereferenceAndValueMask() {
+        val v = SchemaFieldValidation(paintOperationIdKind = "BITMAP")
+        for (badMask in listOf(-1, 0x1FFFFFFF)) {
+            val ex =
+                assertThrows(IllegalStateException::class.java) {
+                    emitPaintId(
+                        v = v,
+                        idEncoding =
+                            defaultIdEncoding(ptrDereference = 0x10000000, valueMask = badMask),
+                    )
+                }
+            assertThat(ex.message).contains("must not overlap")
+        }
     }
 
     @Test
