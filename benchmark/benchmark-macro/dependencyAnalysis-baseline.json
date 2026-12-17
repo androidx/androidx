@@ -24,13 +24,6 @@
     },
     {
       "coordinates": {
-        "type": "module",
-        "identifier": "com.squareup.wire:wire-runtime"
-      },
-      "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
         "type": "project",
         "identifier": ":internal-testutils-ktx"
       },

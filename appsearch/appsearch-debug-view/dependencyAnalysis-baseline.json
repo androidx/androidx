@@ -4,13 +4,6 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.concurrent:concurrent-futures"
-      },
-      "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
         "identifier": "androidx.constraintlayout:constraintlayout"
       },
       "fromConfiguration": "implementation"

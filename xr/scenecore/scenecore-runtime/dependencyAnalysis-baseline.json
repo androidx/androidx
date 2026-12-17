@@ -1,26 +1,4 @@
 {
   "projectPath": ":xr:scenecore:scenecore-runtime",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.concurrent:concurrent-futures"
-      },
-      "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.core:core"
-      },
-      "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "com.google.errorprone:error_prone_annotations"
-      },
-      "fromConfiguration": "implementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

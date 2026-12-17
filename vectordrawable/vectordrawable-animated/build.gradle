@@ -16,7 +16,6 @@ dependencies {
     api("androidx.annotation:annotation:1.8.1")
     api("androidx.vectordrawable:vectordrawable:1.2.0")
     implementation("androidx.core:core:1.12.0")
-    implementation("androidx.interpolator:interpolator:1.0.0")
     implementation("androidx.collection:collection:1.4.2")
 
     androidTestImplementation(libs.testExtJunit)

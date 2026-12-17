@@ -34,7 +34,6 @@ dependencies {
     api(project(":wear:watchface:watchface-complications"))
     api(project(":wear:watchface:watchface-complications-data"))
 
-    implementation("androidx.core:core:1.1.0")
     testImplementation(libs.testCore)
     testImplementation(libs.testRunner)
     testImplementation(libs.mockitoCore4)

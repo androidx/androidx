@@ -1,12 +1,4 @@
 {
   "projectPath": ":glance:glance-appwidget-preview",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.core:core"
-      },
-      "fromConfiguration": "implementation"
-    }
-  ]
+  "dependencyAdvice": []
 }

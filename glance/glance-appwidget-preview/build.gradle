@@ -32,7 +32,6 @@ dependencies {
 
     api(libs.kotlinCoroutinesAndroid)
 
-    implementation("androidx.core:core:1.1.0")
 
     api("androidx.compose.runtime:runtime:1.2.1")
     api(project(":glance:glance"))

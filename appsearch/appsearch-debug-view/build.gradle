@@ -37,7 +37,6 @@ dependencies {
     implementation(project(":appsearch:appsearch"))
     implementation(project(":appsearch:appsearch-local-storage"))
     implementation(project(":appsearch:appsearch-platform-storage"))
-    implementation("androidx.concurrent:concurrent-futures:1.0.0")
     implementation("androidx.constraintlayout:constraintlayout:2.2.1")
     implementation("androidx.core:core:1.5.0")
     implementation("androidx.fragment:fragment:1.3.0")

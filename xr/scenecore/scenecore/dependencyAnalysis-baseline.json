@@ -11,13 +11,6 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.concurrent:concurrent-futures"
-      },
-      "fromConfiguration": "implementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
         "identifier": "androidx.test.ext:truth"
       },
       "fromConfiguration": "testImplementation"
@@ -28,13 +21,6 @@
         "identifier": "androidx.test:rules"
       },
       "fromConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "com.google.errorprone:error_prone_annotations"
-      },
-      "fromConfiguration": "implementation"
     },
     {
       "coordinates": {

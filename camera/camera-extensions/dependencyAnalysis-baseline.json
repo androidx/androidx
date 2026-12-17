@@ -1,12 +1,4 @@
 {
   "projectPath": ":camera:camera-extensions",
-  "dependencyAdvice": [
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.annotation:annotation-experimental"
-      },
-      "fromConfiguration": "implementation"
-    }
-  ]
+  "dependencyAdvice": []
 }
