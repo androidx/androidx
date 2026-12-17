@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.After
 import org.junit.AssumptionViolatedException
 import org.junit.Rule
 import org.junit.Test
@@ -64,6 +65,12 @@ class PlaneFinderSmokeTest {
                 "android.permission.HEAD_TRACKING",
             )
         )
+
+    // TODO: b/589872323 - Remove once Session.create awaits pending teardown.
+    @After
+    fun tearDown() {
+        awaitDestroyedTrackedSessions()
+    }
 
     private data class PlaneFinderSpec(
         val target: PlaneHitMatch,

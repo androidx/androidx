@@ -35,18 +35,12 @@ import androidx.xr.runtime.HandTrackingMode
 import androidx.xr.runtime.RenderingMode
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.SessionConfigureSuccess
-import androidx.xr.runtime.SessionCreateApkRequired
-import androidx.xr.runtime.SessionCreateSuccess
-import androidx.xr.runtime.SessionCreateTimedOut
-import androidx.xr.runtime.SessionCreateUnknownError
-import androidx.xr.runtime.SessionCreateUnsupportedDevice
 import androidx.xr.runtime.XrDevice
 import androidx.xr.testutils.XrDeviceConfig
 import androidx.xr.testutils.XrDeviceTest
 import androidx.xr.testutils.filterSupportedPermissions
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assume.assumeTrue
@@ -91,8 +85,26 @@ class DeviceCapabilitiesTest {
 
     @After
     fun tearDown() {
-        scenario?.close()
+        val activeScenario = scenario
         scenario = null
+        var closeFailure: Throwable? = null
+        try {
+            activeScenario?.close()
+        } catch (t: Throwable) {
+            closeFailure = t
+            throw t
+        } finally {
+            // TODO: b/589872323 - Remove once Session.create awaits pending teardown.
+            try {
+                awaitDestroyedTrackedSessions()
+            } catch (t: Throwable) {
+                if (closeFailure != null) {
+                    closeFailure.addSuppressed(t)
+                } else {
+                    throw t
+                }
+            }
+        }
     }
 
     @Test
@@ -315,23 +327,7 @@ class DeviceCapabilitiesTest {
     private fun createSession(scenario: ActivityScenario<ComponentActivity>): Session {
         lateinit var activity: ComponentActivity
         scenario.onActivity { activity = it }
-        val result = runBlocking(Dispatchers.Main) { Session.create(context = activity) }
-        assumeTrue(
-            "Skipping test: Missing or outdated APK '${(result as? SessionCreateApkRequired)?.requiredApk}'",
-            result !is SessionCreateApkRequired,
-        )
-        assumeTrue(
-            "Skipping test: Device does not support required XR features",
-            result !is SessionCreateUnsupportedDevice,
-        )
-        check(result is SessionCreateSuccess) {
-            when (result) {
-                is SessionCreateUnknownError -> "SessionCreateUnknownError: ${result.errorMessage}"
-                is SessionCreateTimedOut -> "SessionCreateTimedOut"
-                else -> "Session.create failed with result: $result"
-            }
-        }
-        return result.session
+        return runBlocking { createSessionOrSkip(activity) }
     }
 
     /**

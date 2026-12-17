@@ -32,6 +32,7 @@ import androidx.xr.testutils.XrDeviceTest
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlin.test.assertFailsWith
+import org.junit.After
 import org.junit.AssumptionViolatedException
 import org.junit.FixMethodOrder
 import org.junit.Test
@@ -56,6 +57,12 @@ import org.junit.runners.MethodSorters
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 @XrDeviceTest
 class NativeDataTest {
+
+    // TODO: b/589872323 - Remove once Session.create awaits pending teardown.
+    @After
+    fun tearDown() {
+        awaitDestroyedTrackedSessions()
+    }
 
     private sealed interface PreInitExtensionOutcome {
         data object InvalidExtensionAccepted : PreInitExtensionOutcome

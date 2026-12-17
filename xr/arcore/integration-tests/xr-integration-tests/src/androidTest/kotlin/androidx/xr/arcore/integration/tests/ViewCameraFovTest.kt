@@ -33,12 +33,6 @@ import androidx.xr.runtime.DeviceTrackingMode
 import androidx.xr.runtime.RenderingMode
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.SessionConfigureSuccess
-import androidx.xr.runtime.SessionCreateApkRequired
-import androidx.xr.runtime.SessionCreateResult
-import androidx.xr.runtime.SessionCreateSuccess
-import androidx.xr.runtime.SessionCreateTimedOut
-import androidx.xr.runtime.SessionCreateUnknownError
-import androidx.xr.runtime.SessionCreateUnsupportedDevice
 import androidx.xr.runtime.XrDevice
 import androidx.xr.runtime.math.FieldOfView
 import androidx.xr.runtime.math.FloatSize2d
@@ -67,6 +61,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.After
 import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeTrue
 import org.junit.AssumptionViolatedException
@@ -97,6 +92,12 @@ class ViewCameraFovTest {
                 "android.permission.SCENE_UNDERSTANDING_COARSE",
             )
         )
+
+    // TODO: b/589872323 - Remove once Session.create awaits pending teardown.
+    @After
+    fun tearDown() {
+        awaitDestroyedTrackedSessions()
+    }
 
     private class StereoPerceptionSnapshot(
         val devicePose: Pose,
@@ -147,30 +148,11 @@ class ViewCameraFovTest {
         )
     }
 
-    private fun unwrapSessionCreateResult(result: SessionCreateResult): Session =
-        when (result) {
-            is SessionCreateSuccess -> result.session
-            is SessionCreateApkRequired ->
-                throw AssumptionViolatedException(
-                    "Skipping test: Missing or outdated APK '${result.requiredApk}'"
-                )
-            is SessionCreateUnsupportedDevice ->
-                throw AssumptionViolatedException(
-                    "Skipping test: Device does not support required XR features"
-                )
-            is SessionCreateUnknownError ->
-                error("SessionCreateUnknownError: ${result.errorMessage}")
-            is SessionCreateTimedOut -> error("SessionCreateTimedOut")
-            else -> error("Session.create failed with result: $result")
-        }
-
     private suspend fun createSpatialSession(
         scenario: ActivityScenario<ComponentActivity>
     ): Session {
-        val result = scenario.withActivity { activity ->
-            runBlocking { Session.create(context = activity) }
-        }
-        val session = unwrapSessionCreateResult(result)
+        val activity = scenario.withActivity { it }
+        val session = createSessionOrSkip(activity)
         val config = Config.Builder().setDeviceTracking(DeviceTrackingMode.SPATIAL).build()
         val configResult = session.configure(config)
         check(configResult is SessionConfigureSuccess) {

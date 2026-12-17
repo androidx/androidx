@@ -17,10 +17,14 @@
 package androidx.xr.arcore.integration.tests
 
 import android.content.Context
+import android.os.Looper
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
+import androidx.annotation.GuardedBy
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.xr.arcore.Anchor
 import androidx.xr.arcore.ArDevice
 import androidx.xr.arcore.HitResult
@@ -29,6 +33,7 @@ import androidx.xr.arcore.PlaneLabel
 import androidx.xr.arcore.TrackingState
 import androidx.xr.arcore.hitTest
 import androidx.xr.arcore.perceptionState
+import androidx.xr.arcore.runtime.PerceptionRuntime
 import androidx.xr.runtime.Config
 import androidx.xr.runtime.DeviceTrackingMode
 import androidx.xr.runtime.PlaneTrackingMode
@@ -44,15 +49,19 @@ import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Ray
 import androidx.xr.runtime.math.Vector3
+import androidx.xr.testutils.waitUntil
 import com.google.common.truth.Truth.assertThat
+import java.lang.ref.WeakReference
 import kotlin.math.abs
 import kotlin.math.sqrt
 import kotlin.test.fail
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.AssumptionViolatedException
 
@@ -73,18 +82,150 @@ internal data class PlaneHitMatch(
     val plane: Plane,
 )
 
+/**
+ * Captures the launched [ComponentActivity] from [scenario] and runs [testBody] on the
+ * instrumentation thread without blocking the main Looper.
+ */
 internal fun runWithActivity(
     scenario: ActivityScenario<ComponentActivity>,
     testBody: suspend (ComponentActivity) -> Unit,
 ) {
-    scenario.onActivity { activity -> runBlocking { testBody(activity) } }
+    check(Looper.myLooper() != Looper.getMainLooper()) {
+        "runWithActivity must be called from the instrumentation thread, not the main thread."
+    }
+    lateinit var activity: ComponentActivity
+    scenario.onActivity { activity = it }
+    runBlocking { testBody(activity) }
+}
+
+// TODO: b/589872323 - Remove temporary session teardown tracking once Session.create awaits
+// pending teardown.
+private val trackedSessionsLock = Any()
+@GuardedBy("trackedSessionsLock")
+private val trackedSessions = mutableListOf<WeakReference<Session>>()
+
+private fun recordCreatedSession(session: Session) {
+    synchronized(trackedSessionsLock) {
+        trackedSessions.removeAll { ref ->
+            val existing = ref.get()
+            existing == null || existing === session
+        }
+        trackedSessions.add(WeakReference(session))
+    }
+}
+
+private fun untrackSession(session: Session) {
+    synchronized(trackedSessionsLock) {
+        trackedSessions.removeAll { ref ->
+            val existing = ref.get()
+            existing == null || existing === session
+        }
+    }
+}
+
+private fun isSessionLifecycleDestroyed(session: Session): Boolean {
+    val ownerDestroyed = session.lifecycleOwner.lifecycle.currentState == Lifecycle.State.DESTROYED
+    val contextOwner = session.context as? LifecycleOwner
+    val contextDestroyed =
+        contextOwner != null && contextOwner.lifecycle.currentState == Lifecycle.State.DESTROYED
+    return ownerDestroyed || contextDestroyed
+}
+
+// TODO: b/589872323 - Remove this temporary helper once Session.create awaits pending teardown.
+/**
+ * Waits on the instrumentation thread until every previously created tracked [Session] whose
+ * [LifecycleOwner] or context has been destroyed finishes native teardown.
+ */
+internal fun awaitDestroyedTrackedSessions() {
+    check(Looper.myLooper() != Looper.getMainLooper()) {
+        "awaitDestroyedTrackedSessions must be called from the instrumentation thread, not the " +
+            "main thread."
+    }
+    val candidates =
+        synchronized(trackedSessionsLock) {
+            trackedSessions.removeAll { it.get() == null }
+            trackedSessions.mapNotNull { it.get() }
+        }
+    if (candidates.isEmpty()) return
+    val destroyedSessions = mutableListOf<Session>()
+    InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        for (session in candidates) {
+            if (isSessionLifecycleDestroyed(session)) {
+                destroyedSessions.add(session)
+            }
+        }
+    }
+    var firstFailure: Throwable? = null
+    for (session in destroyedSessions) {
+        try {
+            awaitSessionDestroyed(session)
+        } catch (t: Throwable) {
+            val existing = firstFailure
+            if (existing != null) {
+                existing.addSuppressed(t)
+            } else {
+                firstFailure = t
+            }
+        }
+    }
+    if (firstFailure != null) {
+        throw firstFailure
+    }
+}
+
+// TODO: b/589872323 - Remove this temporary helper and its RestrictedApiAndroidX suppression
+// (needed to poll internal Session.runtimes / PerceptionRuntime.sessionPointer) once Session.create
+// awaits pending teardown.
+/**
+ * Waits on the instrumentation thread until all [PerceptionRuntime] instances owned by [session]
+ * finish native teardown on the main thread.
+ */
+@Suppress("RestrictedApiAndroidX")
+internal fun awaitSessionDestroyed(session: Session) {
+    val perceptionRuntimes = session.runtimes.filterIsInstance<PerceptionRuntime>()
+    check(perceptionRuntimes.isNotEmpty()) {
+        "Expected at least one PerceptionRuntime in Session.runtimes."
+    }
+    try {
+        waitUntil(
+            description = "previous Session PerceptionRuntime native teardown",
+            timeout = SESSION_STATE_TIMEOUT,
+        ) {
+            var allDestroyed = false
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                allDestroyed = perceptionRuntimes.all { runtime ->
+                    val pointer = runtime.sessionPointer
+                    pointer == null || pointer == 0L
+                }
+            }
+            allDestroyed
+        }
+    } finally {
+        untrackSession(session)
+    }
+}
+
+internal suspend fun createSessionResult(
+    context: Context,
+    lifecycleOwner: LifecycleOwner = context as LifecycleOwner,
+): SessionCreateResult {
+    // TODO: b/589872323 - Remove once Session.create awaits pending teardown.
+    awaitDestroyedTrackedSessions()
+    val result =
+        withContext(Dispatchers.IO) {
+            Session.create(context = context, lifecycleOwner = lifecycleOwner)
+        }
+    if (result is SessionCreateSuccess) {
+        recordCreatedSession(result.session)
+    }
+    return result
 }
 
 internal suspend fun createSessionResultOrSkip(
     context: Context,
     lifecycleOwner: LifecycleOwner = context as LifecycleOwner,
 ): SessionCreateResult {
-    val result = Session.create(context = context, lifecycleOwner = lifecycleOwner)
+    val result = createSessionResult(context = context, lifecycleOwner = lifecycleOwner)
     when (result) {
         is SessionCreateApkRequired ->
             throw AssumptionViolatedException(

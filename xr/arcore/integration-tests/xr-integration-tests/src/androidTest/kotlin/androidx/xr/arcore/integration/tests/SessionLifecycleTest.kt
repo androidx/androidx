@@ -47,7 +47,6 @@ import androidx.xr.runtime.PlaneTrackingMode
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.SessionConfigureResult
 import androidx.xr.runtime.SessionConfigureSuccess
-import androidx.xr.runtime.SessionCreateApkRequired
 import androidx.xr.runtime.SessionCreateSuccess
 import androidx.xr.testutils.XrDeviceTest
 import androidx.xr.testutils.filterSupportedPermissions
@@ -79,8 +78,8 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
+import org.junit.After
 import org.junit.Assert.assertThrows
-import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -112,17 +111,19 @@ class SessionLifecycleTest {
             )
         )
 
+    // TODO: b/589872323 - Remove once Session.create awaits pending teardown.
+    @After
+    fun tearDown() {
+        awaitDestroyedTrackedSessions()
+    }
+
     @Test
     fun createSession_withDefaultConfig_returnsSuccess() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             lateinit var activity: ComponentActivity
             scenario.onActivity { activity = it }
 
-            val result = runBlocking { Session.create(context = activity) }
-            assumeFalse(
-                "ARCore APK is required but not installed or up-to-date on this device.",
-                result is SessionCreateApkRequired,
-            )
+            val result = runBlocking { createSessionResultOrSkip(activity) }
             assertThat(result).isInstanceOf(SessionCreateSuccess::class.java)
 
             val session = (result as SessionCreateSuccess).session
@@ -143,15 +144,11 @@ class SessionLifecycleTest {
             lateinit var activity: ComponentActivity
             scenario.onActivity { activity = it }
 
-            val firstResult = runBlocking { Session.create(context = activity) }
-            assumeFalse(
-                "ARCore APK is required but not installed or up-to-date on this device.",
-                firstResult is SessionCreateApkRequired,
-            )
+            val firstResult = runBlocking { createSessionResultOrSkip(activity) }
             assertThat(firstResult).isInstanceOf(SessionCreateSuccess::class.java)
             val firstSession = (firstResult as SessionCreateSuccess).session
 
-            val secondResult = runBlocking { Session.create(context = activity) }
+            val secondResult = runBlocking { createSessionResultOrSkip(activity) }
             assertThat(secondResult).isInstanceOf(SessionCreateSuccess::class.java)
             val secondSession = (secondResult as SessionCreateSuccess).session
 
@@ -173,13 +170,7 @@ class SessionLifecycleTest {
             lateinit var activity: ComponentActivity
             scenario.onActivity { activity = it }
 
-            val result = runBlocking { Session.create(context = activity) }
-            assumeFalse(
-                "ARCore APK is required but not installed or up-to-date on this device.",
-                result is SessionCreateApkRequired,
-            )
-            assertThat(result).isInstanceOf(SessionCreateSuccess::class.java)
-            val session = (result as SessionCreateSuccess).session
+            val session = runBlocking { createSessionOrSkip(activity) }
 
             for (config in configs) {
                 val previousConfig = session.config

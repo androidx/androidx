@@ -30,7 +30,6 @@ import androidx.xr.arcore.AnchorResult
 import androidx.xr.arcore.ArDevice
 import androidx.xr.arcore.TrackingState
 import androidx.xr.arcore.perceptionState
-import androidx.xr.arcore.runtime.PerceptionRuntime
 import androidx.xr.runtime.AnchorPersistenceMode
 import androidx.xr.runtime.Config
 import androidx.xr.runtime.DeviceTrackingMode
@@ -52,7 +51,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Rule
@@ -102,6 +100,7 @@ class PersistentAnchorsTest {
         } finally {
             val cleanupTracker = CleanupErrorTracker(primaryFailure)
             sessionTracker.current?.let { session ->
+                // TODO: b/589872323 - Remove once Session.create awaits pending teardown.
                 cleanupTracker.runStep { awaitSessionDestroyed(session) }
             }
             cleanupTracker.throwIfNeeded()
@@ -137,7 +136,7 @@ class PersistentAnchorsTest {
         }
         val resolvedActivity =
             checkNotNull(activity) { "ComponentActivity was not available from ActivityScenario." }
-        val session = runBlocking(Dispatchers.IO) { createSessionOrSkip(resolvedActivity) }
+        val session = runBlocking { createSessionOrSkip(resolvedActivity) }
         sessionTracker.current = session
         val config =
             Config.Builder()
@@ -401,6 +400,7 @@ class PersistentAnchorsTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         if (previousSession != null) {
             try {
+                // TODO: b/589872323 - Remove once Session.create awaits pending teardown.
                 awaitSessionDestroyed(previousSession)
             } finally {
                 sessionTracker.current = null
@@ -704,24 +704,6 @@ class PersistentAnchorsTest {
                 Vector3(-0.3f, 0.15f, -1.75f),
                 Quaternion.fromEulerAngles(pitch = 0f, yaw = -45f, roll = 0f),
             )
-
-        @Suppress("RestrictedApiAndroidX")
-        fun awaitSessionDestroyed(session: Session) {
-            val perceptionRuntimes = session.runtimes.filterIsInstance<PerceptionRuntime>()
-            waitUntil(
-                description = "previous Session PerceptionRuntime native teardown",
-                timeout = SESSION_STATE_TIMEOUT,
-            ) {
-                var allDestroyed = false
-                InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                    allDestroyed = perceptionRuntimes.all { runtime ->
-                        val pointer = runtime.sessionPointer
-                        pointer == null || pointer == 0L
-                    }
-                }
-                allDestroyed
-            }
-        }
 
         fun isDeviceTracking(session: Session, arDevice: ArDevice): Boolean =
             session.lifecycleOwner.lifecycle.currentStateFlow.value.isAtLeast(

@@ -31,11 +31,6 @@ import androidx.xr.runtime.Config
 import androidx.xr.runtime.PlaneTrackingMode
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.SessionConfigureSuccess
-import androidx.xr.runtime.SessionCreateApkRequired
-import androidx.xr.runtime.SessionCreateSuccess
-import androidx.xr.runtime.SessionCreateTimedOut
-import androidx.xr.runtime.SessionCreateUnknownError
-import androidx.xr.runtime.SessionCreateUnsupportedDevice
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Quaternion
 import androidx.xr.testutils.XrDeviceTest
@@ -47,6 +42,7 @@ import kotlin.test.assertFailsWith
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Ignore
 import org.junit.Rule
@@ -72,29 +68,19 @@ class PlaneTrackingTest {
             *filterSupportedPermissions("android.permission.SCENE_UNDERSTANDING_COARSE")
         )
 
+    // TODO: b/589872323 - Remove once Session.create awaits pending teardown.
+    @After
+    fun tearDown() {
+        awaitDestroyedTrackedSessions()
+    }
+
     private suspend fun createSessionWithPlaneTracking(
         scenario: ActivityScenario<ComponentActivity>,
         planeTrackingMode: PlaneTrackingMode = PlaneTrackingMode.HORIZONTAL_AND_VERTICAL,
     ): Session {
-        var activity: ComponentActivity? = null
+        lateinit var activity: ComponentActivity
         scenario.onActivity { activity = it }
-        val result = Session.create(context = activity!!)
-        assumeTrue(
-            "Skipping test: Missing or outdated APK '${(result as? SessionCreateApkRequired)?.requiredApk}'",
-            result !is SessionCreateApkRequired,
-        )
-        assumeTrue(
-            "Skipping test: Device does not support required XR features",
-            result !is SessionCreateUnsupportedDevice,
-        )
-        check(result is SessionCreateSuccess) {
-            when (result) {
-                is SessionCreateUnknownError -> "SessionCreateUnknownError: ${result.errorMessage}"
-                is SessionCreateTimedOut -> "SessionCreateTimedOut"
-                else -> "Session.create failed with result: $result"
-            }
-        }
-        val session = result.session
+        val session = createSessionOrSkip(activity)
         val config = Config.Builder().setPlaneTracking(planeTrackingMode).build()
         val configResult = session.configure(config)
         check(configResult is SessionConfigureSuccess) { "Failed to configure Session" }
