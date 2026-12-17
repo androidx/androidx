@@ -59,7 +59,6 @@ dependencies {
     androidTestImplementation(libs.truth)
     androidTestImplementation(libs.mockitoAndroid5)
     androidTestImplementation(libs.kotlinCoroutinesTest)
-    androidTestImplementation("androidx.appcompat:appcompat:1.2.0")
     androidTestImplementation(project(":xr:scenecore:scenecore-testing"))
 
     // For com.android.xr.extensions.

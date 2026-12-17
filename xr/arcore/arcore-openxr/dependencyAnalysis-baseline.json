@@ -3,20 +3,6 @@
   "dependencyAdvice": [
     {
       "coordinates": {
-        "type": "module",
-        "identifier": "androidx.appcompat:appcompat"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
-        "identifier": "androidx.appcompat:appcompat"
-      },
-      "fromConfiguration": "testImplementation"
-    },
-    {
-      "coordinates": {
         "type": "project",
         "identifier": ":kruth:kruth"
       },

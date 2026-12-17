@@ -39,7 +39,7 @@ dependencies {
     testImplementation(libs.testRunner)
     testImplementation(libs.truth)
     testImplementation(project(":kruth:kruth"))
-    testImplementation("androidx.appcompat:appcompat:1.2.0")
+    testImplementation("androidx.activity:activity:1.8.0")
 }
 
 android {

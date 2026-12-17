@@ -4,13 +4,6 @@
     {
       "coordinates": {
         "type": "module",
-        "identifier": "androidx.appcompat:appcompat"
-      },
-      "fromConfiguration": "androidTestImplementation"
-    },
-    {
-      "coordinates": {
-        "type": "module",
         "identifier": "androidx.test.ext:junit"
       },
       "fromConfiguration": "androidTestImplementation"

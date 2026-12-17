@@ -70,7 +70,7 @@ dependencies {
     androidTestImplementation(libs.testExtJunit)
     androidTestImplementation(libs.testRunner)
     androidTestImplementation(libs.truth)
-    androidTestImplementation("androidx.appcompat:appcompat:1.2.0")
+    androidTestImplementation("androidx.activity:activity:1.8.0")
     androidTestImplementation(project(":xr:projected:projected"))
     // Exclude the default spatial-core and spatial-rendering runtime backends so that
     // Session.create() selects and tests OpenXrSceneRuntimeFactory in isolation without

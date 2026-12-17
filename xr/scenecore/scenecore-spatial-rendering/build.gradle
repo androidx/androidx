@@ -56,7 +56,7 @@ dependencies {
     androidTestImplementation(libs.truth)
     androidTestImplementation(libs.mockitoAndroid5)
     androidTestImplementation(libs.kotlinCoroutinesTest)
-    androidTestImplementation("androidx.appcompat:appcompat:1.2.0")
+    androidTestImplementation("androidx.appcompat:appcompat:1.8.0")
 
     // For com.android.extensions.xr
     compileOnly(libs.androidExtensionsXr)
