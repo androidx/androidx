@@ -894,3 +894,9 @@ private inline fun validateProvidedConverters(
 internal fun RoomDatabase.throwIfClosed() {
     check(!closeBarrier.isClosed) { "Database is closed" }
 }
+
+internal fun <T> MutableList<T>?.addOrCreate(element: T): MutableList<T> =
+    (this ?: mutableListOf()).apply { add(element) }
+
+internal fun <K, V> MutableMap<K, V>?.putOrCreate(key: K, value: V): MutableMap<K, V> =
+    (this ?: mutableMapOf()).apply { put(key, value) }

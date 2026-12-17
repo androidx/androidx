@@ -21,7 +21,6 @@ package androidx.room3
 
 import androidx.annotation.RestrictTo
 import androidx.room3.concurrent.CloseBarrier
-import androidx.room3.coroutines.DEFAULT_CONNECTION_POOL_TIMEOUT
 import androidx.room3.migration.AutoMigrationSpec
 import androidx.room3.migration.Migration
 import androidx.room3.util.PlatformType
@@ -59,8 +58,8 @@ public actual abstract class RoomDatabase actual constructor() {
     private lateinit var connectionManager: RoomConnectionManager
     private lateinit var coroutineScope: CoroutineScope
 
-    private val columnTypeConverters: MutableMap<KClass<*>, Any> = mutableMapOf()
-    private val daoReturnTypeConverters: MutableMap<KClass<*>, Any> = mutableMapOf()
+    private var columnTypeConverters: MutableMap<KClass<*>, Any>? = null
+    private var daoReturnTypeConverters: MutableMap<KClass<*>, Any>? = null
 
     /**
      * The invalidation tracker for this database.
@@ -197,7 +196,7 @@ public actual abstract class RoomDatabase actual constructor() {
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) // used in generated code
     @Suppress("UNCHECKED_CAST")
     public actual fun <T : Any> getColumnTypeConverter(klass: KClass<T>): T {
-        return columnTypeConverters[klass] as T
+        return columnTypeConverters?.get(klass) as T
     }
 
     /**
@@ -212,7 +211,7 @@ public actual abstract class RoomDatabase actual constructor() {
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) // used in generated code
     @Suppress("UNCHECKED_CAST")
     public actual fun <T : Any> getDaoReturnTypeConverter(klass: KClass<T>): T {
-        return daoReturnTypeConverters[klass] as T
+        return daoReturnTypeConverters?.get(klass) as T
     }
 
     /**
@@ -222,7 +221,7 @@ public actual abstract class RoomDatabase actual constructor() {
      * @param converter an instance of the converter
      */
     internal actual fun addColumnTypeConverter(kclass: KClass<*>, converter: Any) {
-        columnTypeConverters[kclass] = converter
+        columnTypeConverters = columnTypeConverters.putOrCreate(kclass, converter)
     }
 
     /**
@@ -232,7 +231,7 @@ public actual abstract class RoomDatabase actual constructor() {
      * @param converter an instance of the DAO return type converter
      */
     internal actual fun addDaoReturnTypeConverter(kclass: KClass<*>, converter: Any) {
-        daoReturnTypeConverters[kclass] = converter
+        daoReturnTypeConverters = daoReturnTypeConverters.putOrCreate(kclass, converter)
     }
 
     /**
@@ -356,33 +355,33 @@ public actual abstract class RoomDatabase actual constructor() {
     ) {
 
         private var driver: SQLiteDriver? = null
-        private val callbacks = mutableListOf<Callback>()
-        private val columnTypeConverters: MutableList<Any> = mutableListOf()
-        private val daoReturnTypeConverters: MutableList<Any> = mutableListOf()
+        private var callbacks: MutableList<Callback>? = null
+        private var columnTypeConverters: MutableList<Any>? = null
+        private var daoReturnTypeConverters: MutableList<Any>? = null
         private var journalMode: JournalMode = JournalMode.WRITE_AHEAD_LOGGING
         private var queryCoroutineContext: CoroutineContext? = null
         private var connectionPoolConfiguration: ConnectionPoolConfiguration? = null
-        private var connectionPoolTimeout: Duration = DEFAULT_CONNECTION_POOL_TIMEOUT
+        private var connectionPoolTimeout: Duration? = null
         private var allowDataLossOnRecovery: Boolean = false
         private var openFailureHandler: OpenFailureHandler? = null
 
         /** Migrations, mapped by from-to pairs. */
-        private val migrationContainer: MigrationContainer = MigrationContainer()
+        private val migrationContainer = MigrationContainer()
 
         /**
          * Versions that don't require migrations, configured via
          * [fallbackToDestructiveMigrationFrom].
          */
-        private var migrationsNotRequiredFrom: MutableSet<Int> = mutableSetOf()
+        private var migrationsNotRequiredFrom: MutableSet<Int>? = null
 
         /**
          * Keeps track of [Migration.startVersion]s and [Migration.endVersion]s added in
          * [addMigrations] for later validation that makes those versions don't match any versions
          * passed to [fallbackToDestructiveMigrationFrom].
          */
-        private val migrationStartAndEndVersions = mutableSetOf<Int>()
+        private var migrationStartAndEndVersions: MutableSet<Int>? = null
 
-        private val autoMigrationSpecs: MutableList<AutoMigrationSpec> = mutableListOf()
+        private var autoMigrationSpecs: MutableList<AutoMigrationSpec>? = null
 
         private var requireMigration: Boolean = true
         private var allowDestructiveMigrationOnDowngrade = false
@@ -416,11 +415,16 @@ public actual abstract class RoomDatabase actual constructor() {
          * @return This builder instance.
          */
         public actual fun addMigrations(vararg migrations: Migration): Builder<T> = apply {
-            for (migration in migrations) {
-                migrationStartAndEndVersions.add(migration.startVersion)
-                migrationStartAndEndVersions.add(migration.endVersion)
+            if (migrations.isNotEmpty()) {
+                val versions =
+                    migrationStartAndEndVersions
+                        ?: mutableSetOf<Int>().also { migrationStartAndEndVersions = it }
+                for (migration in migrations) {
+                    versions.add(migration.startVersion)
+                    versions.add(migration.endVersion)
+                }
+                migrationContainer.addMigrations(migrations.toList())
             }
-            migrationContainer.addMigrations(migrations.toList())
         }
 
         /**
@@ -432,7 +436,7 @@ public actual abstract class RoomDatabase actual constructor() {
          */
         public actual fun addAutoMigrationSpec(autoMigrationSpec: AutoMigrationSpec): Builder<T> =
             apply {
-                this.autoMigrationSpecs.add(autoMigrationSpec)
+                this.autoMigrationSpecs = this.autoMigrationSpecs.addOrCreate(autoMigrationSpec)
             }
 
         /**
@@ -516,8 +520,13 @@ public actual abstract class RoomDatabase actual constructor() {
             @Suppress("KotlinDefaultParameterOrder") dropAllTables: Boolean,
             vararg startVersions: Int,
         ): Builder<T> = apply {
-            for (startVersion in startVersions) {
-                this.migrationsNotRequiredFrom.add(startVersion)
+            if (startVersions.isNotEmpty()) {
+                val versions =
+                    migrationsNotRequiredFrom
+                        ?: mutableSetOf<Int>().also { migrationsNotRequiredFrom = it }
+                for (startVersion in startVersions) {
+                    versions.add(startVersion)
+                }
             }
             this.allowDestructiveMigrationForAllTables = dropAllTables
         }
@@ -530,7 +539,7 @@ public actual abstract class RoomDatabase actual constructor() {
          * @return This builder instance.
          */
         public actual fun addColumnTypeConverter(typeConverter: Any): Builder<T> = apply {
-            this.columnTypeConverters.add(typeConverter)
+            this.columnTypeConverters = this.columnTypeConverters.addOrCreate(typeConverter)
         }
 
         /**
@@ -542,7 +551,8 @@ public actual abstract class RoomDatabase actual constructor() {
          */
         public actual fun addDaoReturnTypeConverter(daoReturnTypeConverter: Any): Builder<T> =
             apply {
-                this.daoReturnTypeConverters.add(daoReturnTypeConverter)
+                this.daoReturnTypeConverters =
+                    this.daoReturnTypeConverters.addOrCreate(daoReturnTypeConverter)
             }
 
         /**
@@ -588,7 +598,7 @@ public actual abstract class RoomDatabase actual constructor() {
          * @return This builder instance.
          */
         public actual fun addCallback(callback: Callback): Builder<T> = apply {
-            this.callbacks.add(callback)
+            this.callbacks = this.callbacks.addOrCreate(callback)
         }
 
         /**
@@ -727,7 +737,11 @@ public actual abstract class RoomDatabase actual constructor() {
                     "Cannot create a RoomDatabase without providing a SQLiteDriver via setDriver()."
                 }
 
-            validateMigrationsNotRequired(migrationStartAndEndVersions, migrationsNotRequiredFrom)
+            val startAndEndVersions = migrationStartAndEndVersions
+            val notRequiredFrom = migrationsNotRequiredFrom
+            if (startAndEndVersions != null && notRequiredFrom != null) {
+                validateMigrationsNotRequired(startAndEndVersions, notRequiredFrom)
+            }
 
             val poolConfig =
                 if (name == null) {
@@ -749,14 +763,14 @@ public actual abstract class RoomDatabase actual constructor() {
                 DatabaseConfiguration(
                     name = name,
                     migrationContainer = migrationContainer,
-                    callbacks = callbacks,
+                    callbacks = callbacks ?: emptyList(),
                     journalMode = journalMode,
                     isMigrationRequired = requireMigration,
                     allowDestructiveMigrationOnDowngrade = allowDestructiveMigrationOnDowngrade,
                     migrationNotRequiredFrom = migrationsNotRequiredFrom,
-                    columnTypeConverters = columnTypeConverters,
-                    daoReturnTypeConverters = daoReturnTypeConverters,
-                    autoMigrationSpecs = autoMigrationSpecs,
+                    columnTypeConverters = columnTypeConverters ?: emptyList(),
+                    daoReturnTypeConverters = daoReturnTypeConverters ?: emptyList(),
+                    autoMigrationSpecs = autoMigrationSpecs ?: emptyList(),
                     allowDestructiveMigrationForAllTables = allowDestructiveMigrationForAllTables,
                     sqliteDriver = driver,
                     queryCoroutineContext = queryCoroutineContext ?: defaultQueryDispatcher,
@@ -776,7 +790,7 @@ public actual abstract class RoomDatabase actual constructor() {
      * between two versions.
      */
     public actual class MigrationContainer {
-        private val migrations = mutableMapOf<Int, MutableMap<Int, Migration>>()
+        private var migrations: MutableMap<Int, MutableMap<Int, Migration>>? = null
 
         /**
          * Returns the map of available migrations where the key is the start version of the
@@ -785,7 +799,7 @@ public actual abstract class RoomDatabase actual constructor() {
          * @return Map of migrations keyed by the start version
          */
         public actual fun getMigrations(): Map<Int, Map<Int, Migration>> {
-            return migrations
+            return migrations ?: emptyMap()
         }
 
         /**
@@ -822,7 +836,10 @@ public actual abstract class RoomDatabase actual constructor() {
         public actual fun addMigration(migration: Migration) {
             val start = migration.startVersion
             val end = migration.endVersion
-            val targetMap = migrations.getOrPut(start) { mutableMapOf() }
+            val map =
+                migrations
+                    ?: mutableMapOf<Int, MutableMap<Int, Migration>>().also { migrations = it }
+            val targetMap = map.getOrPut(start) { mutableMapOf() }
             targetMap[end] = migration
         }
 
@@ -845,7 +862,7 @@ public actual abstract class RoomDatabase actual constructor() {
         internal actual fun getSortedNodes(
             migrationStart: Int
         ): Pair<Map<Int, Migration>, Iterable<Int>>? {
-            val targetNodes = migrations[migrationStart] ?: return null
+            val targetNodes = migrations?.get(migrationStart) ?: return null
             return targetNodes to targetNodes.keys.sorted()
         }
 
@@ -856,7 +873,7 @@ public actual abstract class RoomDatabase actual constructor() {
         internal actual fun getSortedDescendingNodes(
             migrationStart: Int
         ): Pair<Map<Int, Migration>, Iterable<Int>>? {
-            val targetNodes = migrations[migrationStart] ?: return null
+            val targetNodes = migrations?.get(migrationStart) ?: return null
             return targetNodes to targetNodes.keys.sortedDescending()
         }
     }
