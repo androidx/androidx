@@ -29,6 +29,7 @@ import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.ForwardingCameraInfo
 import androidx.camera.core.impl.QuirkSettings
 import androidx.camera.core.impl.QuirkSettingsHolder
+import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.core.internal.utils.SizeUtil
 import androidx.camera.testing.fakes.FakeCameraInfoInternal
 import androidx.camera.testing.impl.fakes.FakeCameraExtensionCapabilities
@@ -37,6 +38,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -73,6 +77,16 @@ class ExtensionsManagerTest {
                     .shutdown()
             }
         shutdownFuture[10000, TimeUnit.MILLISECONDS]
+        joinAndAssertNoFallbackInitThreadsAlive()
+    }
+
+    private fun joinAndAssertNoFallbackInitThreadsAlive() {
+        for (thread in Thread.getAllStackTraces().keys) {
+            if (thread.name.startsWith("CameraX-extensions_init") && thread.isAlive) {
+                thread.join(5000)
+                assertThat(thread.isAlive).isFalse()
+            }
+        }
     }
 
     @Test
@@ -762,6 +776,335 @@ class ExtensionsManagerTest {
             .isTrue()
     }
 
+    @Test
+    fun getInstanceAsync_withConfiguredCameraExecutor_runsOnConfiguredExecutor() {
+        val customExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "custom-camera-executor").apply { isDaemon = true }
+        }
+        try {
+            val workerThreadName = AtomicReference<String>()
+            val cameraInfo =
+                createCameraInfo(
+                    cameraId = "0",
+                    supportedExtensions = setOf(CameraExtensionMode.BOKEH),
+                    onQuerySupportedExtensions = { extensions ->
+                        workerThreadName.set(Thread.currentThread().name)
+                        extensions
+                    },
+                )
+
+            extensionsManager =
+                ExtensionsManager.getInstanceAsync(
+                        context,
+                        createFakeCameraProvider(
+                            cameraInfo,
+                            configuredCameraExecutor = customExecutor,
+                        ),
+                    )[5, TimeUnit.SECONDS]
+
+            joinAndAssertNoFallbackInitThreadsAlive()
+            assertThat(workerThreadName.get()).isEqualTo("custom-camera-executor")
+            assertThat(
+                    Thread.getAllStackTraces().keys.filter {
+                        it.name.startsWith("CameraX-extensions_init") && it.isAlive
+                    }
+                )
+                .isEmpty()
+            assertThat(
+                    extensionsManager.isExtensionAvailable(
+                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        ExtensionMode.BOKEH,
+                    )
+                )
+                .isTrue()
+        } finally {
+            customExecutor.shutdownNow()
+            assertThat(customExecutor.awaitTermination(5, TimeUnit.SECONDS)).isTrue()
+        }
+    }
+
+    @Test
+    fun getInstanceAsync_withDirectConfiguredExecutor_propagatesFailureAndAllowsRetry() {
+        val queryThread = AtomicReference<Thread>()
+        val expectedError = Error("Simulated synchronous failure")
+        val failingCamera =
+            createCameraInfo(cameraId = "0") {
+                queryThread.set(Thread.currentThread())
+                throw expectedError
+            }
+
+        val callerThread = Thread.currentThread()
+        val exception =
+            assertThrows(ExecutionException::class.java) {
+                ExtensionsManager.getInstanceAsync(
+                        context,
+                        createFakeCameraProvider(
+                            failingCamera,
+                            configuredCameraExecutor = CameraXExecutors.directExecutor(),
+                        ),
+                    )[5, TimeUnit.SECONDS]
+            }
+        assertThat(queryThread.get()).isSameInstanceAs(callerThread)
+        assertThat(exception.cause).isSameInstanceAs(expectedError)
+
+        val retryThread = AtomicReference<Thread>()
+        val validCamera =
+            createCameraInfo(
+                cameraId = "0",
+                supportedExtensions = setOf(CameraExtensionMode.BOKEH),
+                onQuerySupportedExtensions = { extensions ->
+                    retryThread.set(Thread.currentThread())
+                    extensions
+                },
+            )
+        extensionsManager =
+            ExtensionsManager.getInstanceAsync(
+                    context,
+                    createFakeCameraProvider(
+                        validCamera,
+                        configuredCameraExecutor = CameraXExecutors.directExecutor(),
+                    ),
+                )[5, TimeUnit.SECONDS]
+        assertThat(retryThread.get()).isSameInstanceAs(callerThread)
+        assertThat(
+                extensionsManager.isExtensionAvailable(
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    ExtensionMode.BOKEH,
+                )
+            )
+            .isTrue()
+    }
+
+    @Test
+    fun getInstanceAsync_whenDispatchThrowsNonRejectedException_resetsStateAndAllowsRetry() {
+        val failingExecutor = Executor { throw IllegalStateException("Dispatch failure") }
+        val throwingCamera = createCameraInfo(cameraId = "0")
+
+        val exception =
+            assertThrows(ExecutionException::class.java) {
+                ExtensionsManager.getInstanceAsync(
+                        context,
+                        createFakeCameraProvider(
+                            throwingCamera,
+                            configuredCameraExecutor = failingExecutor,
+                        ),
+                    )[5, TimeUnit.SECONDS]
+            }
+        joinAndAssertNoFallbackInitThreadsAlive()
+        assertThat(exception.cause).isInstanceOf(IllegalStateException::class.java)
+        assertThat(
+                Thread.getAllStackTraces().keys.filter {
+                    it.name.startsWith("CameraX-extensions_init") && it.isAlive
+                }
+            )
+            .isEmpty()
+
+        val validCamera =
+            createCameraInfo(cameraId = "0", supportedExtensions = setOf(CameraExtensionMode.BOKEH))
+        extensionsManager =
+            ExtensionsManager.getInstanceAsync(
+                    context,
+                    createFakeCameraProvider(
+                        validCamera,
+                        configuredCameraExecutor = CameraXExecutors.directExecutor(),
+                    ),
+                )[5, TimeUnit.SECONDS]
+        assertThat(
+                extensionsManager.isExtensionAvailable(
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    ExtensionMode.BOKEH,
+                )
+            )
+            .isTrue()
+    }
+
+    @Test
+    fun getInstanceAsync_whenConfiguredExecutorRejects_fallsBackToInternalExecutor() {
+        val rejectingExecutor = Executor { throw RejectedExecutionException("Executor shut down") }
+        val workerThreadRef = AtomicReference<Thread>()
+        val cameraInfo =
+            createCameraInfo(
+                cameraId = "0",
+                supportedExtensions = setOf(CameraExtensionMode.BOKEH),
+                onQuerySupportedExtensions = { extensions ->
+                    workerThreadRef.set(Thread.currentThread())
+                    extensions
+                },
+            )
+
+        extensionsManager =
+            ExtensionsManager.getInstanceAsync(
+                    context,
+                    createFakeCameraProvider(
+                        cameraInfo,
+                        configuredCameraExecutor = rejectingExecutor,
+                    ),
+                )[5, TimeUnit.SECONDS]
+
+        val workerThread = workerThreadRef.get()
+        assertThat(workerThread).isNotNull()
+        assertThat(workerThread!!.name).startsWith("CameraX-extensions_init")
+        assertThat(
+                extensionsManager.isExtensionAvailable(
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    ExtensionMode.BOKEH,
+                )
+            )
+            .isTrue()
+    }
+
+    @Test
+    fun shutdown_terminatesFallbackInitThreadPromptlyAndAllowsReinit() {
+        val firstWorkerThreadRef = AtomicReference<Thread>()
+        val firstCamera =
+            createCameraInfo(
+                cameraId = "0",
+                supportedExtensions = setOf(CameraExtensionMode.BOKEH),
+                onQuerySupportedExtensions = { extensions ->
+                    firstWorkerThreadRef.set(Thread.currentThread())
+                    extensions
+                },
+            )
+
+        extensionsManager =
+            ExtensionsManager.getInstanceAsync(context, createFakeCameraProvider(firstCamera))[
+                    5, TimeUnit.SECONDS]
+        val firstWorkerThread = firstWorkerThreadRef.get()
+        assertThat(firstWorkerThread).isNotNull()
+        assertThat(firstWorkerThread!!.name).startsWith("CameraX-extensions_init")
+
+        extensionsManager.shutdown()[5, TimeUnit.SECONDS]
+        firstWorkerThread.join(5000)
+        assertThat(firstWorkerThread.isAlive).isFalse()
+
+        val secondWorkerThreadRef = AtomicReference<Thread>()
+        val secondCamera =
+            createCameraInfo(
+                cameraId = "0",
+                supportedExtensions = setOf(CameraExtensionMode.NIGHT),
+                onQuerySupportedExtensions = { extensions ->
+                    secondWorkerThreadRef.set(Thread.currentThread())
+                    extensions
+                },
+            )
+        extensionsManager =
+            ExtensionsManager.getInstanceAsync(context, createFakeCameraProvider(secondCamera))[
+                    5, TimeUnit.SECONDS]
+        val secondWorkerThread = secondWorkerThreadRef.get()
+        assertThat(secondWorkerThread).isNotNull()
+        assertThat(secondWorkerThread!!.name).startsWith("CameraX-extensions_init")
+        assertThat(secondWorkerThread).isNotSameInstanceAs(firstWorkerThread)
+        assertThat(
+                extensionsManager.isExtensionAvailable(
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    ExtensionMode.NIGHT,
+                )
+            )
+            .isTrue()
+    }
+
+    @Test
+    fun shutdown_duringInFlightFallbackInit_completesAfterInitAndTerminatesThread() {
+        val initEntered = CountDownLatch(1)
+        val allowInitFinish = CountDownLatch(1)
+        val workerThreadRef = AtomicReference<Thread>()
+        val camera =
+            createCameraInfo(
+                cameraId = "0",
+                supportedExtensions = setOf(CameraExtensionMode.BOKEH),
+                onQuerySupportedExtensions = { extensions ->
+                    workerThreadRef.set(Thread.currentThread())
+                    initEntered.countDown()
+                    allowInitFinish.await(5, TimeUnit.SECONDS)
+                    extensions
+                },
+            )
+
+        val initFuture =
+            ExtensionsManager.getInstanceAsync(context, createFakeCameraProvider(camera))
+        val deinitFuture =
+            try {
+                assertThat(initEntered.await(5, TimeUnit.SECONDS)).isTrue()
+
+                val tempManager =
+                    ExtensionsManager(
+                        ExtensionsManager.ExtensionsAvailability.NONE,
+                        createFakeCameraProvider(),
+                    )
+                tempManager.shutdown().also { assertThat(it.isDone).isFalse() }
+            } finally {
+                allowInitFinish.countDown()
+            }
+        deinitFuture[5, TimeUnit.SECONDS]
+        assertThat(initFuture.isDone).isTrue()
+
+        val workerThread = workerThreadRef.get()
+        assertThat(workerThread).isNotNull()
+        workerThread!!.join(5000)
+        assertThat(workerThread.isAlive).isFalse()
+    }
+
+    @Test
+    fun shutdown_afterFallbackInitFailure_terminatesFallbackThreadPromptly() {
+        val workerThreadRef = AtomicReference<Thread>()
+        val failingCamera =
+            createCameraInfo(cameraId = "0") {
+                workerThreadRef.set(Thread.currentThread())
+                throw Error("Simulated fallback failure")
+            }
+
+        val exception =
+            assertThrows(ExecutionException::class.java) {
+                ExtensionsManager.getInstanceAsync(
+                        context,
+                        createFakeCameraProvider(failingCamera),
+                    )[5, TimeUnit.SECONDS]
+            }
+        assertThat(exception.cause).isInstanceOf(Error::class.java)
+
+        val workerThread = workerThreadRef.get()
+        assertThat(workerThread).isNotNull()
+        assertThat(workerThread!!.name).startsWith("CameraX-extensions_init")
+
+        // sInitializeFuture was cleared when the fallback init failed; shutdown() still cleans up
+        // the lingering FallbackInitExecutor via the initFuture == null path.
+        val tempManager =
+            ExtensionsManager(
+                ExtensionsManager.ExtensionsAvailability.NONE,
+                createFakeCameraProvider(),
+            )
+        tempManager.shutdown()[5, TimeUnit.SECONDS]
+        workerThread.join(5000)
+        assertThat(workerThread.isAlive).isFalse()
+    }
+
+    @Test
+    fun getInstanceAsync_whenInterruptedOnDirectExecutor_preservesSingletonAndInterruptFlag() {
+        val validCamera =
+            createCameraInfo(
+                cameraId = "0",
+                supportedExtensions = setOf(CameraExtensionMode.BOKEH),
+            )
+        val provider =
+            createFakeCameraProvider(
+                validCamera,
+                configuredCameraExecutor = CameraXExecutors.directExecutor(),
+            )
+        val firstFuture =
+            try {
+                Thread.currentThread().interrupt()
+                ExtensionsManager.getInstanceAsync(context, provider).also {
+                    assertThat(it.isDone).isTrue()
+                    assertThat(Thread.currentThread().isInterrupted).isTrue()
+                }
+            } finally {
+                Thread.interrupted()
+            }
+        extensionsManager = firstFuture[5, TimeUnit.SECONDS]
+        assertThat(ExtensionsManager.getInstanceAsync(context, provider)[5, TimeUnit.SECONDS])
+            .isSameInstanceAs(extensionsManager)
+    }
+
     private fun createCameraInfo(
         cameraId: String,
         @CameraSelector.LensFacing lensFacing: Int = CameraSelector.LENS_FACING_BACK,
@@ -789,7 +1132,10 @@ class ExtensionsManagerTest {
         QuirkSettingsHolder.instance().set(QuirkSettings.withDefaultBehavior())
     }
 
-    private fun createFakeCameraProvider(vararg cameraInfos: CameraInfo) =
+    private fun createFakeCameraProvider(
+        vararg cameraInfos: CameraInfo,
+        configuredCameraExecutor: Executor? = null,
+    ) =
         object : CameraProvider {
             override val availableCameraInfos: List<CameraInfo>
                 get() = cameraInfos.toList()
@@ -800,6 +1146,8 @@ class ExtensionsManagerTest {
             override val isConcurrentCameraModeOn: Boolean = false
 
             override fun hasCamera(cameraSelector: CameraSelector): Boolean = true
+
+            override fun getConfiguredCameraExecutor(): Executor? = configuredCameraExecutor
 
             override fun getCameraInfo(cameraSelector: CameraSelector): CameraInfo =
                 cameraInfos.first()

@@ -61,6 +61,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.core.internal.os.HandlerExecutor
 import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -223,6 +224,77 @@ class ProcessCameraProviderTest {
         provider.removeCameraPresenceListener(listener)
         assertThat(provider.availableCameraInfos).isEmpty()
     }
+
+    @Test
+    fun getConfiguredCameraExecutor_returnsConfiguredExecutorOrNull() = runBlocking {
+        val customExecutor = Executor { runnable -> runnable.run() }
+        try {
+            val customConfig =
+                CameraXConfig.Builder.fromConfig(
+                        createCameraXConfig(
+                            cameraFactory =
+                                createFakeCameraFactory(backCamera = true, frontCamera = true)
+                        )
+                    )
+                    .setCameraExecutor(customExecutor)
+                    .build()
+            ProcessCameraProvider.configureInstance(customConfig)
+            provider = ProcessCameraProvider.getInstance(context).await()
+            assertThat(provider.getConfiguredCameraExecutor()).isSameInstanceAs(customExecutor)
+        } finally {
+            ProcessCameraProvider.shutdown().await()
+        }
+        assertThat(provider.getConfiguredCameraExecutor()).isNull()
+
+        ProcessCameraProvider.configureInstance(
+            createCameraXConfig(
+                cameraFactory = createFakeCameraFactory(backCamera = true, frontCamera = true)
+            )
+        )
+        provider = ProcessCameraProvider.getInstance(context).await()
+        assertThat(provider.getConfiguredCameraExecutor()).isNull()
+    }
+
+    @Test
+    fun lifecycleCameraProviderImpl_getConfiguredCameraExecutor_returnsConfiguredExecutorOrNull() =
+        runBlocking {
+            val customExecutor = Executor { runnable -> runnable.run() }
+            val configuredProvider = LifecycleCameraProviderImpl()
+            assertThat(configuredProvider.getConfiguredCameraExecutor()).isNull()
+            try {
+                val customConfig =
+                    CameraXConfig.Builder.fromConfig(
+                            createCameraXConfig(
+                                cameraFactory =
+                                    createFakeCameraFactory(backCamera = true, frontCamera = true)
+                            )
+                        )
+                        .setCameraExecutor(customExecutor)
+                        .build()
+                configuredProvider.initAsync(context, customConfig).await()
+                assertThat(configuredProvider.getConfiguredCameraExecutor())
+                    .isSameInstanceAs(customExecutor)
+            } finally {
+                configuredProvider.shutdownAsync().await()
+            }
+            assertThat(configuredProvider.getConfiguredCameraExecutor()).isNull()
+
+            val defaultProvider = LifecycleCameraProviderImpl()
+            try {
+                defaultProvider
+                    .initAsync(
+                        context,
+                        createCameraXConfig(
+                            cameraFactory =
+                                createFakeCameraFactory(backCamera = true, frontCamera = true)
+                        ),
+                    )
+                    .await()
+                assertThat(defaultProvider.getConfiguredCameraExecutor()).isNull()
+            } finally {
+                defaultProvider.shutdownAsync().await()
+            }
+        }
 
     @Test
     fun bindAndGetCameraInfo_afterShutdown_throwIllegalStateException(): Unit = runBlocking {

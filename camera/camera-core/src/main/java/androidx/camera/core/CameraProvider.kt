@@ -101,6 +101,14 @@ public interface CameraProvider {
     }
 
     /**
+     * Returns the [Executor] explicitly configured via [CameraXConfig.Builder.setCameraExecutor],
+     * or `null` before initialization, after shutdown, or when no custom executor was configured.
+     *
+     * Intended for library-internal use only.
+     */
+    @RestrictTo(Scope.LIBRARY_GROUP) public fun getConfiguredCameraExecutor(): Executor? = null
+
+    /**
      * Returns the [CameraInfo] instance of the camera resulted from the specified [CameraSelector].
      *
      * The returned [CameraInfo] corresponds to the camera that will be bound when calling

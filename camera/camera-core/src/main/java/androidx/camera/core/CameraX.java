@@ -31,6 +31,7 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.util.SparseArray;
 
+import androidx.annotation.AnyThread;
 import androidx.annotation.GuardedBy;
 import androidx.annotation.MainThread;
 import androidx.annotation.OptIn;
@@ -366,6 +367,16 @@ public final class CameraX {
         }
 
         return mCameraUseCaseAdapterProvider;
+    }
+
+    /**
+     * Returns the {@link Executor} explicitly configured via
+     * {@link CameraXConfig.Builder#setCameraExecutor(Executor)}, or {@code null} if none was set.
+     */
+    @AnyThread
+    @RestrictTo(Scope.LIBRARY_GROUP)
+    public @Nullable Executor getConfiguredCameraExecutor() {
+        return mCameraXConfig.getCameraExecutor(null);
     }
 
     /**

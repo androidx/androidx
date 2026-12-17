@@ -279,6 +279,9 @@ internal class LifecycleCameraProviderImpl : LifecycleCameraProvider, CameraPres
             return@trace true
         }
 
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    override fun getConfiguredCameraExecutor(): Executor? = cameraX?.configuredCameraExecutor
+
     // TODO: b/530043225 - Make this public in next alpha
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     override fun getSupportedLensCategories(

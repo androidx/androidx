@@ -361,6 +361,10 @@ private constructor(private val lifecycleCameraProvider: LifecycleCameraProvider
         return lifecycleCameraProvider.hasCamera(cameraSelector)
     }
 
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    override fun getConfiguredCameraExecutor(): Executor? =
+        lifecycleCameraProvider.getConfiguredCameraExecutor()
+
     // TODO: b/530043225 - Make this public in next alpha
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     override fun getSupportedLensCategories(
