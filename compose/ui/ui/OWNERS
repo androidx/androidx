@@ -12,3 +12,7 @@ ashikov@google.com
 
 # For text related files
 include /TEXT_OWNERS
+
+# For draw and graphics related files
+per-file draw/** = caayush@google.com
+per-file graphics/** = caayush@google.com

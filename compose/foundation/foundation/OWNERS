@@ -20,3 +20,9 @@ tianliu@google.com
 
 # Text
 include /TEXT_OWNERS
+
+# For shape, border, and external surface files
+per-file shape/** = caayush@google.com
+per-file *PolygonShape* = caayush@google.com
+per-file *Border* = caayush@google.com
+per-file *ExternalSurface* = caayush@google.com
