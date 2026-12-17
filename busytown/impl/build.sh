@@ -30,12 +30,8 @@ if [ "$CHANGE_INFO" != "" ]; then
 fi
 
 # Determine if this is a postsubmit build to push remote cache
-if [ -n "$BUILD_NUMBER" ] && [[ ! "$BUILD_NUMBER" == P* ]]; then
-  IS_POSTSUBMIT=true
-else
-  IS_POSTSUBMIT=false
-fi
-export IS_POSTSUBMIT
+source "$SCRIPT_DIR/../setup_build_env_vars.sh"
+setup_is_postsubmit
 export IS_ANDROIDX_CI=true
 
 # parse arguments

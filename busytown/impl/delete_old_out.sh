@@ -32,6 +32,10 @@ function getWeekNumber() {
 }
 
 function deleteOldOutDir() {
+  if [ "${IS_POSTSUBMIT:-}" != "true" ]; then
+    echo "Skipping deleting old $OUT_DIR because IS_POSTSUBMIT is not true"
+    return 0
+  fi
   echo "DELETING OLD $OUT_DIR"
   # file telling when the out dir was created
   createdAtFile=$OUT_DIR/created_at.txt
