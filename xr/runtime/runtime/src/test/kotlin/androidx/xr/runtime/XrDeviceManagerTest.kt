@@ -391,7 +391,7 @@ class XrDeviceManagerTest {
     }
 
     @Test
-    fun addPreferredDeviceChangedListener_ignoresJobInCoroutineContext() =
+    fun addPreferredDeviceChangedListener_parentJobCancelled_skipsQueuedCalls() =
         runTest(testDispatcher) {
             val job = Job()
             val manager = XrDeviceManager.create(application, testDispatcher + job)
@@ -401,6 +401,59 @@ class XrDeviceManagerTest {
             job.cancel()
             testDispatcher.scheduler.advanceUntilIdle()
 
+            assertThat(devices).isEmpty()
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun addPreferredDeviceChangedListener_parentJobCancelled_stopsUpdates() =
+        runTest(testDispatcher) {
+            val job = Job()
+            val manager = XrDeviceManager.create(application, testDispatcher + job)
+            val devices = mutableListOf<XrDevice?>()
+            manager.addPreferredDeviceChangedListener(FormFactor.HANDHELD) { devices.add(it) }
+            testDispatcher.scheduler.advanceUntilIdle()
+            check(devices.size == 1)
+
+            job.cancel()
+            TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+                .addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(devices).hasSize(1)
+        }
+
+    @Test
+    fun addPreferredDeviceChangedListener_alreadyCancelledParentJob_doesNotCallListener() =
+        runTest(testDispatcher) {
+            val job = Job().apply { cancel() }
+            val manager = XrDeviceManager.create(application, testDispatcher + job)
+            val devices = mutableListOf<XrDevice?>()
+
+            manager.addPreferredDeviceChangedListener(FormFactor.HANDHELD) { devices.add(it) }
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(devices).isEmpty()
+        }
+
+    @Test
+    fun addPreferredDeviceChangedListener_listenerThrows_doesNotCancelParentJobOrOtherListeners() =
+        runTest(testDispatcher) {
+            val job = Job()
+            // Handles the listener's exception, which would otherwise fail the test.
+            val exceptionHandler = CoroutineExceptionHandler { _, _ -> }
+            val manager =
+                XrDeviceManager.create(application, testDispatcher + job + exceptionHandler)
+            val devices = mutableListOf<XrDevice?>()
+
+            manager.addPreferredDeviceChangedListener(FormFactor.HANDHELD) {
+                throw IllegalStateException("The listener failed.")
+            }
+            manager.addPreferredDeviceChangedListener(FormFactor.HANDHELD) { devices.add(it) }
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(job.isActive).isTrue()
             assertThat(devices).hasSize(1)
         }
 
@@ -867,6 +920,26 @@ class XrDeviceManagerTest {
             manager.addXrDeviceConnectionCallback(callback)
 
             manager.removeXrDeviceConnectionCallback(RecordingConnectionCallback())
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertThat(callback.events).hasSize(1)
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun addXrDeviceConnectionCallback_parentJobCancelled_stopsUpdates() =
+        runTest(testDispatcher) {
+            val job = Job()
+            val manager = XrDeviceManager.create(application, testDispatcher + job)
+            val callback = RecordingConnectionCallback()
+            manager.addXrDeviceConnectionCallback(callback)
+            testDispatcher.scheduler.advanceUntilIdle()
+            check(callback.events.size == 1)
+
+            job.cancel()
+            TestVirtualDevice(application, PROJECTED_DEVICE_NAME)
+                .addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
             testDispatcher.scheduler.advanceUntilIdle()
 
             assertThat(callback.events).hasSize(1)

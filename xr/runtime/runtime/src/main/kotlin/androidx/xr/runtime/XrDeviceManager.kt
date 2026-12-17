@@ -32,7 +32,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 /**
@@ -48,9 +47,11 @@ import kotlinx.coroutines.launch
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class XrDeviceManager
 private constructor(private val tracker: DeviceTracker, coroutineContext: CoroutineContext) {
-    // The SupervisorJob replaces any Job in the context passed to create, so that listeners and
-    // callbacks stop only when they're removed, and one that throws doesn't stop the others.
-    private val coroutineScope = CoroutineScope(coroutineContext + SupervisorJob())
+    // Uses a child SupervisorJob so cancelling the caller's Job stops this instance's listeners
+    // and callbacks, while a failing listener doesn't cancel the caller's Job or sibling
+    // listeners.
+    private val coroutineScope =
+        CoroutineScope(coroutineContext + SupervisorJob(parent = coroutineContext[Job]))
 
     private val preferredDeviceListeners = ConcurrentHashMap<(XrDevice?) -> Unit, Job>()
 
@@ -180,25 +181,23 @@ private constructor(private val tracker: DeviceTracker, coroutineContext: Corout
 
     /**
      * Registers [listener] in [registrations], unless it is already registered, and starts
-     * [collectUpdates]. [listener] is unregistered if [collectUpdates] stops on its own, for
-     * example because it threw.
+     * [collectUpdates]. [listener] is unregistered when its coroutine completes, including if it
+     * throws, is cancelled, or was created on an already-cancelled scope.
      */
     private fun <T : Any> register(
         registrations: ConcurrentHashMap<T, Job>,
         listener: T,
         collectUpdates: suspend () -> Unit,
     ) {
-        val job =
-            coroutineScope.launch(start = CoroutineStart.LAZY) {
-                try {
-                    collectUpdates()
-                } finally {
-                    registrations.remove(listener, coroutineContext.job)
-                }
-            }
+        val listenerJob = coroutineScope.launch(start = CoroutineStart.LAZY) { collectUpdates() }
         // Registers the job before starting it, so that a listener that stops right away, for
         // example on an immediate dispatcher, is still unregistered.
-        if (registrations.putIfAbsent(listener, job) == null) job.start() else job.cancel()
+        if (registrations.putIfAbsent(listener, listenerJob) == null) {
+            listenerJob.invokeOnCompletion { registrations.remove(listener, listenerJob) }
+            listenerJob.start()
+        } else {
+            listenerJob.cancel()
+        }
     }
 
     /** Stops collecting updates for [listener] and removes it from [registrations], if present. */
@@ -222,8 +221,8 @@ private constructor(private val tracker: DeviceTracker, coroutineContext: Corout
          * caller's dispatcher. The background work can block, so [coroutineContext] shouldn't use a
          * dispatcher that runs on the main thread.
          *
-         * Any [kotlinx.coroutines.Job] in [coroutineContext] is ignored, so listeners and callbacks
-         * stay registered until they're removed.
+         * If [coroutineContext] contains a [Job], cancelling it stops this instance's listeners and
+         * callbacks. The passed [Job] will not complete until it is cancelled.
          *
          * @param context a [Context] associated with the current device
          * @param coroutineContext the [CoroutineContext] that runs the returned instance's
