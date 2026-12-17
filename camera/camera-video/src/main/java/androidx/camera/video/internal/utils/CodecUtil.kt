@@ -19,11 +19,11 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.os.Build
-import android.util.LruCache
 import androidx.annotation.DoNotInline
-import androidx.annotation.GuardedBy
 import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
+import androidx.camera.core.Logger
+import androidx.camera.video.internal.VideoComponentInitializer
 import androidx.camera.video.internal.compat.quirk.DeviceQuirks
 import androidx.camera.video.internal.compat.quirk.VideoEncoderMimeTypeUnsupportedQuirk
 import androidx.camera.video.internal.encoder.EncoderConfig
@@ -33,16 +33,12 @@ import java.io.IOException
 /** A codec utility class to deal with codec operations. */
 public object CodecUtil {
 
-    private const val MAX_CODEC_INFO_CACHE_COUNT = 10
+    private const val TAG = "CodecUtil"
 
-    // A cache from mimeType to MediaCodecInfo.
-    // This cache is created because MediaCodec.createEncoderByType() take relatively long time and
-    // findCodecAndGetCodecInfo() is being called frequently in camera-video.
-    @GuardedBy("codecInfoCache")
-    private val codecInfoCache: LruCache<String, MediaCodecInfo> =
-        LruCache(MAX_CODEC_INFO_CACHE_COUNT)
-
-    private var allEncoderInfosCache: List<MediaCodecInfo>? = null
+    // The caches below are volatile so that a list computed on one thread, e.g. by
+    // preloadEncoderInfos(), is safely published to other threads. Concurrent first calls may
+    // compute a list twice, which is harmless.
+    @Volatile private var allEncoderInfosCache: List<MediaCodecInfo>? = null
     private val allEncoderInfos: List<MediaCodecInfo>
         get() =
             allEncoderInfosCache
@@ -51,7 +47,24 @@ public object CodecUtil {
                     .filter { it.isEncoder }
                     .also { allEncoderInfosCache = it }
 
-    private var allEncoderMimeTypesCache: List<String>? = null
+    // All encoders in MediaCodecList.ALL_CODECS order, which is the framework's own codec order and
+    // the order in which MediaCodec.createEncoderByType tries encoders. REGULAR_CODECS isn't used
+    // here since it drops codecs that require non-default features, which the framework doesn't.
+    // Aliases are skipped since the framework only tries the codecs themselves.
+    @Volatile private var frameworkOrderEncoderInfosCache: List<MediaCodecInfo>? = null
+    private val frameworkOrderEncoderInfos: List<MediaCodecInfo>
+        get() =
+            frameworkOrderEncoderInfosCache
+                ?: MediaCodecList(MediaCodecList.ALL_CODECS)
+                    .codecInfos
+                    .filter {
+                        it.isEncoder &&
+                            (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+                                !Api29Impl.isAlias(it))
+                    }
+                    .also { frameworkOrderEncoderInfosCache = it }
+
+    @Volatile private var allEncoderMimeTypesCache: List<String>? = null
     private val allEncoderMimeTypes: List<String>
         get() =
             allEncoderMimeTypesCache
@@ -60,7 +73,7 @@ public object CodecUtil {
                     .distinct()
                     .also { allEncoderMimeTypesCache = it }
 
-    private var allVideoEncoderMimeTypesCache: List<String>? = null
+    @Volatile private var allVideoEncoderMimeTypesCache: List<String>? = null
     private val allVideoEncoderMimeTypes: List<String>
         get() =
             allVideoEncoderMimeTypesCache
@@ -68,7 +81,7 @@ public object CodecUtil {
                     .filter { it.startsWith("video/") }
                     .also { allVideoEncoderMimeTypesCache = it }
 
-    private var allAudioEncoderMimeTypesCache: List<String>? = null
+    @Volatile private var allAudioEncoderMimeTypesCache: List<String>? = null
     private val allAudioEncoderMimeTypes: List<String>
         get() =
             allAudioEncoderMimeTypesCache
@@ -77,43 +90,80 @@ public object CodecUtil {
                     .also { allAudioEncoderMimeTypesCache = it }
 
     /**
-     * Creates a codec instance suitable for the encoder config.
+     * Creates the encoder for the encoder config.
      *
-     * @throws InvalidConfigException if it fails create the codec.
+     * This creates the encoder that [findCodecAndGetCodecInfo] reports, so that the encoder
+     * settings resolved from its capabilities apply to the encoder that is actually used. If that
+     * encoder can't be allocated, e.g. because of resource limits, the next encoder that supports
+     * the MIME type is tried, like [MediaCodec.createEncoderByType] does.
+     *
+     * @throws InvalidConfigException if no encoder supports the MIME type or none can be created.
      */
     @Throws(InvalidConfigException::class)
     @JvmStatic
-    public fun createCodec(encoderConfig: EncoderConfig): MediaCodec {
-        return createCodec(encoderConfig.mimeType)
-    }
+    public fun createCodec(encoderConfig: EncoderConfig): MediaCodec =
+        createEncoder(encoderConfig.mimeType)
 
     /**
-     * Finds and creates a codec info instance suitable for the encoder config.
+     * Returns the [MediaCodecInfo] of the encoder that [createCodec] creates for [mimeType],
+     * without creating it.
      *
-     * @throws InvalidConfigException if it fails to find or create the codec info.
+     * The encoder is the first one in [MediaCodecList] order that supports [mimeType]. This is the
+     * same encoder that [MediaCodec.createEncoderByType] creates, since `MediaCodec::CreateByType`
+     * tries the encoders from `MediaCodecList::findMatchingCodecs` in the same order. Unlike the
+     * framework, this ignores the `debug.stagefright.swcodec` debug property.
+     *
+     * @throws InvalidConfigException if no encoder supports [mimeType].
      */
     @Throws(InvalidConfigException::class)
     @JvmStatic
-    public fun findCodecAndGetCodecInfo(mimeType: String): MediaCodecInfo {
-        var codecInfo: MediaCodecInfo?
+    public fun findCodecAndGetCodecInfo(mimeType: String): MediaCodecInfo =
+        findEncoderCandidates(mimeType).firstOrNull()
+            ?: throw InvalidConfigException("No encoder supports $mimeType.")
 
-        synchronized(codecInfoCache) { codecInfo = codecInfoCache.get(mimeType) }
-
-        if (codecInfo != null) {
-            return codecInfo
+    /**
+     * Creates an encoder for [mimeType] by trying the candidates from [findEncoderCandidates] in
+     * order, which is what `MediaCodec::CreateByType` does with its candidates.
+     */
+    @VisibleForTesting
+    @Throws(InvalidConfigException::class)
+    internal fun createEncoder(mimeType: String): MediaCodec {
+        val candidates = findEncoderCandidates(mimeType)
+        if (candidates.isEmpty()) {
+            throw InvalidConfigException("No encoder supports $mimeType.")
         }
-
-        var codec: MediaCodec? = null
-        try {
-            codec = createCodec(mimeType)
-            codecInfo = codec.codecInfo
-
-            synchronized(codecInfoCache) { codecInfoCache.put(mimeType, codecInfo) }
-            return codecInfo
-        } finally {
-            codec?.release()
+        var lastError: Exception? = null
+        for (candidate in candidates) {
+            try {
+                val codec = MediaCodec.createByCodecName(candidate.name)
+                if (candidate !== candidates.first()) {
+                    Logger.w(
+                        TAG,
+                        "Created encoder ${candidate.name} for $mimeType since " +
+                            "${candidates.first().name} couldn't be created. Encoder settings " +
+                            "may have been resolved from the capabilities of " +
+                            "${candidates.first().name}.",
+                    )
+                }
+                return codec
+            } catch (e: IOException) {
+                lastError = e
+            } catch (e: IllegalArgumentException) {
+                lastError = e
+            } catch (e: IllegalStateException) {
+                // E.g. MediaCodec.CodecException when the codec fails to initialize.
+                lastError = e
+            }
+            Logger.d(TAG, "Unable to create encoder ${candidate.name} for $mimeType.", lastError)
         }
+        throw InvalidConfigException(lastError)
     }
+
+    /** Returns the encoders that support [mimeType], in [MediaCodecList] order. */
+    private fun findEncoderCandidates(mimeType: String): List<MediaCodecInfo> =
+        frameworkOrderEncoderInfos.filter { info ->
+            info.supportedTypes?.any { it.equals(mimeType, ignoreCase = true) } == true
+        }
 
     /**
      * Returns the video encoder MIME types available on the device.
@@ -149,14 +199,35 @@ public object CodecUtil {
 
     @JvmStatic public fun getAudioEncoderMimeTypes(): List<String> = allAudioEncoderMimeTypes
 
-    /** Resets the cached codec information. */
+    /**
+     * Loads and caches the encoder list from [MediaCodecList], so that later queries such as
+     * [getVideoEncoderMimeTypes] and [findCodecAndGetCodecInfo] don't pay for it, e.g. on the main
+     * thread when binding.
+     *
+     * This only enumerates codecs and doesn't create any codec instance. It's safe to call from any
+     * thread and more than once.
+     */
+    @JvmStatic
+    public fun preloadEncoderInfos() {
+        allVideoEncoderMimeTypes
+        allAudioEncoderMimeTypes
+        frameworkOrderEncoderInfos
+    }
+
+    /**
+     * Resets the cached codec information.
+     *
+     * This first waits for pending preloads, so that a preload scheduled earlier can't fill the
+     * caches again after the reset.
+     */
     @VisibleForTesting
     public fun reset() {
+        VideoComponentInitializer.awaitPendingPreloads()
         allEncoderInfosCache = null
         allEncoderMimeTypesCache = null
         allVideoEncoderMimeTypesCache = null
         allAudioEncoderMimeTypesCache = null
-        synchronized(codecInfoCache) { codecInfoCache.evictAll() }
+        frameworkOrderEncoderInfosCache = null
     }
 
     /**
@@ -205,17 +276,6 @@ public object CodecUtil {
             (!codecName.startsWith("omx.") && !codecName.startsWith("c2."))
     }
 
-    @Throws(InvalidConfigException::class)
-    private fun createCodec(mimeType: String): MediaCodec {
-        return try {
-            MediaCodec.createEncoderByType(mimeType)
-        } catch (e: IOException) {
-            throw InvalidConfigException(e)
-        } catch (e: IllegalArgumentException) {
-            throw InvalidConfigException(e)
-        }
-    }
-
     @RequiresApi(29)
     private object Api29Impl {
         @DoNotInline
@@ -224,5 +284,7 @@ public object CodecUtil {
 
         @DoNotInline
         fun isSoftwareOnly(codecInfo: MediaCodecInfo): Boolean = codecInfo.isSoftwareOnly
+
+        @DoNotInline fun isAlias(codecInfo: MediaCodecInfo): Boolean = codecInfo.isAlias
     }
 }

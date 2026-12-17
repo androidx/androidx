@@ -21,6 +21,7 @@ import android.media.CamcorderProfile.QUALITY_HIGH
 import android.media.CamcorderProfile.QUALITY_LOW
 import android.media.EncoderProfiles
 import android.os.Build
+import androidx.annotation.GuardedBy
 import androidx.annotation.Nullable
 import androidx.annotation.RequiresApi
 import androidx.camera.camera2.compat.quirk.CamcorderProfileResolutionQuirk
@@ -41,6 +42,10 @@ public class EncoderProfilesProviderAdapter(
 ) : EncoderProfilesProvider {
     private val hasValidCameraId: Boolean
     private val cameraId: Int
+    // The cache is shared by every user of this camera's provider, e.g. SupportedSurfaceCombination
+    // and camera-video, which may query it from different threads.
+    private val lock = Any()
+    @GuardedBy("lock")
     private val mEncoderProfilesCache: MutableMap<Int, EncoderProfilesProxy?> = mutableMapOf()
 
     init {
@@ -76,22 +81,31 @@ public class EncoderProfilesProviderAdapter(
             return null
         }
 
-        // Cache the value on first query, and reuse the result in subsequent queries.
-        return if (mEncoderProfilesCache.containsKey(quality)) {
-            mEncoderProfilesCache[quality]
-        } else {
-            var profiles = getProfilesInternal(quality)
-            if (profiles != null && !isEncoderProfilesResolutionValidInQuirk(quality, profiles)) {
-                profiles =
-                    when (quality) {
-                        QUALITY_HIGH -> findHighestQualityProfiles()
-                        QUALITY_LOW -> findLowestQualityProfiles()
-                        else -> null
-                    }
+        // Cache the value on first query, and reuse the result in subsequent queries. The profiles
+        // are computed outside the lock so that slow system queries don't block readers of other
+        // qualities. Concurrent first queries may compute the same profiles twice, which is
+        // harmless, and the first stored value wins.
+        synchronized(lock) {
+            if (mEncoderProfilesCache.containsKey(quality)) {
+                return mEncoderProfilesCache[quality]
+            }
+        }
+        var profiles = getProfilesInternal(quality)
+        if (profiles != null && !isEncoderProfilesResolutionValidInQuirk(quality, profiles)) {
+            profiles =
+                when (quality) {
+                    QUALITY_HIGH -> findHighestQualityProfiles()
+                    QUALITY_LOW -> findLowestQualityProfiles()
+                    else -> null
+                }
+        }
+        synchronized(lock) {
+            if (mEncoderProfilesCache.containsKey(quality)) {
+                return mEncoderProfilesCache[quality]
             }
             mEncoderProfilesCache[quality] = profiles
-            profiles
         }
+        return profiles
     }
 
     private fun findHighestQualityProfiles(): EncoderProfilesProxy? {
