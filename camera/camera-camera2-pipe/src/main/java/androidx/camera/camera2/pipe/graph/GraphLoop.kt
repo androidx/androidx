@@ -472,7 +472,7 @@ internal class GraphLoop(
         idx: Int,
         command: GraphCommand.Listeners,
     ) {
-        currentRequestListeners = (command.listeners + requiredListeners).distinct()
+        currentRequestListeners = (requiredListeners + command.listeners).distinct()
 
         commands.removeAt(idx)
         commands.removeUpTo(idx) { it is GraphCommand.Listeners }

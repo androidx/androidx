@@ -1315,6 +1315,22 @@ class GraphLoopTest {
     }
 
     @Test
+    fun updateRequestListenersKeepsRequiredListenersBeforeUpdatedListeners() = testScope.runTest {
+        graphLoop.requestProcessor = grp1
+        graphLoop.repeatingRequest = request1
+        advanceUntilIdle()
+
+        graphLoop.requestListeners = listOf(requestListener1, mockListener, requestListener2)
+        advanceUntilIdle()
+
+        assertThat(csp1.events.size).isEqualTo(2)
+        assertThat(csp1.events[1].isRepeating).isTrue()
+        assertThat(csp1.events[1].listeners)
+            .containsExactly(mockListener, requestListener1, requestListener2)
+            .inOrder()
+    }
+
+    @Test
     fun updateRequestListenersNoAdvanceUntilIdleInBetweenInvokesSubmitRequestWithGraphParameters() =
         testScope.runTest {
             graphLoop.requestProcessor = grp1
