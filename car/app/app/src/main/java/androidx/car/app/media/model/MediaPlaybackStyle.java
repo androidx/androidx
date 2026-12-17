@@ -33,6 +33,11 @@ import java.util.Objects;
  *
  * <p>This style can be used to customize media playback progress indicators, such as their
  * stroke cap shape.
+ *
+ * <p>On hosts that support OEM theming (such as Android Automotive OS), applying custom app
+ * styling requires opting in by overriding
+ * {@link androidx.car.app.CarAppService#getCarAppThemeSource()} to return
+ * {@link androidx.car.app.CarAppService#THEME_SOURCE_APP}.
  */
 @CarProtocol
 @KeepFields

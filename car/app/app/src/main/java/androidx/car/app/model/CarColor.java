@@ -86,6 +86,13 @@ import java.util.Objects;
  * Besides the primary and secondary colors, custom colors can be created at runtime with {@link
  * #createCustom}. Wherever custom colors are used by the app, the host may use a default color
  * instead if the custom color does not pass the contrast requirements.
+ *
+ * <p>On hosts that support OEM theming (such as Android Automotive OS) starting in Car API 9,
+ * primary, secondary, and custom colors require opting in to app theming by overriding
+ * {@link androidx.car.app.CarAppService#getCarAppThemeSource()} to return
+ * {@link androidx.car.app.CarAppService#THEME_SOURCE_APP}. Otherwise, the host falls back to
+ * system/OEM colors while preserving standard semantic colors ({@link #RED}, {@link #GREEN},
+ * {@link #BLUE}, and {@link #YELLOW}).
  */
 @CarProtocol
 @KeepFields

@@ -30,6 +30,11 @@ import java.util.Objects;
 
 /**
  * Holds properties related ONLY to the visual container around a {@link CondensedItem}.
+ *
+ * <p>On hosts that support OEM theming (such as Android Automotive OS), applying custom brand
+ * colors and styling requires opting in by overriding
+ * {@link androidx.car.app.CarAppService#getCarAppThemeSource()} to return
+ * {@link androidx.car.app.CarAppService#THEME_SOURCE_APP}.
  */
 @RequiresCarApi(9)
 @CarProtocol

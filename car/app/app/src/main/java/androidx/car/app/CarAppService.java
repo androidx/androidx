@@ -172,7 +172,10 @@ public abstract class CarAppService extends Service {
     @RequiresCarApi(9)
     public static final int THEME_SOURCE_SYSTEM = 0;
 
-    /** Request standard/neutral theme experience, bypassing OEM overrides. */
+    /**
+     * Retain custom app brand styling with the Car App Library default theme, bypassing OEM
+     * overrides.
+     */
     @RequiresCarApi(9)
     public static final int THEME_SOURCE_APP = 1;
 
@@ -368,8 +371,7 @@ public abstract class CarAppService extends Service {
      *
      * <p>App developers are expected to override this method and return
      * {@link CarAppService#THEME_SOURCE_APP} if they wish to maintain strict control over their
-     * brand
-     * visual styling.
+     * brand visual styling.
      *
      * <p>Below is an example of this method implementation:
      *
@@ -379,17 +381,15 @@ public abstract class CarAppService extends Service {
      *     // Return THEME_SOURCE_APP to retain custom app styling with CAL defaults theme,
      *     // or THEME_SOURCE_SYSTEM to adopt the system styling.
      *     if (shouldUseCustomBranding()) {
-     *         return CarAppService.THEME_SOURCE_SYSTEM;
-     *     } else {
      *         return CarAppService.THEME_SOURCE_APP;
+     *     } else {
+     *         return CarAppService.THEME_SOURCE_SYSTEM;
      *     }
      * }
      * </pre>
      *
      * @return the theme to apply to the application globally.
      */
-    // TODO(b/529845007): Explore the best mechanism to inform 3P developers about the App
-    //  Expression opt-in changes in CarApi 9.
     @RequiresCarApi(9)
     public @ThemeSource int getCarAppThemeSource() {
         return THEME_SOURCE_SYSTEM;
