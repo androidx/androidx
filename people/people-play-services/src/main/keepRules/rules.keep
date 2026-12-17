@@ -5,3 +5,9 @@
 -keep class androidx.people.playservices.PlayServicesPeopleBackendFactory {
   public <init>();
 }
+
+# Likewise for PlayServicesCallerVerifier, which PeopleDirectoryContentProvider loads by name.
+-if class androidx.people.PeopleDirectoryContentProvider
+-keep class androidx.people.playservices.PlayServicesCallerVerifier {
+  public <init>();
+}

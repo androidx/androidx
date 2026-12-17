@@ -48,7 +48,8 @@ public object PeopleBackendResolver {
         BackendResolver(
             platform = { context -> PlatformPeopleBackend.createIfSupported(context) },
             playServices = { context ->
-                (playServicesFactoryForTesting ?: loadPeopleBackendFactory(PLAY_SERVICES_FACTORY))
+                (playServicesFactoryForTesting
+                        ?: loadByName(PLAY_SERVICES_FACTORY, PeopleBackendFactory::class.java))
                     ?.create(context)
             },
         )
@@ -135,22 +136,22 @@ internal class BackendResolver(
 }
 
 /**
- * Loads the [PeopleBackendFactory] named [className] through its public no-argument constructor, or
- * returns `null` if it cannot be loaded.
+ * Loads the [type] named [className] through its public no-argument constructor, or returns `null`
+ * if it cannot be loaded.
  *
  * A missing class means that the artifact providing it is not part of the application. Any other
  * failure, such as a constructor removed because the artifact's keep rule did not apply, cannot fix
  * itself while the process runs, so it is logged and treated the same way rather than retried.
  */
-internal fun loadPeopleBackendFactory(className: String): PeopleBackendFactory? =
+internal fun <T : Any> loadByName(className: String, type: Class<T>): T? =
     try {
-        Class.forName(className).getDeclaredConstructor().newInstance() as PeopleBackendFactory
+        type.cast(Class.forName(className).getDeclaredConstructor().newInstance())
     } catch (e: ClassNotFoundException) {
         null
     } catch (e: ReflectiveOperationException) {
         Log.w(TAG, "Cannot instantiate $className", e)
         null
     } catch (e: ClassCastException) {
-        Log.w(TAG, "$className is not a PeopleBackendFactory", e)
+        Log.w(TAG, "$className is not a ${type.simpleName}", e)
         null
     }
