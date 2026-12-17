@@ -25,11 +25,15 @@ import android.os.Build
 import android.os.IBinder
 import android.os.Parcel
 import android.os.ParcelFileDescriptor
+import androidx.appfunctions.AppFunctionManager
+import androidx.appfunctions.AppFunctionName
 import androidx.appfunctions.integration.test.agent.AppFunctionMetadataHelper.FunctionIds.ADD_FUNCTION_ID
 import androidx.appfunctions.integration.test.agent.AppFunctionMetadataHelper.FunctionIds.CREATE_NOTE_FUNCTION_ID
 import androidx.appfunctions.integration.test.agent.AppFunctionMetadataHelper.TARGET_APP_PACKAGE
 import androidx.appfunctions.integration.test.agent.TestUtil.awaitAppFunctionsIndexed
 import androidx.appfunctions.integration.test.agent.TestUtil.doBlocking
+import androidx.appfunctions.integration.test.agent.TestUtil.retryAssert
+import androidx.appfunctions.integration.test.agent.TestUtil.setAppFunctionStateRemoteAsync
 import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
@@ -128,6 +132,94 @@ class PccAppFunctionReaderIntegrationTest {
     fun pccCaller_withoutReadGlobalAppSearchData_returnsEmptyForOtherPackage() {
         val functionIds = searchFunctionIds(TARGET_APP_PACKAGE)
         assertThat(functionIds).isEmpty()
+    }
+
+    @Test
+    fun pccCaller_withReadGlobalAppSearchData_observesStateChange() = doBlocking {
+        uiAutomation.adoptShellPermissionIdentity(READ_GLOBAL_APP_SEARCH_DATA)
+        val targetFunction =
+            AppFunctionName(
+                packageName = TARGET_APP_PACKAGE,
+                functionIdentifier = CREATE_NOTE_FUNCTION_ID,
+            )
+        val observedIds = mutableSetOf<String>()
+        var nextState = AppFunctionManager.APP_FUNCTION_STATE_DISABLED
+        var attempt = 0
+
+        startObserving()
+        try {
+            // Re-toggle every 2s (4 * 500ms retryAssert interval) so a missed toggle during async
+            // observer registration is retried without starving the 1s debounce window.
+            retryAssert {
+                observedIds.addAll(drainObservedStateChanges(TARGET_APP_PACKAGE))
+                if (CREATE_NOTE_FUNCTION_ID !in observedIds && attempt % 4 == 0) {
+                    setAppFunctionStateRemoteAsync(targetFunction, nextState)
+                    nextState =
+                        if (nextState == AppFunctionManager.APP_FUNCTION_STATE_DISABLED) {
+                            AppFunctionManager.APP_FUNCTION_STATE_ENABLED
+                        } else {
+                            AppFunctionManager.APP_FUNCTION_STATE_DISABLED
+                        }
+                }
+                attempt++
+                assertThat(observedIds).contains(CREATE_NOTE_FUNCTION_ID)
+            }
+        } finally {
+            stopObserving()
+            setAppFunctionStateRemoteAsync(
+                targetFunction,
+                AppFunctionManager.APP_FUNCTION_STATE_DEFAULT,
+            )
+        }
+    }
+
+    private fun startObserving() {
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        try {
+            data.writeInterfaceToken(PccAppFunctionTestService.DESCRIPTOR)
+            requireNotNull(pccBinder)
+                .transact(PccAppFunctionTestService.TRANSACTION_START_OBSERVING, data, reply, 0)
+            reply.readException()
+        } finally {
+            data.recycle()
+            reply.recycle()
+        }
+    }
+
+    private fun drainObservedStateChanges(packageName: String): List<String> {
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        return try {
+            data.writeInterfaceToken(PccAppFunctionTestService.DESCRIPTOR)
+            data.writeString(packageName)
+            requireNotNull(pccBinder)
+                .transact(
+                    PccAppFunctionTestService.TRANSACTION_DRAIN_OBSERVED_STATE_CHANGES,
+                    data,
+                    reply,
+                    0,
+                )
+            reply.readException()
+            mutableListOf<String>().also { reply.readStringList(it) }
+        } finally {
+            data.recycle()
+            reply.recycle()
+        }
+    }
+
+    private fun stopObserving() {
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        try {
+            data.writeInterfaceToken(PccAppFunctionTestService.DESCRIPTOR)
+            requireNotNull(pccBinder)
+                .transact(PccAppFunctionTestService.TRANSACTION_STOP_OBSERVING, data, reply, 0)
+            reply.readException()
+        } finally {
+            data.recycle()
+            reply.recycle()
+        }
     }
 
     private fun isRunningInPcc(): Boolean {
