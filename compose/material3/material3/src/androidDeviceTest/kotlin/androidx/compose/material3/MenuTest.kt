@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
@@ -289,5 +290,43 @@ class MenuTest {
             .performClick()
 
         rule.onNodeWithTag("SelectableMenuItem").assertIsSelected()
+    }
+
+    @Test
+    fun selectableItem_selectionAnimation_doesNotRecomposeItem() {
+        var selected by mutableStateOf(false)
+        var compositions = 0
+        var contentColor = Color.Unspecified
+        var selectedContentColor = Color.Unspecified
+        rule.setMaterialContent(lightColorScheme()) {
+            val colors = MenuDefaults.selectableItemColors()
+            selectedContentColor = contentColorFor(colors.selectedContainerColor)
+            SelectableDropdownMenuItem(
+                selected = selected,
+                onClick = {},
+                text = { Text("Item") },
+                shapes = MenuItemShapes(RectangleShape, RectangleShape),
+                colors = colors,
+                // Runs each time the item's Surface recomposes.
+                modifier =
+                    Modifier.composed {
+                        compositions++
+                        contentColor = LocalContentColor.current
+                        Modifier
+                    },
+            )
+        }
+        rule.mainClock.autoAdvance = false
+        val before = rule.runOnIdle { compositions }
+
+        rule.runOnIdle { selected = true }
+        for (frame in 0 until 30) {
+            rule.mainClock.advanceTimeByFrame()
+        }
+
+        rule.runOnIdle {
+            assertThat(compositions - before).isAtMost(2)
+            assertThat(contentColor).isEqualTo(selectedContentColor)
+        }
     }
 }

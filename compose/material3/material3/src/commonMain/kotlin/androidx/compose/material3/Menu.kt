@@ -80,6 +80,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
@@ -2016,7 +2017,7 @@ private fun DropdownMenuItemContent(
     val morphSpec = MotionSchemeKeyTokens.FastSpatial.value<Float>()
     val colorAnimationSpec = MotionSchemeKeyTokens.FastEffects.value<Color>()
 
-    val animatedContainerColor by
+    val animatedContainerColorState =
         animateColorAsState(targetValue = containerColor, animationSpec = colorAnimationSpec)
     val itemShape = shapeByInteraction(shapes, isSelected, morphSpec)
 
@@ -2033,6 +2034,10 @@ private fun DropdownMenuItemContent(
             horizontalArrangement
         }
 
+    val absoluteElevation = LocalAbsoluteTonalElevation.current
+    val tonalElevationEnabled = LocalTonalElevationEnabled.current
+    val colorScheme = MaterialTheme.colorScheme
+
     val surfaceModifier =
         modifier
             .fillMaxWidth()
@@ -2048,7 +2053,22 @@ private fun DropdownMenuItemContent(
         ProvideTextStyle(MaterialTheme.typography.labelLarge) {
             Row(
                 modifier =
-                    Modifier.sizeIn(
+                    Modifier
+                        // Read in the draw phase, so the selection color transition doesn't
+                        // recompose this item. Surface clips the rect to itemShape.
+                        .drawBehind {
+                            val rawColor = animatedContainerColorState.value
+                            if (rawColor != Color.Unspecified) {
+                                val color =
+                                    if (rawColor == colorScheme.surface && tonalElevationEnabled) {
+                                        colorScheme.surfaceColorAtElevation(absoluteElevation)
+                                    } else {
+                                        rawColor
+                                    }
+                                drawRect(color = color)
+                            }
+                        }
+                        .sizeIn(
                             minWidth = DropdownMenuItemDefaultMinWidth,
                             maxWidth = DropdownMenuItemDefaultMaxWidth,
                             minHeight = SegmentedMenuTokens.Item,
@@ -2132,7 +2152,8 @@ private fun DropdownMenuItemContent(
             modifier = surfaceModifier,
             enabled = enabled,
             shape = itemShape,
-            color = animatedContainerColor,
+            color = Color.Transparent,
+            contentColor = contentColorFor(containerColor),
             interactionSource = interactionSource,
             content = content,
         )
@@ -2142,7 +2163,8 @@ private fun DropdownMenuItemContent(
             modifier = surfaceModifier,
             enabled = enabled,
             shape = itemShape,
-            color = animatedContainerColor,
+            color = Color.Transparent,
+            contentColor = contentColorFor(containerColor),
             interactionSource = interactionSource,
             content = content,
         )
