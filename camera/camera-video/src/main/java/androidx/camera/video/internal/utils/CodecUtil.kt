@@ -23,7 +23,6 @@ import androidx.annotation.DoNotInline
 import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
 import androidx.camera.core.Logger
-import androidx.camera.video.internal.VideoComponentInitializer
 import androidx.camera.video.internal.compat.quirk.DeviceQuirks
 import androidx.camera.video.internal.compat.quirk.VideoEncoderMimeTypeUnsupportedQuirk
 import androidx.camera.video.internal.encoder.EncoderConfig
@@ -35,10 +34,7 @@ public object CodecUtil {
 
     private const val TAG = "CodecUtil"
 
-    // The caches below are volatile so that a list computed on one thread, e.g. by
-    // preloadEncoderInfos(), is safely published to other threads. Concurrent first calls may
-    // compute a list twice, which is harmless.
-    @Volatile private var allEncoderInfosCache: List<MediaCodecInfo>? = null
+    private var allEncoderInfosCache: List<MediaCodecInfo>? = null
     private val allEncoderInfos: List<MediaCodecInfo>
         get() =
             allEncoderInfosCache
@@ -51,6 +47,9 @@ public object CodecUtil {
     // the order in which MediaCodec.createEncoderByType tries encoders. REGULAR_CODECS isn't used
     // here since it drops codecs that require non-default features, which the framework doesn't.
     // Aliases are skipped since the framework only tries the codecs themselves.
+    // The cache is volatile since the lookup runs on different threads, e.g. the main thread when
+    // binding and the Recorder thread when creating the encoder. Concurrent first calls may compute
+    // the list twice, which is harmless.
     @Volatile private var frameworkOrderEncoderInfosCache: List<MediaCodecInfo>? = null
     private val frameworkOrderEncoderInfos: List<MediaCodecInfo>
         get() =
@@ -64,7 +63,7 @@ public object CodecUtil {
                     }
                     .also { frameworkOrderEncoderInfosCache = it }
 
-    @Volatile private var allEncoderMimeTypesCache: List<String>? = null
+    private var allEncoderMimeTypesCache: List<String>? = null
     private val allEncoderMimeTypes: List<String>
         get() =
             allEncoderMimeTypesCache
@@ -73,7 +72,7 @@ public object CodecUtil {
                     .distinct()
                     .also { allEncoderMimeTypesCache = it }
 
-    @Volatile private var allVideoEncoderMimeTypesCache: List<String>? = null
+    private var allVideoEncoderMimeTypesCache: List<String>? = null
     private val allVideoEncoderMimeTypes: List<String>
         get() =
             allVideoEncoderMimeTypesCache
@@ -81,7 +80,7 @@ public object CodecUtil {
                     .filter { it.startsWith("video/") }
                     .also { allVideoEncoderMimeTypesCache = it }
 
-    @Volatile private var allAudioEncoderMimeTypesCache: List<String>? = null
+    private var allAudioEncoderMimeTypesCache: List<String>? = null
     private val allAudioEncoderMimeTypes: List<String>
         get() =
             allAudioEncoderMimeTypesCache
@@ -199,30 +198,9 @@ public object CodecUtil {
 
     @JvmStatic public fun getAudioEncoderMimeTypes(): List<String> = allAudioEncoderMimeTypes
 
-    /**
-     * Loads and caches the encoder list from [MediaCodecList], so that later queries such as
-     * [getVideoEncoderMimeTypes] and [findCodecAndGetCodecInfo] don't pay for it, e.g. on the main
-     * thread when binding.
-     *
-     * This only enumerates codecs and doesn't create any codec instance. It's safe to call from any
-     * thread and more than once.
-     */
-    @JvmStatic
-    public fun preloadEncoderInfos() {
-        allVideoEncoderMimeTypes
-        allAudioEncoderMimeTypes
-        frameworkOrderEncoderInfos
-    }
-
-    /**
-     * Resets the cached codec information.
-     *
-     * This first waits for pending preloads, so that a preload scheduled earlier can't fill the
-     * caches again after the reset.
-     */
+    /** Resets the cached codec information. */
     @VisibleForTesting
     public fun reset() {
-        VideoComponentInitializer.awaitPendingPreloads()
         allEncoderInfosCache = null
         allEncoderMimeTypesCache = null
         allVideoEncoderMimeTypesCache = null
