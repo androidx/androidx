@@ -19,10 +19,8 @@ package androidx.camera.video.internal
 import androidx.annotation.RestrictTo
 import androidx.annotation.VisibleForTesting
 import androidx.camera.core.Logger
-import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.CameraXComponentInitializer
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
-import androidx.camera.video.EncoderProfilesResolverFactory
 import androidx.camera.video.internal.utils.CodecUtil
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
@@ -48,13 +46,13 @@ internal constructor(private val executor: Executor) : CameraXComponentInitializ
 
     override fun onCameraXInitialized(info: CameraXComponentInitializer.InitializationInfo) {
         try {
-            executor.execute { preload(info.cameraInfos) }
+            executor.execute(::preload)
         } catch (e: RejectedExecutionException) {
             Logger.w(TAG, "Unable to schedule the preload.", e)
         }
     }
 
-    private fun preload(cameraInfos: List<CameraInfoInternal>) {
+    private fun preload() {
         // The preload is best-effort. An uncaught exception here would crash the app, while the
         // same work is retried on demand later, so failures are only logged.
         try {
@@ -62,15 +60,6 @@ internal constructor(private val executor: Executor) : CameraXComponentInitializ
             CodecUtil.preloadEncoderInfos()
         } catch (e: RuntimeException) {
             Logger.w(TAG, "Failed to preload encoder infos.", e)
-        }
-        // Resolving the video qualities of a camera queries EncoderProfiles for every quality and
-        // can be slow, and the first VideoCapture bind does it on the main thread.
-        for (cameraInfo in cameraInfos) {
-            try {
-                EncoderProfilesResolverFactory.preloadDefaultResolver(cameraInfo)
-            } catch (e: RuntimeException) {
-                Logger.w(TAG, "Failed to preload video qualities of ${cameraInfo.cameraId}.", e)
-            }
         }
     }
 
