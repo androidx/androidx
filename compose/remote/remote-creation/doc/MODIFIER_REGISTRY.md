@@ -33,6 +33,7 @@ block.
 | `.onTouchUp { ... }` | `TouchUpModifierOperation` | Run actions when a touch ends |
 | `.onTouchCancel { ... }` | `TouchCancelModifierOperation` | Run actions when a touch is canceled |
 | `.onEvent(type, filter, flags, dataIds, condition) { ... }` | `EventHandlerModifierOperation` | Run actions when an event of `type` whose metadata equals `filter` is dispatched to the component; optionally copies the event payload into the `dataIds` float variables and gates the actions on an RPN `condition` |
+| `.propertyListener(propertyKeys..., component) { ... }` | `PropertyBundleListenerOperation` | Run actions when any of `propertyKeys` change on this component (or on `component` when provided) |
 
 ## Shapes
 Used with `.clip()` or `.border()`:

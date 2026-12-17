@@ -721,22 +721,6 @@ public sealed interface RcScope {
     public fun remoteLong(value: Long): RcInteger
 
     /**
-     * Listens to one or more properties of a component and runs [onChange] whenever any of those
-     * properties change.
-     *
-     * Call this inside the component for [component] = null.
-     *
-     * @param propertyKeys the keys of the properties to listen to
-     * @param component the component to listen to, or null for the component this is called in
-     * @param onChange actions executed whenever any of the listened properties change
-     */
-    public fun propertyListener(
-        vararg propertyKeys: Int,
-        component: RcComponentId? = null,
-        onChange: RcActionScope.() -> Unit,
-    )
-
-    /**
      * Reads a property value from [component]'s property bundle as an [RcFloat] expression, falling
      * back to [defaultValue] if [component] has no property bundle or does not define
      * [propertyKey].

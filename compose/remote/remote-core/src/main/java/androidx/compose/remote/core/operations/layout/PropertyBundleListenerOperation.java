@@ -26,14 +26,12 @@ import androidx.compose.remote.core.Limits;
 import androidx.compose.remote.core.Operation;
 import androidx.compose.remote.core.Operations;
 import androidx.compose.remote.core.RemoteContext;
-import androidx.compose.remote.core.SerializableToString;
 import androidx.compose.remote.core.WireBuffer;
 import androidx.compose.remote.core.documentation.DocumentationBuilder;
-import androidx.compose.remote.core.operations.ComponentData;
 import androidx.compose.remote.core.operations.TextData;
+import androidx.compose.remote.core.operations.layout.modifiers.ModifierOperation;
 import androidx.compose.remote.core.operations.utilities.StringSerializer;
 import androidx.compose.remote.core.serialize.MapSerializer;
-import androidx.compose.remote.core.serialize.Serializable;
 import androidx.compose.remote.core.serialize.SerializeTags;
 
 import org.jspecify.annotations.NonNull;
@@ -44,24 +42,20 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Listens to one or more properties of a component and runs any nested {@link ActionOperation}s
- * when any of those properties change.
+ * Modifier operation that listens to one or more properties of a component and runs any nested
+ * {@link ActionOperation}s when any of those properties change.
  *
  * <p>Nested {@link ActionOperation}s are run only when one of the listened properties changes, not
  * on initial {@link #apply(RemoteContext)}. In the wire format this operation is a {@link
  * Container} terminated by {@link ContainerEnd}.
  *
- * <p>The component can be the one this operation belongs to ({@link #SELF_COMPONENT_ID}), or
+ * <p>The component can be the one this modifier is attached to ({@link #SELF_COMPONENT_ID}), or
  * another component of the document, named by its ID. If the document has no component with that
  * ID, this operation does nothing.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class PropertyBundleListenerOperation extends Operation
-        implements Container,
-                SerializableToString,
-                Serializable,
-                ComponentData,
-                PropertyListener {
+        implements ModifierOperation, Container, PropertyListener {
 
     private static final int OP_CODE = Operations.PROPERTY_BUNDLE_LISTENER;
 
@@ -193,22 +187,18 @@ public class PropertyBundleListenerOperation extends Operation
     }
 
     /**
-     * Loads any inline {@link TextData} carried by nested actions when running outside the {@code
-     * DATA} pass, and resolves the target component's property bundle if not yet attached.
+     * Loads any inline {@link TextData} carried by nested actions and resolves the target
+     * component's property bundle if not yet attached.
      */
     @Override
     public void apply(@NonNull RemoteContext context) {
         // Nested actions may carry inline TextData (e.g. the string of a ValueStringChange or the
-        // name of a HostAction). During ContextMode.DATA, CoreDocument.applyOperations immediately
-        // recurses into getList(), so only apply TextData here when running outside the DATA pass
-        // (such as inside CanvasOperations with FEATURE_DATA_PASS_CANVAS_OPS disabled).
-        if (context.getMode() != RemoteContext.ContextMode.DATA) {
-            for (int i = 0; i < mOperations.size(); i++) {
-                Operation op = mOperations.get(i);
-                if (op instanceof TextData) {
-                    op.apply(context);
-                    context.incrementOpCount();
-                }
+        // name of a HostAction). Apply them so the text is available when the listener fires.
+        for (int i = 0; i < mOperations.size(); i++) {
+            Operation op = mOperations.get(i);
+            if (op instanceof TextData) {
+                op.apply(context);
+                context.incrementOpCount();
             }
         }
         if (mBundle == null) {
@@ -226,9 +216,8 @@ public class PropertyBundleListenerOperation extends Operation
         if (document == null) {
             return;
         }
-        // SELF_COMPONENT_ID listeners attach during inflate() and can fire before apply() runs
-        // (for example, inside ImpulseProcess or CanvasOperations with FEATURE_DATA_PASS_CANVAS_OPS
-        // disabled). Ensure inline TextData carried by nested actions is loaded before executing.
+        // SELF_COMPONENT_ID listeners attach during inflate() and can fire before apply() runs.
+        // Ensure inline TextData carried by nested actions is loaded before executing.
         for (int i = 0; i < mOperations.size(); i++) {
             Operation op = mOperations.get(i);
             if (op instanceof TextData) {
@@ -281,7 +270,7 @@ public class PropertyBundleListenerOperation extends Operation
             propertyKeys.add(key);
         }
         serializer
-                .addTags(SerializeTags.EXPRESSION)
+                .addTags(SerializeTags.MODIFIER)
                 .addType(CLASS_NAME)
                 .add("flags", mFlags)
                 .add("componentId", mComponentId)
@@ -329,11 +318,11 @@ public class PropertyBundleListenerOperation extends Operation
      * @param doc documentation builder
      */
     public static void documentation(@NonNull DocumentationBuilder doc) {
-        doc.operation("Logic & Expressions Operations", OP_CODE, CLASS_NAME)
+        doc.operation("Modifier Operations", OP_CODE, CLASS_NAME)
                 .addedVersion(7)
                 .description(
-                        "Listen to one or more properties of a component's"
-                                + " PropertyBundleModifierOperation and run nested actions when"
+                        "Modifier that listens to one or more properties of a component's"
+                                + " PropertyBundleModifierOperation and runs nested actions when"
                                 + " any of those properties change")
                 .field(
                         SHORT,

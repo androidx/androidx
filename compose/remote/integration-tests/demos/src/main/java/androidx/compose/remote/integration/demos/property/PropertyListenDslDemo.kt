@@ -33,6 +33,7 @@ import androidx.compose.remote.creation.dsl.createRcBuffer
 import androidx.compose.remote.creation.dsl.fillMaxSize
 import androidx.compose.remote.creation.dsl.onClick
 import androidx.compose.remote.creation.dsl.padding
+import androidx.compose.remote.creation.dsl.propertyListener
 import androidx.compose.remote.creation.dsl.size
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import androidx.compose.remote.integration.demos.common.RemoteProceduralDemo
@@ -92,13 +93,15 @@ internal fun propertyListenDslBuffer(width: Int, height: Int): ByteArray =
         ) {
             Box(
                 modifier =
-                    Modifier.componentId(boxId).size(200f).background(backgroundColor).onClick {},
+                    Modifier.componentId(boxId)
+                        .size(200f)
+                        .background(backgroundColor)
+                        .onClick {}
+                        .propertyListener(PropertyKeys.PROPERTY_PRESSED) {
+                            setValue(backgroundColorState, boxPressedProperty)
+                        },
                 horizontal = RcHorizontalPositioning.Start,
                 vertical = RcVerticalPositioning.Top,
-            ) {
-                propertyListener(PropertyKeys.PROPERTY_PRESSED) {
-                    setValue(backgroundColorState, boxPressedProperty)
-                }
-            }
+            ) {}
         }
     }

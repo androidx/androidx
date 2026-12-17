@@ -20,10 +20,12 @@ The property system is:
   `ComponentData` and `VariableProvider` (not `VariableSupport`), loading the
   resolved integer (or `defaultValue`) via `context.loadInteger(mValueId, value)`
   when applied.
-- **Reactive listeners**: `PropertyBundleListenerOperation` is a `Container`
-  (terminated by `ContainerEnd`) implementing `ComponentData` and
-  `PropertyListener`. It subscribes to one or more property keys of a component
-  and runs its nested `ActionOperation`s whenever any of those properties change.
+- **Reactive listeners**: `PropertyBundleListenerOperation` is a
+  `ModifierOperation` and `Container` (terminated by `ContainerEnd`)
+  implementing `PropertyListener`. It attaches to a component as a modifier,
+  subscribes to one or more property keys of that component (or another
+  component by ID), and runs its nested `ActionOperation`s whenever any of those
+  properties change.
 - **Experimental**: gated behind `PROFILE_ANDROIDX | PROFILE_EXPERIMENTAL` on
   API level 7+.
 
@@ -101,8 +103,9 @@ throwing. Listeners are registered per property key via
 | `componentId` | `readId()` | Target component ID, or `-1` (`SELF_COMPONENT_ID`) for the enclosing component (unmapped IDs such as `-1` pass through macro remapping unchanged). |
 | `propertyKeys` | `(length - 1) * readInt()` | One or more property keys to listen to (not remapped). The listener triggers when any of these properties change. |
 
-In the wire stream, `PROPERTY_BUNDLE_LISTENER` is a `Container` whose body holds
-nested `ActionOperation`s and is terminated by `CONTAINER_END`. The
+In the wire stream, `PROPERTY_BUNDLE_LISTENER` is a modifier `Container`
+emitted in a component's modifier list (before `LAYOUT_CONTENT`) whose body
+holds nested `ActionOperation`s and is terminated by `CONTAINER_END`. The
 `PropertyBundleListenerOperation` constructors and static `apply(...)` writers
 throw `RuntimeException` if bit 0 of `flags` is non-zero and
 `IllegalArgumentException` if `propertyKeys` is empty or exceeds
@@ -154,21 +157,22 @@ component logic enabled) and `CoreDocument.finishInflation`:
   owning `LayoutComponent`, `LayoutComponent.inflate` rebinds lookups matching
   either `-1` or `mContent.getComponentId()` to `getComponentId()`, leaving
   explicit target IDs untouched.
-- **Listener attachment**: `Component.inflate` and `LayoutComponent.inflate`
-  walk operations belonging to the component (including `CanvasOperations`,
-  `LoopOperation`, `ConditionalOperations`, `ImpulseOperation`,
-  `ImpulseProcess`, `RunActionOperation`, nested listeners, and `CanvasContent`
-  wrappers — registering listeners inside `ConditionalOperations` unconditionally
-  regardless of branch state, matching DATA-pass behavior — while skipping child
-  `Component`s, modifier action containers such as `ClickModifierOperation2`,
-  and `ReferencedOperations`) and call
-  `PropertyBundleListenerOperation.attachToComponent(this)`. Listeners targeting
+- **Listener attachment**: `LayoutComponent.inflate` moves
+  `PropertyBundleListenerOperation` into `mComponentModifiers` along with all
+  other `ModifierOperation`s, resolves `mPropertyBundle` from any declared
+  `PropertyBundleModifierOperation` in `mComponentModifiers`, and then calls
+  `PropertyBundleListenerOperation.attachToComponent(this)` for every listener
+  modifier in `mComponentModifiers`. On non-`LayoutComponent` `Component`s,
+  `Component.inflate` attaches direct `PropertyBundleListenerOperation`s from
+  `mList` via `attachPropertyBundleListeners()` (which `LayoutComponentContent`
+  and `CanvasContent` override to no-op). Listeners targeting
   `SELF_COMPONENT_ID` lazily call `getOrCreatePropertyBundle()` and register
   themselves for every key in `mPropertyKeys`; `LayoutComponentContent` and
   `CanvasContent` delegate `getPropertyBundle()` and
   `getOrCreatePropertyBundle()` to their enclosing layout. Listeners targeting
   another component (`componentId != SELF_COMPONENT_ID`) resolve
-  `document.getComponent(mComponentId)` once on their first `apply(context)` and
+  `document.getComponent(mComponentId)` once on their first `apply(context)`
+  (invoked via `ComponentModifiers.apply(context)` during the `DATA` pass) and
   attach to that component's bundle.
 
 ### Resolution and updates
@@ -216,10 +220,11 @@ property to the value it already holds does not notify listeners.
 - **No initial trigger & inline `TextData`**:
   `PropertyBundleListenerOperation.apply(context)` loads any inline `TextData`
   carried by nested actions (e.g. `ValueStringChange` or named `HostAction`)
-  when running outside `ContextMode.DATA` and resolves the target bundle;
-  `onPropertyChanged` also ensures inline `TextData` is loaded before executing
-  nested `ActionOperation`s in case a `SELF_COMPONENT_ID` listener fires before
-  `apply()`. Nested actions run only when a listened property actually changes.
+  when `ComponentModifiers.apply(context)` runs in the `DATA` pass and resolves
+  the target bundle; `onPropertyChanged` also ensures inline `TextData` is
+  loaded before executing nested `ActionOperation`s in case a
+  `SELF_COMPONENT_ID` listener fires before `apply()`. Nested actions run only
+  when a listened property actually changes.
 
 ## Creating documents
 
@@ -267,25 +272,29 @@ writer.box(
 
 ### Listening to properties
 
-| `RemoteComposeWriter` method | Target | Keys |
+| `RecordingModifier` method | Target | Keys |
 | :--- | :--- | :--- |
-| `addPropertyBundleListener(propertyKey, actions...)` | Enclosing (`-1`) | Single `propertyKey` |
-| `addPropertyBundleListener(componentId, propertyKey, actions...)` | `componentId` | Single `propertyKey` |
-| `addPropertyBundleListener(propertyKeys, actions...)` | Enclosing (`-1`) | Multiple `int[] propertyKeys` |
-| `addPropertyBundleListener(componentId, propertyKeys, actions...)` | `componentId` | Multiple `int[] propertyKeys` |
+| `propertyListener(propertyKey, actions...)` | Enclosing (`-1`) | Single `propertyKey` |
+| `propertyListener(componentId, propertyKey, actions...)` | `componentId` | Single `propertyKey` |
+| `propertyListener(propertyKeys, actions...)` | Enclosing (`-1`) | Multiple `int[] propertyKeys` |
+| `propertyListener(componentId, propertyKeys, actions...)` | `componentId` | Multiple `int[] propertyKeys` |
 
-Each method writes `PROPERTY_BUNDLE_LISTENER`, all provided `Action`s, and the
-closing `CONTAINER_END`. In the Kotlin DSL (`RcScope`), `propertyListener`
-accepts vararg property keys, an optional target `RcComponentId`, and an
-`onChange` action block:
+Each method adds a `PropertyBundleListenerModifier`, which writes
+`PROPERTY_BUNDLE_LISTENER` via `RemoteComposeWriter.addPropertyBundleListenerOperation(...)`,
+all provided `Action`s, and the closing `CONTAINER_END`. In the Kotlin DSL,
+`Modifier.propertyListener` accepts vararg property keys, an optional target
+`RcComponentId`, and an `onChange` action block:
 
 ```kotlin
 val count = remoteInteger(0)
-Box(modifier = Modifier.size(200f).onClick {}) {
-    propertyListener(PropertyKeys.PROPERTY_PRESSED) {
-        setValue(count, count + 1)
-    }
-}
+Box(
+    modifier =
+        Modifier.size(200f)
+            .onClick {}
+            .propertyListener(PropertyKeys.PROPERTY_PRESSED) {
+                setValue(count, count + 1)
+            }
+) {}
 ```
 
 ## Where it lives
@@ -293,7 +302,7 @@ Box(modifier = Modifier.size(200f).onClick {}) {
 | Area | Code |
 | :--- | :--- |
 | Operations & keys | `PropertyBundleModifierOperation` (opcode 95), `PropertyBundleLookupOperation` (opcode 96), `PropertyBundleListenerOperation` (opcode 98), `PropertyListener`, `PropertyKeys` |
-| Component attachment & binding | `Component` (`mPropertyBundle`, `getPropertyBundle`, `getOrCreatePropertyBundle`, `inflate`), `LayoutComponent.inflate`, `LayoutComponentContent`, `CanvasContent`, `ClickModifierOperation2`, `CoreDocument` (`initFromBuffer`, `nestContainers`, `finishInflation`) |
+| Component attachment & binding | `Component` (`mPropertyBundle`, `getPropertyBundle`, `getOrCreatePropertyBundle`, `attachPropertyBundleListeners`, `inflate`), `LayoutComponent.inflate`, `LayoutComponentContent`, `CanvasContent`, `ClickModifierOperation2`, `CoreDocument` (`initFromBuffer`, `nestContainers`, `finishInflation`) |
 | Protocol, limits & schema | `Operations`, `RemoteComposeBuffer`, `Limits.MAX_PROPERTY_BUNDLE_ENTRIES`, `operations.json` |
-| Creation | `PropertyBundleModifier`, `RecordingModifier.propertyBundle`, `RemoteComposeWriter`, `RcScope.propertyListener` |
+| Creation | `PropertyBundleModifier`, `PropertyBundleListenerModifier`, `RecordingModifier.propertyBundle`, `RecordingModifier.propertyListener`, `RemoteComposeWriter`, `Modifier.propertyListener` |
 | Tests | `PropertyBundleModifierOperationTest`, `PropertyBundleLookupOperationTest`, `PropertyBundleListenerOperationTest`, `PropertyBundleModifierTest`, `PropertyBundleLookupWriterTest`, `PropertyBundleListenerWriterTest`, `ClickModifierPressedPropertyTest`, `FocusManagerTest`, `BinaryRoundTripTest`, `LimitsTest`, `OperationsProfilesTest` |

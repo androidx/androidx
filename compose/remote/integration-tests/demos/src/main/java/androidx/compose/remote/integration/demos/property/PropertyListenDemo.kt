@@ -99,18 +99,17 @@ fun PropertyListenDemo(onDocument: (CoreDocument) -> Unit = {}) {
                             .componentId(boxId)
                             .size(200)
                             .backgroundId(backgroundColorId)
-                            .onClick(),
+                            .onClick()
+                            .propertyListener(
+                                PropertyKeys.PROPERTY_PRESSED,
+                                ValueFloatExpressionChange(
+                                    Utils.idFromNan(backgroundColorState),
+                                    Utils.idFromNan(boxPressedProperty),
+                                ),
+                            ),
                         BoxLayout.START,
                         BoxLayout.TOP,
-                    ) {
-                        writer.addPropertyBundleListener(
-                            PropertyKeys.PROPERTY_PRESSED,
-                            ValueFloatExpressionChange(
-                                Utils.idFromNan(backgroundColorState),
-                                Utils.idFromNan(boxPressedProperty),
-                            ),
-                        )
-                    }
+                    ) {}
                 }
             }
 
