@@ -18,6 +18,7 @@ package androidx.compose.runtime.benchmark
 
 import android.app.Activity
 import android.view.View
+import android.view.ViewGroup
 import androidx.activity.compose.setContent
 import androidx.benchmark.ExperimentalBenchmarkConfigApi
 import androidx.benchmark.MetricCapture
@@ -34,6 +35,7 @@ import androidx.compose.runtime.currentComposer
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.tooling.CompositionData
 import androidx.compose.runtime.tooling.LocalInspectionTables
+import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TestMonotonicFrameClock
 import androidx.test.core.app.ActivityScenario
@@ -138,12 +140,12 @@ abstract class ComposeBenchmarkBase {
                 activity.setContent(recomposer) { CountGroupsAndSlots(block) }
 
                 runWithMeasurementDisabled {
-                    activity.setContentView(View(activity))
+                    activity.clearContentViews()
                     testScheduler.advanceUntilIdle()
                 }
             }
         } finally {
-            activityScenario.onActivity { activity -> activity.setContentView(View(activity)) }
+            activityScenario.onActivity { activity -> activity.clearContentViews() }
             testScheduler.advanceUntilIdle()
             recomposer.cancel()
         }
@@ -172,12 +174,12 @@ abstract class ComposeBenchmarkBase {
                 benchmarkState.resumeTiming()
 
                 runWithMeasurementDisabled {
-                    activity.setContentView(View(activity))
+                    activity.clearContentViews()
                     testScheduler.advanceUntilIdle()
                 }
             }
         } finally {
-            activityScenario.onActivity { activity -> activity.setContentView(View(activity)) }
+            activityScenario.onActivity { activity -> activity.clearContentViews() }
             testScheduler.advanceUntilIdle()
             recomposer.cancel()
         }
@@ -271,6 +273,13 @@ class RecomposeReceiver {
     fun update(block: () -> Unit) {
         updateModelCb = block
     }
+}
+
+private fun Activity.clearContentViews() {
+    val content = findViewById<ViewGroup>(android.R.id.content)
+    val owner = (content.getChildAt(0) as? ViewGroup)?.getChildAt(0) as? RootForTest
+    owner?.runAndClearPendingCallbacks()
+    content.removeAllViews()
 }
 
 private inline fun trace(name: String, block: () -> Unit) {
