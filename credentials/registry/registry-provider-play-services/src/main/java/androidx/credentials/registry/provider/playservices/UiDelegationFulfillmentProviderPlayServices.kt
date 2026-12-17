@@ -23,8 +23,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.RemoteException
-import android.util.Log
 import androidx.annotation.RestrictTo
 import androidx.core.os.OutcomeReceiverCompat
 import androidx.credentials.CredentialOption
@@ -40,7 +38,6 @@ import com.google.android.gms.common.util.UidVerifier
 import com.google.android.gms.identitycredentials.CallingAppInfoParcelable as GmsCallingAppInfoParcelable
 import com.google.android.gms.identitycredentials.Credential as GmsCredential
 import com.google.android.gms.identitycredentials.GetCredentialRequest as GmsGetCredentialRequest
-import com.google.android.gms.identitycredentials.GetCredentialResponse as GmsGetCredentialResponse
 import com.google.android.gms.identitycredentials.provider.IDelegatedCredentialService
 import com.google.android.gms.identitycredentials.provider.IGetCredentialCallbacks
 import java.lang.ref.WeakReference
@@ -53,9 +50,15 @@ public class UiDelegationFulfillmentProviderPlayServices : UiDelegationFulfillme
         return binderInterface.asBinder()
     }
 
-    private class ServiceWrapper(
+    internal class ServiceWrapper(
         service: UiDelegationFulfillmentService,
         private val handler: Handler,
+        private val largeResponseSupport: LargeResponseSupport = LargeResponseSupport.Default,
+        private val isCallerPlayServices: (Context, Int) -> Boolean =
+            UidVerifier::isGooglePlayServicesUid,
+        private val callingAppInfoBuilder:
+            (Context, GmsCallingAppInfoParcelable) -> CallingAppInfo? =
+            ::constructCallingAppInfo,
     ) : IDelegatedCredentialService.Stub() {
 
         private val serviceRef: WeakReference<UiDelegationFulfillmentService> =
@@ -74,7 +77,7 @@ public class UiDelegationFulfillmentProviderPlayServices : UiDelegationFulfillme
                 return
             }
 
-            if (!UidVerifier.isGooglePlayServicesUid(service, getCallingUid())) {
+            if (!isCallerPlayServices(service, getCallingUid())) {
                 val exception =
                     GetCredentialProviderConfigurationException(
                         "Caller is not Google Play Services"
@@ -83,14 +86,21 @@ public class UiDelegationFulfillmentProviderPlayServices : UiDelegationFulfillme
                 return
             }
 
+            val largeResponseCapability = LargeResponseCapability.fromRequestData(request.data)
+
             handler.post {
-                val callingAppInfo = constructCallingAppInfo(service, callingAppInfoParcelable)
+                val callingAppInfo = callingAppInfoBuilder(service, callingAppInfoParcelable)
                 if (callingAppInfo == null) {
                     val exception =
                         GetCredentialUnknownException(
                             "Failed to construct CallingAppInfo for: ${callingAppInfoParcelable.packageName}"
                         )
-                    callback.safeOnFailure(exception.type, exception.message.orEmpty())
+                    largeResponseSupport.deliverFailure(
+                        exception.type,
+                        exception.message.orEmpty(),
+                        callback,
+                        TAG,
+                    )
                     return@post
                 }
 
@@ -121,19 +131,32 @@ public class UiDelegationFulfillmentProviderPlayServices : UiDelegationFulfillme
                                     result.credentials.map { credential ->
                                         GmsCredential(credential.type, credential.data)
                                     }
-                                val gmsResponse = GmsGetCredentialResponse(gmsCredentials)
-                                callback.safeOnSuccess(gmsResponse)
+                                largeResponseSupport.deliverResponse(
+                                    gmsCredentials,
+                                    largeResponseCapability,
+                                    callback,
+                                )
                             } catch (e: Exception) {
                                 val exception =
                                     GetCredentialUnknownException(
                                         e.message ?: "Error building GMS response"
                                     )
-                                callback.safeOnFailure(exception.type, exception.message.orEmpty())
+                                largeResponseSupport.deliverFailure(
+                                    exception.type,
+                                    exception.message.orEmpty(),
+                                    callback,
+                                    TAG,
+                                )
                             }
                         }
 
                         override fun onError(error: GetCredentialException) {
-                            callback.safeOnFailure(error.type, error.message.orEmpty())
+                            largeResponseSupport.deliverFailure(
+                                error.type,
+                                error.message.orEmpty(),
+                                callback,
+                                TAG,
+                            )
                         }
                     }
 
@@ -176,20 +199,8 @@ public class UiDelegationFulfillmentProviderPlayServices : UiDelegationFulfillme
                 }
             }
 
-            private fun IGetCredentialCallbacks.safeOnSuccess(response: GmsGetCredentialResponse) {
-                try {
-                    onSuccess(response)
-                } catch (e: RemoteException) {
-                    Log.w(TAG, "Failed to deliver onSuccess callback to remote caller", e)
-                }
-            }
-
             private fun IGetCredentialCallbacks.safeOnFailure(type: String, message: String) {
-                try {
-                    onFailure(type, message)
-                } catch (e: RemoteException) {
-                    Log.w(TAG, "Failed to deliver onFailure callback to remote caller", e)
-                }
+                safeOnFailure(type, message, TAG)
             }
         }
     }
