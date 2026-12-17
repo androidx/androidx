@@ -4,7 +4,7 @@ package androidx.navigation3.scene {
 
   public final class DialogSceneStrategy<T> implements androidx.navigation3.scene.SceneStrategy<T> {
     ctor public DialogSceneStrategy();
-    method public androidx.navigation3.scene.Scene<T>? calculateScene(androidx.navigation3.scene.SceneStrategyScope<T>, java.util.List<androidx.navigation3.runtime.NavEntry<T>> entries);
+    method public androidx.navigation3.scene.Scene<T>? calculateScene(receiver androidx.navigation3.scene.SceneStrategyScope<T>, java.util.List<androidx.navigation3.runtime.NavEntry<T>> entries);
     field public static final androidx.navigation3.scene.DialogSceneStrategy.Companion Companion;
   }
 
@@ -47,7 +47,7 @@ package androidx.navigation3.scene {
   }
 
   public fun interface SceneDecoratorStrategy<T> {
-    method public androidx.navigation3.scene.Scene<T> decorateScene(androidx.navigation3.scene.SceneDecoratorStrategyScope<T>, androidx.navigation3.scene.Scene<T> scene);
+    method public androidx.navigation3.scene.Scene<T> decorateScene(receiver androidx.navigation3.scene.SceneDecoratorStrategyScope<T>, androidx.navigation3.scene.Scene<T> scene);
   }
 
   @androidx.compose.runtime.Immutable public final class SceneDecoratorStrategyScope<T> extends androidx.navigation3.scene.SceneStrategyScope<T> {
@@ -82,7 +82,7 @@ package androidx.navigation3.scene {
   }
 
   @androidx.compose.runtime.Immutable public fun interface SceneStrategy<T> {
-    method public androidx.navigation3.scene.Scene<T>? calculateScene(androidx.navigation3.scene.SceneStrategyScope<T>, java.util.List<androidx.navigation3.runtime.NavEntry<T>> entries);
+    method public androidx.navigation3.scene.Scene<T>? calculateScene(receiver androidx.navigation3.scene.SceneStrategyScope<T>, java.util.List<androidx.navigation3.runtime.NavEntry<T>> entries);
     method @Deprecated public default infix androidx.navigation3.scene.SceneStrategy<T> then(androidx.navigation3.scene.SceneStrategy<T> sceneStrategy);
   }
 
@@ -94,7 +94,7 @@ package androidx.navigation3.scene {
 
   public final class SinglePaneSceneStrategy<T> implements androidx.navigation3.scene.SceneStrategy<T> {
     ctor public SinglePaneSceneStrategy();
-    method public androidx.navigation3.scene.Scene<T> calculateScene(androidx.navigation3.scene.SceneStrategyScope<T>, java.util.List<androidx.navigation3.runtime.NavEntry<T>> entries);
+    method public androidx.navigation3.scene.Scene<T> calculateScene(receiver androidx.navigation3.scene.SceneStrategyScope<T>, java.util.List<androidx.navigation3.runtime.NavEntry<T>> entries);
   }
 
   public final class TitleMetadataKey implements androidx.navigation3.runtime.NavMetadataKey<kotlin.jvm.functions.Function0<? extends java.lang.String>> {

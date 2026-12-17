@@ -110,4 +110,5 @@ androidx {
             "easily supports extensions."
     samples(project(":navigation3:navigation3-runtime:navigation3-runtime-samples"))
     addGoldenImageAssets()
+    metalavaIncludeReceiverKeyword = true
 }

@@ -162,8 +162,8 @@ package androidx.navigationevent {
   }
 
   public final class NavigationEventKt {
-    method @RequiresApi(34) public static android.window.BackEvent toBackEvent(androidx.navigationevent.NavigationEvent);
-    method @RequiresApi(34) public static androidx.navigationevent.NavigationEvent toNavigationEvent(android.window.BackEvent);
+    method @RequiresApi(34) public static android.window.BackEvent toBackEvent(receiver androidx.navigationevent.NavigationEvent);
+    method @RequiresApi(34) public static androidx.navigationevent.NavigationEvent toNavigationEvent(receiver android.window.BackEvent);
   }
 
   @androidx.compose.runtime.Immutable public abstract sealed exhaustive class NavigationEventTransitionState {
@@ -209,10 +209,10 @@ package androidx.navigationevent {
   }
 
   public final class ViewTreeNavigationEventDispatcherOwner {
-    method @KotlinOnly public static androidx.navigationevent.NavigationEventDispatcherOwner? findViewTreeNavigationEventDispatcherOwner(android.view.View);
-    method @InaccessibleFromKotlin public static androidx.navigationevent.NavigationEventDispatcherOwner? get(android.view.View);
-    method @InaccessibleFromKotlin public static void set(android.view.View, androidx.navigationevent.NavigationEventDispatcherOwner? navigationEventDispatcherOwner);
-    method @KotlinOnly public static void setViewTreeNavigationEventDispatcherOwner(android.view.View, androidx.navigationevent.NavigationEventDispatcherOwner? navigationEventDispatcherOwner);
+    method @KotlinOnly public static androidx.navigationevent.NavigationEventDispatcherOwner? findViewTreeNavigationEventDispatcherOwner(receiver android.view.View);
+    method @InaccessibleFromKotlin public static androidx.navigationevent.NavigationEventDispatcherOwner? get(receiver android.view.View);
+    method @InaccessibleFromKotlin public static void set(receiver android.view.View, androidx.navigationevent.NavigationEventDispatcherOwner? navigationEventDispatcherOwner);
+    method @KotlinOnly public static void setViewTreeNavigationEventDispatcherOwner(receiver android.view.View, androidx.navigationevent.NavigationEventDispatcherOwner? navigationEventDispatcherOwner);
   }
 
 }

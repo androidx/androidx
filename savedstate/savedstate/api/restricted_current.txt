@@ -17,20 +17,20 @@ package androidx.savedstate {
   }
 
   public final class SavedStateKt {
-    method @KotlinOnly public static inline <reified T> T getKotlinSerializable(androidx.savedstate.SavedStateReader, String key, optional androidx.savedstate.serialization.SavedStateConfiguration configuration);
-    method @KotlinOnly public static <T> T getKotlinSerializable(androidx.savedstate.SavedStateReader, kotlinx.serialization.KSerializer<T> deserializer, String key, optional androidx.savedstate.serialization.SavedStateConfiguration configuration);
+    method @KotlinOnly public static inline <reified T> T getKotlinSerializable(receiver androidx.savedstate.SavedStateReader, String key, optional androidx.savedstate.serialization.SavedStateConfiguration configuration);
+    method @KotlinOnly public static <T> T getKotlinSerializable(receiver androidx.savedstate.SavedStateReader, kotlinx.serialization.KSerializer<T> deserializer, String key, optional androidx.savedstate.serialization.SavedStateConfiguration configuration);
     method @BytecodeOnly public static <T> T getKotlinSerializable-FwvpL2Y(android.os.Bundle, kotlinx.serialization.KSerializer<T>, String, androidx.savedstate.serialization.SavedStateConfiguration);
     method @BytecodeOnly public static Object! getKotlinSerializable-FwvpL2Y$default(android.os.Bundle!, kotlinx.serialization.KSerializer!, String!, androidx.savedstate.serialization.SavedStateConfiguration!, int, Object!);
-    method @KotlinOnly public static inline <reified T> void putKotlinSerializable(androidx.savedstate.SavedStateWriter, String key, T value, optional androidx.savedstate.serialization.SavedStateConfiguration configuration);
-    method @KotlinOnly public static <T> void putKotlinSerializable(androidx.savedstate.SavedStateWriter, kotlinx.serialization.KSerializer<T> serializer, String key, T value, optional androidx.savedstate.serialization.SavedStateConfiguration configuration);
+    method @KotlinOnly public static inline <reified T> void putKotlinSerializable(receiver androidx.savedstate.SavedStateWriter, String key, T value, optional androidx.savedstate.serialization.SavedStateConfiguration configuration);
+    method @KotlinOnly public static <T> void putKotlinSerializable(receiver androidx.savedstate.SavedStateWriter, kotlinx.serialization.KSerializer<T> serializer, String key, T value, optional androidx.savedstate.serialization.SavedStateConfiguration configuration);
     method @BytecodeOnly public static <T> void putKotlinSerializable-xOxc9nE(android.os.Bundle, kotlinx.serialization.KSerializer<T>, String, T, androidx.savedstate.serialization.SavedStateConfiguration);
     method @BytecodeOnly public static void putKotlinSerializable-xOxc9nE$default(android.os.Bundle!, kotlinx.serialization.KSerializer!, String!, Object!, androidx.savedstate.serialization.SavedStateConfiguration!, int, Object!);
-    method public static inline <T> T read(android.os.Bundle, kotlin.jvm.functions.Function1<? super androidx.savedstate.SavedStateReader,? extends T> block);
+    method public static inline <T> T read(receiver android.os.Bundle, kotlin.jvm.functions.Function1<? super androidx.savedstate.SavedStateReader,? extends T> block);
     method public static inline android.os.Bundle savedState(android.os.Bundle initialState, optional kotlin.jvm.functions.Function1<? super androidx.savedstate.SavedStateWriter,kotlin.Unit> builderAction);
     method public static inline android.os.Bundle savedState(optional java.util.Map<java.lang.String,? extends java.lang.Object?> initialState, optional kotlin.jvm.functions.Function1<? super androidx.savedstate.SavedStateWriter,kotlin.Unit> builderAction);
     method @BytecodeOnly public static android.os.Bundle! savedState$default(android.os.Bundle!, kotlin.jvm.functions.Function1!, int, Object!);
     method @BytecodeOnly public static android.os.Bundle! savedState$default(java.util.Map!, kotlin.jvm.functions.Function1!, int, Object!);
-    method public static inline <T> T write(android.os.Bundle, kotlin.jvm.functions.Function1<? super androidx.savedstate.SavedStateWriter,? extends T> block);
+    method public static inline <T> T write(receiver android.os.Bundle, kotlin.jvm.functions.Function1<? super androidx.savedstate.SavedStateWriter,? extends T> block);
   }
 
   @kotlin.jvm.JvmInline public final value class SavedStateReader {
@@ -245,7 +245,7 @@ package androidx.savedstate {
   }
 
   public final class SavedStateValueKt {
-    method public static operator <T> T? getValue(androidx.savedstate.SavedStateValue<T>?, Object? thisRef, kotlin.reflect.KProperty<? extends java.lang.Object?> property);
+    method public static operator <T> T? getValue(receiver androidx.savedstate.SavedStateValue<T>?, Object? thisRef, kotlin.reflect.KProperty<? extends java.lang.Object?> property);
   }
 
   @kotlin.jvm.JvmInline public final value class SavedStateWriter {
@@ -331,10 +331,10 @@ package androidx.savedstate {
   }
 
   public final class ViewTreeSavedStateRegistryOwner {
-    method @KotlinOnly public static androidx.savedstate.SavedStateRegistryOwner? findViewTreeSavedStateRegistryOwner(android.view.View);
-    method @InaccessibleFromKotlin public static androidx.savedstate.SavedStateRegistryOwner? get(android.view.View);
-    method @InaccessibleFromKotlin public static void set(android.view.View, androidx.savedstate.SavedStateRegistryOwner? owner);
-    method @KotlinOnly public static void setViewTreeSavedStateRegistryOwner(android.view.View, androidx.savedstate.SavedStateRegistryOwner? owner);
+    method @KotlinOnly public static androidx.savedstate.SavedStateRegistryOwner? findViewTreeSavedStateRegistryOwner(receiver android.view.View);
+    method @InaccessibleFromKotlin public static androidx.savedstate.SavedStateRegistryOwner? get(receiver android.view.View);
+    method @InaccessibleFromKotlin public static void set(receiver android.view.View, androidx.savedstate.SavedStateRegistryOwner? owner);
+    method @KotlinOnly public static void setViewTreeSavedStateRegistryOwner(receiver android.view.View, androidx.savedstate.SavedStateRegistryOwner? owner);
   }
 
   public typealias SavedState = android.os.Bundle;
@@ -407,11 +407,11 @@ package androidx.savedstate.serialization {
   }
 
   public final class SavedStateRegistryOwnerDelegateKt {
-    method @KotlinOnly public static inline <reified T> kotlin.properties.ReadWriteProperty<java.lang.Object?,T> saved(androidx.savedstate.SavedStateRegistryOwner, optional String? key, optional androidx.savedstate.serialization.SavedStateConfiguration configuration, kotlin.jvm.functions.Function0<T> init);
+    method @KotlinOnly public static inline <reified T> kotlin.properties.ReadWriteProperty<java.lang.Object?,T> saved(receiver androidx.savedstate.SavedStateRegistryOwner, optional String? key, optional androidx.savedstate.serialization.SavedStateConfiguration configuration, kotlin.jvm.functions.Function0<T> init);
     method @BytecodeOnly @Deprecated public static kotlin.properties.ReadWriteProperty! saved(androidx.savedstate.SavedStateRegistryOwner!, kotlinx.serialization.KSerializer!, String!, androidx.savedstate.serialization.SavedStateConfiguration!, kotlin.jvm.functions.Function0!);
-    method @KotlinOnly public static <T> kotlin.properties.ReadWriteProperty<java.lang.Object?,T> saved(androidx.savedstate.SavedStateRegistryOwner, kotlinx.serialization.KSerializer<T> serializer, optional String? key, optional androidx.savedstate.serialization.SavedStateConfiguration configuration, kotlin.jvm.functions.Function0<T> init);
+    method @KotlinOnly public static <T> kotlin.properties.ReadWriteProperty<java.lang.Object?,T> saved(receiver androidx.savedstate.SavedStateRegistryOwner, kotlinx.serialization.KSerializer<T> serializer, optional String? key, optional androidx.savedstate.serialization.SavedStateConfiguration configuration, kotlin.jvm.functions.Function0<T> init);
     method @BytecodeOnly @Deprecated public static kotlin.properties.ReadWriteProperty! saved$default(androidx.savedstate.SavedStateRegistryOwner!, kotlinx.serialization.KSerializer!, String!, androidx.savedstate.serialization.SavedStateConfiguration!, kotlin.jvm.functions.Function0!, int, Object!);
-    method @InaccessibleFromKotlin public static <T> kotlin.properties.ReadWriteProperty<java.lang.Object?,T> savedNullable(androidx.savedstate.SavedStateRegistryOwner, kotlinx.serialization.KSerializer<T> serializer, optional String? key, optional androidx.savedstate.serialization.SavedStateConfiguration configuration, kotlin.jvm.functions.Function0<? extends T> init);
+    method @InaccessibleFromKotlin public static <T> kotlin.properties.ReadWriteProperty<java.lang.Object?,T> savedNullable(receiver androidx.savedstate.SavedStateRegistryOwner, kotlinx.serialization.KSerializer<T> serializer, optional String? key, optional androidx.savedstate.serialization.SavedStateConfiguration configuration, kotlin.jvm.functions.Function0<? extends T> init);
     method @BytecodeOnly public static kotlin.properties.ReadWriteProperty! savedNullable$default(androidx.savedstate.SavedStateRegistryOwner!, kotlinx.serialization.KSerializer!, String!, androidx.savedstate.serialization.SavedStateConfiguration!, kotlin.jvm.functions.Function0!, int, Object!);
   }
 

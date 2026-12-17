@@ -81,4 +81,5 @@ androidx {
     type = SoftwareType.PUBLISHED_LIBRARY
     inceptionYear = "2017"
     description = "SQLite API"
+    metalavaIncludeReceiverKeyword = true
 }
