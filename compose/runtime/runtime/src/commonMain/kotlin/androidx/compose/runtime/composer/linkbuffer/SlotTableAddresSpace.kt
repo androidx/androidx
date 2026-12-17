@@ -704,15 +704,20 @@ internal class SlotTableAddressSpace(
     inline fun slotSize(slotRange: SlotRange): Int {
         if (slotRange == NULL_ADDRESS) return 0
         val smallSize = slotSmallSizeOf(slotRange)
-        return if (isLargeSlotRangeSize(smallSize)) largeSizes[slotAddressOf(slotRange)]
+        return if (isLargeSlotRangeSize(smallSize)) readLargeSlotSize(slotAddressOf(slotRange))
         else smallSize
     }
 
     inline fun <R> slotAddressAndSize(slotRange: Int, block: (address: Int, size: Int) -> R): R {
         val smallSize = slotSmallSizeOf(slotRange)
         val address = slotAddressOf(slotRange)
-        val size = if (isLargeSlotRangeSize(smallSize)) largeSizes[address] else smallSize
+        val size = if (isLargeSlotRangeSize(smallSize)) readLargeSlotSize(address) else smallSize
         return block(address, size)
+    }
+
+    internal fun readLargeSlotSize(address: SlotAddress): Int {
+        val map = _largeSizes ?: composeRuntimeError("Large slot size map wasn't present")
+        return map[address]
     }
 
     private fun freeSlots(slotRange: SlotRange) {
