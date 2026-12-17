@@ -28,22 +28,29 @@ import androidx.annotation.RestrictTo
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) // used in generated code
 public fun <T, C> findAndInstantiateDatabaseImpl(klass: Class<C>, suffix: String = "_Impl"): T {
-    val fullPackage: String = klass.getPackage()?.name ?: ""
-    val name: String = klass.canonicalName!!
-    val postPackageName =
-        if (fullPackage.isEmpty()) name else name.substring(fullPackage.length + 1)
-    val implName = postPackageName.replace('.', '_') + suffix
-    return try {
-        val fullClassName =
+    val className = klass.name
+    val fullClassName =
+        if (className.indexOf('$') == -1) {
+            className + suffix
+        } else {
+            val fullPackage: String = klass.getPackage()?.name ?: ""
+            val name: String = klass.canonicalName!!
+            val postPackageName =
+                if (fullPackage.isEmpty()) name else name.substring(fullPackage.length + 1)
+            val implName = postPackageName.replace('.', '_') + suffix
             if (fullPackage.isEmpty()) {
                 implName
             } else {
                 "$fullPackage.$implName"
             }
+        }
+    return try {
         @Suppress("UNCHECKED_CAST")
         val aClass = Class.forName(fullClassName, true, klass.classLoader) as Class<T>
         aClass.getDeclaredConstructor().newInstance()
     } catch (e: ClassNotFoundException) {
+        val lastDot = fullClassName.lastIndexOf('.')
+        val implName = if (lastDot == -1) fullClassName else fullClassName.substring(lastDot + 1)
         throw RuntimeException(
             "Cannot find implementation for ${klass.canonicalName}. $implName does not " +
                 "exist. Is Room annotation processor correctly configured?",
